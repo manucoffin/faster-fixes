@@ -37,6 +37,19 @@ export function listedFeedback(
   );
 }
 
+/**
+ * What a row says: the note, else for a narrated Recording the Widget's own
+ * fallback label with its duration. Never Feedback data from `labels`.
+ */
+export function rowLabel(
+  item: FeedbackItem,
+  labels: Pick<Labels, "narratedDuration" | "narratedFallbackTitle">,
+) {
+  if (item.comment || !item.narratedRecording) return item.comment;
+  const seconds = Math.round(item.narratedRecording.durationMs / 1_000);
+  return labels.narratedFallbackTitle(labels.narratedDuration(seconds));
+}
+
 /** The page a row names: the URL's path and query, or the raw value if unparsable. */
 export function pagePath(pageUrl: string) {
   try {
@@ -118,7 +131,7 @@ export function createFeedbackList(
     text.className = "list-item-text";
     const comment = document.createElement("span");
     comment.className = "list-item-comment";
-    comment.textContent = item.comment;
+    comment.textContent = rowLabel(item, labels);
     const page = document.createElement("span");
     page.className = "list-item-page";
     page.textContent = pagePath(item.pageUrl);

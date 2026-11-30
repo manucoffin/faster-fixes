@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { numberPins, readPinArea } from "./pins.js";
+import { hasSelection, numberPins, readPinArea } from "./pins.js";
 
 describe("numberPins", () => {
   it("numbers the pins from 1 in creation order, whatever the list order", () => {
@@ -72,5 +72,24 @@ describe("readPinArea", () => {
         container,
       ),
     ).toBeNull();
+  });
+});
+
+describe("hasSelection", () => {
+  const none = { selector: null, clickX: null, clickY: null, metadata: null };
+
+  it("is false for a Feedback about a narrated Recording", () => {
+    expect(hasSelection(none)).toBe(false);
+    expect(hasSelection({ ...none, metadata: { viewportWidth: 1280 } })).toBe(
+      false,
+    );
+  });
+
+  it("is true for an element, a click point or a transient element's strategies", () => {
+    expect(hasSelection({ ...none, selector: "#submit" })).toBe(true);
+    expect(hasSelection({ ...none, clickX: 0, clickY: 0 })).toBe(true);
+    expect(
+      hasSelection({ ...none, metadata: { selectors: { css: ".toast" } } }),
+    ).toBe(true);
   });
 });

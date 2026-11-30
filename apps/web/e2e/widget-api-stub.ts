@@ -184,11 +184,14 @@ export async function stubWidgetApi(
       const upload = readUploadedNarratedRecording(stubbed);
       const existing = narratedFeedback.get(upload.recordingId);
       if (existing) return json(route, 200, existing);
-      const created = toCreatedItem({
-        comment: upload.data.comment ?? "",
-        pageUrl: upload.data.pageUrl,
-        metadata: upload.data.metadata,
-      });
+      const created = {
+        ...toCreatedItem({
+          comment: upload.data.comment ?? "",
+          pageUrl: upload.data.pageUrl,
+          metadata: upload.data.metadata,
+        }),
+        narratedRecording: { durationMs: upload.data.durationMs },
+      };
       narratedFeedback.set(upload.recordingId, created);
       items = [...items, created];
       createdIds.push(created.id);

@@ -83,6 +83,8 @@ function createdFeedbackRow(overrides: Record<string, unknown> = {}) {
     metadata: null,
     reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
     createdAt: CREATED_AT,
+    recordingForm: "narrated",
+    recordingDurationMs: validPayload.durationMs,
     ...overrides,
   };
 }
@@ -191,6 +193,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       metadata: null,
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
+      narratedRecording: { durationMs: validPayload.durationMs },
     });
   });
 

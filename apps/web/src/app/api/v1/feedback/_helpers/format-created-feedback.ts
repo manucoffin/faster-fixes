@@ -1,3 +1,5 @@
+import { formatNarratedRecording } from "./format-narrated-recording";
+
 type CreatedFeedbackRow = {
   id: string;
   status: string;
@@ -9,6 +11,8 @@ type CreatedFeedbackRow = {
   metadata: unknown;
   reviewer: { id: string; name: string };
   createdAt: Date;
+  recordingForm: string | null;
+  recordingDurationMs: number | null;
 };
 
 /**
@@ -31,5 +35,6 @@ export function formatCreatedFeedback<Row extends CreatedFeedbackRow>(
     metadata: feedback.metadata,
     reviewer: feedback.reviewer,
     createdAt: feedback.createdAt,
+    narratedRecording: formatNarratedRecording(feedback),
   };
 }

@@ -308,6 +308,76 @@ for (const embed of EMBEDS) {
       expect(upload?.data.comment).toBe("The total ignores the discount.");
     });
 
+    test("lists the sent Feedback with its note on the page where it started, with no pin, after a reload too", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      const startedOn = page.url();
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await card
+        .getByRole("textbox", { name: "Add a note (optional)" })
+        .fill("The total ignores the discount.");
+      await card.getByRole("button", { name: "Send" }).click();
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent).toBeVisible();
+      await expect(sent).toBeHidden({ timeout: 5_000 });
+
+      const row = page.getByRole("button", {
+        name: /^The total ignores the discount\./,
+      });
+      await page.getByRole("button", { name: "Start feedback" }).click();
+      await page.getByRole("button", { name: "Show feedback list" }).click();
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(new URL(startedOn).pathname);
+      // No pin and no Selection frame for a Feedback without a Selection.
+      await expect(page.locator("[data-ff-pin-id]")).toHaveCount(0);
+      await expect(page.locator(".pin-area:visible")).toHaveCount(0);
+
+      await page.reload();
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Start feedback" }).click();
+      await page.getByRole("button", { name: "Show feedback list" }).click();
+      await expect(row).toBeVisible();
+      await expect(page.locator("[data-ff-pin-id]")).toHaveCount(0);
+      expect(api.createdIds()).toHaveLength(1);
+    });
+
+    test("lists a sent Feedback without a note under the fallback label with its duration", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await expect(pill.getByText("0:02")).toBeVisible({ timeout: 5_000 });
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await page
+        .getByRole("dialog", { name: "Recording ready" })
+        .getByRole("button", { name: "Send" })
+        .click();
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent).toBeVisible();
+      await expect(sent).toBeHidden({ timeout: 5_000 });
+
+      const [upload] = api.narratedRecordings();
+      if (!upload) throw new Error("No narrated Recording upload");
+      const seconds = Math.round(upload.data.durationMs / 1_000);
+      await page.getByRole("button", { name: "Start feedback" }).click();
+      await page.getByRole("button", { name: "Show feedback list" }).click();
+      await expect(
+        page.getByRole("button", {
+          name: new RegExp(`^Recording, ${seconds} s`),
+        }),
+      ).toBeVisible();
+      await expect(page.locator("[data-ff-pin-id]")).toHaveCount(0);
+    });
+
     test("shows the upload's progress while sending, with every control disabled, and starts no second send", async ({
       page,
     }) => {

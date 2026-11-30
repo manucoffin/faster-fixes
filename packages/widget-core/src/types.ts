@@ -37,6 +37,11 @@ export type FeedbackItem = {
   reviewer: FeedbackReviewer;
   createdAt: string;
   metadata?: Record<string, unknown> | null;
+  /**
+   * The narrated Recording this Feedback is about, which then has no Selection.
+   * `null` or absent for any other Feedback, and from a server older than it.
+   */
+  narratedRecording?: { durationMs: number } | null;
 };
 
 export type FeedbackListResponse = {

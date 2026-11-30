@@ -733,6 +733,7 @@ describe("GET /api/v1/feedback", () => {
           metadata: null,
           reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
           createdAt: CREATED_AT.toISOString(),
+          narratedRecording: null,
         },
       ],
     });
@@ -741,6 +742,42 @@ describe("GET /api/v1/feedback", () => {
       provider: "r2",
       bucket: STORAGE_BUCKET,
     });
+  });
+
+  it("gives a Feedback about a narrated Recording its duration, and no other Feedback one", async () => {
+    widgetApiPrisma.feedback.findMany.mockResolvedValue([
+      {
+        ...listedFeedbackRow,
+        id: "feedback_narrated",
+        comment: "",
+        clickX: null,
+        clickY: null,
+        selector: null,
+        screenshot: null,
+        recordingForm: "narrated",
+        recordingDurationMs: 102_400,
+      },
+      {
+        ...listedFeedbackRow,
+        recordingForm: "automatic",
+        recordingDurationMs: 12_000,
+      },
+    ]);
+
+    const response = await GET(widgetRequest(ROUTE_URL));
+
+    const body = (await response.json()) as {
+      feedback: { id: string; narratedRecording: unknown }[];
+    };
+    expect(
+      body.feedback.map(({ id, narratedRecording }) => ({
+        id,
+        narratedRecording,
+      })),
+    ).toEqual([
+      { id: "feedback_narrated", narratedRecording: { durationMs: 102_400 } },
+      { id: "feedback_1", narratedRecording: null },
+    ]);
   });
 
   it("never returns Custom metadata to a Reviewer", async () => {

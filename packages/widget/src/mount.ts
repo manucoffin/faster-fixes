@@ -30,7 +30,7 @@ import {
 import type { ResolvedDisplayOptions } from "./options.js";
 import type { PinPoint } from "./pin-placement.js";
 import { createPinPopover } from "./pin-popover.js";
-import { createPinLayer, resolveTarget } from "./pins.js";
+import { createPinLayer, hasSelection, resolveTarget } from "./pins.js";
 import type {
   NarratedCapture,
   NarratedTake,
@@ -87,10 +87,12 @@ const NARRATED_SENT_CLOSE_DELAY_MS = 2_000;
 const PENDING_ACTIVATE_DELAY_MS = 100;
 const PENDING_SCROLL_DELAY_MS = 200;
 
-// Resolved and closed Feedback stay in the list but get no pin.
+// Resolved and closed Feedback stay in the list but get no pin, nor does a
+// Feedback without a Selection.
 function isOpenOnPage(item: FeedbackItem, url: string) {
   return (
     item.pageUrl === url &&
+    hasSelection(item) &&
     item.status !== "resolved" &&
     item.status !== "closed"
   );
@@ -313,6 +315,13 @@ export function mountWidget({
       return;
     }
     setMode("narrated-sent");
+    // A retry answered with the Feedback already created must not list it twice.
+    const sent = result.feedback;
+    setFeedbackItems([
+      ...state.current.feedbackItems.filter(({ id }) => id !== sent.id),
+      sent,
+    ]);
+    void loadFeedback();
     narratedSentTimer = setTimeout(() => {
       if (mode === "narrated-sent") setMode("idle");
     }, NARRATED_SENT_CLOSE_DELAY_MS);
