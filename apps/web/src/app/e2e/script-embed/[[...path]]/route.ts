@@ -23,7 +23,10 @@ export async function GET(request: NextRequest) {
   });
   if (!html) return new Response("Not found", { status: 404 });
 
-  return new Response(html, {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
+  const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
+  // A site that denies the microphone with its own security header.
+  if (searchParams.has("microphoneBlocked")) {
+    headers.set("Permissions-Policy", "microphone=()");
+  }
+  return new Response(html, { headers });
 }

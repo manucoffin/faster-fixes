@@ -940,3 +940,153 @@ for (const embed of EMBEDS) {
     });
   });
 }
+
+async function openStartCard(page: Page) {
+  await page.getByRole("button", { name: "Start feedback" }).click();
+  await page.getByRole("button", { name: "Record with your voice" }).click();
+  await page.getByRole("button", { name: "Start recording" }).click();
+}
+
+async function expectFeedbackMode(page: Page) {
+  await expect(
+    page.getByRole("button", { name: "Exit feedback mode" }),
+  ).toBeVisible();
+  await page.locator("h1").click();
+  await expect(page.getByPlaceholder("Describe the issue...")).toBeVisible();
+}
+
+for (const embed of EMBEDS) {
+  test.describe(`narrated Recording, microphone refused or blocked (${embed.name})`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route("**/api/auth/get-session", (route) =>
+        route.fulfill({ contentType: "application/json", body: "null" }),
+      );
+      await seedReviewerToken(page);
+      await keepMicrophoneStreams(page);
+    });
+
+    test("shows the refused card, then Retry starts the Recording once the microphone is allowed", async ({
+      page,
+      context,
+      browserName,
+    }) => {
+      // Firefox grants its fake microphone through its preferences: no refusal.
+      test.skip(browserName !== "chromium", "needs a refusable microphone");
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      await openStartCard(page);
+
+      const refused = page.getByRole("dialog", {
+        name: "The microphone is off",
+      });
+      await expect(refused).toBeVisible();
+      await expect(
+        refused.getByText(
+          "A recording needs your voice. Allow the microphone for this site in your browser, or leave a written comment.",
+        ),
+      ).toBeVisible();
+      await expect(
+        refused.getByRole("button", { name: "Retry" }),
+      ).toBeFocused();
+      await expect(
+        refused.getByRole("button", { name: "Comment on an element" }),
+      ).toBeVisible();
+      await expect(
+        refused.getByRole("button", { name: "Close" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("group", { name: "Recording the page and your voice" }),
+      ).toHaveCount(0);
+      expect(await microphoneTrackStates(page)).toEqual([]);
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+
+      await context.grantPermissions(["microphone"]);
+      await refused.getByRole("button", { name: "Retry" }).click();
+
+      const pill = page.getByRole("group", {
+        name: "Recording the page and your voice",
+      });
+      await expect(pill).toBeVisible();
+      expect(await microphoneTrackStates(page)).toEqual(["live"]);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording ready" }),
+      ).toBeVisible();
+      expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+    });
+
+    test("leaves the refused card for feedback mode on Comment on an element, and closes it on Close", async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium", "needs a refusable microphone");
+      await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      await openStartCard(page);
+      const refused = page.getByRole("dialog", {
+        name: "The microphone is off",
+      });
+      await refused.getByRole("button", { name: "Close" }).click();
+      await expect(refused).toBeHidden();
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+
+      await openStartCard(page);
+      await refused
+        .getByRole("button", { name: "Comment on an element" })
+        .click();
+      await expect(refused).toBeHidden();
+      await expectFeedbackMode(page);
+    });
+  });
+}
+
+test.describe("narrated Recording, microphone blocked by the site", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    // Granted, so only the site's policy can stop the microphone.
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("shows the unavailable card with no microphone, whose Comment on an element enters feedback mode", async ({
+    page,
+    browserName,
+  }) => {
+    // Firefox ignores the `Permissions-Policy` header unless a preference
+    // turns it on, so the site cannot block its microphone this way.
+    test.skip(
+      browserName !== "chromium",
+      "enforces no Permissions-Policy header",
+    );
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed?microphoneBlocked");
+
+    await openStartCard(page);
+
+    const unavailable = page.getByRole("dialog", {
+      name: "Recording is unavailable here",
+    });
+    await expect(unavailable).toBeVisible();
+    await expect(
+      unavailable.getByText(
+        "This site does not allow the microphone. You can leave a written comment.",
+      ),
+    ).toBeVisible();
+    expect(await microphoneTrackStates(page)).toEqual([]);
+    await expect.poll(() => readNarratedStore(page)).toBeNull();
+    expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+
+    await unavailable
+      .getByRole("button", { name: "Comment on an element" })
+      .click();
+    await expect(unavailable).toBeHidden();
+    await expectFeedbackMode(page);
+  });
+});

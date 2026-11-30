@@ -7,6 +7,8 @@ import type {
   NarratedTake,
   PageRecording,
 } from "./contract.js";
+import { isMicrophoneBlocked } from "./microphone-policy.js";
+import type { PolicyDocument } from "./microphone-policy.js";
 import { openNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
 import { gzipEvents } from "./recording-file.js";
@@ -21,13 +23,9 @@ const EVENTS_FLUSH_MS = 1_000;
 // One page session in this document: crossing a full page load is document 2.
 const AUDIO_SEGMENT = 0;
 
-// What `getUserMedia` rejects with when the Reviewer, the browser's memory of
-// their answer, or the site's `Permissions-Policy` denies the microphone.
-const REFUSED_ERRORS = new Set(["NotAllowedError", "SecurityError"]);
-
 type Microphone =
   | { outcome: "granted"; stream: MediaStream }
-  | { outcome: "refused" | "failed" };
+  | { outcome: "refused" | "blocked" | "failed" };
 
 async function requestMicrophone(): Promise<Microphone> {
   try {
@@ -36,9 +34,12 @@ async function requestMicrophone(): Promise<Microphone> {
     });
     return { outcome: "granted", stream };
   } catch (error) {
-    const refused =
-      error instanceof DOMException && REFUSED_ERRORS.has(error.name);
-    return { outcome: refused ? "refused" : "failed" };
+    if (!(error instanceof DOMException)) return { outcome: "failed" };
+    // The Reviewer's answer, given now or remembered by the browser.
+    if (error.name === "NotAllowedError") return { outcome: "refused" };
+    // Firefox's answer to a policy that denies the microphone.
+    if (error.name === "SecurityError") return { outcome: "blocked" };
+    return { outcome: "failed" };
   }
 }
 
@@ -94,6 +95,10 @@ export async function startNarratedRecording(
   page: PageRecording,
   { onFailure, maxDurationSeconds }: NarratedStartOptions,
 ): Promise<NarratedStart> {
+  // Never prompts on a site that denies the microphone.
+  if (isMicrophoneBlocked(document as PolicyDocument)) {
+    return { outcome: "blocked" };
+  }
   await pendingErase;
   // Opened before the microphone: a store that cannot open never prompts.
   const opened = await openStore();

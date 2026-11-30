@@ -12,6 +12,7 @@ export type NarratedCardMode =
   | "narrated-sent"
   | "narrated-send-failed"
   | "narrated-plan-refused"
+  | "narrated-microphone-refused"
   | "narrated-unavailable";
 
 type NarratedCardActions = {
@@ -28,6 +29,8 @@ type NarratedCardActions = {
   onRecordAgain: () => void;
   /** Leaves the flow for feedback mode. */
   onCommentInstead: () => void;
+  /** Requests the microphone again after a refusal. */
+  onRetryMicrophone: () => void;
 };
 
 type CardView = {
@@ -80,6 +83,7 @@ export function createNarratedCard(
     onDiscard,
     onRecordAgain,
     onCommentInstead,
+    onRetryMicrophone,
   }: NarratedCardActions,
 ): NarratedCard {
   const card = document.createElement("div");
@@ -255,6 +259,22 @@ export function createNarratedCard(
     };
   }
 
+  // Nothing was recorded; "Retry" asks the browser again, which answers at
+  // once with the remembered refusal until the Reviewer allows it.
+  function microphoneRefused(): CardView {
+    const retry = button(labels.retryButton, "primary", onRetryMicrophone);
+    return {
+      title: labels.narratedMicrophoneRefusedTitle,
+      lines: [labels.narratedMicrophoneRefused],
+      actions: [
+        button(labels.closeButton, "secondary", onClose),
+        button(labels.narratedCommentInstead, "secondary", onCommentInstead),
+        retry,
+      ],
+      focus: retry,
+    };
+  }
+
   function unavailable(): CardView {
     const commentInstead = button(
       labels.narratedCommentInstead,
@@ -280,6 +300,7 @@ export function createNarratedCard(
     "narrated-sent": sent,
     "narrated-send-failed": sendFailed,
     "narrated-plan-refused": planRefused,
+    "narrated-microphone-refused": microphoneRefused,
     "narrated-unavailable": unavailable,
   };
 

@@ -127,8 +127,9 @@ for (const fixture of [
     });
 
     // The headless shell opens no microphone, so the start fails here and
-    // ends on the unavailable card.
-    test("shows the unavailable card when the microphone is refused, whose Comment on an element enters feedback mode", async ({
+    // ends on the unavailable card. A refusal has its own card, covered with
+    // a real microphone in the capture spec.
+    test("shows the unavailable card when no microphone can be opened, whose Comment on an element enters feedback mode", async ({
       page,
     }) => {
       await expandToolbar(page);

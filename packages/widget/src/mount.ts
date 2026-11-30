@@ -245,7 +245,12 @@ export function mountWidget({
       },
     });
     if (started.outcome !== "started") {
-      if (isCurrent()) setMode("narrated-unavailable");
+      if (!isCurrent()) return;
+      setMode(
+        started.outcome === "refused"
+          ? "narrated-microphone-refused"
+          : "narrated-unavailable",
+      );
       return;
     }
     // Granted after "Cancel": the microphone is released at once.
@@ -622,6 +627,7 @@ export function mountWidget({
           onDiscard: () => setMode("idle"),
           onRecordAgain: () => setMode("narrated-intro"),
           onCommentInstead: () => setMode("annotating"),
+          onRetryMicrophone: () => void startNarration(),
         },
       )
     : null;

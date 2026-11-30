@@ -86,12 +86,14 @@ export type NarratedCapture = {
 };
 
 /**
- * How the start ended. `refused` is a microphone the Reviewer or the site
- * denied; `failed` is anything else. Never an exception.
+ * How the start ended. `refused` is a microphone the Reviewer denied, now or
+ * remembered by the browser; `blocked` is one the site's `Permissions-Policy`
+ * denies; `failed` is anything else. Never an exception.
  */
 export type NarratedStart =
   | { outcome: "started"; capture: NarratedCapture }
   | { outcome: "refused" }
+  | { outcome: "blocked" }
   | { outcome: "failed" };
 
 export type NarratedStartOptions = {
