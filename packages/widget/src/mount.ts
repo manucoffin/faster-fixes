@@ -179,6 +179,9 @@ export function mountWidget({
   // Recording alone, from its start to its end.
   let narratedPage: PageRecording | null = null;
   let narratedTake: NarratedTake | null = null;
+  // The viewport at the stop, held in memory beside the take and attached
+  // once the Feedback exists. Never written to the origin's store.
+  let narratedScreenshot: Promise<Blob | null> | null = null;
   // Whether the take stopped by itself at a limit, for the card after it.
   let narratedAtLimit = false;
   // Tells a start still waiting on the microphone that it was abandoned.
@@ -205,6 +208,7 @@ export function mountWidget({
     ) {
       void narratedTake?.kept.erase();
       narratedTake = null;
+      narratedScreenshot = null;
       narratedAtLimit = false;
     }
     clearTimeout(narratedSentTimer);
@@ -311,6 +315,9 @@ export function mountWidget({
       setMode("narrated-unavailable");
       return;
     }
+    // Once the events have stopped, so the capture's own sandbox frame is
+    // not in them, and before the card shows.
+    narratedScreenshot = captureViewportScreenshot();
     narratedTake = take;
     narratedAtLimit = atLimit;
     setMode("narrated-ready");
@@ -323,6 +330,7 @@ export function mountWidget({
 
   async function sendNarration(note: string) {
     const take = narratedTake;
+    const screenshot = narratedScreenshot;
     if (
       !take ||
       (mode !== "narrated-ready" && mode !== "narrated-send-failed")
@@ -359,8 +367,9 @@ export function mountWidget({
       return;
     }
     setMode("narrated-sent");
-    // A retry answered with the Feedback already created must not list it twice.
     const sent = result.feedback;
+    if (screenshot) void attachScreenshot(sent.id, screenshot);
+    // A retry answered with the Feedback already created must not list it twice.
     setFeedbackItems([
       ...state.current.feedbackItems.filter(({ id }) => id !== sent.id),
       sent,

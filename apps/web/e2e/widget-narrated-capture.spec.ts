@@ -8,10 +8,12 @@ import {
   readUploadedRecording,
 } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { WIDGET_API_ORIGIN, stubWidgetApi } from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
 
 // The microphone is the browser's fake device, set up in the Playwright config.
+
+const SCREENSHOT_PATH = /^\/api\/v1\/feedback\/[^/]+\/screenshot$/;
 
 const EMBEDS = [
   { name: "script embed", path: "/e2e/script-embed" },
@@ -415,6 +417,60 @@ for (const embed of EMBEDS) {
       expect(upload.data.audioSegments[0]?.startedAt).toBeLessThanOrEqual(
         upload.events[0]?.timestamp ?? 0,
       );
+    });
+
+    test("attaches the Screenshot taken at the stop once the Feedback exists", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(card).toBeVisible();
+      // Held in memory until the send: nothing leaves before it.
+      await page.waitForTimeout(1_000);
+      expect(api.requestsTo("PUT", SCREENSHOT_PATH)).toHaveLength(0);
+      await card.getByRole("button", { name: "Send" }).click();
+
+      await expect
+        .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
+          timeout: 20_000,
+        })
+        .toBe(1);
+      const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
+      expect(attach?.path).toBe(
+        `/api/v1/feedback/${api.createdIds()[0]}/screenshot`,
+      );
+      expect(attach?.body?.length).toBeGreaterThan(0);
+      const order = api.requests.map(({ method, path }) => `${method} ${path}`);
+      expect(order.indexOf(`PUT ${attach?.path}`)).toBeGreaterThan(
+        order.indexOf(`POST ${NARRATED_RECORDING_PATH}`),
+      );
+    });
+
+    test("still shows Recording sent. when the Screenshot request fails", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.route(
+        `${WIDGET_API_ORIGIN}/api/v1/feedback/*/screenshot`,
+        (route) => route.abort("failed"),
+      );
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await page
+        .getByRole("dialog", { name: "Recording ready" })
+        .getByRole("button", { name: "Send" })
+        .click();
+
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent).toBeVisible();
+      await expect(sent).toBeHidden({ timeout: 5_000 });
+      expect(api.narratedRecordings()).toHaveLength(1);
     });
 
     test("sends the note typed on the card as the Feedback's comment, and keeps it in the origin's store", async ({
@@ -842,6 +898,12 @@ for (const embed of EMBEDS) {
       expect(upload?.events[0]?.timestamp).toBeGreaterThanOrEqual(
         restartedBy - 1_000,
       );
+      // The first take's Screenshot went with it.
+      await expect
+        .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
+          timeout: 20_000,
+        })
+        .toBe(1);
     });
     test("keeps the Recording in the origin's store while it is made, and erases it once sent", async ({
       page,
