@@ -60,6 +60,11 @@ export type RecordingBuffer<E, M> = {
   copy: () => Recording<E, M>[];
   /** Empties the buffer and starts a new page session with a full snapshot. */
   reset: (marker: M) => void;
+  /**
+   * Empties the buffer and starts over with a full snapshot, in the same page
+   * session, so the Recording it gives carries no marker.
+   */
+  restart: () => void;
 };
 
 /**
@@ -147,6 +152,11 @@ export function createRecordingBuffer<E, M>(
       marker = nextMarker;
       slices = [];
       startSlice(true);
+    },
+
+    restart() {
+      slices = [];
+      startSlice(false);
     },
   };
 }

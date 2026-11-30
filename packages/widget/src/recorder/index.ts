@@ -48,8 +48,11 @@ function loadNavigationType() {
 const idle: PageRecording = {
   take: () => Promise.resolve(null),
   resume() {},
+  narrate: () => null,
   stop() {},
 };
+
+export { startNarratedRecording } from "./narrated-capture.js";
 
 /**
  * Records the page into the buffer from now until `stop`. Silent on failure:
@@ -60,6 +63,9 @@ export function startRecording(): PageRecording {
     // From the Selection to the end of comment mode: the events of that time
     // are dropped, and a full snapshot on resume makes up for them.
     let suspended = false;
+    // While a narrated Recording runs, every event goes to it and none to the
+    // buffer: no slicing and no timed checkpoint.
+    let narratedSink: ((event: eventWithTime) => void) | null = null;
     const buffer = createRecordingBuffer<eventWithTime, PageSessionMarker>({
       takeFullSnapshot: () => record.takeFullSnapshot(),
       marker: sessionMarker(loadNavigationType()),
@@ -67,7 +73,8 @@ export function startRecording(): PageRecording {
     });
     const stopRecord = record({
       emit: (event) => {
-        if (!suspended) buffer.add(event);
+        if (narratedSink) narratedSink(event);
+        else if (!suspended) buffer.add(event);
       },
       sampling: {
         mousemove: MOUSEMOVE_SAMPLE_MS,
@@ -89,7 +96,7 @@ export function startRecording(): PageRecording {
     if (!stopRecord) return idle;
     // A hidden tab takes no periodic snapshot; the next tick once visible does.
     const timer = setInterval(() => {
-      if (!suspended && !document.hidden) buffer.tick();
+      if (!suspended && !narratedSink && !document.hidden) buffer.tick();
     }, TICK_MS);
     // A return through the back/forward cache starts a new page session.
     const onPageShow = (event: PageTransitionEvent) => {
@@ -111,7 +118,21 @@ export function startRecording(): PageRecording {
         suspended = false;
         record.takeFullSnapshot();
       },
+      narrate(sink) {
+        if (narratedSink) return null;
+        narratedSink = sink;
+        suspended = false;
+        // The snapshot the restart asks for goes to the sink, opening the
+        // narrated Recording, while the buffer is left empty.
+        buffer.restart();
+        return () => {
+          if (narratedSink !== sink) return;
+          narratedSink = null;
+          buffer.restart();
+        };
+      },
       stop() {
+        narratedSink = null;
         clearInterval(timer);
         window.removeEventListener("pageshow", onPageShow);
         stopRecord();

@@ -3,12 +3,18 @@ import type { Labels } from "@fasterfixes/core";
 import { createActionButton } from "./popover-shell.js";
 
 /** The Widget modes of the narrated Recording flow that show a card. */
-export type NarratedCardMode = "narrated-intro" | "narrated-unavailable";
+export type NarratedCardMode =
+  | "narrated-intro"
+  | "narrated-prompt"
+  | "narrated-ready"
+  | "narrated-unavailable";
 
 type NarratedCardActions = {
   /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
   onClose: () => void;
   onStart: () => void;
+  /** Leaves the card after the stop. Sending it is not built yet. */
+  onCloseReady: () => void;
   /** Leaves the flow for feedback mode. */
   onCommentInstead: () => void;
 };
@@ -23,8 +29,11 @@ type CardView = {
 
 export type NarratedCard = {
   element: HTMLElement;
-  /** Shows the card of a narrated mode. */
-  show: (mode: NarratedCardMode) => void;
+  /**
+   * Shows the card of a narrated mode. `durationMs` is the stopped
+   * Recording's, for the card after the stop.
+   */
+  show: (mode: NarratedCardMode, durationMs?: number) => void;
   close: () => void;
 };
 
@@ -41,7 +50,7 @@ export function createNarratedCard(
   document: Document,
   labels: Labels,
   maxDurationSeconds: number,
-  { onClose, onStart, onCommentInstead }: NarratedCardActions,
+  { onClose, onStart, onCloseReady, onCommentInstead }: NarratedCardActions,
 ): NarratedCard {
   const card = document.createElement("div");
   card.className = "card";
@@ -49,8 +58,11 @@ export function createNarratedCard(
   const titleId = "ff-narrated-card-title";
   card.setAttribute("aria-labelledby", titleId);
   card.hidden = true;
+  let shown: NarratedCardMode | null = null;
   card.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") onClose();
+    if (event.key !== "Escape") return;
+    if (shown === "narrated-ready") onCloseReady();
+    else onClose();
   });
 
   function button(
@@ -76,6 +88,28 @@ export function createNarratedCard(
     };
   }
 
+  // While the browser's own prompt is open; "Cancel" releases the microphone
+  // the moment it is granted.
+  function prompt(): CardView {
+    const cancel = button(labels.cancelButton, "secondary", onClose);
+    return {
+      title: labels.narratedMicrophonePromptTitle,
+      lines: [labels.narratedMicrophonePrompt],
+      actions: [cancel],
+      focus: cancel,
+    };
+  }
+
+  function ready(durationMs: number): CardView {
+    const close = button(labels.closeButton, "secondary", onCloseReady);
+    return {
+      title: labels.narratedReadyTitle,
+      lines: [labels.narratedDuration(Math.round(durationMs / 1_000))],
+      actions: [close],
+      focus: close,
+    };
+  }
+
   function unavailable(): CardView {
     const commentInstead = button(
       labels.narratedCommentInstead,
@@ -93,15 +127,18 @@ export function createNarratedCard(
     };
   }
 
-  const views: Record<NarratedCardMode, () => CardView> = {
+  const views: Record<NarratedCardMode, (durationMs: number) => CardView> = {
     "narrated-intro": intro,
+    "narrated-prompt": prompt,
+    "narrated-ready": ready,
     "narrated-unavailable": unavailable,
   };
 
   return {
     element: card,
-    show(mode) {
-      const view = views[mode]();
+    show(mode, durationMs = 0) {
+      shown = mode;
+      const view = views[mode](durationMs);
       const title = document.createElement("p");
       title.className = "card-title";
       title.id = titleId;
@@ -120,6 +157,7 @@ export function createNarratedCard(
       view.focus.focus();
     },
     close() {
+      shown = null;
       card.hidden = true;
       card.replaceChildren();
     },

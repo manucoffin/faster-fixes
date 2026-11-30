@@ -126,8 +126,9 @@ for (const fixture of [
       expect(await microphoneRequests(page)).toBe(0);
     });
 
-    // Recording is not built yet: the start leads to the unavailable card.
-    test("shows the unavailable card on Start recording, whose Comment on an element enters feedback mode", async ({
+    // The headless shell opens no microphone, so the start fails here and
+    // ends on the unavailable card.
+    test("shows the unavailable card when the microphone is refused, whose Comment on an element enters feedback mode", async ({
       page,
     }) => {
       await expandToolbar(page);

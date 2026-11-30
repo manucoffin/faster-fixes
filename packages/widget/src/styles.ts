@@ -458,6 +458,51 @@ export const WIDGET_CSS = `
     pointer-events: auto;
   }
 
+  /* Stands in the toolbar's place while a narrated Recording runs. */
+  .pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 40px;
+    padding: 10px 0 4px;
+    border-radius: 20px;
+    background-color: var(--ff-background);
+    color: var(--ff-foreground);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    font: 500 11px/1 var(--ff-font-family);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pill-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #ef4444;
+    animation: ff-recording-pulse 1.4s ease-in-out infinite;
+  }
+
+  .pill-stop {
+    margin-left: 0;
+    color: var(--ff-foreground);
+    cursor: pointer;
+  }
+
+  .pill-stop:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 1px;
+  }
+
+  @keyframes ff-recording-pulse {
+    50% { opacity: 0.35; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pill-dot {
+      animation: none;
+    }
+  }
+
   .card-title {
     margin: 0 0 6px;
     font-weight: 600;

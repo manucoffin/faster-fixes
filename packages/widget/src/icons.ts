@@ -45,6 +45,8 @@ const ICONS = {
     ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2" }],
     ["line", { x1: "12", y1: "19", x2: "12", y2: "22" }],
   ],
+  // Drawn filled, the universal stop square.
+  stop: [["path", { d: "M7 7h10v10H7z" }]],
   close: [
     ["line", { x1: "18", y1: "6", x2: "6", y2: "18" }],
     ["line", { x1: "6", y1: "6", x2: "18", y2: "18" }],

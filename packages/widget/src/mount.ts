@@ -15,6 +15,7 @@ import { createFeedbackList } from "./feedback-list.js";
 import { createNarratedCard } from "./narrated-card.js";
 import type { NarratedCardMode } from "./narrated-card.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
+import { createNarratedPill } from "./narrated-pill.js";
 import { buildFeedbackPayload } from "./feedback-payload.js";
 import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
@@ -30,6 +31,8 @@ import type { PinPoint } from "./pin-placement.js";
 import { createPinPopover } from "./pin-popover.js";
 import { createPinLayer, resolveTarget } from "./pins.js";
 import type {
+  NarratedCapture,
+  NarratedTake,
   PageRecording,
   RecorderModule,
   RecordingFile,
@@ -59,10 +62,19 @@ type MountInput = {
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
 // The narrated modes take over the Widget: no annotation, no Selection.
-type WidgetMode = "idle" | "annotating" | "selected" | NarratedCardMode;
+type WidgetMode =
+  | "idle"
+  | "annotating"
+  | "selected"
+  | NarratedCardMode
+  | "narrated-recording";
 
-function isNarratedMode(mode: WidgetMode): mode is NarratedCardMode {
+function isNarratedMode(mode: WidgetMode) {
   return mode.startsWith("narrated-");
+}
+
+function isNarratedCardMode(mode: WidgetMode): mode is NarratedCardMode {
+  return isNarratedMode(mode) && mode !== "narrated-recording";
 }
 
 const sessionStore = () => window.sessionStorage;
@@ -149,8 +161,21 @@ export function mountWidget({
     recording: Promise<RecordingFile | null> | null;
   } | null = null;
 
+  // The narrated Recording in progress, then its take once stopped. Sending
+  // the take is not built yet: it is held for the card after the stop.
+  let narration: NarratedCapture | null = null;
+  let narratedTake: NarratedTake | null = null;
+  // Tells a start still waiting on the microphone that it was abandoned.
+  let narratedAttempt = 0;
+
   function setMode(next: WidgetMode) {
     mode = next;
+    // Leaving the Recording by any way but the stop releases the microphone.
+    if (next !== "narrated-recording" && narration) {
+      narration.discard();
+      narration = null;
+    }
+    if (next !== "narrated-ready") narratedTake = null;
     // Annotating and commenting take over the page; a pin popover would sit in the way.
     if (next !== "idle") closePinPopover();
     // The card stands beside the collapsed button, in the list's place.
@@ -164,9 +189,65 @@ export function mountWidget({
       areaFrame.hide();
       recording?.resume();
     }
+    // The pill stands in the toolbar's place while recording.
+    toolbar.element.hidden = next === "narrated-recording";
+    if (next === "narrated-recording" && narration) {
+      narratedPill.show(narration.startedAt);
+    } else {
+      narratedPill.hide();
+    }
     // After the toolbar, so the card takes the focus the toolbar just moved.
-    if (isNarratedMode(next)) narratedCard?.show(next);
-    else narratedCard?.close();
+    if (isNarratedCardMode(next)) {
+      narratedCard?.show(next, narratedTake?.durationMs);
+    } else {
+      narratedCard?.close();
+    }
+  }
+
+  async function startNarration() {
+    setMode("narrated-prompt");
+    narratedAttempt += 1;
+    const attempt = narratedAttempt;
+    const isCurrent = () =>
+      !destroyed && attempt === narratedAttempt && mode === "narrated-prompt";
+    const module = await recorderFile;
+    if (!isCurrent()) return;
+    // The shared rrweb instance: without it there is nothing to narrate.
+    if (!module || !recording) {
+      setMode("narrated-unavailable");
+      return;
+    }
+    let capture: NarratedCapture | null = null;
+    const started = await module.startNarratedRecording(recording, {
+      onFailure() {
+        if (capture && narration === capture) {
+          narration = null;
+          setMode("narrated-unavailable");
+        }
+      },
+    });
+    if (started.outcome !== "started") {
+      if (isCurrent()) setMode("narrated-unavailable");
+      return;
+    }
+    // Granted after "Cancel": the microphone is released at once.
+    if (!isCurrent()) {
+      started.capture.discard();
+      return;
+    }
+    capture = started.capture;
+    narration = capture;
+    setMode("narrated-recording");
+  }
+
+  async function stopNarration() {
+    const capture = narration;
+    if (!capture) return;
+    narration = null;
+    const take = await capture.stop();
+    if (destroyed || mode !== "narrated-recording") return;
+    narratedTake = take;
+    setMode("narrated-ready");
   }
 
   const overlay = document.createElement("div");
@@ -452,12 +533,17 @@ export function mountWidget({
         narratedRecording.maxDurationSeconds,
         {
           onClose: () => setMode("idle"),
-          // Recording itself is not built yet: the start ends on the unavailable card.
-          onStart: () => setMode("narrated-unavailable"),
+          onStart: () => void startNarration(),
+          // Drops the take: sending it is not built yet.
+          onCloseReady: () => setMode("idle"),
           onCommentInstead: () => setMode("annotating"),
         },
       )
     : null;
+
+  const narratedPill = createNarratedPill(document, options.labels, {
+    onStop: () => void stopNarration(),
+  });
 
   const toolbar = createToolbar(document, options, {
     onStart: () => setMode("annotating"),
@@ -471,7 +557,8 @@ export function mountWidget({
   const stack = document.createElement("div");
   stack.className = "stack";
   applyStackLayout(stack, options.position);
-  stack.append(toolbar.element, list.element);
+  // First, so it sits nearest the screen edge in the toolbar's place.
+  stack.append(narratedPill.element, toolbar.element, list.element);
   if (narratedCard) stack.append(narratedCard.element);
   shadow.append(overlay, hint, stack);
 
