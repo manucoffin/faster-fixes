@@ -47,6 +47,25 @@ function canRecord(browser: BrowserCapabilities) {
 }
 
 /**
+ * The narrated Recording as the server offers it in `config`, or `null` when
+ * it does not: a server older than the feature sends no field. Read at mount
+ * and again on "Start recording".
+ */
+export function readNarratedRecordingOffer(
+  config: WidgetConfig,
+): NarratedRecordingOffer | null {
+  const maxDurationSeconds = config.narratedRecordingMaxDurationSeconds;
+  if (
+    config.narratedRecordingOffered !== true ||
+    typeof maxDurationSeconds !== "number" ||
+    maxDurationSeconds <= 0
+  ) {
+    return null;
+  }
+  return { maxDurationSeconds };
+}
+
+/**
  * Whether the microphone control is shown, and with which maximum. `null`
  * means absent, with no message: the option is off, the server does not offer
  * it (a server older than the feature sends no field), the browser cannot
@@ -58,16 +77,12 @@ export function resolveNarratedRecordingOffer({
   client,
   browser,
 }: OfferInput): NarratedRecordingOffer | null {
-  const maxDurationSeconds = config.narratedRecordingMaxDurationSeconds;
   if (
     !enabled ||
-    config.narratedRecordingOffered !== true ||
-    typeof maxDurationSeconds !== "number" ||
-    maxDurationSeconds <= 0 ||
     typeof client.sendNarratedRecording !== "function" ||
     !canRecord(browser)
   ) {
     return null;
   }
-  return { maxDurationSeconds };
+  return readNarratedRecordingOffer(config);
 }

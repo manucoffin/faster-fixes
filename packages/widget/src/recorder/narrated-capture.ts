@@ -85,15 +85,16 @@ function eraser(store: NarratedStore, writes: () => Promise<unknown>) {
 }
 
 /**
- * Requests the microphone, then records the page through the automatic
- * Recording's rrweb instance and the voice through `MediaRecorder`, until
+ * Requests the microphone while the config read again on "Start recording"
+ * settles, then records the page through `page`'s rrweb instance and the
+ * voice through `MediaRecorder`, until
  * `stop` or `discard`. Everything is written to the origin's local store as
  * it is produced, and the take is read back from it at the stop. Never throws:
  * a failure releases the microphone and erases the store.
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure, maxDurationSeconds }: NarratedStartOptions,
+  { onFailure, offer }: NarratedStartOptions,
 ): Promise<NarratedStart> {
   // Never prompts on a site that denies the microphone.
   if (isMicrophoneBlocked(document as PolicyDocument)) {
@@ -104,12 +105,20 @@ export async function startNarratedRecording(
   const opened = await openStore();
   if (!opened) return { outcome: "failed" };
   const store: NarratedStore = opened;
-  const microphone = await requestMicrophone();
+  // The config read again on "Start recording" decides before anything is
+  // recorded: a server that no longer offers it never gets a Recording.
+  const [microphone, offered] = await Promise.all([requestMicrophone(), offer]);
+  if (!offered) {
+    if (microphone.outcome === "granted") release(microphone.stream);
+    store.close();
+    return { outcome: "withdrawn" };
+  }
   if (microphone.outcome !== "granted") {
     store.close();
     return { outcome: microphone.outcome };
   }
   const { stream } = microphone;
+  const { maxDurationSeconds } = offered;
 
   const recordingId = crypto.randomUUID();
   const pageUrl = window.location.href;

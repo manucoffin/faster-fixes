@@ -14,6 +14,7 @@ import { createCommentPopover } from "./comment-popover.js";
 import { createFeedbackList } from "./feedback-list.js";
 import { createNarratedCard } from "./narrated-card.js";
 import type { NarratedCardMode } from "./narrated-card.js";
+import { readNarratedRecordingOffer } from "./narrated-eligibility.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
 import { createNarratedPill } from "./narrated-pill.js";
 import { resolveCustomMetadata } from "./custom-metadata.js";
@@ -33,9 +34,9 @@ import { createPinPopover } from "./pin-popover.js";
 import { createPinLayer, hasSelection, resolveTarget } from "./pins.js";
 import type {
   NarratedCapture,
+  LoadRecorder,
   NarratedTake,
   PageRecording,
-  RecorderModule,
   RecordingFile,
 } from "./recorder/contract.js";
 import { uploadRecording } from "./recording-upload.js";
@@ -56,7 +57,11 @@ type MountInput = {
   reviewerToken: string;
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
-  recorder: Promise<RecorderModule | null> | undefined;
+  /**
+   * Fetches the recorder file: at mount for the automatic Recording, else on
+   * "Start recording". Without it there is no Recording.
+   */
+  loadRecorder: LoadRecorder | undefined;
   /** Where a narrated Recording can be made; `null` leaves the control out. */
   narratedRecording: NarratedRecordingOffer | null;
 };
@@ -122,7 +127,7 @@ export function mountWidget({
   client,
   reviewerToken,
   branding,
-  recorder: recorderFile,
+  loadRecorder,
   narratedRecording,
 }: MountInput): Widget {
   const host = document.createElement("div");
@@ -152,7 +157,7 @@ export function mountWidget({
   // The recorder file may still be on its way; it starts when it arrives.
   let recording: PageRecording | null = null;
   if (options.captureRecording) {
-    void recorderFile?.then((module) => {
+    void loadRecorder?.().then((module) => {
       if (module && !destroyed) recording = module.startRecording();
     });
   }
@@ -170,6 +175,9 @@ export function mountWidget({
   // The narrated Recording in progress, then its take once stopped, held
   // until it is sent or dropped.
   let narration: NarratedCapture | null = null;
+  // With the automatic Recording off, the page is recorded for the narrated
+  // Recording alone, from its start to its end.
+  let narratedPage: PageRecording | null = null;
   let narratedTake: NarratedTake | null = null;
   // Tells a start still waiting on the microphone that it was abandoned.
   let narratedAttempt = 0;
@@ -181,6 +189,10 @@ export function mountWidget({
     if (next !== "narrated-recording" && narration) {
       narration.discard();
       narration = null;
+    }
+    if (next !== "narrated-recording" && narratedPage) {
+      narratedPage.stop();
+      narratedPage = null;
     }
     // Dropping the take erases it from the origin: after a send, a discard
     // or a refusal for the Plan. A failed send keeps it for a retry.
@@ -227,16 +239,25 @@ export function mountWidget({
     const attempt = narratedAttempt;
     const isCurrent = () =>
       !destroyed && attempt === narratedAttempt && mode === "narrated-prompt";
-    const module = await recorderFile;
+    const loaded = narratedRecording;
+    // Read again at once, so it runs beside the microphone request. A failed
+    // read goes on with the config loaded at mount.
+    const offer = client
+      .getConfig()
+      .then(readNarratedRecordingOffer, () => loaded);
+    const module = await (loadRecorder?.() ?? null);
     if (!isCurrent()) return;
-    // The shared rrweb instance: without it there is nothing to narrate.
-    if (!module || !recording || !narratedRecording) {
+    if (!module || !loaded) {
       setMode("narrated-unavailable");
       return;
     }
+    // The automatic Recording's rrweb instance when it runs, else one of the
+    // narrated Recording's own.
+    const page = recording ?? module.startRecording();
+    const onDemand = page === recording ? null : page;
     let capture: NarratedCapture | null = null;
-    const started = await module.startNarratedRecording(recording, {
-      maxDurationSeconds: narratedRecording.maxDurationSeconds,
+    const started = await module.startNarratedRecording(page, {
+      offer,
       onFailure() {
         if (capture && narration === capture) {
           narration = null;
@@ -245,6 +266,7 @@ export function mountWidget({
       },
     });
     if (started.outcome !== "started") {
+      onDemand?.stop();
       if (!isCurrent()) return;
       setMode(
         started.outcome === "refused"
@@ -256,10 +278,12 @@ export function mountWidget({
     // Granted after "Cancel": the microphone is released at once.
     if (!isCurrent()) {
       started.capture.discard();
+      onDemand?.stop();
       return;
     }
     capture = started.capture;
     narration = capture;
+    narratedPage = onDemand;
     setMode("narrated-recording");
   }
 
@@ -291,7 +315,7 @@ export function mountWidget({
       return;
     }
     setMode("narrated-sending");
-    const module = await recorderFile;
+    const module = await (loadRecorder?.() ?? null);
     const result = module
       ? await module.sendNarratedRecording(
           take,

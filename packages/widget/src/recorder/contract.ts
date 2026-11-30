@@ -88,17 +88,23 @@ export type NarratedCapture = {
 /**
  * How the start ended. `refused` is a microphone the Reviewer denied, now or
  * remembered by the browser; `blocked` is one the site's `Permissions-Policy`
- * denies; `failed` is anything else. Never an exception.
+ * denies; `withdrawn` is a server that no longer offers the narrated
+ * Recording; `failed` is anything else. Never an exception.
  */
 export type NarratedStart =
   | { outcome: "started"; capture: NarratedCapture }
   | { outcome: "refused" }
   | { outcome: "blocked" }
+  | { outcome: "withdrawn" }
   | { outcome: "failed" };
 
 export type NarratedStartOptions = {
-  /** As read from the config at the start. */
-  maxDurationSeconds: number;
+  /**
+   * The config read again on "Start recording", awaited beside the
+   * microphone request; `null` when it no longer offers the narrated
+   * Recording. Never rejects.
+   */
+  offer: Promise<{ maxDurationSeconds: number } | null>;
   /**
    * Called once when the Recording fails after its start, the microphone
    * already released and everything dropped.

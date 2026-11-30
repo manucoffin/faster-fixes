@@ -56,7 +56,7 @@ type StubbedRequest = {
   body: Buffer | null;
 };
 
-type WidgetApiStub = {
+export type WidgetApiStub = {
   requests: StubbedRequest[];
   requestsTo: (method: string, path: string | RegExp) => StubbedRequest[];
   /** The payload of every create request, in order. */
@@ -69,6 +69,8 @@ type WidgetApiStub = {
   narratedRecordings: () => UploadedNarratedRecording[];
   /** Changes how later narrated Recording uploads are answered, as for a retry. */
   answerNarratedRecording: (response: NarratedRecordingResponse) => void;
+  /** Changes how later config reads are answered: another config, or a 500. */
+  answerConfig: (response: WidgetConfig | "failed") => void;
 };
 
 // The widget calls the API cross-origin with custom headers, so every answer,
@@ -132,6 +134,7 @@ export async function stubWidgetApi(
   let items = [...feedback];
   const createdIds: string[] = [];
   let narratedResponse = narratedRecording;
+  let configResponse: WidgetConfig | "failed" = config;
   // The Feedback created for each Recording identifier, as the real route keeps it.
   const narratedFeedback = new Map<string, FeedbackItem>();
   const recorderRequests = await routeRecorderFile(page);
@@ -156,7 +159,10 @@ export async function stubWidgetApi(
     requests.push(stubbed);
 
     if (pathname === "/api/v1/widget/config" && method === "GET") {
-      return json(route, 200, config);
+      if (configResponse === "failed") {
+        return json(route, 500, { error: "Internal error" });
+      }
+      return json(route, 200, configResponse);
     }
     if (pathname === "/api/v1/feedback" && method === "GET") {
       return json(route, 200, { feedback: items });
@@ -264,6 +270,9 @@ export async function stubWidgetApi(
       ),
     answerNarratedRecording: (response) => {
       narratedResponse = response;
+    },
+    answerConfig: (response) => {
+      configResponse = response;
     },
   };
 }

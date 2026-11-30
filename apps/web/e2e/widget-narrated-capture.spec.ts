@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { RECORDER_FILE_PATTERN } from "./recorder-file";
 import {
   NARRATED_RECORDING_PATH,
   RECORDING_PATH,
@@ -8,6 +9,7 @@ import {
 } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
+import type { WidgetApiStub } from "./widget-api-stub";
 
 // The microphone is the browser's fake device, set up in the Playwright config.
 
@@ -1088,5 +1090,156 @@ test.describe("narrated Recording, microphone blocked by the site", () => {
       .click();
     await expect(unavailable).toBeHidden();
     await expectFeedbackMode(page);
+  });
+});
+
+function configReads(api: WidgetApiStub) {
+  return api.requestsTo("GET", "/api/v1/widget/config").length;
+}
+
+const OFFERED_CONFIG = {
+  enabled: true,
+  branding: false,
+  narratedRecordingOffered: true,
+  narratedRecordingMaxDurationSeconds: 300,
+};
+
+for (const embed of EMBEDS) {
+  test.describe(`narrated Recording, config read again at the start (${embed.name})`, () => {
+    test.beforeEach(async ({ page, context, browserName }) => {
+      if (browserName === "chromium") {
+        await context.grantPermissions(["microphone"]);
+      }
+      await page.route("**/api/auth/get-session", (route) =>
+        route.fulfill({ contentType: "application/json", body: "null" }),
+      );
+      await seedReviewerToken(page);
+      await keepMicrophoneStreams(page);
+    });
+
+    test("shows the unavailable card and records nothing when the config no longer offers it", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      api.answerConfig({ ...OFFERED_CONFIG, narratedRecordingOffered: false });
+      const readsAtMount = configReads(api);
+
+      await openStartCard(page);
+
+      await expect(
+        page.getByRole("dialog", { name: "Recording is unavailable here" }),
+      ).toBeVisible();
+      expect(configReads(api)).toBe(readsAtMount + 1);
+      // Requested beside the config read, then released at once.
+      for (const state of await microphoneTrackStates(page)) {
+        expect(state).toBe("ended");
+      }
+      await expect(
+        page.getByRole("group", { name: "Recording the page and your voice" }),
+      ).toHaveCount(0);
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+      expect(api.narratedRecordings()).toHaveLength(0);
+    });
+
+    test("records with the maximum duration just read", async ({ page }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      api.answerConfig({
+        ...OFFERED_CONFIG,
+        narratedRecordingMaxDurationSeconds: 120,
+      });
+
+      await startRecording(page);
+
+      await expect
+        .poll(async () => (await readNarratedStore(page))?.maxDurationSeconds)
+        .toBe(120);
+    });
+
+    test("goes on with the config loaded at mount when the read at the start fails", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      api.answerConfig("failed");
+      const readsAtMount = configReads(api);
+
+      const pill = await startRecording(page);
+
+      expect(configReads(api)).toBe(readsAtMount + 1);
+      await expect
+        .poll(async () => (await readNarratedStore(page))?.maxDurationSeconds)
+        .toBe(300);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording ready" }),
+      ).toBeVisible();
+    });
+  });
+}
+
+test.describe("narrated Recording with captureRecording off", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("fetches the recorder only on Start recording, then makes and sends the Recording", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed?captureRecording=false");
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(api.recorderRequests).toEqual([]);
+
+    const pill = await startRecording(page);
+    expect(api.recorderRequests).toHaveLength(1);
+    await expect(pill.getByText("0:01")).toBeVisible({ timeout: 5_000 });
+    await pill.getByRole("button", { name: "Stop recording" }).click();
+    const card = page.getByRole("dialog", { name: "Recording ready" });
+    await card.getByRole("button", { name: "Send" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Recording sent." }),
+    ).toBeVisible();
+
+    const [upload] = api.narratedRecordings();
+    if (!upload) throw new Error("No narrated Recording upload");
+    // The Meta event, then the full snapshot that opens the Recording.
+    expect(upload.events.slice(0, 2).map(({ type }) => type)).toEqual([4, 2]);
+    expect(upload.audio).toHaveLength(1);
+    expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+  });
+
+  test("shows the unavailable card when the recorder cannot be loaded", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    // Registered after the stub's, so it answers first.
+    await page.route(RECORDER_FILE_PATTERN, (route) => route.abort("failed"));
+    await page.goto("/e2e/script-embed?captureRecording=false");
+
+    await openStartCard(page);
+
+    await expect(
+      page.getByRole("dialog", { name: "Recording is unavailable here" }),
+    ).toBeVisible();
+    expect(await microphoneTrackStates(page)).toEqual([]);
+    expect(api.narratedRecordings()).toHaveLength(0);
   });
 });

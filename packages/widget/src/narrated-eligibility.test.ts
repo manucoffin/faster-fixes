@@ -1,7 +1,10 @@
 import type { FeedbackClient, WidgetConfig } from "@fasterfixes/core";
 import { describe, expect, it } from "vitest";
 
-import { resolveNarratedRecordingOffer } from "./narrated-eligibility.js";
+import {
+  readNarratedRecordingOffer,
+  resolveNarratedRecordingOffer,
+} from "./narrated-eligibility.js";
 import type { BrowserCapabilities } from "./narrated-eligibility.js";
 
 const desktop: BrowserCapabilities = {
@@ -103,5 +106,37 @@ describe("resolveNarratedRecordingOffer", () => {
     ],
   ])("withholds it on %s", (_, browser) => {
     expect(offer({ browser })).toBeNull();
+  });
+});
+
+describe("readNarratedRecordingOffer", () => {
+  it("reads the offer and its maximum from the config alone", () => {
+    expect(readNarratedRecordingOffer(offeredConfig)).toEqual({
+      maxDurationSeconds: 300,
+    });
+    expect(
+      readNarratedRecordingOffer({
+        ...offeredConfig,
+        narratedRecordingMaxDurationSeconds: 120,
+      }),
+    ).toEqual({ maxDurationSeconds: 120 });
+  });
+
+  it("is null for a config that no longer offers it, or never knew it", () => {
+    expect(
+      readNarratedRecordingOffer({
+        ...offeredConfig,
+        narratedRecordingOffered: false,
+      }),
+    ).toBeNull();
+    expect(
+      readNarratedRecordingOffer({ enabled: true, branding: true }),
+    ).toBeNull();
+    expect(
+      readNarratedRecordingOffer({
+        ...offeredConfig,
+        narratedRecordingMaxDurationSeconds: 0,
+      }),
+    ).toBeNull();
   });
 });
