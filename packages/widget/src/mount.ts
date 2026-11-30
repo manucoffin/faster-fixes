@@ -189,7 +189,19 @@ export function mountWidget({
   let narratedAttempt = 0;
   let narratedSentTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // Whether the focus is on the narrated flow's card or pill.
+  function narratedFlowHasFocus() {
+    const active = shadow.activeElement;
+    if (!active) return false;
+    return (
+      narratedPill.element.contains(active) ||
+      Boolean(narratedCard?.element.contains(active))
+    );
+  }
+
   function setMode(next: WidgetMode) {
+    // Read before the card or pill hides, which drops the focus to the page.
+    const returnFocus = !isNarratedMode(next) && narratedFlowHasFocus();
     mode = next;
     // Leaving the Recording by any way but the stop releases the microphone.
     if (next !== "narrated-recording" && narration) {
@@ -247,6 +259,8 @@ export function mountWidget({
     } else {
       narratedCard?.close();
     }
+    // Keyboard users land back on the toolbar, never on the page's top.
+    if (returnFocus) toolbar.focus();
   }
 
   async function startNarration() {
@@ -743,6 +757,7 @@ export function mountWidget({
   stack.append(
     narratedPill.element,
     narratedPill.timeLeft,
+    narratedPill.status,
     toolbar.element,
     list.element,
   );

@@ -1,15 +1,10 @@
-import type { WidgetOptions } from "@fasterfixes/widget";
 import { expect, test } from "@playwright/test";
 
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
 import { VUE_EXAMPLE_ORIGIN } from "./widget-fixtures";
-import {
-  expectLabelsEverywhere,
-  LABEL_OVERRIDES,
-  PIN_LABEL_PREFIX,
-  RECORDING_LABEL_PREFIX,
-} from "./widget-labels";
+import { VUE_EMBED } from "./labelled-embeds";
+import { expectLabelsEverywhere, seedLabelOverrides } from "./widget-labels";
 
 const HOME = `${VUE_EXAMPLE_ORIGIN}/`;
 
@@ -91,34 +86,8 @@ test.describe("Vue Embed", () => {
     page,
   }) => {
     await stubWidgetApi(page, { config: { enabled: true, branding: true } });
-    await page.addInitScript(
-      ([labels, pinPrefix, recordingPrefix]) => {
-        const options: Partial<WidgetOptions> = {
-          labels: {
-            ...labels,
-            pinAriaLabel: (excerpt: string) => `${pinPrefix}${excerpt}`,
-            recordingIncluded: (seconds: number) =>
-              `${recordingPrefix}${seconds}`,
-          },
-        };
-        Object.assign(window, { __ffE2eOptions: options });
-      },
-      [LABEL_OVERRIDES, PIN_LABEL_PREFIX, RECORDING_LABEL_PREFIX] as const,
-    );
-    // The example stays free of test hooks: its entry, as the dev server serves
-    // it, is patched to merge the options above into the plugin's options.
-    await page.route(`${VUE_EXAMPLE_ORIGIN}/src/main.ts*`, async (route) => {
-      const response = await route.fetch();
-      const source = await response.text();
-      await route.fulfill({
-        response,
-        body: source.replace(
-          "createFasterFixes({",
-          "createFasterFixes({ ...window.__ffE2eOptions,",
-        ),
-      });
-    });
-    await page.goto(HOME);
+    await seedLabelOverrides(page);
+    await VUE_EMBED.open(page);
 
     await expectLabelsEverywhere(page);
   });

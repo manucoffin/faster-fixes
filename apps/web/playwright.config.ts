@@ -9,6 +9,12 @@ import {
 
 const PORT = 3100;
 
+// The specs that open a microphone.
+const NARRATED_CAPTURE_SPECS = [
+  "widget-narrated-capture.spec.ts",
+  "widget-narrated-labels.spec.ts",
+];
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
@@ -23,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: "widget-narrated-capture.spec.ts",
+      testIgnore: NARRATED_CAPTURE_SPECS,
       use: { ...devices["Desktop Chrome"] },
     },
     // The narrated Recording needs a microphone, which the headless shell
@@ -32,7 +38,7 @@ export default defineConfig({
     // so a context without it is a refusal.
     {
       name: "chromium-microphone",
-      testMatch: "widget-narrated-capture.spec.ts",
+      testMatch: NARRATED_CAPTURE_SPECS,
       use: {
         ...devices["Desktop Chrome"],
         channel: "chromium",

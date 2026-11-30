@@ -21,6 +21,8 @@ export type Toolbar = {
   setPinsShown: (shown: boolean) => void;
   /** Reflects whether the Feedback list is open in the list control. */
   setListShown: (shown: boolean) => void;
+  /** Focuses the button while collapsed, the exit control while expanded. */
+  focus: () => void;
 };
 
 function tooltipSide(position: WidgetPosition) {
@@ -145,6 +147,9 @@ export function createToolbar(
       if (focusWasInside) {
         (active ? exit.control : trigger).focus();
       }
+    },
+    focus() {
+      (toolbar.dataset.state === "expanded" ? exit.control : trigger).focus();
     },
     setPinsShown(shown) {
       markers.setContent(

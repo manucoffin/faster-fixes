@@ -518,6 +518,15 @@ export const WIDGET_CSS = `
     outline-offset: 1px;
   }
 
+  /* Read by a screen reader, never seen. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   @keyframes ff-recording-pulse {
     50% { opacity: 0.35; }
   }

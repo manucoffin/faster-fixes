@@ -145,15 +145,29 @@ export function createFeedbackList(
     return row;
   }
 
+  function findRow(id: string | undefined) {
+    return Array.from(
+      rows.querySelectorAll<HTMLButtonElement>("button.list-item"),
+    ).find((button) => button.dataset.ffFeedbackId === id);
+  }
+
   function update() {
     toggle.textContent = showResolved
       ? labels.hideResolved
       : labels.showResolved;
     toggle.setAttribute("aria-pressed", String(showResolved));
+    const root = rows.getRootNode() as ShadowRoot | Document;
+    const focused = root.activeElement;
+    const focusedId =
+      focused instanceof HTMLElement && rows.contains(focused)
+        ? focused.dataset.ffFeedbackId
+        : undefined;
     const visible = listedFeedback(items, showResolved);
     rows.replaceChildren(...visible.map(createRow));
     rows.hidden = visible.length === 0;
     empty.hidden = visible.length > 0;
+    // A reload after an edit rebuilds the rows: the focus stays on its row.
+    if (focusedId) findRow(focusedId)?.focus();
   }
 
   function clearCloseTimer() {
@@ -194,10 +208,7 @@ export function createFeedbackList(
       update();
     },
     focusRow(id) {
-      const row = Array.from(
-        rows.querySelectorAll<HTMLButtonElement>("button.list-item"),
-      ).find((button) => button.dataset.ffFeedbackId === id);
-      (row ?? toggle).focus();
+      (findRow(id) ?? toggle).focus();
     },
   };
 }

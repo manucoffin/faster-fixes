@@ -8,6 +8,11 @@ export type NarratedPill = {
   /** Beside the pill, in the stack: the time left, in the last seconds. */
   timeLeft: HTMLElement;
   /**
+   * In the stack and never hidden, so a screen reader hears the Recording
+   * start: a live region must exist before its text changes.
+   */
+  status: HTMLElement;
+  /**
    * Shows the pill counting from `startedAt`, wall-clock milliseconds, and
    * the time left whenever `readTimeLeft` gives one.
    */
@@ -75,11 +80,16 @@ export function createNarratedPill(
   timeLeft.className = "pill-time-left";
   timeLeft.hidden = true;
 
+  const status = document.createElement("span");
+  status.className = "sr-only";
+  status.setAttribute("role", "status");
+
   let timer: ReturnType<typeof setInterval> | undefined;
 
   return {
     element: pill,
     timeLeft,
+    status,
     show(startedAt, readTimeLeft) {
       const render = () => {
         elapsed.textContent = formatElapsed(Date.now() - startedAt);
@@ -93,6 +103,7 @@ export function createNarratedPill(
       clearInterval(timer);
       timer = setInterval(render, 250);
       pill.hidden = false;
+      status.textContent = labels.narratedStatus;
       stop.focus();
     },
     hide() {
@@ -101,6 +112,7 @@ export function createNarratedPill(
       discardConfirm.reset();
       pill.hidden = true;
       timeLeft.hidden = true;
+      status.textContent = "";
     },
   };
 }

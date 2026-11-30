@@ -5,17 +5,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { seedReviewerToken } from "./reviewer-token";
-import {
-  expectLabelsEverywhere,
-  LABEL_OVERRIDES,
-  PIN_LABEL_PREFIX,
-  RECORDING_LABEL_PREFIX,
-} from "./widget-labels";
-import {
-  stubWidgetApi,
-  WIDGET_API_ORIGIN,
-  WIDGET_PROJECT_ID,
-} from "./widget-api-stub";
+import { SCRIPT_EMBED } from "./labelled-embeds";
+import { expectLabelsEverywhere, seedLabelOverrides } from "./widget-labels";
+import { stubWidgetApi } from "./widget-api-stub";
 
 const FIXTURE_PATH = "/e2e/script-embed";
 const HOST = "[data-ff-widget]";
@@ -117,28 +109,8 @@ test.describe("script embed style and labels", () => {
     page,
   }) => {
     await stubWidgetApi(page, { config: { enabled: true, branding: true } });
-    await page.goto(`${FIXTURE_PATH}?manual`);
-    await page.evaluate(
-      ([projectId, apiOrigin, labels, pinPrefix, recordingPrefix]) => {
-        window.FasterFixes?.init({
-          projectId,
-          apiOrigin,
-          labels: {
-            ...labels,
-            pinAriaLabel: (excerpt: string) => `${pinPrefix}${excerpt}`,
-            recordingIncluded: (seconds: number) =>
-              `${recordingPrefix}${seconds}`,
-          },
-        });
-      },
-      [
-        WIDGET_PROJECT_ID,
-        WIDGET_API_ORIGIN,
-        LABEL_OVERRIDES,
-        PIN_LABEL_PREFIX,
-        RECORDING_LABEL_PREFIX,
-      ] as const,
-    );
+    await seedLabelOverrides(page);
+    await SCRIPT_EMBED.open(page);
 
     await expectLabelsEverywhere(page);
   });
