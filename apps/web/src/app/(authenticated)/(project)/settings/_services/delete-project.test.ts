@@ -13,6 +13,7 @@ type VideoAssets = { fileAssetId: string | null; posterAssetId: string | null };
 type FeedbackAssets = {
   screenshotId: string | null;
   recordingId: string | null;
+  audioSegments: Array<{ assetId: string }>;
 };
 
 function fakeDb({
@@ -66,8 +67,8 @@ describe("deleteProject", () => {
   it("frees the screenshot of every feedback once the project is deleted", async () => {
     const db = fakeDb({
       screenshots: [
-        { screenshotId: "asset_1", recordingId: null },
-        { screenshotId: "asset_2", recordingId: null },
+        { screenshotId: "asset_1", recordingId: null, audioSegments: [] },
+        { screenshotId: "asset_2", recordingId: null, audioSegments: [] },
       ],
     });
 
@@ -82,7 +83,9 @@ describe("deleteProject", () => {
 
   it("frees the file and Poster of every Video with the screenshots in one call", async () => {
     const db = fakeDb({
-      screenshots: [{ screenshotId: "asset_shot", recordingId: null }],
+      screenshots: [
+        { screenshotId: "asset_shot", recordingId: null, audioSegments: [] },
+      ],
       videos: [
         { fileAssetId: "asset_file_1", posterAssetId: "asset_poster_1" },
         { fileAssetId: "asset_file_2", posterAssetId: null },
@@ -108,8 +111,12 @@ describe("deleteProject", () => {
   it("frees the Recording of every feedback with its screenshot", async () => {
     const db = fakeDb({
       screenshots: [
-        { screenshotId: "asset_1", recordingId: "recording_1" },
-        { screenshotId: null, recordingId: "recording_2" },
+        {
+          screenshotId: "asset_1",
+          recordingId: "recording_1",
+          audioSegments: [],
+        },
+        { screenshotId: null, recordingId: "recording_2", audioSegments: [] },
       ],
     });
 
@@ -118,14 +125,50 @@ describe("deleteProject", () => {
     expect(db.feedback.findMany).toHaveBeenCalledWith({
       where: {
         projectId: "project_1",
-        OR: [{ screenshotId: { not: null } }, { recordingId: { not: null } }],
+        OR: [
+          { screenshotId: { not: null } },
+          { recordingId: { not: null } },
+          { audioSegments: { some: {} } },
+        ],
       },
-      select: { screenshotId: true, recordingId: true },
+      select: {
+        screenshotId: true,
+        recordingId: true,
+        audioSegments: { select: { assetId: true } },
+      },
     });
     expect(deleteAssets).toHaveBeenCalledWith([
       "asset_1",
       "recording_1",
       "recording_2",
+    ]);
+  });
+
+  it("frees the events and every audio segment of each narrated Recording", async () => {
+    const db = fakeDb({
+      screenshots: [
+        {
+          screenshotId: "asset_1",
+          recordingId: "events_1",
+          audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
+        },
+        {
+          screenshotId: null,
+          recordingId: "events_2",
+          audioSegments: [{ assetId: "audio_3" }],
+        },
+      ],
+    });
+
+    await deleteProject(input, db);
+
+    expect(deleteAssets).toHaveBeenCalledWith([
+      "asset_1",
+      "events_1",
+      "audio_1",
+      "audio_2",
+      "events_2",
+      "audio_3",
     ]);
   });
 });

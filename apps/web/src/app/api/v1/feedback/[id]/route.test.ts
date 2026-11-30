@@ -64,7 +64,9 @@ beforeEach(() => {
     comment: NEW_COMMENT,
     updatedAt: UPDATED_AT,
   });
-  widgetApiPrisma.feedback.delete.mockResolvedValue(feedbackRow());
+  widgetApiPrisma.feedback.delete.mockResolvedValue(
+    feedbackRow({ audioSegments: [] }),
+  );
 });
 
 describe("PUT /api/v1/feedback/:id", () => {
@@ -328,13 +330,18 @@ describe("DELETE /api/v1/feedback/:id", () => {
     expect(response.headers.get("content-type")).toBeNull();
     expect(widgetApiPrisma.feedback.delete).toHaveBeenCalledWith({
       where: { id: FEEDBACK_ID },
+      include: { audioSegments: { select: { assetId: true } } },
     });
     expect(deleteAssetDouble).not.toHaveBeenCalled();
   });
 
   it("frees the screenshot and the Recording of the deleted feedback", async () => {
     widgetApiPrisma.feedback.delete.mockResolvedValue(
-      feedbackRow({ screenshotId: "asset_1", recordingId: "recording_1" }),
+      feedbackRow({
+        screenshotId: "asset_1",
+        recordingId: "recording_1",
+        audioSegments: [],
+      }),
     );
 
     const response = await DELETE(deleteRequest(), routeParams);
@@ -342,6 +349,25 @@ describe("DELETE /api/v1/feedback/:id", () => {
     expect(response.status).toBe(204);
     expect(deleteAssetDouble).toHaveBeenCalledWith("asset_1");
     expect(deleteAssetDouble).toHaveBeenCalledWith("recording_1");
+  });
+
+  it("frees the events and every audio segment of a narrated Recording", async () => {
+    widgetApiPrisma.feedback.delete.mockResolvedValue(
+      feedbackRow({
+        comment: "",
+        recordingId: "events_1",
+        audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
+      }),
+    );
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(204);
+    expect(deleteAssetDouble.mock.calls).toEqual([
+      ["events_1"],
+      ["audio_1"],
+      ["audio_2"],
+    ]);
   });
 
   // Any active Reviewer of the Project may delete any of its Feedback: the
