@@ -180,7 +180,9 @@ export function mountWidget({
       narration.discard();
       narration = null;
     }
+    // Dropping the take erases it from the origin; after a send it is gone.
     if (next !== "narrated-ready" && next !== "narrated-sending") {
+      void narratedTake?.kept.erase();
       narratedTake = null;
     }
     clearTimeout(narratedSentTimer);
@@ -221,12 +223,13 @@ export function mountWidget({
     const module = await recorderFile;
     if (!isCurrent()) return;
     // The shared rrweb instance: without it there is nothing to narrate.
-    if (!module || !recording) {
+    if (!module || !recording || !narratedRecording) {
       setMode("narrated-unavailable");
       return;
     }
     let capture: NarratedCapture | null = null;
     const started = await module.startNarratedRecording(recording, {
+      maxDurationSeconds: narratedRecording.maxDurationSeconds,
       onFailure() {
         if (capture && narration === capture) {
           narration = null;

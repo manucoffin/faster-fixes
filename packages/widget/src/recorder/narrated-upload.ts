@@ -71,7 +71,10 @@ export function toNarratedUpload(
   };
 }
 
-/** Sends a take in one request. Never rejects: a failure is an outcome. */
+/**
+ * Sends a take in one request, and erases it from the origin once sent. Never
+ * rejects: a failure is an outcome, and the take stays on the origin.
+ */
 export async function sendNarratedRecording(
   take: NarratedTake,
   details: NarratedFeedbackDetails,
@@ -82,8 +85,11 @@ export async function sendNarratedRecording(
     languages: navigator.languages,
     documentLang: document.documentElement.lang,
   });
+  // Advisory: a store that cannot record the request does not block the send.
+  await take.kept.requestSend();
+  let result: NarratedRecordingUploadResult;
   try {
-    return await client.sendNarratedRecording(
+    result = await client.sendNarratedRecording(
       toNarratedUpload(take, details, languageHint),
       reviewerToken,
       { ...(onProgress && { onProgress }) },
@@ -91,4 +97,7 @@ export async function sendNarratedRecording(
   } catch {
     return { outcome: "failed", status: 0 };
   }
+  // Sent means stored on the server: nothing is left on the origin.
+  if (result.outcome === "sent") await take.kept.erase();
+  return result;
 }

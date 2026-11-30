@@ -44,6 +44,17 @@ export type NarratedAudio = {
   durationMs: number;
 };
 
+/**
+ * What the origin's local store holds of a stopped take, until it is sent or
+ * dropped. Never rejects.
+ */
+export type NarratedKept = {
+  writeNote: (note: string) => Promise<boolean>;
+  requestSend: () => Promise<boolean>;
+  /** Erases the take from the origin. Idempotent. */
+  erase: () => Promise<void>;
+};
+
 /** A narrated Recording once stopped: nothing has left the browser. */
 export type NarratedTake = {
   /** Generated at the start; every send of this take carries it. */
@@ -55,6 +66,7 @@ export type NarratedTake = {
   startedAt: number;
   durationMs: number;
   audio: NarratedAudio[];
+  kept: NarratedKept;
 };
 
 /** A narrated Recording in progress, from the microphone grant to the stop. */
@@ -66,7 +78,10 @@ export type NarratedCapture = {
    * cannot be prepared for sending.
    */
   stop: () => Promise<NarratedTake | null>;
-  /** Ends the Recording, releases the microphone, and keeps nothing. */
+  /**
+   * Ends the Recording, releases the microphone, and erases what the origin
+   * held of it.
+   */
   discard: () => void;
 };
 
@@ -80,6 +95,8 @@ export type NarratedStart =
   | { outcome: "failed" };
 
 export type NarratedStartOptions = {
+  /** As read from the config at the start. */
+  maxDurationSeconds: number;
   /**
    * Called once when the Recording fails after its start, the microphone
    * already released and everything dropped.
@@ -106,7 +123,10 @@ export type RecorderModule = {
     page: PageRecording,
     options: NarratedStartOptions,
   ) => Promise<NarratedStart>;
-  /** Sends a take in one request. Never rejects. */
+  /**
+   * Sends a take in one request, and erases it from the origin once sent.
+   * Never rejects.
+   */
   sendNarratedRecording: (
     take: NarratedTake,
     details: NarratedFeedbackDetails,

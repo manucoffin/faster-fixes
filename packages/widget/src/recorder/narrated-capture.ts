@@ -1,17 +1,25 @@
 import type {
+  NarratedAudio,
   NarratedCapture,
+  NarratedKept,
   NarratedStart,
   NarratedStartOptions,
   NarratedTake,
   PageRecording,
 } from "./contract.js";
+import { openNarratedStore } from "./narrated-store.js";
+import type { NarratedStore } from "./narrated-store.js";
 import { gzipEvents } from "./recording-file.js";
 
 // Set explicitly: every engine records four to six times heavier when it is
 // unset, and WebKit ignores anything lower (ADR-0027).
 const AUDIO_BITS_PER_SECOND = 32_000;
-// MediaRecorder hands over its data every second, so a failure loses little.
+// MediaRecorder hands over its data every second, and the events are written
+// at the same pace, so a failure or an unload loses little.
 const AUDIO_TIMESLICE_MS = 1_000;
+const EVENTS_FLUSH_MS = 1_000;
+// One page session in this document: crossing a full page load is document 2.
+const AUDIO_SEGMENT = 0;
 
 // What `getUserMedia` rejects with when the Reviewer, the browser's memory of
 // their answer, or the site's `Permissions-Policy` denies the microphone.
@@ -38,26 +46,117 @@ function release(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
+// The last take's erase. A new Recording waits for it: the store holds one
+// Recording per origin, and a late erase would wipe the new one.
+let pendingErase: Promise<unknown> = Promise.resolve();
+
+function readLocalStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+async function openStore() {
+  try {
+    return await openNarratedStore({
+      indexedDB: window.indexedDB,
+      localStorage: readLocalStorage(),
+      now: Date.now,
+      page: window,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Erases the store once, after every write already queued. */
+function eraser(store: NarratedStore, writes: () => Promise<unknown>) {
+  let erasing: Promise<void> | null = null;
+  return () => {
+    erasing ??= writes()
+      .then(() => store.erase())
+      .then(() => store.close());
+    pendingErase = erasing;
+    return erasing;
+  };
+}
+
 /**
  * Requests the microphone, then records the page through the automatic
  * Recording's rrweb instance and the voice through `MediaRecorder`, until
- * `stop` or `discard`. Never throws: a failure releases the microphone.
+ * `stop` or `discard`. Everything is written to the origin's local store as
+ * it is produced, and the take is read back from it at the stop. Never throws:
+ * a failure releases the microphone and erases the store.
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure }: NarratedStartOptions,
+  { onFailure, maxDurationSeconds }: NarratedStartOptions,
 ): Promise<NarratedStart> {
+  await pendingErase;
+  // Opened before the microphone: a store that cannot open never prompts.
+  const opened = await openStore();
+  if (!opened) return { outcome: "failed" };
+  const store: NarratedStore = opened;
   const microphone = await requestMicrophone();
-  if (microphone.outcome !== "granted") return { outcome: microphone.outcome };
+  if (microphone.outcome !== "granted") {
+    store.close();
+    return { outcome: microphone.outcome };
+  }
   const { stream } = microphone;
 
-  const events: unknown[] = [];
   const recordingId = crypto.randomUUID();
   const pageUrl = window.location.href;
   const startedAt = Date.now();
-  const handBack = page.narrate((event) => events.push(event));
+  const begun = await store.begin({
+    recordingId,
+    pageUrl,
+    startedAt,
+    maxDurationSeconds,
+  });
+  if (!begun) {
+    release(stream);
+    store.close();
+    return { outcome: "failed" };
+  }
+
+  // Writes run one after the other, so the store keeps the order they were
+  // produced in. A write that fails ends the chain: the Recording stops there.
+  let writes = Promise.resolve(true);
+  let pendingEvents: unknown[] = [];
+  const forget = eraser(store, () => writes);
+
+  function write(operation: () => Promise<boolean>) {
+    writes = writes.then(async (ok) => {
+      if (!ok) return false;
+      const written = await operation().catch(() => false);
+      if (!written) fail();
+      return written;
+    });
+    return writes;
+  }
+
+  function flushEvents() {
+    if (pendingEvents.length === 0) return;
+    const batch = pendingEvents;
+    pendingEvents = [];
+    void write(() => store.appendEvents(batch));
+  }
+
+  // The page is going away: the store takes these in `localStorage` at once,
+  // where a queued write would never run.
+  function onPageHide() {
+    if (pendingEvents.length === 0) return;
+    const batch = pendingEvents;
+    pendingEvents = [];
+    void store.appendEvents(batch);
+  }
+
+  const handBack = page.narrate((event) => pendingEvents.push(event));
   if (!handBack) {
     release(stream);
+    void forget();
     return { outcome: "failed" };
   }
   const releasePage: () => void = handBack;
@@ -71,14 +170,19 @@ export async function startNarratedRecording(
   } catch {
     releasePage();
     release(stream);
+    void forget();
     return { outcome: "failed" };
   }
 
-  const chunks: Blob[] = [];
   let ended = false;
+  let stoppedAt: number | null = null;
+  const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
+  window.addEventListener("pagehide", onPageHide);
 
   function end() {
     ended = true;
+    clearInterval(flushTimer);
+    window.removeEventListener("pagehide", onPageHide);
     recorder.removeEventListener("error", fail);
     stream.getTracks().forEach((track) => {
       track.removeEventListener("ended", fail);
@@ -91,11 +195,28 @@ export async function startNarratedRecording(
     if (ended) return;
     if (recorder.state !== "inactive") recorder.stop();
     end();
+    pendingEvents = [];
+    void forget();
     onFailure();
   }
 
   recorder.addEventListener("dataavailable", (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
+    const chunk = event.data;
+    if (chunk.size === 0) return;
+    // Whatever container the browser wrote is kept as is.
+    const contentType =
+      recorder.mimeType !== "" ? recorder.mimeType : chunk.type;
+    // The last chunk arrives after the stop, which ends the segment.
+    const durationMs = (stoppedAt ?? Date.now()) - startedAt;
+    void write(async () =>
+      store.appendAudio({
+        segment: AUDIO_SEGMENT,
+        contentType,
+        startedAt,
+        durationMs,
+        bytes: new Uint8Array(await chunk.arrayBuffer()),
+      }),
+    );
   });
   recorder.addEventListener("error", fail);
   // A microphone unplugged or revoked mid-Recording ends its track.
@@ -103,52 +224,73 @@ export async function startNarratedRecording(
     track.addEventListener("ended", fail);
   });
 
+  const kept: NarratedKept = {
+    writeNote: (note) => store.writeNote(note),
+    requestSend: () => store.requestSend(),
+    erase: forget,
+  };
+
+  async function readTake(at: number): Promise<NarratedTake | null> {
+    const written = await write(() => store.stop(at));
+    if (!written) return null;
+    const reading = await store.read();
+    if (!reading.ok || !reading.recording) return null;
+    const durationMs = at - startedAt;
+    const audio = reading.recording.audio.map(
+      (segment): NarratedAudio => ({
+        bytes: segment.bytes,
+        contentType: segment.contentType,
+        startedAt: segment.startedAt,
+        durationMs: Math.min(segment.durationMs, durationMs),
+      }),
+    );
+    // A take stopped within a few tens of milliseconds holds no audio yet:
+    // it is sent as one empty segment, as the server takes it.
+    if (audio.length === 0) {
+      audio.push({
+        bytes: new Uint8Array(),
+        contentType: recorder.mimeType,
+        startedAt,
+        durationMs,
+      });
+    }
+    let events: Blob;
+    try {
+      events = await gzipEvents(reading.recording.events);
+    } catch {
+      return null;
+    }
+    return { recordingId, pageUrl, events, startedAt, durationMs, audio, kept };
+  }
+
   const capture: NarratedCapture = {
     startedAt,
     async stop(): Promise<NarratedTake | null> {
-      const stoppedAt = Date.now();
-      // The last `dataavailable` fires before `stop`.
-      const stopped =
-        recorder.state === "inactive"
-          ? Promise.resolve()
-          : new Promise((resolve) => {
-              recorder.addEventListener("stop", resolve, { once: true });
-              recorder.stop();
-            });
-      end();
-      await stopped;
-      const audio = new Blob(chunks);
-      // Whatever container the browser wrote is kept as is.
-      const contentType =
-        recorder.mimeType !== "" ? recorder.mimeType : (chunks[0]?.type ?? "");
-      let compressed: Blob;
-      try {
-        compressed = await gzipEvents(events);
-      } catch {
-        return null;
+      if (ended) return null;
+      const at = Date.now();
+      stoppedAt = at;
+      // Set now, so a track ending while the recorder finishes is no failure.
+      ended = true;
+      // The last `dataavailable` fires before `stop`, and only while the
+      // microphone is still open: it is released after.
+      if (recorder.state !== "inactive") {
+        await new Promise((resolve) => {
+          recorder.addEventListener("stop", resolve, { once: true });
+          recorder.stop();
+        });
       }
-      return {
-        recordingId,
-        pageUrl,
-        events: compressed,
-        startedAt,
-        durationMs: stoppedAt - startedAt,
-        audio: [
-          {
-            bytes: new Uint8Array(await audio.arrayBuffer()),
-            contentType,
-            startedAt,
-            durationMs: stoppedAt - startedAt,
-          },
-        ],
-      };
+      end();
+      flushEvents();
+      const take = await readTake(at);
+      if (!take) void forget();
+      return take;
     },
     discard() {
       if (ended) return;
       if (recorder.state !== "inactive") recorder.stop();
       end();
-      chunks.length = 0;
-      events.length = 0;
+      pendingEvents = [];
+      void forget();
     },
   };
   return { outcome: "started", capture };

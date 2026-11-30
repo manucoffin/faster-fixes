@@ -1,5 +1,5 @@
 import type { FeedbackClient } from "@fasterfixes/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NarratedTake } from "./contract.js";
 import {
@@ -8,6 +8,12 @@ import {
   sendNarratedRecording,
   toNarratedUpload,
 } from "./narrated-upload.js";
+
+const kept = {
+  writeNote: vi.fn(() => Promise.resolve(true)),
+  requestSend: vi.fn(() => Promise.resolve(true)),
+  erase: vi.fn(() => Promise.resolve()),
+};
 
 const take: NarratedTake = {
   recordingId: "5b0c4a9e-3a51-4a1e-8f4f-0a2f1d3c9b77",
@@ -23,7 +29,12 @@ const take: NarratedTake = {
       durationMs: 42_000,
     },
   ],
+  kept,
 };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -105,6 +116,53 @@ describe("sendNarratedRecording", () => {
       languages: ["de-DE"],
       documentLang: "de",
     });
+  });
+
+  it("marks the send requested, then erases the take from the origin once sent", async () => {
+    stubPage();
+    const order: string[] = [];
+    kept.requestSend.mockImplementationOnce(() => {
+      order.push("requestSend");
+      return Promise.resolve(true);
+    });
+    const client = {
+      sendNarratedRecording: () => {
+        order.push("send");
+        return Promise.resolve({ outcome: "sent", feedback: {} });
+      },
+    } as unknown as FeedbackClient;
+
+    await sendNarratedRecording(
+      take,
+      { comment: "" },
+      { client, reviewerToken: "token" },
+    );
+
+    expect(order).toEqual(["requestSend", "send"]);
+    expect(kept.erase).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the take on the origin when the send fails or is refused", async () => {
+    stubPage();
+    for (const answer of [
+      Promise.resolve({ outcome: "failed", status: 500 }),
+      Promise.resolve({ outcome: "plan-refused" }),
+      Promise.reject(new Error("offline")),
+    ]) {
+      answer.catch(() => undefined);
+      await sendNarratedRecording(
+        take,
+        { comment: "" },
+        {
+          client: {
+            sendNarratedRecording: () => answer,
+          } as unknown as FeedbackClient,
+          reviewerToken: "token",
+        },
+      );
+    }
+
+    expect(kept.erase).not.toHaveBeenCalled();
   });
 
   it("answers failed, without throwing, when the client cannot send or rejects", async () => {

@@ -42,6 +42,62 @@ function microphoneTrackStates(page: Page) {
   );
 }
 
+type StoredRecording = {
+  state: string;
+  recordingId: string;
+  pageUrl: string;
+  maxDurationSeconds: number;
+  events: number;
+  audioBytes: number;
+} | null;
+
+// What the origin's local store holds. Never creates the database: a test
+// that opened it first would leave the Widget's upgrade undone.
+function readNarratedStore(page: Page) {
+  return page.evaluate(async (): Promise<StoredRecording> => {
+    const name = "fasterfixes-narrated-recording";
+    const databases = await indexedDB.databases();
+    if (!databases.some((database) => database.name === name)) return null;
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = database.transaction(
+      ["recording", "events", "audio"],
+      "readonly",
+    );
+    const read = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const [row, eventRows, audioRows] = await Promise.all([
+      read(transaction.objectStore("recording").get("current")),
+      read(transaction.objectStore("events").getAll()),
+      read(transaction.objectStore("audio").getAll()),
+    ]);
+    database.close();
+    if (!row) return null;
+    return {
+      state: row.state,
+      recordingId: row.recordingId,
+      pageUrl: row.pageUrl,
+      maxDurationSeconds: row.maxDurationSeconds,
+      events: eventRows.reduce(
+        (sum: number, eventRow: { events: unknown[] }) =>
+          sum + eventRow.events.length,
+        0,
+      ),
+      audioBytes: audioRows.reduce(
+        (sum: number, audioRow: { bytes: ArrayBuffer }) =>
+          sum + audioRow.bytes.byteLength,
+        0,
+      ),
+    };
+  });
+}
+
 async function startRecording(page: Page) {
   await page.getByRole("button", { name: "Start feedback" }).click();
   await page.getByRole("button", { name: "Record with your voice" }).click();
@@ -337,6 +393,103 @@ for (const embed of EMBEDS) {
       expect(upload?.events[0]?.timestamp).toBeGreaterThanOrEqual(
         restartedBy - 1_000,
       );
+    });
+    test("keeps the Recording in the origin's store while it is made, and erases it once sent", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      const startedOn = page.url();
+
+      const pill = await startRecording(page);
+      // Written as it is produced, not at the stop.
+      await expect
+        .poll(() => readNarratedStore(page), { timeout: 5_000 })
+        .toMatchObject({
+          state: "recording",
+          pageUrl: startedOn,
+          maxDurationSeconds: 300,
+          events: expect.any(Number),
+          audioBytes: expect.any(Number),
+        });
+      await expect
+        .poll(async () => (await readNarratedStore(page))?.audioBytes ?? 0, {
+          timeout: 5_000,
+        })
+        .toBeGreaterThan(0);
+      expect((await readNarratedStore(page))?.events).toBeGreaterThan(0);
+
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(card).toBeVisible();
+      const stopped = await readNarratedStore(page);
+      expect(stopped?.state).toBe("stopped");
+
+      await card.getByRole("button", { name: "Send" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording sent." }),
+      ).toBeVisible();
+      const [upload] = api.narratedRecordings();
+      expect(upload?.recordingId).toBe(stopped?.recordingId);
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+    });
+
+    test("erases the origin's store on a discard and on Record again", async ({
+      page,
+    }) => {
+      await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await expect
+        .poll(() => readNarratedStore(page))
+        .toMatchObject({ state: "recording" });
+      await pill.getByRole("button", { name: "Discard recording" }).click();
+      await pill.getByRole("button", { name: "Discard?" }).click();
+      await expect(pill).toBeHidden();
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+
+      const second = await startRecording(page);
+      await expect
+        .poll(() => readNarratedStore(page))
+        .toMatchObject({ state: "recording" });
+      await second.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await card.getByRole("button", { name: "Record again" }).click();
+      await expect(
+        page.getByRole("button", { name: "Start recording" }),
+      ).toBeVisible();
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+    });
+
+    test("shows the unavailable card, with no exception and no microphone, when the store cannot open", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      const pageErrors: string[] = [];
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+      await page.goto(embed.path);
+      await page.evaluate(() => {
+        IDBFactory.prototype.open = () => {
+          throw new DOMException("Blocked", "SecurityError");
+        };
+      });
+
+      await page.getByRole("button", { name: "Start feedback" }).click();
+      await page
+        .getByRole("button", { name: "Record with your voice" })
+        .click();
+      await page.getByRole("button", { name: "Start recording" }).click();
+
+      await expect(
+        page.getByRole("dialog", { name: "Recording is unavailable here" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("group", { name: "Recording the page and your voice" }),
+      ).toHaveCount(0);
+      expect(await microphoneTrackStates(page)).toEqual([]);
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+      expect(pageErrors).toEqual([]);
     });
   });
 }
