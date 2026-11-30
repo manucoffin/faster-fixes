@@ -74,6 +74,11 @@ export type NarratedCapture = {
   /** Wall-clock milliseconds at the start. */
   startedAt: number;
   /**
+   * Whole seconds left before the maximum duration, in the last 15 seconds
+   * only; `null` before them.
+   */
+  timeLeftSeconds: () => number | null;
+  /**
    * Ends the Recording and releases the microphone. `null` when the take
    * cannot be prepared for sending.
    */
@@ -110,6 +115,11 @@ export type NarratedStartOptions = {
    * already released and everything dropped.
    */
   onFailure: () => void;
+  /**
+   * Called once when the Recording reaches its maximum duration or the weight
+   * ceiling of the request body. The Recording goes on until `stop`.
+   */
+  onLimit: () => void;
 };
 
 /** What the Widget reads on the page for the Feedback, at "Send". */

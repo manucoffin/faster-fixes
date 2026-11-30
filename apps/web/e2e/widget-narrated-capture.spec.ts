@@ -1243,3 +1243,44 @@ test.describe("narrated Recording with captureRecording off", () => {
     expect(api.narratedRecordings()).toHaveLength(0);
   });
 });
+
+test.describe("narrated Recording, limits", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("shows the time left in the last 15 seconds, then stops by itself and says so", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const api = await stubWidgetApi(page, {
+      config: { ...OFFERED_CONFIG, narratedRecordingMaxDurationSeconds: 17 },
+    });
+    await page.goto("/e2e/script-embed");
+
+    const pill = await startRecording(page);
+    // Silent before the last 15 seconds.
+    await expect(page.getByText(/^\d+ s left$/)).toBeHidden();
+    await expect(page.getByText("15 s left")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText("10 s left")).toBeVisible({ timeout: 8_000 });
+
+    const card = page.getByRole("dialog", { name: "Recording stopped" });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(card.getByText("It stopped at the limit.")).toBeVisible();
+    await expect(card.getByText("17 s")).toBeVisible();
+    await expect(pill).toBeHidden();
+    await expect(page.getByText(/^\d+ s left$/)).toBeHidden();
+    expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+    expect(api.narratedRecordings()).toHaveLength(0);
+
+    await card.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText("Recording sent.")).toBeVisible();
+    expect(api.narratedRecordings()[0]?.data.durationMs).toBeLessThanOrEqual(
+      17_000 + 1_000,
+    );
+  });
+});

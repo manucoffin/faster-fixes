@@ -5,8 +5,13 @@ import { confirmOnSecondPress } from "./narrated-confirm.js";
 
 export type NarratedPill = {
   element: HTMLElement;
-  /** Shows the pill counting from `startedAt`, wall-clock milliseconds. */
-  show: (startedAt: number) => void;
+  /** Beside the pill, in the stack: the time left, in the last seconds. */
+  timeLeft: HTMLElement;
+  /**
+   * Shows the pill counting from `startedAt`, wall-clock milliseconds, and
+   * the time left whenever `readTimeLeft` gives one.
+   */
+  show: (startedAt: number, readTimeLeft: () => number | null) => void;
   hide: () => void;
 };
 
@@ -65,13 +70,24 @@ export function createNarratedPill(
 
   pill.append(dot, elapsed, stop, discard);
 
+  // Silent until the last seconds, so the limit never distracts before then.
+  const timeLeft = document.createElement("div");
+  timeLeft.className = "pill-time-left";
+  timeLeft.hidden = true;
+
   let timer: ReturnType<typeof setInterval> | undefined;
 
   return {
     element: pill,
-    show(startedAt) {
+    timeLeft,
+    show(startedAt, readTimeLeft) {
       const render = () => {
         elapsed.textContent = formatElapsed(Date.now() - startedAt);
+        const seconds = readTimeLeft();
+        timeLeft.hidden = seconds === null;
+        if (seconds !== null) {
+          timeLeft.textContent = labels.narratedTimeLeft(seconds);
+        }
       };
       render();
       clearInterval(timer);
@@ -84,6 +100,7 @@ export function createNarratedPill(
       timer = undefined;
       discardConfirm.reset();
       pill.hidden = true;
+      timeLeft.hidden = true;
     },
   };
 }

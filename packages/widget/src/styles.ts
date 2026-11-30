@@ -483,6 +483,18 @@ export const WIDGET_CSS = `
     animation: ff-recording-pulse 1.4s ease-in-out infinite;
   }
 
+  /* Beside the pill in the last seconds, in a warning colour. */
+  .pill-time-left {
+    padding: 6px 8px;
+    border-radius: calc(var(--ff-radius) - 2px);
+    background-color: var(--ff-background);
+    color: #fbbf24;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    font: 500 12px/1.3 var(--ff-font-family);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
   .pill-stop {
     margin-left: 0;
     color: var(--ff-foreground);

@@ -179,6 +179,8 @@ export function mountWidget({
   // Recording alone, from its start to its end.
   let narratedPage: PageRecording | null = null;
   let narratedTake: NarratedTake | null = null;
+  // Whether the take stopped by itself at a limit, for the card after it.
+  let narratedAtLimit = false;
   // Tells a start still waiting on the microphone that it was abandoned.
   let narratedAttempt = 0;
   let narratedSentTimer: ReturnType<typeof setTimeout> | undefined;
@@ -203,6 +205,7 @@ export function mountWidget({
     ) {
       void narratedTake?.kept.erase();
       narratedTake = null;
+      narratedAtLimit = false;
     }
     clearTimeout(narratedSentTimer);
     // Annotating and commenting take over the page; a pin popover would sit in the way.
@@ -221,13 +224,21 @@ export function mountWidget({
     // The pill stands in the toolbar's place while recording.
     toolbar.element.hidden = next === "narrated-recording";
     if (next === "narrated-recording" && narration) {
-      narratedPill.show(narration.startedAt);
+      narratedPill.show(narration.startedAt, narration.timeLeftSeconds);
     } else {
       narratedPill.hide();
     }
     // After the toolbar, so the card takes the focus the toolbar just moved.
     if (isNarratedCardMode(next)) {
-      narratedCard?.show(next, narratedTake?.durationMs);
+      narratedCard?.show(
+        next,
+        narratedTake
+          ? {
+              durationMs: narratedTake.durationMs,
+              stoppedAtLimit: narratedAtLimit,
+            }
+          : undefined,
+      );
     } else {
       narratedCard?.close();
     }
@@ -264,6 +275,9 @@ export function mountWidget({
           setMode("narrated-unavailable");
         }
       },
+      onLimit() {
+        if (capture && narration === capture) void stopNarration(true);
+      },
     });
     if (started.outcome !== "started") {
       onDemand?.stop();
@@ -287,7 +301,7 @@ export function mountWidget({
     setMode("narrated-recording");
   }
 
-  async function stopNarration() {
+  async function stopNarration(atLimit = false) {
     const capture = narration;
     if (!capture) return;
     narration = null;
@@ -298,6 +312,7 @@ export function mountWidget({
       return;
     }
     narratedTake = take;
+    narratedAtLimit = atLimit;
     setMode("narrated-ready");
   }
 
@@ -675,7 +690,12 @@ export function mountWidget({
   stack.className = "stack";
   applyStackLayout(stack, options.position);
   // First, so it sits nearest the screen edge in the toolbar's place.
-  stack.append(narratedPill.element, toolbar.element, list.element);
+  stack.append(
+    narratedPill.element,
+    narratedPill.timeLeft,
+    toolbar.element,
+    list.element,
+  );
   if (narratedCard) stack.append(narratedCard.element);
   shadow.append(overlay, hint, stack);
 

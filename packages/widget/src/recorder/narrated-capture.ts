@@ -8,6 +8,7 @@ import type {
   PageRecording,
 } from "./contract.js";
 import { isMicrophoneBlocked } from "./microphone-policy.js";
+import { createNarratedLimits } from "./narrated-limits.js";
 import type { PolicyDocument } from "./microphone-policy.js";
 import { openNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
@@ -20,6 +21,8 @@ const AUDIO_BITS_PER_SECOND = 32_000;
 // at the same pace, so a failure or an unload loses little.
 const AUDIO_TIMESLICE_MS = 1_000;
 const EVENTS_FLUSH_MS = 1_000;
+// Often enough that the stop at the maximum duration is within a blink of it.
+const LIMITS_CHECK_MS = 250;
 // One page session in this document: crossing a full page load is document 2.
 const AUDIO_SEGMENT = 0;
 
@@ -94,7 +97,7 @@ function eraser(store: NarratedStore, writes: () => Promise<unknown>) {
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure, offer }: NarratedStartOptions,
+  { onFailure, onLimit, offer }: NarratedStartOptions,
 ): Promise<NarratedStart> {
   // Never prompts on a site that denies the microphone.
   if (isMicrophoneBlocked(document as PolicyDocument)) {
@@ -135,6 +138,12 @@ export async function startNarratedRecording(
     return { outcome: "failed" };
   }
 
+  const limits = createNarratedLimits({
+    startedAt,
+    maxDurationMs: maxDurationSeconds * 1_000,
+    now: Date.now,
+  });
+
   // Writes run one after the other, so the store keeps the order they were
   // produced in. A write that fails ends the chain: the Recording stops there.
   let writes = Promise.resolve(true);
@@ -156,6 +165,16 @@ export async function startNarratedRecording(
     const batch = pendingEvents;
     pendingEvents = [];
     void write(() => store.appendEvents(batch));
+    weighEvents(batch);
+  }
+
+  // Each batch gzipped on its own weighs more than it will in the file: the
+  // weight errs on the heavy side. Uncompressed when that fails.
+  function weighEvents(batch: unknown[]) {
+    gzipEvents(batch).then(
+      (compressed) => limits.addEvents(compressed.size),
+      () => limits.addEvents(JSON.stringify(batch).length),
+    );
   }
 
   // The page is going away: the store takes these in `localStorage` at once,
@@ -191,11 +210,18 @@ export async function startNarratedRecording(
   let ended = false;
   let stoppedAt: number | null = null;
   const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
+  // Told once: the Widget stops the Recording, as the Reviewer would.
+  const limitsTimer = setInterval(() => {
+    if (ended || !limits.reached()) return;
+    clearInterval(limitsTimer);
+    onLimit();
+  }, LIMITS_CHECK_MS);
   window.addEventListener("pagehide", onPageHide);
 
   function end() {
     ended = true;
     clearInterval(flushTimer);
+    clearInterval(limitsTimer);
     window.removeEventListener("pagehide", onPageHide);
     recorder.removeEventListener("error", fail);
     stream.getTracks().forEach((track) => {
@@ -217,6 +243,7 @@ export async function startNarratedRecording(
   recorder.addEventListener("dataavailable", (event) => {
     const chunk = event.data;
     if (chunk.size === 0) return;
+    limits.addAudio(chunk.size);
     // Whatever container the browser wrote is kept as is.
     const contentType =
       recorder.mimeType !== "" ? recorder.mimeType : chunk.type;
@@ -282,6 +309,7 @@ export async function startNarratedRecording(
 
   const capture: NarratedCapture = {
     startedAt,
+    timeLeftSeconds: limits.timeLeftSeconds,
     async stop(): Promise<NarratedTake | null> {
       if (ended) return null;
       const at = Date.now();
