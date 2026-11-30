@@ -15,7 +15,13 @@ import type { UploadedNarratedRecording } from "./recording-upload";
 export const WIDGET_API_ORIGIN = "http://widget-api.e2e.test";
 export const WIDGET_PROJECT_ID = "proj_e2e";
 
-const ENABLED_CONFIG: WidgetConfig = { enabled: true, branding: false };
+// Answered like the real route: the narrated Recording offered, five minutes at most.
+const ENABLED_CONFIG: WidgetConfig = {
+  enabled: true,
+  branding: false,
+  narratedRecordingOffered: true,
+  narratedRecordingMaxDurationSeconds: 300,
+};
 
 /**
  * How the stub answers a Recording upload: stored, refused with a 409, failed

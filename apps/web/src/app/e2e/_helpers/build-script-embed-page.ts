@@ -21,6 +21,7 @@ type ScriptEmbedPageInput = {
   color: string | null;
   position: string | null;
   captureRecording: string | null;
+  narratedRecording: string | null;
   nonce: string | null;
   tall: boolean;
 };
@@ -114,6 +115,7 @@ function buildScriptTag(input: ScriptEmbedPageInput, autoInit: boolean) {
     ["data-color", input.color],
     ["data-position", input.position],
     ["data-capture-recording", input.captureRecording],
+    ["data-narrated-recording", input.narratedRecording],
     ["nonce", input.nonce],
   ];
   const rendered = attributes

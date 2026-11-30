@@ -1,3 +1,4 @@
+import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
 import { z } from "zod";
 import { DiagnosticTrailSchema } from "./create-feedback.schema";
 
@@ -9,8 +10,8 @@ import { DiagnosticTrailSchema } from "./create-feedback.schema";
  */
 const NARRATED_RECORDING_FORMAT_VERSION = 2;
 
-/** The structural maximum of ADR-0029, on every Plan and self-hosted. */
-const NARRATED_RECORDING_MAX_DURATION_MS = 300_000;
+const NARRATED_RECORDING_MAX_DURATION_MS =
+  NARRATED_RECORDING_MAX_DURATION_SECONDS * 1000;
 
 // Slack for a stop that lands a little after the Widget's own timer.
 const DURATION_TOLERANCE_MS = 5_000;

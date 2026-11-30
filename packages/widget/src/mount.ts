@@ -12,6 +12,9 @@ import { resolveAreaContainer } from "./area-container.js";
 import { createAreaFrame } from "./area-frame.js";
 import { createCommentPopover } from "./comment-popover.js";
 import { createFeedbackList } from "./feedback-list.js";
+import { createNarratedCard } from "./narrated-card.js";
+import type { NarratedCardMode } from "./narrated-card.js";
+import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
 import { buildFeedbackPayload } from "./feedback-payload.js";
 import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
@@ -50,10 +53,17 @@ type MountInput = {
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
   recorder: Promise<RecorderModule | null> | undefined;
+  /** Where a narrated Recording can be made; `null` leaves the control out. */
+  narratedRecording: NarratedRecordingOffer | null;
 };
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
-type WidgetMode = "idle" | "annotating" | "selected";
+// The narrated modes take over the Widget: no annotation, no Selection.
+type WidgetMode = "idle" | "annotating" | "selected" | NarratedCardMode;
+
+function isNarratedMode(mode: WidgetMode): mode is NarratedCardMode {
+  return mode.startsWith("narrated-");
+}
 
 const sessionStore = () => window.sessionStorage;
 
@@ -95,6 +105,7 @@ export function mountWidget({
   reviewerToken,
   branding,
   recorder: recorderFile,
+  narratedRecording,
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
@@ -142,8 +153,9 @@ export function mountWidget({
     mode = next;
     // Annotating and commenting take over the page; a pin popover would sit in the way.
     if (next !== "idle") closePinPopover();
-    toolbar.setActive(next !== "idle");
-    if (next === "idle") setListOpen(false);
+    // The card stands beside the collapsed button, in the list's place.
+    toolbar.setActive(next === "annotating" || next === "selected");
+    if (next === "idle" || isNarratedMode(next)) setListOpen(false);
     if (next === "annotating") annotation.start();
     else annotation.stop();
     if (next !== "selected") {
@@ -152,6 +164,9 @@ export function mountWidget({
       areaFrame.hide();
       recording?.resume();
     }
+    // After the toolbar, so the card takes the focus the toolbar just moved.
+    if (isNarratedMode(next)) narratedCard?.show(next);
+    else narratedCard?.close();
   }
 
   const overlay = document.createElement("div");
@@ -430,11 +445,26 @@ export function mountWidget({
     toolbar.setListShown(open);
   }
 
+  const narratedCard = narratedRecording
+    ? createNarratedCard(
+        document,
+        options.labels,
+        narratedRecording.maxDurationSeconds,
+        {
+          onClose: () => setMode("idle"),
+          // Recording itself is not built yet: the start ends on the unavailable card.
+          onStart: () => setMode("narrated-unavailable"),
+          onCommentInstead: () => setMode("annotating"),
+        },
+      )
+    : null;
+
   const toolbar = createToolbar(document, options, {
     onStart: () => setMode("annotating"),
     onExit: () => setMode("idle"),
     onTogglePins: togglePins,
     onToggleList: () => setListOpen(!list.isOpen),
+    ...(narratedCard && { onNarrate: () => setMode("narrated-intro") }),
   });
   toolbar.setListShown(false);
 
@@ -442,6 +472,7 @@ export function mountWidget({
   stack.className = "stack";
   applyStackLayout(stack, options.position);
   stack.append(toolbar.element, list.element);
+  if (narratedCard) stack.append(narratedCard.element);
   shadow.append(overlay, hint, stack);
 
   // A client-side route change shows the new page's pins and drops the active item.

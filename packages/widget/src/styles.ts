@@ -61,6 +61,10 @@ export const WIDGET_CSS = `
     border-radius: 24px;
   }
 
+  .toolbar[data-controls="4"][data-state="expanded"] {
+    height: 148px;
+  }
+
   .toolbar[data-state="collapsed"]:hover {
     transform: scale(1.05);
   }
@@ -439,6 +443,29 @@ export const WIDGET_CSS = `
   .error-message {
     margin: 0 0 8px;
     color: #dc2626;
+    font-size: 13px;
+  }
+
+  /* The narrated Recording flow, beside the toolbar. */
+  .card {
+    width: 300px;
+    padding: 14px;
+    border-radius: var(--ff-radius);
+    background-color: var(--ff-background);
+    color: var(--ff-foreground);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    font: 14px/1.4 var(--ff-font-family);
+    pointer-events: auto;
+  }
+
+  .card-title {
+    margin: 0 0 6px;
+    font-weight: 600;
+  }
+
+  .card-text {
+    margin: 0 0 10px;
+    color: #a1a1aa;
     font-size: 13px;
   }
 

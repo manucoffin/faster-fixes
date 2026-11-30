@@ -10,3 +10,9 @@ export const RECORDING_MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024;
 
 /** The tag of the custom event the Widget writes when a Recording starts with its page. */
 export const PAGE_SESSION_TAG = "fasterfixes/page-session";
+
+/**
+ * The structural maximum of a narrated Recording (ADR-0029), on every Plan and
+ * self-hosted, until Plans set their own.
+ */
+export const NARRATED_RECORDING_MAX_DURATION_SECONDS = 300;

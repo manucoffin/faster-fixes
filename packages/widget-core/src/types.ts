@@ -11,6 +11,13 @@ export type FeedbackStatus = "new" | "in_progress" | "resolved" | "closed";
 export type WidgetConfig = {
   enabled: boolean;
   branding: boolean;
+  /**
+   * Whether the narrated Recording is offered. Absent from a server older than
+   * the feature, which means not offered.
+   */
+  narratedRecordingOffered?: boolean;
+  /** The longest narrated Recording the server takes, in seconds. */
+  narratedRecordingMaxDurationSeconds?: number;
 };
 
 export type FeedbackReviewer = {

@@ -96,6 +96,8 @@ describe("GET /api/v1/widget/config", () => {
     await expect(response.json()).resolves.toEqual({
       enabled: true,
       branding: true,
+      narratedRecordingOffered: true,
+      narratedRecordingMaxDurationSeconds: 300,
     });
     expect(widgetApiPrisma.subscription.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { referenceId: ORGANIZATION_ID } }),
@@ -111,6 +113,8 @@ describe("GET /api/v1/widget/config", () => {
     await expect(response.json()).resolves.toEqual({
       enabled: true,
       branding: true,
+      narratedRecordingOffered: true,
+      narratedRecordingMaxDurationSeconds: 300,
     });
     expect(widgetApiPrisma.reviewer.findFirst).not.toHaveBeenCalled();
   });
@@ -124,6 +128,8 @@ describe("GET /api/v1/widget/config", () => {
     await expect(response.json()).resolves.toEqual({
       enabled: true,
       branding: false,
+      narratedRecordingOffered: true,
+      narratedRecordingMaxDurationSeconds: 300,
     });
   });
 
@@ -138,6 +144,8 @@ describe("GET /api/v1/widget/config", () => {
     await expect(response.json()).resolves.toEqual({
       enabled: false,
       branding: true,
+      narratedRecordingOffered: true,
+      narratedRecordingMaxDurationSeconds: 300,
     });
   });
 
@@ -163,6 +171,8 @@ describe("GET /api/v1/widget/config", () => {
     await expect(response.json()).resolves.toEqual({
       enabled: true,
       branding: false,
+      narratedRecordingOffered: true,
+      narratedRecordingMaxDurationSeconds: 300,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
   });

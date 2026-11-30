@@ -9,6 +9,8 @@ type ToolbarActions = {
   onExit: () => void;
   onTogglePins: () => void;
   onToggleList: () => void;
+  /** Present only where a narrated Recording can be made: adds the microphone control. */
+  onNarrate?: () => void;
 };
 
 export type Toolbar = {
@@ -64,7 +66,7 @@ function createControl(
 export function createToolbar(
   document: Document,
   { labels, position }: ResolvedDisplayOptions,
-  { onStart, onExit, onTogglePins, onToggleList }: ToolbarActions,
+  { onStart, onExit, onTogglePins, onToggleList, onNarrate }: ToolbarActions,
 ): Toolbar {
   const side = tooltipSide(position);
   // One pill that grows from the button into the controls, so the shadow and
@@ -104,11 +106,16 @@ export function createToolbar(
     side,
     onToggleList,
   );
-  controls.append(
-    ...(position.includes("top")
-      ? [exit.control, list.control, markers.control]
-      : [list.control, markers.control, exit.control]),
-  );
+  const narrate = onNarrate
+    ? createControl(document, labels.narratedStart, "mic", side, onNarrate)
+        .control
+    : null;
+  const ordered = position.includes("top")
+    ? [exit.control, list.control, markers.control, narrate]
+    : [narrate, list.control, markers.control, exit.control];
+  controls.append(...ordered.filter((control) => control !== null));
+  // The expanded pill grows to fit a fourth control.
+  if (narrate) toolbar.dataset.controls = "4";
 
   toolbar.append(trigger, controls);
 

@@ -3,6 +3,10 @@ import type { FeedbackClient, WidgetConfig } from "@fasterfixes/core";
 import { createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { mountWidget } from "./mount.js";
+import {
+  readBrowserCapabilities,
+  resolveNarratedRecordingOffer,
+} from "./narrated-eligibility.js";
 import { validateDisplayOptions } from "./options.js";
 import type { DisplayOptions } from "./options.js";
 import type { RecorderModule } from "./recorder/contract.js";
@@ -39,5 +43,11 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     reviewerToken,
     branding: config.branding,
     recorder,
+    narratedRecording: resolveNarratedRecordingOffer({
+      enabled: result.options.narratedRecording,
+      config,
+      client,
+      browser: readBrowserCapabilities(window),
+    }),
   });
 }
