@@ -192,7 +192,7 @@ _Avoid_: Synced status, Last sync source.
 ### Diagnostics
 
 **Diagnostic Trail**:
-The console and network history captured leading up to a Feedback submission, attached to that Feedback to aid reproduction. With a narrated Recording it covers more: the recent history before the Recording started, everything during it, pauses and full page loads included, and what followed the stop until the Reviewer sent the Feedback. It stays bounded: when it is full, the least useful entries go first, successful requests and plain messages before errors and failed requests, and the Trail says how many were left out. The team can remove a Recording and keep the Trail.
+The console and network history captured leading up to a Feedback submission, attached to that Feedback to aid reproduction. With a narrated Recording it covers more: the recent history before the Recording started, everything during it, full page loads included, and what followed the stop until the Reviewer sent the Feedback. It stays bounded: when it is full, the least useful entries go first, successful requests and plain messages before errors and failed requests, and the Trail says how many were left out. The team can remove a Recording and keep the Trail.
 _Avoid_: Session, Logs, Recording (the Recording replays the page; the Trail is the console and network history).
 
 **Console Entry**:
