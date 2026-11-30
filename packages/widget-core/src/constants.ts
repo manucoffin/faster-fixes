@@ -61,7 +61,61 @@ export type Labels = {
   // Shown in the comment form when a Recording will be attached. Receives its
   // duration in whole seconds, at least 1.
   recordingIncluded: (seconds: number) => string;
+
+  // Narrated Recording. Entry and the card before the start.
+  narratedStart: string;
+  narratedConsent: string;
+  // Receives the maximum duration in whole minutes, at least 1.
+  narratedLimits: (maxMinutes: number) => string;
+  narratedStartButton: string;
+  narratedMicrophonePromptTitle: string;
+  narratedMicrophonePrompt: string;
+  // Narrated Recording. The pill shown while recording.
+  narratedStatus: string;
+  narratedStop: string;
+  narratedDiscard: string;
+  narratedDiscardConfirm: string;
+  // Receives the whole seconds left before the maximum duration.
+  narratedTimeLeft: (seconds: number) => string;
+  narratedResumed: string;
+  narratedMicrophonePaused: string;
+  // Narrated Recording. The card after the stop, while sending and after.
+  narratedReadyTitle: string;
+  narratedStoppedTitle: string;
+  narratedUnsentTitle: string;
+  narratedStoppedAtLimit: string;
+  narratedStoppedOnPageLoad: string;
+  // Formats a duration in whole seconds; its result feeds `narratedFallbackTitle`.
+  narratedDuration: (seconds: number) => string;
+  // Names a Feedback without a note in the Widget's list. Receives the
+  // duration as formatted by `narratedDuration`.
+  narratedFallbackTitle: (duration: string) => string;
+  narratedNotePlaceholder: string;
+  narratedSendButton: string;
+  narratedSendCapturedButton: string;
+  narratedDiscardButton: string;
+  narratedRecordAgain: string;
+  // Receives the upload progress as a whole percentage, 0 to 100.
+  narratedSending: (percent: number) => string;
+  narratedKeepPageOpen: string;
+  narratedSent: string;
+  narratedSendFailedTitle: string;
+  narratedKeptLocally: string;
+  narratedPlanRefused: string;
+  // Narrated Recording. The microphone refused, or recording unavailable.
+  narratedMicrophoneRefusedTitle: string;
+  narratedMicrophoneRefused: string;
+  narratedUnavailableTitle: string;
+  narratedUnavailable: string;
+  narratedCommentInstead: string;
 };
+
+function formatNarratedDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) return `${rest} s`;
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+}
 
 export const DEFAULT_LABELS: Labels = {
   submitButton: "Submit",
@@ -93,6 +147,49 @@ export const DEFAULT_LABELS: Labels = {
     seconds >= 30
       ? "Includes the last minute on this page."
       : `Includes the last ${seconds === 1 ? "second" : `${seconds} seconds`} on this page.`,
+  narratedStart: "Record with your voice",
+  narratedConsent:
+    "The page as displayed and your voice are recorded and sent to the team. What you type in fields is never captured.",
+  narratedLimits: (maxMinutes) =>
+    `Up to ${maxMinutes === 1 ? "1 minute" : `${maxMinutes} minutes`}. You can discard it before sending.`,
+  narratedStartButton: "Start recording",
+  narratedMicrophonePromptTitle: "Allow the microphone",
+  narratedMicrophonePrompt:
+    "Your browser is asking. A recording needs your voice.",
+  narratedStatus: "Recording the page and your voice",
+  narratedStop: "Stop recording",
+  narratedDiscard: "Discard recording",
+  narratedDiscardConfirm: "Discard?",
+  narratedTimeLeft: (seconds) => `${seconds} s left`,
+  narratedResumed: "Recording resumed.",
+  narratedMicrophonePaused:
+    "Microphone paused. Answer your browser to continue.",
+  narratedReadyTitle: "Recording ready",
+  narratedStoppedTitle: "Recording stopped",
+  narratedUnsentTitle: "A recording was not sent",
+  narratedStoppedAtLimit: "It stopped at the limit.",
+  narratedStoppedOnPageLoad:
+    "It stopped when the page changed and could not continue.",
+  narratedDuration: formatNarratedDuration,
+  narratedFallbackTitle: (duration) => `Recording, ${duration}`,
+  narratedNotePlaceholder: "Add a note (optional)",
+  narratedSendButton: "Send",
+  narratedSendCapturedButton: "Send what was captured",
+  narratedDiscardButton: "Discard",
+  narratedRecordAgain: "Record again",
+  narratedSending: (percent) => `Sending recording, ${percent}%`,
+  narratedKeepPageOpen: "Keep this page open until it is sent.",
+  narratedSent: "Recording sent.",
+  narratedSendFailedTitle: "The recording could not be sent",
+  narratedKeptLocally: "It is kept on this device for 24 hours.",
+  narratedPlanRefused: "This site can no longer receive recordings.",
+  narratedMicrophoneRefusedTitle: "The microphone is off",
+  narratedMicrophoneRefused:
+    "A recording needs your voice. Allow the microphone for this site in your browser, or leave a written comment.",
+  narratedUnavailableTitle: "Recording is unavailable here",
+  narratedUnavailable:
+    "This site does not allow the microphone. You can leave a written comment.",
+  narratedCommentInstead: "Comment on an element",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

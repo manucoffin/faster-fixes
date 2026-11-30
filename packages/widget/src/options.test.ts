@@ -25,6 +25,7 @@ describe("validateOptions", () => {
         labels: DEFAULT_LABELS,
         captureDiagnostics: true,
         captureRecording: true,
+        narratedRecording: true,
       },
     });
   });
@@ -38,6 +39,7 @@ describe("validateOptions", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: false,
       captureRecording: false,
+      narratedRecording: false,
     });
 
     expect(result.valid && result.options).toMatchObject({
@@ -47,13 +49,22 @@ describe("validateOptions", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: false,
       captureRecording: false,
+      narratedRecording: false,
     });
   });
 
   it.each([
     [{ captureRecording: false }, { captureDiagnostics: true }],
     [{ captureDiagnostics: false }, { captureRecording: true }],
-  ])("keeps the two capture switches independent: %j", (input, expected) => {
+    [
+      { captureRecording: false, captureDiagnostics: false },
+      { narratedRecording: true },
+    ],
+    [
+      { narratedRecording: false },
+      { captureRecording: true, captureDiagnostics: true },
+    ],
+  ])("keeps the three capture switches independent: %j", (input, expected) => {
     const result = validateOptions({ projectId: "proj_abc", ...input });
 
     expect(result.valid && result.options).toMatchObject(expected);
@@ -155,6 +166,7 @@ describe("validateDisplayOptions", () => {
         labels: DEFAULT_LABELS,
         captureDiagnostics: true,
         captureRecording: true,
+        narratedRecording: true,
       },
     });
   });
