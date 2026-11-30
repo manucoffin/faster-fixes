@@ -16,7 +16,10 @@ type NarratedCardActions = {
   /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
   onClose: () => void;
   onStart: () => void;
-  onSend: () => void;
+  /** Receives the note as typed, trimmed. */
+  onSend: (note: string) => void;
+  /** Called as the note changes, so the origin keeps it with the take. */
+  onNoteChange: (note: string) => void;
   /** Drops the take, confirmed by a second press. */
   onDiscard: () => void;
   /** Drops the take and returns to the card before the start. */
@@ -28,6 +31,8 @@ type NarratedCardActions = {
 type CardView = {
   title: string;
   lines: string[];
+  /** Placed between the lines and the actions. */
+  body?: HTMLElement[];
   actions: HTMLButtonElement[];
   /** Takes the focus when the card opens. */
   focus: HTMLButtonElement;
@@ -40,6 +45,8 @@ export type NarratedCard = {
    * Recording's, for the card after the stop.
    */
   show: (mode: NarratedCardMode, durationMs?: number) => void;
+  /** The upload's progress while sending, from 0 to 1. */
+  setProgress: (fraction: number) => void;
   close: () => void;
 };
 
@@ -60,6 +67,7 @@ export function createNarratedCard(
     onClose,
     onStart,
     onSend,
+    onNoteChange,
     onDiscard,
     onRecordAgain,
     onCommentInstead,
@@ -74,6 +82,37 @@ export function createNarratedCard(
   // Holds the focus while every control is disabled, during a send.
   card.tabIndex = -1;
   let shown: NarratedCardMode | null = null;
+
+  // Kept across the card after the stop and the send, so a failed send keeps
+  // what was typed; emptied with the take.
+  const note = document.createElement("textarea");
+  note.className = "textarea card-note";
+  note.placeholder = labels.narratedNotePlaceholder;
+  note.setAttribute("aria-label", labels.narratedNotePlaceholder);
+  note.rows = 3;
+  note.addEventListener("input", () => onNoteChange(note.value.trim()));
+
+  // Rebuilt in place as the upload goes, so the focus never moves.
+  const progress = document.createElement("div");
+  progress.className = "card-progress";
+  progress.setAttribute("role", "progressbar");
+  progress.setAttribute("aria-valuemin", "0");
+  progress.setAttribute("aria-valuemax", "100");
+  const progressFill = document.createElement("div");
+  progressFill.className = "card-progress-fill";
+  progress.append(progressFill);
+  const progressText = document.createElement("p");
+  progressText.className = "card-text card-progress-text";
+  progressText.setAttribute("aria-live", "polite");
+
+  function setProgress(fraction: number) {
+    const percent = Math.min(100, Math.max(0, Math.round(fraction * 100)));
+    progress.setAttribute("aria-valuenow", String(percent));
+    progressFill.style.width = `${percent}%`;
+    const text = labels.narratedSending(percent);
+    progress.setAttribute("aria-label", text);
+    progressText.textContent = text;
+  }
   card.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     // A take is only dropped by "Discard", asked twice, never by a stray key;
@@ -136,13 +175,31 @@ export function createNarratedCard(
       "secondary",
       onRecordAgain,
     );
-    const send = button(labels.narratedSendButton, "primary", onSend);
+    const send = button(labels.narratedSendButton, "primary", () =>
+      onSend(note.value.trim()),
+    );
     for (const control of [discard, recordAgain, send]) {
       control.disabled = sending;
     }
+    note.disabled = sending;
+    const duration = labels.narratedDuration(Math.round(durationMs / 1_000));
+    if (!sending) {
+      return {
+        title: labels.narratedReadyTitle,
+        lines: [duration],
+        body: [note],
+        actions: [discard, recordAgain, send],
+        focus: send,
+      };
+    }
+    setProgress(0);
+    const keepOpen = document.createElement("p");
+    keepOpen.className = "card-text";
+    keepOpen.textContent = labels.narratedKeepPageOpen;
     return {
       title: labels.narratedReadyTitle,
-      lines: [labels.narratedDuration(Math.round(durationMs / 1_000))],
+      lines: [duration],
+      body: [note, progress, progressText, keepOpen],
       actions: [discard, recordAgain, send],
       focus: send,
     };
@@ -187,6 +244,10 @@ export function createNarratedCard(
   return {
     element: card,
     show(mode, durationMs = 0) {
+      // A new take starts with an empty note.
+      if (mode !== "narrated-ready" && mode !== "narrated-sending") {
+        note.value = "";
+      }
       shown = mode;
       const view = views[mode](durationMs);
       const title = document.createElement("p");
@@ -202,12 +263,14 @@ export function createNarratedCard(
       const actions = document.createElement("div");
       actions.className = "actions";
       actions.append(...view.actions);
-      card.replaceChildren(title, ...lines, actions);
+      card.replaceChildren(title, ...lines, ...(view.body ?? []), actions);
       card.hidden = false;
       if (view.focus.disabled) card.focus();
       else view.focus.focus();
     },
+    setProgress,
     close() {
+      note.value = "";
       shown = null;
       card.hidden = true;
       card.replaceChildren();

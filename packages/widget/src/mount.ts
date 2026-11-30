@@ -270,7 +270,7 @@ export function mountWidget({
     return !destroyed && mode === "narrated-sending" && narratedTake === take;
   }
 
-  async function sendNarration() {
+  async function sendNarration(note: string) {
     const take = narratedTake;
     if (!take || mode !== "narrated-ready") return;
     setMode("narrated-sending");
@@ -279,12 +279,18 @@ export function mountWidget({
       ? await module.sendNarratedRecording(
           take,
           {
-            comment: "",
+            comment: note,
             ...getBrowserInfo(),
             diagnosticTrail: recorder?.snapshot(),
             ...withCustomMetadata(),
           },
-          { client, reviewerToken },
+          {
+            client,
+            reviewerToken,
+            onProgress: (fraction) => {
+              if (isSending(take)) narratedCard?.setProgress(fraction);
+            },
+          },
         )
       : ({ outcome: "failed", status: 0 } as const);
     if (!isSending(take)) return;
@@ -589,7 +595,8 @@ export function mountWidget({
         {
           onClose: () => setMode("idle"),
           onStart: () => void startNarration(),
-          onSend: () => void sendNarration(),
+          onSend: (note) => void sendNarration(note),
+          onNoteChange: (note) => void narratedTake?.kept.writeNote(note),
           // Leaving the ready mode drops the take: nothing is sent.
           onDiscard: () => setMode("idle"),
           onRecordAgain: () => setMode("narrated-intro"),

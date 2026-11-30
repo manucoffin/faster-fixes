@@ -98,6 +98,61 @@ function readNarratedStore(page: Page) {
   });
 }
 
+// Keeps the upload's request, so a test can report its progress: Chromium
+// reports none for a request the test intercepts until it is answered.
+function keepNarratedUploadRequests(page: Page) {
+  return page.addInitScript((path) => {
+    const kept = window as unknown as { narratedUploads: XMLHttpRequest[] };
+    kept.narratedUploads = [];
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (
+      this: XMLHttpRequest,
+      ...args: Parameters<XMLHttpRequest["open"]>
+    ) {
+      if (String(args[1]).includes(path)) kept.narratedUploads.push(this);
+      return open.apply(this, args);
+    } as XMLHttpRequest["open"];
+  }, NARRATED_RECORDING_PATH);
+}
+
+function reportUploadProgress(page: Page, fraction: number) {
+  return page.evaluate((loaded) => {
+    const { narratedUploads } = window as unknown as {
+      narratedUploads: XMLHttpRequest[];
+    };
+    narratedUploads.at(-1)?.upload.dispatchEvent(
+      new ProgressEvent("progress", {
+        lengthComputable: true,
+        loaded,
+        total: 100,
+      }),
+    );
+  }, fraction * 100);
+}
+
+// The note the origin's store holds with the take.
+function readNarratedStoreNote(page: Page) {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("fasterfixes-narrated-recording");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise<{ note?: string } | undefined>(
+      (resolve, reject) => {
+        const request = database
+          .transaction("recording", "readonly")
+          .objectStore("recording")
+          .get("current");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      },
+    );
+    database.close();
+    return row?.note ?? null;
+  });
+}
+
 async function startRecording(page: Page) {
   await page.getByRole("button", { name: "Start feedback" }).click();
   await page.getByRole("button", { name: "Record with your voice" }).click();
@@ -227,6 +282,77 @@ for (const embed of EMBEDS) {
       expect(upload.data.audioSegments[0]?.startedAt).toBeLessThanOrEqual(
         upload.events[0]?.timestamp ?? 0,
       );
+    });
+
+    test("sends the note typed on the card as the Feedback's comment, and keeps it in the origin's store", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      const note = card.getByRole("textbox", { name: "Add a note (optional)" });
+      await expect(note).toHaveValue("");
+      await note.fill("  The total ignores the discount.  ");
+      await expect
+        .poll(() => readNarratedStoreNote(page))
+        .toBe("The total ignores the discount.");
+
+      await card.getByRole("button", { name: "Send" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording sent." }),
+      ).toBeVisible();
+      const [upload] = api.narratedRecordings();
+      expect(upload?.data.comment).toBe("The total ignores the discount.");
+    });
+
+    test("shows the upload's progress while sending, with every control disabled, and starts no second send", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      // Holds the upload's response so the sending card can be read.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(`**${NARRATED_RECORDING_PATH}*`, async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await keepNarratedUploadRequests(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await card.getByRole("textbox").fill("A note.");
+      await card.getByRole("button", { name: "Send" }).click();
+
+      const progress = card.getByRole("progressbar");
+      await expect(progress).toBeVisible();
+      await expect(card.getByText(/^Sending recording, \d+%$/)).toBeVisible();
+      await expect(
+        card.getByText("Keep this page open until it is sent."),
+      ).toBeVisible();
+      await expect(progress).toHaveAttribute("aria-valuenow", "0");
+      // Driven by the request's upload progress.
+      await reportUploadProgress(page, 0.4);
+      await expect(progress).toHaveAttribute("aria-valuenow", "40");
+      await expect(card.getByText("Sending recording, 40%")).toBeVisible();
+      await reportUploadProgress(page, 1);
+      await expect(card.getByText("Sending recording, 100%")).toBeVisible();
+      await expect(card.getByRole("textbox")).toBeDisabled();
+      await expect(card.getByRole("textbox")).toHaveValue("A note.");
+      for (const name of ["Send", "Discard", "Record again"]) {
+        await expect(card.getByRole("button", { name })).toBeDisabled();
+      }
+      await page.keyboard.press("Enter");
+
+      release();
+      await expect(
+        page.getByRole("dialog", { name: "Recording sent." }),
+      ).toBeVisible();
+      expect(api.narratedRecordings()).toHaveLength(1);
     });
 
     test("still sends an automatic Recording with a later Selection, starting after the stop", async ({

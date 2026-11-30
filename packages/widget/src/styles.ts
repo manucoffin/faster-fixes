@@ -532,6 +532,40 @@ export const WIDGET_CSS = `
     font-size: 13px;
   }
 
+  .card-note {
+    min-height: 64px;
+    margin-bottom: 10px;
+  }
+
+  .card-note:disabled {
+    opacity: 0.6;
+  }
+
+  .card-progress {
+    height: 4px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    border-radius: 2px;
+    background-color: #3f3f46;
+  }
+
+  .card-progress-fill {
+    width: 0;
+    height: 100%;
+    background-color: var(--ff-accent);
+    transition: width 0.2s ease-out;
+  }
+
+  .card-progress-text {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card-progress-fill {
+      transition: none;
+    }
+  }
+
   .list {
     display: flex;
     flex-direction: column;

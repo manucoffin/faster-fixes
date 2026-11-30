@@ -224,8 +224,11 @@ export async function startNarratedRecording(
     track.addEventListener("ended", fail);
   });
 
+  // One after the other, so the last note typed is the one kept.
+  let noteWrite = Promise.resolve(true);
   const kept: NarratedKept = {
-    writeNote: (note) => store.writeNote(note),
+    writeNote: (note) =>
+      (noteWrite = noteWrite.then(() => store.writeNote(note))),
     requestSend: () => store.requestSend(),
     erase: forget,
   };
