@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { RECORDING_PATH, readUploadedRecording } from "./recording-upload";
+import {
+  NARRATED_RECORDING_PATH,
+  RECORDING_PATH,
+  readUploadedRecording,
+} from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
 
@@ -110,6 +114,63 @@ for (const embed of EMBEDS) {
       expect(await microphoneTrackStates(page)).toEqual(["ended"]);
       // Nothing leaves the browser before "Send".
       expect(api.narratedRecordings()).toHaveLength(0);
+    });
+
+    test("sends the Recording in one request on Send, with no note, then returns to idle", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      const startedOn = page.url();
+
+      const pill = await startRecording(page);
+      await expect(pill.getByText("0:02")).toBeVisible({ timeout: 5_000 });
+      // The Feedback belongs to the page where the Recording started.
+      await page.evaluate(() => history.pushState({}, "", "/e2e-another-view"));
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(card).toBeVisible();
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+      await card.getByRole("button", { name: "Send" }).click();
+
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent).toBeVisible();
+      await expect(sent).toBeHidden({ timeout: 5_000 });
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+
+      const uploads = api.narratedRecordings();
+      expect(uploads).toHaveLength(1);
+      const [upload] = uploads;
+      if (!upload) throw new Error("No narrated Recording upload");
+      expect(upload.recordingId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(upload.data.pageUrl).toBe(startedOn);
+      expect(upload.data.comment).toBe("");
+      expect(upload.data.formatVersion).toBe(2);
+      expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+      expect(upload.data.viewportWidth).toBeGreaterThan(0);
+      expect(upload.data.browserName).toBeTruthy();
+      expect(upload.data.languageHint?.languages.length).toBeGreaterThan(0);
+      // The Meta event, then the full snapshot that opens the Recording.
+      expect(upload.events.slice(0, 2).map(({ type }) => type)).toEqual([4, 2]);
+      expect(upload.audio).toHaveLength(1);
+      expect(upload.audio[0]?.contentType).toMatch(/^audio\/(webm|ogg|mp4)\b/);
+      expect(upload.audio[0]?.bytes.length).toBeGreaterThan(0);
+      expect(upload.data.audioSegments).toEqual([
+        {
+          contentType: upload.audio[0]?.contentType,
+          startedAt: expect.any(Number),
+          durationMs: upload.data.durationMs,
+        },
+      ]);
+      // On the events' clock: the segment starts with the Recording.
+      expect(upload.data.audioSegments[0]?.startedAt).toBeLessThanOrEqual(
+        upload.events[0]?.timestamp ?? 0,
+      );
     });
 
     test("still sends an automatic Recording with a later Selection, starting after the stop", async ({

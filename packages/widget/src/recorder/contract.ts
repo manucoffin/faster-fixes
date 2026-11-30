@@ -1,5 +1,10 @@
 // What the Widget knows of the recorder file. Types only, so importing them
 // never pulls the recorder into the script every visitor downloads.
+import type {
+  FeedbackClient,
+  NarratedRecordingData,
+  NarratedRecordingUploadResult,
+} from "@fasterfixes/core";
 
 /** A Recording's file, ready to upload, with what travels beside it. */
 export type RecordingFile = {
@@ -31,7 +36,7 @@ export type PageRecording = {
 
 /** An audio segment of a narrated Recording, as the browser recorded it. */
 export type NarratedAudio = {
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
   /** As `MediaRecorder` reported it, codecs included. */
   contentType: string;
   /** On the Recording's clock: wall-clock milliseconds, as its events. */
@@ -41,8 +46,12 @@ export type NarratedAudio = {
 
 /** A narrated Recording once stopped: nothing has left the browser. */
 export type NarratedTake = {
-  /** The rrweb events, starting with a full snapshot. */
-  events: unknown[];
+  /** Generated at the start; every send of this take carries it. */
+  recordingId: string;
+  /** The page where the Recording started. */
+  pageUrl: string;
+  /** The rrweb events, starting with a full snapshot, gzipped at the stop. */
+  events: Blob;
   startedAt: number;
   durationMs: number;
   audio: NarratedAudio[];
@@ -52,8 +61,11 @@ export type NarratedTake = {
 export type NarratedCapture = {
   /** Wall-clock milliseconds at the start. */
   startedAt: number;
-  /** Ends the Recording and releases the microphone. */
-  stop: () => Promise<NarratedTake>;
+  /**
+   * Ends the Recording and releases the microphone. `null` when the take
+   * cannot be prepared for sending.
+   */
+  stop: () => Promise<NarratedTake | null>;
   /** Ends the Recording, releases the microphone, and keeps nothing. */
   discard: () => void;
 };
@@ -75,6 +87,18 @@ export type NarratedStartOptions = {
   onFailure: () => void;
 };
 
+/** What the Widget reads on the page for the Feedback, at "Send". */
+export type NarratedFeedbackDetails = Omit<
+  NarratedRecordingData,
+  "pageUrl" | "durationMs" | "formatVersion" | "languageHint" | "audioSegments"
+>;
+
+export type NarratedSendOptions = {
+  client: FeedbackClient;
+  reviewerToken: string;
+  onProgress?: (fraction: number) => void;
+};
+
 export type RecorderModule = {
   startRecording: () => PageRecording;
   /** Requests the microphone, then records the page through `page`. */
@@ -82,6 +106,12 @@ export type RecorderModule = {
     page: PageRecording,
     options: NarratedStartOptions,
   ) => Promise<NarratedStart>;
+  /** Sends a take in one request. Never rejects. */
+  sendNarratedRecording: (
+    take: NarratedTake,
+    details: NarratedFeedbackDetails,
+    options: NarratedSendOptions,
+  ) => Promise<NarratedRecordingUploadResult>;
 };
 
 /**

@@ -53,6 +53,7 @@ const idle: PageRecording = {
 };
 
 export { startNarratedRecording } from "./narrated-capture.js";
+export { sendNarratedRecording } from "./narrated-upload.js";
 
 /**
  * Records the page into the buffer from now until `stop`. Silent on failure:

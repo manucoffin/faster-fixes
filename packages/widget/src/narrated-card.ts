@@ -7,14 +7,17 @@ export type NarratedCardMode =
   | "narrated-intro"
   | "narrated-prompt"
   | "narrated-ready"
+  | "narrated-sending"
+  | "narrated-sent"
   | "narrated-unavailable";
 
 type NarratedCardActions = {
   /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
   onClose: () => void;
   onStart: () => void;
-  /** Leaves the card after the stop. Sending it is not built yet. */
+  /** Leaves the card after the stop, dropping the take. */
   onCloseReady: () => void;
+  onSend: () => void;
   /** Leaves the flow for feedback mode. */
   onCommentInstead: () => void;
 };
@@ -50,7 +53,13 @@ export function createNarratedCard(
   document: Document,
   labels: Labels,
   maxDurationSeconds: number,
-  { onClose, onStart, onCloseReady, onCommentInstead }: NarratedCardActions,
+  {
+    onClose,
+    onStart,
+    onCloseReady,
+    onSend,
+    onCommentInstead,
+  }: NarratedCardActions,
 ): NarratedCard {
   const card = document.createElement("div");
   card.className = "card";
@@ -58,9 +67,13 @@ export function createNarratedCard(
   const titleId = "ff-narrated-card-title";
   card.setAttribute("aria-labelledby", titleId);
   card.hidden = true;
+  // Holds the focus while every control is disabled, during a send.
+  card.tabIndex = -1;
   let shown: NarratedCardMode | null = null;
   card.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    // A send in flight is not abandoned from the keyboard.
+    if (shown === "narrated-sending") return;
     if (shown === "narrated-ready") onCloseReady();
     else onClose();
   });
@@ -100,11 +113,26 @@ export function createNarratedCard(
     };
   }
 
-  function ready(durationMs: number): CardView {
+  // While sending, the same card with its controls disabled, so no second
+  // send can start.
+  function ready(durationMs: number, sending = false): CardView {
     const close = button(labels.closeButton, "secondary", onCloseReady);
+    const send = button(labels.narratedSendButton, "primary", onSend);
+    close.disabled = sending;
+    send.disabled = sending;
     return {
       title: labels.narratedReadyTitle,
       lines: [labels.narratedDuration(Math.round(durationMs / 1_000))],
+      actions: [close, send],
+      focus: send,
+    };
+  }
+
+  function sent(): CardView {
+    const close = button(labels.closeButton, "secondary", onClose);
+    return {
+      title: labels.narratedSent,
+      lines: [],
       actions: [close],
       focus: close,
     };
@@ -130,7 +158,9 @@ export function createNarratedCard(
   const views: Record<NarratedCardMode, (durationMs: number) => CardView> = {
     "narrated-intro": intro,
     "narrated-prompt": prompt,
-    "narrated-ready": ready,
+    "narrated-ready": (durationMs) => ready(durationMs),
+    "narrated-sending": (durationMs) => ready(durationMs, true),
+    "narrated-sent": sent,
     "narrated-unavailable": unavailable,
   };
 
@@ -154,7 +184,8 @@ export function createNarratedCard(
       actions.append(...view.actions);
       card.replaceChildren(title, ...lines, actions);
       card.hidden = false;
-      view.focus.focus();
+      if (view.focus.disabled) card.focus();
+      else view.focus.focus();
     },
     close() {
       shown = null;

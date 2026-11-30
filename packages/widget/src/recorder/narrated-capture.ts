@@ -5,6 +5,7 @@ import type {
   NarratedTake,
   PageRecording,
 } from "./contract.js";
+import { gzipEvents } from "./recording-file.js";
 
 // Set explicitly: every engine records four to six times heavier when it is
 // unset, and WebKit ignores anything lower (ADR-0027).
@@ -51,6 +52,8 @@ export async function startNarratedRecording(
   const { stream } = microphone;
 
   const events: unknown[] = [];
+  const recordingId = crypto.randomUUID();
+  const pageUrl = window.location.href;
   const startedAt = Date.now();
   const handBack = page.narrate((event) => events.push(event));
   if (!handBack) {
@@ -102,7 +105,7 @@ export async function startNarratedRecording(
 
   const capture: NarratedCapture = {
     startedAt,
-    async stop(): Promise<NarratedTake> {
+    async stop(): Promise<NarratedTake | null> {
       const stoppedAt = Date.now();
       // The last `dataavailable` fires before `stop`.
       const stopped =
@@ -118,8 +121,16 @@ export async function startNarratedRecording(
       // Whatever container the browser wrote is kept as is.
       const contentType =
         recorder.mimeType !== "" ? recorder.mimeType : (chunks[0]?.type ?? "");
+      let compressed: Blob;
+      try {
+        compressed = await gzipEvents(events);
+      } catch {
+        return null;
+      }
       return {
-        events,
+        recordingId,
+        pageUrl,
+        events: compressed,
         startedAt,
         durationMs: stoppedAt - startedAt,
         audio: [

@@ -1,4 +1,4 @@
-import { createDiagnosticsRecorder } from "@fasterfixes/core";
+import { createDiagnosticsRecorder, getBrowserInfo } from "@fasterfixes/core";
 import type {
   DiagnosticsRecorder,
   FeedbackClient,
@@ -16,6 +16,7 @@ import { createNarratedCard } from "./narrated-card.js";
 import type { NarratedCardMode } from "./narrated-card.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
 import { createNarratedPill } from "./narrated-pill.js";
+import { resolveCustomMetadata } from "./custom-metadata.js";
 import { buildFeedbackPayload } from "./feedback-payload.js";
 import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
@@ -78,6 +79,9 @@ function isNarratedCardMode(mode: WidgetMode): mode is NarratedCardMode {
 }
 
 const sessionStore = () => window.sessionStorage;
+
+// Long enough to read "Recording sent." before the card closes by itself.
+const NARRATED_SENT_CLOSE_DELAY_MS = 2_000;
 
 // Lets the host page lay out before the pending item is activated, then scrolled to.
 const PENDING_ACTIVATE_DELAY_MS = 100;
@@ -161,12 +165,13 @@ export function mountWidget({
     recording: Promise<RecordingFile | null> | null;
   } | null = null;
 
-  // The narrated Recording in progress, then its take once stopped. Sending
-  // the take is not built yet: it is held for the card after the stop.
+  // The narrated Recording in progress, then its take once stopped, held
+  // until it is sent or dropped.
   let narration: NarratedCapture | null = null;
   let narratedTake: NarratedTake | null = null;
   // Tells a start still waiting on the microphone that it was abandoned.
   let narratedAttempt = 0;
+  let narratedSentTimer: ReturnType<typeof setTimeout> | undefined;
 
   function setMode(next: WidgetMode) {
     mode = next;
@@ -175,7 +180,10 @@ export function mountWidget({
       narration.discard();
       narration = null;
     }
-    if (next !== "narrated-ready") narratedTake = null;
+    if (next !== "narrated-ready" && next !== "narrated-sending") {
+      narratedTake = null;
+    }
+    clearTimeout(narratedSentTimer);
     // Annotating and commenting take over the page; a pin popover would sit in the way.
     if (next !== "idle") closePinPopover();
     // The card stands beside the collapsed button, in the list's place.
@@ -246,8 +254,52 @@ export function mountWidget({
     narration = null;
     const take = await capture.stop();
     if (destroyed || mode !== "narrated-recording") return;
+    if (!take) {
+      setMode("narrated-unavailable");
+      return;
+    }
     narratedTake = take;
     setMode("narrated-ready");
+  }
+
+  // Read after an await: the Widget may have moved on during the send.
+  function isSending(take: NarratedTake) {
+    return !destroyed && mode === "narrated-sending" && narratedTake === take;
+  }
+
+  async function sendNarration() {
+    const take = narratedTake;
+    if (!take || mode !== "narrated-ready") return;
+    setMode("narrated-sending");
+    const module = await recorderFile;
+    const result = module
+      ? await module.sendNarratedRecording(
+          take,
+          {
+            comment: "",
+            ...getBrowserInfo(),
+            diagnosticTrail: recorder?.snapshot(),
+            ...withCustomMetadata(),
+          },
+          { client, reviewerToken },
+        )
+      : ({ outcome: "failed", status: 0 } as const);
+    if (!isSending(take)) return;
+    if (result.outcome !== "sent") {
+      // The failed and refused cards are not built yet: the take stays, so
+      // "Send" tries again with the same identifier.
+      setMode("narrated-ready");
+      return;
+    }
+    setMode("narrated-sent");
+    narratedSentTimer = setTimeout(() => {
+      if (mode === "narrated-sent") setMode("idle");
+    }, NARRATED_SENT_CLOSE_DELAY_MS);
+  }
+
+  function withCustomMetadata() {
+    const customMetadata = resolveCustomMetadata(options.customMetadata);
+    return customMetadata ? { customMetadata } : {};
   }
 
   const overlay = document.createElement("div");
@@ -534,8 +586,9 @@ export function mountWidget({
         {
           onClose: () => setMode("idle"),
           onStart: () => void startNarration(),
-          // Drops the take: sending it is not built yet.
+          // Drops the take.
           onCloseReady: () => setMode("idle"),
+          onSend: () => void sendNarration(),
           onCommentInstead: () => setMode("annotating"),
         },
       )
