@@ -24,6 +24,7 @@ export async function updateFeedbackRecording({
       recordingId,
       recordingDurationMs: durationMs,
       recordingFormatVersion: formatVersion,
+      recordingForm: "automatic",
     },
     select: { id: true },
   });

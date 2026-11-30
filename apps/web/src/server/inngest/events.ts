@@ -12,6 +12,9 @@ export const feedbackCreatedEvent = eventType("feedback/created", {
     feedbackId: z.string(),
     // Set when the Widget declared at creation that a Recording upload follows.
     recordingFollows: z.literal(true).optional(),
+    // Set when the Feedback was created with its narrated Recording, already
+    // stored: nothing follows.
+    narratedRecording: z.literal(true).optional(),
   }),
 });
 

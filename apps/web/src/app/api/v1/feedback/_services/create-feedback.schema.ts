@@ -15,7 +15,7 @@ const NetworkEntrySchema = z.object({
 });
 
 // Defensive caps above the widget's 50/stream bound — reject pathological payloads.
-const DiagnosticTrailSchema = z.object({
+export const DiagnosticTrailSchema = z.object({
   console: z.array(ConsoleEntrySchema).max(200),
   network: z.array(NetworkEntrySchema).max(200),
 });

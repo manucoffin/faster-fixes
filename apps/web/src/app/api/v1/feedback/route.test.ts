@@ -241,6 +241,17 @@ describe("POST /api/v1/feedback", () => {
     expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
   });
 
+  it("still refuses an empty comment", async () => {
+    const response = await POST(
+      submitRequest(
+        feedbackFormData({ data: { ...validFeedbackPayload, comment: "  " } }),
+      ),
+    );
+
+    expect(response.status).toBe(422);
+    expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
   it("rejects a page Feedback submitted without a page URL", async () => {
     const response = await POST(
       submitRequest(
