@@ -227,6 +227,137 @@ for (const embed of EMBEDS) {
       expect(api.narratedRecordings()).toHaveLength(0);
     });
 
+    test("holds no typed value, no masked or blocked content, no canvas, video or third-party frame, and none of the Widget", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.route("https://third-party.e2e.test/**", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: "<p>Third-party secret</p>",
+        }),
+      );
+      await page.goto(embed.path);
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      await page.evaluate(() => {
+        const fixture = document.createElement("div");
+        fixture.innerHTML = `
+          <input id="e2e-input" />
+          <textarea id="e2e-textarea"></textarea>
+          <div id="e2e-editable" contenteditable="true"></div>
+          <section data-ff-mask>Masked secret <strong>nested secret</strong></section>
+          <div data-ff-block style="width: 120px; height: 48px">Blocked secret</div>
+          <canvas id="e2e-canvas" width="80" height="40"></canvas>
+          <video id="e2e-video" width="80" height="40"></video>
+          <iframe src="https://third-party.e2e.test/" width="80" height="40"></iframe>
+          <button id="e2e-page-button" type="button">Page button</button>
+        `;
+        document.body.prepend(fixture);
+        const context = document
+          .querySelector<HTMLCanvasElement>("#e2e-canvas")
+          ?.getContext("2d");
+        if (context) {
+          context.fillStyle = "#f00";
+          context.fillRect(0, 0, 80, 40);
+        }
+      });
+
+      const pill = await startRecording(page);
+      await page.locator("#e2e-input").fill("typed-in-input");
+      await page.locator("#e2e-textarea").fill("typed-in-textarea");
+      await page.locator("#e2e-editable").click();
+      await page.keyboard.type("typed-in-editable");
+      await page.locator("#e2e-page-button").click();
+
+      // The discard asked, then left by itself, and the stop: clicks on the Widget.
+      await pill.getByRole("button", { name: "Discard recording" }).click();
+      await expect(
+        pill.getByRole("button", { name: "Discard?" }),
+      ).toBeVisible();
+      await expect(
+        pill.getByRole("button", { name: "Discard recording" }),
+      ).toBeVisible({ timeout: 10_000 });
+      const pillBox = await pill.boundingBox();
+      if (!pillBox) throw new Error("No pill on the page");
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await card.getByRole("button", { name: "Send" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording sent." }),
+      ).toBeVisible();
+
+      const [upload] = api.narratedRecordings();
+      if (!upload) throw new Error("No narrated Recording upload");
+      const { json } = upload;
+      const events = upload.events as {
+        type: number;
+        data?: {
+          source?: number;
+          id?: number;
+          text?: string;
+          x?: number;
+          y?: number;
+          positions?: { id: number }[];
+        };
+      }[];
+
+      for (const typed of [
+        "typed-in-input",
+        "typed-in-textarea",
+        "typed-in-editable",
+      ]) {
+        expect(json).not.toContain(typed);
+      }
+      // The Reviewer's changes to a field are recorded, with no value.
+      const inputs = events.filter(
+        ({ type, data }) => type === 3 && data?.source === 5,
+      );
+      expect(inputs.length).toBeGreaterThan(0);
+      for (const { data } of inputs) expect(data?.text).toMatch(/^\**$/);
+
+      expect(json).not.toContain("Masked secret");
+      expect(json).not.toContain("nested secret");
+      expect(json).toContain("****** ******");
+      expect(json).not.toContain("Blocked secret");
+      expect(json).toContain('"rr_width":"120px","rr_height":"48px"');
+
+      // No canvas content, no video frame, no third-party frame's content.
+      expect(json).not.toContain("rr_dataURL");
+      expect(json).not.toContain("Third-party secret");
+
+      // No node of the Widget's interface.
+      expect(json).not.toContain("data-ff-widget");
+      expect(json).not.toContain("Recording the page and your voice");
+      expect(json).not.toContain("Stop recording");
+      expect(json).not.toContain("Discard?");
+
+      // The page's own click is recorded; none on the Widget, the stop and
+      // discard included, and no event names a node outside the page.
+      const interactions = events.filter(
+        ({ type, data }) => type === 3 && data?.source === 2,
+      );
+      expect(interactions.length).toBeGreaterThan(0);
+      for (const { data } of interactions) {
+        const x = data?.x ?? -1;
+        const y = data?.y ?? -1;
+        const onPill =
+          x >= pillBox.x &&
+          x <= pillBox.x + pillBox.width &&
+          y >= pillBox.y &&
+          y <= pillBox.y + pillBox.height;
+        expect(onPill).toBe(false);
+      }
+      for (const { type, data } of events) {
+        if (type !== 3) continue;
+        expect(data?.id).not.toBe(-1);
+        for (const position of data?.positions ?? []) {
+          expect(position.id).not.toBe(-1);
+        }
+      }
+    });
+
     test("sends the Recording in one request on Send, with no note, then returns to idle", async ({
       page,
     }) => {

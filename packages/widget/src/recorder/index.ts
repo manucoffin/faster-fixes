@@ -15,6 +15,7 @@ import {
 import type { PageSessionMarker } from "./page-session.js";
 import { createRecordingBuffer } from "./recording-buffer.js";
 import { toRecordingFile } from "./recording-file.js";
+import { withoutWidgetTargets } from "./widget-interactions.js";
 
 // How often the buffer checks whether a new slice is due. Well under a slice,
 // so a slice lasts 30 seconds give or take this.
@@ -38,6 +39,13 @@ function sessionMarker(navigationType: string | undefined) {
     referrer: document.referrer,
     origin: window.location.origin,
   });
+}
+
+const WIDGET_SELECTOR = `[${WIDGET_ATTRIBUTE}]`;
+
+function isPageNode(id: number) {
+  const node = record.mirror.getNode(id);
+  return !(node instanceof Element && node.closest(WIDGET_SELECTOR));
 }
 
 function loadNavigationType() {
@@ -73,7 +81,10 @@ export function startRecording(): PageRecording {
       mutationsOf: countMutations,
     });
     const stopRecord = record({
-      emit: (event) => {
+      emit: (emitted) => {
+        // The stop and discard clicks, among others, name the Widget.
+        const event = withoutWidgetTargets(emitted, isPageNode);
+        if (!event) return;
         if (narratedSink) narratedSink(event);
         else if (!suspended) buffer.add(event);
       },
