@@ -9,6 +9,7 @@ import type {
 } from "./contract.js";
 import { isMicrophoneBlocked } from "./microphone-policy.js";
 import { createNarratedLimits } from "./narrated-limits.js";
+import { createNarratedTrail } from "./narrated-trail.js";
 import type { PolicyDocument } from "./microphone-policy.js";
 import { openNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
@@ -23,6 +24,8 @@ const AUDIO_TIMESLICE_MS = 1_000;
 const EVENTS_FLUSH_MS = 1_000;
 // Often enough that the stop at the maximum duration is within a blink of it.
 const LIMITS_CHECK_MS = 250;
+// The Trail is rewritten whole, so less often than the events.
+const TRAIL_FLUSH_MS = 5_000;
 // One page session in this document: crossing a full page load is document 2.
 const AUDIO_SEGMENT = 0;
 
@@ -97,7 +100,7 @@ function eraser(store: NarratedStore, writes: () => Promise<unknown>) {
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure, onLimit, offer }: NarratedStartOptions,
+  { onFailure, onLimit, offer, diagnostics }: NarratedStartOptions,
 ): Promise<NarratedStart> {
   // Never prompts on a site that denies the microphone.
   if (isMicrophoneBlocked(document as PolicyDocument)) {
@@ -148,7 +151,34 @@ export async function startNarratedRecording(
   // produced in. A write that fails ends the chain: the Recording stops there.
   let writes = Promise.resolve(true);
   let pendingEvents: unknown[] = [];
-  const forget = eraser(store, () => writes);
+  const erase = eraser(store, () => writes);
+
+  // The Ring Buffer's tail as it stands, then every entry from now on.
+  const trail = diagnostics
+    ? createNarratedTrail({ before: diagnostics.snapshot() })
+    : null;
+  let trailChanged = trail !== null;
+  const unsubscribe =
+    trail && diagnostics
+      ? diagnostics.subscribe((item) => {
+          trail.add(item);
+          trailChanged = true;
+        })
+      : () => undefined;
+
+  // Outside the chain of writes: the Trail never stops a Recording. A write
+  // that lands after an erase finds no Recording and changes nothing.
+  function flushTrail() {
+    if (!trail || !trailChanged) return Promise.resolve(true);
+    trailChanged = false;
+    return store.writeTrail(trail.trail()).catch(() => false);
+  }
+
+  // "Record again" and discard drop the Trail with the rest.
+  function forget() {
+    unsubscribe();
+    return erase();
+  }
 
   function write(operation: () => Promise<boolean>) {
     writes = writes.then(async (ok) => {
@@ -210,6 +240,7 @@ export async function startNarratedRecording(
   let ended = false;
   let stoppedAt: number | null = null;
   const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
+  const trailTimer = setInterval(() => void flushTrail(), TRAIL_FLUSH_MS);
   // Told once: the Widget stops the Recording, as the Reviewer would.
   const limitsTimer = setInterval(() => {
     if (ended || !limits.reached()) return;
@@ -221,6 +252,7 @@ export async function startNarratedRecording(
   function end() {
     ended = true;
     clearInterval(flushTimer);
+    clearInterval(trailTimer);
     clearInterval(limitsTimer);
     window.removeEventListener("pagehide", onPageHide);
     recorder.removeEventListener("error", fail);
@@ -270,13 +302,14 @@ export async function startNarratedRecording(
   const kept: NarratedKept = {
     writeNote: (note) =>
       (noteWrite = noteWrite.then(() => store.writeNote(note))),
-    requestSend: () => store.requestSend(),
+    requestSend: () => flushTrail().then(() => store.requestSend()),
     erase: forget,
   };
 
   async function readTake(at: number): Promise<NarratedTake | null> {
     const written = await write(() => store.stop(at));
     if (!written) return null;
+    void flushTrail();
     const reading = await store.read();
     if (!reading.ok || !reading.recording) return null;
     const durationMs = at - startedAt;
@@ -304,7 +337,16 @@ export async function startNarratedRecording(
     } catch {
       return null;
     }
-    return { recordingId, pageUrl, events, startedAt, durationMs, audio, kept };
+    return {
+      recordingId,
+      pageUrl,
+      events,
+      startedAt,
+      durationMs,
+      audio,
+      trail: () => trail?.trail() ?? null,
+      kept,
+    };
   }
 
   const capture: NarratedCapture = {
@@ -314,6 +356,8 @@ export async function startNarratedRecording(
       if (ended) return null;
       const at = Date.now();
       stoppedAt = at;
+      // From the stop until "Send", a ring of the latest entries.
+      trail?.stop();
       // Set now, so a track ending while the recorder finishes is no failure.
       ended = true;
       // The last `dataavailable` fires before `stop`, and only while the

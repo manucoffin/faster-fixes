@@ -419,6 +419,73 @@ for (const embed of EMBEDS) {
       );
     });
 
+    test("sends the Trail from before the start, during the Recording and after the stop", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.route("**/e2e-trail/**", (route) =>
+        route.fulfill({ status: 500, body: "" }),
+      );
+      await page.goto(embed.path);
+      // The Ring Buffer starts with the Widget.
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      await page.evaluate(async () => {
+        console.warn("trail before the start");
+        await fetch("/e2e-trail/before").catch(() => undefined);
+      });
+
+      const pill = await startRecording(page);
+      await page.evaluate(async () => {
+        console.error("trail during the Recording");
+        await fetch("/e2e-trail/during").catch(() => undefined);
+      });
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(card).toBeVisible();
+      await page.evaluate(async () => {
+        console.warn("trail after the stop");
+        console.warn("trail after the stop");
+        await fetch("/e2e-trail/after").catch(() => undefined);
+      });
+      await card.getByRole("button", { name: "Send" }).click();
+      await expect(
+        page.getByRole("dialog", { name: "Recording sent." }),
+      ).toBeVisible();
+
+      const [upload] = api.narratedRecordings();
+      const trail = upload?.data.diagnosticTrail;
+      if (!trail) throw new Error("No Diagnostic Trail");
+      const messages = trail.console.map(({ message }) => message);
+      expect(messages).toEqual(
+        expect.arrayContaining([
+          "trail before the start",
+          "trail during the Recording",
+          "trail after the stop",
+        ]),
+      );
+      expect(
+        messages.indexOf("trail before the start") <
+          messages.indexOf("trail during the Recording") &&
+          messages.indexOf("trail during the Recording") <
+            messages.indexOf("trail after the stop"),
+      ).toBe(true);
+      // Two identical messages in a row are one entry with a count.
+      expect(
+        trail.console.filter(
+          ({ message }) => message === "trail after the stop",
+        ),
+      ).toEqual([expect.objectContaining({ count: 2 })]);
+      const urls = trail.network.map(({ url }) => url);
+      for (const path of ["before", "during", "after"]) {
+        expect(urls).toContainEqual(
+          expect.stringContaining(`/e2e-trail/${path}`),
+        );
+      }
+      expect(trail.leftOut).toEqual({ console: 0, network: 0 });
+    });
+
     test("attaches the Screenshot taken at the stop once the Feedback exists", async ({
       page,
     }) => {
@@ -1303,6 +1370,36 @@ test.describe("narrated Recording with captureRecording off", () => {
     ).toBeVisible();
     expect(await microphoneTrackStates(page)).toEqual([]);
     expect(api.narratedRecordings()).toHaveLength(0);
+  });
+});
+
+test.describe("narrated Recording with captureDiagnostics off", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("still offers the narrated Recording, and sends it with no Trail", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed?captureDiagnostics=false");
+
+    const pill = await startRecording(page);
+    await page.evaluate(() => console.error("never in a Trail"));
+    await pill.getByRole("button", { name: "Stop recording" }).click();
+    const card = page.getByRole("dialog", { name: "Recording ready" });
+    await card.getByRole("button", { name: "Send" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Recording sent." }),
+    ).toBeVisible();
+
+    const [upload] = api.narratedRecordings();
+    if (!upload) throw new Error("No narrated Recording upload");
+    expect(upload.data.diagnosticTrail).toBeUndefined();
   });
 });
 

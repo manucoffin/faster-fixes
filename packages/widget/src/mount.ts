@@ -273,6 +273,7 @@ export function mountWidget({
     let capture: NarratedCapture | null = null;
     const started = await module.startNarratedRecording(page, {
       offer,
+      diagnostics: recorder,
       onFailure() {
         if (capture && narration === capture) {
           narration = null;
@@ -345,7 +346,6 @@ export function mountWidget({
           {
             comment: note,
             ...getBrowserInfo(),
-            diagnosticTrail: recorder?.snapshot(),
             ...withCustomMetadata(),
           },
           {

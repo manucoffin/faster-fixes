@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     color: searchParams.get("color"),
     position: searchParams.get("position"),
     captureRecording: searchParams.get("captureRecording"),
+    captureDiagnostics: searchParams.get("captureDiagnostics"),
     narratedRecording: searchParams.get("narratedRecording"),
     nonce: searchParams.get("nonce"),
     tall: searchParams.has("tall"),

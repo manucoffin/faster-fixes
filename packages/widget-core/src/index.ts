@@ -53,6 +53,7 @@ export type { Labels } from "./constants.js";
 
 export { createDiagnosticsRecorder } from "./diagnostics/recorder.js";
 export type {
+  DiagnosticEntry,
   DiagnosticsRecorder,
   DiagnosticsRecorderOptions,
 } from "./diagnostics/recorder.js";

@@ -26,4 +26,31 @@ describe("createDiagnosticsRecorder", () => {
       "after the return",
     ]);
   });
+
+  it("hands each entry recorded after subscribe to the listener, until unsubscribed", () => {
+    vi.stubGlobal("window", globalThis);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const recorder = createDiagnosticsRecorder({
+      apiOrigin: "https://api.example",
+    });
+    recorder.start();
+    console.warn("before the subscription");
+
+    const received: unknown[] = [];
+    const unsubscribe = recorder.subscribe((entry) => received.push(entry));
+    console.warn("while subscribed");
+    unsubscribe();
+    console.warn("after it");
+    recorder.stop();
+
+    expect(received).toEqual([
+      {
+        stream: "console",
+        entry: expect.objectContaining({
+          level: "warn",
+          message: "while subscribed",
+        }),
+      },
+    ]);
+  });
 });

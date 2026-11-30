@@ -48,10 +48,13 @@ export function toNarratedUpload(
   details: NarratedFeedbackDetails,
   languageHint: LanguageHint,
 ): NarratedRecordingUpload {
+  // Read at "Send": it took entries until now.
+  const trail = take.trail();
   return {
     recordingId: take.recordingId,
     data: {
       ...details,
+      ...(trail && { diagnosticTrail: trail }),
       pageUrl: take.pageUrl,
       durationMs: take.durationMs,
       formatVersion: NARRATED_RECORDING_FORMAT_VERSION,

@@ -1,6 +1,8 @@
 // What the Widget knows of the recorder file. Types only, so importing them
 // never pulls the recorder into the script every visitor downloads.
 import type {
+  DiagnosticTrail,
+  DiagnosticsRecorder,
   FeedbackClient,
   NarratedRecordingData,
   NarratedRecordingUploadResult,
@@ -50,6 +52,7 @@ export type NarratedAudio = {
  */
 export type NarratedKept = {
   writeNote: (note: string) => Promise<boolean>;
+  /** Records the request, with the Trail as it stands. */
   requestSend: () => Promise<boolean>;
   /** Erases the take from the origin. Idempotent. */
   erase: () => Promise<void>;
@@ -66,6 +69,11 @@ export type NarratedTake = {
   startedAt: number;
   durationMs: number;
   audio: NarratedAudio[];
+  /**
+   * The Diagnostic Trail as of now: it goes on taking entries after the stop
+   * until the take is sent or erased. `null` with `captureDiagnostics: false`.
+   */
+  trail: () => DiagnosticTrail | null;
   kept: NarratedKept;
 };
 
@@ -120,12 +128,19 @@ export type NarratedStartOptions = {
    * ceiling of the request body. The Recording goes on until `stop`.
    */
   onLimit: () => void;
+  /** The page's Ring Buffer; `null` with `captureDiagnostics: false`. */
+  diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
 };
 
 /** What the Widget reads on the page for the Feedback, at "Send". */
 export type NarratedFeedbackDetails = Omit<
   NarratedRecordingData,
-  "pageUrl" | "durationMs" | "formatVersion" | "languageHint" | "audioSegments"
+  | "pageUrl"
+  | "durationMs"
+  | "formatVersion"
+  | "languageHint"
+  | "audioSegments"
+  | "diagnosticTrail"
 >;
 
 export type NarratedSendOptions = {

@@ -29,6 +29,7 @@ const take: NarratedTake = {
       durationMs: 42_000,
     },
   ],
+  trail: () => null,
   kept,
 };
 
@@ -82,10 +83,32 @@ describe("toNarratedUpload", () => {
       ],
     });
     expect(upload.audio).toHaveLength(1);
+    expect(upload.data).not.toHaveProperty("diagnosticTrail");
     expect(upload.audio[0]?.type).toBe("audio/webm;codecs=opus");
     expect([...new Uint8Array(await upload.audio[0]!.arrayBuffer())]).toEqual([
       1, 2, 3,
     ]);
+  });
+});
+
+describe("toNarratedUpload with a Trail", () => {
+  it("carries the Trail as it stands when the request is built", () => {
+    const trail = {
+      console: [{ level: "error" as const, message: "boom", timestamp: 1 }],
+      network: [],
+      leftOut: { console: 2, network: 0 },
+    };
+    let current = { ...trail, console: [] as typeof trail.console };
+    const upload = () =>
+      toNarratedUpload(
+        { ...take, trail: () => current },
+        { comment: "" },
+        { languages: [] },
+      );
+
+    expect(upload().data.diagnosticTrail?.console).toEqual([]);
+    current = trail;
+    expect(upload().data.diagnosticTrail).toEqual(trail);
   });
 });
 
