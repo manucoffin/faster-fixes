@@ -31,6 +31,7 @@ import {
 import type { ResolvedDisplayOptions } from "./options.js";
 import type { PinPoint } from "./pin-placement.js";
 import { createPinPopover } from "./pin-popover.js";
+import { anchorBeside, anchorBelow } from "./popover-shell.js";
 import { createPinLayer, hasSelection, resolveTarget } from "./pins.js";
 import type {
   NarratedCapture,
@@ -431,7 +432,11 @@ export function mountWidget({
       isOpenOnPage(item, window.location.href),
     );
     pinLayer.render(pinned);
-    pinPopover.sync(pinned);
+    // A narrated Recording's Feedback has no pin: its popover opens from the list.
+    pinPopover.sync([
+      ...pinned,
+      ...next.filter((item) => item.narratedRecording),
+    ]);
     list.render(next);
     state.set({ feedbackItems: next });
   }
@@ -455,16 +460,38 @@ export function mountWidget({
       );
       void loadFeedback();
     },
-    onClose: () => pinLayer.setActive(null),
+    onClose() {
+      popoverOnList = false;
+      pinLayer.setActive(null);
+    },
   });
+  let popoverOnList = false;
 
   function openPinPopover(item: FeedbackItem, pin: HTMLElement) {
-    pinPopover.open(item, pin);
+    pinPopover.open(item, {
+      follow: (floating) => anchorBelow(pin, floating),
+      returnFocus: () => pin.focus(),
+    });
+    popoverOnList = false;
     pinLayer.setActive(item);
+  }
+
+  // Beside the list, on the side away from the screen edge the list slides from.
+  function openListPopover(item: FeedbackItem) {
+    const side = options.position.includes("right") ? "left" : "right";
+    pinPopover.open(item, {
+      follow: (floating) => anchorBeside(list.element, floating, side),
+      returnFocus: () => {
+        if (list.isOpen) list.focusRow(item.id);
+      },
+    });
+    popoverOnList = true;
+    pinLayer.setActive(null);
   }
 
   function closePinPopover() {
     pinPopover.close();
+    popoverOnList = false;
     pinLayer.setActive(null);
   }
 
@@ -605,7 +632,10 @@ export function mountWidget({
         );
         areaFrame.follow(container, area);
       },
-      onCancel: () => setMode("idle"),
+      onCancel() {
+        // Escape from inside the Feedback popover closes the popover only.
+        if (!pinPopover.hasFocus) setMode("idle");
+      },
     },
   );
 
@@ -643,6 +673,16 @@ export function mountWidget({
     { labels: options.labels, position: options.position, branding },
     {
       onSelect(item) {
+        // No pin to reach on its page: the popover opens from the list, wherever it started.
+        if (item.narratedRecording) {
+          if (pinPopover.itemId === item.id) {
+            pinPopover.dismiss();
+            return;
+          }
+          if (mode === "selected") setMode("annotating");
+          openListPopover(item);
+          return;
+        }
         if (item.pageUrl !== window.location.href) {
           if (!isNavigableUrl(item.pageUrl)) return;
           storePendingFeedback(sessionStore, item.id);
@@ -657,6 +697,7 @@ export function mountWidget({
   );
 
   function setListOpen(open: boolean) {
+    if (!open && popoverOnList) closePinPopover();
     list.setOpen(open);
     toolbar.setListShown(open);
   }

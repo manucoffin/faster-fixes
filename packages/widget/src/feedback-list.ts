@@ -24,6 +24,8 @@ export type FeedbackList = {
   close: () => void;
   readonly isOpen: boolean;
   render: (items: readonly FeedbackItem[]) => void;
+  /** Focuses the row of a Feedback, or the panel's first control when it has none. */
+  focusRow: (id: string) => void;
 };
 
 /** The items a list row is rendered for: resolved and closed only on request. */
@@ -190,6 +192,12 @@ export function createFeedbackList(
     render(next) {
       items = next;
       update();
+    },
+    focusRow(id) {
+      const row = Array.from(
+        rows.querySelectorAll<HTMLButtonElement>("button.list-item"),
+      ).find((button) => button.dataset.ffFeedbackId === id);
+      (row ?? toggle).focus();
     },
   };
 }

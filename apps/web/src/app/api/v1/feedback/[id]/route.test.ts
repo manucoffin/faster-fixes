@@ -188,6 +188,68 @@ describe("PUT /api/v1/feedback/:id", () => {
     expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
   });
 
+  it("refuses an empty comment for a Feedback about a Selection", async () => {
+    const response = await PUT(
+      editRequest(JSON.stringify({ comment: "" })),
+      routeParams,
+    );
+
+    expect(response.status).toBe(422);
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty comment for a Feedback with an automatic Recording", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ recordingForm: "automatic" }),
+    );
+
+    const response = await PUT(
+      editRequest(JSON.stringify({ comment: "  " })),
+      routeParams,
+    );
+
+    expect(response.status).toBe(422);
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("clears the note of a Feedback about a narrated Recording", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ recordingForm: "narrated" }),
+    );
+    widgetApiPrisma.feedback.update.mockResolvedValue({
+      id: FEEDBACK_ID,
+      comment: "",
+      updatedAt: UPDATED_AT,
+    });
+
+    const response = await PUT(
+      editRequest(JSON.stringify({ comment: "  " })),
+      routeParams,
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      id: FEEDBACK_ID,
+      comment: "",
+      updatedAt: UPDATED_AT.toISOString(),
+    });
+    expect(widgetApiPrisma.feedback.update).toHaveBeenCalledWith({
+      where: { id: FEEDBACK_ID },
+      data: { comment: "" },
+    });
+  });
+
+  it("still refuses a missing comment for a Feedback about a narrated Recording", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ recordingForm: "narrated" }),
+    );
+
+    const response = await PUT(editRequest(JSON.stringify({})), routeParams);
+
+    expect(response.status).toBe(422);
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+  });
+
   it("edits the comment and answers with the updated feedback", async () => {
     const response = await PUT(editRequest(), routeParams);
 
