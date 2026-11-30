@@ -464,8 +464,9 @@ export const WIDGET_CSS = `
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    width: 40px;
-    padding: 10px 0 4px;
+    min-width: 40px;
+    padding: 10px 4px 4px;
+    box-sizing: border-box;
     border-radius: 20px;
     background-color: var(--ff-background);
     color: var(--ff-foreground);
@@ -488,7 +489,19 @@ export const WIDGET_CSS = `
     cursor: pointer;
   }
 
-  .pill-stop:focus-visible {
+  /* Widens to hold "Discard?" while it asks. */
+  .pill-discard {
+    margin-left: 0;
+    width: auto;
+    min-width: 32px;
+    color: var(--ff-foreground);
+    font: 500 11px/1 var(--ff-font-family);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pill-stop:focus-visible,
+  .pill-discard:focus-visible {
     outline: 2px solid var(--ff-accent);
     outline-offset: 1px;
   }
@@ -501,6 +514,11 @@ export const WIDGET_CSS = `
     .pill-dot {
       animation: none;
     }
+  }
+
+  /* Translated labels may not fit on one row. */
+  .card .actions {
+    flex-wrap: wrap;
   }
 
   .card-title {

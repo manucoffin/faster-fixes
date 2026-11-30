@@ -1,5 +1,6 @@
 import type { Labels } from "@fasterfixes/core";
 
+import { confirmOnSecondPress } from "./narrated-confirm.js";
 import { createActionButton } from "./popover-shell.js";
 
 /** The Widget modes of the narrated Recording flow that show a card. */
@@ -15,9 +16,11 @@ type NarratedCardActions = {
   /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
   onClose: () => void;
   onStart: () => void;
-  /** Leaves the card after the stop, dropping the take. */
-  onCloseReady: () => void;
   onSend: () => void;
+  /** Drops the take, confirmed by a second press. */
+  onDiscard: () => void;
+  /** Drops the take and returns to the card before the start. */
+  onRecordAgain: () => void;
   /** Leaves the flow for feedback mode. */
   onCommentInstead: () => void;
 };
@@ -56,8 +59,9 @@ export function createNarratedCard(
   {
     onClose,
     onStart,
-    onCloseReady,
     onSend,
+    onDiscard,
+    onRecordAgain,
     onCommentInstead,
   }: NarratedCardActions,
 ): NarratedCard {
@@ -72,10 +76,10 @@ export function createNarratedCard(
   let shown: NarratedCardMode | null = null;
   card.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    // A send in flight is not abandoned from the keyboard.
-    if (shown === "narrated-sending") return;
-    if (shown === "narrated-ready") onCloseReady();
-    else onClose();
+    // A take is only dropped by "Discard", asked twice, never by a stray key;
+    // a send in flight is not abandoned from the keyboard either.
+    if (shown === "narrated-ready" || shown === "narrated-sending") return;
+    onClose();
   });
 
   function button(
@@ -116,14 +120,30 @@ export function createNarratedCard(
   // While sending, the same card with its controls disabled, so no second
   // send can start.
   function ready(durationMs: number, sending = false): CardView {
-    const close = button(labels.closeButton, "secondary", onCloseReady);
+    const discard = createActionButton(
+      document,
+      labels.narratedDiscardButton,
+      "secondary",
+    );
+    // Rebuilt with the card, so the question never outlives it.
+    confirmOnSecondPress(discard, {
+      ask: () => (discard.textContent = labels.narratedDiscardConfirm),
+      revert: () => (discard.textContent = labels.narratedDiscardButton),
+      onConfirm: onDiscard,
+    });
+    const recordAgain = button(
+      labels.narratedRecordAgain,
+      "secondary",
+      onRecordAgain,
+    );
     const send = button(labels.narratedSendButton, "primary", onSend);
-    close.disabled = sending;
-    send.disabled = sending;
+    for (const control of [discard, recordAgain, send]) {
+      control.disabled = sending;
+    }
     return {
       title: labels.narratedReadyTitle,
       lines: [labels.narratedDuration(Math.round(durationMs / 1_000))],
-      actions: [close, send],
+      actions: [discard, recordAgain, send],
       focus: send,
     };
   }

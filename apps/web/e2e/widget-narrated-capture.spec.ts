@@ -183,7 +183,8 @@ for (const embed of EMBEDS) {
       await pill.getByRole("button", { name: "Stop recording" }).click();
       const stoppedBy = await page.evaluate(() => Date.now());
       const card = page.getByRole("dialog", { name: "Recording ready" });
-      await card.getByRole("button", { name: "Close" }).click();
+      await card.getByRole("button", { name: "Discard" }).click();
+      await card.getByRole("button", { name: "Discard?" }).click();
       await expect(card).toBeHidden();
 
       await page.getByRole("button", { name: "Start feedback" }).click();
@@ -207,10 +208,10 @@ for (const embed of EMBEDS) {
       );
     });
 
-    test("releases the microphone when the card after the stop closes on Escape", async ({
+    test("keeps the take on Escape after the stop, and discards it from the keyboard when asked twice", async ({
       page,
     }) => {
-      await stubWidgetApi(page);
+      const api = await stubWidgetApi(page);
       await page.goto(embed.path);
 
       const pill = await startRecording(page);
@@ -220,13 +221,122 @@ for (const embed of EMBEDS) {
       await page.keyboard.press("Enter");
       const card = page.getByRole("dialog", { name: "Recording ready" });
       await expect(card).toBeVisible();
+      expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+      // A stray key never erases a Recording.
       await page.keyboard.press("Escape");
+      await expect(card).toBeVisible();
+
+      const discard = card.getByRole("button", { name: "Discard" });
+      await discard.focus();
+      await page.keyboard.press("Enter");
+      const confirm = card.getByRole("button", { name: "Discard?" });
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press("Enter");
 
       await expect(card).toBeHidden();
       await expect(
         page.getByRole("button", { name: "Start feedback" }),
       ).toBeVisible();
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+    });
+
+    test("discards from the pill when asked twice, releasing the microphone and sending nothing", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Discard recording" }).click();
+      const confirm = pill.getByRole("button", { name: "Discard?" });
+      await expect(confirm).toBeVisible();
+      // Still recording while it asks.
+      expect(await microphoneTrackStates(page)).toEqual(["live"]);
+      const discardedBy = await page.evaluate(() => Date.now());
+      await confirm.click();
+
+      await expect(pill).toBeHidden();
+      // Abandoned without the send step.
+      await expect(
+        page.getByRole("dialog", { name: "Recording ready" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
       expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+
+      // The automatic buffer started over with a fresh snapshot.
+      await page.getByRole("button", { name: "Start feedback" }).click();
+      await page.locator("h1").first().click();
+      await page.getByPlaceholder("Describe the issue...").fill("After");
+      await page.getByRole("button", { name: "Submit" }).click();
+      await expect
+        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
+        .toHaveLength(1);
+      const [recordingUpload] = api.requestsTo("PUT", RECORDING_PATH);
+      const recording = readUploadedRecording(
+        recordingUpload ?? { headers: {}, body: null },
+      );
+      expect(recording.events.slice(0, 2).map(({ type }) => type)).toEqual([
+        4, 2,
+      ]);
+      expect(recording.events[0]?.timestamp).toBeGreaterThanOrEqual(
+        discardedBy - 1_000,
+      );
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+    });
+
+    test("falls back from the pill's question by itself, still recording", async ({
+      page,
+    }) => {
+      await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Discard recording" }).click();
+      await expect(
+        pill.getByRole("button", { name: "Discard?" }),
+      ).toBeVisible();
+      await expect(
+        pill.getByRole("button", { name: "Discard recording" }),
+      ).toBeVisible({ timeout: 5_000 });
+      await expect(pill).toBeVisible();
+      expect(await microphoneTrackStates(page)).toEqual(["live"]);
+    });
+
+    test("records again from the card before the start, sending only the new take", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+
+      const firstPill = await startRecording(page);
+      await firstPill.getByRole("button", { name: "Stop recording" }).click();
+      const card = page.getByRole("dialog", { name: "Recording ready" });
+      await card.getByRole("button", { name: "Record again" }).click();
+
+      // Back to the card before the start, with nothing sent.
+      await expect(
+        page.getByRole("button", { name: "Start recording" }),
+      ).toBeVisible();
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+      expect(await microphoneTrackStates(page)).toEqual(["ended"]);
+
+      const restartedBy = await page.evaluate(() => Date.now());
+      await page.getByRole("button", { name: "Start recording" }).click();
+      const pill = page.getByRole("group", {
+        name: "Recording the page and your voice",
+      });
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await card.getByRole("button", { name: "Send" }).click();
+
+      await expect.poll(() => api.narratedRecordings()).toHaveLength(1);
+      const [upload] = api.narratedRecordings();
+      // The new take only: it opens with a fresh snapshot after the restart.
+      expect(upload?.events[0]?.timestamp).toBeGreaterThanOrEqual(
+        restartedBy - 1_000,
+      );
     });
   });
 }

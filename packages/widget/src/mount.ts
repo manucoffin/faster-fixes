@@ -586,9 +586,10 @@ export function mountWidget({
         {
           onClose: () => setMode("idle"),
           onStart: () => void startNarration(),
-          // Drops the take.
-          onCloseReady: () => setMode("idle"),
           onSend: () => void sendNarration(),
+          // Leaving the ready mode drops the take: nothing is sent.
+          onDiscard: () => setMode("idle"),
+          onRecordAgain: () => setMode("narrated-intro"),
           onCommentInstead: () => setMode("annotating"),
         },
       )
@@ -596,6 +597,8 @@ export function mountWidget({
 
   const narratedPill = createNarratedPill(document, options.labels, {
     onStop: () => void stopNarration(),
+    // Leaving the recording mode discards the capture and its microphone.
+    onDiscard: () => setMode("idle"),
   });
 
   const toolbar = createToolbar(document, options, {

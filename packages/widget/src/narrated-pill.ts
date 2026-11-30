@@ -1,6 +1,7 @@
 import type { Labels } from "@fasterfixes/core";
 
 import { createIcon } from "./icons.js";
+import { confirmOnSecondPress } from "./narrated-confirm.js";
 
 export type NarratedPill = {
   element: HTMLElement;
@@ -17,12 +18,12 @@ export function formatElapsed(ms: number) {
 
 /**
  * The vertical pill that stands in the toolbar's place while a narrated
- * Recording runs: a pulsing dot, the elapsed time, and stop.
+ * Recording runs: a pulsing dot, the elapsed time, stop and discard.
  */
 export function createNarratedPill(
   document: Document,
   labels: Labels,
-  { onStop }: { onStop: () => void },
+  { onStop, onDiscard }: { onStop: () => void; onDiscard: () => void },
 ): NarratedPill {
   const pill = document.createElement("div");
   pill.className = "pill";
@@ -45,7 +46,24 @@ export function createNarratedPill(
   stop.append(createIcon(document, "stop", 14, { filled: true }));
   stop.addEventListener("click", onStop);
 
-  pill.append(dot, elapsed, stop);
+  const discard = document.createElement("button");
+  discard.type = "button";
+  discard.className = "control pill-discard";
+  function showDiscardIcon() {
+    discard.setAttribute("aria-label", labels.narratedDiscard);
+    discard.replaceChildren(createIcon(document, "close", 14));
+  }
+  showDiscardIcon();
+  const discardConfirm = confirmOnSecondPress(discard, {
+    ask() {
+      discard.setAttribute("aria-label", labels.narratedDiscardConfirm);
+      discard.textContent = labels.narratedDiscardConfirm;
+    },
+    revert: showDiscardIcon,
+    onConfirm: onDiscard,
+  });
+
+  pill.append(dot, elapsed, stop, discard);
 
   let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -64,6 +82,7 @@ export function createNarratedPill(
     hide() {
       clearInterval(timer);
       timer = undefined;
+      discardConfirm.reset();
       pill.hidden = true;
     },
   };
