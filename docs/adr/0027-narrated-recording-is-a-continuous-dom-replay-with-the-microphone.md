@@ -31,5 +31,9 @@ The criteria of ADR-0021 still apply, in the same order when they conflict: (1) 
 - Faster Fixes goes against the market norm. A Reviewer sees no share picker; the team never sees anything outside the page: browser chrome, other tabs, native dialogs, canvas content, video frames or third-party iframes.
 - Playback gains an audio track to keep in step with the replay, and the audio needs remuxing before playback (Chromium's WebM carries no duration or seek index).
 - The narrated Recording shares the one rrweb instance of the automatic Recording, and cannot keep its 30-second slicing: checkpoints decide the size.
-- Sizes are extrapolated, and the microphone's behaviour after a full load (a new prompt, a required gesture, the length of the gap) is unverified per browser. Both are to be measured before Plan limits and the Widget flow are fixed.
+- Measured on 2026-11-26 (amended 2026-11-30, issues #502 and #503; this replaces a line saying sizes were extrapolated and the resume unverified):
+  - **Size**: 290 to 390 KB per minute on one page, events and voice together. The voice floor is 32 kbit/s on a mono track, always set explicitly: WebKit ignores a lower bitrate and records at about 197 kbit/s, and every engine records four to six times heavier when the bitrate is unset.
+  - **Resume after a full page load**: with no gesture, in 0.1 to 0.6 s, on Chrome, Firefox and Safari on macOS. Firefox prompts again at each load when the first answer was not remembered; the voice is cut until the Reviewer answers, the replay is not.
+  - **Safari** restores a page from its back/forward cache with an ended microphone track, which the Widget must detect and ask for again. It once locked IndexedDB for good after a write was in flight when the page entered that cache: open writes are aborted when the page is hidden.
+  - Phones, tablets and Edge stay unverified.
 - Reopen this decision if the fidelity limits turn out to hide the problems Reviewers narrate most, or if resuming after a full page load proves unreliable on the browsers Reviewers use.
