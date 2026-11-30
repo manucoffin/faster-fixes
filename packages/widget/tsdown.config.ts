@@ -18,7 +18,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Recording, at 108,107 bytes with its 36 labels, the microphone control and
 // the card before the start, with room for the pill and the send card, whose
 // interface lives in the script while their logic lives in the recorder file.
-const IIFE_MAX_BYTES = 119_000;
+// Raised to 121,000 once the whole flow was built, at 119,247 bytes with the
+// focus the cards hand back and the pill's status for screen readers, with
+// room for small fixes; the resume after a page load raises it again.
+const IIFE_MAX_BYTES = 121_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
