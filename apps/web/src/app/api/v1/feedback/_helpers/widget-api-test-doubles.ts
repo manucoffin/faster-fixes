@@ -76,6 +76,7 @@ export const widgetApiPrisma = {
   project: { findFirst: vi.fn() },
   reviewer: { findFirst: vi.fn() },
   subscription: { findFirst: vi.fn() },
+  asset: { findMany: vi.fn(), deleteMany: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -91,6 +92,7 @@ export const widgetApiPrisma = {
 export const getSignedAssetUrlDouble = vi.fn();
 export const inngestSendDouble = vi.fn();
 export const putObjectDouble = vi.fn();
+export const deleteObjectsDouble = vi.fn();
 export const createAssetDouble = vi.fn();
 
 /**
@@ -112,6 +114,9 @@ export function resetWidgetApiDoubles() {
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
   inngestSendDouble.mockResolvedValue(undefined);
   putObjectDouble.mockResolvedValue(undefined);
+  deleteObjectsDouble.mockResolvedValue({ errors: [] });
+  widgetApiPrisma.asset.findMany.mockResolvedValue([]);
+  widgetApiPrisma.asset.deleteMany.mockResolvedValue({ count: 0 });
   createAssetDouble.mockResolvedValue({ id: SCREENSHOT_ASSET_ID });
 
   vi.spyOn(console, "info").mockImplementation(() => {});

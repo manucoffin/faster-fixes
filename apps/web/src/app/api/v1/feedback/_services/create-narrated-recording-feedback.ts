@@ -2,6 +2,7 @@ import { inngest } from "@/server/inngest";
 import { buildEvent, feedbackCreatedEvent } from "@/server/inngest/events";
 import { normalizeCustomMetadata } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
+import { formatCreatedFeedback } from "../_helpers/format-created-feedback";
 import type { CreateNarratedRecordingFeedbackInput } from "./create-narrated-recording-feedback.schema";
 
 type CreateNarratedRecordingFeedbackServiceInput = {
@@ -83,20 +84,7 @@ export async function createNarratedRecordingFeedback({
     )
     .catch(() => {});
 
-  // The same shape as an ordinary creation; the Screenshot follows later.
-  return {
-    id: feedback.id,
-    status: feedback.status,
-    comment: feedback.comment,
-    pageUrl: feedback.pageUrl,
-    clickX: feedback.clickX,
-    clickY: feedback.clickY,
-    selector: feedback.selector,
-    screenshotUrl: null,
-    metadata: feedback.metadata,
-    reviewer: feedback.reviewer,
-    createdAt: feedback.createdAt,
-  };
+  return formatCreatedFeedback(feedback);
 }
 
 export type CreateNarratedRecordingFeedbackOutput = Awaited<

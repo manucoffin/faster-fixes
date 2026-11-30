@@ -1,7 +1,9 @@
+import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
   createAssetDouble,
+  deleteObjectsDouble,
   inngestSendDouble,
   PROJECT_ID,
   putObjectDouble,
@@ -34,12 +36,16 @@ vi.mock("@/server/inngest", async () => {
 });
 
 vi.mock("@better-upload/server/helpers", async () => {
-  const { putObjectDouble } =
+  const { putObjectDouble, deleteObjectsDouble } =
     await import("../_helpers/widget-api-test-doubles");
-  return { putObject: putObjectDouble };
+  return { putObject: putObjectDouble, deleteObjects: deleteObjectsDouble };
 });
 
 const { POST } = await import("./route");
+
+const FREE_PLAN_FEEDBACK_LIMIT =
+  PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
+const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
 const RECORDING_ID = "6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f";
 const ROUTE_URL = `https://app.test/api/v1/feedback/narrated-recording?recordingId=${RECORDING_ID}`;
@@ -105,6 +111,18 @@ function uploadForm({
   return formData;
 }
 
+function withoutPart(name: string) {
+  const form = uploadForm();
+  form.delete(name);
+  return form;
+}
+
+function withTextPart(name: string) {
+  const form = uploadForm();
+  form.set(name, "not a file");
+  return form;
+}
+
 function uploadRequest(
   body: BodyInit = uploadForm(),
   overrides: Parameters<typeof widgetRequest>[1] = {},
@@ -119,6 +137,13 @@ function createdData() {
     { data: Record<string, unknown> },
   ];
   return args.data;
+}
+
+/** The keys the route asked storage to delete, across every batch. */
+function deletedKeys() {
+  return deleteObjectsDouble.mock.calls.flatMap(([, request]) =>
+    (request as { objects: { key: string }[] }).objects.map(({ key }) => key),
+  );
 }
 
 function storedKeys() {
@@ -136,6 +161,8 @@ beforeEach(() => {
     Promise.resolve({ id: `asset:${key}` }),
   );
   widgetApiPrisma.feedback.create.mockResolvedValue(createdFeedbackRow());
+  // No Feedback carries the identifier yet: this is a first upload.
+  widgetApiPrisma.feedback.findFirst.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -380,5 +407,219 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
 
     expect(response.status).toBe(400);
     expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  describe("a repeated identifier", () => {
+    beforeEach(() => {
+      widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+        createdFeedbackRow(),
+      );
+    });
+
+    it("answers 200 with the Feedback already created and stores nothing", async () => {
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({
+        id: "feedback_narrated_1",
+        screenshotUrl: null,
+      });
+      expect(widgetApiPrisma.feedback.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { projectId: PROJECT_ID, recordingClientId: RECORDING_ID },
+        }),
+      );
+      expect(putObjectDouble).not.toHaveBeenCalled();
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+      expect(inngestSendDouble).not.toHaveBeenCalled();
+    });
+
+    it("answers 200 even when the Plan is full", async () => {
+      widgetApiPrisma.feedback.count.mockResolvedValue(
+        FREE_PLAN_FEEDBACK_LIMIT,
+      );
+
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(200);
+    });
+
+    it("answers 200 without reading a body above the cap", async () => {
+      const request = uploadRequest(
+        uploadForm({ audio: [audioFile("audio/webm", UPLOAD_MAX_BYTES + 1)] }),
+      );
+
+      const response = await POST(request);
+
+      expect(response.status).toBe(200);
+      expect(request.bodyUsed).toBe(false);
+    });
+  });
+
+  it("refuses a full free Plan before reading the body", async () => {
+    widgetApiPrisma.feedback.count.mockResolvedValue(FREE_PLAN_FEEDBACK_LIMIT);
+    const request = uploadRequest();
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "RESOURCE_LIMIT_EXCEEDED",
+      limit: FREE_PLAN_FEEDBACK_LIMIT,
+    });
+    expect(request.bodyUsed).toBe(false);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body above 4 MiB", async () => {
+    const response = await POST(
+      uploadRequest(
+        uploadForm({ audio: [audioFile("audio/webm", UPLOAD_MAX_BYTES)] }),
+      ),
+    );
+
+    expect(response.status).toBe(413);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body that declares a length above 4 MiB", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), {
+        headers: { "content-length": String(UPLOAD_MAX_BYTES + 1) },
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body that is not a multipart form", async () => {
+    const response = await POST(
+      uploadRequest("not a form", {
+        headers: { "content-type": "multipart/form-data; boundary=missing" },
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no data part", () => withoutPart("data")],
+    ["no events part", () => uploadForm({ events: null })],
+    ["an events part that is not a file", () => withTextPart("events")],
+    ["an audio part that is not a file", () => withTextPart("audio")],
+    [
+      "data that is not JSON",
+      () => {
+        const form = uploadForm();
+        form.set("data", "{not json");
+        return form;
+      },
+    ],
+  ])("refuses %s with 400", async (_case, buildForm) => {
+    const response = await POST(uploadRequest(buildForm()));
+
+    expect(response.status).toBe(400);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a duration above the maximum", { durationMs: 305_001 }],
+    ["an unknown format version", { formatVersion: 1 }],
+    ["no audio segment", { audioSegments: [] }],
+    [
+      "an audio content type outside the recorded containers",
+      {
+        audioSegments: [
+          { ...validPayload.audioSegments[0], contentType: "video/mp4" },
+        ],
+      },
+    ],
+    [
+      "more segment descriptions than audio parts",
+      {
+        audioSegments: [
+          validPayload.audioSegments[0],
+          validPayload.audioSegments[0],
+        ],
+      },
+    ],
+  ])("refuses %s with 422", async (_case, override) => {
+    const response = await POST(
+      uploadRequest(uploadForm({ data: { ...validPayload, ...override } })),
+    );
+
+    expect(response.status).toBe(422);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("refuses fewer segment descriptions than audio parts with 422", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm({ audio: [audioFile(), audioFile()] })),
+    );
+
+    expect(response.status).toBe(422);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("leaves no Feedback and deletes what was stored when an object fails to store", async () => {
+    putObjectDouble.mockImplementation((_client, { key }: { key: string }) =>
+      key.startsWith("feedback-audio/")
+        ? Promise.reject(new Error("bucket unavailable"))
+        : Promise.resolve(undefined),
+    );
+
+    const response = await POST(uploadRequest());
+
+    expect(response.status).toBe(500);
+    expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    expect(inngestSendDouble).not.toHaveBeenCalled();
+    expect(deletedKeys().sort()).toEqual(storedKeys().sort());
+    const eventsKey = storedKeys().find((key) =>
+      key.startsWith("feedback-recordings/"),
+    );
+    expect(widgetApiPrisma.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [`asset:${eventsKey}`] } },
+    });
+  });
+
+  it("deletes what was stored when the database write fails", async () => {
+    widgetApiPrisma.feedback.create.mockRejectedValue(new Error("db down"));
+    widgetApiPrisma.asset.findMany.mockImplementation(
+      ({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(
+          where.id.in.map((id) => ({ id, key: id.replace(/^asset:/, "") })),
+        ),
+    );
+
+    const response = await POST(uploadRequest());
+
+    expect(response.status).toBe(500);
+    expect(storedKeys()).toHaveLength(2);
+    expect(deletedKeys().sort()).toEqual(storedKeys().sort());
+    expect(widgetApiPrisma.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: storedKeys().map((key) => `asset:${key}`) } },
+    });
+    expect(inngestSendDouble).not.toHaveBeenCalled();
+  });
+
+  it("answers the loser of two concurrent uploads with the winner's Feedback", async () => {
+    // The winner committed between this request's lookup and its write.
+    widgetApiPrisma.feedback.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(createdFeedbackRow({ id: "feedback_winner" }));
+    widgetApiPrisma.feedback.create.mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+    );
+
+    const response = await POST(uploadRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      id: "feedback_winner",
+    });
+    expect(widgetApiPrisma.asset.findMany).toHaveBeenCalled();
+    expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 });

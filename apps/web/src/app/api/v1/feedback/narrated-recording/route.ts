@@ -11,9 +11,14 @@
  * - `events`: the gzipped events file.
  * - `audio`: one part per audio segment, in the order of `data.audioSegments`.
  *
- * Checks run in the order of Feedback creation: Project key (401), allowed
- * origin (403), Reviewer token (403), the `submit` rate limit (429), then the
- * Plan's Feedback capacity before the body is read.
+ * Checks run in this order: Project key (401), allowed origin (403), Reviewer
+ * token (403), the `submit` rate limit (429), the identifier (400, or 200 with
+ * the Feedback it already created), the Plan's Feedback capacity (403), then
+ * the body: 413 above 4 MiB, 400 for a malformed form or a missing part, 422
+ * for invalid data.
+ *
+ * All or nothing: if storing an object or writing the Feedback fails, what was
+ * stored is deleted best-effort and no Feedback exists.
  */
 
 import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
@@ -21,15 +26,21 @@ import { findProjectByPublicId } from "@/app/_domains/project/_services/find-pro
 import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
 import { getFeedbackCapacity } from "@/app/_domains/feedback/_services/get-feedback-capacity";
 import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { deleteAssets } from "@/server/storage/delete-assets";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createFeedbackAudioSegment } from "../_services/create-feedback-audio-segment";
-import { createFeedbackRecording } from "../_services/create-feedback-recording";
+import { readFormDataWithin } from "../_helpers/read-form-data-within";
+import type { CreateNarratedRecordingAssetsOutput } from "../_services/create-narrated-recording-assets";
+import { createNarratedRecordingAssets } from "../_services/create-narrated-recording-assets";
 import { createNarratedRecordingFeedback } from "../_services/create-narrated-recording-feedback";
 import { CreateNarratedRecordingFeedbackSchema } from "../_services/create-narrated-recording-feedback.schema";
+import { findNarratedRecordingFeedback } from "../_services/find-narrated-recording-feedback";
 
 const RecordingIdSchema = z.uuid();
+
+// Below the cloud host's 4.5 MB request body limit, multipart overhead included.
+const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
 // POST /api/v1/feedback/narrated-recording — submit a narrated Recording
 export async function POST(req: NextRequest) {
@@ -69,6 +80,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Before the Plan check: a retry of an upload that already succeeded is not
+  // a new Feedback, so a full Plan must not refuse it.
+  const existing = await findNarratedRecordingFeedback({
+    projectId: project.id,
+    recordingClientId: recordingId.data,
+  });
+  if (existing) {
+    return NextResponse.json(existing, { status: 200 });
+  }
+
   const capacity = await getFeedbackCapacity(project.organizationId);
   if (!capacity.allowed) {
     return NextResponse.json(
@@ -82,12 +103,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let formData: FormData;
-  try {
-    formData = await req.formData();
-  } catch {
-    return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
+  const body = await readFormDataWithin(req, UPLOAD_MAX_BYTES);
+  if (!body.ok) {
+    return body.reason === "too-large"
+      ? NextResponse.json(
+          { error: "Upload exceeds the 4 MiB limit" },
+          { status: 413 },
+        )
+      : NextResponse.json({ error: "Invalid form data" }, { status: 400 });
   }
+  const { formData } = body;
 
   const rawData = formData.get("data");
   const events = formData.get("events");
@@ -127,34 +152,68 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Stored as sent: nothing is decompressed or decoded on the way in.
-  const eventsId = await createFeedbackRecording({
-    projectId: project.id,
-    body: Buffer.from(await events.arrayBuffer()),
-  });
-  const parts = data.audioSegments.flatMap((segment, position) => {
-    const part = audioParts[position];
-    return part ? [{ segment, part }] : [];
-  });
-  const audioSegments = await Promise.all(
-    parts.map(async ({ segment, part }) => ({
-      ...segment,
-      assetId: await createFeedbackAudioSegment({
-        projectId: project.id,
-        container: segment.container,
-        body: Buffer.from(await part.arrayBuffer()),
-      }),
-    })),
-  );
+  let assets: CreateNarratedRecordingAssetsOutput;
+  try {
+    assets = await createNarratedRecordingAssets({
+      projectId: project.id,
+      events: Buffer.from(await events.arrayBuffer()),
+      audio: await Promise.all(
+        data.audioSegments.flatMap((segment, position) => {
+          const part = audioParts[position];
+          return part
+            ? [
+                part.arrayBuffer().then((bytes) => ({
+                  container: segment.container,
+                  body: Buffer.from(bytes),
+                })),
+              ]
+            : [];
+        }),
+      ),
+    });
+  } catch (error) {
+    console.error("Failed to store a narrated Recording:", error);
+    return NextResponse.json(
+      { error: "Failed to store the recording" },
+      { status: 500 },
+    );
+  }
 
-  const feedback = await createNarratedRecordingFeedback({
-    projectId: project.id,
-    reviewerId: reviewer.id,
-    recordingClientId: recordingId.data,
-    eventsId,
-    audioSegments,
-    data,
-  });
+  try {
+    const feedback = await createNarratedRecordingFeedback({
+      projectId: project.id,
+      reviewerId: reviewer.id,
+      recordingClientId: recordingId.data,
+      eventsId: assets.eventsId,
+      audioSegments: data.audioSegments.map((segment, position) => ({
+        ...segment,
+        assetId: assets.audioAssetIds[position] ?? "",
+      })),
+      data,
+    });
+    return NextResponse.json(feedback, { status: 201 });
+  } catch (error) {
+    // No Feedback was written: nothing it would have pointed at may stay.
+    await deleteAssets([assets.eventsId, ...assets.audioAssetIds]).catch(
+      (cleanupError: unknown) => {
+        console.error("Failed to clean up a narrated Recording:", cleanupError);
+      },
+    );
 
-  return NextResponse.json(feedback, { status: 201 });
+    // A concurrent upload with the same identifier won the unique constraint:
+    // the loser answers with the winner's Feedback.
+    const winner = await findNarratedRecordingFeedback({
+      projectId: project.id,
+      recordingClientId: recordingId.data,
+    }).catch(() => null);
+    if (winner) {
+      return NextResponse.json(winner, { status: 200 });
+    }
+
+    console.error("Failed to create a narrated Recording Feedback:", error);
+    return NextResponse.json(
+      { error: "Failed to create feedback" },
+      { status: 500 },
+    );
+  }
 }
