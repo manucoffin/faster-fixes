@@ -49,6 +49,8 @@ export type ConsoleEntry = {
   level: ConsoleLevel;
   message: string;
   timestamp: number;
+  /** How many consecutive identical messages this entry stands for. */
+  count?: number;
 };
 
 export type NetworkEntry = {
@@ -62,6 +64,8 @@ export type NetworkEntry = {
 export type DiagnosticTrail = {
   console: ConsoleEntry[];
   network: NetworkEntry[];
+  /** Entries left out of each stream to keep the Trail within its budget. */
+  leftOut?: { console: number; network: number };
 };
 
 export type CustomMetadataValue = string | number | boolean | null;

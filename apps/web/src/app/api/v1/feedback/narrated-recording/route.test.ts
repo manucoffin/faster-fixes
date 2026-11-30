@@ -152,6 +152,11 @@ function storedKeys() {
   );
 }
 
+/** A console entry whose message brings the Trail to roughly `bytes`. */
+function heavyConsoleEntry(bytes: number) {
+  return { level: "log", message: "x".repeat(bytes), timestamp: 1 };
+}
+
 beforeEach(() => {
   resetWidgetApiDoubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
@@ -548,6 +553,40 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
   ])("refuses %s with 422", async (_case, override) => {
     const response = await POST(
       uploadRequest(uploadForm({ data: { ...validPayload, ...override } })),
+    );
+
+    expect(response.status).toBe(422);
+    expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("stores a Trail with a console count and the entries left out per stream", async () => {
+    const diagnosticTrail = {
+      console: [{ level: "error", message: "Boom", timestamp: 1, count: 3 }],
+      network: [],
+      leftOut: { console: 40, network: 2 },
+    };
+
+    const response = await POST(
+      uploadRequest(uploadForm({ data: { ...validPayload, diagnosticTrail } })),
+    );
+
+    expect(response.status).toBe(201);
+    expect(createdData().diagnosticTrail).toEqual(diagnosticTrail);
+  });
+
+  it("refuses a Trail above the byte cap with 422", async () => {
+    const response = await POST(
+      uploadRequest(
+        uploadForm({
+          data: {
+            ...validPayload,
+            diagnosticTrail: {
+              console: [heavyConsoleEntry(800 * 1024)],
+              network: [],
+            },
+          },
+        }),
+      ),
     );
 
     expect(response.status).toBe(422);

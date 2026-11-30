@@ -96,6 +96,11 @@ function submitRequest(body: BodyInit, overrides = {}) {
   return widgetRequest(ROUTE_URL, { method: "POST", body, ...overrides });
 }
 
+/** A console entry whose message brings the Trail to roughly `bytes`. */
+function heavyConsoleEntry(bytes: number) {
+  return { level: "log", message: "x".repeat(bytes), timestamp: 1 };
+}
+
 beforeEach(() => {
   resetWidgetApiDoubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
@@ -429,6 +434,105 @@ describe("POST /api/v1/feedback", () => {
       },
     });
     expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
+  describe("Diagnostic Trail", () => {
+    function submitWithTrail(diagnosticTrail: unknown) {
+      return POST(
+        submitRequest(
+          feedbackFormData({
+            data: { ...validFeedbackPayload, diagnosticTrail },
+          }),
+        ),
+      );
+    }
+
+    function storedTrail() {
+      const [args] = widgetApiPrisma.feedback.create.mock.calls[0] as [
+        { data: { diagnosticTrail: unknown } },
+      ];
+      return args.data.diagnosticTrail;
+    }
+
+    it("still accepts the Trail of a Widget already installed", async () => {
+      const trail = {
+        console: [{ level: "error", message: "Boom", timestamp: 1 }],
+        network: [
+          {
+            method: "GET",
+            url: "https://client.test/api",
+            status: 500,
+            duration: 12,
+            timestamp: 2,
+          },
+        ],
+      };
+
+      const response = await submitWithTrail(trail);
+
+      expect(response.status).toBe(201);
+      expect(storedTrail()).toEqual(trail);
+    });
+
+    it("stores a console count and the entries left out per stream", async () => {
+      const trail = {
+        console: [{ level: "warn", message: "Retry", timestamp: 1, count: 7 }],
+        network: [],
+        leftOut: { console: 12, network: 3 },
+      };
+
+      const response = await submitWithTrail(trail);
+
+      expect(response.status).toBe(201);
+      expect(storedTrail()).toEqual(trail);
+    });
+
+    it("accepts more than 200 entries per stream under the byte cap", async () => {
+      const entries = Array.from({ length: 1_000 }, (_, index) => ({
+        level: "log",
+        message: `Tick ${index}`,
+        timestamp: index,
+      }));
+
+      const response = await submitWithTrail({ console: entries, network: [] });
+
+      expect(response.status).toBe(201);
+    });
+
+    it("refuses a Trail above the byte cap", async () => {
+      const response = await submitWithTrail({
+        console: [heavyConsoleEntry(800 * 1024)],
+        network: [],
+      });
+
+      expect(response.status).toBe(422);
+      await expect(response.json()).resolves.toMatchObject({
+        details: { fieldErrors: { diagnosticTrail: [expect.any(String)] } },
+      });
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a count below one", { count: 0 }],
+      ["a count that is not whole", { count: 1.5 }],
+    ])("refuses a console entry with %s", async (_case, override) => {
+      const response = await submitWithTrail({
+        console: [{ level: "log", message: "Hi", timestamp: 1, ...override }],
+        network: [],
+      });
+
+      expect(response.status).toBe(422);
+    });
+
+    it("refuses a negative left-out count", async () => {
+      const response = await submitWithTrail({
+        console: [],
+        network: [],
+        leftOut: { console: -1, network: 0 },
+      });
+
+      expect(response.status).toBe(422);
+    });
   });
 
   it("announces the created feedback to the integrations", async () => {
