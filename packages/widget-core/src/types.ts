@@ -118,6 +118,67 @@ export type RecordingDetails = {
   formatVersion: number;
 };
 
+/** One audio segment of a narrated Recording, described beside its bytes. */
+export type NarratedRecordingAudioSegment = {
+  /** As `MediaRecorder` reported it, codecs included. */
+  contentType: string;
+  /** On the Recording's clock: wall-clock milliseconds, as its events. */
+  startedAt: number;
+  durationMs: number;
+};
+
+/** What the Reviewer's browser says about the language they speak. */
+export type LanguageHint = {
+  languages: string[];
+  documentLang?: string;
+};
+
+/** The Feedback data of a narrated Recording upload, sent as its `data` part. */
+export type NarratedRecordingData = {
+  /** The written note, empty or absent when the Reviewer only spoke. */
+  comment?: string;
+  /** The page where the Recording started. */
+  pageUrl: string;
+  browserName?: string;
+  browserVersion?: string;
+  os?: string;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  metadata?: Record<string, unknown>;
+  diagnosticTrail?: DiagnosticTrail;
+  customMetadata?: CustomMetadata;
+  durationMs: number;
+  /** The events format version the Widget wrote the events in. */
+  formatVersion: number;
+  languageHint?: LanguageHint;
+  /** In the order of `NarratedRecordingUpload.audio`. */
+  audioSegments: NarratedRecordingAudioSegment[];
+};
+
+export type NarratedRecordingUpload = {
+  /** Generated when the Recording started; a retry sends the same one. */
+  recordingId: string;
+  data: NarratedRecordingData;
+  /** The gzipped events file. */
+  events: Blob;
+  /** One Blob per audio segment, in the order of `data.audioSegments`. */
+  audio: Blob[];
+};
+
+export type NarratedRecordingUploadOptions = {
+  /** Called with the share of the body sent so far, from 0 to 1. */
+  onProgress?: (fraction: number) => void;
+};
+
+/**
+ * How a narrated Recording upload ended. The Plan refusal is final, any other
+ * failure (a network error included) may be retried with the same identifier.
+ */
+export type NarratedRecordingUploadResult =
+  | { outcome: "sent"; feedback: CreateFeedbackResponse }
+  | { outcome: "plan-refused" }
+  | { outcome: "failed"; status: number };
+
 export type UpdateFeedbackData = {
   comment: string;
 };
@@ -173,4 +234,14 @@ export type FeedbackClient = {
     details: RecordingDetails,
     reviewerToken: string,
   ): Promise<void>;
+  /**
+   * Optional so a client injected before the narrated Recording existed, such
+   * as the marketing demo's, keeps compiling: the Widget does not offer the
+   * narrated Recording when it is absent.
+   */
+  sendNarratedRecording?(
+    upload: NarratedRecordingUpload,
+    reviewerToken: string,
+    options?: NarratedRecordingUploadOptions,
+  ): Promise<NarratedRecordingUploadResult>;
 };

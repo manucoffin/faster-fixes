@@ -6,6 +6,11 @@ import type {
 import type { Page, Request, Route } from "@playwright/test";
 
 import { routeRecorderFile } from "./recorder-file";
+import {
+  NARRATED_RECORDING_PATH,
+  readUploadedNarratedRecording,
+} from "./recording-upload";
+import type { UploadedNarratedRecording } from "./recording-upload";
 
 export const WIDGET_API_ORIGIN = "http://widget-api.e2e.test";
 export const WIDGET_PROJECT_ID = "proj_e2e";
@@ -18,14 +23,28 @@ const ENABLED_CONFIG: WidgetConfig = { enabled: true, branding: false };
  */
 type RecordingResponse = "stored" | "refused" | "network-error" | "hang";
 
+/**
+ * How the stub answers a narrated Recording upload: stored (201, or 200 with
+ * the same Feedback for an identifier already seen), failed with a 500,
+ * refused for the Plan, or failed at the network level.
+ */
+export type NarratedRecordingResponse =
+  | "stored"
+  | "failed"
+  | "plan-refused"
+  | "network-error";
+
 type StubOptions = {
   config?: WidgetConfig;
   feedback?: FeedbackItem[];
   recording?: RecordingResponse;
+  narratedRecording?: NarratedRecordingResponse;
 };
 
 type StubbedRequest = {
   method: string;
+  /** The whole URL, query included. */
+  url: string;
   path: string;
   headers: Record<string, string>;
   body: Buffer | null;
@@ -40,6 +59,10 @@ type WidgetApiStub = {
   createdIds: () => string[];
   /** The URL of every request for the recorder file the script embed inserts. */
   recorderRequests: string[];
+  /** Every narrated Recording upload, read into its parts, in order. */
+  narratedRecordings: () => UploadedNarratedRecording[];
+  /** Changes how later narrated Recording uploads are answered, as for a retry. */
+  answerNarratedRecording: (response: NarratedRecordingResponse) => void;
 };
 
 // The widget calls the API cross-origin with custom headers, so every answer,
@@ -96,11 +119,15 @@ export async function stubWidgetApi(
     config = ENABLED_CONFIG,
     feedback = [],
     recording = "stored",
+    narratedRecording = "stored",
   }: StubOptions = {},
 ): Promise<WidgetApiStub> {
   const requests: StubbedRequest[] = [];
   let items = [...feedback];
   const createdIds: string[] = [];
+  let narratedResponse = narratedRecording;
+  // The Feedback created for each Recording identifier, as the real route keeps it.
+  const narratedFeedback = new Map<string, FeedbackItem>();
   const recorderRequests = await routeRecorderFile(page);
 
   await page.route(`${WIDGET_API_ORIGIN}/**`, async (route) => {
@@ -113,7 +140,14 @@ export async function stubWidgetApi(
     }
 
     const body = request.postDataBuffer();
-    requests.push({ method, path: pathname, headers: request.headers(), body });
+    const stubbed = {
+      method,
+      url: request.url(),
+      path: pathname,
+      headers: request.headers(),
+      body,
+    };
+    requests.push(stubbed);
 
     if (pathname === "/api/v1/widget/config" && method === "GET") {
       return json(route, 200, config);
@@ -123,6 +157,33 @@ export async function stubWidgetApi(
     }
     if (pathname === "/api/v1/feedback" && method === "POST") {
       const created = toCreatedItem(readCreateData(body));
+      items = [...items, created];
+      createdIds.push(created.id);
+      return json(route, 201, created);
+    }
+
+    if (pathname === NARRATED_RECORDING_PATH && method === "POST") {
+      if (narratedResponse === "network-error") return route.abort("failed");
+      if (narratedResponse === "failed") {
+        return json(route, 500, { error: "Internal error" });
+      }
+      if (narratedResponse === "plan-refused") {
+        return json(route, 403, {
+          error: "Feedback limit reached for this organization's plan.",
+          code: "RESOURCE_LIMIT_EXCEEDED",
+          current: 25,
+          limit: 25,
+        });
+      }
+      const upload = readUploadedNarratedRecording(stubbed);
+      const existing = narratedFeedback.get(upload.recordingId);
+      if (existing) return json(route, 200, existing);
+      const created = toCreatedItem({
+        comment: upload.data.comment ?? "",
+        pageUrl: upload.data.pageUrl,
+        metadata: upload.data.metadata,
+      });
+      narratedFeedback.set(upload.recordingId, created);
       items = [...items, created];
       createdIds.push(created.id);
       return json(route, 201, created);
@@ -188,5 +249,12 @@ export async function stubWidgetApi(
       ),
     createdIds: () => [...createdIds],
     recorderRequests,
+    narratedRecordings: () =>
+      requestsTo("POST", NARRATED_RECORDING_PATH).map(
+        readUploadedNarratedRecording,
+      ),
+    answerNarratedRecording: (response) => {
+      narratedResponse = response;
+    },
   };
 }
