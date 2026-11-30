@@ -10,13 +10,15 @@ export type NarratedCardMode =
   | "narrated-ready"
   | "narrated-sending"
   | "narrated-sent"
+  | "narrated-send-failed"
+  | "narrated-plan-refused"
   | "narrated-unavailable";
 
 type NarratedCardActions = {
   /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
   onClose: () => void;
   onStart: () => void;
-  /** Receives the note as typed, trimmed. */
+  /** Receives the note as typed, trimmed; also "Retry" after a failed send. */
   onSend: (note: string) => void;
   /** Called as the note changes, so the origin keeps it with the take. */
   onNoteChange: (note: string) => void;
@@ -49,6 +51,13 @@ export type NarratedCard = {
   setProgress: (fraction: number) => void;
   close: () => void;
 };
+
+// The modes that hold a take, so its note is kept across them.
+const TAKE_MODES = new Set<NarratedCardMode>([
+  "narrated-ready",
+  "narrated-sending",
+  "narrated-send-failed",
+]);
 
 /** Whole minutes for the card before the start, never below one. */
 function toMinutes(seconds: number) {
@@ -117,7 +126,7 @@ export function createNarratedCard(
     if (event.key !== "Escape") return;
     // A take is only dropped by "Discard", asked twice, never by a stray key;
     // a send in flight is not abandoned from the keyboard either.
-    if (shown === "narrated-ready" || shown === "narrated-sending") return;
+    if (shown && TAKE_MODES.has(shown)) return;
     onClose();
   });
 
@@ -156,9 +165,8 @@ export function createNarratedCard(
     };
   }
 
-  // While sending, the same card with its controls disabled, so no second
-  // send can start.
-  function ready(durationMs: number, sending = false): CardView {
+  // "Discard" asked twice: once dropped, a take cannot be had back.
+  function discardButton() {
     const discard = createActionButton(
       document,
       labels.narratedDiscardButton,
@@ -170,6 +178,13 @@ export function createNarratedCard(
       revert: () => (discard.textContent = labels.narratedDiscardButton),
       onConfirm: onDiscard,
     });
+    return discard;
+  }
+
+  // While sending, the same card with its controls disabled, so no second
+  // send can start.
+  function ready(durationMs: number, sending = false): CardView {
+    const discard = discardButton();
     const recordAgain = button(
       labels.narratedRecordAgain,
       "secondary",
@@ -215,6 +230,31 @@ export function createNarratedCard(
     };
   }
 
+  // The take stays on the origin; the note, kept but not shown, goes with
+  // the retry. No automatic retry: the Reviewer decides.
+  function sendFailed(): CardView {
+    const retry = button(labels.retryButton, "primary", () =>
+      onSend(note.value.trim()),
+    );
+    return {
+      title: labels.narratedSendFailedTitle,
+      lines: [labels.narratedKeptLocally],
+      actions: [discardButton(), retry],
+      focus: retry,
+    };
+  }
+
+  // Final: the take is already erased, so "Discard" only closes the card.
+  function planRefused(): CardView {
+    const discard = button(labels.narratedDiscardButton, "primary", onClose);
+    return {
+      title: labels.narratedSendFailedTitle,
+      lines: [labels.narratedPlanRefused],
+      actions: [discard],
+      focus: discard,
+    };
+  }
+
   function unavailable(): CardView {
     const commentInstead = button(
       labels.narratedCommentInstead,
@@ -238,6 +278,8 @@ export function createNarratedCard(
     "narrated-ready": (durationMs) => ready(durationMs),
     "narrated-sending": (durationMs) => ready(durationMs, true),
     "narrated-sent": sent,
+    "narrated-send-failed": sendFailed,
+    "narrated-plan-refused": planRefused,
     "narrated-unavailable": unavailable,
   };
 
@@ -245,9 +287,7 @@ export function createNarratedCard(
     element: card,
     show(mode, durationMs = 0) {
       // A new take starts with an empty note.
-      if (mode !== "narrated-ready" && mode !== "narrated-sending") {
-        note.value = "";
-      }
+      if (!TAKE_MODES.has(mode)) note.value = "";
       shown = mode;
       const view = views[mode](durationMs);
       const title = document.createElement("p");

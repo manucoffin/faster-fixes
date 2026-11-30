@@ -355,6 +355,126 @@ for (const embed of EMBEDS) {
       expect(api.narratedRecordings()).toHaveLength(1);
     });
 
+    for (const failure of ["failed", "network-error"] as const) {
+      test(`keeps the card with Retry after a ${failure} upload, and the retry carries the same identifier and succeeds`, async ({
+        page,
+      }) => {
+        const api = await stubWidgetApi(page, { narratedRecording: failure });
+        await page.goto(embed.path);
+
+        const pill = await startRecording(page);
+        await pill.getByRole("button", { name: "Stop recording" }).click();
+        const ready = page.getByRole("dialog", { name: "Recording ready" });
+        await ready.getByRole("textbox").fill("The total is wrong.");
+        await ready.getByRole("button", { name: "Send" }).click();
+
+        const failed = page.getByRole("dialog", {
+          name: "The recording could not be sent",
+        });
+        await expect(failed).toBeVisible();
+        await expect(
+          failed.getByText("It is kept on this device for 24 hours."),
+        ).toBeVisible();
+        await expect(
+          failed.getByRole("button", { name: "Retry" }),
+        ).toBeFocused();
+        await expect(
+          failed.getByRole("button", { name: "Discard" }),
+        ).toBeVisible();
+        // The take stays on the origin; Escape does not drop it.
+        await page.keyboard.press("Escape");
+        await expect(failed).toBeVisible();
+        await expect
+          .poll(() => readNarratedStore(page))
+          .toMatchObject({ state: "sendRequested" });
+        // No automatic retry: the Reviewer decides.
+        await page.waitForTimeout(1_000);
+        expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(1);
+
+        api.answerNarratedRecording("stored");
+        await failed.getByRole("button", { name: "Retry" }).click();
+        await expect(
+          page.getByRole("dialog", { name: "Recording sent." }),
+        ).toBeVisible();
+        const requests = api.requestsTo("POST", NARRATED_RECORDING_PATH);
+        expect(requests).toHaveLength(2);
+        const ids = requests.map(
+          ({ url }) => new URL(url).searchParams.get("recordingId") ?? "",
+        );
+        expect(ids[0]).not.toBe("");
+        expect(ids[1]).toBe(ids[0]);
+        expect(api.narratedRecordings().at(-1)?.data.comment).toBe(
+          "The total is wrong.",
+        );
+        expect(api.createdIds()).toHaveLength(1);
+        await expect.poll(() => readNarratedStore(page)).toBeNull();
+      });
+    }
+
+    test("discards a failed upload when asked twice, erasing the origin's store", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page, { narratedRecording: "failed" });
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await page
+        .getByRole("dialog", { name: "Recording ready" })
+        .getByRole("button", { name: "Send" })
+        .click();
+      const failed = page.getByRole("dialog", {
+        name: "The recording could not be sent",
+      });
+      await expect(failed).toBeVisible();
+      await expect.poll(() => readNarratedStore(page)).not.toBeNull();
+
+      await failed.getByRole("button", { name: "Discard" }).click();
+      await failed.getByRole("button", { name: "Discard?" }).click();
+      await expect(failed).toBeHidden();
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(1);
+    });
+
+    test("shows Discard only on a Plan refusal, with the origin's store erased", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page, {
+        narratedRecording: "plan-refused",
+      });
+      await page.goto(embed.path);
+
+      const pill = await startRecording(page);
+      await pill.getByRole("button", { name: "Stop recording" }).click();
+      await page
+        .getByRole("dialog", { name: "Recording ready" })
+        .getByRole("button", { name: "Send" })
+        .click();
+
+      const refused = page.getByRole("dialog", {
+        name: "The recording could not be sent",
+      });
+      await expect(refused).toBeVisible();
+      await expect(
+        refused.getByText("This site can no longer receive recordings."),
+      ).toBeVisible();
+      await expect(refused.getByRole("button")).toHaveCount(1);
+      await expect(
+        refused.getByRole("button", { name: "Discard" }),
+      ).toBeFocused();
+      await expect.poll(() => readNarratedStore(page)).toBeNull();
+
+      await refused.getByRole("button", { name: "Discard" }).click();
+      await expect(refused).toBeHidden();
+      await expect(
+        page.getByRole("button", { name: "Start feedback" }),
+      ).toBeVisible();
+      expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(1);
+    });
+
     test("still sends an automatic Recording with a later Selection, starting after the stop", async ({
       page,
     }) => {

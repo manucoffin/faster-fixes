@@ -180,8 +180,13 @@ export function mountWidget({
       narration.discard();
       narration = null;
     }
-    // Dropping the take erases it from the origin; after a send it is gone.
-    if (next !== "narrated-ready" && next !== "narrated-sending") {
+    // Dropping the take erases it from the origin: after a send, a discard
+    // or a refusal for the Plan. A failed send keeps it for a retry.
+    if (
+      next !== "narrated-ready" &&
+      next !== "narrated-sending" &&
+      next !== "narrated-send-failed"
+    ) {
       void narratedTake?.kept.erase();
       narratedTake = null;
     }
@@ -272,7 +277,12 @@ export function mountWidget({
 
   async function sendNarration(note: string) {
     const take = narratedTake;
-    if (!take || mode !== "narrated-ready") return;
+    if (
+      !take ||
+      (mode !== "narrated-ready" && mode !== "narrated-send-failed")
+    ) {
+      return;
+    }
     setMode("narrated-sending");
     const module = await recorderFile;
     const result = module
@@ -294,10 +304,12 @@ export function mountWidget({
         )
       : ({ outcome: "failed", status: 0 } as const);
     if (!isSending(take)) return;
-    if (result.outcome !== "sent") {
-      // The failed and refused cards are not built yet: the take stays, so
-      // "Send" tries again with the same identifier.
-      setMode("narrated-ready");
+    if (result.outcome === "plan-refused") {
+      setMode("narrated-plan-refused");
+      return;
+    }
+    if (result.outcome === "failed") {
+      setMode("narrated-send-failed");
       return;
     }
     setMode("narrated-sent");
