@@ -1,8 +1,10 @@
 import {
   describeSelectionArea,
+  type FeedbackTitleSource,
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
   formatTimelineLines,
+  getFeedbackTitle,
   readPageSelection,
   type RecordingTimeline,
 } from "@/app/_domains/feedback";
@@ -27,6 +29,8 @@ export type IssueRecording = {
 export type FeedbackForIssue = {
   id: string;
   comment: string;
+  // Names a narrated Recording whose note is empty.
+  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -56,7 +60,11 @@ export type FeedbackForIssue = {
   frameHeight?: number | null;
 };
 
-export function formatIssueTitle(comment: string): string {
+export function formatIssueTitle(feedback: FeedbackTitleSource): string {
+  return truncateTitle(getFeedbackTitle(feedback));
+}
+
+function truncateTitle(comment: string): string {
   if (comment.length <= 80) return comment;
 
   const truncated = comment.slice(0, 80);
@@ -82,7 +90,7 @@ export function formatIssueBody(feedback: FeedbackForIssue): string {
 export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
   if (feedback.videoId) return formatVideoIssueContent(feedback);
 
-  const lines: string[] = [quoteComment(feedback.comment), ""];
+  const lines: string[] = [quoteComment(getFeedbackTitle(feedback)), ""];
 
   // Page URL
   if (feedback.pageUrl) {

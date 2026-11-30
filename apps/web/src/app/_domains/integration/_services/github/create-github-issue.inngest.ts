@@ -81,10 +81,11 @@ export const createGitHubIssue = inngest.createFunction(
     const dashboardUrl = buildFeedbackDashboardUrl(feedback);
     const recording = await refreshIssueRecording(feedback);
 
-    const title = formatIssueTitle(feedback.comment);
+    const title = formatIssueTitle(feedback);
     const body = formatIssueBody({
       id: feedback.id,
       comment: feedback.comment,
+      recordingDurationMs: feedback.recordingDurationMs,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,

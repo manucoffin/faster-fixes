@@ -51,6 +51,7 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
       feedback: {
         reviewerName: feedback.reviewer.name,
         comment: feedback.comment,
+        recordingDurationMs: feedback.recordingDurationMs,
         pageUrl: feedback.pageUrl,
         browserName: feedback.browserName,
         os: feedback.os,

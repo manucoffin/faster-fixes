@@ -71,7 +71,7 @@ export const createTrelloCard = inngest.createFunction(
       const card = await withTrelloAccessToken(organizationId, (token) =>
         createCard(token, {
           listId: link.newListId,
-          name: formatTrelloCardName(feedback.comment),
+          name: formatTrelloCardName(feedback),
           description,
           labelIds: link.defaultLabelIds,
         }),

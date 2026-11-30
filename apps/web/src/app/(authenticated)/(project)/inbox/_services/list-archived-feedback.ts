@@ -1,3 +1,4 @@
+import { getFeedbackTitle } from "@/app/_domains/feedback";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { prisma } from "@workspace/db";
@@ -67,7 +68,7 @@ export async function listArchivedFeedback(
       id: f.id,
       createdAt: f.createdAt,
       updatedAt: f.updatedAt,
-      comment: f.comment,
+      comment: getFeedbackTitle(f),
       pageUrl: f.pageUrl,
       // Null on a page Feedback (ADR-0020).
       videoId: f.videoId,

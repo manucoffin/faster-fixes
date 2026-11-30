@@ -1,7 +1,11 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
 import { formatIssueBody } from "../github/format-issue-body";
-import { type FeedbackForJiraIssue, formatIssueAdf } from "./format-issue-adf";
+import {
+  type FeedbackForJiraIssue,
+  formatIssueAdf,
+  formatJiraSummary,
+} from "./format-issue-adf";
 
 const feedback: FeedbackForJiraIssue = {
   comment: "The save button does nothing",
@@ -30,7 +34,33 @@ function expandTitles(doc: ReturnType<typeof formatIssueAdf>): string[] {
   );
 }
 
+describe("formatJiraSummary", () => {
+  it("flattens the comment to one line", () => {
+    expect(formatJiraSummary({ comment: "Broken\nsave  button" })).toBe(
+      "Broken save button",
+    );
+  });
+
+  it("names a narrated Recording whose note is empty", () => {
+    expect(
+      formatJiraSummary({ comment: "", recordingDurationMs: 108_000 }),
+    ).toBe("Narrated recording, 1 min 48 s");
+  });
+});
+
 describe("formatIssueAdf", () => {
+  it("quotes the narrated Recording label when the note is empty", () => {
+    const doc = formatIssueAdf({
+      ...feedback,
+      comment: "",
+      selector: null,
+      recordingDurationMs: 42_000,
+    });
+    expect(JSON.stringify(doc.content[0])).toContain(
+      "Narrated recording, 42 s",
+    );
+  });
+
   it("renders a Custom metadata expand after Environment with one bullet per pair, in declared order", () => {
     const doc = formatIssueAdf({
       ...feedback,

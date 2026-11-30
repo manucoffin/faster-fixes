@@ -5,9 +5,11 @@
 
 import {
   describeSelectionArea,
+  type FeedbackTitleSource,
   formatTimelineNotes,
   formatTimelineOffset,
   formatTimelineStep,
+  getFeedbackTitle,
   readPageSelection,
   type RecordingTimeline,
   type RecordingTimelineEntry,
@@ -49,6 +51,8 @@ export type AdfDocument = {
 
 export type FeedbackForJiraIssue = {
   comment: string;
+  // Names a narrated Recording whose note is empty.
+  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -105,14 +109,16 @@ function bullet(content: AdfNode[]): AdfNode {
  * before the shared 80-char truncation. Truncating first would not help: a
  * newline can sit anywhere inside the first 80 characters.
  */
-export function formatJiraSummary(comment: string): string {
-  return formatIssueTitle(comment.replace(/\s+/g, " ").trim());
+export function formatJiraSummary(feedback: FeedbackTitleSource): string {
+  return formatIssueTitle({
+    comment: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
+  });
 }
 
 export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   if (feedback.videoId) return formatVideoIssueAdf(feedback);
 
-  const content: AdfNode[] = [quoteComment(feedback.comment)];
+  const content: AdfNode[] = [quoteComment(getFeedbackTitle(feedback))];
 
   if (feedback.pageUrl) {
     const displayUrl = feedback.pageUrl.replace(/^https?:\/\//, "");

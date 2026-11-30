@@ -36,3 +36,7 @@ export {
   RECORDING_STEPS_VERSION,
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
+export {
+  type FeedbackTitleSource,
+  getFeedbackTitle,
+} from "./_helpers/get-feedback-title";

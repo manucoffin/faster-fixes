@@ -64,11 +64,12 @@ const videoRow = {
 function fakeDb(
   project: { organizationId: string } | null,
   membership: { id: string } | null,
+  rows: unknown[] = [videoRow, pageRow],
 ) {
   return {
     project: { findUnique: vi.fn().mockResolvedValue(project) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    feedback: { findMany: vi.fn().mockResolvedValue([videoRow, pageRow]) },
+    feedback: { findMany: vi.fn().mockResolvedValue(rows) },
   } as unknown as FakeDb;
 }
 
@@ -124,5 +125,23 @@ describe("listFeedback", () => {
       frameWidth: null,
       frameHeight: null,
     });
+  });
+
+  it("names a narrated Recording whose note is empty, and keeps a note as is", async () => {
+    const narrated = {
+      ...pageRow,
+      recordingForm: "narrated",
+      recordingDurationMs: 108_000,
+    };
+    const [empty, noted] = await listFeedback(
+      input,
+      fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
+        { ...narrated, id: "empty", comment: "" },
+        { ...narrated, id: "noted", comment: "Checkout is slow" },
+      ]),
+    );
+
+    expect(empty?.comment).toBe("Narrated recording, 1 min 48 s");
+    expect(noted?.comment).toBe("Checkout is slow");
   });
 });

@@ -142,8 +142,14 @@ describe("formatTrelloCardDescription", () => {
 
 describe("formatTrelloCardName", () => {
   it("flattens the comment to one line", () => {
-    expect(formatTrelloCardName("Broken\nsave  button")).toBe(
+    expect(formatTrelloCardName({ comment: "Broken\nsave  button" })).toBe(
       "Broken save button",
     );
+  });
+
+  it("names a narrated Recording whose note is empty", () => {
+    expect(
+      formatTrelloCardName({ comment: "", recordingDurationMs: 108_000 }),
+    ).toBe("Narrated recording, 1 min 48 s");
   });
 });
