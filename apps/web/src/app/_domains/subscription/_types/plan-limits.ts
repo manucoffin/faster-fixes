@@ -9,11 +9,17 @@ export type PlanLimits = (typeof PLAN_LIMITS)[SubscriptionPlanName];
 // check, never counted, so they are kept out of the countable resources.
 export type VideoByteLimit = "videoFileSize" | "videoStorage";
 
+// The narrated Recording count is a total on one Plan and a monthly window on
+// the others, so only the narrated Recording allowance reads these two.
+type NarratedRecordingLimit =
+  | "narratedRecordings"
+  | "narratedRecordingMaxDurationSeconds";
+
 export type LimitableResource = Exclude<
   {
     [K in keyof PlanLimits]: PlanLimits[K] extends number ? K : never;
   }[keyof PlanLimits],
-  VideoByteLimit
+  VideoByteLimit | NarratedRecordingLimit
 >;
 
 export type FeatureGate = {
