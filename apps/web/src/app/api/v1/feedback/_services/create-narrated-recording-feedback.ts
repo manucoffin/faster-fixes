@@ -1,5 +1,6 @@
 import { inngest } from "@/server/inngest";
 import { buildEvent, feedbackCreatedEvent } from "@/server/inngest/events";
+import { isTranscriptionEnabled } from "@/server/transcription/config";
 import { normalizeCustomMetadata } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
 import { formatCreatedFeedback } from "../_helpers/format-created-feedback";
@@ -69,6 +70,11 @@ export async function createNarratedRecordingFeedback({
           durationMs: segment.durationMs,
         })),
       },
+      // Pending from the start, so no reader sees a narrated Recording with no
+      // state where a transcript is coming.
+      transcript: isTranscriptionEnabled()
+        ? { create: { state: "pending" } }
+        : undefined,
     },
     include: { reviewer: { select: { id: true, name: true } } },
   });

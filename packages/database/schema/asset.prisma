@@ -29,6 +29,7 @@ model Asset {
   feedbackScreenshots Feedback[]             @relation("FeedbackScreenshot")
   feedbackRecordings  Feedback[]             @relation("FeedbackRecording")
   feedbackAudio       FeedbackAudioSegment[] @relation("FeedbackAudioSegment")
+  feedbackJoinedAudio Feedback[]             @relation("FeedbackJoinedAudio")
   videoFiles          Video[]                @relation("VideoFile")
   videoPosters        Video[]                @relation("VideoPoster")
 

@@ -281,6 +281,47 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     expect(data.clickY).toBeUndefined();
   });
 
+  describe("transcript", () => {
+    const expectedResponse = {
+      id: "feedback_narrated_1",
+      status: "new",
+      comment: "",
+      pageUrl: validPayload.pageUrl,
+      clickX: null,
+      clickY: null,
+      selector: null,
+      screenshotUrl: null,
+      metadata: null,
+      reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+      createdAt: CREATED_AT.toISOString(),
+      narratedRecording: { durationMs: validPayload.durationMs },
+    };
+
+    it("creates a pending transcript with the Feedback when a provider is configured", async () => {
+      vi.stubEnv("TRANSCRIPTION_PROVIDER", "openai-compatible");
+      vi.stubEnv("TRANSCRIPTION_BASE_URL", "http://whisper.local:8000");
+      vi.stubEnv("TRANSCRIPTION_MODEL", "whisper-1");
+
+      const response = await POST(uploadRequest());
+
+      expect(createdData().transcript).toEqual({
+        create: { state: "pending" },
+      });
+      expect(response.status).toBe(201);
+      await expect(response.json()).resolves.toEqual(expectedResponse);
+    });
+
+    it("writes no transcript when no provider is configured", async () => {
+      vi.stubEnv("TRANSCRIPTION_PROVIDER", "");
+
+      const response = await POST(uploadRequest());
+
+      expect(createdData().transcript).toBeUndefined();
+      expect(response.status).toBe(201);
+      await expect(response.json()).resolves.toEqual(expectedResponse);
+    });
+  });
+
   it("links every audio segment to its stored object, in order", async () => {
     const segments = [
       {
