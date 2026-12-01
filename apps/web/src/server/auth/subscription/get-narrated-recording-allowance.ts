@@ -1,4 +1,5 @@
 import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
+import { getNarratedRecordingMonth } from "@/app/_domains/subscription";
 import { isCloud } from "@/utils/environment/env";
 import type { PrismaClient } from "@workspace/db/types";
 import { resolveOrganizationPlan } from "./resolve-organization-plan";
@@ -43,19 +44,38 @@ export async function getNarratedRecordingAllowance(
     };
   }
 
-  const { limits, isFreePlan } = await resolveOrganizationPlan(
+  const { limits, isFreePlan, subscription } = await resolveOrganizationPlan(
     organizationId,
     prisma,
   );
   const maxDurationSeconds = limits.narratedRecordingMaxDurationSeconds;
+  const limit = limits.narratedRecordings;
 
-  // The monthly count of the paid Plans is not built yet: they are not
-  // refused for the count until it is.
-  if (!isFreePlan) {
-    return { allowed: true, maxDurationSeconds, count: null };
+  // A paid Plan always resolves from a Subscription row.
+  if (!isFreePlan && subscription) {
+    const month = getNarratedRecordingMonth({
+      periodStart: subscription.periodStart,
+      createdAt: subscription.createdAt,
+      now: new Date(),
+    });
+    // Usage records outlive their Feedback, so a removal gives nothing back.
+    const used = await prisma.narratedRecordingUsage.count({
+      where: { organizationId, createdAt: { gte: month.startedAt } },
+    });
+
+    return {
+      allowed: used < limit,
+      maxDurationSeconds,
+      count: {
+        basis: "month",
+        used,
+        limit,
+        monthStartedAt: month.startedAt,
+        monthStartsAgainAt: month.startsAgainAt,
+      },
+    };
   }
 
-  const limit = limits.narratedRecordings;
   const used = await prisma.feedback.count({
     where: existingNarratedRecordingWhere(organizationId),
   });

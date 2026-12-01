@@ -60,6 +60,9 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// A recent period start, so the current month of a paid Plan always holds now.
+export const SUBSCRIPTION_PERIOD_START = new Date(Date.now() - 60 * 60 * 1000);
+
 /** An active paid Subscription, as the Plan resolution reads it back. */
 export function subscriptionRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -67,6 +70,8 @@ export function subscriptionRow(overrides: Record<string, unknown> = {}) {
     referenceId: ORGANIZATION_ID,
     plan: "pro",
     status: "active",
+    createdAt: SUBSCRIPTION_PERIOD_START,
+    periodStart: SUBSCRIPTION_PERIOD_START,
     periodEnd: null,
     ...overrides,
   };
@@ -85,6 +90,7 @@ export const widgetApiPrisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
@@ -109,6 +115,13 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.feedback.count.mockResolvedValue(0);
   widgetApiPrisma.feedback.findFirst.mockResolvedValue(feedbackRow());
   widgetApiPrisma.feedback.findMany.mockResolvedValue([]);
+  widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(0);
+  widgetApiPrisma.narratedRecordingUsage.create.mockResolvedValue({});
+  // The batch form: every operation has already been issued, so the
+  // transaction settles them together.
+  widgetApiPrisma.$transaction.mockImplementation((operations: unknown) =>
+    Array.isArray(operations) ? Promise.all(operations) : undefined,
+  );
   allowRateLimit();
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);

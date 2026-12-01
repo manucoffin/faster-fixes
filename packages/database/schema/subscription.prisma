@@ -31,3 +31,19 @@ model Subscription {
 
   @@map("subscription")
 }
+
+// One row per narrated Recording accepted, the record the paid Plans' monthly
+// count reads (CONTEXT.md, Plan). It holds no reference to its Feedback, so
+// removing a Recording, its Feedback or its Project gives no place back; only
+// the Organization's deletion clears it.
+model NarratedRecordingUsage {
+  id        String   @id @default(uuid())
+  // The instant the upload was accepted, by the server's clock.
+  createdAt DateTime @default(now())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("narrated_recording_usage")
+}

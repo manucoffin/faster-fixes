@@ -13,7 +13,8 @@ model Organization {
   members     Member[]
   invitations Invitation[]
 
-  subscription Subscription?
+  subscription            Subscription?
+  narratedRecordingUsages NarratedRecordingUsage[]
 
   projects    Project[]
   agentTokens AgentToken[]

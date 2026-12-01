@@ -23,7 +23,9 @@
  * count together may overshoot it by one or two: no lock, no reservation.
  *
  * All or nothing: if storing an object or writing the Feedback fails, what was
- * stored is deleted best-effort and no Feedback exists.
+ * stored is deleted best-effort and no Feedback exists. An accepted upload
+ * writes one usage record with its Feedback, which the paid Plans' monthly
+ * count reads; a refused, failed or repeated one writes none.
  */
 
 import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
@@ -224,6 +226,7 @@ export async function POST(req: NextRequest) {
   try {
     const feedback = await createNarratedRecordingFeedback({
       projectId: project.id,
+      organizationId: project.organizationId,
       reviewerId: reviewer.id,
       recordingClientId: recordingId.data,
       eventsId: assets.eventsId,
