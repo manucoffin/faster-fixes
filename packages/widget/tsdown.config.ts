@@ -35,7 +35,10 @@ const IIFE_MAX_BYTES = 124_000;
 // Raised to 95,000 for the resume after a full page load, at 92,556 bytes
 // with the stop-and-send floor, with room for the upload that resumes, the
 // limits and the Trail across pages, the other tabs and the paused line.
-const RECORDER_MAX_BYTES = 95_000;
+// Raised to 98,000 for Safari's back/forward cache, at 95,114 bytes with the
+// voice asked for again on a restored page, with room for the Diagnostic
+// Trail across page loads.
+const RECORDER_MAX_BYTES = 98_000;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
