@@ -111,6 +111,9 @@ export function createNarratedFlow({
   // The note a take offered at a later load was kept with, put in the field
   // once, when its card first opens; and that card leaves the focus alone.
   let heldNote: string | undefined;
+  // A send the flow began by itself: its cards leave the focus on the page
+  // until the Reviewer acts.
+  let sendingByItself = false;
   // Tells a start still waiting on the microphone that it was abandoned.
   let attempt = 0;
   // A Recording resumed after a page load shows its pill without taking the
@@ -121,6 +124,7 @@ export function createNarratedFlow({
   function setMode(next: NarratedMode | null) {
     mode = next;
     // Leaving the Recording by any way but the stop releases the microphone.
+    if (next === null) sendingByItself = false;
     if (next !== "narrated-recording") {
       resumed = false;
       narration?.discard();
@@ -159,12 +163,14 @@ export function createNarratedFlow({
     }
     // After the toolbar, so the card takes the focus the toolbar just moved.
     if (next && next !== "narrated-recording") {
-      const opensByItself = heldNote !== undefined;
-      card?.show(
+      const opensByItself = heldNote !== undefined || sendingByItself;
+      const shown = card?.show(
         next,
         take ? { durationMs: take.durationMs, how, note: heldNote } : undefined,
         !opensByItself,
       );
+      // With the focus left on the page, the card is heard as a status.
+      if (shown && opensByItself) pill.announce(shown);
       heldNote = undefined;
     } else {
       card?.close();
@@ -302,6 +308,13 @@ export function createNarratedFlow({
       resume(module, held);
       return;
     }
+    if (held.outcome === "resumeUpload") {
+      // "Send" was pressed at an earlier load: it means it will be sent.
+      sendingByItself = true;
+      offerKept(held.take, "sendResumed", held.note);
+      void send(held.note);
+      return;
+    }
     offerKept(
       held.take,
       held.stoppedByItself ? "stoppedOnPageLoad" : "unsent",
@@ -382,7 +395,10 @@ export function createNarratedFlow({
         {
           onClose: () => host.exit("idle"),
           onStart: () => void start(),
-          onSend: (note) => void send(note),
+          onSend(note) {
+            sendingByItself = false;
+            void send(note);
+          },
           onNoteChange: (note) => void take?.kept.writeNote(note),
           // Leaving the ready mode drops the take: nothing is sent.
           onDiscard() {

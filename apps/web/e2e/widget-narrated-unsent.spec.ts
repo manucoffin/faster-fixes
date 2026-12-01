@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
+import type { WidgetApiStub } from "./widget-api-stub";
 
 // A Recording stopped and left unsent is offered again at the next load. Each
 // load is a real navigation between pages of one origin.
@@ -424,5 +425,148 @@ test.describe("the recorder file at mount with captureRecording off", () => {
       page.getByRole("dialog", { name: "A recording was not sent" }),
     ).toBeVisible();
     expect(api.recorderRequests.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+const SEND_RESUMED_TITLE = "Recording ready";
+const SENT_TITLE = "Recording sent.";
+const FAILED_TITLE = "The recording could not be sent";
+
+test.describe("a narrated Recording whose upload was cut by a page load", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+  });
+
+  // Presses "Send" with the upload held, and waits until it has left.
+  async function sendHeld(page: Page, api: WidgetApiStub, note: string) {
+    await stopWithNote(page, note);
+    api.answerNarratedRecording("hang");
+    await page
+      .getByRole("dialog", { name: "Recording ready" })
+      .getByRole("button", { name: "Send" })
+      .click();
+    await expect
+      .poll(() => api.requestsTo("POST", NARRATED_RECORDING_PATH).length)
+      .toBe(1);
+  }
+
+  function recordingIds(api: WidgetApiStub) {
+    return api.narratedRecordings().map(({ recordingId }) => recordingId);
+  }
+
+  test("starts again by itself at the next load, with its progress, leaving the focus on the page", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await sendHeld(page, api, "Cut by the reload.");
+
+    await page.reload();
+
+    const card = page.getByRole("dialog", { name: SEND_RESUMED_TITLE });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("progressbar")).toBeVisible();
+    await expect(
+      card.getByText("Keep this page open until it is sent."),
+    ).toBeVisible();
+    await expect(card.getByRole("textbox")).toHaveValue("Cut by the reload.");
+    await expect
+      .poll(() => api.requestsTo("POST", NARRATED_RECORDING_PATH).length)
+      .toBe(2);
+    const [first, second] = recordingIds(api);
+    expect(second).toBe(first);
+    expect(api.narratedRecordings()[1]?.data.comment).toBe(
+      "Cut by the reload.",
+    );
+    expect(
+      await page.evaluate(() => document.activeElement === document.body),
+    ).toBe(true);
+    // Announced as a status, since the focus stays on the page.
+    await expect(page.getByRole("status")).toContainText(SEND_RESUMED_TITLE);
+  });
+
+  test("ends in Recording sent. with no second Feedback when the first upload had arrived", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Arrived already.");
+    api.answerNarratedRecording("answer-lost");
+    await page
+      .getByRole("dialog", { name: "Recording ready" })
+      .getByRole("button", { name: "Send" })
+      .click();
+    await expect
+      .poll(() => api.requestsTo("POST", NARRATED_RECORDING_PATH).length)
+      .toBe(1);
+
+    api.answerNarratedRecording("stored");
+    await page.reload();
+
+    await expect(page.getByRole("dialog", { name: SENT_TITLE })).toBeVisible();
+    const [first, second] = recordingIds(api);
+    expect(second).toBe(first);
+    expect(api.createdIds()).toHaveLength(1);
+    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(2);
+  });
+
+  test("falls back to Retry and Discard on a failure, tries once per load, and keeps the Recording", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await sendHeld(page, api, "Failing again.");
+
+    api.answerNarratedRecording("failed");
+    await page.reload();
+    const failed = page.getByRole("dialog", { name: FAILED_TITLE });
+    await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(failed.getByRole("button", { name: "Discard" })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.activeElement === document.body),
+    ).toBe(true);
+    await page.waitForLoadState("networkidle");
+    expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(2);
+    expect(await holdsNarratedRecording(page)).toBe(true);
+
+    // The next load tries once more.
+    api.answerNarratedRecording("stored");
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: SENT_TITLE })).toBeVisible();
+    expect(new Set(recordingIds(api)).size).toBe(1);
+    expect(api.narratedRecordings().at(-1)?.data.comment).toBe(
+      "Failing again.",
+    );
+    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+  });
+
+  test("shows Discard only on a Plan refusal, and erases the store", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await sendHeld(page, api, "Refused later.");
+
+    api.answerNarratedRecording("plan-refused");
+    await page.reload();
+    const refused = page.getByRole("dialog", { name: FAILED_TITLE });
+    await expect(
+      refused.getByText("This site can no longer receive recordings."),
+    ).toBeVisible();
+    await expect(refused.getByRole("button")).toHaveCount(1);
+    await expect(
+      refused.getByRole("button", { name: "Discard" }),
+    ).toBeVisible();
+    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
   });
 });

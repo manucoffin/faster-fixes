@@ -97,6 +97,24 @@ describe("readHeldNarrated", () => {
     expect(reading).toEqual({ ok: true, recording: null });
   });
 
+  it("hands a take whose send was requested back to be sent again, with its identifier and note", async () => {
+    const store = await leftByAnEarlierPage(async (writer) => {
+      await writer.writeNote("Sent before the reload.");
+      await writer.stop(STARTED_AT + 12_000);
+      await writer.requestSend();
+    });
+
+    const held = await readHeldNarrated(store, now, false);
+
+    if (held.outcome !== "resumeUpload") throw new Error("Not sent again.");
+    expect(held.note).toBe("Sent before the reload.");
+    expect(held.take).toMatchObject({
+      recordingId: "recording-1",
+      pageUrl: "https://customer.example/checkout",
+      durationMs: 12_000,
+    });
+  });
+
   it("offers nothing when the origin holds nothing", async () => {
     const store = await open(new IDBFactory());
 

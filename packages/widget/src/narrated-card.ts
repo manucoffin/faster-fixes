@@ -54,8 +54,10 @@ export type NarratedCardTake = {
    * ceiling. `unsent`: stopped and left unsent at an earlier load, offered
    * again with no "Record again". `stoppedOnPageLoad`: it could not go on
    * after a page load, offered as `unsent` is, never recorded over.
+   * `sendResumed`: sent at an earlier load and never confirmed, sent again by
+   * itself.
    */
-  how: "stopped" | "atLimit" | "unsent" | "stoppedOnPageLoad";
+  how: "stopped" | "atLimit" | "unsent" | "stoppedOnPageLoad" | "sendResumed";
   /** The note kept with the take, put in the field when the card opens. */
   note?: string;
 };
@@ -64,13 +66,14 @@ export type NarratedCard = {
   element: HTMLElement;
   /**
    * Shows the card of a narrated mode. `takeFocus: false` leaves the focus on
-   * the page, for a card that opens by itself.
+   * the page, for a card that opens by itself. Answers with its title and
+   * lines as one sentence, to announce as a status.
    */
   show: (
     mode: NarratedCardMode,
     take?: NarratedCardTake,
     takeFocus?: boolean,
-  ) => void;
+  ) => string;
   /** The upload's progress while sending, from 0 to 1. */
   setProgress: (fraction: number) => void;
   close: () => void;
@@ -85,10 +88,13 @@ const TAKE_MODES = new Set<NarratedCardMode>([
 
 /**
  * Whether a take was kept from a page load, so it stays on the origin until
- * it is settled: one left unsent, or one that could not go on.
+ * it is settled: one left unsent, one that could not go on, or one whose send
+ * was cut by the load.
  */
 export function isHeld(how: NarratedCardTake["how"]) {
-  return how === "unsent" || how === "stoppedOnPageLoad";
+  return (
+    how === "unsent" || how === "stoppedOnPageLoad" || how === "sendResumed"
+  );
 }
 
 /** Whole minutes for the card before the start, never below one. */
@@ -249,6 +255,7 @@ export function createNarratedCard(
       atLimit: labels.narratedStoppedTitle,
       unsent: labels.narratedUnsentTitle,
       stoppedOnPageLoad: labels.narratedStoppedTitle,
+      sendResumed: labels.narratedReadyTitle,
     }[how];
     const lines = [labels.narratedDuration(Math.round(durationMs / 1_000))];
     if (how === "atLimit") lines.unshift(labels.narratedStoppedAtLimit);
@@ -376,9 +383,13 @@ export function createNarratedCard(
       actions.append(...view.actions);
       card.replaceChildren(title, ...lines, ...(view.body ?? []), actions);
       card.hidden = false;
-      if (!takeFocus) return;
-      if (view.focus.disabled) card.focus();
-      else view.focus.focus();
+      if (takeFocus) {
+        if (view.focus.disabled) card.focus();
+        else view.focus.focus();
+      }
+      return [view.title, ...view.lines]
+        .map((line) => (/[.?]$/.test(line) ? line : `${line}.`))
+        .join(" ");
     },
     setProgress,
     close() {

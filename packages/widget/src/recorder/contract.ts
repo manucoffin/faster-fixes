@@ -181,6 +181,15 @@ export type NarratedHeld =
       stoppedByItself: boolean;
     }
   | {
+      /**
+       * A take whose send was requested at an earlier load and never
+       * confirmed: sent again by itself, whole, with the same identifier.
+       */
+      outcome: "resumeUpload";
+      take: NarratedTake;
+      note: string;
+    }
+  | {
       outcome: "resume";
       resume: (
         page: PageRecording,

@@ -74,6 +74,14 @@ export async function readHeldNarrated(
       };
     }
   }
+  // Not yet limited to one tab: the liveness of other tabs comes with #560,
+  // and the server settles a second send of the same identifier.
+  if (decision === "resumeUpload" && recording) {
+    const take = await toNarratedTake(store, recording, {
+      emptyContentType: EMPTY_CONTENT_TYPE,
+    });
+    if (take) return { outcome: "resumeUpload", take, note: recording.note };
+  }
   store.close();
   return { outcome: "nothing" };
 }

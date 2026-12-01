@@ -24,6 +24,8 @@ export type NarratedPill = {
   ) => void;
   /** Shows `text` beside the pill for a moment, and announces it. */
   notify: (text: string) => void;
+  /** Announces `text` with nothing shown, as a card that opened by itself. */
+  announce: (text: string) => void;
   hide: () => void;
 };
 
@@ -120,6 +122,9 @@ export function createNarratedPill(
       pill.hidden = false;
       status.textContent = labels.narratedStatus;
       if (takeFocus) stop.focus();
+    },
+    announce(text) {
+      status.textContent = text;
     },
     notify(text) {
       notice = { text, until: Date.now() + NOTICE_MS };
