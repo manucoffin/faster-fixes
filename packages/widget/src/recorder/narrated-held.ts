@@ -6,12 +6,38 @@ import type { PolicyDocument } from "./microphone-policy.js";
 import { resumeNarratedRecording } from "./narrated-capture.js";
 import { decideNarratedLoad } from "./narrated-load.js";
 import { openWindowNarratedStore } from "./narrated-store.js";
-import type { NarratedStore } from "./narrated-store.js";
+import type {
+  NarratedStore,
+  StoredNarratedRecording,
+} from "./narrated-store.js";
 import { stopNarratedByItself, toNarratedTake } from "./narrated-take.js";
 
 // A take that holds no audio has no recorder to name its type: the server
 // takes an empty one.
 const EMPTY_CONTENT_TYPE = "";
+
+// How long the tab that was recording waits for its previous page to let go
+// of the Recording: a page that unloads lets go a moment later.
+const RECORDING_TAB_WAIT_MS = 2_000;
+
+/**
+ * Whether another page holds the Recording. Where the browser cannot tell, a
+ * Recording still recording elsewhere may be live, so it is left alone, and
+ * one already stopped is offered here as well: the server settles a second
+ * send of the same identifier.
+ */
+async function isLiveElsewhere(
+  store: NarratedStore,
+  recording: StoredNarratedRecording | null,
+  isRecordingTab: boolean,
+) {
+  if (!recording) return false;
+  const live = await store.claimLive(
+    isRecordingTab ? RECORDING_TAB_WAIT_MS : 0,
+  );
+  if (live === null) return recording.state === "recording" && !isRecordingTab;
+  return !live;
+}
 
 /**
  * Reads the Recording `store` holds and decides what it becomes at this load.
@@ -27,12 +53,12 @@ export async function readHeldNarrated(
 ): Promise<NarratedHeld> {
   const reading = await store.read();
   const recording = reading.ok ? reading.recording : null;
+  const isRecordingTab = store.isRecordingTab();
   const decision = decideNarratedLoad({
     stored: recording,
     now: now(),
-    isRecordingTab: store.isRecordingTab(),
-    // Not known yet: the liveness of other tabs comes with #560.
-    liveElsewhere: false,
+    isRecordingTab,
+    liveElsewhere: await isLiveElsewhere(store, recording, isRecordingTab),
   });
   if (decision === "resume" && recording && !microphoneBlocked) {
     // The store is handed to the capture, which closes it with the take.
@@ -42,13 +68,7 @@ export async function readHeldNarrated(
         resumeNarratedRecording(store, recording, page, options),
     };
   }
-  // Only in the tab that was recording until #560 tells a tab that is gone
-  // from one still recording: another tab must not stop a live Recording.
-  if (
-    recording &&
-    store.isRecordingTab() &&
-    (decision === "resume" || decision === "stoppedByItself")
-  ) {
+  if (recording && (decision === "resume" || decision === "stoppedByItself")) {
     const take = await stopNarratedByItself(store, recording, {
       emptyContentType: EMPTY_CONTENT_TYPE,
     });
@@ -74,14 +94,14 @@ export async function readHeldNarrated(
       };
     }
   }
-  // Not yet limited to one tab: the liveness of other tabs comes with #560,
-  // and the server settles a second send of the same identifier.
   if (decision === "resumeUpload" && recording) {
     const take = await toNarratedTake(store, recording, {
       emptyContentType: EMPTY_CONTENT_TYPE,
     });
     if (take) return { outcome: "resumeUpload", take, note: recording.note };
   }
+  // Nothing acted on here: another tab may take it.
+  store.releaseLive();
   store.close();
   return { outcome: "nothing" };
 }

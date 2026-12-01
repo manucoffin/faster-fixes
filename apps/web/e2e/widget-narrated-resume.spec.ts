@@ -319,3 +319,79 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
   });
 });
+
+test.describe("a narrated Recording in another tab", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  // A second page of the same browser, the origin's storage shared.
+  async function openAnotherTab(page: Page) {
+    const other = await page.context().newPage();
+    await seedReviewerToken(other);
+    await keepMicrophoneStreams(other);
+    const api = await stubWidgetApi(other);
+    await other.goto("/e2e/script-embed");
+    await expect(
+      other.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    return { other, api };
+  }
+
+  function microphoneRequests(page: Page) {
+    return page.evaluate(
+      () =>
+        (window as unknown as { microphoneStreams: MediaStream[] })
+          .microphoneStreams.length,
+    );
+  }
+
+  test("shows nothing and requests no microphone while the tab that records is open", async ({
+    page,
+  }) => {
+    await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+
+    const { other } = await openAnotherTab(page);
+
+    // Long enough for the Widget to have read what the origin holds.
+    await other.waitForTimeout(1_500);
+    await expect(
+      other.getByRole("group", { name: "Recording the page and your voice" }),
+    ).toBeHidden();
+    await expect(other.getByRole("dialog")).toHaveCount(0);
+    expect(await microphoneRequests(other)).toBe(0);
+    // The tab that records goes on.
+    await expect(
+      page
+        .getByRole("group", { name: "Recording the page and your voice" })
+        .getByText("0:04"),
+    ).toBeVisible({ timeout: 5_000 });
+    expect(await holdsNarratedRecording(other)).toBe(true);
+  });
+
+  test("offers the Recording as stopped, never resumed, once the tab that recorded is closed", async ({
+    page,
+  }) => {
+    await stubWidgetApi(page);
+    const startedAt = await recordTwoSeconds(page);
+    const context = page.context();
+    const keeper = await context.newPage();
+    await page.close();
+
+    const { other, api } = await openAnotherTab(keeper);
+
+    const card = await expectStoppedCard(other);
+    await expect(card.getByText(/^[2-4] s$/)).toBeVisible();
+    expect(await microphoneRequests(other)).toBe(0);
+
+    const upload = await sendWhatWasCaptured(other, api);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt);
+    expect(upload.audio).toHaveLength(1);
+  });
+});

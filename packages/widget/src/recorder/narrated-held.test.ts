@@ -22,21 +22,88 @@ function tabStorage(): Storage {
   };
 }
 
-function environment(indexedDB: IDBFactory, sessionStorage: Storage | null) {
+// The browser's Web Locks for one origin, shared by its pages, each with a
+// `LockManager` of its own. A page that goes away frees what it held, as the
+// browser does for one that crashed: no clean unload is needed.
+function originLocks() {
+  let holder: { page: object; free: () => void } | null = null;
+  const waiting: { take: () => void }[] = [];
+
+  function forPage() {
+    const page = {};
+    const locks = {
+      request(
+        name: string,
+        options: LockOptions,
+        callback: (lock: Lock | null) => unknown,
+      ) {
+        return new Promise((resolve, reject) => {
+          const take = () => {
+            let freed = false;
+            const free = () => {
+              if (freed) return;
+              freed = true;
+              if (holder?.page === page) holder = null;
+              waiting.shift()?.take();
+            };
+            holder = { page, free };
+            const lock = { name, mode: "exclusive" } as Lock;
+            void Promise.resolve(callback(lock)).then((value) => {
+              free();
+              resolve(value);
+            });
+          };
+          if (!holder) {
+            take();
+          } else if (options.ifAvailable) {
+            void Promise.resolve(callback(null)).then(resolve);
+          } else {
+            const entry = { take };
+            waiting.push(entry);
+            options.signal?.addEventListener("abort", () => {
+              const index = waiting.indexOf(entry);
+              if (index === -1) return;
+              waiting.splice(index, 1);
+              reject(new DOMException("Aborted.", "AbortError"));
+            });
+          }
+        });
+      },
+    } as unknown as LockManager;
+    return {
+      locks,
+      gone() {
+        if (holder?.page === page) holder.free();
+      },
+    };
+  }
+
+  return { forPage, isHeld: () => holder !== null };
+}
+
+function environment(
+  indexedDB: IDBFactory,
+  sessionStorage: Storage | null,
+  locks: LockManager | null,
+) {
   return {
     indexedDB,
     localStorage: null,
     sessionStorage,
     now: () => STARTED_AT + 60_000,
     page: new EventTarget(),
+    locks,
   };
 }
 
 async function open(
   indexedDB: IDBFactory,
   sessionStorage: Storage | null = null,
+  locks: LockManager | null = null,
 ) {
-  const store = await openNarratedStore(environment(indexedDB, sessionStorage));
+  const store = await openNarratedStore(
+    environment(indexedDB, sessionStorage, locks),
+  );
   if (!store) throw new Error("The store did not open.");
   return store;
 }
@@ -123,7 +190,7 @@ describe("readHeldNarrated", () => {
     });
   });
 
-  it("offers nothing, yet, for a Recording in progress in another tab", async () => {
+  it("leaves a Recording in progress in another tab alone where the browser cannot tell whether that tab is live", async () => {
     const store = await leftByAnEarlierPage(() => Promise.resolve());
 
     expect(await readHeldNarrated(store, now, false)).toEqual({
@@ -218,5 +285,135 @@ describe("readHeldNarrated", () => {
       const reading = await store.read();
       expect(reading.ok && reading.recording?.state).toBe("recording");
     });
+  });
+});
+
+describe("readHeldNarrated in another tab", () => {
+  const recordingOne = {
+    recordingId: "recording-1",
+    pageUrl: "https://customer.example/checkout",
+    startedAt: STARTED_AT,
+    maxDurationSeconds: 300,
+  };
+
+  // A page that begins a Recording and keeps living, in a tab of its own.
+  async function recordingPage(
+    indexedDB: IDBFactory,
+    origin: ReturnType<typeof originLocks>,
+    sessionStorage: Storage = tabStorage(),
+  ) {
+    const page = origin.forPage();
+    const writer = await open(indexedDB, sessionStorage, page.locks);
+    await writer.begin(recordingOne);
+    await writer.appendEvents([{ type: 3, timestamp: STARTED_AT + 20_000 }]);
+    writer.close();
+    return page;
+  }
+
+  it("does nothing while the tab that is recording is live", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    await recordingPage(indexedDB, origin);
+
+    const store = await open(indexedDB, null, origin.forPage().locks);
+
+    expect(await readHeldNarrated(store, now, false)).toEqual({
+      outcome: "nothing",
+    });
+    const reading = await store.read();
+    expect(reading.ok && reading.recording?.state).toBe("recording");
+  });
+
+  it("offers as stopped by itself, never resumed, a Recording whose tab is gone with no clean unload", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    const recording = await recordingPage(indexedDB, origin);
+    recording.gone();
+
+    const store = await open(indexedDB, null, origin.forPage().locks);
+    const held = await readHeldNarrated(store, now, false);
+
+    if (held.outcome !== "unsent") throw new Error("Nothing was offered.");
+    expect(held.stoppedByItself).toBe(true);
+    expect(held.take.durationMs).toBe(20_000);
+  });
+
+  it("resumes in the tab that was recording once its previous page lets go", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    const sessionStorage = tabStorage();
+    const previous = await recordingPage(indexedDB, origin, sessionStorage);
+    // The previous page unloads a moment after the next one asks.
+    setTimeout(() => previous.gone(), 50);
+
+    const store = await open(indexedDB, sessionStorage, origin.forPage().locks);
+    const held = await readHeldNarrated(store, now, false);
+
+    expect(held.outcome).toBe("resume");
+  });
+
+  it("offers a stopped Recording in one tab at a time, and lets go once it is erased", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    const recording = await recordingPage(indexedDB, origin);
+    const writer = await open(indexedDB, null, recording.locks);
+    await writer.stop(STARTED_AT + 20_000);
+    recording.gone();
+
+    const first = await readHeldNarrated(
+      await open(indexedDB, null, origin.forPage().locks),
+      now,
+      false,
+    );
+    const second = await readHeldNarrated(
+      await open(indexedDB, null, origin.forPage().locks),
+      now,
+      false,
+    );
+
+    if (first.outcome !== "unsent") throw new Error("Nothing was offered.");
+    expect(second).toEqual({ outcome: "nothing" });
+    await first.take.kept.erase();
+    expect(origin.isHeld()).toBe(false);
+  });
+
+  it("uploads in one tab at a time a Recording whose send was requested", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    const recording = await recordingPage(indexedDB, origin);
+    const writer = await open(indexedDB, null, recording.locks);
+    await writer.stop(STARTED_AT + 20_000);
+    await writer.requestSend();
+    recording.gone();
+
+    const first = await readHeldNarrated(
+      await open(indexedDB, null, origin.forPage().locks),
+      now,
+      false,
+    );
+    const second = await readHeldNarrated(
+      await open(indexedDB, null, origin.forPage().locks),
+      now,
+      false,
+    );
+
+    expect(first.outcome).toBe("resumeUpload");
+    expect(second).toEqual({ outcome: "nothing" });
+  });
+
+  it("lets another tab take a Recording it does not act on", async () => {
+    const indexedDB = new IDBFactory();
+    const origin = originLocks();
+    const unreadable = await open(
+      new IDBFactory(),
+      null,
+      origin.forPage().locks,
+    );
+    await unreadable.claimLive(0);
+
+    await readHeldNarrated(unreadable, now, false);
+
+    expect(origin.isHeld()).toBe(false);
+    void indexedDB;
   });
 });

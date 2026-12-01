@@ -7,6 +7,7 @@
 import type { DiagnosticTrail } from "@fasterfixes/core";
 
 import { markNarratedRecordingWaiting } from "../narrated-marker.js";
+import { narratedLiveness } from "./narrated-liveness.js";
 
 const DATABASE_NAME = "fasterfixes-narrated-recording";
 const DATABASE_VERSION = 1;
@@ -100,6 +101,15 @@ export type NarratedStore = {
   erase: () => Promise<boolean>;
   /** Whether this tab was making the held Recording. */
   isRecordingTab: () => boolean;
+  /**
+   * Holds the Recording for this page, so no other tab resumes, offers or
+   * uploads it, until it is erased or the page goes away. `true` when this
+   * page holds it, `false` when another page does, `null` when the browser
+   * cannot tell. `waitMs` is how long to wait for another page to let go.
+   */
+  claimLive: (waitMs: number) => Promise<boolean | null>;
+  /** Lets another tab take the Recording. */
+  releaseLive: () => void;
   /** Stops watching the page. The data stays. */
   close: () => void;
 };
@@ -113,6 +123,8 @@ export type NarratedStoreEnvironment = {
   now: () => number;
   /** Where `pagehide` and `pageshow` fire: the window. */
   page: EventTarget;
+  /** The origin's Web Locks; absent or `null` where the page has none. */
+  locks?: LockManager | null;
 };
 
 type Tail = { recordingId: string; events: unknown[] };
@@ -193,6 +205,7 @@ export async function openNarratedStore(
   environment: NarratedStoreEnvironment,
 ): Promise<NarratedStore | null> {
   const { indexedDB, localStorage, sessionStorage, now, page } = environment;
+  const liveness = narratedLiveness(environment.locks ?? null, page);
   const openTransactions = new Set<IDBTransaction>();
   // Events whose write has not completed, so an unload can save them.
   const pendingEvents = new Map<object, unknown[]>();
@@ -411,6 +424,8 @@ export async function openNarratedStore(
       writeTail(null);
       markNarratedRecordingWaiting(localStorage, true);
       markTab(start.recordingId);
+      // Waits for a tab that still holds the Recording this one replaced.
+      void liveness.claim(null);
       return true;
     },
 
@@ -508,6 +523,7 @@ export async function openNarratedStore(
       if (outcome.ok) {
         markNarratedRecordingWaiting(localStorage, false);
         markTab(null);
+        liveness.release();
       }
       return outcome.ok && tailErased;
     },
@@ -515,6 +531,10 @@ export async function openNarratedStore(
     isRecordingTab() {
       return currentId !== null && readTab() === currentId;
     },
+
+    claimLive: (waitMs) => liveness.claim(waitMs),
+
+    releaseLive: () => liveness.release(),
 
     close() {
       page.removeEventListener("pagehide", onPageHide);
@@ -540,6 +560,8 @@ export async function openWindowNarratedStore() {
       sessionStorage: readStorage("sessionStorage"),
       now: Date.now,
       page: window,
+      // Only in a secure context.
+      locks: "locks" in navigator ? navigator.locks : null,
     });
   } catch {
     return null;
