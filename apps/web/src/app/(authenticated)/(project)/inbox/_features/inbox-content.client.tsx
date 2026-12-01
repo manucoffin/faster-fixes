@@ -12,6 +12,7 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { FolderOpen } from "lucide-react";
 import { InboxTabs } from "./inbox-tabs.client";
+import { NarratedRecordingLimitBanner } from "./narrated-recording-limit-banner.client";
 
 export function InboxContent() {
   const { activeProject, isPending } = useActiveProject();
@@ -43,7 +44,10 @@ export function InboxContent() {
 
   return (
     <DashboardPageContent breadcrumbs={[{ label: "Task board" }]}>
-      <InboxTabs />
+      <div className="flex flex-col gap-4">
+        <NarratedRecordingLimitBanner />
+        <InboxTabs />
+      </div>
     </DashboardPageContent>
   );
 }
