@@ -6,6 +6,7 @@ import { mountWidget } from "./mount.js";
 import {
   readBrowserCapabilities,
   resolveNarratedRecordingOffer,
+  takesPartInNarratedRecording,
 } from "./narrated-eligibility.js";
 import { validateDisplayOptions } from "./options.js";
 import type { DisplayOptions } from "./options.js";
@@ -40,17 +41,18 @@ export function createWidget(input: CreateWidgetOptions): Widget {
   ) {
     return createInertWidget();
   }
+  const part = {
+    enabled: result.options.narratedRecording,
+    client,
+    browser: readBrowserCapabilities(window),
+  };
   return mountWidget({
     options: result.options,
     client,
     reviewerToken,
     branding: config.branding,
     loadRecorder,
-    narratedRecording: resolveNarratedRecordingOffer({
-      enabled: result.options.narratedRecording,
-      config,
-      client,
-      browser: readBrowserCapabilities(window),
-    }),
+    narratedRecording: resolveNarratedRecordingOffer({ ...part, config }),
+    narratedTakesPart: takesPartInNarratedRecording(part),
   });
 }

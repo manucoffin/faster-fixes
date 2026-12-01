@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   countMutations,
+  markPageSessions,
   PAGE_SESSION_TAG,
   readPageSessionMarker,
   withPageSessionMarker,
@@ -110,5 +111,50 @@ describe("countMutations", () => {
     } as unknown as eventWithTime;
     expect(countMutations(scroll)).toBe(0);
     expect(countMutations(meta)).toBe(0);
+  });
+});
+
+describe("markPageSessions", () => {
+  it("follows each full snapshot of a narrated Recording with the marker of its page session", () => {
+    const out: { type: number; timestamp: number; data?: unknown }[] = [];
+    let marker: {
+      navigationType: "load" | "back_forward";
+      referrerPath?: string;
+    } = {
+      navigationType: "load",
+      referrerPath: "/cart",
+    };
+    const emit = markPageSessions(out.push.bind(out), () => marker);
+
+    emit({ type: 4, timestamp: 10 });
+    emit({ type: 2, timestamp: 10 });
+    emit({ type: 3, timestamp: 20 });
+    marker = { navigationType: "back_forward" };
+    emit({ type: 4, timestamp: 30 });
+    emit({ type: 2, timestamp: 30 });
+
+    expect(out).toEqual([
+      { type: 4, timestamp: 10 },
+      { type: 2, timestamp: 10 },
+      {
+        type: 5,
+        timestamp: 10,
+        data: {
+          tag: PAGE_SESSION_TAG,
+          payload: { navigationType: "load", referrerPath: "/cart" },
+        },
+      },
+      { type: 3, timestamp: 20 },
+      { type: 4, timestamp: 30 },
+      { type: 2, timestamp: 30 },
+      {
+        type: 5,
+        timestamp: 30,
+        data: {
+          tag: PAGE_SESSION_TAG,
+          payload: { navigationType: "back_forward" },
+        },
+      },
+    ]);
   });
 });

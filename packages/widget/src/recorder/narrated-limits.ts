@@ -81,3 +81,33 @@ export function createNarratedLimits({
     },
   };
 }
+
+/**
+ * The limits of a Recording resumed after a page load, rebuilt from what the
+ * store holds: the duration runs from the original start, with the maximum
+ * stored at the start, and the weight already held counts toward the one
+ * ceiling. `heldEventBytes` settles with the held events' compressed weight,
+ * counted once it is known.
+ */
+export function resumeNarratedLimits({
+  held,
+  heldEventBytes,
+  now,
+}: {
+  held: {
+    startedAt: number;
+    maxDurationSeconds: number;
+    audio: readonly { bytes: Uint8Array }[];
+  };
+  heldEventBytes: Promise<number>;
+  now: () => number;
+}): NarratedLimits {
+  const limits = createNarratedLimits({
+    startedAt: held.startedAt,
+    maxDurationMs: held.maxDurationSeconds * 1_000,
+    now,
+  });
+  held.audio.forEach(({ bytes }) => limits.addAudio(bytes.byteLength));
+  void heldEventBytes.then(limits.addEvents, () => undefined);
+  return limits;
+}

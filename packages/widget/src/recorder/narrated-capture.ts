@@ -1,33 +1,22 @@
 import type {
-  NarratedAudio,
   NarratedCapture,
-  NarratedKept,
+  NarratedReopenOptions,
+  NarratedResumeOptions,
   NarratedStart,
   NarratedStartOptions,
-  NarratedTake,
   PageRecording,
 } from "./contract.js";
 import { isMicrophoneBlocked } from "./microphone-policy.js";
-import { createNarratedLimits } from "./narrated-limits.js";
-import { createNarratedTrail } from "./narrated-trail.js";
 import type { PolicyDocument } from "./microphone-policy.js";
-import { openNarratedStore } from "./narrated-store.js";
-import type { NarratedStore } from "./narrated-store.js";
-import { gzipEvents } from "./recording-file.js";
-
-// Set explicitly: every engine records four to six times heavier when it is
-// unset, and WebKit ignores anything lower (ADR-0027).
-const AUDIO_BITS_PER_SECOND = 32_000;
-// MediaRecorder hands over its data every second, and the events are written
-// at the same pace, so a failure or an unload loses little.
-const AUDIO_TIMESLICE_MS = 1_000;
-const EVENTS_FLUSH_MS = 1_000;
-// Often enough that the stop at the maximum duration is within a blink of it.
-const LIMITS_CHECK_MS = 250;
-// The Trail is rewritten whole, so less often than the events.
-const TRAIL_FLUSH_MS = 5_000;
-// One page session in this document: crossing a full page load is document 2.
-const AUDIO_SEGMENT = 0;
+import { captureNarratedPage } from "./narrated-page-capture.js";
+import type { NarratedPageCapture } from "./narrated-page-capture.js";
+import { openWindowNarratedStore } from "./narrated-store.js";
+import type {
+  NarratedStore,
+  StoredNarratedRecording,
+} from "./narrated-store.js";
+import { afterPendingErase } from "./narrated-take.js";
+import { startNarratedVoice } from "./narrated-voice.js";
 
 type Microphone =
   | { outcome: "granted"; stream: MediaStream }
@@ -49,66 +38,84 @@ async function requestMicrophone(): Promise<Microphone> {
   }
 }
 
+// The microphone reopens in 0.1 to 0.6 s on Chrome and Safari (#503): well
+// past that, the browser is asking the Reviewer.
+const MICROPHONE_PAUSED_AFTER_MS = 1_500;
+
 function release(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-// The last take's erase. A new Recording waits for it: the store holds one
-// Recording per origin, and a late erase would wipe the new one.
-let pendingErase: Promise<unknown> = Promise.resolve();
-
-function readLocalStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-async function openStore() {
-  try {
-    return await openNarratedStore({
-      indexedDB: window.indexedDB,
-      localStorage: readLocalStorage(),
-      now: Date.now,
-      page: window,
-    });
-  } catch {
-    return null;
-  }
-}
-
-/** Erases the store once, after every write already queued. */
-function eraser(store: NarratedStore, writes: () => Promise<unknown>) {
-  let erasing: Promise<void> | null = null;
+/**
+ * Asks for the microphone again for the capture `capture()` names, with no
+ * gesture, and records its answer as the next segment. Each call supersedes
+ * the one before: a late answer to an earlier call is released.
+ */
+function voiceReopener(
+  capture: () => NarratedPageCapture | null,
+  { onVoiceResumed, onVoicePaused }: NarratedReopenOptions,
+) {
+  let attempt = 0;
+  let pausedTimer: ReturnType<typeof setTimeout> | undefined;
   return () => {
-    erasing ??= writes()
-      .then(() => store.erase())
-      .then(() => store.close());
-    pendingErase = erasing;
-    return erasing;
+    attempt += 1;
+    const current = attempt;
+    clearTimeout(pausedTimer);
+    // Firefox asks again at each load when the first answer was not
+    // remembered, while the permission still reads `granted`: no answer yet
+    // is a state, not a refusal.
+    pausedTimer = setTimeout(onVoicePaused, MICROPHONE_PAUSED_AFTER_MS);
+    void requestMicrophone().then((microphone) => {
+      const reopened = capture();
+      if (current !== attempt || !reopened) {
+        if (microphone.outcome === "granted") release(microphone.stream);
+        return;
+      }
+      clearTimeout(pausedTimer);
+      const voice =
+        microphone.outcome === "granted"
+          ? startNarratedVoice({
+              stream: microphone.stream,
+              segment: reopened.nextSegment(),
+              now: Date.now,
+            })
+          : null;
+      // Released by `startNarratedVoice` when its recorder cannot start.
+      if (!voice) reopened.stopByItself();
+      else if (reopened.attachVoice(voice)) onVoiceResumed();
+    });
   };
 }
 
 /**
  * Requests the microphone while the config read again on "Start recording"
- * settles, then records the page through `page`'s rrweb instance and the
- * voice through `MediaRecorder`, until
- * `stop` or `discard`. Everything is written to the origin's local store as
- * it is produced, and the take is read back from it at the stop. Never throws:
- * a failure releases the microphone and erases the store.
+ * settles, then records the voice as the Recording's first segment and the
+ * page through `page`'s rrweb instance, until `stop` or `discard`. Everything
+ * is written to the origin's local store as it is produced, and the take is
+ * read back from it at the stop. Never throws: a failure releases the
+ * microphone and erases the store. A page restored from the back/forward
+ * cache goes on as a resumed one: the voice is asked for again, with no
+ * gesture, and a Recording that cannot go on is stopped by itself.
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure, onLimit, offer, diagnostics }: NarratedStartOptions,
+  {
+    onFailure,
+    onLimit,
+    offer,
+    diagnostics,
+    onVoiceResumed,
+    onVoicePaused,
+    onStoppedByItself,
+  }: NarratedStartOptions,
 ): Promise<NarratedStart> {
   // Never prompts on a site that denies the microphone.
   if (isMicrophoneBlocked(document as PolicyDocument)) {
     return { outcome: "blocked" };
   }
-  await pendingErase;
+  await afterPendingErase();
   // Opened before the microphone: a store that cannot open never prompts.
-  const opened = await openStore();
+  const opened = await openWindowNarratedStore();
   if (!opened) return { outcome: "failed" };
   const store: NarratedStore = opened;
   // The config read again on "Start recording" decides before anything is
@@ -123,264 +130,109 @@ export async function startNarratedRecording(
     store.close();
     return { outcome: microphone.outcome };
   }
-  const { stream } = microphone;
-  const { maxDurationSeconds } = offered;
 
-  const recordingId = crypto.randomUUID();
-  const pageUrl = window.location.href;
-  const startedAt = Date.now();
-  const begun = await store.begin({
-    recordingId,
-    pageUrl,
-    startedAt,
-    maxDurationSeconds,
+  // The first segment's recorder starts the Recording's clock, so its voice
+  // and its first events share an instant.
+  const voice = startNarratedVoice({
+    stream: microphone.stream,
+    segment: 0,
+    now: Date.now,
   });
-  if (!begun) {
-    release(stream);
+  if (!voice) {
+    // As a begun Recording would be: what an earlier one left is replaced.
+    void store.erase().then(() => store.close());
+    return { outcome: "failed" };
+  }
+  const recording = {
+    recordingId: crypto.randomUUID(),
+    pageUrl: window.location.href,
+    startedAt: voice.startedAt,
+    maxDurationSeconds: offered.maxDurationSeconds,
+  };
+  if (!(await store.begin(recording))) {
+    voice.discard();
     store.close();
     return { outcome: "failed" };
   }
 
-  const limits = createNarratedLimits({
-    startedAt,
-    maxDurationMs: maxDurationSeconds * 1_000,
+  let capture: NarratedPageCapture | null = null;
+  const reopenVoice = voiceReopener(() => capture, {
+    onVoiceResumed,
+    onVoicePaused,
+  });
+  capture = captureNarratedPage({
+    store,
+    page,
+    recording,
+    diagnostics,
+    onLimit,
+    onFailure,
+    onStoppedByItself,
+    onRestored: reopenVoice,
     now: Date.now,
   });
-
-  // Writes run one after the other, so the store keeps the order they were
-  // produced in. A write that fails ends the chain: the Recording stops there.
-  let writes = Promise.resolve(true);
-  let pendingEvents: unknown[] = [];
-  const erase = eraser(store, () => writes);
-
-  // The Ring Buffer's tail as it stands, then every entry from now on.
-  const trail = diagnostics
-    ? createNarratedTrail({ before: diagnostics.snapshot() })
-    : null;
-  let trailChanged = trail !== null;
-  const unsubscribe =
-    trail && diagnostics
-      ? diagnostics.subscribe((item) => {
-          trail.add(item);
-          trailChanged = true;
-        })
-      : () => undefined;
-
-  // Outside the chain of writes: the Trail never stops a Recording. A write
-  // that lands after an erase finds no Recording and changes nothing.
-  function flushTrail() {
-    if (!trail || !trailChanged) return Promise.resolve(true);
-    trailChanged = false;
-    return store.writeTrail(trail.trail()).catch(() => false);
-  }
-
-  // "Record again" and discard drop the Trail with the rest.
-  function forget() {
-    unsubscribe();
-    return erase();
-  }
-
-  function write(operation: () => Promise<boolean>) {
-    writes = writes.then(async (ok) => {
-      if (!ok) return false;
-      const written = await operation().catch(() => false);
-      if (!written) fail();
-      return written;
-    });
-    return writes;
-  }
-
-  function flushEvents() {
-    if (pendingEvents.length === 0) return;
-    const batch = pendingEvents;
-    pendingEvents = [];
-    void write(() => store.appendEvents(batch));
-    weighEvents(batch);
-  }
-
-  // Each batch gzipped on its own weighs more than it will in the file: the
-  // weight errs on the heavy side. Uncompressed when that fails.
-  function weighEvents(batch: unknown[]) {
-    gzipEvents(batch).then(
-      (compressed) => limits.addEvents(compressed.size),
-      () => limits.addEvents(JSON.stringify(batch).length),
-    );
-  }
-
-  // The page is going away: the store takes these in `localStorage` at once,
-  // where a queued write would never run.
-  function onPageHide() {
-    if (pendingEvents.length === 0) return;
-    const batch = pendingEvents;
-    pendingEvents = [];
-    void store.appendEvents(batch);
-  }
-
-  const handBack = page.narrate((event) => pendingEvents.push(event));
-  if (!handBack) {
-    release(stream);
-    void forget();
+  if (!capture) {
+    voice.discard();
     return { outcome: "failed" };
   }
-  const releasePage: () => void = handBack;
+  capture.attachVoice(voice);
+  return { outcome: "started", capture: toCapture(capture) };
+}
 
-  let recorder: MediaRecorder;
-  try {
-    recorder = new MediaRecorder(stream, {
-      audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
-    });
-    recorder.start(AUDIO_TIMESLICE_MS);
-  } catch {
-    releasePage();
-    release(stream);
-    void forget();
-    return { outcome: "failed" };
-  }
+function toCapture({
+  startedAt,
+  timeLeftSeconds,
+  stop,
+  discard,
+}: NarratedCapture): NarratedCapture {
+  return { startedAt, timeLeftSeconds, stop, discard };
+}
 
-  let ended = false;
-  let stoppedAt: number | null = null;
-  const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
-  const trailTimer = setInterval(() => void flushTrail(), TRAIL_FLUSH_MS);
-  // Told once: the Widget stops the Recording, as the Reviewer would.
-  const limitsTimer = setInterval(() => {
-    if (ended || !limits.reached()) return;
-    clearInterval(limitsTimer);
-    onLimit();
-  }, LIMITS_CHECK_MS);
-  window.addEventListener("pagehide", onPageHide);
-
-  function end() {
-    ended = true;
-    clearInterval(flushTimer);
-    clearInterval(trailTimer);
-    clearInterval(limitsTimer);
-    window.removeEventListener("pagehide", onPageHide);
-    recorder.removeEventListener("error", fail);
-    stream.getTracks().forEach((track) => {
-      track.removeEventListener("ended", fail);
-    });
-    releasePage();
-    release(stream);
-  }
-
-  function fail() {
-    if (ended) return;
-    if (recorder.state !== "inactive") recorder.stop();
-    end();
-    pendingEvents = [];
-    void forget();
-    onFailure();
-  }
-
-  recorder.addEventListener("dataavailable", (event) => {
-    const chunk = event.data;
-    if (chunk.size === 0) return;
-    limits.addAudio(chunk.size);
-    // Whatever container the browser wrote is kept as is.
-    const contentType =
-      recorder.mimeType !== "" ? recorder.mimeType : chunk.type;
-    // The last chunk arrives after the stop, which ends the segment.
-    const durationMs = (stoppedAt ?? Date.now()) - startedAt;
-    void write(async () =>
-      store.appendAudio({
-        segment: AUDIO_SEGMENT,
-        contentType,
-        startedAt,
-        durationMs,
-        bytes: new Uint8Array(await chunk.arrayBuffer()),
-      }),
-    );
+/**
+ * Goes on with the Recording `stored` holds after a full page load: the page
+ * is recorded at once, starting with a full snapshot, and the voice joins as
+ * the next segment once the microphone answers, with no gesture; while the
+ * browser is still asking, the Recording goes on without voice. A microphone
+ * refused or failing, or a recorder that cannot start, stops the Recording by
+ * itself. `null` when the page cannot be recorded; the Recording stays on the
+ * origin. The caller checks the site's microphone policy first.
+ */
+export function resumeNarratedRecording(
+  store: NarratedStore,
+  stored: StoredNarratedRecording,
+  page: PageRecording,
+  {
+    onFailure,
+    onLimit,
+    diagnostics,
+    onVoiceResumed,
+    onVoicePaused,
+    onStoppedByItself,
+  }: NarratedResumeOptions,
+): NarratedCapture | null {
+  const { recordingId, pageUrl, startedAt, maxDurationSeconds } = stored;
+  let capture: NarratedPageCapture | null = null;
+  const reopenVoice = voiceReopener(() => capture, {
+    onVoiceResumed,
+    onVoicePaused,
   });
-  recorder.addEventListener("error", fail);
-  // A microphone unplugged or revoked mid-Recording ends its track.
-  stream.getTracks().forEach((track) => {
-    track.addEventListener("ended", fail);
+  capture = captureNarratedPage({
+    store,
+    page,
+    recording: { recordingId, pageUrl, startedAt, maxDurationSeconds },
+    // One ceiling for the whole Recording: what earlier pages left counts.
+    held: stored,
+    diagnostics,
+    onLimit,
+    onFailure,
+    onStoppedByItself,
+    onRestored: reopenVoice,
+    now: Date.now,
   });
-
-  // One after the other, so the last note typed is the one kept.
-  let noteWrite = Promise.resolve(true);
-  const kept: NarratedKept = {
-    writeNote: (note) =>
-      (noteWrite = noteWrite.then(() => store.writeNote(note))),
-    requestSend: () => flushTrail().then(() => store.requestSend()),
-    erase: forget,
-  };
-
-  async function readTake(at: number): Promise<NarratedTake | null> {
-    const written = await write(() => store.stop(at));
-    if (!written) return null;
-    void flushTrail();
-    const reading = await store.read();
-    if (!reading.ok || !reading.recording) return null;
-    const durationMs = at - startedAt;
-    const audio = reading.recording.audio.map(
-      (segment): NarratedAudio => ({
-        bytes: segment.bytes,
-        contentType: segment.contentType,
-        startedAt: segment.startedAt,
-        durationMs: Math.min(segment.durationMs, durationMs),
-      }),
-    );
-    // A take stopped within a few tens of milliseconds holds no audio yet:
-    // it is sent as one empty segment, as the server takes it.
-    if (audio.length === 0) {
-      audio.push({
-        bytes: new Uint8Array(),
-        contentType: recorder.mimeType,
-        startedAt,
-        durationMs,
-      });
-    }
-    let events: Blob;
-    try {
-      events = await gzipEvents(reading.recording.events);
-    } catch {
-      return null;
-    }
-    return {
-      recordingId,
-      pageUrl,
-      events,
-      startedAt,
-      durationMs,
-      audio,
-      trail: () => trail?.trail() ?? null,
-      kept,
-    };
+  if (!capture) {
+    store.close();
+    return null;
   }
-
-  const capture: NarratedCapture = {
-    startedAt,
-    timeLeftSeconds: limits.timeLeftSeconds,
-    async stop(): Promise<NarratedTake | null> {
-      if (ended) return null;
-      const at = Date.now();
-      stoppedAt = at;
-      // From the stop until "Send", a ring of the latest entries.
-      trail?.stop();
-      // Set now, so a track ending while the recorder finishes is no failure.
-      ended = true;
-      // The last `dataavailable` fires before `stop`, and only while the
-      // microphone is still open: it is released after.
-      if (recorder.state !== "inactive") {
-        await new Promise((resolve) => {
-          recorder.addEventListener("stop", resolve, { once: true });
-          recorder.stop();
-        });
-      }
-      end();
-      flushEvents();
-      const take = await readTake(at);
-      if (!take) void forget();
-      return take;
-    },
-    discard() {
-      if (ended) return;
-      if (recorder.state !== "inactive") recorder.stop();
-      end();
-      pendingEvents = [];
-      void forget();
-    },
-  };
-  return { outcome: "started", capture };
+  reopenVoice();
+  return toCapture(capture);
 }

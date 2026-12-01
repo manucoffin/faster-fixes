@@ -19,28 +19,43 @@ function patchSource(page: Page, url: string, from: string, to: string) {
   });
 }
 
-type LabelledEmbed = {
+export type LabelledEmbed = {
   name: string;
   /**
    * Opens the Embed's page with `window.__ffE2eOptions` merged into its
    * options. `seedLabelOverrides` sets them first.
    */
   open: (page: Page) => Promise<void>;
+  /** Reloads the page `open` opened: a full page load, the Embed's options kept. */
+  reload: (page: Page) => Promise<void>;
 };
+
+async function reloadPage(page: Page) {
+  await page.reload();
+}
+
+// The page waits for a manual `init`, so the options are passed at each load.
+function initScriptEmbed(page: Page) {
+  return page.evaluate(
+    ([projectId, apiOrigin]) => {
+      const { __ffE2eOptions } = window as unknown as {
+        __ffE2eOptions: object;
+      };
+      window.FasterFixes?.init({ projectId, apiOrigin, ...__ffE2eOptions });
+    },
+    [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN] as const,
+  );
+}
 
 export const SCRIPT_EMBED: LabelledEmbed = {
   name: "script embed",
   async open(page) {
     await page.goto("/e2e/script-embed?manual");
-    await page.evaluate(
-      ([projectId, apiOrigin]) => {
-        const { __ffE2eOptions } = window as unknown as {
-          __ffE2eOptions: object;
-        };
-        window.FasterFixes?.init({ projectId, apiOrigin, ...__ffE2eOptions });
-      },
-      [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN] as const,
-    );
+    await initScriptEmbed(page);
+  },
+  async reload(page) {
+    await page.reload();
+    await initScriptEmbed(page);
   },
 };
 
@@ -65,6 +80,7 @@ export const REACT_EMBED: LabelledEmbed = {
     });
     await page.goto("/login");
   },
+  reload: reloadPage,
 };
 
 export const VUE_EMBED: LabelledEmbed = {
@@ -79,6 +95,7 @@ export const VUE_EMBED: LabelledEmbed = {
     );
     await page.goto(`${VUE_EXAMPLE_ORIGIN}/`);
   },
+  reload: reloadPage,
 };
 
 export const ANGULAR_EMBED: LabelledEmbed = {
@@ -96,6 +113,7 @@ export const ANGULAR_EMBED: LabelledEmbed = {
     );
     await page.goto(`${ANGULAR_EXAMPLE_ORIGIN}/`);
   },
+  reload: reloadPage,
 };
 
 export const SVELTE_EMBED: LabelledEmbed = {
@@ -111,4 +129,5 @@ export const SVELTE_EMBED: LabelledEmbed = {
     );
     await page.goto(`${SVELTE_EXAMPLE_ORIGIN}/`);
   },
+  reload: reloadPage,
 };

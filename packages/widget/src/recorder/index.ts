@@ -9,6 +9,7 @@ import {
 import type { PageRecording } from "./contract.js";
 import {
   countMutations,
+  markPageSessions,
   readPageSessionMarker,
   withPageSessionMarker,
 } from "./page-session.js";
@@ -61,6 +62,7 @@ const idle: PageRecording = {
 };
 
 export { startNarratedRecording } from "./narrated-capture.js";
+export { readHeldNarratedRecording } from "./narrated-held.js";
 export { sendNarratedRecording } from "./narrated-upload.js";
 
 /**
@@ -75,9 +77,11 @@ export function startRecording(): PageRecording {
     // While a narrated Recording runs, every event goes to it and none to the
     // buffer: no slicing and no timed checkpoint.
     let narratedSink: ((event: eventWithTime) => void) | null = null;
+    // How this page session started, for the narrated Recording's markers.
+    let marker = sessionMarker(loadNavigationType());
     const buffer = createRecordingBuffer<eventWithTime, PageSessionMarker>({
       takeFullSnapshot: () => record.takeFullSnapshot(),
-      marker: sessionMarker(loadNavigationType()),
+      marker,
       mutationsOf: countMutations,
     });
     const stopRecord = record({
@@ -112,7 +116,9 @@ export function startRecording(): PageRecording {
     }, TICK_MS);
     // A return through the back/forward cache starts a new page session.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) buffer.reset(sessionMarker("back_forward"));
+      if (!event.persisted) return;
+      marker = sessionMarker("back_forward");
+      buffer.reset(marker);
     };
     window.addEventListener("pageshow", onPageShow);
     return {
@@ -132,13 +138,16 @@ export function startRecording(): PageRecording {
       },
       narrate(sink) {
         if (narratedSink) return null;
-        narratedSink = sink;
+        // Each page session of a narrated Recording opens with a full
+        // snapshot and its marker, which the inbox reads as a page load.
+        const marked = markPageSessions(sink, () => marker);
+        narratedSink = marked;
         suspended = false;
         // The snapshot the restart asks for goes to the sink, opening the
         // narrated Recording, while the buffer is left empty.
         buffer.restart();
         return () => {
-          if (narratedSink !== sink) return;
+          if (narratedSink !== marked) return;
           narratedSink = null;
           buffer.restart();
         };

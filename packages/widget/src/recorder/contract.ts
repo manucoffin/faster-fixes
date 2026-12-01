@@ -130,7 +130,38 @@ export type NarratedStartOptions = {
   onLimit: () => void;
   /** The page's Ring Buffer; `null` with `captureDiagnostics: false`. */
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
+} & NarratedResumeCallbacks;
+
+/**
+ * Where the voice is asked for again with no gesture: after a full page load,
+ * and on a page restored from the back/forward cache.
+ */
+export type NarratedReopenOptions = {
+  /** Called each time the voice is recorded again on this page. */
+  onVoiceResumed: () => void;
+  /**
+   * Called when the microphone request has not answered after a short
+   * delay: the browser is asking the Reviewer again. The page is still
+   * recorded; an answer later calls `onVoiceResumed` or `onStoppedByItself`.
+   */
+  onVoicePaused: () => void;
 };
+
+type NarratedResumeCallbacks = NarratedReopenOptions & {
+  /**
+   * Called once when the Recording cannot go on on this page: the microphone
+   * refused or failing, the recorder unable to start, the store unable to
+   * take a write. It is stopped at the last instant it captured, the
+   * microphone released, and `take` is what was captured, kept on the origin.
+   */
+  onStoppedByItself: (take: NarratedTake) => void;
+};
+
+export type NarratedResumeOptions = Pick<
+  NarratedStartOptions,
+  "onFailure" | "onLimit" | "diagnostics"
+> &
+  NarratedResumeCallbacks;
 
 /** What the Widget reads on the page for the Feedback, at "Send". */
 export type NarratedFeedbackDetails = Omit<
@@ -149,6 +180,39 @@ export type NarratedSendOptions = {
   onProgress?: (fraction: number) => void;
 };
 
+/**
+ * What the origin holds at mount, as the Widget acts on it. `unsent` is a take
+ * the Reviewer stopped and left, read back the same shape as a stopped one,
+ * with the note they had typed; `stoppedByItself` when it was not the
+ * Reviewer who stopped it but a page load it could not go on after. `resume` is a Recording this tab was making
+ * before a full page load: `resume` records this page through `page` and
+ * answers with the capture in progress, `null` when it cannot go on.
+ */
+export type NarratedHeld =
+  | { outcome: "nothing" }
+  | {
+      outcome: "unsent";
+      take: NarratedTake;
+      note: string;
+      stoppedByItself: boolean;
+    }
+  | {
+      /**
+       * A take whose send was requested at an earlier load and never
+       * confirmed: sent again by itself, whole, with the same identifier.
+       */
+      outcome: "resumeUpload";
+      take: NarratedTake;
+      note: string;
+    }
+  | {
+      outcome: "resume";
+      resume: (
+        page: PageRecording,
+        options: NarratedResumeOptions,
+      ) => NarratedCapture | null;
+    };
+
 export type RecorderModule = {
   startRecording: () => PageRecording;
   /** Requests the microphone, then records the page through `page`. */
@@ -165,6 +229,11 @@ export type RecorderModule = {
     details: NarratedFeedbackDetails,
     options: NarratedSendOptions,
   ) => Promise<NarratedRecordingUploadResult>;
+  /**
+   * Reads what the origin holds of a narrated Recording, at mount. Never
+   * rejects: a store that cannot be read holds `nothing`.
+   */
+  readHeldNarratedRecording: () => Promise<NarratedHeld>;
 };
 
 /**

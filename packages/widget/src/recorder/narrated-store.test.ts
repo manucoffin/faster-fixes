@@ -34,6 +34,7 @@ function setup() {
   const environment: NarratedStoreEnvironment = {
     indexedDB: new IDBFactory(),
     localStorage: new MemoryStorage(),
+    sessionStorage: new MemoryStorage(),
     now: () => time,
     page: new EventTarget(),
   };
@@ -164,6 +165,23 @@ describe("openNarratedStore", () => {
     expect(await store.requestSend()).toBe(false);
   });
 
+  it("reads back at the next open whether a Recording stopped by itself", async () => {
+    const clock = setup();
+    const writer = await openOrFail(clock.environment);
+    await writer.begin(start("rec-1", clock.time));
+    expect(await writer.stop(clock.time + 9_000, true)).toBe(true);
+    expect(await writer.requestSend()).toBe(true);
+    writer.close();
+
+    const store = await openOrFail(clock.environment);
+
+    expect(await readOrFail(store)).toMatchObject({
+      state: "sendRequested",
+      stoppedAt: clock.time + 9_000,
+      stoppedByItself: true,
+    });
+  });
+
   it("erases everything", async () => {
     const clock = setup();
     const store = await openOrFail(clock.environment);
@@ -238,7 +256,11 @@ describe("openNarratedStore", () => {
       { type: 3, last: true },
       { type: 3, after: true },
     ]);
-    expect(clock.environment.localStorage?.length).toBe(0);
+    expect(
+      clock.environment.localStorage?.getItem(
+        "fasterfixes-narrated-recording-tail",
+      ),
+    ).toBeNull();
   });
 
   it("drops events left in localStorage by a Recording no longer held", async () => {
@@ -253,6 +275,242 @@ describe("openNarratedStore", () => {
     expect(clock.environment.localStorage?.length).toBe(0);
     await store.begin(start("rec-1", clock.time));
     expect((await readOrFail(store))?.events).toEqual([]);
+  });
+
+  describe("the marker that tells the Widget a Recording waits", () => {
+    const MARKER = "fasterfixes-narrated-recording-waiting";
+
+    it("is set when a Recording begins and cleared when it is erased", async () => {
+      const clock = setup();
+      const storage = clock.environment.localStorage;
+      const store = await openOrFail(clock.environment);
+      expect(storage?.getItem(MARKER)).toBeNull();
+
+      await store.begin(start("rec-1", clock.time));
+      expect(storage?.getItem(MARKER)).not.toBeNull();
+
+      await store.stop(clock.time + 1_000);
+      const nextLoad = await openOrFail(clock.environment);
+      expect(storage?.getItem(MARKER)).not.toBeNull();
+
+      await nextLoad.erase();
+      expect(storage?.getItem(MARKER)).toBeNull();
+    });
+
+    it("is cleared when the store is opened past the Recording's 24 hours", async () => {
+      const clock = setup();
+      const store = await openOrFail(clock.environment);
+      await store.begin(start("rec-1", clock.time));
+
+      clock.advance(NARRATED_STORE_LIFETIME_MS);
+      await openOrFail(clock.environment);
+
+      expect(clock.environment.localStorage?.getItem(MARKER)).toBeNull();
+    });
+
+    it("is cleared when no Recording stands behind it", async () => {
+      const clock = setup();
+      clock.environment.localStorage?.setItem(MARKER, "1");
+
+      await openOrFail(clock.environment);
+
+      expect(clock.environment.localStorage?.getItem(MARKER)).toBeNull();
+    });
+  });
+
+  describe("the marker that tells a tab it was recording", () => {
+    it("names the held Recording in this tab from its start, and goes with the store", async () => {
+      const clock = setup();
+      const store = await openOrFail(clock.environment);
+      expect(store.isRecordingTab()).toBe(false);
+
+      await store.begin(start("rec-1", clock.time));
+      const nextLoad = await openOrFail(clock.environment);
+      expect(nextLoad.isRecordingTab()).toBe(true);
+
+      await nextLoad.erase();
+      expect(nextLoad.isRecordingTab()).toBe(false);
+      expect(clock.environment.sessionStorage?.length).toBe(0);
+    });
+
+    it("does not name a Recording this tab never made", async () => {
+      const clock = setup();
+      const store = await openOrFail(clock.environment);
+      await store.begin(start("rec-1", clock.time));
+
+      // Another tab: the same origin's store, its own session storage.
+      const otherTab = await openOrFail({
+        ...clock.environment,
+        sessionStorage: new MemoryStorage(),
+      });
+      expect(otherTab.isRecordingTab()).toBe(false);
+    });
+
+    it("is cleared when no Recording stands behind it", async () => {
+      const clock = setup();
+      clock.environment.sessionStorage?.setItem(
+        "fasterfixes-narrated-recording-tab",
+        "gone",
+      );
+
+      await openOrFail(clock.environment);
+
+      expect(clock.environment.sessionStorage?.length).toBe(0);
+    });
+  });
+
+  it("reads back at the next page what the page before wrote, its unload tail included", async () => {
+    const clock = setup();
+    const first = await openOrFail(clock.environment);
+    await first.begin(start("rec-1", clock.time));
+    await first.appendEvents([{ type: 2, page: 1 }]);
+    await first.appendAudio(chunk(0, [1, 2], 1_000));
+    await first.appendAudio(chunk(0, [3], 2_000));
+    await first.writeNote("The total is wrong.");
+    // The page unloads: the last events go to localStorage.
+    clock.environment.page.dispatchEvent(new Event("pagehide"));
+    await first.appendEvents([{ type: 3, page: 1, last: true }]);
+    first.close();
+
+    const second = await openOrFail(clock.environment);
+    await second.appendEvents([{ type: 2, page: 2 }]);
+    await second.appendAudio(chunk(1, [4, 5], 1_000));
+
+    const recording = await readOrFail(second);
+    expect(recording?.state).toBe("recording");
+    expect(recording?.note).toBe("The total is wrong.");
+    expect(recording?.events).toEqual([
+      { type: 2, page: 1 },
+      { type: 3, page: 1, last: true },
+      { type: 2, page: 2 },
+    ]);
+    expect(
+      recording?.audio.map(({ segment, startedAt, durationMs, bytes }) => ({
+        segment,
+        startedAt,
+        durationMs,
+        bytes: [...bytes],
+      })),
+    ).toEqual([
+      { segment: 0, startedAt: 0, durationMs: 2_000, bytes: [1, 2, 3] },
+      { segment: 1, startedAt: 1_000, durationMs: 1_000, bytes: [4, 5] },
+    ]);
+  });
+
+  it("goes on writing on a page restored from the back/forward cache, the hide's events kept in their place", async () => {
+    const clock = setup();
+    const store = await openOrFail(clock.environment);
+    await store.begin(start("rec-1", clock.time));
+    await store.appendEvents([{ type: 2, session: 1 }]);
+    await store.appendAudio(chunk(0, [1, 2], 1_000));
+    // Hidden into the cache: the last events go to localStorage, and the
+    // audio the dying recorder hands over is refused without throwing.
+    clock.environment.page.dispatchEvent(new Event("pagehide"));
+    expect(await store.appendEvents([{ type: 3, session: 1 }])).toBe(true);
+    expect(await store.appendAudio(chunk(0, [3], 2_000))).toBe(false);
+
+    clock.environment.page.dispatchEvent(new Event("pageshow"));
+    await store.appendEvents([{ type: 2, session: 2 }]);
+    await store.appendAudio(chunk(1, [4], 1_000));
+
+    const recording = await readOrFail(store);
+    expect(recording?.events).toEqual([
+      { type: 2, session: 1 },
+      { type: 3, session: 1 },
+      { type: 2, session: 2 },
+    ]);
+    expect(recording?.audio.map(({ segment }) => segment)).toEqual([0, 1]);
+    expect(
+      clock.environment.localStorage?.getItem(
+        "fasterfixes-narrated-recording-tail",
+      ),
+    ).toBeNull();
+  });
+
+  describe("the Diagnostic Trail saved at an unload", () => {
+    const TRAIL_TAIL_KEY = "fasterfixes-narrated-recording-trail";
+
+    function trailOf(...messages: string[]) {
+      return {
+        console: messages.map((message, index) => ({
+          level: "error" as const,
+          message,
+          timestamp: index,
+        })),
+        network: [],
+        leftOut: { console: 0, network: 0 },
+      };
+    }
+
+    it("joins the Recording at the next open, ahead of the Trail written before", async () => {
+      const clock = setup();
+      const first = await openOrFail(clock.environment);
+      await first.begin(start("rec-1", clock.time));
+      await first.writeTrail(trailOf("written"));
+      clock.environment.page.dispatchEvent(new Event("pagehide"));
+      // Handed over as the page goes away: only localStorage takes it.
+      expect(
+        await first.writeTrail(trailOf("written", "just before the unload")),
+      ).toBe(true);
+      first.close();
+
+      const second = await openOrFail(clock.environment);
+      expect((await readOrFail(second))?.trail).toEqual(
+        trailOf("written", "just before the unload"),
+      );
+      expect(
+        clock.environment.localStorage?.getItem(TRAIL_TAIL_KEY),
+      ).toBeNull();
+    });
+
+    it("keeps a Trail whose write the unload aborted", async () => {
+      const clock = setup();
+      const first = await openOrFail(clock.environment);
+      await first.begin(start("rec-1", clock.time));
+      const lastWrite = first.writeTrail(trailOf("in flight"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      clock.environment.page.dispatchEvent(new Event("pagehide"));
+      await lastWrite;
+      first.close();
+
+      const second = await openOrFail(clock.environment);
+      expect((await readOrFail(second))?.trail).toEqual(trailOf("in flight"));
+    });
+
+    it("is read back on a page restored from the back/forward cache, until a newer one is written", async () => {
+      const clock = setup();
+      const store = await openOrFail(clock.environment);
+      await store.begin(start("rec-1", clock.time));
+      clock.environment.page.dispatchEvent(new Event("pagehide"));
+      await store.writeTrail(trailOf("at the hide"));
+      clock.environment.page.dispatchEvent(new Event("pageshow"));
+
+      expect((await readOrFail(store))?.trail).toEqual(trailOf("at the hide"));
+      await store.writeTrail(trailOf("at the hide", "restored"));
+      expect((await readOrFail(store))?.trail).toEqual(
+        trailOf("at the hide", "restored"),
+      );
+      expect(
+        clock.environment.localStorage?.getItem(TRAIL_TAIL_KEY),
+      ).toBeNull();
+    });
+
+    it("goes with the Recording it belongs to", async () => {
+      const clock = setup();
+      const first = await openOrFail(clock.environment);
+      await first.begin(start("rec-1", clock.time));
+      clock.environment.page.dispatchEvent(new Event("pagehide"));
+      await first.writeTrail(trailOf("rec-1"));
+      first.close();
+
+      const second = await openOrFail(clock.environment);
+      await second.erase();
+      expect(
+        clock.environment.localStorage?.getItem(TRAIL_TAIL_KEY),
+      ).toBeNull();
+      await second.begin(start("rec-2", clock.time));
+      expect((await readOrFail(second))?.trail).toBeNull();
+    });
   });
 
   it("reports a store that cannot be opened without throwing", async () => {

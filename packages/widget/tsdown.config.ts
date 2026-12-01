@@ -21,7 +21,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 121,000 once the whole flow was built, at 119,247 bytes with the
 // focus the cards hand back and the pill's status for screen readers, with
 // room for small fixes; the resume after a page load raises it again.
-const IIFE_MAX_BYTES = 121_000;
+// Raised to 124,000 for the resume after a full page load, at 121,263 bytes
+// with the unsent Recording's card that closes and the pages that take part
+// without the offer, with room for the paused line and the stopped card.
+const IIFE_MAX_BYTES = 124_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
@@ -29,7 +32,13 @@ const IIFE_MAX_BYTES = 121_000;
 // bytes, with room for the local store and the upload, which live there too.
 // Raised to 92,000 for the narrated Recording's limits, at 86,387 bytes, with
 // room for the Diagnostic Trail's budget, which lives there too.
-const RECORDER_MAX_BYTES = 92_000;
+// Raised to 95,000 for the resume after a full page load, at 92,556 bytes
+// with the stop-and-send floor, with room for the upload that resumes, the
+// limits and the Trail across pages, the other tabs and the paused line.
+// Raised to 98,000 for Safari's back/forward cache, at 95,114 bytes with the
+// voice asked for again on a restored page, with room for the Diagnostic
+// Trail across page loads.
+const RECORDER_MAX_BYTES = 98_000;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));

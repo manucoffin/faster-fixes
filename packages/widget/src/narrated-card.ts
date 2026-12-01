@@ -16,7 +16,10 @@ export type NarratedCardMode =
   | "narrated-unavailable";
 
 type NarratedCardActions = {
-  /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
+  /**
+   * "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt.
+   * On a take offered at a later load, it stays on the origin.
+   */
   onClose: () => void;
   onStart: () => void;
   /** Receives the note as typed, trimmed; also "Retry" after a failed send. */
@@ -46,14 +49,31 @@ type CardView = {
 /** The stopped Recording, for the card after the stop. */
 export type NarratedCardTake = {
   durationMs: number;
-  /** Stopped by itself at the maximum duration or the weight ceiling. */
-  stoppedAtLimit: boolean;
+  /**
+   * `atLimit`: stopped by itself at the maximum duration or the weight
+   * ceiling. `unsent`: stopped and left unsent at an earlier load, offered
+   * again with no "Record again". `stoppedOnPageLoad`: it could not go on
+   * after a page load, offered as `unsent` is, never recorded over.
+   * `sendResumed`: sent at an earlier load and never confirmed, sent again by
+   * itself.
+   */
+  how: "stopped" | "atLimit" | "unsent" | "stoppedOnPageLoad" | "sendResumed";
+  /** The note kept with the take, put in the field when the card opens. */
+  note?: string;
 };
 
 export type NarratedCard = {
   element: HTMLElement;
-  /** Shows the card of a narrated mode. */
-  show: (mode: NarratedCardMode, take?: NarratedCardTake) => void;
+  /**
+   * Shows the card of a narrated mode. `takeFocus: false` leaves the focus on
+   * the page, for a card that opens by itself. Answers with its title and
+   * lines as one sentence, to announce as a status.
+   */
+  show: (
+    mode: NarratedCardMode,
+    take?: NarratedCardTake,
+    takeFocus?: boolean,
+  ) => string;
   /** The upload's progress while sending, from 0 to 1. */
   setProgress: (fraction: number) => void;
   close: () => void;
@@ -65,6 +85,17 @@ const TAKE_MODES = new Set<NarratedCardMode>([
   "narrated-sending",
   "narrated-send-failed",
 ]);
+
+/**
+ * Whether a take was kept from a page load, so it stays on the origin until
+ * it is settled: one left unsent, one that could not go on, or one whose send
+ * was cut by the load.
+ */
+export function isHeld(how: NarratedCardTake["how"]) {
+  return (
+    how === "unsent" || how === "stoppedOnPageLoad" || how === "sendResumed"
+  );
+}
 
 /** Whole minutes for the card before the start, never below one. */
 function toMinutes(seconds: number) {
@@ -99,6 +130,8 @@ export function createNarratedCard(
   // Holds the focus while every control is disabled, during a send.
   card.tabIndex = -1;
   let shown: NarratedCardMode | null = null;
+  // A take offered at a later load can be closed and offered again.
+  let closable = false;
 
   // Kept across the card after the stop and the send, so a failed send keeps
   // what was typed; emptied with the take.
@@ -134,7 +167,7 @@ export function createNarratedCard(
     if (event.key !== "Escape") return;
     // A take is only dropped by "Discard", asked twice, never by a stray key;
     // a send in flight is not abandoned from the keyboard either.
-    if (shown && TAKE_MODES.has(shown)) return;
+    if (shown && TAKE_MODES.has(shown) && !closable) return;
     onClose();
   });
 
@@ -192,35 +225,45 @@ export function createNarratedCard(
   // While sending, the same card with its controls disabled, so no second
   // send can start.
   function ready(
-    { durationMs, stoppedAtLimit }: NarratedCardTake,
+    { durationMs, how }: NarratedCardTake,
     sending = false,
   ): CardView {
     const discard = discardButton();
-    const recordAgain = button(
-      labels.narratedRecordAgain,
-      "secondary",
-      onRecordAgain,
+    const held = isHeld(how);
+    const send = button(
+      how === "stoppedOnPageLoad"
+        ? labels.narratedSendCapturedButton
+        : labels.narratedSendButton,
+      "primary",
+      () => onSend(note.value.trim()),
     );
-    const send = button(labels.narratedSendButton, "primary", () =>
-      onSend(note.value.trim()),
-    );
-    for (const control of [discard, recordAgain, send]) {
+    // A take kept from a page load is settled, never recorded over; it can be
+    // closed and is offered again at the next load.
+    const actions = held
+      ? [button(labels.closeButton, "secondary", onClose), discard, send]
+      : [
+          discard,
+          button(labels.narratedRecordAgain, "secondary", onRecordAgain),
+          send,
+        ];
+    for (const control of actions) {
       control.disabled = sending;
     }
     note.disabled = sending;
-    const title = stoppedAtLimit
-      ? labels.narratedStoppedTitle
-      : labels.narratedReadyTitle;
+    const title = {
+      stopped: labels.narratedReadyTitle,
+      atLimit: labels.narratedStoppedTitle,
+      unsent: labels.narratedUnsentTitle,
+      stoppedOnPageLoad: labels.narratedStoppedTitle,
+      sendResumed: labels.narratedReadyTitle,
+    }[how];
     const lines = [labels.narratedDuration(Math.round(durationMs / 1_000))];
-    if (stoppedAtLimit) lines.unshift(labels.narratedStoppedAtLimit);
+    if (how === "atLimit") lines.unshift(labels.narratedStoppedAtLimit);
+    if (how === "stoppedOnPageLoad") {
+      lines.unshift(labels.narratedStoppedOnPageLoad);
+    }
     if (!sending) {
-      return {
-        title,
-        lines,
-        body: [note],
-        actions: [discard, recordAgain, send],
-        focus: send,
-      };
+      return { title, lines, body: [note], actions, focus: send };
     }
     setProgress(0);
     const keepOpen = document.createElement("p");
@@ -230,7 +273,7 @@ export function createNarratedCard(
       title,
       lines,
       body: [note, progress, progressText, keepOpen],
-      actions: [discard, recordAgain, send],
+      actions,
       focus: send,
     };
   }
@@ -318,10 +361,12 @@ export function createNarratedCard(
 
   return {
     element: card,
-    show(mode, take = { durationMs: 0, stoppedAtLimit: false }) {
+    show(mode, take = { durationMs: 0, how: "stopped" }, takeFocus = true) {
       // A new take starts with an empty note.
       if (!TAKE_MODES.has(mode)) note.value = "";
+      if (take.note !== undefined) note.value = take.note;
       shown = mode;
+      closable = mode === "narrated-ready" && isHeld(take.how);
       const view = views[mode](take);
       const title = document.createElement("p");
       title.className = "card-title";
@@ -338,8 +383,13 @@ export function createNarratedCard(
       actions.append(...view.actions);
       card.replaceChildren(title, ...lines, ...(view.body ?? []), actions);
       card.hidden = false;
-      if (view.focus.disabled) card.focus();
-      else view.focus.focus();
+      if (takeFocus) {
+        if (view.focus.disabled) card.focus();
+        else view.focus.focus();
+      }
+      return [view.title, ...view.lines]
+        .map((line) => (/[.?]$/.test(line) ? line : `${line}.`))
+        .join(" ");
     },
     setProgress,
     close() {

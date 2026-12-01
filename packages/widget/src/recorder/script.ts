@@ -2,6 +2,7 @@
 // `dist/recorder.iife.js`. It hands its module to the script through a global,
 // since a classic script has no exports.
 import {
+  readHeldNarratedRecording,
   sendNarratedRecording,
   startNarratedRecording,
   startRecording,
@@ -13,5 +14,6 @@ Object.assign(window, {
     startRecording,
     startNarratedRecording,
     sendNarratedRecording,
+    readHeldNarratedRecording,
   },
 });

@@ -32,13 +32,16 @@ type RecordingResponse = "stored" | "refused" | "network-error" | "hang";
 /**
  * How the stub answers a narrated Recording upload: stored (201, or 200 with
  * the same Feedback for an identifier already seen), failed with a 500,
- * refused for the Plan, or failed at the network level.
+ * refused for the Plan, failed at the network level, held with no answer and
+ * nothing stored, or stored with its answer lost.
  */
 export type NarratedRecordingResponse =
   | "stored"
   | "failed"
   | "plan-refused"
-  | "network-error";
+  | "network-error"
+  | "hang"
+  | "answer-lost";
 
 type StubOptions = {
   config?: WidgetConfig;
@@ -176,6 +179,7 @@ export async function stubWidgetApi(
 
     if (pathname === NARRATED_RECORDING_PATH && method === "POST") {
       if (narratedResponse === "network-error") return route.abort("failed");
+      if (narratedResponse === "hang") return;
       if (narratedResponse === "failed") {
         return json(route, 500, { error: "Internal error" });
       }
@@ -201,6 +205,7 @@ export async function stubWidgetApi(
       narratedFeedback.set(upload.recordingId, created);
       items = [...items, created];
       createdIds.push(created.id);
+      if (narratedResponse === "answer-lost") return;
       return json(route, 201, created);
     }
 
