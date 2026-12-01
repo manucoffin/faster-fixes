@@ -66,8 +66,10 @@ export type NarratedPageCapture = {
  * being recorded. A write that fails ends the Recording: everything is
  * dropped and `onFailure` is called once. A resumed Recording, `held` being
  * what the store held at the resume, is stopped by itself instead through
- * `onStoppedByItself` and nothing is dropped; `held` counts toward the limits.
- * With `diagnostics` null the Trail the store holds is left as it is.
+ * `onStoppedByItself` and nothing is dropped; `held` counts toward the limits,
+ * and its Trail is rebuilt and goes on. With `diagnostics` null, or a
+ * resumed Recording that started with no Trail, the Trail the store holds is
+ * left as it is.
  *
  * A hidden page is no failure: its voice ending and its writes refused drop
  * nothing. Shown again from the back/forward cache, the old voice is let go,
@@ -88,7 +90,7 @@ export function captureNarratedPage({
   store: NarratedStore;
   page: PageRecording;
   recording: NarratedStoreStart;
-  held?: Pick<StoredNarratedRecording, "events" | "audio">;
+  held?: Pick<StoredNarratedRecording, "events" | "audio" | "trail">;
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
   onLimit: () => void;
   onFailure: () => void;
@@ -122,10 +124,16 @@ export function captureNarratedPage({
   // stopped by itself rather than dropped.
   let resumed = held !== undefined;
 
-  // The Ring Buffer's tail as it stands, then every entry from now on.
-  const trail = diagnostics
-    ? createNarratedTrail({ before: diagnostics.snapshot() })
-    : null;
+  // The Ring Buffer's tail as it stands, then every entry from now on. After
+  // a page load, the stored Trail goes on and this page's Ring Buffer joins it.
+  const heldTrail = held ? held.trail : undefined;
+  const trail =
+    diagnostics && heldTrail !== null
+      ? createNarratedTrail({
+          before: diagnostics.snapshot(),
+          ...(heldTrail && { held: { trail: heldTrail, startedAt } }),
+        })
+      : null;
   let trailChanged = trail !== null;
   const unsubscribe =
     trail && diagnostics
@@ -198,6 +206,12 @@ export function captureNarratedPage({
   function onPageHide() {
     pageHidden = true;
     hides += 1;
+    // The Trail's entries since its last write, so the last error before a
+    // navigation is kept.
+    if (trail && trailChanged) {
+      trailChanged = false;
+      void store.writeTrail(trail.trail());
+    }
     if (pendingEvents.length === 0) return;
     const batch = pendingEvents;
     pendingEvents = [];
@@ -214,6 +228,8 @@ export function captureNarratedPage({
   let ended = false;
   const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
   const trailTimer = setInterval(() => void flushTrail(), TRAIL_FLUSH_MS);
+  // At once, so a load within the first interval finds a Trail to go on.
+  void flushTrail();
   // Told once: the Widget stops the Recording, as the Reviewer would.
   const limitsTimer = setInterval(() => {
     if (ended || !limits.reached()) return;

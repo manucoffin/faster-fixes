@@ -201,3 +201,128 @@ describe("createNarratedTrail", () => {
     });
   });
 });
+
+describe("createNarratedTrail after a full page load", () => {
+  // The first page's Trail, as the store holds it: the tail from before the
+  // start, then what came during.
+  function firstPage() {
+    const tailLog = consoleOf(log("first page, before the start"));
+    const tailRequest = networkOf(request("/first/before"));
+    const startedAt = clock + 1;
+    const during = {
+      console: [consoleOf(log("first page, during", "error"))],
+      network: [networkOf(request("/first/during"))],
+    };
+    const trail = createNarratedTrail({
+      before: { console: [tailLog], network: [tailRequest] },
+    });
+    trail.add({ stream: "console", entry: during.console[0] as ConsoleEntry });
+    trail.add({ stream: "network", entry: during.network[0] as NetworkEntry });
+    return { startedAt, trail: trail.trail(), tailLog, tailRequest };
+  }
+
+  it("goes on from the stored Trail, and the new page's Ring Buffer joins it", () => {
+    const stored = firstPage();
+    const secondPageBuffer = {
+      console: [consoleOf(log("second page, before the resume"))],
+      network: [networkOf(request("/second/before"))],
+    };
+    const trail = createNarratedTrail({
+      before: secondPageBuffer,
+      held: { trail: stored.trail, startedAt: stored.startedAt },
+    });
+    trail.add(log("second page, during"));
+
+    const result = trail.trail();
+    expect(result.console.map(({ message }) => message)).toEqual([
+      "first page, before the start",
+      "first page, during",
+      "second page, before the resume",
+      "second page, during",
+    ]);
+    expect(result.network.map(({ url }) => url)).toEqual([
+      "/first/before",
+      "/first/during",
+      "/second/before",
+    ]);
+    expect(result.leftOut).toEqual({ console: 0, network: 0 });
+  });
+
+  it("joins an entry the stored Trail already holds once", () => {
+    const stored = firstPage();
+    const trail = createNarratedTrail({
+      // The same entries again, one of them collapsed further since.
+      before: {
+        console: [
+          stored.tailLog,
+          { ...(stored.trail.console[1] as ConsoleEntry), count: 2 },
+        ],
+        network: stored.trail.network,
+      },
+      held: { trail: stored.trail, startedAt: stored.startedAt },
+    });
+
+    expect(trail.trail()).toEqual(stored.trail);
+  });
+
+  it("never leaves out the tail from before the start, and carries the counts left out", () => {
+    const stored = firstPage();
+    const trail = createNarratedTrail({
+      before: EMPTY,
+      held: {
+        trail: { ...stored.trail, leftOut: { console: 4, network: 7 } },
+        startedAt: stored.startedAt,
+      },
+      maxDuringBytes: 1,
+    });
+    trail.add(request("/second/during"));
+
+    const result = trail.trail();
+    expect(result.console).toEqual([stored.tailLog]);
+    expect(result.network).toEqual([stored.tailRequest]);
+    // The first page's two entries during and the second page's one.
+    expect(result.leftOut).toEqual({ console: 5, network: 9 });
+  });
+
+  it("counts what the earlier pages kept against the budget, the lower class going first across the join", () => {
+    const stored = firstPage();
+    const kept = stored.trail.console[1] as ConsoleEntry;
+    const failed = request("/second/failed", 500);
+    const ok = request("/second/ok");
+    const trail = createNarratedTrail({
+      before: EMPTY,
+      held: { trail: stored.trail, startedAt: stored.startedAt },
+      maxDuringBytes:
+        weight({ stream: "console", entry: kept }) + weight(failed),
+    });
+    trail.add(failed);
+    trail.add(ok);
+
+    const result = trail.trail();
+    // The first page's error and the second page's failed request stay; the
+    // first page's successful request goes before them, then the newer one.
+    expect(result.console.map(({ message }) => message)).toEqual([
+      "first page, before the start",
+      "first page, during",
+    ]);
+    expect(result.network.map(({ url }) => url)).toEqual([
+      "/first/before",
+      "/second/failed",
+    ]);
+    expect(result.leftOut).toEqual({ console: 0, network: 2 });
+  });
+
+  it("collapses a repeat across the join into the stored entry", () => {
+    const stored = firstPage();
+    const trail = createNarratedTrail({
+      before: EMPTY,
+      held: { trail: stored.trail, startedAt: stored.startedAt },
+    });
+    trail.add(log("first page, during", "error"));
+
+    expect(trail.trail().console.at(-1)).toMatchObject({
+      message: "first page, during",
+      count: 2,
+    });
+  });
+});

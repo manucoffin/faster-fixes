@@ -230,7 +230,7 @@ export function createNarratedFlow({
   // back/forward cache.
   function captureCallbacks(
     current: () => NarratedCapture | null,
-  ): NarratedResumeOptions {
+  ): Omit<NarratedResumeOptions, "diagnostics"> {
     const isCurrent = () => {
       const capture = current();
       return capture !== null && narration === capture;
@@ -274,10 +274,10 @@ export function createNarratedFlow({
   ) {
     const { page, onDemand } = pageFor(module);
     let capture: NarratedCapture | null = null;
-    capture = held.resume(
-      page,
-      captureCallbacks(() => capture),
-    );
+    capture = held.resume(page, {
+      diagnostics: host.diagnostics(),
+      ...captureCallbacks(() => capture),
+    });
     if (!capture) {
       onDemand?.stop();
       return;

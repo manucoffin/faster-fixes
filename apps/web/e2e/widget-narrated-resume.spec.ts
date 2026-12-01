@@ -111,6 +111,87 @@ test.describe("a narrated Recording across a full page load", () => {
   });
 });
 
+test.describe("the Diagnostic Trail of a narrated Recording across a full page load", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+  });
+
+  test("sends one Trail with the first page, the moment before the navigation and the second page", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.route("**/e2e-trail/**", (route) =>
+      route.fulfill({ status: 500, body: "" }),
+    );
+    await page.goto("/e2e/script-embed");
+    await page.evaluate(() => console.warn("trail before the start"));
+
+    await page.getByRole("button", { name: "Start feedback" }).click();
+    await page.getByRole("button", { name: "Record with your voice" }).click();
+    await page.getByRole("button", { name: "Start recording" }).click();
+    const pill = page.getByRole("group", {
+      name: "Recording the page and your voice",
+    });
+    await expect(pill).toBeVisible();
+    await page.evaluate(async () => {
+      console.error("trail on the first page");
+      await fetch("/e2e-trail/first").catch(() => undefined);
+    });
+
+    // Emitted in the same task as the navigation: no timed write catches it,
+    // only the unload's path.
+    await page.evaluate(() => {
+      console.error("trail just before the navigation");
+      document
+        .querySelector<HTMLAnchorElement>(
+          "a:not([data-in-app])[href$='/second']",
+        )
+        ?.click();
+    });
+    await page.waitForURL("**/e2e/script-embed/second");
+    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    await page.evaluate(async () => {
+      console.error("trail on the second page");
+      await fetch("/e2e-trail/second").catch(() => undefined);
+    });
+
+    await pill.getByRole("button", { name: "Stop recording" }).click();
+    await page
+      .getByRole("dialog", { name: "Recording ready" })
+      .getByRole("button", { name: "Send" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Recording sent." }),
+    ).toBeVisible();
+
+    const [upload] = api.narratedRecordings();
+    const trail = upload?.data.diagnosticTrail;
+    if (!trail) throw new Error("No Diagnostic Trail");
+    const messages = trail.console.map(({ message }) => message);
+    const expected = [
+      "trail before the start",
+      "trail on the first page",
+      "trail just before the navigation",
+      "trail on the second page",
+    ];
+    // Each once, in the order they came.
+    expect(messages.filter((message) => expected.includes(message))).toEqual(
+      expected,
+    );
+    const urls = trail.network.map(({ url }) => url);
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("/e2e-trail/first"),
+        expect.stringContaining("/e2e-trail/second"),
+      ]),
+    );
+    expect(trail.leftOut).toEqual({ console: 0, network: 0 });
+  });
+});
+
 // Keeps every stream each page opens, so a test can tell no microphone was
 // requested there.
 function keepMicrophoneStreams(page: Page) {

@@ -159,7 +159,7 @@ type NarratedResumeCallbacks = NarratedReopenOptions & {
 
 export type NarratedResumeOptions = Pick<
   NarratedStartOptions,
-  "onFailure" | "onLimit"
+  "onFailure" | "onLimit" | "diagnostics"
 > &
   NarratedResumeCallbacks;
 

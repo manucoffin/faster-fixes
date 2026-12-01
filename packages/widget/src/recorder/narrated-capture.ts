@@ -204,6 +204,7 @@ export function resumeNarratedRecording(
   {
     onFailure,
     onLimit,
+    diagnostics,
     onVoiceResumed,
     onVoicePaused,
     onStoppedByItself,
@@ -221,8 +222,7 @@ export function resumeNarratedRecording(
     recording: { recordingId, pageUrl, startedAt, maxDurationSeconds },
     // One ceiling for the whole Recording: what earlier pages left counts.
     held: stored,
-    // The stored Trail is left as it is.
-    diagnostics: null,
+    diagnostics,
     onLimit,
     onFailure,
     onStoppedByItself,
