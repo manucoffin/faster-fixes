@@ -1,0 +1,226 @@
+// The page side of a narrated Recording: the events, the Diagnostic Trail and
+// the limits, written to the origin's local store as they are produced. It
+// needs no microphone: the voice is attached to it, one segment at a time.
+import type { DiagnosticsRecorder } from "@fasterfixes/core";
+
+import type { NarratedKept, NarratedTake, PageRecording } from "./contract.js";
+import { createNarratedLimits } from "./narrated-limits.js";
+import type { NarratedStore, NarratedStoreStart } from "./narrated-store.js";
+import { eraser, readNarratedTake } from "./narrated-take.js";
+import { createNarratedTrail } from "./narrated-trail.js";
+import type { NarratedVoice } from "./narrated-voice.js";
+import { gzipEvents } from "./recording-file.js";
+
+// The events are written at the pace the recorder hands its audio over, so a
+// failure or an unload loses little.
+const EVENTS_FLUSH_MS = 1_000;
+// Often enough that the stop at the maximum duration is within a blink of it.
+const LIMITS_CHECK_MS = 250;
+// The Trail is rewritten whole, so less often than the events.
+const TRAIL_FLUSH_MS = 5_000;
+
+export type NarratedPageCapture = {
+  startedAt: number;
+  timeLeftSeconds: () => number | null;
+  /** Writes `voice`'s chunks as its segment, until the stop. */
+  attachVoice: (voice: NarratedVoice) => void;
+  /** Ends the Recording and reads its take back from the store. */
+  stop: () => Promise<NarratedTake | null>;
+  /** Ends the Recording and erases what the origin held of it. */
+  discard: () => void;
+};
+
+/**
+ * Records the page into the store for the Recording `recording` names, which
+ * the store already holds. `null`, the store erased, when the page is not
+ * being recorded. A write that fails ends the Recording: everything is
+ * dropped and `onFailure` is called once.
+ */
+export function captureNarratedPage({
+  store,
+  page,
+  recording,
+  diagnostics,
+  onLimit,
+  onFailure,
+  now,
+}: {
+  store: NarratedStore;
+  page: PageRecording;
+  recording: NarratedStoreStart;
+  diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
+  onLimit: () => void;
+  onFailure: () => void;
+  now: () => number;
+}): NarratedPageCapture | null {
+  const { startedAt, maxDurationSeconds } = recording;
+  const limits = createNarratedLimits({
+    startedAt,
+    maxDurationMs: maxDurationSeconds * 1_000,
+    now,
+  });
+
+  // Writes run one after the other, so the store keeps the order they were
+  // produced in. A write that fails ends the chain: the Recording stops there.
+  let writes = Promise.resolve(true);
+  let pendingEvents: unknown[] = [];
+  const erase = eraser(store, () => writes);
+  let voice: NarratedVoice | null = null;
+
+  // The Ring Buffer's tail as it stands, then every entry from now on.
+  const trail = diagnostics
+    ? createNarratedTrail({ before: diagnostics.snapshot() })
+    : null;
+  let trailChanged = trail !== null;
+  const unsubscribe =
+    trail && diagnostics
+      ? diagnostics.subscribe((item) => {
+          trail.add(item);
+          trailChanged = true;
+        })
+      : () => undefined;
+
+  // Outside the chain of writes: the Trail never stops a Recording. A write
+  // that lands after an erase finds no Recording and changes nothing.
+  function flushTrail() {
+    if (!trail || !trailChanged) return Promise.resolve(true);
+    trailChanged = false;
+    return store.writeTrail(trail.trail()).catch(() => false);
+  }
+
+  // "Record again" and discard drop the Trail with the rest.
+  function forget() {
+    unsubscribe();
+    return erase();
+  }
+
+  function write(operation: () => Promise<boolean>) {
+    writes = writes.then(async (ok) => {
+      if (!ok) return false;
+      const written = await operation().catch(() => false);
+      if (!written) fail();
+      return written;
+    });
+    return writes;
+  }
+
+  function flushEvents() {
+    if (pendingEvents.length === 0) return;
+    const batch = pendingEvents;
+    pendingEvents = [];
+    void write(() => store.appendEvents(batch));
+    weighEvents(batch);
+  }
+
+  // Each batch gzipped on its own weighs more than it will in the file: the
+  // weight errs on the heavy side. Uncompressed when that fails.
+  function weighEvents(batch: unknown[]) {
+    gzipEvents(batch).then(
+      (compressed) => limits.addEvents(compressed.size),
+      () => limits.addEvents(JSON.stringify(batch).length),
+    );
+  }
+
+  // The page is going away: the store takes these in `localStorage` at once,
+  // where a queued write would never run.
+  function onPageHide() {
+    if (pendingEvents.length === 0) return;
+    const batch = pendingEvents;
+    pendingEvents = [];
+    void store.appendEvents(batch);
+  }
+
+  const releasePage = page.narrate((event) => pendingEvents.push(event));
+  if (!releasePage) {
+    void forget();
+    return null;
+  }
+
+  let ended = false;
+  const flushTimer = setInterval(flushEvents, EVENTS_FLUSH_MS);
+  const trailTimer = setInterval(() => void flushTrail(), TRAIL_FLUSH_MS);
+  // Told once: the Widget stops the Recording, as the Reviewer would.
+  const limitsTimer = setInterval(() => {
+    if (ended || !limits.reached()) return;
+    clearInterval(limitsTimer);
+    onLimit();
+  }, LIMITS_CHECK_MS);
+  window.addEventListener("pagehide", onPageHide);
+
+  function end() {
+    ended = true;
+    clearInterval(flushTimer);
+    clearInterval(trailTimer);
+    clearInterval(limitsTimer);
+    window.removeEventListener("pagehide", onPageHide);
+    releasePage?.();
+  }
+
+  function fail() {
+    if (ended) return;
+    voice?.discard();
+    end();
+    pendingEvents = [];
+    void forget();
+    onFailure();
+  }
+
+  // One after the other, so the last note typed is the one kept.
+  let noteWrite = Promise.resolve(true);
+  const kept: NarratedKept = {
+    writeNote: (note) =>
+      (noteWrite = noteWrite.then(() => store.writeNote(note))),
+    requestSend: () => flushTrail().then(() => store.requestSend()),
+    erase: forget,
+  };
+
+  async function readTake(at: number) {
+    const written = await write(() => store.stop(at));
+    if (!written) return null;
+    void flushTrail();
+    return readNarratedTake(store, {
+      emptyContentType: voice?.contentType() ?? "",
+      trail: () => trail?.trail() ?? null,
+      kept,
+    });
+  }
+
+  return {
+    startedAt,
+    timeLeftSeconds: limits.timeLeftSeconds,
+    attachVoice(next) {
+      voice = next;
+      next.pipe((chunk) => {
+        limits.addAudio(chunk.data.size);
+        const { data, ...segment } = chunk;
+        void write(async () =>
+          store.appendAudio({
+            ...segment,
+            bytes: new Uint8Array(await data.arrayBuffer()),
+          }),
+        );
+      }, fail);
+    },
+    async stop() {
+      if (ended) return null;
+      const at = now();
+      // From the stop until "Send", a ring of the latest entries.
+      trail?.stop();
+      // Set now, so a failure while the recorder finishes drops nothing.
+      ended = true;
+      await voice?.stop(at);
+      end();
+      flushEvents();
+      const take = await readTake(at);
+      if (!take) void forget();
+      return take;
+    },
+    discard() {
+      if (ended) return;
+      voice?.discard();
+      end();
+      pendingEvents = [];
+      void forget();
+    },
+  };
+}
