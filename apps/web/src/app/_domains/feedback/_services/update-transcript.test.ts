@@ -7,6 +7,8 @@ import type {
 } from "@/server/transcription/transcriber";
 
 import {
+  TRANSCRIPTION_ATTEMPTS,
+  TRANSCRIPTION_RETRY_DELAYS,
   updateTranscript,
   type UpdateTranscriptDeps,
 } from "./update-transcript";
@@ -319,5 +321,91 @@ describe("updateTranscript", () => {
     await expect(
       updateTranscript(FEEDBACK_ID, { ...deps, getAudio: async () => null }),
     ).rejects.toThrow("Joined audio missing from storage.");
+  });
+
+  it("makes a text-only answer unavailable at once, with one log line", async () => {
+    const { database, transcriber, deps } = setUp({
+      ok: false,
+      retriable: false,
+      reason: "answer has no timestamped segments",
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateTranscript(FEEDBACK_ID, deps);
+
+    expect(result).toEqual({ outcome: "unavailable" });
+    expect(transcriber.transcribe).toHaveBeenCalledOnce();
+    expect(database.transcripts.get(FEEDBACK_ID)).toEqual({
+      state: "unavailable",
+      language: null,
+      sentences: [],
+      firstSentence: "",
+      settledAt: NOW,
+    });
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain(
+      "answer has no timestamped segments",
+    );
+  });
+
+  it("makes a rejected key unavailable at once, even on the first attempt", async () => {
+    const { database, deps } = setUp({
+      ok: false,
+      retriable: false,
+      reason: "HTTP 401 invalid_api_key",
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateTranscript(FEEDBACK_ID, { ...deps, attempt: 1 });
+
+    expect(result).toEqual({ outcome: "unavailable" });
+    expect(database.transcripts.get(FEEDBACK_ID)?.state).toBe("unavailable");
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]?.[0]).toContain("HTTP 401 invalid_api_key");
+    expect(log.mock.calls[0]?.[0]).not.toContain(AUDIO.toString());
+  });
+
+  it("leaves a retriable failure pending and reports another attempt is due", async () => {
+    const { database, deps } = setUp({
+      ok: false,
+      retriable: true,
+      reason: "HTTP 503",
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    for (let attempt = 1; attempt < TRANSCRIPTION_ATTEMPTS; attempt++) {
+      await expect(
+        updateTranscript(FEEDBACK_ID, { ...deps, attempt }),
+      ).resolves.toEqual({ outcome: "retry" });
+    }
+    expect(database.transcripts.get(FEEDBACK_ID)).toMatchObject({
+      state: "pending",
+      settledAt: null,
+    });
+  });
+
+  it("makes a retriable failure on the last attempt unavailable", async () => {
+    const { database, deps } = setUp({
+      ok: false,
+      retriable: true,
+      reason: "timeout",
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateTranscript(FEEDBACK_ID, {
+      ...deps,
+      attempt: TRANSCRIPTION_ATTEMPTS,
+    });
+
+    expect(result).toEqual({ outcome: "unavailable" });
+    expect(database.transcripts.get(FEEDBACK_ID)).toMatchObject({
+      state: "unavailable",
+      settledAt: NOW,
+    });
+  });
+
+  it("spreads five attempts over about an hour", () => {
+    expect(TRANSCRIPTION_ATTEMPTS).toBe(5);
+    expect(TRANSCRIPTION_RETRY_DELAYS).toEqual(["1m", "5m", "15m", "40m"]);
   });
 });
