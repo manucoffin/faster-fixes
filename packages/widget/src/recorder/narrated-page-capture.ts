@@ -4,8 +4,15 @@
 import type { DiagnosticsRecorder } from "@fasterfixes/core";
 
 import type { NarratedKept, NarratedTake, PageRecording } from "./contract.js";
-import { createNarratedLimits } from "./narrated-limits.js";
-import type { NarratedStore, NarratedStoreStart } from "./narrated-store.js";
+import {
+  createNarratedLimits,
+  resumeNarratedLimits,
+} from "./narrated-limits.js";
+import type {
+  NarratedStore,
+  NarratedStoreStart,
+  StoredNarratedRecording,
+} from "./narrated-store.js";
 import {
   eraser,
   readNarratedTake,
@@ -22,6 +29,14 @@ const EVENTS_FLUSH_MS = 1_000;
 const LIMITS_CHECK_MS = 250;
 // The Trail is rewritten whole, so less often than the events.
 const TRAIL_FLUSH_MS = 5_000;
+
+// Uncompressed when gzip fails: heavier still.
+function weigh(events: unknown[]) {
+  return gzipEvents(events).then(
+    (compressed) => compressed.size,
+    () => JSON.stringify(events).length,
+  );
+}
 
 export type NarratedPageCapture = {
   startedAt: number;
@@ -50,12 +65,13 @@ export type NarratedPageCapture = {
  * dropped and `onFailure` is called once. A resumed Recording, the one
  * `onStoppedByItself` is given for, is stopped by itself instead and nothing
  * is dropped. With `diagnostics` null the Trail the store holds is left as it
- * is.
+ * is. `held`, what the store held at a resume, counts toward the limits.
  */
 export function captureNarratedPage({
   store,
   page,
   recording,
+  held,
   diagnostics,
   onLimit,
   onFailure,
@@ -65,6 +81,7 @@ export function captureNarratedPage({
   store: NarratedStore;
   page: PageRecording;
   recording: NarratedStoreStart;
+  held?: Pick<StoredNarratedRecording, "events" | "audio">;
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
   onLimit: () => void;
   onFailure: () => void;
@@ -72,11 +89,17 @@ export function captureNarratedPage({
   now: () => number;
 }): NarratedPageCapture | null {
   const { startedAt, maxDurationSeconds } = recording;
-  const limits = createNarratedLimits({
-    startedAt,
-    maxDurationMs: maxDurationSeconds * 1_000,
-    now,
-  });
+  const limits = held
+    ? resumeNarratedLimits({
+        held: { startedAt, maxDurationSeconds, audio: held.audio },
+        heldEventBytes: weigh(held.events),
+        now,
+      })
+    : createNarratedLimits({
+        startedAt,
+        maxDurationMs: maxDurationSeconds * 1_000,
+        now,
+      });
 
   // Writes run one after the other, so the store keeps the order they were
   // produced in. A write that fails ends the chain: the Recording stops there.
@@ -131,12 +154,9 @@ export function captureNarratedPage({
   }
 
   // Each batch gzipped on its own weighs more than it will in the file: the
-  // weight errs on the heavy side. Uncompressed when that fails.
+  // weight errs on the heavy side.
   function weighEvents(batch: unknown[]) {
-    gzipEvents(batch).then(
-      (compressed) => limits.addEvents(compressed.size),
-      () => limits.addEvents(JSON.stringify(batch).length),
-    );
+    void weigh(batch).then(limits.addEvents);
   }
 
   // Set from `pagehide` to `pageshow`: the page going away ends the

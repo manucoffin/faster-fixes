@@ -148,6 +148,8 @@ export function resumeNarratedRecording(
     store,
     page,
     recording: { recordingId, pageUrl, startedAt, maxDurationSeconds },
+    // One ceiling for the whole Recording: what earlier pages left counts.
+    held: stored,
     // The stored Trail is left as it is.
     diagnostics: null,
     onLimit,
