@@ -21,7 +21,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 121,000 once the whole flow was built, at 119,247 bytes with the
 // focus the cards hand back and the pill's status for screen readers, with
 // room for small fixes; the resume after a page load raises it again.
-const IIFE_MAX_BYTES = 121_000;
+// Raised to 124,000 for the resume after a full page load, at 121,263 bytes
+// with the unsent Recording's card that closes and the pages that take part
+// without the offer, with room for the paused line and the stopped card.
+const IIFE_MAX_BYTES = 124_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
