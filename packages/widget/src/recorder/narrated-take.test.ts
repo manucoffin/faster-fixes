@@ -23,6 +23,7 @@ async function storeHolding({
   const environment = {
     indexedDB,
     localStorage: null,
+    sessionStorage: null,
     now: () => STARTED_AT + 60_000,
     page: new EventTarget(),
   };

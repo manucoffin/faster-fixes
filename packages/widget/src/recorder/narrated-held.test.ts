@@ -11,6 +11,7 @@ function environment(indexedDB: IDBFactory) {
   return {
     indexedDB,
     localStorage: null,
+    sessionStorage: null,
     now: () => STARTED_AT + 60_000,
     page: new EventTarget(),
   };

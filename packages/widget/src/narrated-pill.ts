@@ -14,11 +14,21 @@ export type NarratedPill = {
   status: HTMLElement;
   /**
    * Shows the pill counting from `startedAt`, wall-clock milliseconds, and
-   * the time left whenever `readTimeLeft` gives one.
+   * the time left whenever `readTimeLeft` gives one. `takeFocus` moves the
+   * focus to stop.
    */
-  show: (startedAt: number, readTimeLeft: () => number | null) => void;
+  show: (
+    startedAt: number,
+    readTimeLeft: () => number | null,
+    takeFocus: boolean,
+  ) => void;
+  /** Shows `text` beside the pill for a moment, and announces it. */
+  notify: (text: string) => void;
   hide: () => void;
 };
+
+// Long enough to read a short line beside the pill.
+const NOTICE_MS = 4_000;
 
 /** Elapsed time as the pill shows it: `0:07`, `1:42`. */
 export function formatElapsed(ms: number) {
@@ -85,28 +95,38 @@ export function createNarratedPill(
   status.setAttribute("role", "status");
 
   let timer: ReturnType<typeof setInterval> | undefined;
+  // The line shown beside the pill until then, unless the time left shows.
+  let notice: { text: string; until: number } | null = null;
 
   return {
     element: pill,
     timeLeft,
     status,
-    show(startedAt, readTimeLeft) {
+    show(startedAt, readTimeLeft, takeFocus) {
       const render = () => {
-        elapsed.textContent = formatElapsed(Date.now() - startedAt);
+        const now = Date.now();
+        elapsed.textContent = formatElapsed(now - startedAt);
         const seconds = readTimeLeft();
-        timeLeft.hidden = seconds === null;
-        if (seconds !== null) {
-          timeLeft.textContent = labels.narratedTimeLeft(seconds);
-        }
+        if (notice && now >= notice.until) notice = null;
+        const line =
+          seconds !== null ? labels.narratedTimeLeft(seconds) : notice?.text;
+        timeLeft.hidden = line === undefined;
+        timeLeft.classList.toggle("is-notice", seconds === null);
+        if (line !== undefined) timeLeft.textContent = line;
       };
       render();
       clearInterval(timer);
       timer = setInterval(render, 250);
       pill.hidden = false;
       status.textContent = labels.narratedStatus;
-      stop.focus();
+      if (takeFocus) stop.focus();
+    },
+    notify(text) {
+      notice = { text, until: Date.now() + NOTICE_MS };
+      status.textContent = text;
     },
     hide() {
+      notice = null;
       clearInterval(timer);
       timer = undefined;
       discardConfirm.reset();

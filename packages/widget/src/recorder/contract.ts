@@ -132,6 +132,14 @@ export type NarratedStartOptions = {
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
 };
 
+export type NarratedResumeOptions = Pick<
+  NarratedStartOptions,
+  "onFailure" | "onLimit"
+> & {
+  /** Called once the voice is recorded again on this page. */
+  onVoiceResumed: () => void;
+};
+
 /** What the Widget reads on the page for the Feedback, at "Send". */
 export type NarratedFeedbackDetails = Omit<
   NarratedRecordingData,
@@ -152,11 +160,20 @@ export type NarratedSendOptions = {
 /**
  * What the origin holds at mount, as the Widget acts on it. `unsent` is a take
  * the Reviewer stopped and left, read back the same shape as a stopped one,
- * with the note they had typed.
+ * with the note they had typed. `resume` is a Recording this tab was making
+ * before a full page load: `resume` records this page through `page` and
+ * answers with the capture in progress, `null` when it cannot go on.
  */
 export type NarratedHeld =
   | { outcome: "nothing" }
-  | { outcome: "unsent"; take: NarratedTake; note: string };
+  | { outcome: "unsent"; take: NarratedTake; note: string }
+  | {
+      outcome: "resume";
+      resume: (
+        page: PageRecording,
+        options: NarratedResumeOptions,
+      ) => NarratedCapture | null;
+    };
 
 export type RecorderModule = {
   startRecording: () => PageRecording;

@@ -14,6 +14,7 @@ const NARRATED_CAPTURE_SPECS = [
   "widget-narrated-capture.spec.ts",
   "widget-narrated-labels.spec.ts",
   "widget-narrated-unsent.spec.ts",
+  "widget-narrated-resume.spec.ts",
 ];
 
 export default defineConfig({
@@ -57,6 +58,7 @@ export default defineConfig({
         "recording-player*.spec.ts",
         "widget-narrated-capture.spec.ts",
         "widget-narrated-unsent.spec.ts",
+        "widget-narrated-resume.spec.ts",
       ],
       use: {
         ...devices["Desktop Firefox"],

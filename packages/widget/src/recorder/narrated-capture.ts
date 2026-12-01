@@ -1,4 +1,6 @@
 import type {
+  NarratedCapture,
+  NarratedResumeOptions,
   NarratedStart,
   NarratedStartOptions,
   PageRecording,
@@ -7,7 +9,10 @@ import { isMicrophoneBlocked } from "./microphone-policy.js";
 import type { PolicyDocument } from "./microphone-policy.js";
 import { captureNarratedPage } from "./narrated-page-capture.js";
 import { openWindowNarratedStore } from "./narrated-store.js";
-import type { NarratedStore } from "./narrated-store.js";
+import type {
+  NarratedStore,
+  StoredNarratedRecording,
+} from "./narrated-store.js";
 import { afterPendingErase } from "./narrated-take.js";
 import { startNarratedVoice } from "./narrated-voice.js";
 
@@ -107,13 +112,55 @@ export async function startNarratedRecording(
     return { outcome: "failed" };
   }
   capture.attachVoice(voice);
-  return {
-    outcome: "started",
-    capture: {
-      startedAt: capture.startedAt,
-      timeLeftSeconds: capture.timeLeftSeconds,
-      stop: capture.stop,
-      discard: capture.discard,
-    },
-  };
+  return { outcome: "started", capture: toCapture(capture) };
+}
+
+function toCapture({
+  startedAt,
+  timeLeftSeconds,
+  stop,
+  discard,
+}: NarratedCapture): NarratedCapture {
+  return { startedAt, timeLeftSeconds, stop, discard };
+}
+
+/**
+ * Goes on with the Recording `stored` holds after a full page load: the page
+ * is recorded at once, starting with a full snapshot, and the voice joins as
+ * the next segment once the microphone answers, with no gesture. `null` when
+ * the page cannot be recorded.
+ */
+export function resumeNarratedRecording(
+  store: NarratedStore,
+  stored: StoredNarratedRecording,
+  page: PageRecording,
+  { onFailure, onLimit, onVoiceResumed }: NarratedResumeOptions,
+): NarratedCapture | null {
+  const { recordingId, pageUrl, startedAt, maxDurationSeconds } = stored;
+  const capture = captureNarratedPage({
+    store,
+    page,
+    recording: { recordingId, pageUrl, startedAt, maxDurationSeconds },
+    // The stored Trail is left as it is.
+    diagnostics: null,
+    onLimit,
+    onFailure,
+    now: Date.now,
+  });
+  if (!capture) return null;
+  // Numbered after every segment held: a page session the microphone never
+  // answered in has none.
+  const segment = Math.max(-1, ...stored.audio.map((held) => held.segment)) + 1;
+  if (!isMicrophoneBlocked(document as PolicyDocument)) {
+    void requestMicrophone().then((microphone) => {
+      if (microphone.outcome !== "granted") return;
+      const voice = startNarratedVoice({
+        stream: microphone.stream,
+        segment,
+        now: Date.now,
+      });
+      if (voice && capture.attachVoice(voice)) onVoiceResumed();
+    });
+  }
+  return toCapture(capture);
 }

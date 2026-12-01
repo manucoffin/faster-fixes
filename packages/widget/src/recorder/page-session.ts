@@ -74,6 +74,26 @@ export function withPageSessionMarker<
   return [...events.slice(0, at), markerEvent, ...events.slice(at)];
 }
 
+/**
+ * Passes a narrated Recording's events through, each full snapshot followed by
+ * the marker of the page session it opens. The marker is read at the snapshot:
+ * a return through the back/forward cache changes it.
+ */
+export function markPageSessions<E extends { type: number; timestamp: number }>(
+  sink: (event: E | PageSessionEvent) => void,
+  marker: () => PageSessionMarker,
+) {
+  return (event: E) => {
+    sink(event);
+    if (event.type !== FULL_SNAPSHOT) return;
+    sink({
+      type: CUSTOM,
+      timestamp: event.timestamp,
+      data: { tag: PAGE_SESSION_TAG, payload: marker() },
+    });
+  };
+}
+
 // Only rrweb's mutation data carries `adds`.
 function isMutation(data: unknown): data is mutationData {
   return typeof data === "object" && data !== null && "adds" in data;

@@ -495,6 +495,11 @@ export const WIDGET_CSS = `
     white-space: nowrap;
   }
 
+  /* A passing line, such as the voice recorded again after a page load. */
+  .pill-time-left.is-notice {
+    color: var(--ff-foreground);
+  }
+
   .pill-stop {
     margin-left: 0;
     color: var(--ff-foreground);

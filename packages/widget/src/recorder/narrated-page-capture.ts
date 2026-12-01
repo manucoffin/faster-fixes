@@ -22,8 +22,11 @@ const TRAIL_FLUSH_MS = 5_000;
 export type NarratedPageCapture = {
   startedAt: number;
   timeLeftSeconds: () => number | null;
-  /** Writes `voice`'s chunks as its segment, until the stop. */
-  attachVoice: (voice: NarratedVoice) => void;
+  /**
+   * Writes `voice`'s chunks as its segment, until the stop. `false`, the
+   * voice discarded, when the Recording has already ended.
+   */
+  attachVoice: (voice: NarratedVoice) => boolean;
   /** Ends the Recording and reads its take back from the store. */
   stop: () => Promise<NarratedTake | null>;
   /** Ends the Recording and erases what the origin held of it. */
@@ -34,7 +37,8 @@ export type NarratedPageCapture = {
  * Records the page into the store for the Recording `recording` names, which
  * the store already holds. `null`, the store erased, when the page is not
  * being recorded. A write that fails ends the Recording: everything is
- * dropped and `onFailure` is called once.
+ * dropped and `onFailure` is called once. With `diagnostics` null the Trail
+ * the store holds is left as it is.
  */
 export function captureNarratedPage({
   store,
@@ -121,9 +125,17 @@ export function captureNarratedPage({
     );
   }
 
+  // Set from `pagehide` to `pageshow`: the page going away ends the
+  // microphone's track and the recorder with it, and the next page resumes.
+  let pageHidden = false;
+  function onPageShow() {
+    pageHidden = false;
+  }
+
   // The page is going away: the store takes these in `localStorage` at once,
   // where a queued write would never run.
   function onPageHide() {
+    pageHidden = true;
     if (pendingEvents.length === 0) return;
     const batch = pendingEvents;
     pendingEvents = [];
@@ -146,6 +158,7 @@ export function captureNarratedPage({
     onLimit();
   }, LIMITS_CHECK_MS);
   window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
 
   function end() {
     ended = true;
@@ -153,11 +166,12 @@ export function captureNarratedPage({
     clearInterval(trailTimer);
     clearInterval(limitsTimer);
     window.removeEventListener("pagehide", onPageHide);
+    window.removeEventListener("pageshow", onPageShow);
     releasePage?.();
   }
 
   function fail() {
-    if (ended) return;
+    if (ended || pageHidden) return;
     voice?.discard();
     end();
     pendingEvents = [];
@@ -180,7 +194,7 @@ export function captureNarratedPage({
     void flushTrail();
     return readNarratedTake(store, {
       emptyContentType: voice?.contentType() ?? "",
-      trail: () => trail?.trail() ?? null,
+      ...(trail && { trail: () => trail.trail() }),
       kept,
     });
   }
@@ -189,6 +203,10 @@ export function captureNarratedPage({
     startedAt,
     timeLeftSeconds: limits.timeLeftSeconds,
     attachVoice(next) {
+      if (ended) {
+        next.discard();
+        return false;
+      }
       voice = next;
       next.pipe((chunk) => {
         limits.addAudio(chunk.data.size);
@@ -200,6 +218,7 @@ export function captureNarratedPage({
           }),
         );
       }, fail);
+      return true;
     },
     async stop() {
       if (ended) return null;

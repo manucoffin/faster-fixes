@@ -17,6 +17,9 @@ const ALL_STORES = [RECORDING_STORE, EVENTS_STORE, AUDIO_STORE];
 // At most one Recording per origin, so its row has a fixed key.
 const CURRENT_KEY = "current";
 const TAIL_KEY = "fasterfixes-narrated-recording-tail";
+// In session storage: it lives with the tab, through loads, reloads, back and
+// forward, and dies with it. It names the Recording this tab was making.
+const TAB_KEY = "fasterfixes-narrated-recording-tab";
 
 export const NARRATED_STORE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -89,6 +92,8 @@ export type NarratedStore = {
   requestSend: () => Promise<boolean>;
   read: () => Promise<NarratedStoreReading>;
   erase: () => Promise<boolean>;
+  /** Whether this tab was making the held Recording. */
+  isRecordingTab: () => boolean;
   /** Stops watching the page. The data stays. */
   close: () => void;
 };
@@ -97,6 +102,8 @@ export type NarratedStoreEnvironment = {
   indexedDB: IDBFactory;
   /** `null` where the page cannot reach it. */
   localStorage: Storage | null;
+  /** `null` where the page cannot reach it. */
+  sessionStorage: Storage | null;
   now: () => number;
   /** Where `pagehide` and `pageshow` fire: the window. */
   page: EventTarget;
@@ -179,7 +186,7 @@ function toSegments(rows: AudioRow[]) {
 export async function openNarratedStore(
   environment: NarratedStoreEnvironment,
 ): Promise<NarratedStore | null> {
-  const { indexedDB, localStorage, now, page } = environment;
+  const { indexedDB, localStorage, sessionStorage, now, page } = environment;
   const openTransactions = new Set<IDBTransaction>();
   // Events whose write has not completed, so an unload can save them.
   const pendingEvents = new Map<object, unknown[]>();
@@ -217,6 +224,23 @@ export async function openNarratedStore(
       return true;
     } catch {
       return false;
+    }
+  }
+
+  function markTab(recordingId: string | null) {
+    try {
+      if (recordingId) sessionStorage?.setItem(TAB_KEY, recordingId);
+      else sessionStorage?.removeItem(TAB_KEY);
+    } catch {
+      // Full or blocked storage: this tab is not recognised at the next load.
+    }
+  }
+
+  function readTab() {
+    try {
+      return sessionStorage?.getItem(TAB_KEY) ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -354,7 +378,10 @@ export async function openNarratedStore(
   writeTail(null);
   currentId = opened.value;
   // A marker with no Recording behind it, or one past its 24 hours, goes.
-  if (currentId === null) markNarratedRecordingWaiting(localStorage, false);
+  if (currentId === null) {
+    markNarratedRecordingWaiting(localStorage, false);
+    markTab(null);
+  }
 
   page.addEventListener("pagehide", onPageHide);
   page.addEventListener("pageshow", onPageShow);
@@ -377,6 +404,7 @@ export async function openNarratedStore(
       currentId = start.recordingId;
       writeTail(null);
       markNarratedRecordingWaiting(localStorage, true);
+      markTab(start.recordingId);
       return true;
     },
 
@@ -471,8 +499,15 @@ export async function openNarratedStore(
       // Erased even when the database failed, so nothing lingers there.
       const tailErased = writeTail(null);
       // Kept when the database failed, so the next load tries again.
-      if (outcome.ok) markNarratedRecordingWaiting(localStorage, false);
+      if (outcome.ok) {
+        markNarratedRecordingWaiting(localStorage, false);
+        markTab(null);
+      }
       return outcome.ok && tailErased;
+    },
+
+    isRecordingTab() {
+      return currentId !== null && readTab() === currentId;
     },
 
     close() {
@@ -482,9 +517,9 @@ export async function openNarratedStore(
   };
 }
 
-function readLocalStorage() {
+function readStorage(name: "localStorage" | "sessionStorage") {
   try {
-    return window.localStorage;
+    return window[name];
   } catch {
     return null;
   }
@@ -495,7 +530,8 @@ export async function openWindowNarratedStore() {
   try {
     return await openNarratedStore({
       indexedDB: window.indexedDB,
-      localStorage: readLocalStorage(),
+      localStorage: readStorage("localStorage"),
+      sessionStorage: readStorage("sessionStorage"),
       now: Date.now,
       page: window,
     });

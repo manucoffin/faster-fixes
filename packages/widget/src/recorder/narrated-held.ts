@@ -1,6 +1,7 @@
 // What the Widget finds on the origin at mount: the decision at load, applied
 // to what the store holds, answered in the recorder contract's terms.
 import type { NarratedHeld } from "./contract.js";
+import { resumeNarratedRecording } from "./narrated-capture.js";
 import { decideNarratedLoad } from "./narrated-load.js";
 import { openWindowNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
@@ -24,12 +25,18 @@ export async function readHeldNarrated(
   const decision = decideNarratedLoad({
     stored: recording,
     now: now(),
-    // Neither is known yet: the tab marker and the liveness of other tabs
-    // come with the resume (#556, #560). Until then a Recording left in state
-    // `recording` is not offered.
-    isRecordingTab: false,
+    isRecordingTab: store.isRecordingTab(),
+    // Not known yet: the liveness of other tabs comes with #560.
     liveElsewhere: false,
   });
+  if (decision === "resume" && recording) {
+    // The store is handed to the capture, which closes it with the take.
+    return {
+      outcome: "resume",
+      resume: (page, options) =>
+        resumeNarratedRecording(store, recording, page, options),
+    };
+  }
   if (decision === "unsent" && recording) {
     const take = await toNarratedTake(store, recording, {
       emptyContentType: EMPTY_CONTENT_TYPE,

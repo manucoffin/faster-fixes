@@ -16,8 +16,10 @@ import type { ResolvedDisplayOptions } from "./options.js";
 import type {
   LoadRecorder,
   NarratedCapture,
+  NarratedHeld,
   NarratedTake,
   PageRecording,
+  RecorderModule,
 } from "./recorder/contract.js";
 import { captureViewportScreenshot } from "./screenshot.js";
 
@@ -108,12 +110,16 @@ export function createNarratedFlow({
   let heldNote: string | undefined;
   // Tells a start still waiting on the microphone that it was abandoned.
   let attempt = 0;
+  // A Recording resumed after a page load shows its pill without taking the
+  // focus: the Reviewer is using the page.
+  let resumed = false;
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
 
   function setMode(next: NarratedMode | null) {
     mode = next;
     // Leaving the Recording by any way but the stop releases the microphone.
     if (next !== "narrated-recording") {
+      resumed = false;
       narration?.discard();
       narration = null;
       onDemandPage?.stop();
@@ -136,7 +142,7 @@ export function createNarratedFlow({
     // The pill stands in the toolbar's place while recording.
     host.setToolbarHidden(next === "narrated-recording");
     if (next === "narrated-recording" && narration) {
-      pill.show(narration.startedAt, narration.timeLeftSeconds);
+      pill.show(narration.startedAt, narration.timeLeftSeconds, !resumed);
     } else {
       pill.hide();
     }
@@ -172,11 +178,7 @@ export function createNarratedFlow({
       setMode("narrated-unavailable");
       return;
     }
-    // The automatic Recording's rrweb instance when it runs, else one of the
-    // narrated Recording's own.
-    const automatic = host.pageRecording();
-    const page = automatic ?? module.startRecording();
-    const onDemand = page === automatic ? null : page;
+    const { page, onDemand } = pageFor(module);
     let capture: NarratedCapture | null = null;
     const started = await module.startNarratedRecording(page, {
       offer: freshOffer,
@@ -213,6 +215,46 @@ export function createNarratedFlow({
     setMode("narrated-recording");
   }
 
+  // The page recording a narrated Recording goes through: the automatic
+  // Recording's rrweb instance when it runs, else one of its own.
+  function pageFor(module: RecorderModule) {
+    const automatic = host.pageRecording();
+    const page = automatic ?? module.startRecording();
+    return { page, onDemand: page === automatic ? null : page };
+  }
+
+  function resume(
+    module: RecorderModule,
+    held: Extract<NarratedHeld, { outcome: "resume" }>,
+  ) {
+    const { page, onDemand } = pageFor(module);
+    let capture: NarratedCapture | null = null;
+    capture = held.resume(page, {
+      onFailure() {
+        if (capture && narration === capture) {
+          narration = null;
+          setMode("narrated-unavailable");
+        }
+      },
+      onLimit() {
+        if (capture && narration === capture) void stop(true);
+      },
+      onVoiceResumed() {
+        if (capture && narration === capture) {
+          pill.notify(options.labels.narratedResumed);
+        }
+      },
+    });
+    if (!capture) {
+      onDemand?.stop();
+      return;
+    }
+    narration = capture;
+    onDemandPage = onDemand;
+    resumed = true;
+    setMode("narrated-recording");
+  }
+
   async function stop(stoppedAtLimit = false) {
     const capture = narration;
     if (!capture) return;
@@ -240,6 +282,10 @@ export function createNarratedFlow({
     if (!module || !isUntouched()) return;
     const held = await module.readHeldNarratedRecording();
     if (held.outcome === "nothing" || !isUntouched()) return;
+    if (held.outcome === "resume") {
+      resume(module, held);
+      return;
+    }
     take = held.take;
     how = "unsent";
     heldNote = held.note;
