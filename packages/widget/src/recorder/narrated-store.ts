@@ -6,6 +6,8 @@
 // `localStorage` instead, and join the store at the next open.
 import type { DiagnosticTrail } from "@fasterfixes/core";
 
+import { markNarratedRecordingWaiting } from "../narrated-marker.js";
+
 const DATABASE_NAME = "fasterfixes-narrated-recording";
 const DATABASE_VERSION = 1;
 const RECORDING_STORE = "recording";
@@ -351,6 +353,8 @@ export async function openNarratedStore(
   // Whatever the tail held is in the store now, or belonged to no Recording.
   writeTail(null);
   currentId = opened.value;
+  // A marker with no Recording behind it, or one past its 24 hours, goes.
+  if (currentId === null) markNarratedRecordingWaiting(localStorage, false);
 
   page.addEventListener("pagehide", onPageHide);
   page.addEventListener("pageshow", onPageShow);
@@ -372,6 +376,7 @@ export async function openNarratedStore(
       if (!outcome.ok) return false;
       currentId = start.recordingId;
       writeTail(null);
+      markNarratedRecordingWaiting(localStorage, true);
       return true;
     },
 
@@ -465,6 +470,8 @@ export async function openNarratedStore(
       currentId = null;
       // Erased even when the database failed, so nothing lingers there.
       const tailErased = writeTail(null);
+      // Kept when the database failed, so the next load tries again.
+      if (outcome.ok) markNarratedRecordingWaiting(localStorage, false);
       return outcome.ok && tailErased;
     },
 
@@ -473,4 +480,26 @@ export async function openNarratedStore(
       page.removeEventListener("pageshow", onPageShow);
     },
   };
+}
+
+function readLocalStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The store of the page this runs on. `null` when it cannot be opened. */
+export async function openWindowNarratedStore() {
+  try {
+    return await openNarratedStore({
+      indexedDB: window.indexedDB,
+      localStorage: readLocalStorage(),
+      now: Date.now,
+      page: window,
+    });
+  } catch {
+    return null;
+  }
 }

@@ -238,7 +238,11 @@ describe("openNarratedStore", () => {
       { type: 3, last: true },
       { type: 3, after: true },
     ]);
-    expect(clock.environment.localStorage?.length).toBe(0);
+    expect(
+      clock.environment.localStorage?.getItem(
+        "fasterfixes-narrated-recording-tail",
+      ),
+    ).toBeNull();
   });
 
   it("drops events left in localStorage by a Recording no longer held", async () => {
@@ -253,6 +257,47 @@ describe("openNarratedStore", () => {
     expect(clock.environment.localStorage?.length).toBe(0);
     await store.begin(start("rec-1", clock.time));
     expect((await readOrFail(store))?.events).toEqual([]);
+  });
+
+  describe("the marker that tells the Widget a Recording waits", () => {
+    const MARKER = "fasterfixes-narrated-recording-waiting";
+
+    it("is set when a Recording begins and cleared when it is erased", async () => {
+      const clock = setup();
+      const storage = clock.environment.localStorage;
+      const store = await openOrFail(clock.environment);
+      expect(storage?.getItem(MARKER)).toBeNull();
+
+      await store.begin(start("rec-1", clock.time));
+      expect(storage?.getItem(MARKER)).not.toBeNull();
+
+      await store.stop(clock.time + 1_000);
+      const nextLoad = await openOrFail(clock.environment);
+      expect(storage?.getItem(MARKER)).not.toBeNull();
+
+      await nextLoad.erase();
+      expect(storage?.getItem(MARKER)).toBeNull();
+    });
+
+    it("is cleared when the store is opened past the Recording's 24 hours", async () => {
+      const clock = setup();
+      const store = await openOrFail(clock.environment);
+      await store.begin(start("rec-1", clock.time));
+
+      clock.advance(NARRATED_STORE_LIFETIME_MS);
+      await openOrFail(clock.environment);
+
+      expect(clock.environment.localStorage?.getItem(MARKER)).toBeNull();
+    });
+
+    it("is cleared when no Recording stands behind it", async () => {
+      const clock = setup();
+      clock.environment.localStorage?.setItem(MARKER, "1");
+
+      await openOrFail(clock.environment);
+
+      expect(clock.environment.localStorage?.getItem(MARKER)).toBeNull();
+    });
   });
 
   it("reports a store that cannot be opened without throwing", async () => {

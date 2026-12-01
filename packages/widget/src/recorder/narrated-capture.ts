@@ -6,7 +6,7 @@ import type {
 import { isMicrophoneBlocked } from "./microphone-policy.js";
 import type { PolicyDocument } from "./microphone-policy.js";
 import { captureNarratedPage } from "./narrated-page-capture.js";
-import { openNarratedStore } from "./narrated-store.js";
+import { openWindowNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
 import { afterPendingErase } from "./narrated-take.js";
 import { startNarratedVoice } from "./narrated-voice.js";
@@ -35,27 +35,6 @@ function release(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-function readLocalStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-async function openStore() {
-  try {
-    return await openNarratedStore({
-      indexedDB: window.indexedDB,
-      localStorage: readLocalStorage(),
-      now: Date.now,
-      page: window,
-    });
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Requests the microphone while the config read again on "Start recording"
  * settles, then records the voice as the Recording's first segment and the
@@ -74,7 +53,7 @@ export async function startNarratedRecording(
   }
   await afterPendingErase();
   // Opened before the microphone: a store that cannot open never prompts.
-  const opened = await openStore();
+  const opened = await openWindowNarratedStore();
   if (!opened) return { outcome: "failed" };
   const store: NarratedStore = opened;
   // The config read again on "Start recording" decides before anything is

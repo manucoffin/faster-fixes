@@ -13,6 +13,7 @@ const PORT = 3100;
 const NARRATED_CAPTURE_SPECS = [
   "widget-narrated-capture.spec.ts",
   "widget-narrated-labels.spec.ts",
+  "widget-narrated-unsent.spec.ts",
 ];
 
 export default defineConfig({
@@ -55,6 +56,7 @@ export default defineConfig({
         "widget-screenshot.spec.ts",
         "recording-player*.spec.ts",
         "widget-narrated-capture.spec.ts",
+        "widget-narrated-unsent.spec.ts",
       ],
       use: {
         ...devices["Desktop Firefox"],

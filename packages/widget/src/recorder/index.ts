@@ -61,6 +61,7 @@ const idle: PageRecording = {
 };
 
 export { startNarratedRecording } from "./narrated-capture.js";
+export { readHeldNarratedRecording } from "./narrated-held.js";
 export { sendNarratedRecording } from "./narrated-upload.js";
 
 /**

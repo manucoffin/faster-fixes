@@ -149,6 +149,15 @@ export type NarratedSendOptions = {
   onProgress?: (fraction: number) => void;
 };
 
+/**
+ * What the origin holds at mount, as the Widget acts on it. `unsent` is a take
+ * the Reviewer stopped and left, read back the same shape as a stopped one,
+ * with the note they had typed.
+ */
+export type NarratedHeld =
+  | { outcome: "nothing" }
+  | { outcome: "unsent"; take: NarratedTake; note: string };
+
 export type RecorderModule = {
   startRecording: () => PageRecording;
   /** Requests the microphone, then records the page through `page`. */
@@ -165,6 +174,11 @@ export type RecorderModule = {
     details: NarratedFeedbackDetails,
     options: NarratedSendOptions,
   ) => Promise<NarratedRecordingUploadResult>;
+  /**
+   * Reads what the origin holds of a narrated Recording, at mount. Never
+   * rejects: a store that cannot be read holds `nothing`.
+   */
+  readHeldNarratedRecording: () => Promise<NarratedHeld>;
 };
 
 /**

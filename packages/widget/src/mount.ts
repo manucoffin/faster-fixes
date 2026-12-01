@@ -543,6 +543,7 @@ export function mountWidget({
   let destroyed = false;
   document.body.appendChild(host);
   void loadFeedback();
+  narrated.offerHeld();
 
   function togglePins() {
     const showPins = !state.current.showPins;

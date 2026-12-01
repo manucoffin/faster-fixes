@@ -3,7 +3,10 @@
 import type { DiagnosticTrail } from "@fasterfixes/core";
 
 import type { NarratedAudio, NarratedKept, NarratedTake } from "./contract.js";
-import type { NarratedStore } from "./narrated-store.js";
+import type {
+  NarratedStore,
+  StoredNarratedRecording,
+} from "./narrated-store.js";
 import { gzipEvents } from "./recording-file.js";
 
 // The last take's erase. A new Recording waits for it: the store holds one
@@ -47,19 +50,25 @@ export function keepNarrated(store: NarratedStore): NarratedKept {
  */
 export async function readNarratedTake(
   store: NarratedStore,
-  {
-    emptyContentType,
-    trail,
-    kept,
-  }: {
-    emptyContentType: string;
-    trail?: () => DiagnosticTrail | null;
-    kept?: NarratedKept;
-  },
+  options: TakeOptions,
 ): Promise<NarratedTake | null> {
   const reading = await store.read();
   if (!reading.ok || !reading.recording) return null;
-  const recording = reading.recording;
+  return toNarratedTake(store, reading.recording, options);
+}
+
+type TakeOptions = {
+  emptyContentType: string;
+  trail?: () => DiagnosticTrail | null;
+  kept?: NarratedKept;
+};
+
+/** As `readNarratedTake`, from a Recording already read. */
+export async function toNarratedTake(
+  store: NarratedStore,
+  recording: StoredNarratedRecording,
+  { emptyContentType, trail, kept }: TakeOptions,
+): Promise<NarratedTake | null> {
   const { startedAt, stoppedAt } = recording;
   if (stoppedAt === null) return null;
   const durationMs = stoppedAt - startedAt;

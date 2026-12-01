@@ -7,9 +7,10 @@ import type {
 
 import { resolveCustomMetadata } from "./custom-metadata.js";
 import { createNarratedCard } from "./narrated-card.js";
-import type { NarratedCardMode } from "./narrated-card.js";
+import type { NarratedCardMode, NarratedCardTake } from "./narrated-card.js";
 import { readNarratedRecordingOffer } from "./narrated-eligibility.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
+import { isNarratedRecordingWaiting } from "./narrated-marker.js";
 import { createNarratedPill } from "./narrated-pill.js";
 import type { ResolvedDisplayOptions } from "./options.js";
 import type {
@@ -58,6 +59,11 @@ export type NarratedFlow = {
   card: HTMLElement | null;
   /** Opens the card before the start; `null` when no Recording can be made here. */
   open: (() => void) | null;
+  /**
+   * At mount: offers the Recording the origin holds, when it waits. Fetches
+   * the recorder file only then.
+   */
+  offerHeld: () => void;
   /** Whether the focus is on the card or the pill. */
   hasFocus: () => boolean;
   /** Releases the microphone and drops the take: the Widget left the flow. */
@@ -95,8 +101,11 @@ export function createNarratedFlow({
   // The viewport at the stop, held in memory beside the take and attached
   // once the Feedback exists. Never written to the origin's store.
   let screenshot: Promise<Blob | null> | null = null;
-  // Whether the take stopped by itself at a limit, for the card after it.
-  let atLimit = false;
+  // How the take came to be, for the card after it.
+  let how: NarratedCardTake["how"] = "stopped";
+  // The note a take offered at a later load was kept with, put in the field
+  // once, when its card first opens; and that card leaves the focus alone.
+  let heldNote: string | undefined;
   // Tells a start still waiting on the microphone that it was abandoned.
   let attempt = 0;
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
@@ -120,7 +129,7 @@ export function createNarratedFlow({
       void take?.kept.erase();
       take = null;
       screenshot = null;
-      atLimit = false;
+      how = "stopped";
     }
     clearTimeout(sentTimer);
     if (next) host.enter();
@@ -133,12 +142,13 @@ export function createNarratedFlow({
     }
     // After the toolbar, so the card takes the focus the toolbar just moved.
     if (next && next !== "narrated-recording") {
+      const opensByItself = heldNote !== undefined;
       card?.show(
         next,
-        take
-          ? { durationMs: take.durationMs, stoppedAtLimit: atLimit }
-          : undefined,
+        take ? { durationMs: take.durationMs, how, note: heldNote } : undefined,
+        !opensByItself,
       );
+      heldNote = undefined;
     } else {
       card?.close();
     }
@@ -217,7 +227,22 @@ export function createNarratedFlow({
     // not in them, and before the card shows.
     screenshot = captureViewportScreenshot();
     take = stopped;
-    atLimit = stoppedAtLimit;
+    how = stoppedAtLimit ? "atLimit" : "stopped";
+    setMode("narrated-ready");
+  }
+
+  async function offerHeld() {
+    if (!card || !isNarratedRecordingWaiting(window)) return;
+    // A call, so the check after each await is not narrowed away. The
+    // Reviewer may have moved first: a Recording they start replaces this one.
+    const isUntouched = () => !destroyed && mode === null;
+    const module = await (loadRecorder?.() ?? null);
+    if (!module || !isUntouched()) return;
+    const held = await module.readHeldNarratedRecording();
+    if (held.outcome === "nothing" || !isUntouched()) return;
+    take = held.take;
+    how = "unsent";
+    heldNote = held.note;
     setMode("narrated-ready");
   }
 
@@ -295,6 +320,7 @@ export function createNarratedFlow({
     pill: [pill.element, pill.timeLeft, pill.status],
     card: card?.element ?? null,
     open: card ? () => setMode("narrated-intro") : null,
+    offerHeld: () => void offerHeld(),
     hasFocus() {
       const active = shadow.activeElement;
       if (!active) return false;
