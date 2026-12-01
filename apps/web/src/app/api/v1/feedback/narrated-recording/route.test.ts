@@ -12,6 +12,7 @@ import {
   REVIEWER_ID,
   REVIEWER_NAME,
   STORAGE_BUCKET,
+  subscriptionRow,
   widgetApiPrisma,
   widgetRequest,
 } from "../_helpers/widget-api-test-doubles";
@@ -46,6 +47,8 @@ const { POST } = await import("./route");
 
 const FREE_PLAN_FEEDBACK_LIMIT =
   PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
+const FREE_PLAN_NARRATED_RECORDING_LIMIT =
+  PLAN_LIMITS[SubscriptionPlanName.Free].narratedRecordings;
 const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
 const RECORDING_ID = "6f1c2b9e-3a4d-4c5e-8f70-1a2b3c4d5e6f";
@@ -171,7 +174,37 @@ beforeEach(() => {
   widgetApiPrisma.feedback.create.mockResolvedValue(createdFeedbackRow());
   // No Feedback carries the identifier yet: this is a first upload.
   widgetApiPrisma.feedback.findFirst.mockResolvedValue(null);
+  // An agency Plan, whose five minutes admit every duration this file sends.
+  widgetApiPrisma.subscription.findFirst.mockResolvedValue(
+    subscriptionRow({ plan: "agency" }),
+  );
 });
+
+/** A free Plan holding `narrated` narrated Recordings among `feedbacks` Feedbacks. */
+function onFreePlanWith({
+  narrated = 0,
+  feedbacks = narrated,
+}: {
+  narrated?: number;
+  feedbacks?: number;
+}) {
+  widgetApiPrisma.subscription.findFirst.mockResolvedValue(null);
+  widgetApiPrisma.feedback.count.mockImplementation(
+    ({ where }: { where: { recordingForm?: string } }) =>
+      Promise.resolve(
+        where.recordingForm === "narrated" ? narrated : feedbacks,
+      ),
+  );
+}
+
+/** The payload of a Recording of `durationMs`, in one segment. */
+function lastingMs(durationMs: number) {
+  return {
+    ...validPayload,
+    durationMs,
+    audioSegments: [{ ...validPayload.audioSegments[0], durationMs }],
+  };
+}
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -586,13 +619,20 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     });
 
     it("answers 200 even when the Plan is full", async () => {
-      widgetApiPrisma.feedback.count.mockResolvedValue(
-        FREE_PLAN_FEEDBACK_LIMIT,
-      );
+      onFreePlanWith({ feedbacks: FREE_PLAN_FEEDBACK_LIMIT });
 
       const response = await POST(uploadRequest());
 
       expect(response.status).toBe(200);
+    });
+
+    it("answers 200 even when the Plan's narrated Recordings are all used", async () => {
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT });
+
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(200);
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
     });
 
     it("answers 200 without reading a body above the cap", async () => {
@@ -608,7 +648,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
   });
 
   it("refuses a full free Plan before reading the body", async () => {
-    widgetApiPrisma.feedback.count.mockResolvedValue(FREE_PLAN_FEEDBACK_LIMIT);
+    onFreePlanWith({ feedbacks: FREE_PLAN_FEEDBACK_LIMIT });
     const request = uploadRequest();
 
     const response = await POST(request);
@@ -620,6 +660,97 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     });
     expect(request.bodyUsed).toBe(false);
     expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  describe("the Plan's count of narrated Recordings", () => {
+    it("accepts a free Plan under its count", async () => {
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT - 1 });
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(30_000) })),
+      );
+
+      expect(response.status).toBe(201);
+    });
+
+    it("refuses a free Plan at its count for good, before reading the body", async () => {
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT });
+      const request = uploadRequest(uploadForm({ data: lastingMs(30_000) }));
+
+      const response = await POST(request);
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: "Narrated recording limit reached for this organization's plan.",
+        code: "RESOURCE_LIMIT_EXCEEDED",
+        current: FREE_PLAN_NARRATED_RECORDING_LIMIT,
+        limit: FREE_PLAN_NARRATED_RECORDING_LIMIT,
+      });
+      expect(request.bodyUsed).toBe(false);
+      expect(putObjectDouble).not.toHaveBeenCalled();
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    });
+
+    it("never refuses for the count off the cloud", async () => {
+      vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT + 10 });
+
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(201);
+    });
+  });
+
+  describe("the Plan's maximum duration", () => {
+    it("accepts a Recording within the Plan's duration and its tolerance", async () => {
+      onFreePlanWith({});
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(65_000) })),
+      );
+
+      expect(response.status).toBe(201);
+    });
+
+    it("refuses a Recording above the Plan's duration and under five minutes for good", async () => {
+      onFreePlanWith({});
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(65_001) })),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        code: "RESOURCE_LIMIT_EXCEEDED",
+      });
+      expect(putObjectDouble).not.toHaveBeenCalled();
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a pro Recording above three minutes for good", async () => {
+      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
+        subscriptionRow({ plan: "pro" }),
+      );
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(240_000) })),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        code: "RESOURCE_LIMIT_EXCEEDED",
+      });
+    });
+
+    it("still answers 422 above five minutes, whatever the Plan", async () => {
+      onFreePlanWith({});
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(305_001) })),
+      );
+
+      expect(response.status).toBe(422);
+    });
   });
 
   it("refuses a body above 4 MiB", async () => {

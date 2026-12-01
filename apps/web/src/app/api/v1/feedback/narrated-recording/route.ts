@@ -13,9 +13,14 @@
  *
  * Checks run in this order: Project key (401), allowed origin (403), Reviewer
  * token (403), the `submit` rate limit (429), the identifier (400, or 200 with
- * the Feedback it already created), the Plan's Feedback capacity (403), then
- * the body: 413 above 4 MiB, 400 for a malformed form or a missing part, 422
- * for invalid data.
+ * the Feedback it already created), the Plan's Feedback capacity (403), the
+ * Plan's count of narrated Recordings (403), then the body: 413 above 4 MiB,
+ * 400 for a malformed form or a missing part, 422 for invalid data (above five
+ * minutes included), and 403 above the Plan's maximum duration.
+ *
+ * Every Plan refusal answers 403 with `RESOURCE_LIMIT_EXCEEDED`, which the
+ * Widget treats as final: "Discard" only, no retry. Two sends that pass the
+ * count together may overshoot it by one or two: no lock, no reservation.
  *
  * All or nothing: if storing an object or writing the Feedback fails, what was
  * stored is deleted best-effort and no Feedback exists.
@@ -34,8 +39,12 @@ import { readFormDataWithin } from "../_helpers/read-form-data-within";
 import type { CreateNarratedRecordingAssetsOutput } from "../_services/create-narrated-recording-assets";
 import { createNarratedRecordingAssets } from "../_services/create-narrated-recording-assets";
 import { createNarratedRecordingFeedback } from "../_services/create-narrated-recording-feedback";
-import { CreateNarratedRecordingFeedbackSchema } from "../_services/create-narrated-recording-feedback.schema";
+import {
+  CreateNarratedRecordingFeedbackSchema,
+  NARRATED_RECORDING_DURATION_TOLERANCE_MS,
+} from "../_services/create-narrated-recording-feedback.schema";
 import { findNarratedRecordingFeedback } from "../_services/find-narrated-recording-feedback";
+import { getNarratedRecordingCapacity } from "../_services/get-narrated-recording-capacity";
 
 const RecordingIdSchema = z.uuid();
 
@@ -103,6 +112,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const narratedCapacity = await getNarratedRecordingCapacity(
+    project.organizationId,
+  );
+  if (!narratedCapacity.allowed) {
+    return NextResponse.json(
+      {
+        error: "Narrated recording limit reached for this organization's plan.",
+        code: "RESOURCE_LIMIT_EXCEEDED",
+        current: narratedCapacity.current,
+        limit: narratedCapacity.limit,
+      },
+      { status: 403 },
+    );
+  }
+
   const body = await readFormDataWithin(req, UPLOAD_MAX_BYTES);
   if (!body.ok) {
     return body.reason === "too-large"
@@ -144,6 +168,24 @@ export async function POST(req: NextRequest) {
     );
   }
   const data = parsed.data;
+
+  // Within the structural five minutes but above the Plan's, after a downgrade
+  // during the Recording: a retry cannot succeed, so the refusal is final.
+  if (
+    data.durationMs >
+    narratedCapacity.maxDurationSeconds * 1000 +
+      NARRATED_RECORDING_DURATION_TOLERANCE_MS
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Narrated recording exceeds the maximum duration of this organization's plan.",
+        code: "RESOURCE_LIMIT_EXCEEDED",
+        limit: narratedCapacity.maxDurationSeconds,
+      },
+      { status: 403 },
+    );
+  }
 
   if (data.audioSegments.length !== audioParts.length) {
     return NextResponse.json(
