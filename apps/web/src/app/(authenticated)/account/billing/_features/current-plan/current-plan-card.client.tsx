@@ -25,6 +25,7 @@ import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Check } from "lucide-react";
 import { ManageSubscriptionButton } from "../manage-subscription/manage-subscription-button.client";
+import { NarratedRecordingUsage } from "../narrated-recording-usage.client";
 import { BillingDetailsCard } from "./billing-details-card.client";
 import { StatusIndicators } from "./status-indicators.client";
 
@@ -159,6 +160,8 @@ export function CurrentPlanCard() {
                       ))}
                   </div>
                 )}
+
+                <NarratedRecordingUsage />
 
                 <UpgradeSubscriptionDialog />
               </div>

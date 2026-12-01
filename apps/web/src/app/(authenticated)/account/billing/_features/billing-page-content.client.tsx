@@ -3,6 +3,7 @@
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
 import { PlanSelection } from "@/app/_domains/subscription/upgrade-subscription/plan-selection.client";
 import { usePlanGate } from "@/app/_domains/subscription";
+import { NarratedRecordingUsage } from "./narrated-recording-usage.client";
 import { CurrentPlanCard } from "./current-plan/current-plan-card.client";
 import { PastInvoicesCard } from "./past-invoices/past-invoices-card.client";
 import { SubscriptionStatusBanner } from "./subscription-status/subscription-status-banner.client";
@@ -16,9 +17,10 @@ export function BillingPageContent() {
         title="Subscribe"
         breadcrumbs={[{ label: "My Account" }, { label: "Subscribe" }]}
       >
-        <p className="mb-6 text-muted-foreground">
+        <p className="mb-2 text-muted-foreground">
           Select the plan that best fits your needs.
         </p>
+        <NarratedRecordingUsage className="mb-6" />
         <div className="max-w-3xl">
           <PlanSelection />
         </div>
