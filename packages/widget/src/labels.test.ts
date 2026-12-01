@@ -16,13 +16,14 @@ describe("resolveLabels", () => {
     expect(labels.cancelButton).toBe(DEFAULT_LABELS.cancelButton);
   });
 
-  it("resolves every text key to a string", () => {
-    const { pinAriaLabel, recordingIncluded, ...textLabels } = resolveLabels({
-      emptyList: "Aucun retour",
-    });
+  it("resolves every key to the kind of its default", () => {
+    const labels = resolveLabels({ emptyList: "Aucun retour" });
+    const { pinAriaLabel, recordingIncluded } = labels;
 
-    for (const value of Object.values(textLabels)) {
-      expect(typeof value).toBe("string");
+    for (const [key, value] of Object.entries(labels)) {
+      expect(typeof value).toBe(
+        typeof DEFAULT_LABELS[key as keyof typeof DEFAULT_LABELS],
+      );
     }
     expect(pinAriaLabel("Broken link")).toBe("Feedback: Broken link");
     expect(recordingIncluded(3)).toBe(
@@ -39,6 +40,18 @@ describe("resolveLabels", () => {
     expect(labels.recordingIncluded(12)).toBe(
       "Inclut les 12 dernières secondes.",
     );
+  });
+
+  it("uses overridden narrated Recording functions", () => {
+    const labels = resolveLabels({
+      narratedDuration: (seconds) => `${seconds} secondes`,
+      narratedFallbackTitle: (duration) => `Enregistrement, ${duration}`,
+    });
+
+    expect(labels.narratedFallbackTitle(labels.narratedDuration(42))).toBe(
+      "Enregistrement, 42 secondes",
+    );
+    expect(labels.narratedSending(42)).toBe(DEFAULT_LABELS.narratedSending(42));
   });
 
   it("uses an overridden pin aria-label pattern", () => {

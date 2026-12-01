@@ -1,4 +1,4 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
+import { type FeedbackStatus, getFeedbackTitle } from "@/app/_domains/feedback";
 import { describeVideoLocation } from "../github/format-issue-body";
 
 // Block Kit blocks are loosely typed; we model only the shapes we emit rather
@@ -40,6 +40,8 @@ export function statusBadge(
 type BuildFeedbackBlocksFeedback = {
   reviewerName: string | null;
   comment: string;
+  // Names a narrated Recording whose note is empty.
+  recordingDurationMs?: number | null;
   pageUrl: string | null;
   browserName: string | null;
   os: string | null;
@@ -82,13 +84,14 @@ export function buildFeedbackBlocks({
   screenshotUrl,
 }: BuildFeedbackBlocksParams): BuildFeedbackBlocksResult {
   const reviewerName = feedback.reviewerName ?? "Anonymous";
+  const comment = getFeedbackTitle(feedback);
 
   const blocks: SlackBlock[] = [
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*${reviewerName}*\n${feedback.comment}`,
+        text: `*${reviewerName}*\n${comment}`,
       },
     },
   ];
@@ -168,7 +171,7 @@ export function buildFeedbackBlocks({
     });
   }
 
-  const text = `New feedback from ${reviewerName}: ${feedback.comment}`;
+  const text = `New feedback from ${reviewerName}: ${comment}`;
 
   return { blocks, text };
 }

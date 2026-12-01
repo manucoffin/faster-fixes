@@ -9,6 +9,12 @@ import {
 
 const PORT = 3100;
 
+// The specs that open a microphone.
+const NARRATED_CAPTURE_SPECS = [
+  "widget-narrated-capture.spec.ts",
+  "widget-narrated-labels.spec.ts",
+];
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
@@ -21,7 +27,24 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium",
+      testIgnore: NARRATED_CAPTURE_SPECS,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // The narrated Recording needs a microphone, which the headless shell
+    // Playwright runs by default cannot open: full Chromium in its new
+    // headless mode, with a fake device. The permission is granted per test,
+    // so a context without it is a refusal.
+    {
+      name: "chromium-microphone",
+      testMatch: NARRATED_CAPTURE_SPECS,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chromium",
+        launchOptions: { args: ["--use-fake-device-for-media-stream"] },
+      },
+    },
     // Guards Firefox-only regressions such as screenshot capture and the player
     // document's isolation. The framework embed specs check parity between
     // Embeds, which Chromium alone covers.
@@ -31,8 +54,19 @@ export default defineConfig({
         "widget.spec.ts",
         "widget-screenshot.spec.ts",
         "recording-player*.spec.ts",
+        "widget-narrated-capture.spec.ts",
       ],
-      use: { ...devices["Desktop Firefox"] },
+      use: {
+        ...devices["Desktop Firefox"],
+        // A fake microphone, granted with no prompt: Firefox takes no
+        // microphone permission from Playwright.
+        launchOptions: {
+          firefoxUserPrefs: {
+            "media.navigator.streams.fake": true,
+            "media.navigator.permission.disabled": true,
+          },
+        },
+      },
     },
   ],
   webServer: [

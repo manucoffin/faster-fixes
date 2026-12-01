@@ -15,6 +15,7 @@ import {
 import type { PageSessionMarker } from "./page-session.js";
 import { createRecordingBuffer } from "./recording-buffer.js";
 import { toRecordingFile } from "./recording-file.js";
+import { withoutWidgetTargets } from "./widget-interactions.js";
 
 // How often the buffer checks whether a new slice is due. Well under a slice,
 // so a slice lasts 30 seconds give or take this.
@@ -40,6 +41,13 @@ function sessionMarker(navigationType: string | undefined) {
   });
 }
 
+const WIDGET_SELECTOR = `[${WIDGET_ATTRIBUTE}]`;
+
+function isPageNode(id: number) {
+  const node = record.mirror.getNode(id);
+  return !(node instanceof Element && node.closest(WIDGET_SELECTOR));
+}
+
 function loadNavigationType() {
   const [entry] = performance.getEntriesByType("navigation");
   return entry instanceof PerformanceNavigationTiming ? entry.type : undefined;
@@ -48,8 +56,12 @@ function loadNavigationType() {
 const idle: PageRecording = {
   take: () => Promise.resolve(null),
   resume() {},
+  narrate: () => null,
   stop() {},
 };
+
+export { startNarratedRecording } from "./narrated-capture.js";
+export { sendNarratedRecording } from "./narrated-upload.js";
 
 /**
  * Records the page into the buffer from now until `stop`. Silent on failure:
@@ -60,14 +72,21 @@ export function startRecording(): PageRecording {
     // From the Selection to the end of comment mode: the events of that time
     // are dropped, and a full snapshot on resume makes up for them.
     let suspended = false;
+    // While a narrated Recording runs, every event goes to it and none to the
+    // buffer: no slicing and no timed checkpoint.
+    let narratedSink: ((event: eventWithTime) => void) | null = null;
     const buffer = createRecordingBuffer<eventWithTime, PageSessionMarker>({
       takeFullSnapshot: () => record.takeFullSnapshot(),
       marker: sessionMarker(loadNavigationType()),
       mutationsOf: countMutations,
     });
     const stopRecord = record({
-      emit: (event) => {
-        if (!suspended) buffer.add(event);
+      emit: (emitted) => {
+        // The stop and discard clicks, among others, name the Widget.
+        const event = withoutWidgetTargets(emitted, isPageNode);
+        if (!event) return;
+        if (narratedSink) narratedSink(event);
+        else if (!suspended) buffer.add(event);
       },
       sampling: {
         mousemove: MOUSEMOVE_SAMPLE_MS,
@@ -89,7 +108,7 @@ export function startRecording(): PageRecording {
     if (!stopRecord) return idle;
     // A hidden tab takes no periodic snapshot; the next tick once visible does.
     const timer = setInterval(() => {
-      if (!suspended && !document.hidden) buffer.tick();
+      if (!suspended && !narratedSink && !document.hidden) buffer.tick();
     }, TICK_MS);
     // A return through the back/forward cache starts a new page session.
     const onPageShow = (event: PageTransitionEvent) => {
@@ -111,7 +130,21 @@ export function startRecording(): PageRecording {
         suspended = false;
         record.takeFullSnapshot();
       },
+      narrate(sink) {
+        if (narratedSink) return null;
+        narratedSink = sink;
+        suspended = false;
+        // The snapshot the restart asks for goes to the sink, opening the
+        // narrated Recording, while the buffer is left empty.
+        buffer.restart();
+        return () => {
+          if (narratedSink !== sink) return;
+          narratedSink = null;
+          buffer.restart();
+        };
+      },
       stop() {
+        narratedSink = null;
         clearInterval(timer);
         window.removeEventListener("pageshow", onPageShow);
         stopRecord();

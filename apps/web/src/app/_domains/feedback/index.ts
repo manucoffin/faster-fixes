@@ -24,7 +24,10 @@ export {
   type CachedRecordingSteps,
   readCachedRecordingSteps,
 } from "./_helpers/read-cached-recording-steps";
-export { RECORDING_MAX_DECOMPRESSED_BYTES } from "./_helpers/recording-format";
+export {
+  NARRATED_RECORDING_MAX_DURATION_SECONDS,
+  RECORDING_MAX_DECOMPRESSED_BYTES,
+} from "./_helpers/recording-format";
 export {
   describeSelectionArea,
   readPageSelection,
@@ -33,3 +36,7 @@ export {
   RECORDING_STEPS_VERSION,
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
+export {
+  type FeedbackTitleSource,
+  getFeedbackTitle,
+} from "./_helpers/get-feedback-title";

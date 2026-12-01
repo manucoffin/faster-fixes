@@ -11,6 +11,12 @@ export type {
   CreateFeedbackData,
   UpdateFeedbackData,
   RecordingDetails,
+  NarratedRecordingAudioSegment,
+  NarratedRecordingData,
+  NarratedRecordingUpload,
+  NarratedRecordingUploadOptions,
+  NarratedRecordingUploadResult,
+  LanguageHint,
   CreateFeedbackResponse,
   UpdateFeedbackResponse,
   ApiErrorResponse,
@@ -47,6 +53,7 @@ export type { Labels } from "./constants.js";
 
 export { createDiagnosticsRecorder } from "./diagnostics/recorder.js";
 export type {
+  DiagnosticEntry,
   DiagnosticsRecorder,
   DiagnosticsRecorderOptions,
 } from "./diagnostics/recorder.js";

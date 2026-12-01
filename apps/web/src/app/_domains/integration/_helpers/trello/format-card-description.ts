@@ -1,4 +1,8 @@
 import {
+  type FeedbackTitleSource,
+  getFeedbackTitle,
+} from "@/app/_domains/feedback";
+import {
   type FeedbackForIssue,
   formatIssueBodyContent,
   formatIssueTitle,
@@ -14,8 +18,10 @@ const TRUNCATION_NOTE = "_Truncated. The full report is in the dashboard._";
 export type FeedbackForTrelloCard = Omit<FeedbackForIssue, "screenshotUrl">;
 
 // Trello shows a card name on one line.
-export function formatTrelloCardName(comment: string): string {
-  return formatIssueTitle(comment.replace(/\s+/g, " ").trim());
+export function formatTrelloCardName(feedback: FeedbackTitleSource): string {
+  return formatIssueTitle({
+    comment: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
+  });
 }
 
 /**

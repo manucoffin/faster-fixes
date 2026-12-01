@@ -81,7 +81,7 @@ model Feedback {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  status  String @default("new")
+  status  String  @default("new")
   comment String
   pageUrl String?
 
@@ -124,7 +124,7 @@ model Feedback {
   // the replay format version are the ones the Widget declared at upload.
   // Never selected on the widget read path.
   recordingId            String?
-  recording              Asset?  @relation("FeedbackRecording", fields: [recordingId], references: [id], onDelete: SetNull)
+  recording              Asset?                 @relation("FeedbackRecording", fields: [recordingId], references: [id], onDelete: SetNull)
   recordingDurationMs    Int?
   recordingFormatVersion Int?
   // The steps derived from the Recording file, `{ startedAt, endedAt, steps }`,
@@ -133,6 +133,18 @@ model Feedback {
   // Recording must clear both.
   recordingSteps         Json?
   recordingStepsVersion  Int?
+  // The form of the Recording: "automatic" (taken before a Selection, attached
+  // after creation) or "narrated" (the subject of its Feedback, created with
+  // it, ADR-0027). Null when the Feedback has no Recording.
+  recordingForm          String?
+  // The identifier the Widget generated when a narrated Recording started, so a
+  // retried upload answers with the Feedback already created (ADR-0029). Null
+  // for every other Feedback.
+  recordingClientId      String?
+  // `{ languages, documentLang }` the Widget read when it sent a narrated
+  // Recording: a hint for its transcription.
+  languageHint           Json?
+  audioSegments          FeedbackAudioSegment[]
 
   assigneeId String?
   assignee   Member? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
@@ -144,11 +156,34 @@ model Feedback {
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
 
+  @@unique([projectId, recordingClientId])
   @@index([projectId])
   @@index([reviewerId])
   @@index([assigneeId])
   @@index([videoId])
   @@map("feedback")
+}
+
+/// One audio part of a narrated Recording, in the container the browser wrote,
+/// kept as uploaded. `startedAt` is on the Recording's wall clock, the same as
+/// its events, so the audio can be joined and synchronised later.
+model FeedbackAudioSegment {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  assetId    String
+  asset      Asset    @relation("FeedbackAudioSegment", fields: [assetId], references: [id], onDelete: Cascade)
+
+  position    Int
+  contentType String
+  startedAt   DateTime
+  durationMs  Int
+
+  @@unique([feedbackId, position])
+  @@index([assetId])
+  @@map("feedback_audio_segments")
 }
 
 /// A Feedback's place within its Status column (ADR-0017). Kept out of the

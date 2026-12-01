@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatNarratedRecordingLabel,
+  getFeedbackTitle,
+} from "./get-feedback-title";
+
+describe("getFeedbackTitle", () => {
+  it("returns the comment when there is one", () => {
+    expect(
+      getFeedbackTitle({
+        comment: "The button is cut",
+        recordingDurationMs: 108_000,
+      }),
+    ).toBe("The button is cut");
+  });
+
+  it("returns the narrated Recording label when the comment is empty", () => {
+    expect(
+      getFeedbackTitle({ comment: "", recordingDurationMs: 108_000 }),
+    ).toBe("Narrated recording, 1 min 48 s");
+  });
+
+  it("treats a whitespace-only comment as empty", () => {
+    expect(
+      getFeedbackTitle({ comment: "  \n", recordingDurationMs: 42_000 }),
+    ).toBe("Narrated recording, 42 s");
+  });
+
+  it("names the Recording without a duration when none is stored", () => {
+    expect(getFeedbackTitle({ comment: "" })).toBe("Narrated recording");
+    expect(getFeedbackTitle({ comment: "", recordingDurationMs: null })).toBe(
+      "Narrated recording",
+    );
+  });
+});
+
+describe("formatNarratedRecordingLabel", () => {
+  it.each([
+    [400, "Narrated recording, 1 s"],
+    [42_400, "Narrated recording, 42 s"],
+    [59_600, "Narrated recording, 1 min"],
+    [120_000, "Narrated recording, 2 min"],
+    [108_000, "Narrated recording, 1 min 48 s"],
+    [300_000, "Narrated recording, 5 min"],
+  ])("formats %i ms as %s", (durationMs, label) => {
+    expect(formatNarratedRecordingLabel(durationMs)).toBe(label);
+  });
+
+  it("drops a zero duration", () => {
+    expect(formatNarratedRecordingLabel(0)).toBe("Narrated recording");
+  });
+});

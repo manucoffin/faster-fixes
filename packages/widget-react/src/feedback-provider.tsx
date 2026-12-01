@@ -47,9 +47,15 @@ type FeedbackProviderProps = {
   captureDiagnostics?: boolean;
   /**
    * Keeps a Recording of the last minute on the page for each Feedback.
-   * Defaults to `true`; set false and the recorder is never loaded.
+   * Defaults to `true`; set false and the recorder is never loaded for it.
+   * This turns off the automatic Recording only, not the narrated one.
    */
   captureRecording?: boolean;
+  /**
+   * Offers Reviewers a narrated Recording: the page and their voice, recorded
+   * on purpose. Defaults to `true`; set false and the Widget never offers it.
+   */
+  narratedRecording?: boolean;
   /**
    * Key/value pairs sent with every Feedback, shown to your team and in
    * mirrored Issues, never to Reviewers. Pass an object, or a synchronous
@@ -130,6 +136,7 @@ export function FeedbackProvider({
   labels,
   captureDiagnostics = true,
   captureRecording = true,
+  narratedRecording = true,
   customMetadata,
   children,
 }: FeedbackProviderProps) {
@@ -154,6 +161,7 @@ export function FeedbackProvider({
       labels: stableLabels,
       captureDiagnostics,
       captureRecording,
+      narratedRecording,
       customMetadata: stableCustomMetadata,
     });
     slot.set(widget);
@@ -171,6 +179,7 @@ export function FeedbackProvider({
     stableLabels,
     captureDiagnostics,
     captureRecording,
+    narratedRecording,
     stableCustomMetadata,
   ]);
 

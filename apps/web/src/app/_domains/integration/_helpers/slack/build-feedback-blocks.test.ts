@@ -2,6 +2,28 @@ import { describe, expect, it } from "vitest";
 import { buildFeedbackBlocks } from "./build-feedback-blocks";
 
 describe("buildFeedbackBlocks", () => {
+  it("names a narrated Recording whose note is empty", () => {
+    const { blocks, text } = buildFeedbackBlocks({
+      feedback: {
+        reviewerName: "Ada",
+        comment: "",
+        recordingDurationMs: 108_000,
+        pageUrl: "https://example.com/settings",
+        browserName: "Chrome",
+        os: "macOS",
+      },
+      status: "new",
+      actor: "human",
+      dashboardUrl: "https://app.example.com/inbox?feedback=fb_1",
+      screenshotUrl: null,
+    });
+
+    expect(text).toBe("New feedback from Ada: Narrated recording, 1 min 48 s");
+    expect(blocks[0]).toMatchObject({
+      text: { text: "*Ada*\nNarrated recording, 1 min 48 s" },
+    });
+  });
+
   it("never puts Custom metadata in the announcement", () => {
     // A full Feedback row, as a caller could hand over, carrying Custom metadata.
     const feedback = {

@@ -45,6 +45,21 @@ export function numberPins(items: Pick<FeedbackItem, "id" | "createdAt">[]) {
   return new Map(byCreation.map((item, index) => [item.id, index + 1]));
 }
 
+/**
+ * Whether the Feedback is about a Selection. A Feedback about a narrated
+ * Recording has none, and never gets a pin.
+ */
+export function hasSelection(
+  item: Pick<FeedbackItem, "selector" | "clickX" | "clickY" | "metadata">,
+) {
+  return (
+    item.selector != null ||
+    item.clickX != null ||
+    item.clickY != null ||
+    Boolean(item.metadata?.selectors)
+  );
+}
+
 export function resolveTarget(item: FeedbackItem) {
   const strategies = item.metadata?.selectors as SelectorStrategies | undefined;
   if (!item.selector && !strategies) return null;

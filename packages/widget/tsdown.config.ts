@@ -14,12 +14,22 @@ import packageJson from "./package.json" with { type: "json" };
 // loader of the recorder file, at 95,256 bytes, with room for the rest of
 // Recording (compression, upload and the comment form's line). Raised to
 // 105,000 for area Selection, at 100,346 bytes with the Pin redrawing the
-// area, with room for the cursor hint.
-const IIFE_MAX_BYTES = 105_000;
+// area, with room for the cursor hint. Raised to 119,000 for the narrated
+// Recording, at 108,107 bytes with its 36 labels, the microphone control and
+// the card before the start, with room for the pill and the send card, whose
+// interface lives in the script while their logic lives in the recorder file.
+// Raised to 121,000 once the whole flow was built, at 119,247 bytes with the
+// focus the cards hand back and the pill's status for screen readers, with
+// room for small fixes; the resume after a page load raises it again.
+const IIFE_MAX_BYTES = 121_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
-const RECORDER_MAX_BYTES = 82_000;
+// Raised to 86,000 for the narrated Recording's audio capture, at 78,073
+// bytes, with room for the local store and the upload, which live there too.
+// Raised to 92,000 for the narrated Recording's limits, at 86,387 bytes, with
+// room for the Diagnostic Trail's budget, which lives there too.
+const RECORDER_MAX_BYTES = 92_000;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));

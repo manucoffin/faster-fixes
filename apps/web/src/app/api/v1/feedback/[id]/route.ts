@@ -19,9 +19,18 @@ import { updateFeedbackComment } from "../_services/update-feedback-comment";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-const UpdateFeedbackSchema = z.object({
-  comment: z.string().trim().min(1),
-});
+// A narrated Recording is the subject of its Feedback, so its note may be
+// cleared; every other Feedback keeps refusing an empty comment.
+function updateFeedbackSchema({
+  recordingForm,
+}: {
+  recordingForm: string | null;
+}) {
+  const comment = z.string().trim();
+  return z.object({
+    comment: recordingForm === "narrated" ? comment : comment.min(1),
+  });
+}
 
 // PUT /api/v1/feedback/:id — edit feedback comment
 export async function PUT(req: NextRequest, { params }: RouteParams) {
@@ -56,7 +65,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
     // Existence comes before the body is read, as it always has: an unknown
     // Feedback with a broken payload answers 404, not 400.
-    await getProjectFeedback({ feedbackId: id, projectId: project.id });
+    const feedback = await getProjectFeedback({
+      feedbackId: id,
+      projectId: project.id,
+    });
 
     let body: unknown;
     try {
@@ -65,7 +77,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const parsed = UpdateFeedbackSchema.safeParse(body);
+    const parsed = updateFeedbackSchema(feedback).safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Validation failed", details: z.flattenError(parsed.error) },

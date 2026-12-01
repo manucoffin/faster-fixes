@@ -88,6 +88,7 @@ export const createJiraIssue = inngest.createFunction(
 
     const description = formatIssueAdf({
       comment: feedback.comment,
+      recordingDurationMs: feedback.recordingDurationMs,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -119,7 +120,7 @@ export const createJiraIssue = inngest.createFunction(
       issue = await createIssue(accessToken, installation.cloudId, {
         jiraProjectId: link.jiraProjectId,
         issueTypeId: link.issueTypeId,
-        summary: formatJiraSummary(feedback.comment),
+        summary: formatJiraSummary(feedback),
         description,
         labels: link.defaultLabels,
       });

@@ -59,6 +59,22 @@ function videoRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe("toAgentFeedbackItem", () => {
+  it("names a narrated Recording whose note is empty", () => {
+    const item = toAgentFeedbackItem(
+      { ...pageRow, comment: "", selector: null, recordingDurationMs: 108_000 },
+      null,
+    );
+    expect(item.comment).toBe("Narrated recording, 1 min 48 s");
+  });
+
+  it("keeps the note of a narrated Recording that has one", () => {
+    const item = toAgentFeedbackItem(
+      { ...pageRow, comment: "Checkout is slow", recordingDurationMs: 108_000 },
+      null,
+    );
+    expect(item.comment).toBe("Checkout is slow");
+  });
+
   it("leaves a page item as the agent API returned it, with null video keys", () => {
     expect(toAgentFeedbackItem(pageRow, SCREENSHOT_URL)).toEqual({
       id: "feedback_1",

@@ -1,3 +1,4 @@
+import { getFeedbackTitle } from "@/app/_domains/feedback";
 import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import type { CustomMetadata } from "@fasterfixes/core";
@@ -62,7 +63,7 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     createdAt: f.createdAt,
     updatedAt: f.updatedAt,
     status: f.status,
-    comment: f.comment,
+    comment: getFeedbackTitle(f),
     pageUrl: f.pageUrl,
     // Null on a page Feedback (ADR-0020).
     videoId: f.videoId,

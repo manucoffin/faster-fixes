@@ -90,3 +90,200 @@ describe("FasterFixesClient.createFeedback", () => {
     });
   });
 });
+
+type XhrAnswer =
+  | { status: number; body: unknown; progress?: [number, number][] }
+  | "network-error";
+
+// Stands in for XMLHttpRequest, the one way a browser reports upload progress.
+function stubXhr(answer: XhrAnswer) {
+  const sent: {
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+    body: FormData;
+  }[] = [];
+
+  class XhrDouble {
+    status = 0;
+    responseText = "";
+    upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+      onprogress: null,
+    };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    ontimeout: (() => void) | null = null;
+    private request = {
+      method: "",
+      url: "",
+      headers: {} as Record<string, string>,
+    };
+
+    open(method: string, url: string) {
+      this.request.method = method;
+      this.request.url = url;
+    }
+
+    setRequestHeader(name: string, value: string) {
+      this.request.headers[name] = value;
+    }
+
+    send(body: FormData) {
+      sent.push({ ...this.request, body });
+      queueMicrotask(() => {
+        if (answer === "network-error") {
+          this.onerror?.();
+          return;
+        }
+        for (const [loaded, total] of answer.progress ?? []) {
+          this.upload.onprogress?.({
+            lengthComputable: true,
+            loaded,
+            total,
+          } as ProgressEvent);
+        }
+        this.status = answer.status;
+        this.responseText = JSON.stringify(answer.body);
+        this.onload?.();
+      });
+    }
+  }
+
+  vi.stubGlobal("XMLHttpRequest", XhrDouble);
+  return sent;
+}
+
+const RECORDING_ID = "3f0c1a52-7c55-4e4b-9a8e-2b1b6a0c9d11";
+
+function narratedUpload() {
+  return {
+    recordingId: RECORDING_ID,
+    data: {
+      pageUrl: "https://site.test/checkout",
+      durationMs: 42_000,
+      formatVersion: 2,
+      languageHint: { languages: ["fr-FR", "en"], documentLang: "fr" },
+      audioSegments: [
+        {
+          contentType: "audio/webm;codecs=opus",
+          startedAt: 1_700_000_000_000,
+          durationMs: 42_000,
+        },
+      ],
+    },
+    events: new Blob([new Uint8Array([0x1f, 0x8b, 8])], {
+      type: "application/gzip",
+    }),
+    audio: [new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" })],
+  };
+}
+
+describe("FasterFixesClient.sendNarratedRecording", () => {
+  it("posts the data, the events and each audio part with the identifier in the query", async () => {
+    const sent = stubXhr({ status: 201, body: { id: "feedback_1" } });
+    const upload = narratedUpload();
+    const secondSegment = new Blob([new Uint8Array([4, 5])], {
+      type: "audio/webm",
+    });
+
+    await client.sendNarratedRecording(
+      { ...upload, audio: [...upload.audio, secondSegment] },
+      "reviewer_token",
+    );
+
+    expect(sent).toHaveLength(1);
+    const { method, url, headers, body } = sent[0]!;
+    expect(method).toBe("POST");
+    expect(url).toBe(
+      `https://api.test/api/v1/feedback/narrated-recording?recordingId=${RECORDING_ID}`,
+    );
+    expect(headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "reviewer_token",
+    });
+
+    expect(JSON.parse(body.get("data") as string)).toEqual(upload.data);
+    const events = body.get("events") as File;
+    expect(new Uint8Array(await events.arrayBuffer())).toEqual(
+      new Uint8Array([0x1f, 0x8b, 8]),
+    );
+    const audio = body.getAll("audio") as File[];
+    expect(
+      await Promise.all(
+        audio.map(async (part) => [
+          ...new Uint8Array(await part.arrayBuffer()),
+        ]),
+      ),
+    ).toEqual([
+      [1, 2, 3],
+      [4, 5],
+    ]);
+    expect(audio.map((part) => part.type)).toEqual([
+      "audio/webm",
+      "audio/webm",
+    ]);
+  });
+
+  it("reports the share of the body sent so far", async () => {
+    stubXhr({
+      status: 201,
+      body: { id: "feedback_1" },
+      progress: [
+        [250, 1000],
+        [1000, 1000],
+      ],
+    });
+    const onProgress = vi.fn();
+
+    await client.sendNarratedRecording(narratedUpload(), "reviewer_token", {
+      onProgress,
+    });
+
+    expect(onProgress.mock.calls).toEqual([[0.25], [1]]);
+  });
+
+  it.each([201, 200])(
+    "answers sent with the Feedback on %i",
+    async (status) => {
+      stubXhr({ status, body: { id: "feedback_1", comment: "" } });
+
+      await expect(
+        client.sendNarratedRecording(narratedUpload(), "reviewer_token"),
+      ).resolves.toEqual({
+        outcome: "sent",
+        feedback: { id: "feedback_1", comment: "" },
+      });
+    },
+  );
+
+  it("tells the resource-limit refusal apart from any other 403", async () => {
+    stubXhr({
+      status: 403,
+      body: {
+        error: "Feedback limit reached",
+        code: "RESOURCE_LIMIT_EXCEEDED",
+      },
+    });
+    await expect(
+      client.sendNarratedRecording(narratedUpload(), "reviewer_token"),
+    ).resolves.toEqual({ outcome: "plan-refused" });
+
+    stubXhr({ status: 403, body: { error: "Origin not allowed" } });
+    await expect(
+      client.sendNarratedRecording(narratedUpload(), "reviewer_token"),
+    ).resolves.toEqual({ outcome: "failed", status: 403 });
+  });
+
+  it("answers failed on a server error and on a network error", async () => {
+    stubXhr({ status: 500, body: { error: "Internal error" } });
+    await expect(
+      client.sendNarratedRecording(narratedUpload(), "reviewer_token"),
+    ).resolves.toEqual({ outcome: "failed", status: 500 });
+
+    stubXhr("network-error");
+    await expect(
+      client.sendNarratedRecording(narratedUpload(), "reviewer_token"),
+    ).resolves.toEqual({ outcome: "failed", status: 0 });
+  });
+});

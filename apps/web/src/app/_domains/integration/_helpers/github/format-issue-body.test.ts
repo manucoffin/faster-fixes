@@ -1,6 +1,6 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
-import { formatIssueBody } from "./format-issue-body";
+import { formatIssueBody, formatIssueTitle } from "./format-issue-body";
 
 const feedback: Parameters<typeof formatIssueBody>[0] = {
   id: "fb_1",
@@ -52,7 +52,31 @@ const todaysOutput = [
   '<sub><a href="https://faster-fixes.com">Faster Fixes</a> · <a href="https://app.example.com/inbox?feedback=fb_1">View in dashboard</a></sub>',
 ].join("\n");
 
+describe("formatIssueTitle", () => {
+  it("keeps a short comment as is", () => {
+    expect(formatIssueTitle({ comment: "The save button does nothing" })).toBe(
+      "The save button does nothing",
+    );
+  });
+
+  it("names a narrated Recording whose note is empty", () => {
+    expect(
+      formatIssueTitle({ comment: "", recordingDurationMs: 108_000 }),
+    ).toBe("Narrated recording, 1 min 48 s");
+  });
+});
+
 describe("formatIssueBody", () => {
+  it("opens on the narrated Recording label when the note is empty", () => {
+    const body = formatIssueBody({
+      ...feedback,
+      comment: "",
+      selector: null,
+      recordingDurationMs: 42_000,
+    });
+    expect(body.startsWith("> Narrated recording, 42 s\n")).toBe(true);
+  });
+
   it("renders a collapsible Custom metadata block after Environment, in declared order", () => {
     const body = formatIssueBody({
       ...feedback,

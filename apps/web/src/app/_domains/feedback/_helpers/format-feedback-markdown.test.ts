@@ -58,6 +58,18 @@ const todaysOutput = [
 ].join("\n");
 
 describe("formatFeedbackAsMarkdown", () => {
+  it("quotes the narrated Recording label when the note is empty", () => {
+    const markdown = formatFeedbackAsMarkdown({
+      ...feedback,
+      comment: "",
+      selector: null,
+      recordingDurationMs: 42_000,
+    });
+    expect(markdown).toContain(
+      "## What's wrong\n\n> Narrated recording, 42 s\n",
+    );
+  });
+
   it("renders Custom metadata between Environment and Diagnostics, in declared order", () => {
     const markdown = formatFeedbackAsMarkdown({
       ...feedback,

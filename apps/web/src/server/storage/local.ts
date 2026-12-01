@@ -26,9 +26,12 @@ const contentTypesByExtension: Record<string, string> = {
   gz: "application/gzip",
   jpeg: "image/jpeg",
   jpg: "image/jpeg",
+  m4a: "audio/mp4",
   mov: "video/quicktime",
   mp4: "video/mp4",
+  ogg: "audio/ogg",
   png: "image/png",
+  webm: "audio/webm",
   webp: "image/webp",
 };
 

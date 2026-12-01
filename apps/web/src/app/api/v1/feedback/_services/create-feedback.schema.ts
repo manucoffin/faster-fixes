@@ -4,6 +4,8 @@ const ConsoleEntrySchema = z.object({
   level: z.enum(["log", "info", "warn", "error", "debug"]),
   message: z.string(),
   timestamp: z.number(),
+  // Consecutive identical messages collapsed into this one entry.
+  count: z.number().int().min(1).optional(),
 });
 
 const NetworkEntrySchema = z.object({
@@ -14,11 +16,30 @@ const NetworkEntrySchema = z.object({
   timestamp: z.number(),
 });
 
-// Defensive caps above the widget's 50/stream bound — reject pathological payloads.
-const DiagnosticTrailSchema = z.object({
-  console: z.array(ConsoleEntrySchema).max(200),
-  network: z.array(NetworkEntrySchema).max(200),
+const LeftOutSchema = z.object({
+  console: z.number().int().nonnegative(),
+  network: z.number().int().nonnegative(),
 });
+
+/**
+ * The whole Trail's ceiling, as UTF-8 JSON: the 256 KB a narrated Recording may
+ * fill during its capture, its two tails of 50 + 50 entries of about 2 KB each
+ * on either side, and the envelope, rounded up.
+ */
+export const DIAGNOSTIC_TRAIL_MAX_BYTES = 768 * 1024;
+
+export const DiagnosticTrailSchema = z
+  .object({
+    console: z.array(ConsoleEntrySchema),
+    network: z.array(NetworkEntrySchema),
+    // Entries the Widget left out of each stream to stay within its budget.
+    leftOut: LeftOutSchema.optional(),
+  })
+  .refine(
+    (trail) =>
+      Buffer.byteLength(JSON.stringify(trail)) <= DIAGNOSTIC_TRAIL_MAX_BYTES,
+    { message: "The Diagnostic Trail exceeds its size limit." },
+  );
 
 export const CreateFeedbackSchema = z.object({
   comment: z.string().trim().min(1),

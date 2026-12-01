@@ -23,8 +23,9 @@ function start(input: unknown, loadRecorder: LoadRecorder): Widget {
     apiOrigin: options.apiOrigin,
   });
   const deferred = createDeferredWidget();
-  // Fetched alongside the config; started at mount, if the Widget mounts.
-  const recorder = options.captureRecording ? loadRecorder() : undefined;
+  // Fetched alongside the config for the automatic Recording; with it off,
+  // only on "Start recording".
+  if (options.captureRecording) void loadRecorder();
 
   // The script tag may run in the head, before `document.body` exists.
   Promise.all([client.getConfig(), whenBodyReady(document)])
@@ -32,7 +33,13 @@ function start(input: unknown, loadRecorder: LoadRecorder): Widget {
       // A later `init` or `destroy` may have landed while the request ran.
       if (deferred.destroyed) return;
       deferred.attach(
-        createWidget({ ...options, client, reviewerToken, config, recorder }),
+        createWidget({
+          ...options,
+          client,
+          reviewerToken,
+          config,
+          loadRecorder,
+        }),
       );
     })
     .catch(() => {

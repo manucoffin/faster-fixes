@@ -1,5 +1,6 @@
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { prisma } from "@workspace/db";
+import { formatNarratedRecording } from "../_helpers/format-narrated-recording";
 
 type ListFeedbacksInput = {
   projectId: string;
@@ -47,6 +48,7 @@ export async function listFeedbacks({
       metadata: f.metadata,
       reviewer: f.reviewer,
       createdAt: f.createdAt,
+      narratedRecording: formatNarratedRecording(f),
     })),
   );
 }

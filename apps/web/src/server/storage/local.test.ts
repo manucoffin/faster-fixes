@@ -39,3 +39,25 @@ describe("LocalStorage.get", () => {
     ).toBeNull();
   });
 });
+
+describe("LocalStorage.head", () => {
+  it.each([
+    ["webm", "audio/webm"],
+    ["ogg", "audio/ogg"],
+    ["m4a", "audio/mp4"],
+  ])("reads a .%s audio segment back as %s", async (extension, contentType) => {
+    const storage = new LocalStorage(root);
+    const key = `feedback-audio/project_1/segment.${extension}`;
+    await storage.put({
+      bucket: BUCKET,
+      key,
+      body: Buffer.from("audio-bytes"),
+      contentType,
+    });
+
+    expect(await storage.head({ bucket: BUCKET, key })).toEqual({
+      size: 11,
+      contentType,
+    });
+  });
+});

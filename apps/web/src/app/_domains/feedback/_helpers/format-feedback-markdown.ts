@@ -11,6 +11,7 @@ import {
   formatNetworkEntry,
 } from "./format-diagnostic-entry";
 import { formatTimelineLines } from "./format-timeline-lines";
+import { getFeedbackTitle } from "./get-feedback-title";
 import {
   mergeRecordingTimeline,
   RECORDING_TIMELINE_MAX_ENTRIES,
@@ -26,6 +27,8 @@ export type FeedbackForMarkdown = {
   id: string;
   status: string;
   comment: string;
+  // Names a narrated Recording whose note is empty.
+  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -122,7 +125,7 @@ function renderFeedbackMarkdown(
   lines.push("");
   lines.push("## What's wrong");
   lines.push("");
-  const quotedComment = f.comment
+  const quotedComment = getFeedbackTitle(f)
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");

@@ -114,6 +114,7 @@ describe("PUT /api/v1/feedback/:id/recording", () => {
           recordingId: RECORDING_ASSET_ID,
           recordingDurationMs: 42000,
           recordingFormatVersion: 1,
+          recordingForm: "automatic",
         },
       }),
     );
