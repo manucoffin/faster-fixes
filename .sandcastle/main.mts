@@ -19,7 +19,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
  * Restrict the round to these GitHub issue numbers. Leave empty to let the
  * agent pick freely from every open `ready-for-agent` issue.
  */
-const ISSUES: number[] = [569, 571, 573, 574, 575, 576];
+const ISSUES: number[] = [578, 579, 580, 581, 582, 583, 584, 585];
 
 /**
  * One issue per iteration, so this needs headroom above `ISSUES.length`: a
