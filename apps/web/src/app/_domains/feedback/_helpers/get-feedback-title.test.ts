@@ -34,6 +34,41 @@ describe("getFeedbackTitle", () => {
   });
 });
 
+describe("getFeedbackTitle with a first sentence", () => {
+  it("prefers the written note to the first sentence", () => {
+    expect(
+      getFeedbackTitle({
+        comment: "The button is cut",
+        recordingDurationMs: 108_000,
+        firstSentence: "Look at this header.",
+      }),
+    ).toBe("The button is cut");
+  });
+
+  it("returns the first sentence when there is no note", () => {
+    expect(
+      getFeedbackTitle({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence: "Look at this header.",
+      }),
+    ).toBe("Look at this header.");
+  });
+
+  it.each([[""], ["   "], [null], [undefined]])(
+    "falls back to the label when the first sentence is %j",
+    (firstSentence) => {
+      expect(
+        getFeedbackTitle({
+          comment: "",
+          recordingDurationMs: 108_000,
+          firstSentence,
+        }),
+      ).toBe("Narrated recording, 1 min 48 s");
+    },
+  );
+});
+
 describe("formatNarratedRecordingLabel", () => {
   it.each([
     [400, "Narrated recording, 1 s"],
