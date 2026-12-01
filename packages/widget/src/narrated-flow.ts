@@ -261,6 +261,11 @@ export function createNarratedFlow({
           pill.notify(options.labels.narratedResumed);
         }
       },
+      onVoicePaused() {
+        if (capture && narration === capture) {
+          pill.notify(options.labels.narratedMicrophonePaused, true);
+        }
+      },
       onStoppedByItself(stopped) {
         if (!capture || narration !== capture) return;
         narration = null;

@@ -36,6 +36,10 @@ async function requestMicrophone(): Promise<Microphone> {
   }
 }
 
+// The microphone reopens in 0.1 to 0.6 s on Chrome and Safari (#503): well
+// past that, the browser is asking the Reviewer.
+const MICROPHONE_PAUSED_AFTER_MS = 1_500;
+
 function release(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop());
 }
@@ -127,7 +131,8 @@ function toCapture({
 /**
  * Goes on with the Recording `stored` holds after a full page load: the page
  * is recorded at once, starting with a full snapshot, and the voice joins as
- * the next segment once the microphone answers, with no gesture. A microphone
+ * the next segment once the microphone answers, with no gesture; while the
+ * browser is still asking, the Recording goes on without voice. A microphone
  * refused or failing, or a recorder that cannot start, stops the Recording by
  * itself. `null` when the page cannot be recorded; the Recording stays on the
  * origin. The caller checks the site's microphone policy first.
@@ -140,6 +145,7 @@ export function resumeNarratedRecording(
     onFailure,
     onLimit,
     onVoiceResumed,
+    onVoicePaused,
     onStoppedByItself,
   }: NarratedResumeOptions,
 ): NarratedCapture | null {
@@ -164,7 +170,12 @@ export function resumeNarratedRecording(
   // Numbered after every segment held: a page session the microphone never
   // answered in has none.
   const segment = Math.max(-1, ...stored.audio.map((held) => held.segment)) + 1;
+  // Firefox asks again at each load when the first answer was not
+  // remembered, while the permission still reads `granted`: no answer yet is
+  // a state, not a refusal.
+  const pausedTimer = setTimeout(onVoicePaused, MICROPHONE_PAUSED_AFTER_MS);
   void requestMicrophone().then((microphone) => {
+    clearTimeout(pausedTimer);
     const voice =
       microphone.outcome === "granted"
         ? startNarratedVoice({

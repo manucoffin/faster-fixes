@@ -139,6 +139,12 @@ export type NarratedResumeOptions = Pick<
   /** Called once the voice is recorded again on this page. */
   onVoiceResumed: () => void;
   /**
+   * Called once when the microphone request has not answered after a short
+   * delay: the browser is asking the Reviewer again. The page is still
+   * recorded; an answer later calls `onVoiceResumed` or `onStoppedByItself`.
+   */
+  onVoicePaused: () => void;
+  /**
    * Called once when the Recording cannot go on on this page: the microphone
    * refused or failing, the recorder unable to start, the store unable to
    * take a write. It is stopped at the last instant it captured, the

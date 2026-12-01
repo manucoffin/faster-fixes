@@ -637,3 +637,139 @@ test.describe("a narrated Recording across several page loads", () => {
     ).toBeGreaterThanOrEqual(2_000);
   });
 });
+
+const PAUSED_LINE = "Microphone paused. Answer your browser to continue.";
+
+// The line beside the pill, not the live region that announces it.
+function pausedLine(page: Page) {
+  return page.getByText(PAUSED_LINE).and(page.locator(":not([role=status])"));
+}
+
+// From the next page on, the microphone request stays unanswered until the
+// test answers it, as Firefox's prompt does when its first answer was not
+// remembered.
+function holdMicrophoneRequest(page: Page) {
+  return page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const original = devices.getUserMedia.bind(devices);
+    const held = window as unknown as {
+      answerMicrophone: (allow: boolean) => void;
+    };
+    devices.getUserMedia = (constraints) =>
+      new Promise((resolve, reject) => {
+        held.answerMicrophone = (allow) => {
+          if (allow) resolve(original(constraints));
+          else reject(new DOMException("Blocked.", "NotAllowedError"));
+        };
+      });
+  });
+}
+
+function answerMicrophone(page: Page, allow: boolean) {
+  return page.evaluate(
+    (answer) =>
+      (
+        window as unknown as { answerMicrophone: (allow: boolean) => void }
+      ).answerMicrophone(answer),
+    allow,
+  );
+}
+
+// Arrives on the second page with the browser still asking: the pill and the
+// paused line show, and the page is still recorded.
+async function arriveWhileAsked(page: Page) {
+  await holdMicrophoneRequest(page);
+  await page.getByRole("link", { name: "Pricing details" }).click();
+  await page.waitForURL("**/e2e/script-embed/second");
+  const pill = page.getByRole("group", { name: PILL_NAME });
+  await expect(pill).toBeVisible();
+  await expect(pausedLine(page)).toBeVisible();
+  // The clock runs on.
+  await expect(pill.getByText(/^0:0[5-9]$/)).toBeVisible({ timeout: 5_000 });
+  expect(
+    await page.evaluate(() => document.activeElement === document.body),
+  ).toBe(true);
+  // Recorded while the browser asks.
+  await page.locator("#page-title").click();
+}
+
+// A click recorded on the last page, after its full snapshot.
+function clicksAfterLastSnapshot(events: Event[]) {
+  const last = events.map(({ type }) => type).lastIndexOf(2);
+  return events
+    .slice(last)
+    .filter(
+      ({ type, data }) => type === 3 && data?.source === 2 && data.type === 2,
+    ).length;
+}
+
+test.describe("a narrated Recording when the browser asks for the microphone again", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("records the page while asked, then resumes the voice as a second segment once allowed", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    await arriveWhileAsked(page);
+
+    await answerMicrophone(page, true);
+    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    await expect(pausedLine(page)).toBeHidden();
+    await page.waitForTimeout(1_500);
+
+    const upload = await stopAndSend(page, api);
+    expect(pageSessions(upload.events as Event[])).toEqual(["load", "load"]);
+    expect(upload.audio).toHaveLength(2);
+    expectSegmentsInOrder(upload.data.audioSegments);
+    // The second segment starts at the answer, after the wait.
+    const [first, second] = upload.data.audioSegments;
+    if (!first || !second) throw new Error("Missing audio segments");
+    expect(
+      second.startedAt - (first.startedAt + first.durationMs),
+    ).toBeGreaterThan(1_500);
+  });
+
+  test("stops when blocked at the prompt and sends the first page's audio only", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    await arriveWhileAsked(page);
+
+    await answerMicrophone(page, false);
+    await expectStoppedCard(page);
+    expect(await liveMicrophoneTracks(page)).toBe(0);
+
+    const upload = await sendWhatWasCaptured(page, api);
+    expect(upload.audio).toHaveLength(1);
+    expect(pageSessions(upload.events as Event[])).toEqual(["load", "load"]);
+  });
+
+  test("gives an ordinary take when stopped while asked, its last page with no voice", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    await arriveWhileAsked(page);
+
+    const upload = await stopAndSend(page, api);
+    expect(upload.audio).toHaveLength(1);
+    expect(upload.data.audioSegments).toHaveLength(1);
+    expect(pageSessions(upload.events as Event[])).toEqual(["load", "load"]);
+    expect(clicksAfterLastSnapshot(upload.events as Event[])).toBeGreaterThan(
+      0,
+    );
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(5_000);
+
+    // Answered after the stop: the microphone is released at once.
+    await answerMicrophone(page, true);
+    await expect.poll(() => liveMicrophoneTracks(page)).toBe(0);
+  });
+});

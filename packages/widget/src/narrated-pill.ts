@@ -22,8 +22,11 @@ export type NarratedPill = {
     readTimeLeft: () => number | null,
     takeFocus: boolean,
   ) => void;
-  /** Shows `text` beside the pill for a moment, and announces it. */
-  notify: (text: string) => void;
+  /**
+   * Shows `text` beside the pill for a moment, or until the next notice when
+   * `lasting`, and announces it.
+   */
+  notify: (text: string, lasting?: boolean) => void;
   /** Announces `text` with nothing shown, as a card that opened by itself. */
   announce: (text: string) => void;
   hide: () => void;
@@ -126,8 +129,11 @@ export function createNarratedPill(
     announce(text) {
       status.textContent = text;
     },
-    notify(text) {
-      notice = { text, until: Date.now() + NOTICE_MS };
+    notify(text, lasting = false) {
+      notice = {
+        text,
+        until: lasting ? Number.POSITIVE_INFINITY : Date.now() + NOTICE_MS,
+      };
       status.textContent = text;
     },
     hide() {
