@@ -1,3 +1,4 @@
+import { gunzipSync, gzipSync } from "node:zlib";
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -326,6 +327,107 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
           durationMs: 60_000,
         },
       ],
+    });
+  });
+
+  describe("a Recording that crossed full page loads", () => {
+    // rrweb's EventType values: Meta, FullSnapshot, IncrementalSnapshot, Custom.
+    const META = 4;
+    const FULL_SNAPSHOT = 2;
+    const INCREMENTAL = 3;
+    const CUSTOM = 5;
+
+    // Three page sessions: a link followed, then a back navigation. Each load
+    // leaves a gap between the last event of one page and the next snapshot.
+    const pageSessions = [
+      { at: STARTED_AT, marker: { navigationType: "load" } },
+      {
+        at: STARTED_AT + 32_000,
+        marker: { navigationType: "load", referrerPath: "/checkout" },
+      },
+      {
+        at: STARTED_AT + 71_000,
+        marker: { navigationType: "back_forward", referrerPath: "/shipping" },
+      },
+    ];
+    const events = pageSessions.flatMap(({ at, marker }) => [
+      { type: META, timestamp: at, data: { href: "", width: 1440 } },
+      { type: FULL_SNAPSHOT, timestamp: at, data: { node: {} } },
+      {
+        type: CUSTOM,
+        timestamp: at,
+        data: { tag: "fasterfixes/page-session", payload: marker },
+      },
+      { type: INCREMENTAL, timestamp: at + 1_000, data: { source: 2 } },
+    ]);
+    // Each segment's recorder started a little after its page loaded.
+    const segments = [
+      {
+        contentType: "audio/webm;codecs=opus",
+        startedAt: STARTED_AT,
+        durationMs: 30_000,
+      },
+      {
+        contentType: "audio/webm;codecs=opus",
+        startedAt: STARTED_AT + 32_400,
+        durationMs: 37_000,
+      },
+      {
+        contentType: "audio/webm;codecs=opus",
+        startedAt: STARTED_AT + 71_300,
+        durationMs: 28_000,
+      },
+    ];
+    // Stop minus start: the gaps between the segments are part of it.
+    const durationMs = 100_000;
+    const eventsBody = gzipSync(JSON.stringify(events));
+
+    function crossedUpload() {
+      return uploadRequest(
+        uploadForm({
+          data: { ...validPayload, durationMs, audioSegments: segments },
+          events: new File([new Uint8Array(eventsBody)], "events.gz", {
+            type: "application/gzip",
+          }),
+          audio: [
+            audioFile("audio/webm", 11),
+            audioFile("audio/webm", 22),
+            audioFile("audio/webm", 33),
+          ],
+        }),
+      );
+    }
+
+    it("accepts it and stores the events file whole, every snapshot and marker included", async () => {
+      const response = await POST(crossedUpload());
+
+      expect(response.status).toBe(201);
+      const [, stored] = putObjectDouble.mock.calls.find(([, object]) =>
+        (object as { key: string }).key.startsWith("feedback-recordings/"),
+      ) as [unknown, { body: Buffer }];
+      expect(JSON.parse(gunzipSync(stored.body).toString())).toEqual(events);
+    });
+
+    it("links the segments in order with their start instants and durations, and a duration over the gaps", async () => {
+      await POST(crossedUpload());
+
+      const audioAssets = createAssetDouble.mock.calls
+        .map(([asset]) => asset as { key: string; size: bigint })
+        .filter((asset) => asset.key.startsWith("feedback-audio/"));
+      const assetIdOfSize = (size: bigint) =>
+        `asset:${audioAssets.find((asset) => asset.size === size)!.key}`;
+
+      const data = createdData();
+      expect(data.recordingDurationMs).toBe(durationMs);
+      expect(data.audioSegments).toEqual({
+        create: segments.map((segment, position) => ({
+          position,
+          assetId: assetIdOfSize(BigInt(11 * (position + 1))),
+          contentType: segment.contentType,
+          startedAt: new Date(segment.startedAt),
+          durationMs: segment.durationMs,
+        })),
+      });
     });
   });
 
