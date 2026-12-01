@@ -480,10 +480,15 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
   });
 
   it("refuses a body above 4 MiB", async () => {
+    // Serialized first: undici keeps enqueuing a FormData body after the route
+    // cancels it, an unhandled rejection a network body never raises.
+    const encoded = new Response(
+      uploadForm({ audio: [audioFile("audio/webm", UPLOAD_MAX_BYTES)] }),
+    );
     const response = await POST(
-      uploadRequest(
-        uploadForm({ audio: [audioFile("audio/webm", UPLOAD_MAX_BYTES)] }),
-      ),
+      uploadRequest(await encoded.arrayBuffer(), {
+        headers: { "content-type": encoded.headers.get("content-type") ?? "" },
+      }),
     );
 
     expect(response.status).toBe(413);
