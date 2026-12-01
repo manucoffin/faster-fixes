@@ -16,7 +16,10 @@ export type NarratedCardMode =
   | "narrated-unavailable";
 
 type NarratedCardActions = {
-  /** "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt. */
+  /**
+   * "Cancel" or "Close", and Escape: nothing recorded, no microphone prompt.
+   * On a take offered at a later load, it stays on the origin.
+   */
   onClose: () => void;
   onStart: () => void;
   /** Receives the note as typed, trimmed; also "Retry" after a failed send. */
@@ -112,6 +115,8 @@ export function createNarratedCard(
   // Holds the focus while every control is disabled, during a send.
   card.tabIndex = -1;
   let shown: NarratedCardMode | null = null;
+  // A take offered at a later load can be closed and offered again.
+  let closable = false;
 
   // Kept across the card after the stop and the send, so a failed send keeps
   // what was typed; emptied with the take.
@@ -147,7 +152,7 @@ export function createNarratedCard(
     if (event.key !== "Escape") return;
     // A take is only dropped by "Discard", asked twice, never by a stray key;
     // a send in flight is not abandoned from the keyboard either.
-    if (shown && TAKE_MODES.has(shown)) return;
+    if (shown && TAKE_MODES.has(shown) && !closable) return;
     onClose();
   });
 
@@ -212,10 +217,11 @@ export function createNarratedCard(
     const send = button(labels.narratedSendButton, "primary", () =>
       onSend(note.value.trim()),
     );
-    // A take offered at a later load is settled, never recorded over.
+    // A take offered at a later load is settled, never recorded over; it can
+    // be closed and is offered again at the next load.
     const actions =
       how === "unsent"
-        ? [discard, send]
+        ? [button(labels.closeButton, "secondary", onClose), discard, send]
         : [
             discard,
             button(labels.narratedRecordAgain, "secondary", onRecordAgain),
@@ -336,6 +342,7 @@ export function createNarratedCard(
       if (!TAKE_MODES.has(mode)) note.value = "";
       if (take.note !== undefined) note.value = take.note;
       shown = mode;
+      closable = mode === "narrated-ready" && take.how === "unsent";
       const view = views[mode](take);
       const title = document.createElement("p");
       title.className = "card-title";

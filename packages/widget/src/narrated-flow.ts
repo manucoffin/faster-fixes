@@ -49,8 +49,10 @@ type NarratedFlowInput = {
   client: FeedbackClient;
   reviewerToken: string;
   loadRecorder: LoadRecorder | undefined;
-  /** Where a narrated Recording can be made; `null` leaves the card out. */
+  /** Where a new narrated Recording can be made; `null` leaves the control out. */
   offer: NarratedRecordingOffer | null;
+  /** Whether a Recording already made is resumed or offered here. */
+  takesPart: boolean;
   host: NarratedFlowHost;
 };
 
@@ -89,6 +91,7 @@ export function createNarratedFlow({
   reviewerToken,
   loadRecorder,
   offer,
+  takesPart,
   host,
 }: NarratedFlowInput): NarratedFlow {
   let mode: NarratedMode | null = null;
@@ -126,13 +129,21 @@ export function createNarratedFlow({
       onDemandPage = null;
     }
     // Dropping the take erases it from the origin: after a send, a discard
-    // or a refusal for the Plan. A failed send keeps it for a retry.
+    // or a refusal for the Plan. A failed send keeps it for a retry. A take
+    // offered at a later load stays on the origin until it is settled, so
+    // closing its card offers it again at the next load.
     if (
       next !== "narrated-ready" &&
       next !== "narrated-sending" &&
       next !== "narrated-send-failed"
     ) {
-      void take?.kept.erase();
+      if (
+        how !== "unsent" ||
+        next === "narrated-sent" ||
+        next === "narrated-plan-refused"
+      ) {
+        void take?.kept.erase();
+      }
       take = null;
       screenshot = null;
       how = "stopped";
@@ -342,18 +353,28 @@ export function createNarratedFlow({
     }, SENT_CLOSE_DELAY_MS);
   }
 
-  const card = offer
-    ? createNarratedCard(document, options.labels, offer.maxDurationSeconds, {
-        onClose: () => host.exit("idle"),
-        onStart: () => void start(),
-        onSend: (note) => void send(note),
-        onNoteChange: (note) => void take?.kept.writeNote(note),
-        // Leaving the ready mode drops the take: nothing is sent.
-        onDiscard: () => host.exit("idle"),
-        onRecordAgain: () => setMode("narrated-intro"),
-        onCommentInstead: () => host.exit("annotating"),
-        onRetryMicrophone: () => void start(),
-      })
+  // Without an offer, the card only settles a Recording already made: the
+  // card before the start, which shows the maximum, is never opened.
+  const card = takesPart
+    ? createNarratedCard(
+        document,
+        options.labels,
+        offer?.maxDurationSeconds ?? 0,
+        {
+          onClose: () => host.exit("idle"),
+          onStart: () => void start(),
+          onSend: (note) => void send(note),
+          onNoteChange: (note) => void take?.kept.writeNote(note),
+          // Leaving the ready mode drops the take: nothing is sent.
+          onDiscard() {
+            void take?.kept.erase();
+            host.exit("idle");
+          },
+          onRecordAgain: () => setMode("narrated-intro"),
+          onCommentInstead: () => host.exit("annotating"),
+          onRetryMicrophone: () => void start(),
+        },
+      )
     : null;
 
   const pill = createNarratedPill(document, options.labels, {
@@ -365,7 +386,8 @@ export function createNarratedFlow({
   return {
     pill: [pill.element, pill.timeLeft, pill.status],
     card: card?.element ?? null,
-    open: card ? () => setMode("narrated-intro") : null,
+    // A held take shown here is replaced only by "Start recording".
+    open: card && offer ? () => setMode("narrated-intro") : null,
     offerHeld: () => void offerHeld(),
     hasFocus() {
       const active = shadow.activeElement;

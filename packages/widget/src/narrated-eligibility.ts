@@ -17,13 +17,14 @@ export type NarratedRecordingOffer = {
   maxDurationSeconds: number;
 };
 
-type OfferInput = {
+type PartInput = {
   /** The `narratedRecording` option. */
   enabled: boolean;
-  config: WidgetConfig;
   client: FeedbackClient;
   browser: BrowserCapabilities;
 };
+
+type OfferInput = PartInput & { config: WidgetConfig };
 
 export function readBrowserCapabilities(window: Window): BrowserCapabilities {
   return {
@@ -66,23 +67,34 @@ export function readNarratedRecordingOffer(
 }
 
 /**
+ * Whether this page takes part in a narrated Recording already started or
+ * left unsent: the option is on, the client can send one and the browser can
+ * record. The server's offer is not consulted: it decides whether a new
+ * Recording may start, and the send settles one already made.
+ */
+export function takesPartInNarratedRecording({
+  enabled,
+  client,
+  browser,
+}: PartInput) {
+  return (
+    enabled &&
+    typeof client.sendNarratedRecording === "function" &&
+    canRecord(browser)
+  );
+}
+
+/**
  * Whether the microphone control is shown, and with which maximum. `null`
  * means absent, with no message: the option is off, the server does not offer
  * it (a server older than the feature sends no field), the browser cannot
  * record, the device is a phone or a tablet, or the client cannot send one.
  */
 export function resolveNarratedRecordingOffer({
-  enabled,
   config,
-  client,
-  browser,
+  ...part
 }: OfferInput): NarratedRecordingOffer | null {
-  if (
-    !enabled ||
-    typeof client.sendNarratedRecording !== "function" ||
-    !canRecord(browser)
-  ) {
-    return null;
-  }
-  return readNarratedRecordingOffer(config);
+  return takesPartInNarratedRecording(part)
+    ? readNarratedRecordingOffer(config)
+    : null;
 }

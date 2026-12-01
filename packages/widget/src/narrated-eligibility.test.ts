@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   readNarratedRecordingOffer,
   resolveNarratedRecordingOffer,
+  takesPartInNarratedRecording,
 } from "./narrated-eligibility.js";
 import type { BrowserCapabilities } from "./narrated-eligibility.js";
 
@@ -138,5 +139,53 @@ describe("readNarratedRecordingOffer", () => {
         narratedRecordingMaxDurationSeconds: 0,
       }),
     ).toBeNull();
+  });
+});
+
+describe("takesPartInNarratedRecording", () => {
+  function takesPart(
+    overrides: {
+      enabled?: boolean;
+      client?: FeedbackClient;
+      browser?: Partial<BrowserCapabilities>;
+    } = {},
+  ) {
+    return takesPartInNarratedRecording({
+      enabled: overrides.enabled ?? true,
+      client: overrides.client ?? client,
+      browser: { ...desktop, ...overrides.browser },
+    });
+  }
+
+  it("takes part with the option on, a client that can send and a browser that can record", () => {
+    expect(takesPart()).toBe(true);
+  });
+
+  it("does not depend on the server offering a new Recording", () => {
+    const notOffered = {
+      ...offeredConfig,
+      narratedRecordingOffered: false,
+    };
+    expect(
+      resolveNarratedRecordingOffer({
+        enabled: true,
+        config: notOffered,
+        client,
+        browser: desktop,
+      }),
+    ).toBeNull();
+    expect(takesPart()).toBe(true);
+  });
+
+  it("does not take part with the option off", () => {
+    expect(takesPart({ enabled: false })).toBe(false);
+  });
+
+  it("does not take part with a client that cannot send one", () => {
+    expect(takesPart({ client: clientWithoutNarrated })).toBe(false);
+  });
+
+  it("does not take part where the browser cannot record", () => {
+    expect(takesPart({ browser: { hasIndexedDb: false } })).toBe(false);
   });
 });

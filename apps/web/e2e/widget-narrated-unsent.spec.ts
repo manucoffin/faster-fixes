@@ -159,6 +159,245 @@ test.describe("an unsent narrated Recording at the next load", () => {
   });
 });
 
+const UNSENT_TITLE = "A recording was not sent";
+const WAITING_MARKER = "fasterfixes-narrated-recording-waiting";
+
+test.describe("an unsent narrated Recording, settled or kept", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+  });
+
+  test("is sent with the page's details and metadata, and the stored page, note and Trail", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    const startedOn = page.url();
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await page.evaluate(() => console.error("trail of the first page"));
+    await stopWithNote(page, "Kept for later.");
+
+    // Another viewport and a page that sets Custom metadata, at the send.
+    await page.setViewportSize({ width: 1111, height: 777 });
+    await page.goto("/e2e/script-embed/inline-init/second");
+    const card = page.getByRole("dialog", { name: UNSENT_TITLE });
+    await expect(card).toBeVisible();
+    await page.evaluate(() => console.error("trail of the offering page"));
+    await card.getByRole("button", { name: "Send" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Recording sent." }),
+    ).toBeVisible();
+
+    const [upload] = api.narratedRecordings();
+    if (!upload) throw new Error("No narrated Recording upload");
+    expect(upload.data.pageUrl).toBe(startedOn);
+    expect(upload.data.comment).toBe("Kept for later.");
+    expect(upload.data.viewportWidth).toBe(1111);
+    expect(upload.data.viewportHeight).toBe(777);
+    expect(upload.data.browserName).toBeTruthy();
+    expect(upload.data.customMetadata).toMatchObject({ app: "script" });
+    const messages =
+      upload.data.diagnosticTrail?.console.map(({ message }) => message) ?? [];
+    expect(messages).toContain("trail of the first page");
+    expect(messages).not.toContain("trail of the offering page");
+    const [request] = api.requestsTo("POST", NARRATED_RECORDING_PATH);
+    expect(request?.headers["x-reviewer-token"]).toBeTruthy();
+  });
+
+  test("shows the failed card with Retry and Discard, and keeps the Recording", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Failing.");
+
+    api.answerNarratedRecording("failed");
+    await page.reload();
+    await page
+      .getByRole("dialog", { name: UNSENT_TITLE })
+      .getByRole("button", { name: "Send" })
+      .click();
+    const failed = page.getByRole("dialog", {
+      name: "The recording could not be sent",
+    });
+    await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(failed.getByRole("button", { name: "Discard" })).toBeVisible();
+    expect(await holdsNarratedRecording(page)).toBe(true);
+  });
+
+  test("shows Discard only on a Plan refusal, and erases the store", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Refused.");
+
+    api.answerNarratedRecording("plan-refused");
+    await page.reload();
+    await page
+      .getByRole("dialog", { name: UNSENT_TITLE })
+      .getByRole("button", { name: "Send" })
+      .click();
+    const refused = page.getByRole("dialog", {
+      name: "The recording could not be sent",
+    });
+    await expect(
+      refused.getByText("This site can no longer receive recordings."),
+    ).toBeVisible();
+    await expect(refused.getByRole("button")).toHaveCount(1);
+    await expect(
+      refused.getByRole("button", { name: "Discard" }),
+    ).toBeVisible();
+    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+  });
+
+  test("closed with Close or Escape, is kept and offered again at the next load", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Later.");
+
+    await page.reload();
+    const card = page.getByRole("dialog", { name: UNSENT_TITLE });
+    await card.getByRole("button", { name: "Close" }).click();
+    await expect(card).toBeHidden();
+    expect(await holdsNarratedRecording(page)).toBe(true);
+
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("textbox")).toHaveValue("Later.");
+    await card.getByRole("textbox").focus();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+    expect(await holdsNarratedRecording(page)).toBe(true);
+
+    await page.reload();
+    await expect(card).toBeVisible();
+    expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
+  });
+
+  test("is replaced by a new Recording only at Start recording", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "The first one.");
+
+    await page.reload();
+    const card = page.getByRole("dialog", { name: UNSENT_TITLE });
+    await expect(card).toBeVisible();
+    // The microphone control opens the card before the start; Cancel keeps
+    // the held Recording.
+    await page.getByRole("button", { name: "Start feedback" }).click();
+    await page.getByRole("button", { name: "Record with your voice" }).click();
+    await page
+      .getByRole("dialog", { name: "Record with your voice" })
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    expect(await holdsNarratedRecording(page)).toBe(true);
+    await page.reload();
+    await expect(card).toBeVisible();
+
+    await card.getByRole("button", { name: "Close" }).click();
+    await stopWithNote(page, "The second one.");
+    await page
+      .getByRole("dialog", { name: "Recording ready" })
+      .getByRole("button", { name: "Send" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Recording sent." }),
+    ).toBeVisible();
+    const uploads = api.narratedRecordings();
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]?.data.comment).toBe("The second one.");
+
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await expect(page.getByRole("dialog", { name: UNSENT_TITLE })).toHaveCount(
+      0,
+    );
+  });
+
+  test("is offered where the config no longer offers a new Recording", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Still mine.");
+
+    api.answerConfig({
+      enabled: true,
+      branding: false,
+      narratedRecordingOffered: false,
+      narratedRecordingMaxDurationSeconds: 300,
+    });
+    await page.reload();
+    await expect(
+      page.getByRole("dialog", { name: UNSENT_TITLE }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Record with your voice" }),
+    ).toHaveCount(0);
+  });
+
+  test("shows nothing and erases nothing where narratedRecording is false", async ({
+    page,
+  }) => {
+    await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Skip this page.");
+
+    await page.goto("/e2e/script-embed/second?narratedRecording=false");
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("dialog", { name: UNSENT_TITLE })).toHaveCount(
+      0,
+    );
+    expect(await holdsNarratedRecording(page)).toBe(true);
+
+    await page.goto("/e2e/script-embed");
+    await expect(
+      page.getByRole("dialog", { name: UNSENT_TITLE }),
+    ).toBeVisible();
+  });
+
+  test("is gone 24 hours after its start, store and marker included", async ({
+    page,
+  }) => {
+    await stubWidgetApi(page);
+    await page.goto("/e2e/script-embed");
+    await stopWithNote(page, "Too old.");
+
+    await page.clock.setFixedTime(Date.now() + 24 * 60 * 60 * 1000 + 60_000);
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Start feedback" }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (key) => window.localStorage.getItem(key),
+          WAITING_MARKER,
+        ),
+      )
+      .toBeNull();
+    await expect(page.getByRole("dialog", { name: UNSENT_TITLE })).toHaveCount(
+      0,
+    );
+    expect(await holdsNarratedRecording(page)).toBe(false);
+  });
+});
+
 test.describe("the recorder file at mount with captureRecording off", () => {
   test.beforeEach(async ({ page, context, browserName }) => {
     if (browserName === "chromium") {

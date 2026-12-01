@@ -59,6 +59,8 @@ type MountInput = {
   loadRecorder: LoadRecorder | undefined;
   /** Where a narrated Recording can be made; `null` leaves the control out. */
   narratedRecording: NarratedRecordingOffer | null;
+  /** Whether a narrated Recording already made is resumed or offered here. */
+  narratedTakesPart: boolean;
 };
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
@@ -108,6 +110,7 @@ export function mountWidget({
   branding,
   loadRecorder,
   narratedRecording,
+  narratedTakesPart,
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
@@ -497,6 +500,7 @@ export function mountWidget({
     reviewerToken,
     loadRecorder,
     offer: narratedRecording,
+    takesPart: narratedTakesPart,
     host: {
       enter: () => setMode("narrated"),
       exit: setMode,
