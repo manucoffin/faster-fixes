@@ -32,7 +32,10 @@ const IIFE_MAX_BYTES = 124_000;
 // bytes, with room for the local store and the upload, which live there too.
 // Raised to 92,000 for the narrated Recording's limits, at 86,387 bytes, with
 // room for the Diagnostic Trail's budget, which lives there too.
-const RECORDER_MAX_BYTES = 92_000;
+// Raised to 95,000 for the resume after a full page load, at 92,556 bytes
+// with the stop-and-send floor, with room for the upload that resumes, the
+// limits and the Trail across pages, the other tabs and the paused line.
+const RECORDER_MAX_BYTES = 95_000;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
