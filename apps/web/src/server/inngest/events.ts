@@ -61,6 +61,14 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
   }),
 });
 
+// Emitted by the upload route when an accepted narrated Recording brings the
+// Organization's count to its Plan's limit, on the cloud only. The handler
+// asks the allowance again before telling the owners.
+export const narratedRecordingLimitReachedEvent = eventType(
+  "subscription/narrated-recording-limit-reached",
+  { schema: z.object({ organizationId: z.string() }) },
+);
+
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),
 });

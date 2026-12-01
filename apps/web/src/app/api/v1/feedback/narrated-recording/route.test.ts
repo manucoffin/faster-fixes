@@ -815,6 +815,120 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     });
   });
 
+  describe("the owners' email when the count is reached", () => {
+    /** The limit-reached events the route emitted. */
+    function limitReachedEvents() {
+      return inngestSendDouble.mock.calls
+        .map(([event]) => event as { name: string; data: unknown })
+        .filter(
+          ({ name }) =>
+            name === "subscription/narrated-recording-limit-reached",
+        );
+    }
+
+    function onProPlanWith(used: number) {
+      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
+        subscriptionRow({ plan: "pro" }),
+      );
+      widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(used);
+    }
+
+    it("emits the event on the pro Plan's send that reaches the count", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 1);
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(30_000) })),
+      );
+
+      expect(response.status).toBe(201);
+      expect(limitReachedEvents()).toEqual([
+        {
+          name: "subscription/narrated-recording-limit-reached",
+          data: { organizationId: ORGANIZATION_ID },
+        },
+      ]);
+    });
+
+    it("emits nothing on a pro Plan send below the count", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 2);
+
+      await POST(uploadRequest(uploadForm({ data: lastingMs(30_000) })));
+
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("emits the event on the free Plan's send that brings the total to its limit", async () => {
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT - 1 });
+
+      await POST(uploadRequest(uploadForm({ data: lastingMs(30_000) })));
+
+      expect(limitReachedEvents()).toEqual([
+        {
+          name: "subscription/narrated-recording-limit-reached",
+          data: { organizationId: ORGANIZATION_ID },
+        },
+      ]);
+    });
+
+    it("emits nothing on a free Plan send below its limit", async () => {
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT - 2 });
+
+      await POST(uploadRequest(uploadForm({ data: lastingMs(30_000) })));
+
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("emits nothing on a send refused at the count", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT);
+
+      await POST(uploadRequest(uploadForm({ data: lastingMs(30_000) })));
+
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("emits nothing on a repeated identifier", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 1);
+      widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+        createdFeedbackRow(),
+      );
+
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(200);
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("emits nothing when the Feedback cannot be written", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 1);
+      widgetApiPrisma.feedback.create.mockRejectedValue(new Error("db down"));
+
+      await POST(uploadRequest(uploadForm({ data: lastingMs(30_000) })));
+
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("never emits the event off the cloud", async () => {
+      vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT - 1 });
+
+      const response = await POST(uploadRequest());
+
+      expect(response.status).toBe(201);
+      expect(limitReachedEvents()).toEqual([]);
+    });
+
+    it("answers success when the event cannot be emitted", async () => {
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 1);
+      inngestSendDouble.mockRejectedValue(new Error("event API down"));
+
+      const response = await POST(
+        uploadRequest(uploadForm({ data: lastingMs(30_000) })),
+      );
+
+      expect(response.status).toBe(201);
+    });
+  });
+
   describe("the Plan's maximum duration", () => {
     it("accepts a Recording within the Plan's duration and its tolerance", async () => {
       onFreePlanWith({});

@@ -25,7 +25,9 @@
  * All or nothing: if storing an object or writing the Feedback fails, what was
  * stored is deleted best-effort and no Feedback exists. An accepted upload
  * writes one usage record with its Feedback, which the paid Plans' monthly
- * count reads; a refused, failed or repeated one writes none.
+ * count reads; a refused, failed or repeated one writes none. The accepted
+ * upload that brings the count to its limit emits the event that tells the
+ * owners, on the cloud only.
  */
 
 import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
@@ -235,6 +237,7 @@ export async function POST(req: NextRequest) {
         assetId: assets.audioAssetIds[position] ?? "",
       })),
       data,
+      reachesCount: narratedCapacity.reachedByOne,
     });
     return NextResponse.json(feedback, { status: 201 });
   } catch (error) {
