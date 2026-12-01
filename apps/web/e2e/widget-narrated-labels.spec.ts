@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
+import type { LabelledEmbed } from "./labelled-embeds";
 import {
   ANGULAR_EMBED,
   REACT_EMBED,
@@ -8,6 +9,7 @@ import {
   SVELTE_EMBED,
   VUE_EMBED,
 } from "./labelled-embeds";
+import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
 import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
@@ -263,9 +265,162 @@ for (const embed of [
   });
 }
 
+const PILL_NAME = "Recording the page and your voice";
+const PAUSED_LINE = "Microphone paused. Answer your browser to continue.";
+
+// Long enough that the time left never hides the line beside the pill.
+const RESUME_CONFIG = { ...CONFIG, narratedRecordingMaxDurationSeconds: 120 };
+
+// The line beside the pill, not the live region that announces it.
+function lineBeside(page: Page, text: string) {
+  return page.getByText(text).and(page.locator(":not([role=status])"));
+}
+
+// The focus stays where the page had it: a card or line that came by itself
+// never takes it into the Widget.
+async function expectFocusOnPage(page: Page) {
+  expect(
+    await page.evaluate(
+      (host) => document.activeElement?.closest(host) ?? null,
+      "[data-ff-widget]",
+    ),
+  ).toBeNull();
+}
+
+// Records, then stays long enough for the recorder to hand over its first
+// timeslice before the page is left.
+async function startRecording(page: Page) {
+  const card = await openStartCard(page);
+  await card.getByRole("button", { name: LABEL.narratedStartButton }).click();
+  const pill = page.getByRole("group", { name: LABEL.narratedStatus });
+  await expect(pill).toBeVisible();
+  await page.waitForTimeout(1_500);
+  return pill;
+}
+
+/**
+ * Walks what a full page load can bring back: the unsent card, the resumed
+ * pill, the line while the browser asks again and the card of a Recording
+ * that could not go on, failing on any default label. Each opens by itself
+ * and leaves the focus on the page.
+ */
+async function expectResumeLabelsEverywhere(page: Page, embed: LabelledEmbed) {
+  const pill = await startRecording(page);
+  await pill.getByRole("button", { name: LABEL.narratedStop }).click();
+  const ready = page.getByRole("dialog", { name: LABEL.narratedReadyTitle });
+  await ready
+    .getByPlaceholder(LABEL.narratedNotePlaceholder)
+    .fill("Une note gardée");
+
+  await embed.reload(page);
+  const unsent = page.getByRole("dialog", { name: LABEL.narratedUnsentTitle });
+  await expect(unsent.getByText(whole(PREFIX.narratedDuration))).toBeVisible();
+  await expect(
+    unsent.getByPlaceholder(LABEL.narratedNotePlaceholder),
+  ).toHaveValue("Une note gardée");
+  await expect(
+    unsent.getByRole("button", { name: LABEL.narratedSendButton }),
+  ).toBeVisible();
+  await expect(
+    unsent.getByRole("button", { name: LABEL.closeButton }),
+  ).toBeVisible();
+  await expect(
+    unsent.getByRole("button", { name: LABEL.narratedRecordAgain }),
+  ).toHaveCount(0);
+  await expectFocusOnPage(page);
+  await expectNoDefaultLabel(page);
+  await unsent
+    .getByRole("button", { name: LABEL.narratedDiscardButton })
+    .click();
+  const confirmUnsent = unsent.getByRole("button", {
+    name: LABEL.narratedDiscardConfirm,
+  });
+  await expect(confirmUnsent).toBeVisible();
+  await expectNoDefaultLabel(page);
+  await confirmUnsent.click();
+  await expect(unsent).toBeHidden();
+
+  await startRecording(page);
+  await embed.reload(page);
+  await expect(pill).toBeVisible();
+  await expect(lineBeside(page, LABEL.narratedResumed)).toBeVisible();
+  await expectFocusOnPage(page);
+  await expectNoDefaultLabel(page);
+  await pill.getByRole("button", { name: LABEL.narratedDiscard }).click();
+  await expect(
+    pill.getByRole("button", { name: LABEL.narratedDiscardConfirm }),
+  ).toBeVisible();
+  await expectNoDefaultLabel(page);
+
+  await holdMicrophoneRequest(page);
+  await embed.reload(page);
+  await expect(pill).toBeVisible();
+  await expect(lineBeside(page, LABEL.narratedMicrophonePaused)).toBeVisible();
+  await expectFocusOnPage(page);
+  await expectNoDefaultLabel(page);
+
+  await answerMicrophone(page, false);
+  const stopped = page.getByRole("dialog", {
+    name: LABEL.narratedStoppedTitle,
+  });
+  await expect(
+    stopped.getByText(LABEL.narratedStoppedOnPageLoad),
+  ).toBeVisible();
+  await expect(stopped.getByText(whole(PREFIX.narratedDuration))).toBeVisible();
+  await expect(
+    stopped.getByPlaceholder(LABEL.narratedNotePlaceholder),
+  ).toBeVisible();
+  await expect(
+    stopped.getByRole("button", { name: LABEL.narratedSendCapturedButton }),
+  ).toBeVisible();
+  await expect(
+    stopped.getByRole("button", { name: LABEL.narratedRecordAgain }),
+  ).toHaveCount(0);
+  await expectFocusOnPage(page);
+  await expectNoDefaultLabel(page);
+  await stopped
+    .getByRole("button", { name: LABEL.narratedDiscardButton })
+    .click();
+  const confirmStopped = stopped.getByRole("button", {
+    name: LABEL.narratedDiscardConfirm,
+  });
+  await expect(confirmStopped).toBeVisible();
+  await expectNoDefaultLabel(page);
+  await confirmStopped.click();
+  await expect(stopped).toBeHidden();
+}
+
+for (const embed of [
+  SCRIPT_EMBED,
+  REACT_EMBED,
+  VUE_EMBED,
+  ANGULAR_EMBED,
+  SVELTE_EMBED,
+]) {
+  test(`narrated Recording labels replace every string of the resume and the unsent Recording (${embed.name})`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60_000);
+    await context.grantPermissions(["microphone"]);
+    await stubWidgetApi(page, { config: RESUME_CONFIG });
+    await seedReviewerToken(page);
+    await seedLabelOverrides(page);
+    await embed.open(page);
+
+    await expectResumeLabelsEverywhere(page, embed);
+  });
+}
+
 // Moves the focus with `key` until `target` has it, as a keyboard user would.
-async function pressUntilFocused(page: Page, key: string, target: Locator) {
-  for (let step = 0; step < 6; step += 1) {
+// `steps` is larger from the top of a page, whose own controls come first.
+async function pressUntilFocused(
+  page: Page,
+  key: string,
+  target: Locator,
+  steps = 6,
+) {
+  for (let step = 0; step < steps; step += 1) {
     if (await target.evaluate((element) => element.matches(":focus"))) return;
     await page.keyboard.press(key);
   }
@@ -385,6 +540,150 @@ for (const embed of [
       expect(api.narratedRecordings()[0]?.data.comment).toBe(
         "Typed from the keyboard.",
       );
+    });
+
+    // Started from the keyboard, left long enough for the recorder to hand
+    // over its first timeslice.
+    async function recordByKeyboard(page: Page) {
+      await openStartCardByKeyboard(page);
+      await page.keyboard.press("Enter");
+      const pill = page.getByRole("group", { name: PILL_NAME });
+      await expect(
+        pill.getByRole("button", { name: "Stop recording" }),
+      ).toBeFocused();
+      await page.waitForTimeout(1_500);
+      return pill;
+    }
+
+    // From wherever the page left the focus, through the page's own
+    // controls, as a keyboard user reaches the Widget after a load.
+    function tabTo(page: Page, target: Locator) {
+      return pressUntilFocused(page, "Tab", target, 40);
+    }
+
+    test("reaches the resumed pill and the unsent card from the keyboard, neither taking the focus from the page", async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(["microphone"]);
+      await stubWidgetApi(page);
+      await open(page);
+      const pill = await recordByKeyboard(page);
+
+      await page.reload();
+      await expect(pill).toBeVisible();
+      await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
+      await expectFocusOnPage(page);
+      const stop = pill.getByRole("button", { name: "Stop recording" });
+      await tabTo(page, stop);
+      await page.keyboard.press("Tab");
+      await expect(
+        pill.getByRole("button", { name: "Discard recording" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(
+        pill.getByRole("button", { name: "Discard?" }),
+      ).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(stop).toBeFocused();
+      await page.keyboard.press("Enter");
+
+      const ready = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(ready.getByRole("button", { name: "Send" })).toBeFocused();
+      await pressUntilFocused(
+        page,
+        "Shift+Tab",
+        ready.getByRole("textbox", { name: "Add a note (optional)" }),
+      );
+      await page.keyboard.type("Typed before the reload.");
+
+      // Offered by itself: the focus stays on the page; Close keeps it.
+      await page.reload();
+      const unsent = page.getByRole("dialog", {
+        name: "A recording was not sent",
+      });
+      await expect(unsent).toBeVisible();
+      await expectFocusOnPage(page);
+      await expect(
+        unsent.getByRole("textbox", { name: "Add a note (optional)" }),
+      ).toHaveValue("Typed before the reload.");
+      await tabTo(page, unsent.getByRole("button", { name: "Close" }));
+      await page.keyboard.press("Enter");
+      await expect(unsent).toBeHidden();
+
+      // Offered again, then discarded, asked twice.
+      await page.reload();
+      await expect(unsent).toBeVisible();
+      await expectFocusOnPage(page);
+      await tabTo(page, unsent.getByRole("button", { name: "Discard" }));
+      await page.keyboard.press("Enter");
+      await expect(
+        unsent.getByRole("button", { name: "Discard?" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(unsent).toBeHidden();
+    });
+
+    test("stops from the keyboard while the browser asks again, and sends the take", async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(["microphone"]);
+      const api = await stubWidgetApi(page);
+      await open(page);
+      const pill = await recordByKeyboard(page);
+
+      await holdMicrophoneRequest(page);
+      await page.reload();
+      await expect(lineBeside(page, PAUSED_LINE)).toBeVisible();
+      await expectFocusOnPage(page);
+      await tabTo(page, pill.getByRole("button", { name: "Stop recording" }));
+      await page.keyboard.press("Enter");
+
+      const ready = page.getByRole("dialog", { name: "Recording ready" });
+      await expect(ready.getByRole("button", { name: "Send" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent.getByRole("button", { name: "Close" })).toBeFocused();
+      expect(api.narratedRecordings()).toHaveLength(1);
+    });
+
+    test("discards or sends what was captured from the keyboard once the prompt is blocked, the card leaving the focus on the page", async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(["microphone"]);
+      const api = await stubWidgetApi(page);
+      await open(page);
+      await recordByKeyboard(page);
+
+      await holdMicrophoneRequest(page);
+      await page.reload();
+      await expect(lineBeside(page, PAUSED_LINE)).toBeVisible();
+      await answerMicrophone(page, false);
+      const stopped = page.getByRole("dialog", { name: "Recording stopped" });
+      await expect(
+        stopped.getByText(
+          "It stopped when the page changed and could not continue.",
+        ),
+      ).toBeVisible();
+      await expectFocusOnPage(page);
+
+      await tabTo(page, stopped.getByRole("button", { name: "Discard" }));
+      await page.keyboard.press("Enter");
+      await expect(
+        stopped.getByRole("button", { name: "Discard?" }),
+      ).toBeFocused();
+      await pressUntilFocused(
+        page,
+        "Tab",
+        stopped.getByRole("button", { name: "Send what was captured" }),
+      );
+      await page.keyboard.press("Enter");
+
+      const sent = page.getByRole("dialog", { name: "Recording sent." });
+      await expect(sent.getByRole("button", { name: "Close" })).toBeFocused();
+      expect(api.narratedRecordings()).toHaveLength(1);
     });
 
     test("leaves the refused card for feedback mode from the keyboard, the focus on the toolbar", async ({

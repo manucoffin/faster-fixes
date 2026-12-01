@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
@@ -724,36 +725,6 @@ const PAUSED_LINE = "Microphone paused. Answer your browser to continue.";
 // The line beside the pill, not the live region that announces it.
 function pausedLine(page: Page) {
   return page.getByText(PAUSED_LINE).and(page.locator(":not([role=status])"));
-}
-
-// From the next page on, the microphone request stays unanswered until the
-// test answers it, as Firefox's prompt does when its first answer was not
-// remembered.
-function holdMicrophoneRequest(page: Page) {
-  return page.addInitScript(() => {
-    const devices = navigator.mediaDevices;
-    const original = devices.getUserMedia.bind(devices);
-    const held = window as unknown as {
-      answerMicrophone: (allow: boolean) => void;
-    };
-    devices.getUserMedia = (constraints) =>
-      new Promise((resolve, reject) => {
-        held.answerMicrophone = (allow) => {
-          if (allow) resolve(original(constraints));
-          else reject(new DOMException("Blocked.", "NotAllowedError"));
-        };
-      });
-  });
-}
-
-function answerMicrophone(page: Page, allow: boolean) {
-  return page.evaluate(
-    (answer) =>
-      (
-        window as unknown as { answerMicrophone: (allow: boolean) => void }
-      ).answerMicrophone(answer),
-    allow,
-  );
 }
 
 // Arrives on the second page with the browser still asking: the pill and the
