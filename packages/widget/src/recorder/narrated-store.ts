@@ -41,6 +41,11 @@ type RecordingRow = NarratedStoreStart & {
   stoppedAt: number | null;
   note: string;
   trail: DiagnosticTrail | null;
+  /**
+   * Set when the Recording could not go on after a page load and was stopped
+   * at the last instant it captured. Absent on rows written before it.
+   */
+  stoppedByItself?: boolean;
 };
 
 type EventsRow = { recordingId: string; events: unknown[] };
@@ -88,7 +93,8 @@ export type NarratedStore = {
   appendAudio: (chunk: NarratedAudioChunk) => Promise<boolean>;
   writeTrail: (trail: DiagnosticTrail | null) => Promise<boolean>;
   writeNote: (note: string) => Promise<boolean>;
-  stop: (stoppedAt: number) => Promise<boolean>;
+  /** `byItself`: it could not go on after a page load. */
+  stop: (stoppedAt: number, byItself?: boolean) => Promise<boolean>;
   requestSend: () => Promise<boolean>;
   read: () => Promise<NarratedStoreReading>;
   erase: () => Promise<boolean>;
@@ -441,10 +447,10 @@ export async function openNarratedStore(
       return update((row) => ({ ...row, note }));
     },
 
-    stop(stoppedAt) {
+    stop(stoppedAt, byItself = false) {
       return update((row) =>
         row.state === "recording"
-          ? { ...row, state: "stopped", stoppedAt }
+          ? { ...row, state: "stopped", stoppedAt, stoppedByItself: byItself }
           : null,
       );
     },

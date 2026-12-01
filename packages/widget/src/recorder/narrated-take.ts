@@ -3,6 +3,7 @@
 import type { DiagnosticTrail } from "@fasterfixes/core";
 
 import type { NarratedAudio, NarratedKept, NarratedTake } from "./contract.js";
+import { narratedStoppedByItselfAt } from "./narrated-load.js";
 import type {
   NarratedStore,
   StoredNarratedRecording,
@@ -109,4 +110,19 @@ export async function toNarratedTake(
     trail: trail ?? (() => recording.trail),
     kept: kept ?? keepNarrated(store),
   };
+}
+
+/**
+ * Stops a Recording that could not go on after a page load at the last
+ * instant it captured, and reads it as a take to offer. Kept as a take even
+ * when the stop cannot be written: what was captured can still be sent.
+ */
+export async function stopNarratedByItself(
+  store: NarratedStore,
+  recording: StoredNarratedRecording,
+  options: TakeOptions,
+): Promise<NarratedTake | null> {
+  const stoppedAt = narratedStoppedByItselfAt(recording);
+  await store.stop(stoppedAt, true);
+  return toNarratedTake(store, { ...recording, stoppedAt }, options);
 }

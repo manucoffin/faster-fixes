@@ -138,6 +138,13 @@ export type NarratedResumeOptions = Pick<
 > & {
   /** Called once the voice is recorded again on this page. */
   onVoiceResumed: () => void;
+  /**
+   * Called once when the Recording cannot go on on this page: the microphone
+   * refused or failing, the recorder unable to start, the store unable to
+   * take a write. It is stopped at the last instant it captured, the
+   * microphone released, and `take` is what was captured, kept on the origin.
+   */
+  onStoppedByItself: (take: NarratedTake) => void;
 };
 
 /** What the Widget reads on the page for the Feedback, at "Send". */
@@ -160,13 +167,19 @@ export type NarratedSendOptions = {
 /**
  * What the origin holds at mount, as the Widget acts on it. `unsent` is a take
  * the Reviewer stopped and left, read back the same shape as a stopped one,
- * with the note they had typed. `resume` is a Recording this tab was making
+ * with the note they had typed; `stoppedByItself` when it was not the
+ * Reviewer who stopped it but a page load it could not go on after. `resume` is a Recording this tab was making
  * before a full page load: `resume` records this page through `page` and
  * answers with the capture in progress, `null` when it cannot go on.
  */
 export type NarratedHeld =
   | { outcome: "nothing" }
-  | { outcome: "unsent"; take: NarratedTake; note: string }
+  | {
+      outcome: "unsent";
+      take: NarratedTake;
+      note: string;
+      stoppedByItself: boolean;
+    }
   | {
       outcome: "resume";
       resume: (

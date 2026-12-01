@@ -165,6 +165,23 @@ describe("openNarratedStore", () => {
     expect(await store.requestSend()).toBe(false);
   });
 
+  it("reads back at the next open whether a Recording stopped by itself", async () => {
+    const clock = setup();
+    const writer = await openOrFail(clock.environment);
+    await writer.begin(start("rec-1", clock.time));
+    expect(await writer.stop(clock.time + 9_000, true)).toBe(true);
+    expect(await writer.requestSend()).toBe(true);
+    writer.close();
+
+    const store = await openOrFail(clock.environment);
+
+    expect(await readOrFail(store)).toMatchObject({
+      state: "sendRequested",
+      stoppedAt: clock.time + 9_000,
+      stoppedByItself: true,
+    });
+  });
+
   it("erases everything", async () => {
     const clock = setup();
     const store = await openOrFail(clock.environment);

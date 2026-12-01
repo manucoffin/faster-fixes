@@ -6,7 +6,11 @@ import type { DiagnosticsRecorder } from "@fasterfixes/core";
 import type { NarratedKept, NarratedTake, PageRecording } from "./contract.js";
 import { createNarratedLimits } from "./narrated-limits.js";
 import type { NarratedStore, NarratedStoreStart } from "./narrated-store.js";
-import { eraser, readNarratedTake } from "./narrated-take.js";
+import {
+  eraser,
+  readNarratedTake,
+  stopNarratedByItself,
+} from "./narrated-take.js";
 import { createNarratedTrail } from "./narrated-trail.js";
 import type { NarratedVoice } from "./narrated-voice.js";
 import { gzipEvents } from "./recording-file.js";
@@ -31,14 +35,22 @@ export type NarratedPageCapture = {
   stop: () => Promise<NarratedTake | null>;
   /** Ends the Recording and erases what the origin held of it. */
   discard: () => void;
+  /**
+   * Ends a resumed Recording that cannot go on, at the last instant it
+   * captured, and hands its take to `onStoppedByItself`; `onFailure` when it
+   * cannot be read. Does nothing on a capture that is not resumed.
+   */
+  stopByItself: () => void;
 };
 
 /**
  * Records the page into the store for the Recording `recording` names, which
  * the store already holds. `null`, the store erased, when the page is not
  * being recorded. A write that fails ends the Recording: everything is
- * dropped and `onFailure` is called once. With `diagnostics` null the Trail
- * the store holds is left as it is.
+ * dropped and `onFailure` is called once. A resumed Recording, the one
+ * `onStoppedByItself` is given for, is stopped by itself instead and nothing
+ * is dropped. With `diagnostics` null the Trail the store holds is left as it
+ * is.
  */
 export function captureNarratedPage({
   store,
@@ -47,6 +59,7 @@ export function captureNarratedPage({
   diagnostics,
   onLimit,
   onFailure,
+  onStoppedByItself,
   now,
 }: {
   store: NarratedStore;
@@ -55,6 +68,7 @@ export function captureNarratedPage({
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
   onLimit: () => void;
   onFailure: () => void;
+  onStoppedByItself?: (take: NarratedTake) => void;
   now: () => number;
 }): NarratedPageCapture | null {
   const { startedAt, maxDurationSeconds } = recording;
@@ -102,7 +116,7 @@ export function captureNarratedPage({
     writes = writes.then(async (ok) => {
       if (!ok) return false;
       const written = await operation().catch(() => false);
-      if (!written) fail();
+      if (!written) failToWrite();
       return written;
     });
     return writes;
@@ -144,7 +158,8 @@ export function captureNarratedPage({
 
   const releasePage = page.narrate((event) => pendingEvents.push(event));
   if (!releasePage) {
-    void forget();
+    // A resumed Recording stays on the origin, for the next load to settle.
+    if (!onStoppedByItself) void forget();
     return null;
   }
 
@@ -177,6 +192,34 @@ export function captureNarratedPage({
     pendingEvents = [];
     void forget();
     onFailure();
+  }
+
+  // On a resumed page, the store failing keeps what it already holds.
+  function failToWrite() {
+    if (onStoppedByItself) stopByItself();
+    else fail();
+  }
+
+  function stopByItself() {
+    if (ended || pageHidden || !onStoppedByItself) return;
+    const report = onStoppedByItself;
+    voice?.discard();
+    end();
+    flushEvents();
+    void writes
+      .then(() => store.read())
+      .then((reading) =>
+        reading.ok && reading.recording
+          ? stopNarratedByItself(store, reading.recording, {
+              emptyContentType: voice?.contentType() ?? "",
+              kept,
+            })
+          : null,
+      )
+      .then((take) => {
+        if (take) report(take);
+        else onFailure();
+      });
   }
 
   // One after the other, so the last note typed is the one kept.
@@ -241,5 +284,6 @@ export function captureNarratedPage({
       pendingEvents = [];
       void forget();
     },
+    stopByItself,
   };
 }

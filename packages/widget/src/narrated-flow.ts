@@ -6,7 +6,7 @@ import type {
 } from "@fasterfixes/core";
 
 import { resolveCustomMetadata } from "./custom-metadata.js";
-import { createNarratedCard } from "./narrated-card.js";
+import { createNarratedCard, isHeld } from "./narrated-card.js";
 import type { NarratedCardMode, NarratedCardTake } from "./narrated-card.js";
 import { readNarratedRecordingOffer } from "./narrated-eligibility.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
@@ -138,7 +138,7 @@ export function createNarratedFlow({
       next !== "narrated-send-failed"
     ) {
       if (
-        how !== "unsent" ||
+        !isHeld(how) ||
         next === "narrated-sent" ||
         next === "narrated-plan-refused"
       ) {
@@ -255,6 +255,11 @@ export function createNarratedFlow({
           pill.notify(options.labels.narratedResumed);
         }
       },
+      onStoppedByItself(stopped) {
+        if (!capture || narration !== capture) return;
+        narration = null;
+        offerKept(stopped, "stoppedOnPageLoad", "");
+      },
     });
     if (!capture) {
       onDemand?.stop();
@@ -297,9 +302,23 @@ export function createNarratedFlow({
       resume(module, held);
       return;
     }
-    take = held.take;
-    how = "unsent";
-    heldNote = held.note;
+    offerKept(
+      held.take,
+      held.stoppedByItself ? "stoppedOnPageLoad" : "unsent",
+      held.note,
+    );
+  }
+
+  // A take kept from a page load: its card opens by itself, with no
+  // Screenshot, which does not survive a load.
+  function offerKept(
+    kept: NarratedTake,
+    keptHow: NarratedCardTake["how"],
+    note: string,
+  ) {
+    take = kept;
+    how = keptHow;
+    heldNote = note;
     setMode("narrated-ready");
   }
 

@@ -127,14 +127,21 @@ function toCapture({
 /**
  * Goes on with the Recording `stored` holds after a full page load: the page
  * is recorded at once, starting with a full snapshot, and the voice joins as
- * the next segment once the microphone answers, with no gesture. `null` when
- * the page cannot be recorded.
+ * the next segment once the microphone answers, with no gesture. A microphone
+ * refused or failing, or a recorder that cannot start, stops the Recording by
+ * itself. `null` when the page cannot be recorded; the Recording stays on the
+ * origin. The caller checks the site's microphone policy first.
  */
 export function resumeNarratedRecording(
   store: NarratedStore,
   stored: StoredNarratedRecording,
   page: PageRecording,
-  { onFailure, onLimit, onVoiceResumed }: NarratedResumeOptions,
+  {
+    onFailure,
+    onLimit,
+    onVoiceResumed,
+    onStoppedByItself,
+  }: NarratedResumeOptions,
 ): NarratedCapture | null {
   const { recordingId, pageUrl, startedAt, maxDurationSeconds } = stored;
   const capture = captureNarratedPage({
@@ -145,22 +152,28 @@ export function resumeNarratedRecording(
     diagnostics: null,
     onLimit,
     onFailure,
+    onStoppedByItself,
     now: Date.now,
   });
-  if (!capture) return null;
+  if (!capture) {
+    store.close();
+    return null;
+  }
   // Numbered after every segment held: a page session the microphone never
   // answered in has none.
   const segment = Math.max(-1, ...stored.audio.map((held) => held.segment)) + 1;
-  if (!isMicrophoneBlocked(document as PolicyDocument)) {
-    void requestMicrophone().then((microphone) => {
-      if (microphone.outcome !== "granted") return;
-      const voice = startNarratedVoice({
-        stream: microphone.stream,
-        segment,
-        now: Date.now,
-      });
-      if (voice && capture.attachVoice(voice)) onVoiceResumed();
-    });
-  }
+  void requestMicrophone().then((microphone) => {
+    const voice =
+      microphone.outcome === "granted"
+        ? startNarratedVoice({
+            stream: microphone.stream,
+            segment,
+            now: Date.now,
+          })
+        : null;
+    // Released by `startNarratedVoice` when its recorder cannot start.
+    if (!voice) capture.stopByItself();
+    else if (capture.attachVoice(voice)) onVoiceResumed();
+  });
   return toCapture(capture);
 }

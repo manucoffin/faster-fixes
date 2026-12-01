@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
+import type { WidgetApiStub } from "./widget-api-stub";
 
 // A narrated Recording goes on across a full page load: a real navigation
 // between pages of one origin, with no interaction on the new page.
@@ -106,5 +108,214 @@ test.describe("a narrated Recording across a full page load", () => {
     for (const part of upload.audio) {
       expect(part.bytes.length).toBeGreaterThan(0);
     }
+  });
+});
+
+// Keeps every stream each page opens, so a test can tell no microphone was
+// requested there.
+function keepMicrophoneStreams(page: Page) {
+  return page.addInitScript(() => {
+    const kept = window as unknown as { microphoneStreams: MediaStream[] };
+    kept.microphoneStreams = [];
+    const devices = navigator.mediaDevices as MediaDevices | undefined;
+    if (!devices) return;
+    const original = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (constraints) => {
+      const stream = await original(constraints);
+      kept.microphoneStreams.push(stream);
+      return stream;
+    };
+  });
+}
+
+function liveMicrophoneTracks(page: Page) {
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as { microphoneStreams: MediaStream[] }
+      ).microphoneStreams
+        .flatMap((stream) => stream.getAudioTracks())
+        .filter((track) => track.readyState === "live").length,
+  );
+}
+
+function holdsNarratedRecording(page: Page) {
+  return page.evaluate(async () => {
+    const name = "fasterfixes-narrated-recording";
+    const databases = await indexedDB.databases();
+    if (!databases.some((database) => database.name === name)) return false;
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise<unknown>((resolve, reject) => {
+      const request = database
+        .transaction("recording", "readonly")
+        .objectStore("recording")
+        .get("current");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    database.close();
+    return row !== undefined;
+  });
+}
+
+// Records about two seconds on the first page and answers when it started.
+async function recordTwoSeconds(page: Page) {
+  await page.goto("/e2e/script-embed");
+  await page.getByRole("button", { name: "Start feedback" }).click();
+  await page.getByRole("button", { name: "Record with your voice" }).click();
+  const startedAt = Date.now();
+  await page.getByRole("button", { name: "Start recording" }).click();
+  const pill = page.getByRole("group", {
+    name: "Recording the page and your voice",
+  });
+  await expect(pill.getByText("0:02")).toBeVisible({ timeout: 5_000 });
+  return startedAt;
+}
+
+// The card of a Recording that could not go on, opened by itself.
+async function expectStoppedCard(page: Page) {
+  const card = page.getByRole("dialog", { name: "Recording stopped" });
+  await expect(card).toBeVisible();
+  await expect(
+    card.getByText("It stopped when the page changed and could not continue."),
+  ).toBeVisible();
+  await expect(card.getByRole("button", { name: "Record again" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("group", { name: "Recording the page and your voice" }),
+  ).toBeHidden();
+  // Opened by itself: the focus stays on the page.
+  expect(
+    await page.evaluate(() => document.activeElement === document.body),
+  ).toBe(true);
+  return card;
+}
+
+// Sends what was captured and answers with the one upload.
+async function sendWhatWasCaptured(page: Page, api: WidgetApiStub) {
+  const card = page.getByRole("dialog", { name: "Recording stopped" });
+  await card.getByRole("button", { name: "Send what was captured" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Recording sent." }),
+  ).toBeVisible();
+  const uploads = api.narratedRecordings();
+  expect(uploads).toHaveLength(1);
+  const [upload] = uploads;
+  if (!upload) throw new Error("No narrated Recording upload");
+  await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+  return upload;
+}
+
+test.describe("a narrated Recording that cannot go on after a page load", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("stops on a page that blocks the microphone, which is never requested, and sends the first page's audio only", async ({
+    page,
+    browserName,
+  }) => {
+    // Firefox ignores the `Permissions-Policy` header unless a preference
+    // turns it on, so the site cannot block its microphone this way.
+    test.skip(
+      browserName !== "chromium",
+      "enforces no Permissions-Policy header",
+    );
+    const api = await stubWidgetApi(page);
+    const startedAt = await recordTwoSeconds(page);
+    const startedOn = page.url();
+
+    await page.goto("/e2e/script-embed/second?microphoneBlocked");
+
+    const card = await expectStoppedCard(page);
+    await expect(card.getByText(/^[2-4] s$/)).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { microphoneStreams: MediaStream[] })
+            .microphoneStreams.length,
+      ),
+    ).toBe(0);
+
+    // Time spent on this page is not in the Recording.
+    await page.waitForTimeout(2_000);
+    const upload = await sendWhatWasCaptured(page, api);
+    expect(upload.data.pageUrl).toBe(startedOn);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt - 2_000);
+    expect(upload.audio).toHaveLength(1);
+    expect(upload.events.filter(({ type }) => type === 2)).toHaveLength(1);
+  });
+
+  test("stops at the last instant captured on a return after the maximum", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page, {
+      config: {
+        enabled: true,
+        branding: false,
+        narratedRecordingOffered: true,
+        narratedRecordingMaxDurationSeconds: 5,
+      },
+    });
+    const startedAt = await recordTwoSeconds(page);
+
+    // A detour away from the site, long enough for the maximum to pass.
+    await page.goto("about:blank");
+    await page.waitForTimeout(Math.max(0, startedAt + 5_500 - Date.now()));
+    await page.goto("/e2e/script-embed/second");
+
+    await expectStoppedCard(page);
+    expect(await liveMicrophoneTracks(page)).toBe(0);
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { microphoneStreams: MediaStream[] })
+            .microphoneStreams.length,
+      ),
+    ).toBe(0);
+
+    const upload = await sendWhatWasCaptured(page, api);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeLessThan(5_000);
+    expect(upload.audio).toHaveLength(1);
+  });
+
+  test("stops when the microphone is refused at the resume, keeps the card at the next load, and discards when asked twice", async ({
+    page,
+  }) => {
+    await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    // From the next page on, the browser answers with a refusal. Revoking the
+    // permission instead would end the first page's track while visible.
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("Refused.", "NotAllowedError"));
+    });
+
+    await page.getByRole("link", { name: "Pricing details" }).click();
+    await page.waitForURL("**/e2e/script-embed/second");
+
+    await expectStoppedCard(page);
+    expect(await liveMicrophoneTracks(page)).toBe(0);
+
+    // Not settled: offered again, still as stopped, at the next load.
+    await page.reload();
+    const card = await expectStoppedCard(page);
+
+    const discard = card.getByRole("button", { name: "Discard" });
+    await discard.click();
+    await card.getByRole("button", { name: "Discard?" }).click();
+    await expect(card).toBeHidden();
+    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
   });
 });

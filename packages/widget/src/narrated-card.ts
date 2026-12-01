@@ -52,9 +52,10 @@ export type NarratedCardTake = {
   /**
    * `atLimit`: stopped by itself at the maximum duration or the weight
    * ceiling. `unsent`: stopped and left unsent at an earlier load, offered
-   * again with no "Record again".
+   * again with no "Record again". `stoppedOnPageLoad`: it could not go on
+   * after a page load, offered as `unsent` is, never recorded over.
    */
-  how: "stopped" | "atLimit" | "unsent";
+  how: "stopped" | "atLimit" | "unsent" | "stoppedOnPageLoad";
   /** The note kept with the take, put in the field when the card opens. */
   note?: string;
 };
@@ -81,6 +82,14 @@ const TAKE_MODES = new Set<NarratedCardMode>([
   "narrated-sending",
   "narrated-send-failed",
 ]);
+
+/**
+ * Whether a take was kept from a page load, so it stays on the origin until
+ * it is settled: one left unsent, or one that could not go on.
+ */
+export function isHeld(how: NarratedCardTake["how"]) {
+  return how === "unsent" || how === "stoppedOnPageLoad";
+}
 
 /** Whole minutes for the card before the start, never below one. */
 function toMinutes(seconds: number) {
@@ -214,19 +223,23 @@ export function createNarratedCard(
     sending = false,
   ): CardView {
     const discard = discardButton();
-    const send = button(labels.narratedSendButton, "primary", () =>
-      onSend(note.value.trim()),
+    const held = isHeld(how);
+    const send = button(
+      how === "stoppedOnPageLoad"
+        ? labels.narratedSendCapturedButton
+        : labels.narratedSendButton,
+      "primary",
+      () => onSend(note.value.trim()),
     );
-    // A take offered at a later load is settled, never recorded over; it can
-    // be closed and is offered again at the next load.
-    const actions =
-      how === "unsent"
-        ? [button(labels.closeButton, "secondary", onClose), discard, send]
-        : [
-            discard,
-            button(labels.narratedRecordAgain, "secondary", onRecordAgain),
-            send,
-          ];
+    // A take kept from a page load is settled, never recorded over; it can be
+    // closed and is offered again at the next load.
+    const actions = held
+      ? [button(labels.closeButton, "secondary", onClose), discard, send]
+      : [
+          discard,
+          button(labels.narratedRecordAgain, "secondary", onRecordAgain),
+          send,
+        ];
     for (const control of actions) {
       control.disabled = sending;
     }
@@ -235,9 +248,13 @@ export function createNarratedCard(
       stopped: labels.narratedReadyTitle,
       atLimit: labels.narratedStoppedTitle,
       unsent: labels.narratedUnsentTitle,
+      stoppedOnPageLoad: labels.narratedStoppedTitle,
     }[how];
     const lines = [labels.narratedDuration(Math.round(durationMs / 1_000))];
     if (how === "atLimit") lines.unshift(labels.narratedStoppedAtLimit);
+    if (how === "stoppedOnPageLoad") {
+      lines.unshift(labels.narratedStoppedOnPageLoad);
+    }
     if (!sending) {
       return { title, lines, body: [note], actions, focus: send };
     }
@@ -342,7 +359,7 @@ export function createNarratedCard(
       if (!TAKE_MODES.has(mode)) note.value = "";
       if (take.note !== undefined) note.value = take.note;
       shown = mode;
-      closable = mode === "narrated-ready" && take.how === "unsent";
+      closable = mode === "narrated-ready" && isHeld(take.how);
       const view = views[mode](take);
       const title = document.createElement("p");
       title.className = "card-title";
