@@ -1,18 +1,26 @@
 import { inngest } from "@/server/inngest";
-import { feedbackCreatedEvent } from "@/server/inngest/events";
+import {
+  buildEvent,
+  feedbackCreatedEvent,
+  feedbackTranscriptSettledEvent,
+} from "@/server/inngest/events";
 import { getStorageBucket, getStorageProvider } from "@/server/storage/config";
 import {
   deleteStorageObjects,
   getStorageObject,
   putStorageObject,
 } from "@/server/storage/objects";
+import { getTranscriptionConfig } from "@/server/transcription/config";
+import { createTranscriber } from "@/server/transcription/transcriber";
 import { prisma } from "@workspace/db";
 import { remuxAudioSegments } from "../_helpers/remux-audio-segments";
 import { createJoinedAudio } from "./create-joined-audio";
+import { updateTranscript } from "./update-transcript";
 
 /**
  * Prepares a narrated Recording's audio once it is stored: its segments are
- * joined into one file with its duration set, on every instance.
+ * joined into one file with its duration set, on every instance; then, where
+ * the instance transcribes, that file is transcribed.
  */
 export const processNarratedRecording = inngest.createFunction(
   {
@@ -28,9 +36,10 @@ export const processNarratedRecording = inngest.createFunction(
       },
     ],
   },
-  async ({ event, step }) =>
-    step.run("join-audio", () =>
-      createJoinedAudio(event.data.feedbackId, {
+  async ({ event, step }) => {
+    const { feedbackId } = event.data;
+    await step.run("join-audio", () =>
+      createJoinedAudio(feedbackId, {
         db: prisma,
         storage: {
           bucket: getStorageBucket(),
@@ -41,5 +50,27 @@ export const processNarratedRecording = inngest.createFunction(
         },
         remux: remuxAudioSegments,
       }),
-    ),
+    );
+
+    const transcription = await step.run("transcribe", () => {
+      const config = getTranscriptionConfig();
+      return updateTranscript(feedbackId, {
+        db: prisma,
+        getAudio: (key) => getStorageObject({ key }),
+        transcriber: config ? createTranscriber(config) : null,
+      });
+    });
+
+    // A step of its own, so a failed send is retried without transcribing again.
+    if (
+      transcription.outcome === "ready" ||
+      transcription.outcome === "empty"
+    ) {
+      await step.sendEvent(
+        "send-transcript-settled",
+        buildEvent(feedbackTranscriptSettledEvent, { feedbackId }),
+      );
+    }
+    return transcription;
+  },
 );

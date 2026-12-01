@@ -25,6 +25,14 @@ export const feedbackRecordingAttachedEvent = eventType(
   { schema: z.object({ feedbackId: z.string() }) },
 );
 
+// Emitted once when a narrated Recording's transcript leaves `pending`, for
+// ready, empty and unavailable alike, so a function holding back an Issue or
+// an announcement can go on.
+export const feedbackTranscriptSettledEvent = eventType(
+  "feedback/transcript-settled",
+  { schema: z.object({ feedbackId: z.string() }) },
+);
+
 export const feedbackIntegrationIssueRequestedEvent = eventType(
   "feedback/integration-issue-requested",
   {
