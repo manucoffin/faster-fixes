@@ -1,0 +1,311 @@
+import { getBrowserInfo } from "@fasterfixes/core";
+import type {
+  DiagnosticsRecorder,
+  FeedbackClient,
+  FeedbackItem,
+} from "@fasterfixes/core";
+
+import { resolveCustomMetadata } from "./custom-metadata.js";
+import { createNarratedCard } from "./narrated-card.js";
+import type { NarratedCardMode } from "./narrated-card.js";
+import { readNarratedRecordingOffer } from "./narrated-eligibility.js";
+import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
+import { createNarratedPill } from "./narrated-pill.js";
+import type { ResolvedDisplayOptions } from "./options.js";
+import type {
+  LoadRecorder,
+  NarratedCapture,
+  NarratedTake,
+  PageRecording,
+} from "./recorder/contract.js";
+import { captureViewportScreenshot } from "./screenshot.js";
+
+type NarratedMode = NarratedCardMode | "narrated-recording";
+
+/** What the narrated flow needs from the Widget that composes it. */
+type NarratedFlowHost = {
+  /** The narrated flow takes over the Widget: no annotation, no Selection, no list. */
+  enter: () => void;
+  /** Hands the Widget back, in annotation mode or idle. */
+  exit: (next: "idle" | "annotating") => void;
+  setToolbarHidden: (hidden: boolean) => void;
+  /** The automatic Recording's rrweb instance, when it runs. */
+  pageRecording: () => PageRecording | null;
+  diagnostics: () => DiagnosticsRecorder | null;
+  /** The Feedback exists: list it and attach the Screenshot taken at the stop. */
+  onSent: (
+    feedback: FeedbackItem,
+    screenshot: Promise<Blob | null> | null,
+  ) => void;
+};
+
+type NarratedFlowInput = {
+  document: Document;
+  shadow: ShadowRoot;
+  options: ResolvedDisplayOptions;
+  client: FeedbackClient;
+  reviewerToken: string;
+  loadRecorder: LoadRecorder | undefined;
+  /** Where a narrated Recording can be made; `null` leaves the card out. */
+  offer: NarratedRecordingOffer | null;
+  host: NarratedFlowHost;
+};
+
+export type NarratedFlow = {
+  /** The pill, its time left and its status, in the toolbar's place. */
+  pill: HTMLElement[];
+  /** Beside the collapsed button, in the list's place. */
+  card: HTMLElement | null;
+  /** Opens the card before the start; `null` when no Recording can be made here. */
+  open: (() => void) | null;
+  /** Whether the focus is on the card or the pill. */
+  hasFocus: () => boolean;
+  /** Releases the microphone and drops the take: the Widget left the flow. */
+  leave: () => void;
+  destroy: () => void;
+};
+
+// Long enough to read "Recording sent." before the card closes by itself.
+const SENT_CLOSE_DELAY_MS = 2_000;
+
+/**
+ * The narrated Recording's flow beside the toolbar: its modes, the capture in
+ * progress, the take, the Screenshot at the stop, the card and the pill. It
+ * talks to the recorder's contract only, never to the origin's store.
+ */
+export function createNarratedFlow({
+  document,
+  shadow,
+  options,
+  client,
+  reviewerToken,
+  loadRecorder,
+  offer,
+  host,
+}: NarratedFlowInput): NarratedFlow {
+  let mode: NarratedMode | null = null;
+  let destroyed = false;
+  // The narrated Recording in progress, then its take once stopped, held
+  // until it is sent or dropped.
+  let narration: NarratedCapture | null = null;
+  // With the automatic Recording off, the page is recorded for the narrated
+  // Recording alone, from its start to its end.
+  let onDemandPage: PageRecording | null = null;
+  let take: NarratedTake | null = null;
+  // The viewport at the stop, held in memory beside the take and attached
+  // once the Feedback exists. Never written to the origin's store.
+  let screenshot: Promise<Blob | null> | null = null;
+  // Whether the take stopped by itself at a limit, for the card after it.
+  let atLimit = false;
+  // Tells a start still waiting on the microphone that it was abandoned.
+  let attempt = 0;
+  let sentTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function setMode(next: NarratedMode | null) {
+    mode = next;
+    // Leaving the Recording by any way but the stop releases the microphone.
+    if (next !== "narrated-recording") {
+      narration?.discard();
+      narration = null;
+      onDemandPage?.stop();
+      onDemandPage = null;
+    }
+    // Dropping the take erases it from the origin: after a send, a discard
+    // or a refusal for the Plan. A failed send keeps it for a retry.
+    if (
+      next !== "narrated-ready" &&
+      next !== "narrated-sending" &&
+      next !== "narrated-send-failed"
+    ) {
+      void take?.kept.erase();
+      take = null;
+      screenshot = null;
+      atLimit = false;
+    }
+    clearTimeout(sentTimer);
+    if (next) host.enter();
+    // The pill stands in the toolbar's place while recording.
+    host.setToolbarHidden(next === "narrated-recording");
+    if (next === "narrated-recording" && narration) {
+      pill.show(narration.startedAt, narration.timeLeftSeconds);
+    } else {
+      pill.hide();
+    }
+    // After the toolbar, so the card takes the focus the toolbar just moved.
+    if (next && next !== "narrated-recording") {
+      card?.show(
+        next,
+        take
+          ? { durationMs: take.durationMs, stoppedAtLimit: atLimit }
+          : undefined,
+      );
+    } else {
+      card?.close();
+    }
+  }
+
+  async function start() {
+    setMode("narrated-prompt");
+    attempt += 1;
+    const current = attempt;
+    const isCurrent = () =>
+      !destroyed && current === attempt && mode === "narrated-prompt";
+    const loaded = offer;
+    // Read again at once, so it runs beside the microphone request. A failed
+    // read goes on with the config loaded at mount.
+    const freshOffer = client
+      .getConfig()
+      .then(readNarratedRecordingOffer, () => loaded);
+    const module = await (loadRecorder?.() ?? null);
+    if (!isCurrent()) return;
+    if (!module || !loaded) {
+      setMode("narrated-unavailable");
+      return;
+    }
+    // The automatic Recording's rrweb instance when it runs, else one of the
+    // narrated Recording's own.
+    const automatic = host.pageRecording();
+    const page = automatic ?? module.startRecording();
+    const onDemand = page === automatic ? null : page;
+    let capture: NarratedCapture | null = null;
+    const started = await module.startNarratedRecording(page, {
+      offer: freshOffer,
+      diagnostics: host.diagnostics(),
+      onFailure() {
+        if (capture && narration === capture) {
+          narration = null;
+          setMode("narrated-unavailable");
+        }
+      },
+      onLimit() {
+        if (capture && narration === capture) void stop(true);
+      },
+    });
+    if (started.outcome !== "started") {
+      onDemand?.stop();
+      if (!isCurrent()) return;
+      setMode(
+        started.outcome === "refused"
+          ? "narrated-microphone-refused"
+          : "narrated-unavailable",
+      );
+      return;
+    }
+    // Granted after "Cancel": the microphone is released at once.
+    if (!isCurrent()) {
+      started.capture.discard();
+      onDemand?.stop();
+      return;
+    }
+    capture = started.capture;
+    narration = capture;
+    onDemandPage = onDemand;
+    setMode("narrated-recording");
+  }
+
+  async function stop(stoppedAtLimit = false) {
+    const capture = narration;
+    if (!capture) return;
+    narration = null;
+    const stopped = await capture.stop();
+    if (destroyed || mode !== "narrated-recording") return;
+    if (!stopped) {
+      setMode("narrated-unavailable");
+      return;
+    }
+    // Once the events have stopped, so the capture's own sandbox frame is
+    // not in them, and before the card shows.
+    screenshot = captureViewportScreenshot();
+    take = stopped;
+    atLimit = stoppedAtLimit;
+    setMode("narrated-ready");
+  }
+
+  // Read after an await: the flow may have moved on during the send.
+  function isSending(sending: NarratedTake) {
+    return !destroyed && mode === "narrated-sending" && take === sending;
+  }
+
+  async function send(note: string) {
+    const sending = take;
+    const pending = screenshot;
+    if (
+      !sending ||
+      (mode !== "narrated-ready" && mode !== "narrated-send-failed")
+    ) {
+      return;
+    }
+    setMode("narrated-sending");
+    const module = await (loadRecorder?.() ?? null);
+    const customMetadata = resolveCustomMetadata(options.customMetadata);
+    const result = module
+      ? await module.sendNarratedRecording(
+          sending,
+          {
+            comment: note,
+            ...getBrowserInfo(),
+            ...(customMetadata && { customMetadata }),
+          },
+          {
+            client,
+            reviewerToken,
+            onProgress: (fraction) => {
+              if (isSending(sending)) card?.setProgress(fraction);
+            },
+          },
+        )
+      : ({ outcome: "failed", status: 0 } as const);
+    if (!isSending(sending)) return;
+    if (result.outcome === "plan-refused") {
+      setMode("narrated-plan-refused");
+      return;
+    }
+    if (result.outcome === "failed") {
+      setMode("narrated-send-failed");
+      return;
+    }
+    setMode("narrated-sent");
+    host.onSent(result.feedback, pending);
+    sentTimer = setTimeout(() => {
+      if (mode === "narrated-sent") host.exit("idle");
+    }, SENT_CLOSE_DELAY_MS);
+  }
+
+  const card = offer
+    ? createNarratedCard(document, options.labels, offer.maxDurationSeconds, {
+        onClose: () => host.exit("idle"),
+        onStart: () => void start(),
+        onSend: (note) => void send(note),
+        onNoteChange: (note) => void take?.kept.writeNote(note),
+        // Leaving the ready mode drops the take: nothing is sent.
+        onDiscard: () => host.exit("idle"),
+        onRecordAgain: () => setMode("narrated-intro"),
+        onCommentInstead: () => host.exit("annotating"),
+        onRetryMicrophone: () => void start(),
+      })
+    : null;
+
+  const pill = createNarratedPill(document, options.labels, {
+    onStop: () => void stop(),
+    // Leaving the recording mode discards the capture and its microphone.
+    onDiscard: () => host.exit("idle"),
+  });
+
+  return {
+    pill: [pill.element, pill.timeLeft, pill.status],
+    card: card?.element ?? null,
+    open: card ? () => setMode("narrated-intro") : null,
+    hasFocus() {
+      const active = shadow.activeElement;
+      if (!active) return false;
+      return (
+        pill.element.contains(active) || Boolean(card?.element.contains(active))
+      );
+    },
+    leave: () => setMode(null),
+    destroy() {
+      destroyed = true;
+      setMode(null);
+    },
+  };
+}
