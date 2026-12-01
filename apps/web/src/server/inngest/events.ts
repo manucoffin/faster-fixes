@@ -33,6 +33,14 @@ export const feedbackTranscriptSettledEvent = eventType(
   { schema: z.object({ feedbackId: z.string() }) },
 );
 
+// Emitted when a Member asks for a new try on an unavailable transcript, or
+// for a first one on a narrated Recording received before the instance
+// transcribed. Starts the same job as a new narrated Recording.
+export const feedbackTranscriptRequestedEvent = eventType(
+  "feedback/transcript-requested",
+  { schema: z.object({ feedbackId: z.string() }) },
+);
+
 export const feedbackIntegrationIssueRequestedEvent = eventType(
   "feedback/integration-issue-requested",
   {

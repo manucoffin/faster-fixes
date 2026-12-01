@@ -334,6 +334,27 @@ describe("createJoinedAudio", () => {
     expect(storage.put).not.toHaveBeenCalled();
   });
 
+  it("runs the remux first on a manual try when no joined file exists", async () => {
+    const { database, objects, deps, segments } = setUp("firefox-ogg");
+    // The first run could not read the audio: the segments stayed.
+    const firstKey = segments[0]?.key ?? "";
+    const intact = objects.get(firstKey) ?? Buffer.alloc(0);
+    objects.set(firstKey, intact.subarray(0, 200));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await createJoinedAudio(FEEDBACK_ID, deps);
+    objects.set(firstKey, intact);
+    const remux = vi.fn(remuxAudioSegments);
+
+    const result = await createJoinedAudio(FEEDBACK_ID, { ...deps, remux });
+
+    expect(remux).toHaveBeenCalledOnce();
+    expect(result.outcome).toBe("joined");
+    expect(
+      database.state.feedback.get(FEEDBACK_ID)?.joinedAudioId,
+    ).not.toBeNull();
+    expect(database.state.segments).toEqual([]);
+  });
+
   it("throws a storage error for the job to retry, writing nothing", async () => {
     const { database, storage, deps } = setUp("firefox-ogg");
     storage.get.mockRejectedValueOnce(new Error("Storage unavailable."));

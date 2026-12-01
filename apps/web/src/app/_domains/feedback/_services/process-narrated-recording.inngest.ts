@@ -2,6 +2,7 @@ import { inngest } from "@/server/inngest";
 import {
   buildEvent,
   feedbackCreatedEvent,
+  feedbackTranscriptRequestedEvent,
   feedbackTranscriptSettledEvent,
 } from "@/server/inngest/events";
 import { getStorageBucket, getStorageProvider } from "@/server/storage/config";
@@ -29,7 +30,8 @@ import {
  * Prepares a narrated Recording's audio once it is stored: its segments are
  * joined into one file with its duration set, on every instance; then, where
  * the instance transcribes, that file is transcribed, in up to five attempts
- * over about an hour. Unreadable audio makes the transcript unavailable.
+ * over about an hour. Unreadable audio makes the transcript unavailable. A
+ * Member's manual try runs it again from the start.
  */
 export const processNarratedRecording = inngest.createFunction(
   {
@@ -43,6 +45,9 @@ export const processNarratedRecording = inngest.createFunction(
         event: feedbackCreatedEvent,
         if: "event.data.narratedRecording == true",
       },
+      // A Member's manual try: the same run, the remux first when no joined
+      // file exists.
+      { event: feedbackTranscriptRequestedEvent },
     ],
   },
   async ({ event, step }) => {
