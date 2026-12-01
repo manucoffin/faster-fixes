@@ -796,6 +796,16 @@ describe("GET /api/v1/feedback", () => {
     );
   });
 
+  it("never selects the transcript of a narrated Recording", async () => {
+    await GET(widgetRequest(ROUTE_URL));
+
+    const [args] = widgetApiPrisma.feedback.findMany.mock.calls[0] as [
+      { include?: Record<string, unknown>; select?: unknown },
+    ];
+    expect(args.select).toBeUndefined();
+    expect(args.include).not.toHaveProperty("transcript");
+  });
+
   it("narrows the list to one page when a url is given", async () => {
     await GET(widgetRequest(`${ROUTE_URL}?url=${ALLOWED_ORIGIN}/checkout`));
 

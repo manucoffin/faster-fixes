@@ -14,6 +14,7 @@ type FeedbackAssets = {
   screenshotId: string | null;
   recordingId: string | null;
   audioSegments: Array<{ assetId: string }>;
+  joinedAudioId?: string | null;
 };
 
 function fakeDb({
@@ -33,7 +34,13 @@ function fakeDb({
       delete: vi.fn().mockResolvedValue(project),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    feedback: { findMany: vi.fn().mockResolvedValue(screenshots) },
+    feedback: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue(
+          screenshots.map((row) => ({ joinedAudioId: null, ...row })),
+        ),
+    },
     video: { findMany: vi.fn().mockResolvedValue(videos) },
   } as unknown as FakeDb;
 }
@@ -129,12 +136,14 @@ describe("deleteProject", () => {
           { screenshotId: { not: null } },
           { recordingId: { not: null } },
           { audioSegments: { some: {} } },
+          { joinedAudioId: { not: null } },
         ],
       },
       select: {
         screenshotId: true,
         recordingId: true,
         audioSegments: { select: { assetId: true } },
+        joinedAudioId: true,
       },
     });
     expect(deleteAssets).toHaveBeenCalledWith([
@@ -169,6 +178,33 @@ describe("deleteProject", () => {
       "audio_2",
       "events_2",
       "audio_3",
+    ]);
+  });
+
+  it("frees the joined audio of each narrated Recording, and the segments of one not joined yet", async () => {
+    const db = fakeDb({
+      screenshots: [
+        {
+          screenshotId: null,
+          recordingId: "events_1",
+          audioSegments: [],
+          joinedAudioId: "joined_1",
+        },
+        {
+          screenshotId: null,
+          recordingId: "events_2",
+          audioSegments: [{ assetId: "audio_1" }],
+        },
+      ],
+    });
+
+    await deleteProject(input, db);
+
+    expect(deleteAssets).toHaveBeenCalledWith([
+      "events_1",
+      "joined_1",
+      "events_2",
+      "audio_1",
     ]);
   });
 });

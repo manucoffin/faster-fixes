@@ -38,6 +38,7 @@ export async function deleteFeedbacks(
       screenshotId: true,
       recordingId: true,
       audioSegments: { select: { assetId: true } },
+      joinedAudioId: true,
     },
   });
 
@@ -52,19 +53,21 @@ export async function deleteFeedbacks(
       f.screenshotId,
       f.recordingId,
       ...f.audioSegments.map((segment) => segment.assetId),
+      f.joinedAudioId,
     ])
     .filter((id): id is string => id !== null);
 
   if (assetIds.length > 0) {
     // A row restored between the read and the delete still references its
-    // screenshot, Recording and audio segments, so only the Assets no Feedback
-    // points to anymore are freed.
+    // screenshot, Recording, audio segments and joined audio, so only the
+    // Assets no Feedback points to anymore are freed.
     const orphaned = await db.asset.findMany({
       where: {
         id: { in: assetIds },
         feedbackScreenshots: { none: {} },
         feedbackRecordings: { none: {} },
         feedbackAudio: { none: {} },
+        feedbackJoinedAudio: { none: {} },
       },
       select: { id: true },
     });

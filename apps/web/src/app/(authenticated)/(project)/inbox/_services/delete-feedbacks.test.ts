@@ -16,6 +16,7 @@ type FakeState = {
     screenshotId: string | null;
     recordingId: string | null;
     audioSegments: Array<{ assetId: string }>;
+    joinedAudioId?: string | null;
   }>;
   deletedCount?: number;
   orphanedAssets?: Array<{ id: string }>;
@@ -32,7 +33,11 @@ function fakeDb({
     project: { findUnique: vi.fn().mockResolvedValue(project) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     feedback: {
-      findMany: vi.fn().mockResolvedValue(candidates),
+      findMany: vi
+        .fn()
+        .mockResolvedValue(
+          candidates.map((row) => ({ joinedAudioId: null, ...row })),
+        ),
       deleteMany: vi.fn().mockResolvedValue({ count: deletedCount }),
     },
     asset: { findMany: vi.fn().mockResolvedValue(orphanedAssets) },
@@ -96,6 +101,7 @@ describe("deleteFeedbacks", () => {
         screenshotId: true,
         recordingId: true,
         audioSegments: { select: { assetId: true } },
+        joinedAudioId: true,
       },
     });
     expect(db.feedback.deleteMany).toHaveBeenCalledWith({
@@ -149,6 +155,7 @@ describe("deleteFeedbacks", () => {
         feedbackScreenshots: { none: {} },
         feedbackRecordings: { none: {} },
         feedbackAudio: { none: {} },
+        feedbackJoinedAudio: { none: {} },
       },
       select: { id: true },
     });
@@ -181,6 +188,7 @@ describe("deleteFeedbacks", () => {
         feedbackScreenshots: { none: {} },
         feedbackRecordings: { none: {} },
         feedbackAudio: { none: {} },
+        feedbackJoinedAudio: { none: {} },
       },
       select: { id: true },
     });
@@ -188,6 +196,51 @@ describe("deleteFeedbacks", () => {
       "events_1",
       "audio_1",
       "audio_2",
+    ]);
+  });
+
+  it("frees the joined audio of a narrated Recording no feedback references anymore", async () => {
+    const db = fakeDb({
+      project,
+      membership: member,
+      candidates: [
+        {
+          screenshotId: null,
+          recordingId: "events_1",
+          audioSegments: [],
+          joinedAudioId: "joined_1",
+        },
+        {
+          screenshotId: null,
+          recordingId: "events_2",
+          audioSegments: [{ assetId: "audio_1" }],
+        },
+      ],
+      orphanedAssets: [
+        { id: "events_1" },
+        { id: "joined_1" },
+        { id: "events_2" },
+        { id: "audio_1" },
+      ],
+    });
+
+    await deleteFeedbacks(input, db);
+
+    expect(db.asset.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["events_1", "joined_1", "events_2", "audio_1"] },
+        feedbackScreenshots: { none: {} },
+        feedbackRecordings: { none: {} },
+        feedbackAudio: { none: {} },
+        feedbackJoinedAudio: { none: {} },
+      },
+      select: { id: true },
+    });
+    expect(deleteAssets).toHaveBeenCalledWith([
+      "events_1",
+      "joined_1",
+      "events_2",
+      "audio_1",
     ]);
   });
 });
