@@ -1,6 +1,6 @@
 export const MISTRAL_EU_BASE_URL = "https://api.eu.mistral.ai";
-// Provisional until the hand verification of #566 records the confirmed id on #565.
-export const MISTRAL_DEFAULT_MODEL = "voxtral-mini-latest";
+// Confirmed on #565: the Voxtral Mini Transcribe model. `voxtral-mini-latest` is the general audio model and returns no segments.
+export const MISTRAL_DEFAULT_MODEL = "voxtral-mini-transcribe-3-0";
 
 const PROVIDERS = ["mistral", "openai-compatible"] as const;
 
