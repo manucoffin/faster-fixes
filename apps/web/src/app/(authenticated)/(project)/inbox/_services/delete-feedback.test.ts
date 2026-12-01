@@ -18,6 +18,7 @@ type FakeFeedback = {
   screenshotId: string | null;
   recordingId: string | null;
   audioSegments: Array<{ assetId: string }>;
+  joinedAudioId: string | null;
   project: { organizationId: string };
 };
 
@@ -39,6 +40,7 @@ const archived: FakeFeedback = {
   screenshotId: null,
   recordingId: null,
   audioSegments: [],
+  joinedAudioId: null,
   project: { organizationId: "org_1" },
 };
 
@@ -116,5 +118,22 @@ describe("deleteFeedback", () => {
       ["audio_1"],
       ["audio_2"],
     ]);
+  });
+
+  it("frees the joined audio of a narrated Recording", async () => {
+    const db = fakeDb(
+      { ...archived, recordingId: "events_1", joinedAudioId: "joined_1" },
+      { id: "member_1" },
+    );
+
+    await deleteFeedback(input, db);
+
+    expect(vi.mocked(deleteAsset).mock.calls).toEqual([
+      ["events_1"],
+      ["joined_1"],
+    ]);
+    expect(db.feedback.delete).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+    });
   });
 });

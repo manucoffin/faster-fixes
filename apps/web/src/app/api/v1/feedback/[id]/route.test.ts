@@ -432,6 +432,22 @@ describe("DELETE /api/v1/feedback/:id", () => {
     ]);
   });
 
+  it("frees the events and the joined audio of a narrated Recording", async () => {
+    widgetApiPrisma.feedback.delete.mockResolvedValue(
+      feedbackRow({
+        comment: "",
+        recordingId: "events_1",
+        audioSegments: [],
+        joinedAudioId: "joined_1",
+      }),
+    );
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(204);
+    expect(deleteAssetDouble.mock.calls).toEqual([["events_1"], ["joined_1"]]);
+  });
+
   // Any active Reviewer of the Project may delete any of its Feedback: the
   // handler scopes the lookup to the Project, not to the submitter.
   it("deletes a feedback submitted by another reviewer of the project", async () => {
