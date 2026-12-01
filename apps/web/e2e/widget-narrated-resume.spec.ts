@@ -773,3 +773,107 @@ test.describe("a narrated Recording when the browser asks for the microphone aga
     await expect.poll(() => liveMicrophoneTracks(page)).toBe(0);
   });
 });
+
+// Safari keeps the page in its back/forward cache even while recording, and
+// restores it with an ended microphone track. No browser under test does, so
+// the page is hidden and shown again as restored by hand, its microphone
+// ended in between.
+function leaveAndRestoreFromCache(page: Page) {
+  return page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+    const { microphoneStreams } = window as unknown as {
+      microphoneStreams: MediaStream[];
+    };
+    microphoneStreams
+      .flatMap((stream) => stream.getAudioTracks())
+      .forEach((track) => {
+        track.stop();
+        track.dispatchEvent(new Event("ended"));
+      });
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent("pageshow", { persisted: true }),
+        );
+        resolve();
+      }, 500);
+    });
+  });
+}
+
+test.describe("a narrated Recording on a page restored from the back/forward cache", () => {
+  test.beforeEach(async ({ page, context, browserName }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["microphone"]);
+    }
+    await seedReviewerToken(page);
+    await keepMicrophoneStreams(page);
+  });
+
+  test("drops nothing while hidden, and goes on with a new segment, snapshot and back/forward marker", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    // Recorded before the page is hidden.
+    await page.locator("#page-title").click();
+
+    await leaveAndRestoreFromCache(page);
+    await expect(page.getByRole("group", { name: PILL_NAME })).toBeVisible();
+    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.activeElement === document.body),
+    ).toBe(true);
+    // The microphone was asked for again, with no gesture.
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { microphoneStreams: MediaStream[] })
+            .microphoneStreams.length,
+      ),
+    ).toBe(2);
+    expect(await liveMicrophoneTracks(page)).toBe(1);
+    await page.waitForTimeout(1_500);
+
+    const upload = await stopAndSend(page, api);
+    const events = upload.events as Event[];
+    expect(pageSessions(events)).toEqual(["load", "back_forward"]);
+    const restoredAt = events.map(({ type }) => type).lastIndexOf(2);
+    expect(
+      events
+        .slice(0, restoredAt)
+        .filter(
+          ({ type, data }) =>
+            type === 3 && data?.source === 2 && data.type === 2,
+        ),
+    ).not.toHaveLength(0);
+    expect(upload.audio).toHaveLength(2);
+    expectSegmentsInOrder(upload.data.audioSegments);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(4_000);
+    await expect.poll(() => liveMicrophoneTracks(page)).toBe(0);
+  });
+
+  test("stops by itself when the microphone is refused at the restore, and sends what was captured", async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await recordTwoSeconds(page);
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("Refused.", "NotAllowedError"));
+    });
+
+    await leaveAndRestoreFromCache(page);
+    await expectStoppedCard(page);
+    expect(await liveMicrophoneTracks(page)).toBe(0);
+
+    const upload = await sendWhatWasCaptured(page, api);
+    expect(upload.audio).toHaveLength(1);
+    expect(pageSessions(upload.events as Event[])).toEqual([
+      "load",
+      "back_forward",
+    ]);
+  });
+});

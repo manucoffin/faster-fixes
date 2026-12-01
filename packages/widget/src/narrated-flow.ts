@@ -17,6 +17,7 @@ import type {
   LoadRecorder,
   NarratedCapture,
   NarratedHeld,
+  NarratedResumeOptions,
   NarratedTake,
   PageRecording,
   RecorderModule,
@@ -200,15 +201,7 @@ export function createNarratedFlow({
     const started = await module.startNarratedRecording(page, {
       offer: freshOffer,
       diagnostics: host.diagnostics(),
-      onFailure() {
-        if (capture && narration === capture) {
-          narration = null;
-          setMode("narrated-unavailable");
-        }
-      },
-      onLimit() {
-        if (capture && narration === capture) void stop(true);
-      },
+      ...captureCallbacks(() => capture),
     });
     if (started.outcome !== "started") {
       onDemand?.stop();
@@ -232,6 +225,41 @@ export function createNarratedFlow({
     setMode("narrated-recording");
   }
 
+  // What a capture tells the flow, once it is the one in progress. A started
+  // Recording takes the resume's too: Safari restores its page from the
+  // back/forward cache.
+  function captureCallbacks(
+    current: () => NarratedCapture | null,
+  ): NarratedResumeOptions {
+    const isCurrent = () => {
+      const capture = current();
+      return capture !== null && narration === capture;
+    };
+    return {
+      onFailure() {
+        if (!isCurrent()) return;
+        narration = null;
+        setMode("narrated-unavailable");
+      },
+      onLimit() {
+        if (isCurrent()) void stop(true);
+      },
+      onVoiceResumed() {
+        if (isCurrent()) pill.notify(options.labels.narratedResumed);
+      },
+      onVoicePaused() {
+        if (isCurrent()) {
+          pill.notify(options.labels.narratedMicrophonePaused, true);
+        }
+      },
+      onStoppedByItself(stopped) {
+        if (!isCurrent()) return;
+        narration = null;
+        offerKept(stopped, "stoppedOnPageLoad", "");
+      },
+    };
+  }
+
   // The page recording a narrated Recording goes through: the automatic
   // Recording's rrweb instance when it runs, else one of its own.
   function pageFor(module: RecorderModule) {
@@ -246,32 +274,10 @@ export function createNarratedFlow({
   ) {
     const { page, onDemand } = pageFor(module);
     let capture: NarratedCapture | null = null;
-    capture = held.resume(page, {
-      onFailure() {
-        if (capture && narration === capture) {
-          narration = null;
-          setMode("narrated-unavailable");
-        }
-      },
-      onLimit() {
-        if (capture && narration === capture) void stop(true);
-      },
-      onVoiceResumed() {
-        if (capture && narration === capture) {
-          pill.notify(options.labels.narratedResumed);
-        }
-      },
-      onVoicePaused() {
-        if (capture && narration === capture) {
-          pill.notify(options.labels.narratedMicrophonePaused, true);
-        }
-      },
-      onStoppedByItself(stopped) {
-        if (!capture || narration !== capture) return;
-        narration = null;
-        offerKept(stopped, "stoppedOnPageLoad", "");
-      },
-    });
+    capture = held.resume(
+      page,
+      captureCallbacks(() => capture),
+    );
     if (!capture) {
       onDemand?.stop();
       return;

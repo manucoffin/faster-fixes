@@ -397,6 +397,36 @@ describe("openNarratedStore", () => {
     ]);
   });
 
+  it("goes on writing on a page restored from the back/forward cache, the hide's events kept in their place", async () => {
+    const clock = setup();
+    const store = await openOrFail(clock.environment);
+    await store.begin(start("rec-1", clock.time));
+    await store.appendEvents([{ type: 2, session: 1 }]);
+    await store.appendAudio(chunk(0, [1, 2], 1_000));
+    // Hidden into the cache: the last events go to localStorage, and the
+    // audio the dying recorder hands over is refused without throwing.
+    clock.environment.page.dispatchEvent(new Event("pagehide"));
+    expect(await store.appendEvents([{ type: 3, session: 1 }])).toBe(true);
+    expect(await store.appendAudio(chunk(0, [3], 2_000))).toBe(false);
+
+    clock.environment.page.dispatchEvent(new Event("pageshow"));
+    await store.appendEvents([{ type: 2, session: 2 }]);
+    await store.appendAudio(chunk(1, [4], 1_000));
+
+    const recording = await readOrFail(store);
+    expect(recording?.events).toEqual([
+      { type: 2, session: 1 },
+      { type: 3, session: 1 },
+      { type: 2, session: 2 },
+    ]);
+    expect(recording?.audio.map(({ segment }) => segment)).toEqual([0, 1]);
+    expect(
+      clock.environment.localStorage?.getItem(
+        "fasterfixes-narrated-recording-tail",
+      ),
+    ).toBeNull();
+  });
+
   it("reports a store that cannot be opened without throwing", async () => {
     const clock = setup();
     const throwing = {

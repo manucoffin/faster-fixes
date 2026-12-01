@@ -130,20 +130,24 @@ export type NarratedStartOptions = {
   onLimit: () => void;
   /** The page's Ring Buffer; `null` with `captureDiagnostics: false`. */
   diagnostics: Pick<DiagnosticsRecorder, "snapshot" | "subscribe"> | null;
-};
+} & NarratedResumeCallbacks;
 
-export type NarratedResumeOptions = Pick<
-  NarratedStartOptions,
-  "onFailure" | "onLimit"
-> & {
-  /** Called once the voice is recorded again on this page. */
+/**
+ * Where the voice is asked for again with no gesture: after a full page load,
+ * and on a page restored from the back/forward cache.
+ */
+export type NarratedReopenOptions = {
+  /** Called each time the voice is recorded again on this page. */
   onVoiceResumed: () => void;
   /**
-   * Called once when the microphone request has not answered after a short
+   * Called when the microphone request has not answered after a short
    * delay: the browser is asking the Reviewer again. The page is still
    * recorded; an answer later calls `onVoiceResumed` or `onStoppedByItself`.
    */
   onVoicePaused: () => void;
+};
+
+type NarratedResumeCallbacks = NarratedReopenOptions & {
   /**
    * Called once when the Recording cannot go on on this page: the microphone
    * refused or failing, the recorder unable to start, the store unable to
@@ -152,6 +156,12 @@ export type NarratedResumeOptions = Pick<
    */
   onStoppedByItself: (take: NarratedTake) => void;
 };
+
+export type NarratedResumeOptions = Pick<
+  NarratedStartOptions,
+  "onFailure" | "onLimit"
+> &
+  NarratedResumeCallbacks;
 
 /** What the Widget reads on the page for the Feedback, at "Send". */
 export type NarratedFeedbackDetails = Omit<

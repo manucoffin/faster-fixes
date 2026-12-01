@@ -1,5 +1,6 @@
 import type {
   NarratedCapture,
+  NarratedReopenOptions,
   NarratedResumeOptions,
   NarratedStart,
   NarratedStartOptions,
@@ -8,6 +9,7 @@ import type {
 import { isMicrophoneBlocked } from "./microphone-policy.js";
 import type { PolicyDocument } from "./microphone-policy.js";
 import { captureNarratedPage } from "./narrated-page-capture.js";
+import type { NarratedPageCapture } from "./narrated-page-capture.js";
 import { openWindowNarratedStore } from "./narrated-store.js";
 import type {
   NarratedStore,
@@ -45,16 +47,67 @@ function release(stream: MediaStream) {
 }
 
 /**
+ * Asks for the microphone again for the capture `capture()` names, with no
+ * gesture, and records its answer as the next segment. Each call supersedes
+ * the one before: a late answer to an earlier call is released.
+ */
+function voiceReopener(
+  capture: () => NarratedPageCapture | null,
+  { onVoiceResumed, onVoicePaused }: NarratedReopenOptions,
+) {
+  let attempt = 0;
+  let pausedTimer: ReturnType<typeof setTimeout> | undefined;
+  return () => {
+    attempt += 1;
+    const current = attempt;
+    clearTimeout(pausedTimer);
+    // Firefox asks again at each load when the first answer was not
+    // remembered, while the permission still reads `granted`: no answer yet
+    // is a state, not a refusal.
+    pausedTimer = setTimeout(onVoicePaused, MICROPHONE_PAUSED_AFTER_MS);
+    void requestMicrophone().then((microphone) => {
+      const reopened = capture();
+      if (current !== attempt || !reopened) {
+        if (microphone.outcome === "granted") release(microphone.stream);
+        return;
+      }
+      clearTimeout(pausedTimer);
+      const voice =
+        microphone.outcome === "granted"
+          ? startNarratedVoice({
+              stream: microphone.stream,
+              segment: reopened.nextSegment(),
+              now: Date.now,
+            })
+          : null;
+      // Released by `startNarratedVoice` when its recorder cannot start.
+      if (!voice) reopened.stopByItself();
+      else if (reopened.attachVoice(voice)) onVoiceResumed();
+    });
+  };
+}
+
+/**
  * Requests the microphone while the config read again on "Start recording"
  * settles, then records the voice as the Recording's first segment and the
  * page through `page`'s rrweb instance, until `stop` or `discard`. Everything
  * is written to the origin's local store as it is produced, and the take is
  * read back from it at the stop. Never throws: a failure releases the
- * microphone and erases the store.
+ * microphone and erases the store. A page restored from the back/forward
+ * cache goes on as a resumed one: the voice is asked for again, with no
+ * gesture, and a Recording that cannot go on is stopped by itself.
  */
 export async function startNarratedRecording(
   page: PageRecording,
-  { onFailure, onLimit, offer, diagnostics }: NarratedStartOptions,
+  {
+    onFailure,
+    onLimit,
+    offer,
+    diagnostics,
+    onVoiceResumed,
+    onVoicePaused,
+    onStoppedByItself,
+  }: NarratedStartOptions,
 ): Promise<NarratedStart> {
   // Never prompts on a site that denies the microphone.
   if (isMicrophoneBlocked(document as PolicyDocument)) {
@@ -102,13 +155,20 @@ export async function startNarratedRecording(
     return { outcome: "failed" };
   }
 
-  const capture = captureNarratedPage({
+  let capture: NarratedPageCapture | null = null;
+  const reopenVoice = voiceReopener(() => capture, {
+    onVoiceResumed,
+    onVoicePaused,
+  });
+  capture = captureNarratedPage({
     store,
     page,
     recording,
     diagnostics,
     onLimit,
     onFailure,
+    onStoppedByItself,
+    onRestored: reopenVoice,
     now: Date.now,
   });
   if (!capture) {
@@ -150,7 +210,12 @@ export function resumeNarratedRecording(
   }: NarratedResumeOptions,
 ): NarratedCapture | null {
   const { recordingId, pageUrl, startedAt, maxDurationSeconds } = stored;
-  const capture = captureNarratedPage({
+  let capture: NarratedPageCapture | null = null;
+  const reopenVoice = voiceReopener(() => capture, {
+    onVoiceResumed,
+    onVoicePaused,
+  });
+  capture = captureNarratedPage({
     store,
     page,
     recording: { recordingId, pageUrl, startedAt, maxDurationSeconds },
@@ -161,32 +226,13 @@ export function resumeNarratedRecording(
     onLimit,
     onFailure,
     onStoppedByItself,
+    onRestored: reopenVoice,
     now: Date.now,
   });
   if (!capture) {
     store.close();
     return null;
   }
-  // Numbered after every segment held: a page session the microphone never
-  // answered in has none.
-  const segment = Math.max(-1, ...stored.audio.map((held) => held.segment)) + 1;
-  // Firefox asks again at each load when the first answer was not
-  // remembered, while the permission still reads `granted`: no answer yet is
-  // a state, not a refusal.
-  const pausedTimer = setTimeout(onVoicePaused, MICROPHONE_PAUSED_AFTER_MS);
-  void requestMicrophone().then((microphone) => {
-    clearTimeout(pausedTimer);
-    const voice =
-      microphone.outcome === "granted"
-        ? startNarratedVoice({
-            stream: microphone.stream,
-            segment,
-            now: Date.now,
-          })
-        : null;
-    // Released by `startNarratedVoice` when its recorder cannot start.
-    if (!voice) capture.stopByItself();
-    else if (capture.attachVoice(voice)) onVoiceResumed();
-  });
+  reopenVoice();
   return toCapture(capture);
 }

@@ -56,16 +56,22 @@ export type NarratedPageCapture = {
    * cannot be read. Does nothing on a capture that is not resumed.
    */
   stopByItself: () => void;
+  /** The number the next audio segment takes. */
+  nextSegment: () => number;
 };
 
 /**
  * Records the page into the store for the Recording `recording` names, which
  * the store already holds. `null`, the store erased, when the page is not
  * being recorded. A write that fails ends the Recording: everything is
- * dropped and `onFailure` is called once. A resumed Recording, the one
- * `onStoppedByItself` is given for, is stopped by itself instead and nothing
- * is dropped. With `diagnostics` null the Trail the store holds is left as it
- * is. `held`, what the store held at a resume, counts toward the limits.
+ * dropped and `onFailure` is called once. A resumed Recording, `held` being
+ * what the store held at the resume, is stopped by itself instead through
+ * `onStoppedByItself` and nothing is dropped; `held` counts toward the limits.
+ * With `diagnostics` null the Trail the store holds is left as it is.
+ *
+ * A hidden page is no failure: its voice ending and its writes refused drop
+ * nothing. Shown again from the back/forward cache, the old voice is let go,
+ * the capture counts as resumed and `onRestored` asks for the next segment.
  */
 export function captureNarratedPage({
   store,
@@ -76,6 +82,7 @@ export function captureNarratedPage({
   onLimit,
   onFailure,
   onStoppedByItself,
+  onRestored,
   now,
 }: {
   store: NarratedStore;
@@ -86,6 +93,7 @@ export function captureNarratedPage({
   onLimit: () => void;
   onFailure: () => void;
   onStoppedByItself?: (take: NarratedTake) => void;
+  onRestored?: () => void;
   now: () => number;
 }): NarratedPageCapture | null {
   const { startedAt, maxDurationSeconds } = recording;
@@ -107,6 +115,12 @@ export function captureNarratedPage({
   let pendingEvents: unknown[] = [];
   const erase = eraser(store, () => writes);
   let voice: NarratedVoice | null = null;
+  // Numbered after every segment held: a page session the microphone never
+  // answered in has none.
+  let lastSegment = Math.max(-1, ...(held?.audio ?? []).map((s) => s.segment));
+  // A page after a load, or restored from the back/forward cache, is
+  // stopped by itself rather than dropped.
+  let resumed = held !== undefined;
 
   // The Ring Buffer's tail as it stands, then every entry from now on.
   const trail = diagnostics
@@ -138,7 +152,11 @@ export function captureNarratedPage({
   function write(operation: () => Promise<boolean>) {
     writes = writes.then(async (ok) => {
       if (!ok) return false;
+      const hidesBefore = hides;
       const written = await operation().catch(() => false);
+      // Refused or aborted because the page was hidden: that write is lost,
+      // the chain goes on for a page restored from the back/forward cache.
+      if (!written && (pageHidden || hides !== hidesBefore)) return true;
       if (!written) failToWrite();
       return written;
     });
@@ -161,15 +179,25 @@ export function captureNarratedPage({
 
   // Set from `pagehide` to `pageshow`: the page going away ends the
   // microphone's track and the recorder with it, and the next page resumes.
+  // Safari keeps the page in its back/forward cache even while recording.
   let pageHidden = false;
-  function onPageShow() {
+  let hides = 0;
+  function onPageShow(event: Event) {
     pageHidden = false;
+    if (ended || !(event as PageTransitionEvent).persisted) return;
+    // Restored: the page's own recorder takes the full snapshot and its
+    // back/forward marker; the voice starts over as a new segment.
+    voice?.discard();
+    voice = null;
+    resumed = true;
+    onRestored?.();
   }
 
   // The page is going away: the store takes these in `localStorage` at once,
   // where a queued write would never run.
   function onPageHide() {
     pageHidden = true;
+    hides += 1;
     if (pendingEvents.length === 0) return;
     const batch = pendingEvents;
     pendingEvents = [];
@@ -179,7 +207,7 @@ export function captureNarratedPage({
   const releasePage = page.narrate((event) => pendingEvents.push(event));
   if (!releasePage) {
     // A resumed Recording stays on the origin, for the next load to settle.
-    if (!onStoppedByItself) void forget();
+    if (!resumed) void forget();
     return null;
   }
 
@@ -216,12 +244,12 @@ export function captureNarratedPage({
 
   // On a resumed page, the store failing keeps what it already holds.
   function failToWrite() {
-    if (onStoppedByItself) stopByItself();
+    if (resumed && onStoppedByItself) stopByItself();
     else fail();
   }
 
   function stopByItself() {
-    if (ended || pageHidden || !onStoppedByItself) return;
+    if (ended || pageHidden || !resumed || !onStoppedByItself) return;
     const report = onStoppedByItself;
     voice?.discard();
     end();
@@ -271,6 +299,7 @@ export function captureNarratedPage({
         return false;
       }
       voice = next;
+      lastSegment = Math.max(lastSegment, next.segment);
       next.pipe((chunk) => {
         limits.addAudio(chunk.data.size);
         const { data, ...segment } = chunk;
@@ -305,5 +334,6 @@ export function captureNarratedPage({
       void forget();
     },
     stopByItself,
+    nextSegment: () => lastSegment + 1,
   };
 }

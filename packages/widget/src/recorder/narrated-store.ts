@@ -212,6 +212,7 @@ export async function openNarratedStore(
   const savedToTail = new WeakSet<object>();
   let currentId: string | null = null;
   let hidden = false;
+  let restoring: Promise<unknown> = Promise.resolve();
   // A call, so a check after an `await` is not narrowed away by the one before.
   const isHidden = () => hidden;
 
@@ -276,6 +277,16 @@ export async function openNarratedStore(
    * it aborts the transaction to resolve to a failure.
    */
   async function operate<T>(
+    mode: IDBTransactionMode,
+    body: (transaction: IDBTransaction) => () => T,
+  ): Promise<Outcome<T>> {
+    // After a return through the back/forward cache, the hide's events go
+    // back in first, so the store keeps the order they were produced in.
+    await restoring;
+    return operateNow(mode, body);
+  }
+
+  async function operateNow<T>(
     mode: IDBTransactionMode,
     body: (transaction: IDBTransaction) => () => T,
   ): Promise<Outcome<T>> {
@@ -367,8 +378,30 @@ export async function openNarratedStore(
     });
   }
 
+  // A page restored from the back/forward cache goes on writing: what its
+  // hide put in `localStorage` is older than anything it writes now.
   function onPageShow() {
     hidden = false;
+    const tail = readTail();
+    const id = currentId;
+    if (!id || tail?.recordingId !== id || tail.events.length === 0) return;
+    writeTail(null);
+    restoring = operateNow("readwrite", (transaction) => {
+      const request = transaction.objectStore(RECORDING_STORE).get(CURRENT_KEY);
+      request.onsuccess = () => {
+        const current = request.result as RecordingRow | undefined;
+        if (current?.recordingId !== id) return;
+        const row: EventsRow = { recordingId: id, events: tail.events };
+        transaction.objectStore(EVENTS_STORE).add(row);
+      };
+      return () => true;
+    }).then((outcome) => {
+      if (outcome.ok) return;
+      // Kept for the next open, ahead of what a later hide adds.
+      const later = readTail();
+      const added = later?.recordingId === id ? later.events : [];
+      writeTail({ recordingId: id, events: [...tail.events, ...added] });
+    });
   }
 
   const opened = await operate("readwrite", (transaction) => {
