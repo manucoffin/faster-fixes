@@ -3,6 +3,7 @@ import { SITE_META_DESCRIPTION } from "@/app/_constants/seo";
 import { ManageConsentButton } from "./manage-consent-button.client";
 import { AnimatedText } from "@workspace/ui/components/animated-text";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { AppLogo } from "@/app/_components/app-logo";
 
@@ -24,7 +25,8 @@ const integrationLinks: { text: string; href: Route }[] = [
   { text: "MCP server", href: "/integrations/mcp" as Route },
 ];
 
-const alternativesLinks: { text: string; href: Route }[] = [
+// Anchors keep each page's keyword: "X alternative" for /vs, "X alternatives" for /alternatives.
+const comparisonLinks: { text: string; href: Route }[] = [
   { text: "BugHerd alternative", href: "/vs/bugherd" as Route },
   { text: "Marker.io alternative", href: "/vs/marker-io" as Route },
   { text: "Usersnap alternative", href: "/vs/usersnap" as Route },
@@ -33,6 +35,13 @@ const alternativesLinks: { text: string; href: Route }[] = [
   { text: "Gleap alternative", href: "/vs/gleap" as Route },
   { text: "Ruttl alternative", href: "/vs/ruttl" as Route },
   { text: "Markup.io alternative", href: "/vs/markup-io" as Route },
+];
+
+const alternativesLinks: { text: string; href: Route }[] = [
+  {
+    text: "Markup.io alternatives",
+    href: "/alternatives/markup-io" as Route,
+  },
 ];
 
 const legalLinks = [
@@ -46,22 +55,17 @@ export function Footer() {
 
   return (
     <footer className="w-full place-self-end border-t">
-      <div className="mx-auto px-4 pt-16 pb-6 lg:pt-24">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_2fr]">
-          <div>
-            <div className="flex justify-center sm:justify-start">
-              <AppLogo />
-            </div>
+      <div className="mx-auto px-4 pt-16 pb-12 lg:pt-24 lg:pb-16">
+        <div className="grid grid-cols-1 gap-14 lg:grid-cols-[1fr_2fr] lg:gap-8">
+          <div className="flex flex-col items-start">
+            <AppLogo />
 
-            <p className="mx-auto mt-6 max-w-md text-center leading-relaxed text-muted-foreground sm:mx-0 sm:max-w-xs sm:text-left">
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
               {SITE_META_DESCRIPTION}
             </p>
 
-            <div className="mt-8 flex justify-center sm:justify-start">
+            <div className="mt-6 flex flex-col items-start gap-3">
               <GitHubStarsButton />
-            </div>
-
-            <div className="mt-4 flex justify-center sm:justify-start md:mt-8">
               <a
                 href="https://startupbase.io/products/fasterfixes?utm_source=startupbase&utm_medium=badge&utm_campaign=featured-badge-dark"
                 target="_blank"
@@ -71,116 +75,116 @@ export function Footer() {
                 <img
                   src="https://statics.startupbase.io/site/badges/featured-on-sb-dark.svg"
                   alt="Featured on StartupBase"
-                  width={206}
-                  height={55}
+                  width={165}
+                  height={44}
                 />
               </a>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="text-center sm:text-left">
-              <p className="text-lg font-semibold">Product</p>
-              <ul className="mt-8 space-y-4 text-sm">
-                {productLinks.map(({ text, href, external }) => (
-                  <li key={text}>
-                    {external ? (
-                      <a
-                        href={href}
-                        className="text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground"
-                      >
-                        <AnimatedText>{text}</AnimatedText>
-                      </a>
-                    ) : (
-                      <Link
-                        href={href as Route}
-                        className="text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground"
-                      >
-                        <AnimatedText>{text}</AnimatedText>
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="text-center sm:text-left">
-              <p className="text-lg font-semibold">Integrations</p>
-              <ul className="mt-8 space-y-4 text-sm">
-                {integrationLinks.map(({ text, href }) => (
-                  <li key={text}>
-                    <Link
-                      href={href}
-                      className="text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground"
-                    >
-                      <AnimatedText>{text}</AnimatedText>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="text-center sm:text-left">
-              <p className="text-lg font-semibold">Comparisons</p>
-              <ul className="mt-8 space-y-4 text-sm">
-                {alternativesLinks.map(({ text, href }) => (
-                  <li key={text}>
-                    <Link
-                      href={href}
-                      className="text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground"
-                    >
-                      <AnimatedText>{text}</AnimatedText>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="text-center sm:text-left">
-              <p className="text-lg font-semibold">Legal</p>
-              <ul className="mt-8 space-y-4 text-sm">
-                {legalLinks.map(({ text, href }) => (
-                  <li key={text}>
-                    <Link
-                      href={href}
-                      className="text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground"
-                    >
-                      <AnimatedText>{text}</AnimatedText>
-                    </Link>
-                  </li>
-                ))}
-                <li>
-                  <ManageConsentButton className="h-fit px-0 py-0 font-normal text-muted-foreground transition-colors hover:text-foreground hover:no-underline dark:hover:text-primary-foreground">
-                    <AnimatedText>Privacy preferences</AnimatedText>
-                  </ManageConsentButton>
-                </li>
-              </ul>
-            </div>
+          {/* One grid for every link group, so Compare's two inner columns line up with Product and Integrations. */}
+          <div className="grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-3 lg:gap-y-14">
+            <FooterColumn title="Product" links={productLinks} />
+            <FooterColumn title="Integrations" links={integrationLinks} />
+            <FooterColumn title="Legal" links={legalLinks}>
+              <li>
+                <ManageConsentButton className="h-fit px-0 py-0 font-normal text-muted-foreground transition-colors hover:text-foreground hover:no-underline dark:hover:text-primary-foreground">
+                  <AnimatedText>Privacy preferences</AnimatedText>
+                </ManageConsentButton>
+              </li>
+            </FooterColumn>
+            <FooterColumn
+              title="Compare"
+              links={comparisonLinks}
+              className="col-span-2"
+              listClassName="grid grid-cols-2 gap-x-8 gap-y-3"
+            />
+            <FooterColumn
+              title="Alternatives"
+              links={alternativesLinks}
+              className="col-span-2 sm:col-span-1"
+            />
           </div>
         </div>
       </div>
 
-      <div className="mt-12 border-t border-border/40 pt-6 pb-4">
-        <div className="mx-auto px-4">
-          <div className="text-center text-sm text-muted-foreground sm:flex sm:justify-between sm:text-left">
-            <p>
-              Open source under{" "}
-              <a
-                href="https://github.com/manucoffin/faster-fixes/blob/main/LICENSE"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-4 hover:no-underline"
-              >
-                AGPL-3.0
-              </a>
-            </p>
-
-            <p className="mt-4 sm:order-first sm:mt-0">
-              &copy; {currentYear} FasterFixes
-            </p>
-          </div>
+      <div className="border-t border-border/40">
+        <div className="mx-auto flex flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:justify-between">
+          <p>&copy; {currentYear} FasterFixes</p>
+          <p>
+            Open source under{" "}
+            <a
+              href="https://github.com/manucoffin/faster-fixes/blob/main/LICENSE"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4 hover:text-foreground hover:no-underline"
+            >
+              AGPL-3.0
+            </a>
+          </p>
         </div>
       </div>
     </footer>
+  );
+}
+
+type FooterLinkItem = {
+  text: string;
+  href: string;
+  external?: boolean;
+};
+
+type FooterColumnProps = {
+  title: string;
+  links: FooterLinkItem[];
+  className?: string;
+  listClassName?: string;
+  children?: ReactNode;
+};
+
+function FooterColumn({
+  title,
+  links,
+  className,
+  listClassName = "flex flex-col gap-3",
+  children,
+}: FooterColumnProps) {
+  return (
+    <nav aria-label={title} className={className}>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <ul className={`mt-4 text-sm ${listClassName}`}>
+        {links.map(({ text, href, external }) => (
+          <li key={text}>
+            <FooterLink text={text} href={href} external={external} />
+          </li>
+        ))}
+        {children}
+      </ul>
+    </nav>
+  );
+}
+
+type FooterLinkProps = {
+  text: string;
+  href: string;
+  external?: boolean;
+};
+
+function FooterLink({ text, href, external }: FooterLinkProps) {
+  const className =
+    "text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground";
+
+  if (external) {
+    return (
+      <a href={href} className={className}>
+        <AnimatedText>{text}</AnimatedText>
+      </a>
+    );
+  }
+
+  return (
+    <Link href={href as Route} className={className}>
+      <AnimatedText>{text}</AnimatedText>
+    </Link>
   );
 }
