@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTimelineLines } from "./format-timeline-lines";
-import type { RecordingTimelineEntry } from "./merge-recording-timeline";
+import {
+  formatTimelineLines,
+  type TimelineLeftOut,
+} from "./format-timeline-lines";
+import type {
+  RecordingTimeline,
+  RecordingTimelineEntry,
+} from "./merge-recording-timeline";
 import type { RecordingStep } from "./read-recording-steps";
 
 const SELECTED_AT = 1_794_400_060_000;
+
+const renderLines = (
+  timeline: RecordingTimeline,
+  leftOut: TimelineLeftOut = {
+    fullLog: "The full log is in Faster Fixes.",
+    diagnosticTrail: null,
+  },
+) => formatTimelineLines(timeline, leftOut);
 
 const stepEntry = (
   offsetMs: number,
@@ -30,7 +44,7 @@ const selection = stepEntry(0, {
 
 describe("formatTimelineLines", () => {
   it("renders a step with its offset, type, label and selector", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [
         stepEntry(-12_400, {
           type: "click",
@@ -49,7 +63,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("renders a step's detail and skips what it does not have", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [
         stepEntry(-3_000, { type: "resize", detail: "1280x720" }),
         stepEntry(-2_000, { type: "click", selector: "div.card" }),
@@ -66,7 +80,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("words the opening step, with the page the Reviewer came from", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [
         stepEntry(-9_000, {
           type: "load",
@@ -87,7 +101,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("renders console and network entries as Diagnostics does, with a time in front", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [
         {
           kind: "network",
@@ -137,7 +151,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("ends with the Selection line tied to the comment", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [stepEntry(-30, { type: "click" }), selection],
       droppedCount: 0,
       afterSelectionCount: 0,
@@ -150,7 +164,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("ends with an area selected, as its wording alone", () => {
-    const lines = formatTimelineLines({
+    const lines = renderLines({
       entries: [stepEntry(0, { type: "selection", label: "Area selected" })],
       droppedCount: 0,
       afterSelectionCount: 0,
@@ -159,23 +173,8 @@ describe("formatTimelineLines", () => {
     expect(lines).toEqual(["- 0.0 s  Area selected"]);
   });
 
-  it("opens with how many entries were left out", () => {
-    const lines = formatTimelineLines({
-      entries: [selection],
-      droppedCount: 12,
-      afterSelectionCount: 1,
-    });
-
-    expect(lines).toEqual([
-      "12 earlier entries omitted.",
-      "1 entry after the Selection omitted.",
-      "",
-      '- 0.0 s  selection button "Save changes" (#save), the element the comment is about',
-    ]);
-  });
-
   it("says where the full log is and what the Widget left out", () => {
-    const lines = formatTimelineLines(
+    const lines = renderLines(
       { entries: [selection], droppedCount: 1, afterSelectionCount: 2 },
       {
         fullLog: "The full log is in Faster Fixes.",
@@ -194,7 +193,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("gives no left-out line when the cut left nothing out", () => {
-    const lines = formatTimelineLines(
+    const lines = renderLines(
       { entries: [selection], droppedCount: 0, afterSelectionCount: 0 },
       {
         fullLog: "The full log is in Faster Fixes.",
@@ -211,7 +210,7 @@ describe("formatTimelineLines", () => {
 
   it("returns no lines for an empty timeline", () => {
     expect(
-      formatTimelineLines({
+      renderLines({
         entries: [],
         droppedCount: 0,
         afterSelectionCount: 0,
@@ -230,7 +229,7 @@ describe("formatTimelineLines of a sentence said", () => {
     };
 
     expect(
-      formatTimelineLines({
+      renderLines({
         entries: [entry],
         droppedCount: 0,
         afterSelectionCount: 0,

@@ -494,7 +494,7 @@ describe("formatIssueAdf with a Recording", () => {
     );
   });
 
-  it("keeps a full capped Timeline of typical entries whole", () => {
+  it("keeps a Timeline of 120 typical entries whole", () => {
     const timeline = mergeRecordingTimeline({
       steps: [
         ...Array.from({ length: 59 }, (_, index) => ({
@@ -519,7 +519,6 @@ describe("formatIssueAdf with a Recording", () => {
           timestamp: SELECTION_AT - 58_500 + index * 2_000,
         })),
       },
-      maxEntries: 120,
     });
 
     const doc = formatIssueAdf({

@@ -6,6 +6,7 @@
 import {
   describeSelectionArea,
   type FeedbackTitleSource,
+  fitTimeline,
   formatTimelineNotes,
   formatTimelineOffset,
   formatTimelineSentence,
@@ -18,7 +19,6 @@ import {
 import {
   describeTimeline,
   describeVideoLocation,
-  fitTimeline,
   formatIssueTitle,
   formatRecordingDuration,
   type IssueRecording,

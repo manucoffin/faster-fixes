@@ -10,18 +10,24 @@ import {
   formatConsoleEntry,
   formatNetworkEntry,
 } from "./format-diagnostic-entry";
-import { formatTimelineLines } from "./format-timeline-lines";
-import { getFeedbackTitle } from "./get-feedback-title";
+import { fitTimeline } from "./cut-timeline";
 import {
-  mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
-} from "./merge-recording-timeline";
+  formatTimelineLines,
+  type TimelineLeftOut,
+} from "./format-timeline-lines";
+import { getFeedbackTitle } from "./get-feedback-title";
+import { mergeRecordingTimeline } from "./merge-recording-timeline";
 import type { FeedbackSelection } from "./read-feedback-selection";
 import {
   describeSelectionArea,
   readPageSelection,
 } from "./read-page-selection";
 import type { RecordingStep } from "./read-recording-steps";
+
+// About 15,000 tokens: wider than an Issue's block, and under the output
+// ceiling of the usual MCP clients. A starting value, to calibrate on real
+// Recordings.
+const AGENT_TIMELINE_MAX_CHARACTERS = 60_000;
 
 export type FeedbackForMarkdown = {
   id: string;
@@ -186,13 +192,16 @@ function diagnosticsOrTimelineLines({
   diagnosticTrail,
 }: Pick<FeedbackForMarkdown, "recording" | "diagnosticTrail">): string[] {
   if (recording?.readable) {
-    const timelineLines = formatTimelineLines(
-      mergeRecordingTimeline({
-        steps: recording.steps,
-        diagnosticTrail,
-        maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
-      }),
+    const leftOut: TimelineLeftOut = {
+      fullLog: "The JSON format returns the whole Diagnostic Trail.",
+      diagnosticTrail,
+    };
+    const timeline = fitTimeline(
+      mergeRecordingTimeline({ steps: recording.steps, diagnosticTrail }),
+      AGENT_TIMELINE_MAX_CHARACTERS,
+      (cut) => formatTimelineLines(cut, leftOut).join("\n").length,
     );
+    const timelineLines = formatTimelineLines(timeline, leftOut);
     if (timelineLines.length > 0) {
       return ["", "## Timeline", "", ...timelineLines];
     }

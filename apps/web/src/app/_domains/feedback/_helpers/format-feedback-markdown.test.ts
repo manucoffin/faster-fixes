@@ -268,6 +268,83 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
     );
   });
 
+  it("lists a long Timeline whole while it fits the budget", () => {
+    const logs = Array.from({ length: 300 }, (_, index) => ({
+      level: "log" as const,
+      message: `Tick ${index}`,
+      timestamp: SELECTION_AT - 300_000 + index * 1_000,
+    }));
+    const markdown = formatFeedbackAsMarkdown({
+      ...feedback,
+      diagnosticTrail: { console: logs, network: [] },
+      recording,
+    });
+
+    expect(markdown).toContain("- -300.0 s  `log` Tick 0");
+    expect(markdown).not.toContain("left out");
+  });
+
+  describe("over the budget", () => {
+    const padding = "x".repeat(2_000);
+    const at = (index: number) => SELECTION_AT - 100_000 + index * 100;
+    const clicks = Array.from({ length: 20 }, (_, index) => ({
+      type: "click" as const,
+      timestamp: at(index * 40),
+      offsetMs: at(index * 40) - SELECTION_AT,
+      label: `button "Step ${index}"`,
+      selector: null,
+      detail: null,
+    }));
+    const markdown = formatFeedbackAsMarkdown({
+      ...feedback,
+      diagnosticTrail: {
+        // 40 errors and 40 successful requests of 2 KB each: about 160,000
+        // characters, so every success and some of the errors go.
+        console: Array.from({ length: 40 }, (_, index) => ({
+          level: "error" as const,
+          message: `Error ${index} ${padding}`,
+          timestamp: at(index * 20 + 1),
+        })),
+        network: Array.from({ length: 40 }, (_, index) => ({
+          method: "GET",
+          url: `https://example.com/api/${index}?${padding}`,
+          status: 200,
+          duration: 10,
+          timestamp: at(index * 20 + 2),
+        })),
+        leftOut: { console: 30, network: 12 },
+      },
+      recording: { readable: true, steps: [...clicks, recording.steps[1]!] },
+    });
+    const timeline = markdown.slice(markdown.indexOf("## Timeline"));
+
+    it("fits the section within 60,000 characters", () => {
+      expect(timeline.length).toBeLessThanOrEqual(60_000);
+    });
+
+    it("gives up the lower class first, then the oldest of the upper class", () => {
+      expect(timeline).not.toContain("`GET`");
+      expect(timeline).not.toContain("Error 0 ");
+      expect(timeline).toContain("Error 39 ");
+    });
+
+    it("keeps every step and the Selection", () => {
+      for (let index = 0; index < 20; index++) {
+        expect(timeline).toContain(`click button "Step ${index}"`);
+      }
+      expect(timeline).toContain("the element the comment is about");
+    });
+
+    it("names the JSON format and the Widget's own left-out entries", () => {
+      expect(timeline).toMatch(
+        /^## Timeline\n\n\d+ entries left out\. The JSON format returns the whole Diagnostic Trail\. The Widget left out 30 console and 12 network entries\.\n/,
+      );
+      const leftOutCount = Number(/(\d+) entries left out/.exec(timeline)![1]);
+      const listed = timeline.match(/^- /gm)!.length;
+      expect(listed + leftOutCount).toBe(20 + 1 + 80);
+    });
+  });
+
   it("keeps Diagnostics and says so when the Recording could not be read", () => {
     const markdown = formatFeedbackAsMarkdown({
       ...feedback,

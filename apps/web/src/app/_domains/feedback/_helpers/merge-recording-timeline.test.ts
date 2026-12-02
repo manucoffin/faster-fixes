@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   mergeDiagnosticTrail,
   mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
 } from "./merge-recording-timeline";
 import type { RecordingStep } from "./read-recording-steps";
 
@@ -149,61 +148,7 @@ describe("mergeRecordingTimeline", () => {
     ).toEqual({ entries: [], droppedCount: 0, afterSelectionCount: 0 });
   });
 
-  it("keeps the entries closest to the Selection over the cap and counts the rest", () => {
-    const clicks = Array.from({ length: 300 }, (_, index) =>
-      step("click", SELECTED_AT - (300 - index) * 1_000),
-    );
-    const timeline = mergeRecordingTimeline({
-      steps: [...clicks, selection],
-      diagnosticTrail: null,
-      maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
-    });
-
-    expect(timeline.entries).toHaveLength(RECORDING_TIMELINE_MAX_ENTRIES);
-    expect(timeline.droppedCount).toBe(
-      300 - (RECORDING_TIMELINE_MAX_ENTRIES - 1),
-    );
-    expect(timeline.entries[0]?.offsetMs).toBe(
-      -(RECORDING_TIMELINE_MAX_ENTRIES - 1) * 1_000,
-    );
-    expect(timeline.entries.at(-1)?.offsetMs).toBe(0);
-  });
-
-  it("keeps console errors and failed responses through the cut first", () => {
-    const clicks = Array.from({ length: 200 }, (_, index) =>
-      step("click", SELECTED_AT - (200 - index) * 1_000),
-    );
-    const early = SELECTED_AT - 500_000;
-    const evidence = {
-      console: [log(early, "error"), log(early + 1, "warn")],
-      network: [
-        request(early + 2, 500),
-        request(early + 3, 0),
-        request(early + 4, 200),
-      ],
-    };
-    const timeline = mergeRecordingTimeline({
-      steps: [...clicks, selection],
-      diagnosticTrail: evidence,
-      maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
-    });
-
-    const survivors = timeline.entries.filter((entry) => entry.kind !== "step");
-    expect(survivors.map((entry) => entry.timestamp)).toEqual([
-      early,
-      early + 2,
-      early + 3,
-    ]);
-    expect(timeline.entries).toHaveLength(RECORDING_TIMELINE_MAX_ENTRIES);
-    expect(timeline.droppedCount).toBe(
-      205 - (RECORDING_TIMELINE_MAX_ENTRIES - 1),
-    );
-    expect(timestamps(timeline)).toEqual(
-      [...timestamps(timeline)].sort((a, b) => a - b),
-    );
-  });
-
-  it("returns every entry up to the Selection when the caller sets no cap", () => {
+  it("returns every entry up to the Selection ", () => {
     const clicks = Array.from({ length: 300 }, (_, index) =>
       step("click", SELECTED_AT - (300 - index) * 1_000),
     );
@@ -284,11 +229,8 @@ describe("mergeRecordingTimeline of a narrated Recording", () => {
     expect(kinds(timeline)).toEqual(["step", "step", "console", "console"]);
   });
 
-  it("is never capped", () => {
-    const logs = Array.from(
-      { length: RECORDING_TIMELINE_MAX_ENTRIES * 2 },
-      (_, i) => log(STARTED_AT + i),
-    );
+  it("keeps every Trail entry, however many", () => {
+    const logs = Array.from({ length: 240 }, (_, i) => log(STARTED_AT + i));
     const timeline = mergeRecordingTimeline({
       form: "narrated",
       steps: [load(STARTED_AT)],

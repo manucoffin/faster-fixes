@@ -1,4 +1,7 @@
-import type { RecordingTimelineEntry } from "./merge-recording-timeline";
+import type {
+  RecordingTimeline,
+  RecordingTimelineEntry,
+} from "./merge-recording-timeline";
 
 // The one cut every surface applies when a Timeline does not fit its budget:
 // entries are given up by class order, not by age.
@@ -49,6 +52,25 @@ export function cutTimeline(
     else tooFew = middle;
   }
   return leaveOut(fits);
+}
+
+/**
+ * `cutTimeline` over a merged timeline: what the cut leaves out is added to
+ * what it had already left out.
+ */
+export function fitTimeline(
+  timeline: RecordingTimeline,
+  budget: number,
+  measure: (timeline: RecordingTimeline) => number,
+): RecordingTimeline {
+  const toTimeline = ({ entries, leftOutCount }: CutTimelineResult) => ({
+    ...timeline,
+    entries,
+    droppedCount: timeline.droppedCount + leftOutCount,
+  });
+  return toTimeline(
+    cutTimeline(timeline.entries, budget, (cut) => measure(toTimeline(cut))),
+  );
 }
 
 function classOf(

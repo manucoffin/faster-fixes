@@ -27,7 +27,7 @@ export type TimelineLeftOut = {
  */
 export function formatTimelineLines(
   timeline: RecordingTimeline,
-  leftOut?: TimelineLeftOut,
+  leftOut: TimelineLeftOut,
 ): string[] {
   if (timeline.entries.length === 0) return [];
   const notes = formatTimelineNotes(timeline, leftOut);
@@ -43,16 +43,15 @@ export function formatTimelineLines(
 }
 
 /**
- * What the cut and the Selection left out, one line each. With `leftOut`, the
- * cut's line says where the whole log is and what the Widget left out at
- * capture; without it, the cap's line of the agent markdown.
+ * What the cut and the Selection left out, one line each. The cut's line says
+ * where the whole log is and what the Widget left out at capture.
  */
 export function formatTimelineNotes(
   { droppedCount, afterSelectionCount }: RecordingTimeline,
-  leftOut?: TimelineLeftOut,
+  leftOut: TimelineLeftOut,
 ): string[] {
   return [
-    droppedCount > 0 && leftOut
+    droppedCount > 0
       ? [
           `${droppedCount} ${entriesNoun(droppedCount)} left out.`,
           leftOut.fullLog,
@@ -60,9 +59,6 @@ export function formatTimelineNotes(
         ]
           .filter((sentence) => sentence !== null)
           .join(" ")
-      : null,
-    droppedCount > 0 && !leftOut
-      ? `${droppedCount} earlier ${entriesNoun(droppedCount)} omitted.`
       : null,
     afterSelectionCount > 0
       ? `${afterSelectionCount} ${entriesNoun(afterSelectionCount)} after the Selection omitted.`

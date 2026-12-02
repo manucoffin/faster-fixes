@@ -1,6 +1,6 @@
 import {
-  cutTimeline,
   describeSelectionArea,
+  fitTimeline,
   type FeedbackTitleSource,
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
@@ -266,31 +266,6 @@ export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {
     timeline,
     issueTimelineLeftOut(feedback.diagnosticTrail),
   ).join("\n").length;
-}
-
-/**
- * Leaves out entries by class order, the steps always kept, until `measure`
- * of what stays fits `budget`.
- */
-export function fitTimeline(
-  timeline: RecordingTimeline,
-  budget: number,
-  measure: (timeline: RecordingTimeline) => number,
-): RecordingTimeline {
-  const toTimeline = ({
-    entries,
-    leftOutCount,
-  }: {
-    entries: RecordingTimeline["entries"];
-    leftOutCount: number;
-  }) => ({
-    ...timeline,
-    entries,
-    droppedCount: timeline.droppedCount + leftOutCount,
-  });
-  return toTimeline(
-    cutTimeline(timeline.entries, budget, (cut) => measure(toTimeline(cut))),
-  );
 }
 
 // A video Feedback has no page, element, Custom metadata or Diagnostics: the
