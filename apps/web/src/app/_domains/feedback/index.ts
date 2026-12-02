@@ -12,6 +12,7 @@ export {
   formatTimelineLines,
   formatTimelineNotes,
   formatTimelineOffset,
+  formatTimelineSentence,
   formatTimelineStep,
 } from "./_helpers/format-timeline-lines";
 export {

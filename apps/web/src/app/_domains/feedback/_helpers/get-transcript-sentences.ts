@@ -17,6 +17,27 @@ export function readAudioMap(value: unknown): AudioMapPart[] | null {
   return parsed.data;
 }
 
+const TRANSCRIPT_STATES = ["pending", "ready", "empty", "unavailable"] as const;
+
+export type TranscriptState = (typeof TRANSCRIPT_STATES)[number];
+
+/** A stored transcript state; an unknown one reads as unavailable. */
+export function readTranscriptState(value: string): TranscriptState {
+  return (TRANSCRIPT_STATES as readonly string[]).includes(value)
+    ? (value as TranscriptState)
+    : "unavailable";
+}
+
+const TranscriptSentencesSchema = z.array(
+  z.object({ text: z.string(), startedAt: z.number(), endedAt: z.number() }),
+);
+
+/** The stored sentences of a transcript, empty when not readable. */
+export function readTranscriptSentences(value: unknown): TranscriptSentence[] {
+  const parsed = TranscriptSentencesSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
 /** A sentence as the provider returned it, on the joined file's clock. */
 type FileSentence = { text: string; startMs: number; endMs: number };
 

@@ -15,18 +15,21 @@ import {
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import { Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   filterRecordingLog,
   findCurrentLogEntry,
-  RECORDING_LOG_SOURCES,
   type RecordingLogClock,
   type RecordingLogSource,
+  recordingLogSources,
   recordingLogStepText,
   recordingLogTime,
+  recordingLogVoiceStateLine,
 } from "../../_helpers/recording-log";
 
 const SOURCE_LABEL: Record<RecordingLogSource, string> = {
+  voice: "Voice",
   step: "Steps",
   console: "Console",
   network: "Network",
@@ -43,7 +46,7 @@ type RecordingLogProps = {
   onSeek: (time: number) => void;
 };
 
-// Steps, console and network entries in time order, beside the player.
+// Voice, steps, console and network entries in time order, beside the player.
 export function RecordingLog({
   feedbackId,
   time,
@@ -60,6 +63,12 @@ export function RecordingLog({
     }),
   );
 
+  const transcript = playbackQuery.data?.transcript ?? null;
+  const voiceStateLine =
+    transcript && !hidden.has("voice")
+      ? recordingLogVoiceStateLine(transcript.state)
+      : null;
+
   const toggleSource = (source: RecordingLogSource) =>
     setHidden((current) => {
       const next = new Set(current);
@@ -74,7 +83,7 @@ export function RecordingLog({
         aria-label="Log sources"
         className="flex shrink-0 gap-1 border-b p-2"
       >
-        {RECORDING_LOG_SOURCES.map((source) => (
+        {recordingLogSources(transcript).map((source) => (
           <Button
             key={source}
             variant={hidden.has(source) ? "ghost" : "secondary"}
@@ -115,6 +124,7 @@ export function RecordingLog({
         dataKey: "entries",
         Success: ({ data }) => (
           <RecordingLogEntries
+            voiceStateLine={voiceStateLine}
             entries={filterRecordingLog(data.entries, hidden)}
             // An unreadable file has no clock to place the entries on.
             clock={
@@ -132,6 +142,8 @@ export function RecordingLog({
 }
 
 type RecordingLogEntriesProps = {
+  /** Said in place of the sentences while the transcript is not ready. */
+  voiceStateLine: string | null;
   entries: RecordingTimelineEntry[];
   clock: RecordingLogClock | null;
   time: number;
@@ -139,6 +151,7 @@ type RecordingLogEntriesProps = {
 };
 
 function RecordingLogEntries({
+  voiceStateLine,
   entries,
   clock,
   time,
@@ -175,6 +188,12 @@ function RecordingLogEntries({
         if (Date.now() < userScrollUntil.current) holdFollowing();
       }}
     >
+      {voiceStateLine && (
+        <li className="flex items-start gap-2 px-3 py-1.5 text-sm text-muted-foreground">
+          <Mic aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {voiceStateLine}
+        </li>
+      )}
       {entries.map((entry, index) => (
         <li
           key={`${entry.kind}-${entry.timestamp}-${index}`}
@@ -212,6 +231,18 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
     return (
       <span className="min-w-0 flex-1 break-words">
         {recordingLogStepText(entry.step)}
+      </span>
+    );
+  }
+
+  if (entry.kind === "voice") {
+    return (
+      <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm leading-snug">
+        <Mic
+          aria-label="Said"
+          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 break-words">{entry.sentence.text}</span>
       </span>
     );
   }

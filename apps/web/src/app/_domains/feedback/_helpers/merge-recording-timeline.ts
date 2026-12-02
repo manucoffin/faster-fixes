@@ -4,6 +4,7 @@ import type {
   NetworkEntry,
 } from "@fasterfixes/core";
 
+import type { TranscriptSentence } from "./get-transcript-sentences";
 import type { RecordingStep } from "./read-recording-steps";
 
 // Steps and the Diagnostic Trail on one clock, as structured entries: every
@@ -26,7 +27,9 @@ type Timed = {
 export type RecordingTimelineEntry =
   | (Timed & { kind: "step"; step: RecordingStep })
   | (Timed & { kind: "console"; entry: ConsoleEntry })
-  | (Timed & { kind: "network"; entry: NetworkEntry });
+  | (Timed & { kind: "network"; entry: NetworkEntry })
+  /** A sentence of a narrated Recording's transcript, timed at its start. */
+  | (Timed & { kind: "voice"; sentence: TranscriptSentence });
 
 export type RecordingTimeline = {
   /** In time order; an automatic timeline ends with the Selection. */
@@ -51,6 +54,8 @@ type MergeRecordingTimelineInput =
       diagnosticTrail: DiagnosticTrail | null | undefined;
       /** Epoch milliseconds: the end of the Recording, which times the entries. */
       endedAt: number;
+      /** The transcript's sentences, when it is ready. */
+      sentences?: readonly TranscriptSentence[];
     };
 
 /**
@@ -61,8 +66,9 @@ type MergeRecordingTimelineInput =
  * responses survive the cut first. Without it, every entry up to the Selection
  * is returned.
  *
- * Narrated: there is no Selection, so every step and every Trail entry is
- * returned, uncapped, those from before the start and after the stop included.
+ * Narrated: there is no Selection, so every step, every Trail entry and every
+ * sentence is returned, uncapped, those from before the start and after the
+ * stop included.
  */
 export function mergeRecordingTimeline(
   input: MergeRecordingTimelineInput,
@@ -104,10 +110,12 @@ function mergeNarratedTimeline({
   steps,
   diagnosticTrail,
   endedAt,
+  sentences = [],
 }: {
   steps: readonly RecordingStep[];
   diagnosticTrail: DiagnosticTrail | null | undefined;
   endedAt: number;
+  sentences?: readonly TranscriptSentence[];
 }): RecordingTimeline {
   // Concatenated steps first, so a stable sort tie puts the action before its
   // effect.
@@ -119,21 +127,37 @@ function mergeNarratedTimeline({
       offsetMs: step.timestamp - endedAt,
     })),
     ...diagnosticTrailEntries(diagnosticTrail, endedAt),
+    ...voiceEntries(sentences, endedAt),
   ].sort((a, b) => a.timestamp - b.timestamp);
   return { entries, droppedCount: 0, afterSelectionCount: 0 };
 }
 
 /**
- * The Diagnostic Trail alone as timeline entries, in time order, timed from
- * `referenceAt`: what a timeline holds when a Recording cannot be read.
+ * The Diagnostic Trail and a narrated Recording's sentences as timeline
+ * entries, in time order, timed from `referenceAt`: what a timeline holds when
+ * a Recording cannot be read.
  */
 export function mergeDiagnosticTrail(
   diagnosticTrail: DiagnosticTrail | null | undefined,
   referenceAt: number,
+  sentences: readonly TranscriptSentence[] = [],
 ): RecordingTimelineEntry[] {
-  return diagnosticTrailEntries(diagnosticTrail, referenceAt).sort(
-    (a, b) => a.timestamp - b.timestamp,
-  );
+  return [
+    ...diagnosticTrailEntries(diagnosticTrail, referenceAt),
+    ...voiceEntries(sentences, referenceAt),
+  ].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+function voiceEntries(
+  sentences: readonly TranscriptSentence[],
+  referenceAt: number,
+): RecordingTimelineEntry[] {
+  return sentences.map((sentence) => ({
+    kind: "voice" as const,
+    sentence,
+    timestamp: sentence.startedAt,
+    offsetMs: sentence.startedAt - referenceAt,
+  }));
 }
 
 function diagnosticTrailEntries(

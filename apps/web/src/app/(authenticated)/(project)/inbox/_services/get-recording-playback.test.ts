@@ -56,6 +56,7 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     recordingForm: "automatic",
     recordingSteps: null,
     recordingStepsVersion: null,
+    transcript: null,
     project: { organizationId: "organization_1" },
     ...overrides,
   };
@@ -259,6 +260,7 @@ describe("getRecordingPlayback of a narrated Recording", () => {
   function entryName(entry: RecordingTimelineEntry) {
     if (entry.kind === "step") return entry.step.type;
     if (entry.kind === "console") return entry.entry.message;
+    if (entry.kind === "voice") return entry.sentence.text;
     return entry.entry.url;
   }
 
@@ -342,6 +344,116 @@ describe("getRecordingPlayback of a narrated Recording", () => {
     ]);
   });
 
+  const sentences = [
+    {
+      text: "The cart is empty.",
+      startedAt: START + 500,
+      endedAt: START + 1_800,
+    },
+    {
+      text: "After the reload.",
+      startedAt: START + 3_600,
+      endedAt: START + 4_400,
+    },
+  ];
+  const readyTranscript = { state: "ready", sentences };
+
+  it("returns a ready transcript's sentences as voice entries, in time order with the steps and the Trail", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({ transcript: readyTranscript }),
+    });
+
+    const playback = await getRecordingPlayback(input, db, true);
+
+    expect(playback).toMatchObject({
+      transcript: { state: "ready" },
+      transcribes: true,
+    });
+    expect(playback.transcript).not.toHaveProperty("sentences");
+    expect(
+      playback.entries.map((entry) => [
+        entry.kind,
+        entryName(entry),
+        entry.timestamp - START,
+      ]),
+    ).toEqual([
+      ["console", "Before the start", -4_000],
+      ["step", "load", 0],
+      ["voice", "The cart is empty.", 500],
+      ["step", "scroll", 1_000],
+      ["console", "Save failed", 2_000],
+      ["step", "load", 2_600],
+      ["step", "scroll", 3_000],
+      ["network", "/api/cart", 3_200],
+      ["step", "load", 3_500],
+      ["voice", "After the reload.", 3_600],
+      ["step", "scroll", 5_000],
+      ["console", "After the stop", 9_000],
+    ]);
+    expect(
+      playback.entries.find((entry) => entry.kind === "voice"),
+    ).toMatchObject({ sentence: sentences[0], offsetMs: 500 - 5_000 });
+  });
+
+  it.each(["pending", "empty", "unavailable"])(
+    "returns a %s transcript's state with no voice entry",
+    async (state) => {
+      const { db } = fakeDb({
+        row: narratedRow({ transcript: { state, sentences: [] } }),
+      });
+
+      const playback = await getRecordingPlayback(input, db, true);
+
+      expect(playback.transcript).toEqual({ state });
+      expect(playback.entries.some((entry) => entry.kind === "voice")).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([true, false])(
+    "returns no transcript when there is none, with the instance flag %s",
+    async (transcribes) => {
+      const { db } = fakeDb({ row: narratedRow({ transcript: null }) });
+
+      const playback = await getRecordingPlayback(input, db, transcribes);
+
+      expect(playback).toMatchObject({ transcript: null, transcribes });
+    },
+  );
+
+  it("passes the instance flag off with a transcript", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({ transcript: readyTranscript }),
+    });
+
+    const playback = await getRecordingPlayback(input, db, false);
+
+    expect(playback).toMatchObject({
+      transcript: { state: "ready" },
+      transcribes: false,
+    });
+  });
+
+  it("answers an unreadable file with the Trail and the sentences", async () => {
+    getStorageObjectDouble.mockResolvedValue(Buffer.from("not gzip"));
+    const { db } = fakeDb({
+      row: narratedRow({ transcript: readyTranscript }),
+    });
+
+    const playback = await getRecordingPlayback(input, db, true);
+
+    expect(playback.readable).toBe(false);
+    expect(playback.entries.map(entryName)).toEqual([
+      "Before the start",
+      "The cart is empty.",
+      "Save failed",
+      "/api/cart",
+      "After the reload.",
+      "After the stop",
+    ]);
+  });
+
   it("refuses a non-Member before anything is read", async () => {
     const { db } = fakeDb({ row: narratedRow(), membership: null });
 
@@ -375,5 +487,16 @@ describe("getRecordingPlayback of an automatic Recording", () => {
     const playback = await getRecordingPlayback(input, db);
 
     expect(playback.form).toBe("automatic");
+  });
+
+  it("has no transcript", async () => {
+    const { db } = fakeDb();
+
+    const playback = await getRecordingPlayback(input, db, true);
+
+    expect(playback.transcript).toBeNull();
+    expect(playback.entries.some((entry) => entry.kind === "voice")).toBe(
+      false,
+    );
   });
 });

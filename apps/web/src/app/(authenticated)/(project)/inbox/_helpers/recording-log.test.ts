@@ -3,6 +3,8 @@ import type { RecordingStep } from "@/app/_domains/feedback/_helpers/read-record
 import { describe, expect, it } from "vitest";
 import {
   filterRecordingLog,
+  recordingLogSources,
+  recordingLogVoiceStateLine,
   findCurrentLogEntry,
   recordingLogStepText,
   recordingLogTime,
@@ -224,5 +226,102 @@ describe("recordingLogStepText", () => {
       "Page loaded",
       "Page loaded. 1.6 s not recorded.",
     ]);
+  });
+});
+
+// A narrated Recording: loaded at 0, a sentence from 1 s to 3 s, a click at
+// 2 s, a log at 2.5 s, a second sentence from 5 s to 6 s.
+const narrated = mergeRecordingTimeline({
+  form: "narrated",
+  steps: [step("load", 0), step("click", 2_000)],
+  diagnosticTrail: {
+    console: [
+      { level: "log", message: "Saved", timestamp: STARTED_AT + 2_500 },
+    ],
+    network: [],
+  },
+  endedAt: STARTED_AT + clock.durationMs,
+  sentences: [
+    {
+      text: "Watch the button.",
+      startedAt: STARTED_AT + 1_000,
+      endedAt: STARTED_AT + 3_000,
+    },
+    {
+      text: "Nothing happens.",
+      startedAt: STARTED_AT + 5_000,
+      endedAt: STARTED_AT + 6_000,
+    },
+  ],
+}).entries;
+
+describe("recordingLogSources", () => {
+  it("puts Voice first when the Recording has a transcript, in any state", () => {
+    for (const state of ["pending", "ready", "empty", "unavailable"] as const) {
+      expect(recordingLogSources({ state })).toEqual([
+        "voice",
+        "step",
+        "console",
+        "network",
+      ]);
+    }
+  });
+
+  it("has no Voice source without a transcript", () => {
+    expect(recordingLogSources(null)).toEqual(["step", "console", "network"]);
+  });
+});
+
+describe("recordingLogVoiceStateLine", () => {
+  it("says the state of a transcript that has no sentences to show", () => {
+    expect(recordingLogVoiceStateLine("pending")).toBe(
+      "Transcription in progress.",
+    );
+    expect(recordingLogVoiceStateLine("empty")).toBe("No speech detected.");
+    expect(recordingLogVoiceStateLine("unavailable")).toBe(
+      "The transcript is unavailable.",
+    );
+  });
+
+  it("says nothing for a ready transcript, whose sentences are the lines", () => {
+    expect(recordingLogVoiceStateLine("ready")).toBeNull();
+  });
+});
+
+describe("the log of a narrated Recording", () => {
+  it("hides the sentences with the Voice source, and shows them alone", () => {
+    const kinds = (hidden: Parameters<typeof filterRecordingLog>[1]) =>
+      filterRecordingLog(narrated, hidden).map((entry) => entry.kind);
+
+    expect(kinds(new Set(["voice"]))).toEqual(["step", "step", "console"]);
+    expect(kinds(new Set(["step", "console", "network"]))).toEqual([
+      "voice",
+      "voice",
+    ]);
+  });
+
+  it("follows the playhead through the sentences", () => {
+    const at = (time: number) =>
+      narrated[findCurrentLogEntry(narrated, clock, time)];
+
+    expect(at(1_500)).toMatchObject({
+      kind: "voice",
+      sentence: { text: "Watch the button." },
+    });
+    expect(at(5_000)).toMatchObject({
+      kind: "voice",
+      sentence: { text: "Nothing happens." },
+    });
+  });
+
+  it("seeks a sentence to its start", () => {
+    const sentence = narrated.find((entry) => entry.kind === "voice");
+    expect(sentence && recordingLogTime(sentence, clock)).toBe(1_000);
+  });
+
+  it("puts no mark on the timeline for a sentence", () => {
+    expect(
+      recordingTimelineMarks(narrated, clock).map((mark) => mark.time),
+    ).toEqual([0, 2_000]);
   });
 });

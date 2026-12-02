@@ -310,6 +310,29 @@ describe("mergeRecordingTimeline of a narrated Recording", () => {
     expect(kinds(timeline)).toEqual(["step", "console"]);
   });
 
+  it("places the sentences as voice entries in time order with the steps and the Trail", () => {
+    const sentence = {
+      text: "The button does nothing.",
+      startedAt: STARTED_AT + 1_500,
+      endedAt: STARTED_AT + 3_000,
+    };
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [load(STARTED_AT), load(STARTED_AT + 2_000)],
+      diagnosticTrail: { console: [log(STARTED_AT + 1_000)], network: [] },
+      endedAt: ENDED_AT,
+      sentences: [sentence],
+    });
+
+    expect(kinds(timeline)).toEqual(["step", "console", "voice", "step"]);
+    expect(timeline.entries[2]).toEqual({
+      kind: "voice",
+      sentence,
+      timestamp: sentence.startedAt,
+      offsetMs: sentence.startedAt - ENDED_AT,
+    });
+  });
+
   it("reads a missing Diagnostic Trail as the steps alone", () => {
     const timeline = mergeRecordingTimeline({
       form: "narrated",
@@ -336,6 +359,19 @@ describe("mergeDiagnosticTrail", () => {
       ["network", -3_000],
       ["console", -1_000],
       ["console", 2_000],
+    ]);
+  });
+
+  it("places the sentences among the Trail's entries", () => {
+    const entries = mergeDiagnosticTrail(
+      { console: [log(SELECTED_AT - 1_000)], network: [] },
+      SELECTED_AT,
+      [{ text: "Here.", startedAt: SELECTED_AT - 2_000, endedAt: SELECTED_AT }],
+    );
+
+    expect(entries.map((entry) => [entry.kind, entry.offsetMs])).toEqual([
+      ["voice", -2_000],
+      ["console", -1_000],
     ]);
   });
 

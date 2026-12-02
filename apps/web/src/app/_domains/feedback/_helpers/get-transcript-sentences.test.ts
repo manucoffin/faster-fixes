@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   getTranscriptSentences,
   readAudioMap,
+  readTranscriptSentences,
+  readTranscriptState,
 } from "./get-transcript-sentences";
 
 const T0 = 1_760_000_000_000;
@@ -91,5 +93,29 @@ describe("readAudioMap", () => {
     expect(readAudioMap(null)).toBeNull();
     expect(readAudioMap([])).toBeNull();
     expect(readAudioMap([{ offsetMs: "0" }])).toBeNull();
+  });
+});
+
+describe("readTranscriptSentences", () => {
+  it("reads stored sentences", () => {
+    const sentences = [{ text: "Hi.", startedAt: T0, endedAt: T0 + 500 }];
+    expect(readTranscriptSentences(sentences)).toEqual(sentences);
+  });
+
+  it("reads a malformed value as no sentences", () => {
+    expect(readTranscriptSentences([{ text: "Hi." }])).toEqual([]);
+    expect(readTranscriptSentences(null)).toEqual([]);
+  });
+});
+
+describe("readTranscriptState", () => {
+  it("reads each known state", () => {
+    for (const state of ["pending", "ready", "empty", "unavailable"]) {
+      expect(readTranscriptState(state)).toBe(state);
+    }
+  });
+
+  it("reads an unknown state as unavailable", () => {
+    expect(readTranscriptState("lost")).toBe("unavailable");
   });
 });

@@ -4,7 +4,13 @@ import {
 } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
 import { refreshFeedbackRecordingSteps } from "@/server/recording/refresh-feedback-recording-steps";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import {
+  readTranscriptSentences,
+  readTranscriptState,
+  type TranscriptSentence,
+} from "@/app/_domains/feedback/_helpers/get-transcript-sentences";
 import type { RecordingStep } from "@/app/_domains/feedback/_helpers/read-recording-steps";
+import { isTranscriptionEnabled } from "@/server/transcription/config";
 import type { DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
 import type { RecordingForm } from "../_helpers/recording-stage";
@@ -14,12 +20,15 @@ import type { GetRecordingPlaybackInput } from "./get-recording-playback.schema"
  * What the inbox player needs for one Feedback's Recording: its form, its
  * duration, its format version, its bounds on the clock and every entry of the
  * merged timeline, uncapped. The steps come from the agent surface's cache, so
- * the two never disagree. An unreadable file still answers, with the
- * Diagnostic Trail alone.
+ * the two never disagree. A narrated Recording also gives its transcript's
+ * state, its sentences as voice entries when ready, and whether this instance
+ * transcribes. An unreadable file still answers, with the Diagnostic Trail and
+ * the sentences.
  */
 export async function getRecordingPlayback(
   { feedbackId, userId }: GetRecordingPlaybackInput & { userId: string },
   db: typeof prisma = prisma,
+  transcribes: boolean = isTranscriptionEnabled(),
 ) {
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
@@ -35,6 +44,7 @@ export async function getRecordingPlayback(
       recordingForm: true,
       recordingSteps: true,
       recordingStepsVersion: true,
+      transcript: { select: { state: true, sentences: true } },
       project: { select: { organizationId: true } },
     },
   });
@@ -61,16 +71,28 @@ export async function getRecordingPlayback(
   const diagnosticTrail = feedback.diagnosticTrail as DiagnosticTrail | null;
   const form: RecordingForm =
     feedback.recordingForm === "narrated" ? "narrated" : "automatic";
+  const transcript =
+    form === "narrated" && feedback.transcript
+      ? { state: readTranscriptState(feedback.transcript.state) }
+      : null;
+  // The sentences are returned as voice entries only, not in a second shape.
+  const sentences =
+    transcript?.state === "ready"
+      ? readTranscriptSentences(feedback.transcript?.sentences)
+      : [];
   const { steps, ...playback } = recording;
   return {
     ...playback,
     form,
     // The browser checks it before playing the file (#413).
     formatVersion,
+    transcript,
+    transcribes,
     entries: playbackEntries({
       form,
       steps,
       diagnosticTrail,
+      sentences,
       endedAt: playback.endedAt,
       createdAt: feedback.createdAt,
     }),
@@ -81,12 +103,14 @@ function playbackEntries({
   form,
   steps,
   diagnosticTrail,
+  sentences,
   endedAt,
   createdAt,
 }: {
   form: RecordingForm;
   steps: readonly RecordingStep[];
   diagnosticTrail: DiagnosticTrail | null;
+  sentences: readonly TranscriptSentence[];
   /** Null when the file cannot be read. */
   endedAt: number | null;
   createdAt: Date;
@@ -94,11 +118,20 @@ function playbackEntries({
   // Without the file there is no clock to time the entries on: they are timed
   // from the Feedback's creation.
   if (endedAt === null) {
-    return mergeDiagnosticTrail(diagnosticTrail, createdAt.getTime());
+    return mergeDiagnosticTrail(
+      diagnosticTrail,
+      createdAt.getTime(),
+      sentences,
+    );
   }
   if (form === "narrated") {
-    return mergeRecordingTimeline({ form, steps, diagnosticTrail, endedAt })
-      .entries;
+    return mergeRecordingTimeline({
+      form,
+      steps,
+      diagnosticTrail,
+      endedAt,
+      sentences,
+    }).entries;
   }
   return mergeRecordingTimeline({ steps, diagnosticTrail }).entries;
 }
