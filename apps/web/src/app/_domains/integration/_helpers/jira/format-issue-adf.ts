@@ -8,14 +8,13 @@ import {
   type FeedbackTitleSource,
   fitTimeline,
   formatConsoleRepeat,
+  formatNarratedRecordingDuration,
   formatTimelineNotes,
-  formatTimelineOffset,
-  formatTimelineSentence,
   formatTimelineStep,
+  formatTimelineTime,
   getFeedbackTitle,
   readPageSelection,
-  type RecordingTimeline,
-  type RecordingTimelineEntry,
+  type TimelineClock,
 } from "@/app/_domains/feedback";
 import {
   describeTimeline,
@@ -24,7 +23,10 @@ import {
   formatRecordingDuration,
   hasNote,
   type IssueRecording,
+  type IssueTimeline,
+  type IssueTimelineEntry,
   issueTimelineLeftOut,
+  prepareIssueTimeline,
 } from "../github/format-issue-body";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 
@@ -137,7 +139,10 @@ export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
     );
   }
 
-  content.push(...selectionParagraphs(feedback));
+  // A narrated Recording has no Selection to point at.
+  if (feedback.recording?.form !== "narrated") {
+    content.push(...selectionParagraphs(feedback));
+  }
 
   if (feedback.recording) {
     content.push(recordingParagraph(feedback.recording));
@@ -158,11 +163,7 @@ export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   // The Timeline already holds the Diagnostic Trail's entries, on one clock
   // with the Reviewer's steps; Diagnostics stays when there is no readable
   // Recording. Inserted last so its budget is what the rest leaves.
-  const timeline = feedback.recording?.timeline;
-  const tail =
-    timeline && timeline.entries.length > 0
-      ? fitTimelineExpand(timeline, feedback.diagnosticTrail, content)
-      : buildDiagnosticsExpand(feedback.diagnosticTrail);
+  const tail = timelineOrDiagnosticsExpand(feedback, content);
   if (tail) content.splice(content.length - 1, 0, tail);
 
   return { version: 1, type: "doc", content };
@@ -226,13 +227,19 @@ function screenshotParagraph(screenshotUrl: string): AdfNode {
 }
 
 function recordingParagraph({
+  form,
   playerUrl,
   durationMs,
 }: IssueRecording): AdfNode {
+  const narrated = form === "narrated";
   return paragraph([
-    text("Recording: ", [{ type: "strong" }]),
+    text(narrated ? "Narrated recording: " : "Recording: ", [
+      { type: "strong" },
+    ]),
     link("Play in Faster Fixes", playerUrl),
-    text(`${SEPARATOR}${formatRecordingDuration(durationMs)}`),
+    text(
+      `${SEPARATOR}${narrated ? formatNarratedRecordingDuration(durationMs) : formatRecordingDuration(durationMs)}`,
+    ),
   ]);
 }
 
@@ -384,9 +391,15 @@ function buildDiagnosticsExpand(trail: DiagnosticTrail | null): AdfNode | null {
   };
 }
 
+type TimelineExpandInput = {
+  clock: TimelineClock | undefined;
+  scopeLine: string | null;
+  diagnosticTrail: DiagnosticTrail | null;
+};
+
 function buildTimelineExpand(
-  timeline: RecordingTimeline,
-  diagnosticTrail: DiagnosticTrail | null,
+  timeline: IssueTimeline,
+  { clock, scopeLine, diagnosticTrail }: TimelineExpandInput,
 ): AdfNode {
   return {
     type: "expand",
@@ -400,16 +413,17 @@ function buildTimelineExpand(
         type: "bulletList",
         content: timeline.entries.map((entry) =>
           bullet([
-            text(`${formatTimelineOffset(entry.offsetMs)}  `),
+            text(`${formatTimelineTime(entry, clock)}  `),
             ...timelineEntryNodes(entry),
           ]),
         ),
       },
+      ...(scopeLine ? [paragraph([text(scopeLine)])] : []),
     ],
   };
 }
 
-function timelineEntryNodes(entry: RecordingTimelineEntry): AdfText[] {
+function timelineEntryNodes(entry: IssueTimelineEntry): AdfText[] {
   if (entry.kind === "console") {
     return [
       text(entry.entry.level, [{ type: "code" }]),
@@ -427,30 +441,40 @@ function timelineEntryNodes(entry: RecordingTimelineEntry): AdfText[] {
       ),
     ];
   }
-  if (entry.kind === "voice") {
-    return [text(formatTimelineSentence(entry.sentence.text))];
-  }
   return [text(formatTimelineStep(entry.step))];
 }
 
+// The Timeline already holds the Diagnostic Trail's entries, on one clock with
+// the Reviewer's steps; Diagnostics stays when there is no readable Recording.
 // The Timeline gives up entries by class order, the steps always kept, until
 // the whole description fits Jira's limit.
-function fitTimelineExpand(
-  timeline: RecordingTimeline,
-  diagnosticTrail: DiagnosticTrail | null,
+function timelineOrDiagnosticsExpand(
+  feedback: FeedbackForJiraIssue,
   rest: AdfNode[],
-): AdfNode {
+): AdfNode | null {
+  const prepared = prepareIssueTimeline(feedback);
+  if (!prepared) {
+    // A readable narrated Recording with nothing to list prints no block.
+    if (
+      feedback.recording?.form === "narrated" &&
+      feedback.recording.timeline
+    ) {
+      return null;
+    }
+    return buildDiagnosticsExpand(feedback.diagnosticTrail);
+  }
+
+  const input = { ...prepared, diagnosticTrail: feedback.diagnosticTrail };
   const budget =
     JIRA_DESCRIPTION_MAX_CHARACTERS -
     JSON.stringify({ version: 1, type: "doc", content: rest }).length;
   const fitted = fitTimeline(
-    timeline,
+    prepared.timeline,
     budget,
     // +1 for the comma that joins the expand to its neighbours.
-    (cut) =>
-      JSON.stringify(buildTimelineExpand(cut, diagnosticTrail)).length + 1,
+    (cut) => JSON.stringify(buildTimelineExpand(cut, input)).length + 1,
   );
-  return buildTimelineExpand(fitted, diagnosticTrail);
+  return buildTimelineExpand(fitted, input);
 }
 
 // Console messages can be multi-line; ADF list items read better as one line.

@@ -6,9 +6,11 @@ import type {
 // The one cut every surface applies when a Timeline does not fit its budget:
 // entries are given up by class order, not by age.
 
-export type CutTimelineResult = {
+export type CutTimelineResult<
+  Entry extends RecordingTimelineEntry = RecordingTimelineEntry,
+> = {
   /** In the order handed in. */
-  entries: RecordingTimelineEntry[];
+  entries: Entry[];
   leftOutCount: number;
 };
 
@@ -20,21 +22,20 @@ export type CutTimelineResult = {
  * sentences are never left out: when they alone exceed the budget, so does
  * the result.
  */
-export function cutTimeline(
-  entries: readonly RecordingTimelineEntry[],
+export function cutTimeline<Entry extends RecordingTimelineEntry>(
+  entries: readonly Entry[],
   budget: number,
-  measure: (cut: CutTimelineResult) => number,
-): CutTimelineResult {
+  measure: (cut: CutTimelineResult<Entry>) => number,
+): CutTimelineResult<Entry> {
   const keepAll = { entries: [...entries], leftOutCount: 0 };
   if (measure(keepAll) <= budget) return keepAll;
 
-  const oldestFirst = (a: RecordingTimelineEntry, b: RecordingTimelineEntry) =>
-    a.timestamp - b.timestamp;
+  const oldestFirst = (a: Entry, b: Entry) => a.timestamp - b.timestamp;
   const leaveOutOrder = [
     ...entries.filter((entry) => classOf(entry) === "lower").sort(oldestFirst),
     ...entries.filter((entry) => classOf(entry) === "upper").sort(oldestFirst),
   ];
-  const leaveOut = (count: number): CutTimelineResult => {
+  const leaveOut = (count: number): CutTimelineResult<Entry> => {
     const leftOut = new Set(leaveOutOrder.slice(0, count));
     return {
       entries: entries.filter((entry) => !leftOut.has(entry)),
@@ -58,12 +59,18 @@ export function cutTimeline(
  * `cutTimeline` over a merged timeline: what the cut leaves out is added to
  * what it had already left out.
  */
-export function fitTimeline(
-  timeline: RecordingTimeline,
+export function fitTimeline<
+  Entry extends RecordingTimelineEntry,
+  Timeline extends Omit<RecordingTimeline, "entries"> & { entries: Entry[] },
+>(
+  timeline: Timeline,
   budget: number,
-  measure: (timeline: RecordingTimeline) => number,
-): RecordingTimeline {
-  const toTimeline = ({ entries, leftOutCount }: CutTimelineResult) => ({
+  measure: (timeline: Timeline) => number,
+): Timeline {
+  const toTimeline = ({
+    entries,
+    leftOutCount,
+  }: CutTimelineResult<Entry>): Timeline => ({
     ...timeline,
     entries,
     droppedCount: timeline.droppedCount + leftOutCount,

@@ -13,9 +13,8 @@ export { formatConsoleRepeat } from "./_helpers/format-diagnostic-entry";
 export {
   formatTimelineLines,
   formatTimelineNotes,
-  formatTimelineOffset,
-  formatTimelineSentence,
   formatTimelineStep,
+  formatTimelineTime,
   type TimelineClock,
   type TimelineLeftOut,
 } from "./_helpers/format-timeline-lines";

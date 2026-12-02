@@ -1,6 +1,11 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
+import type { DiagnosticTrail } from "@fasterfixes/core";
 import { describe, expect, it } from "vitest";
-import { formatIssueBody, toIssueTimeline } from "../github/format-issue-body";
+import {
+  formatIssueBody,
+  type IssueTimeline,
+  toIssueTimeline,
+} from "../github/format-issue-body";
 import {
   type FeedbackForJiraIssue,
   formatIssueAdf,
@@ -765,5 +770,289 @@ describe("formatIssueAdf for an area Selection", () => {
         { type: "text", text: "at (12, 34)" },
       ],
     });
+  });
+});
+
+describe("formatIssueAdf with a narrated Recording", () => {
+  const STARTED_AT = 1_794_400_000_000;
+  const ENDED_AT = STARTED_AT + 108_000;
+  const steps = [
+    {
+      type: "load" as const,
+      timestamp: STARTED_AT,
+      offsetMs: STARTED_AT - ENDED_AT,
+      label: "Page load",
+      selector: null,
+      detail: null,
+    },
+    {
+      type: "click" as const,
+      timestamp: STARTED_AT + 5_000,
+      offsetMs: STARTED_AT + 5_000 - ENDED_AT,
+      label: 'button "Save changes"',
+      selector: "form.settings > button.primary",
+      detail: null,
+    },
+  ];
+  const diagnosticTrail = {
+    console: [
+      {
+        level: "warn" as const,
+        message: "Deprecated prop",
+        timestamp: STARTED_AT - 2_000,
+      },
+      {
+        level: "error" as const,
+        message: "Save failed",
+        timestamp: STARTED_AT + 6_000,
+        count: 3,
+      },
+      {
+        level: "log" as const,
+        message: "rendered",
+        timestamp: STARTED_AT + 7_000,
+      },
+    ],
+    network: [
+      {
+        method: "GET",
+        url: "https://example.com/api/ok",
+        status: 200,
+        duration: 10,
+        timestamp: STARTED_AT + 5_500,
+      },
+      {
+        method: "POST",
+        url: "https://example.com/api/settings",
+        status: 500,
+        duration: 120,
+        timestamp: STARTED_AT + 6_500,
+      },
+    ],
+  };
+  const playerUrl = "https://app.example.com/inbox?feedbackId=fb_1&player=true";
+  const narratedTimeline = (trail: DiagnosticTrail) =>
+    toIssueTimeline(
+      mergeRecordingTimeline({
+        form: "narrated",
+        steps,
+        diagnosticTrail: trail,
+        endedAt: ENDED_AT,
+      }),
+    );
+  const narrated: FeedbackForJiraIssue = {
+    ...feedback,
+    comment: "",
+    selector: "#save",
+    clickX: 10,
+    clickY: 20,
+    diagnosticTrail,
+    recording: {
+      form: "narrated",
+      playerUrl,
+      durationMs: 108_000,
+      startedAt: STARTED_AT,
+      timeline: narratedTimeline(diagnosticTrail),
+    },
+  };
+
+  const item = (...content: unknown[]) => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content }],
+  });
+
+  it("has the narrated paragraph, no Element and a short Timeline from the start", () => {
+    const doc = formatIssueAdf(narrated);
+
+    expect(doc.content[0]).toEqual({
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Page: ", marks: [{ type: "strong" }] },
+        {
+          type: "text",
+          text: "example.com/settings",
+          marks: [
+            { type: "link", attrs: { href: "https://example.com/settings" } },
+          ],
+        },
+      ],
+    });
+    expect(doc.content[1]).toEqual({
+      type: "paragraph",
+      content: [
+        {
+          type: "text",
+          text: "Narrated recording: ",
+          marks: [{ type: "strong" }],
+        },
+        {
+          type: "text",
+          text: "Play in Faster Fixes",
+          marks: [{ type: "link", attrs: { href: playerUrl } }],
+        },
+        { type: "text", text: " · 1 min 48 s" },
+      ],
+    });
+    expect(JSON.stringify(doc)).not.toContain("Element");
+    expect(doc.content[3]).toEqual({
+      type: "expand",
+      attrs: { title: "Timeline (2 steps, 2 console, 1 network)" },
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            item(
+              { type: "text", text: "-2.0 s  " },
+              { type: "text", text: "warn", marks: [{ type: "code" }] },
+              { type: "text", text: " Deprecated prop" },
+            ),
+            item(
+              { type: "text", text: "0.0 s  " },
+              { type: "text", text: "Page load" },
+            ),
+            item(
+              { type: "text", text: "5.0 s  " },
+              {
+                type: "text",
+                text: 'click button "Save changes" (form.settings > button.primary)',
+              },
+            ),
+            item(
+              { type: "text", text: "6.0 s  " },
+              { type: "text", text: "error", marks: [{ type: "code" }] },
+              { type: "text", text: " Save failed (×3)" },
+            ),
+            item(
+              { type: "text", text: "6.5 s  " },
+              { type: "text", text: "POST", marks: [{ type: "code" }] },
+              {
+                type: "text",
+                text: " https://example.com/api/settings → 500 (120ms)",
+              },
+            ),
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Steps, errors, warnings and failed requests. The full log is in Faster Fixes.",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("quotes the note only when there is one", () => {
+    expect(formatIssueAdf(narrated).content[0]?.type).toBe("paragraph");
+    expect(
+      formatIssueAdf({ ...narrated, comment: "Saving fails" }).content[0],
+    ).toEqual({
+      type: "blockquote",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Saving fails" }],
+        },
+      ],
+    });
+  });
+
+  it("lists no sentence, successful request or plain message, even when handed some", () => {
+    const timeline = narrated.recording!.timeline!;
+    const withSentence = {
+      ...timeline,
+      entries: [
+        ...timeline.entries,
+        {
+          kind: "voice",
+          sentence: {
+            text: "The save button does nothing",
+            startedAt: STARTED_AT + 4_000,
+            endedAt: STARTED_AT + 6_000,
+          },
+          timestamp: STARTED_AT + 4_000,
+          offsetMs: STARTED_AT + 4_000 - ENDED_AT,
+        },
+      ],
+    } as unknown as IssueTimeline;
+
+    const json = JSON.stringify(
+      formatIssueAdf({
+        ...narrated,
+        recording: { ...narrated.recording!, timeline: withSentence },
+      }),
+    );
+
+    expect(json).not.toContain("said");
+    expect(json).not.toContain("The save button does nothing");
+    expect(json).not.toContain("api/ok");
+    expect(json).not.toContain("rendered");
+  });
+
+  it("keeps a five-minute Recording on a busy page under Jira's limit, steps whole", () => {
+    const message = "x".repeat(2_000);
+    const busyTrail = {
+      console: Array.from({ length: 300 }, (_, index) => ({
+        level: index % 3 === 0 ? ("error" as const) : ("log" as const),
+        message: `${index} ${message}`,
+        timestamp: STARTED_AT + index * 1_000,
+      })),
+      network: Array.from({ length: 200 }, (_, index) => ({
+        method: "GET",
+        url: `https://example.com/api/${index}`,
+        status: 200,
+        duration: 10,
+        timestamp: STARTED_AT + index * 1_500,
+      })),
+    };
+
+    const doc = formatIssueAdf({
+      ...narrated,
+      diagnosticTrail: { ...busyTrail, leftOut: { console: 30, network: 12 } },
+      recording: {
+        ...narrated.recording!,
+        durationMs: 300_000,
+        timeline: narratedTimeline(busyTrail),
+      },
+    });
+    const json = JSON.stringify(doc);
+
+    expect(json.length).toBeLessThanOrEqual(32_767);
+    expect(json).toMatch(
+      /\d+ entries left out\. The full log is in Faster Fixes\. The Widget left out 30 console and 12 network entries\./,
+    );
+    expect(json).not.toContain("api/");
+    expect(json).not.toContain(`"text":"log"`);
+    expect(json).toContain("Page load");
+    expect(json).toContain('click button \\"Save changes\\"');
+    expect(json).toContain(` 297 ${message}`);
+    expect(
+      expandTitles(doc).find((title) => title.startsWith("Timeline")),
+    ).toMatch(/^Timeline \(2 steps, \d+ console, 0 network\)$/);
+  });
+
+  it("prints no Timeline or Diagnostics when a readable Recording has nothing to list", () => {
+    const doc = formatIssueAdf({
+      ...narrated,
+      recording: {
+        ...narrated.recording!,
+        timeline: { entries: [], droppedCount: 0, afterSelectionCount: 0 },
+      },
+    });
+
+    expect(expandTitles(doc)).toEqual(["Environment"]);
+  });
+
+  it("says the same as the GitHub body", () => {
+    const body = formatIssueBody({ ...narrated, id: "fb_1", projectId: "p" });
+    const json = JSON.stringify(formatIssueAdf(narrated));
+
+    expect(body).toContain("Timeline (2 steps, 2 console, 1 network)");
+    expect(json).toContain("Timeline (2 steps, 2 console, 1 network)");
+    expect(body).toContain("· 1 min 48 s");
+    expect(json).toContain(" · 1 min 48 s");
   });
 });

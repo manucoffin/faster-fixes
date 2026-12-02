@@ -118,7 +118,7 @@ function formatEntry(entry: RecordingTimelineEntry): string {
 }
 
 /** A sentence said, as a timeline line. */
-export function formatTimelineSentence(text: string): string {
+function formatTimelineSentence(text: string): string {
   return `said "${text}"`;
 }
 
@@ -148,7 +148,7 @@ export function formatTimelineStep({
  * from before the start is negative and one after the stop is past the
  * duration; otherwise its offset from the Selection.
  */
-function formatTimelineTime(
+export function formatTimelineTime(
   entry: Pick<RecordingTimelineEntry, "timestamp" | "offsetMs">,
   clock?: TimelineClock,
 ): string {

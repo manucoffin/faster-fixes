@@ -278,23 +278,25 @@ function codeParts({
 }
 
 /**
- * The Timeline an Issue gives of a Recording, ready to fit: every entry of an
- * automatic one; a narrated one's short Timeline, timed from its start and
- * followed by the line that says what it lists. `null` when there is nothing
- * to list.
+ * The Timeline an Issue gives of a Recording, ready to fit, on every Tracker:
+ * every entry of an automatic one; a narrated one's short Timeline, timed from
+ * its start by `clock` and followed by `scopeLine`. `null` when there is
+ * nothing to list.
  */
-function issueTimelineBlock(feedback: FeedbackForIssue): {
-  timeline: RecordingTimeline;
-  render: (timeline: RecordingTimeline) => string[];
+export function prepareIssueTimeline(
+  feedback: Pick<FeedbackForIssue, "videoId" | "recording">,
+): {
+  timeline: IssueTimeline;
+  clock: TimelineClock | undefined;
+  scopeLine: string | null;
 } | null {
   const recording = feedback.recording;
   if (feedback.videoId || !recording?.timeline) return null;
-  const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
 
   if (recording.form !== "narrated") {
     const timeline = recording.timeline;
     if (timeline.entries.length === 0) return null;
-    return { timeline, render: (cut) => formatTimelineLines(cut, leftOut) };
+    return { timeline, clock: undefined, scopeLine: null };
   }
 
   // Filtered here too: the type keeps sentences out, this keeps out the rest.
@@ -303,16 +305,29 @@ function issueTimelineBlock(feedback: FeedbackForIssue): {
     entries: recording.timeline.entries.filter(isShortTimelineEntry),
   };
   if (timeline.entries.length === 0) return null;
-  const clock: TimelineClock | undefined =
-    recording.startedAt === null
-      ? undefined
-      : { startedAt: recording.startedAt };
+  return {
+    timeline,
+    clock:
+      recording.startedAt === null
+        ? undefined
+        : { startedAt: recording.startedAt },
+    scopeLine: NARRATED_TIMELINE_SCOPE_LINE,
+  };
+}
+
+function issueTimelineBlock(feedback: FeedbackForIssue): {
+  timeline: IssueTimeline;
+  render: (timeline: IssueTimeline) => string[];
+} | null {
+  const prepared = prepareIssueTimeline(feedback);
+  if (!prepared) return null;
+  const { timeline, clock, scopeLine } = prepared;
+  const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
   return {
     timeline,
     render: (cut) => [
       ...formatTimelineLines(cut, leftOut, clock),
-      "",
-      NARRATED_TIMELINE_SCOPE_LINE,
+      ...(scopeLine ? ["", scopeLine] : []),
     ],
   };
 }
