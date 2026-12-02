@@ -80,7 +80,12 @@ GET /feedbacks?project=proj_xxx
       "customMetadata": { "userId": "user_42", "release": "2.4.1" },
       "reviewerName": "Sarah",
       "createdAt": "2025-01-15T10:30:00Z",
-      "recording": { "durationMs": 42300, "stepCount": 18 }
+      "recording": {
+        "durationMs": 42300,
+        "stepCount": 18,
+        "form": "automatic",
+        "firstSentence": null
+      }
     }
   ],
   "count": 1
@@ -93,12 +98,40 @@ GET /feedbacks?project=proj_xxx
 
 `recording` summarizes the Feedback's [Recording](/docs/widget/recording), or is `null` when it has none:
 
-| Field        | Type             | Description                                                                                         |
-| ------------ | ---------------- | --------------------------------------------------------------------------------------------------- |
-| `durationMs` | `number`         | Duration of the Recording in milliseconds                                                           |
-| `stepCount`  | `number \| null` | Number of steps, or `null` until a request for the [single Feedback](#get-a-feedback) has read them |
+| Field           | Type             | Description                                                                                                                      |
+| --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `durationMs`    | `number`         | Duration of the Recording in milliseconds                                                                                        |
+| `stepCount`     | `number \| null` | Number of steps, or `null` until a request for the [single Feedback](#get-a-feedback) has read them                              |
+| `form`          | `string`         | `automatic` or `narrated`, see [Narrated Recording](#narrated-recording)                                                         |
+| `firstSentence` | `string \| null` | The first sentence the Reviewer said in a narrated Recording, once its transcript is `ready`. Always `null` for an automatic one |
 
 The listing never carries the timeline or a link to the Recording file. [Get a feedback](#get-a-feedback) returns both.
+
+### Narrated Recording in a listing
+
+A listing gives a [narrated Recording](/docs/widget/narrated-recording) as a summary only: its `form`, its duration and the first sentence said. Its `diagnosticTrail` is `null` in the listing, since the Trail of a narrated Recording covers the whole Recording and can be large, and the transcript is never listed. Call [Get a feedback](#get-a-feedback) for the Diagnostic Trail, the timeline and the whole transcript.
+
+```json
+{
+  "id": "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+  "comment": "",
+  "selector": null,
+  "clickX": null,
+  "clickY": null,
+  "screenshotUrl": null,
+  "diagnosticTrail": null,
+  "recording": {
+    "durationMs": 108000,
+    "stepCount": null,
+    "form": "narrated",
+    "firstSentence": "The total is wrong after I add a coupon."
+  }
+}
+```
+
+A narrated Recording has no Selection, so `selector`, `clickX` and `clickY` are `null`, and it has no Screenshot. `comment` is the Reviewer's written note, which is optional: it is an empty string when they wrote none, never the first sentence said.
+
+When the team removed the narrated Recording, `recording` is `null` and the Feedback stays in the listing.
 
 ### Page Selection
 
@@ -268,6 +301,14 @@ A Feedback with a Recording carries one line after its Diagnostics:
 
 The number of steps is left out until a request for the single Feedback has read them.
 
+A narrated Recording carries its own line, with the first sentence said once the transcript is ready:
+
+```md
+**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+```
+
+Its "What's wrong" section quotes the note, or says "The Reviewer wrote no note.", and it has no **Diagnostics** section.
+
 ---
 
 ## Get a feedback
@@ -335,7 +376,9 @@ The item has the same keys as in [List feedbacks](#list-feedbacks), and its `rec
         "detail": null
       }
     ],
-    "url": "https://…/recording?X-Amz-Expires=3600&…"
+    "url": "https://…/recording?X-Amz-Expires=3600&…",
+    "form": "automatic",
+    "transcript": null
   }
 }
 ```
@@ -355,8 +398,82 @@ The item has the same keys as in [List feedbacks](#list-feedbacks), and its `rec
 | `steps[].selector`     | `string \| null` | A CSS selector of the element                                                                             |
 | `steps[].detail`       | `string \| null` | What the step changed, such as a scroll position. Typed values are never captured                         |
 | `url`                  | `string`         | A signed link to the Recording file. It expires one hour after the response, like `screenshotUrl`         |
+| `form`                 | `string`         | `automatic` or `narrated`                                                                                 |
+| `transcript`           | `object \| null` | What the Reviewer said in a narrated Recording. Always `null` for an automatic one                        |
 
 `diagnosticTrail` is returned unchanged next to `recording`. When the file cannot be read, the response is still `200`, with `readable: false` and no steps.
+
+### Narrated Recording
+
+A [narrated Recording](/docs/widget/narrated-recording) is one the Reviewer made on purpose, speaking while they showed the problem. Its `recording` has `form: "narrated"` and a `transcript`, and the Feedback's `diagnosticTrail` covers the whole Recording:
+
+```json
+{
+  "id": "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+  "comment": "",
+  "selector": null,
+  "screenshotUrl": null,
+  "recording": {
+    "durationMs": 108000,
+    "startedAt": 1794400017700,
+    "endedAt": 1794400125700,
+    "readable": true,
+    "steps": [
+      {
+        "type": "click",
+        "timestamp": 1794400021700,
+        "offsetMs": -104000,
+        "label": "button \"Apply coupon\"",
+        "selector": "#apply-coupon",
+        "detail": null
+      }
+    ],
+    "url": "https://…/recording?X-Amz-Expires=3600&…",
+    "form": "narrated",
+    "transcript": {
+      "state": "ready",
+      "language": "en",
+      "sentences": [
+        {
+          "text": "The total is wrong after I add a coupon.",
+          "startedAt": 1794400019200,
+          "endedAt": 1794400021500
+        }
+      ]
+    }
+  }
+}
+```
+
+| Field                              | Type             | Description                                                                         |
+| ---------------------------------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `transcript.state`                 | `string`         | `pending`, `ready`, `empty` or `unavailable`                                        |
+| `transcript.language`              | `string \| null` | The language the transcription provider detected, or `null`                         |
+| `transcript.sentences`             | `array`          | The sentences said, in time order. Empty in every state but `ready`                 |
+| `transcript.sentences[].text`      | `string`         | The sentence                                                                        |
+| `transcript.sentences[].startedAt` | `number`         | Epoch milliseconds, on the clock of `steps[].timestamp` and of the Diagnostic Trail |
+| `transcript.sentences[].endedAt`   | `number`         | Epoch milliseconds                                                                  |
+
+The states of a transcript:
+
+| State         | Meaning                                                                 |
+| ------------- | ----------------------------------------------------------------------- |
+| `pending`     | The transcript is not ready yet. Request the Feedback again in a minute |
+| `ready`       | The sentences said are in `sentences`                                   |
+| `empty`       | No speech was detected                                                  |
+| `unavailable` | Transcription failed. A Member can retry it from the inbox              |
+
+A Feedback is visible as soon as its narrated Recording is received, before its transcript exists: it is then `pending`. An agent that needs what was said reads the Feedback again later.
+
+`transcript` is `null` on a [self-hosted instance](/docs/self-hosting) that does not transcribe, and for a narrated Recording received before the instance transcribed. Code that reads it must accept `null`.
+
+How a narrated Recording differs from an automatic one:
+
+- It has no Selection: its steps end with the last thing the Reviewer did, not with a `selection` step, and `endedAt` is when they stopped. Every page load during it is a `load` step.
+- `selector`, `clickX` and `clickY` are `null`, and it has no Screenshot.
+- `comment` is the written note, an empty string when the Reviewer wrote none. The first sentence said is never copied into it.
+- `url` links to the Recording's events file, the reconstruction of the page. There is no audio link: the voice is played in Faster Fixes only.
+- When the team removed the narrated Recording, `recording` is `null` and its transcript is gone with it. The Feedback and its `diagnosticTrail` remain.
 
 ### Markdown response
 
@@ -382,6 +499,32 @@ When the Recording file cannot be read, the document keeps its **Diagnostics** s
 ```md
 **Recording:** the file could not be read, so this Feedback has no timeline.
 ```
+
+For a narrated Recording, "What's wrong" quotes the note, if any, then the whole transcript:
+
+```md
+## What's wrong
+
+Said in the narrated Recording:
+
+> The total is wrong after I add a coupon. It shows the old price.
+```
+
+In place of the transcript, it says "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute." while `pending`, "No speech was detected in the narrated Recording." when `empty`, "The transcript of the narrated Recording is unavailable." when `unavailable`, and "This instance does not transcribe narrated Recordings." on an instance that does not transcribe.
+
+Its **Timeline** counts from the start of the Recording, not back from a Selection, and places each sentence said at its instant among the steps, console logs and network requests:
+
+```md
+## Timeline
+
+Times count from the start of the narrated Recording, 1 min 48 s long.
+
+- 1.5 s said "The total is wrong after I add a coupon."
+- 4.0 s click button "Apply coupon" (#apply-coupon)
+- 4.5 s `error` Coupon total mismatch
+```
+
+A long Timeline keeps errors, warnings and failed requests first, and a line says how many entries were left out: the JSON response returns the whole Diagnostic Trail.
 
 ---
 
