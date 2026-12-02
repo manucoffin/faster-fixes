@@ -21,7 +21,7 @@ export const COMPETITOR_STARTING_PRICES = {
   gleap: `${formatPublishedPrice(gleap.plans.hobby, "/mo")} Hobby, ${gleap.plans.hobby.seats} seat (${yearly(gleap.plans.hobby.billedYearlyAmount)}/mo annual)`,
   ruttl: `${formatPublishedPrice(ruttl.plans.pro, "/user/mo")} (${formatAmount(ruttl.plans.pro.amount * 5, "USD")}/mo for 5)`,
   markupIo: `${formatPublishedPrice(PRICES.markupIo.plans.pro, "/mo")} Pro, 50 MarkUps`,
-  feedbucket: `${formatPublishedPrice(PRICES.feedbucket.plans.entry, "/mo")}`,
+  feedbucket: `${formatPublishedPrice(PRICES.feedbucket.plans.pro, "/mo")} Pro, ${PRICES.feedbucket.plans.pro.seats} seats`,
 } as const;
 
 export const SELF_HOSTED_NOTE = "AGPL-3.0";
