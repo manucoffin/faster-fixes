@@ -43,8 +43,8 @@ export function BugherdFitSection() {
       <SectionBody className="mt-12 max-w-2xl">
         <p>
           If neither fits, our{" "}
-          <Link href="/blog/bugherd-alternatives">9 BugHerd alternatives</Link>{" "}
-          ranks the rest on real per-team pricing.
+          <Link href="/alternatives/bugherd">BugHerd alternatives</Link> page
+          compares eight tools on price, free plan and self-hosting.
         </p>
       </SectionBody>
     </VsSection>
