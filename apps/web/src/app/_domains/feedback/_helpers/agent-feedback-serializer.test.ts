@@ -59,20 +59,37 @@ function videoRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe("toAgentFeedbackItem", () => {
-  it("names a narrated Recording whose note is empty", () => {
+  it("answers an empty comment for a narrated Recording with no note, never its label", () => {
     const item = toAgentFeedbackItem(
-      { ...pageRow, comment: "", selector: null, recordingDurationMs: 108_000 },
+      {
+        ...pageRow,
+        comment: "",
+        selector: null,
+        recordingDurationMs: 108_000,
+      } as Parameters<typeof toAgentFeedbackItem>[0],
       null,
     );
-    expect(item.comment).toBe("Narrated recording, 1 min 48 s");
+    expect(item.comment).toBe("");
   });
 
   it("keeps the note of a narrated Recording that has one", () => {
     const item = toAgentFeedbackItem(
-      { ...pageRow, comment: "Checkout is slow", recordingDurationMs: 108_000 },
+      { ...pageRow, comment: "Checkout is slow" },
       null,
     );
     expect(item.comment).toBe("Checkout is slow");
+  });
+
+  it("returns the Diagnostic Trail whole, with its repeat counts and its number left out", () => {
+    const diagnosticTrail = {
+      console: [
+        { level: "warn", message: "Retrying", timestamp: 1, count: 12 },
+      ],
+      network: [],
+      leftOut: { console: 30, network: 12 },
+    };
+    const item = toAgentFeedbackItem({ ...pageRow, diagnosticTrail }, null);
+    expect(item.diagnosticTrail).toEqual(diagnosticTrail);
   });
 
   it("leaves a page item as the agent API returned it, with null video keys", () => {

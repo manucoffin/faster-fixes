@@ -57,7 +57,11 @@ export type FeedbackForMarkdown = {
   selection?: FeedbackSelection | null;
   // Optional: only the single Feedback reads its Recording. Readable → the
   // Timeline takes the place of Diagnostics.
-  recording?: { readable: boolean; steps: RecordingStep[] } | null;
+  recording?: {
+    durationMs?: number;
+    readable: boolean;
+    steps: RecordingStep[];
+  } | null;
 };
 
 // A listing never carries a timeline: only that a Recording exists, how long
@@ -70,7 +74,21 @@ export type FeedbackListItemForMarkdown = Omit<
 };
 
 export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
-  return renderFeedbackMarkdown(f, diagnosticsOrTimelineLines(f));
+  return renderFeedbackMarkdown(
+    withRecordingDuration(f),
+    diagnosticsOrTimelineLines(f),
+  );
+}
+
+// The agent item's `comment` is the note alone, so the label of a narrated
+// Recording with no note is named from the Recording's own duration.
+function withRecordingDuration<
+  T extends Omit<FeedbackForMarkdown, "recording">,
+>(f: T & { recording?: { durationMs?: number } | null }): T {
+  return {
+    ...f,
+    recordingDurationMs: f.recordingDurationMs ?? f.recording?.durationMs,
+  };
 }
 
 /** One Feedback in list form: Diagnostics as today, plus the Recording line. */
@@ -85,7 +103,7 @@ export function formatFeedbackListItemAsMarkdown(
     if (lines.at(-1) !== "") lines.push("");
     lines.push(formatRecordingListLine(f.id, f.recording));
   }
-  return renderFeedbackMarkdown(f, lines);
+  return renderFeedbackMarkdown(withRecordingDuration(f), lines);
 }
 
 function formatRecordingListLine(

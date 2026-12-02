@@ -12,8 +12,8 @@ type GetFeedbackInput = {
 
 /**
  * One Feedback as the agent surface hands it out, page or Video alike: the
- * listing's item plus `recording`, its steps derived on the first read and
- * cached after. The agent route and the inbox copy share it, so the two
+ * listing's item plus `recording`, its form, its steps derived on the first
+ * read and cached after, and the transcript of a narrated one. The agent route and the inbox copy share it, so the two
  * documents never disagree.
  */
 export async function getFeedback(
@@ -30,6 +30,7 @@ export async function getFeedback(
       video: { select: { title: true } },
       screenshot: { select: { key: true, provider: true, bucket: true } },
       recording: { select: { key: true } },
+      transcript: { select: { state: true, language: true, sentences: true } },
     },
   });
 
