@@ -1,5 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils";
 import { CheckIcon, MinusIcon } from "lucide-react";
+import { RankChip } from "../_components/rank-chip";
 import type { AlternativeTool } from "../_types/alternative-tool";
 
 type AvailabilityCellProps = {
@@ -42,7 +43,7 @@ export function AlternativesTable({
 
   return (
     <div>
-      <div className="overflow-hidden rounded-2xl border bg-background">
+      <div className="overflow-hidden rounded-xl border bg-background">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse tabular-nums">
             <thead>
@@ -70,22 +71,22 @@ export function AlternativesTable({
                   key={tool.id}
                   className={cn(
                     "border-b last:border-b-0",
-                    tool.highlight && "bg-muted/30",
+                    tool.highlight && "bg-primary/5",
                   )}
                 >
                   <th
                     scope="row"
                     className="p-4 text-left align-top text-sm font-medium md:px-6"
                   >
-                    <span className="mr-2 text-muted-foreground">
-                      {index + 1}.
+                    <span className="flex items-center gap-3">
+                      <RankChip rank={index + 1} highlight={tool.highlight} />
+                      <a
+                        href={`#${tool.id}`}
+                        className="underline underline-offset-4 hover:no-underline"
+                      >
+                        {tool.name}
+                      </a>
                     </span>
-                    <a
-                      href={`#${tool.id}`}
-                      className="underline underline-offset-4 hover:no-underline"
-                    >
-                      {tool.name}
-                    </a>
                   </th>
                   <td className="p-4 align-top text-sm leading-relaxed text-muted-foreground md:px-6">
                     {tool.bestFor}

@@ -37,7 +37,7 @@ export const markupIoAlternatives: AlternativeTool[] = [
     trial: "Not needed: free plan",
     selfHosted: true,
     edge: "Open source, self-hostable, and an MCP server for coding agents",
-    summary: `An in-page widget your clients use on the live site, with no extension to install. Each report carries a screenshot, the CSS selector, the React component tree, console logs, network requests and the minute of session replay before it. The hosted Pro plan is $${proPrice} a month for up to ${proSeats} members, and the AGPL-3.0 code runs on your own server for free.`,
+    summary: `An in-page widget your clients use on the live site, with no extension to install. Each report carries a screenshot, the CSS selector, the React component tree, console logs, network requests and the minute of session replay before it. Reviewers can also talk through a problem in a narrated recording, transcribed for your team and your coding agent. The hosted Pro plan is $${proPrice} a month for up to ${proSeats} members, and the AGPL-3.0 code runs on your own server for free.`,
     pros: [
       "Free forever, hosted or self-hosted",
       `GitHub, Linear, Jira, Trello and Slack from $${proPrice}/mo`,

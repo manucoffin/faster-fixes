@@ -84,7 +84,7 @@ export default function Page() {
     <div>
       <AlternativesHero
         breadcrumbLabel="Markup.io alternatives"
-        toolCount={toolCount}
+        tools={markupIoAlternatives}
         pricingCheckedOn={MARKUP_IO_ALTERNATIVES_CHECKED_ON}
         title="The best Markup.io alternatives in 2026"
         description={`Markup.io is a capable review tool for websites, PDFs, images and videos, but it has no free plan and starts at ${markupIoPro} a month. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when Markup.io is still the better fit.`}

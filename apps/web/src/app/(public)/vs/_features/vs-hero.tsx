@@ -6,7 +6,7 @@ import { VsBreadcrumb } from "./vs-breadcrumb";
 
 type VsHeroProps = {
   breadcrumbLabel: string;
-  eyebrow: string;
+  eyebrow?: string;
   title: ReactNode;
   description: ReactNode;
   actions: ReactNode;
@@ -35,8 +35,10 @@ export function VsHero({
             )}
           >
             <div className="flex flex-col items-start">
-              <p className="text-sm text-muted-foreground">{eyebrow}</p>
-              <h1 className="mt-4 max-w-3xl text-4xl leading-tight font-normal tracking-tight text-balance md:text-5xl lg:text-6xl">
+              {eyebrow && (
+                <p className="mb-4 text-sm text-muted-foreground">{eyebrow}</p>
+              )}
+              <h1 className="max-w-3xl text-4xl leading-tight font-normal tracking-tight text-balance md:text-5xl lg:text-6xl">
                 {title}
               </h1>
               <SectionBody
