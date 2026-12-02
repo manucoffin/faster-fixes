@@ -38,6 +38,8 @@ export {
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
 export {
+  type FeedbackTitleOrigin,
   type FeedbackTitleSource,
   getFeedbackTitle,
+  readFeedbackTitle,
 } from "./_helpers/get-feedback-title";

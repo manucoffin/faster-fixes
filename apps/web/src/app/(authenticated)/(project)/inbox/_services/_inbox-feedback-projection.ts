@@ -1,4 +1,4 @@
-import { getFeedbackTitle } from "@/app/_domains/feedback";
+import { readFeedbackTitle } from "@/app/_domains/feedback";
 import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import type { CustomMetadata } from "@fasterfixes/core";
@@ -51,11 +51,47 @@ export const inboxFeedbackInclude = {
     },
   },
   rank: { select: { key: true } },
+  // The stored first sentence only: a listing never loads the sentences.
+  transcript: { select: { firstSentence: true } },
 } satisfies Prisma.FeedbackInclude;
 
 type InboxFeedbackRow = Prisma.FeedbackGetPayload<{
   include: typeof inboxFeedbackInclude;
 }>;
+
+type InboxRecordingColumns = Parameters<
+  typeof summarizeFeedbackRecording
+>[0] & {
+  recordingForm: string | null;
+};
+
+/**
+ * The Recording of an inbox item with its form, and whether a narrated one was
+ * removed: the form outlives the removal, the Recording does not.
+ */
+export function summarizeInboxRecording(f: InboxRecordingColumns) {
+  const summary = summarizeFeedbackRecording(f);
+  const form: "narrated" | "automatic" =
+    f.recordingForm === "narrated" ? "narrated" : "automatic";
+  return {
+    recording: summary ? { ...summary, form } : null,
+    narratedRecordingRemoved: summary === null && form === "narrated",
+  };
+}
+
+/** The title of an inbox item and where it came from (note, first sentence, label). */
+export function readInboxFeedbackTitle(f: {
+  comment: string;
+  recordingDurationMs: number | null;
+  transcript: { firstSentence: string } | null;
+}) {
+  const title = readFeedbackTitle({
+    comment: f.comment,
+    recordingDurationMs: f.recordingDurationMs,
+    firstSentence: f.transcript?.firstSentence ?? null,
+  });
+  return { comment: title.text, titleSource: title.source };
+}
 
 export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
   return {
@@ -63,7 +99,7 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     createdAt: f.createdAt,
     updatedAt: f.updatedAt,
     status: f.status,
-    comment: getFeedbackTitle(f),
+    ...readInboxFeedbackTitle(f),
     pageUrl: f.pageUrl,
     // Null on a page Feedback (ADR-0020).
     videoId: f.videoId,
@@ -93,7 +129,7 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     screenshotUrl: f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
     metadata: f.metadata as Record<string, unknown> | null,
     customMetadata: f.customMetadata as CustomMetadata | null,
-    recording: summarizeFeedbackRecording(f),
+    ...summarizeInboxRecording(f),
     issueLink: f.issueLink,
     linearIssueLink: f.linearIssueLink,
     jiraIssueLink: f.jiraIssueLink,

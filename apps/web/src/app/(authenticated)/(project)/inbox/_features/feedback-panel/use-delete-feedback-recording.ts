@@ -28,7 +28,13 @@ export function useDeleteFeedbackRecording({
           listQueryKey,
           (old: ListFeedbackOutput | undefined) =>
             old?.map((f) =>
-              f.id === feedbackId ? { ...f, recording: null } : f,
+              f.id === feedbackId
+                ? {
+                    ...f,
+                    recording: null,
+                    narratedRecordingRemoved: f.recording?.form === "narrated",
+                  }
+                : f,
             ),
         );
         queryClient.removeQueries({

@@ -18,6 +18,8 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { formatDistanceToNow } from "date-fns";
 import { AlertCircle } from "lucide-react";
 import * as React from "react";
+import { FeedbackTitleText } from "../../_components/feedback-title-text";
+import { NarratedRecordingChip } from "../../_components/narrated-recording-chip";
 import { getPageAfterRemoval } from "../../_helpers/archive-deletion";
 import type { ListArchivedFeedbackOutput } from "../../_services/list-archived-feedback";
 import { ColumnSelectCheckbox } from "../kanban/column-select-checkbox.client";
@@ -159,7 +161,18 @@ export function ArchiveTab({ projectId }: ArchiveTabProps) {
       accessorKey: "comment",
       header: "Comment",
       cell: ({ row }) => (
-        <p className="max-w-[300px] truncate text-sm">{row.original.comment}</p>
+        <div className="flex max-w-[300px] items-center gap-1.5">
+          <FeedbackTitleText
+            className="min-w-0 truncate text-sm"
+            text={row.original.comment}
+            source={row.original.titleSource}
+          />
+          {row.original.recording?.form === "narrated" && (
+            <NarratedRecordingChip
+              durationMs={row.original.recording.durationMs}
+            />
+          )}
+        </div>
       ),
     },
     {

@@ -22,6 +22,7 @@ import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import { ElementContextCard } from "./element-context-card.client";
 import { FeedbackPropertiesRail } from "./feedback-properties-rail.client";
+import { FeedbackTitleText } from "../../_components/feedback-title-text";
 import { RecordingPlayer } from "./recording-player.client";
 import { RecordingRow } from "./recording-row.client";
 import { ScreenshotDialog } from "./screenshot-dialog.client";
@@ -108,9 +109,11 @@ export function FeedbackDetailPanel({
 
         <div className="grid min-h-full md:grid-cols-[1fr_15rem]">
           <div className="flex min-w-0 flex-col gap-5 p-5 pr-12 md:pr-5">
-            <p className="text-lg leading-snug font-semibold whitespace-pre-wrap">
-              {feedback.comment}
-            </p>
+            <FeedbackTitleText
+              className="text-lg leading-snug font-semibold whitespace-pre-wrap"
+              text={feedback.comment}
+              source={feedback.titleSource}
+            />
 
             {feedback.screenshotUrl ? (
               <ScreenshotDialog

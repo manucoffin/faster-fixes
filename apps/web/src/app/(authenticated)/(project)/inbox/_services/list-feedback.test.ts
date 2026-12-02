@@ -144,4 +144,125 @@ describe("listFeedback", () => {
     expect(empty?.comment).toBe("Narrated recording, 1 min 48 s");
     expect(noted?.comment).toBe("Checkout is slow");
   });
+
+  it("titles each Feedback from its note, its first sentence or the fallback label, and says which", async () => {
+    const narrated = {
+      ...pageRow,
+      comment: "",
+      recordingForm: "narrated",
+      recordingDurationMs: 108_000,
+    };
+    const [noted, spoken, pending] = await listFeedback(
+      input,
+      fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
+        {
+          ...narrated,
+          id: "noted",
+          comment: "Checkout is slow",
+          transcript: { firstSentence: "Look at this header." },
+        },
+        {
+          ...narrated,
+          id: "spoken",
+          transcript: { firstSentence: "Look at this header." },
+        },
+        { ...narrated, id: "pending", transcript: { firstSentence: "" } },
+      ]),
+    );
+
+    expect(noted).toMatchObject({
+      comment: "Checkout is slow",
+      titleSource: "note",
+    });
+    expect(spoken).toMatchObject({
+      comment: "Look at this header.",
+      titleSource: "firstSentence",
+    });
+    expect(pending).toMatchObject({
+      comment: "Narrated recording, 1 min 48 s",
+      titleSource: "label",
+    });
+  });
+
+  it("reads the stored first sentence and never the sentences", async () => {
+    const db = fakeDb({ organizationId: "org_1" }, { id: "member_1" });
+    await listFeedback(input, db);
+
+    const findMany = vi.mocked(db.feedback.findMany);
+    const include = findMany.mock.calls[0]?.[0]?.include;
+    expect(include?.transcript).toEqual({ select: { firstSentence: true } });
+  });
+
+  it("carries the form of a Recording, and the removed state of a narrated one", async () => {
+    const recordingColumns = {
+      recordingId: "asset_1",
+      recordingDurationMs: 108_000,
+      recordingFormatVersion: 2,
+      recordingSteps: null,
+      recordingStepsVersion: null,
+    };
+    const removedColumns = {
+      recordingId: null,
+      recordingDurationMs: null,
+      recordingFormatVersion: null,
+      recordingSteps: null,
+      recordingStepsVersion: null,
+    };
+    const [narrated, automatic, removed, removedAutomatic, none] =
+      await listFeedback(
+        input,
+        fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
+          {
+            ...pageRow,
+            id: "narrated",
+            ...recordingColumns,
+            recordingForm: "narrated",
+          },
+          {
+            ...pageRow,
+            id: "automatic",
+            ...recordingColumns,
+            recordingForm: "automatic",
+          },
+          {
+            ...pageRow,
+            id: "removed",
+            comment: "",
+            ...removedColumns,
+            recordingForm: "narrated",
+            transcript: null,
+          },
+          {
+            ...pageRow,
+            id: "removed_automatic",
+            ...removedColumns,
+            recordingForm: "automatic",
+          },
+          { ...pageRow, id: "none", ...removedColumns, recordingForm: null },
+        ]),
+      );
+
+    expect(narrated).toMatchObject({
+      recording: { form: "narrated", durationMs: 108_000, stepCount: null },
+      narratedRecordingRemoved: false,
+    });
+    expect(automatic).toMatchObject({
+      recording: { form: "automatic", durationMs: 108_000 },
+      narratedRecordingRemoved: false,
+    });
+    expect(removed).toMatchObject({
+      recording: null,
+      narratedRecordingRemoved: true,
+      comment: "Narrated recording",
+      titleSource: "label",
+    });
+    expect(removedAutomatic).toMatchObject({
+      recording: null,
+      narratedRecordingRemoved: false,
+    });
+    expect(none).toMatchObject({
+      recording: null,
+      narratedRecordingRemoved: false,
+    });
+  });
 });

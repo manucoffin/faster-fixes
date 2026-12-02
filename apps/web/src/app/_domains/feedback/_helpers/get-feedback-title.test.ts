@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatNarratedRecordingLabel,
   getFeedbackTitle,
+  readFeedbackTitle,
 } from "./get-feedback-title";
 
 describe("getFeedbackTitle", () => {
@@ -83,5 +84,17 @@ describe("formatNarratedRecordingLabel", () => {
 
   it("drops a zero duration", () => {
     expect(formatNarratedRecordingLabel(0)).toBe("Narrated recording");
+  });
+});
+
+describe("readFeedbackTitle", () => {
+  it.each([
+    [{ comment: "The button is cut", firstSentence: "Look." }, "note"],
+    [{ comment: "", firstSentence: "Look at this header." }, "firstSentence"],
+    [{ comment: " ", firstSentence: "", recordingDurationMs: 1000 }, "label"],
+  ] as const)("names the source of %j as %s", (feedback, source) => {
+    const title = readFeedbackTitle(feedback);
+    expect(title.source).toBe(source);
+    expect(title.text).toBe(getFeedbackTitle(feedback));
   });
 });
