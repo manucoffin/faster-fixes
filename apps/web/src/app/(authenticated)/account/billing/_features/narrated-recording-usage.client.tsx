@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDurationInMinutes } from "@/app/_domains/subscription";
 import type { NarratedRecordingUsage as Usage } from "@/app/_domains/subscription/_services/get-narrated-recording-usage";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
@@ -44,7 +45,7 @@ export function NarratedRecordingUsage({
 type UsageLinesProps = { usage: Usage; className?: string };
 
 function UsageLines({ usage, className }: UsageLinesProps) {
-  const duration = formatMinutes(usage.maxDurationSeconds);
+  const duration = formatDurationInMinutes(usage.maxDurationSeconds);
 
   if (usage.basis === "total") {
     return (
@@ -74,11 +75,6 @@ function UsageLines({ usage, className }: UsageLinesProps) {
       </p>
     </div>
   );
-}
-
-function formatMinutes(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 
 function formatDay(date: Date) {

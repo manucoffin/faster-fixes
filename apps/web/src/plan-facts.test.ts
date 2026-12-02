@@ -57,7 +57,12 @@ const LITERAL_RULES: readonly RegExp[] = [
     "g",
   ),
   new RegExp(String.raw`\bup\s+to\s+${NUMBER}(?:\s+members\b|\))`, "g"),
+  new RegExp(String.raw`\b${NUMBER}\s+narrated\s+recordings?\b`, "gi"),
 ];
+
+// A duration is only a narrated Recording limit when its line names one:
+// the comparison pages quote competitors' replay lengths.
+const NARRATED_DURATION = new RegExp(String.raw`\b${NUMBER}\s+minutes?\b`, "g");
 
 // A project or member count is only the Free plan's when the sentence also
 // names its feedback items.
@@ -72,6 +77,14 @@ function sentenceAround(source: string, index: number) {
   const start = before === -1 ? 0 : before;
   const end = afterMatch === -1 ? source.length : index + afterMatch;
   return source.slice(start, end);
+}
+
+// The line of a match: a TSX string rarely ends its sentence with whitespace,
+// so a sentence would run on into the next entry of a list.
+function lineAround(source: string, index: number) {
+  const start = source.lastIndexOf("\n", index);
+  const end = source.indexOf("\n", index);
+  return source.slice(start + 1, end === -1 ? source.length : end);
 }
 
 /** Every Faster Fixes plan fact written as a literal in a TSX file. */
@@ -91,8 +104,13 @@ function literalPlanFactsIn(file: string, source: string): PlanFact[] {
       /feedback\s+items/.test(sentenceAround(source, match.index)),
     )
     .map((match) => factAt(file, source, match.index, match[0]));
+  const narratedDurations = [...source.matchAll(NARRATED_DURATION)]
+    .filter((match) =>
+      /narrated\s+recording/i.test(lineAround(source, match.index)),
+    )
+    .map((match) => factAt(file, source, match.index, match[0]));
 
-  return [...literals, ...freePlanCounts];
+  return [...literals, ...freePlanCounts, ...narratedDurations];
 }
 
 function minutes(limits: (typeof PLAN_LIMITS)[SubscriptionPlanName]) {
@@ -236,6 +254,30 @@ describe("literalPlanFactsIn", () => {
     );
 
     expect(found.map(({ text }) => text)).toEqual(["one project", "1 member"]);
+  });
+
+  it("names a literal narrated Recording count or duration", () => {
+    const found = literalPlanFactsIn(
+      "pricing-faq-section.tsx",
+      `"The Free plan includes 5 narrated recordings, up to 1 minute each."`,
+    );
+
+    expect(found.map(({ text }) => text)).toEqual([
+      "5 narrated recordings",
+      "1 minute",
+    ]);
+  });
+
+  it("accepts an interpolated narrated Recording limit and a competitor's replay length", () => {
+    const found = literalPlanFactsIn(
+      "page.tsx",
+      [
+        "`${free.narratedRecordings} narrated recordings, up to ${formatDurationInMinutes(free.narratedRecordingMaxDurationSeconds)} each.`",
+        `{ type: "yes", note: "Up to 1 minute · all plans" },`,
+      ].join("\n"),
+    );
+
+    expect(found).toEqual([]);
   });
 
   it("accepts interpolations and competitor figures", () => {

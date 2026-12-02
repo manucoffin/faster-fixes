@@ -1,5 +1,9 @@
 import { GITHUB_REPO_URL } from "@/app/_constants/app";
-import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
+import {
+  formatDurationInMinutes,
+  PLAN_LIMITS,
+  SubscriptionPlanName,
+} from "@/app/_domains/subscription";
 import type { FaqItem } from "@/app/_components/seo/faq-schema";
 import {
   Accordion,
@@ -16,6 +20,15 @@ type RichFaqItem = FaqItem & { content?: React.ReactNode };
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
 
 const freeFeedbackLimit = PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
+
+const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const agencyPlan = PLAN_LIMITS[SubscriptionPlanName.Agency];
+
+function narratedDuration(limits: {
+  narratedRecordingMaxDurationSeconds: number;
+}) {
+  return formatDurationInMinutes(limits.narratedRecordingMaxDurationSeconds);
+}
 
 export const pricingFaqs: RichFaqItem[] = [
   {
@@ -69,6 +82,10 @@ export const pricingFaqs: RichFaqItem[] = [
   {
     question: "What counts as a feedback item?",
     answer: `Each time a client submits feedback through the widget, it counts as one feedback item. The Free plan includes up to ${freeFeedbackLimit}. Pro and Agency plans have unlimited feedback.`,
+  },
+  {
+    question: "What counts as a narrated recording?",
+    answer: `A narrated recording is a replay of the page with the reviewer's voice, started from the widget on a desktop browser. The Free plan includes ${freePlan.narratedRecordings} at a time, up to ${narratedDuration(freePlan)} each: removing one frees a place. Pro includes ${proPlan.narratedRecordings} received per month, up to ${narratedDuration(proPlan)} each, and Agency ${agencyPlan.narratedRecordings} per month, up to ${narratedDuration(agencyPlan)} each. The transcript is included on every plan.`,
   },
   {
     question: "How does team member pricing work?",
