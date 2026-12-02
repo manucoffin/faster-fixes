@@ -50,7 +50,7 @@ export function MarkupIoPricingSection() {
             Pricing
           </p>
           <h2 className="text-3xl font-bold md:text-4xl">
-            Pricing that doesn&apos;t change on you
+            Markup.io pricing vs FasterFixes pricing
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             Markup.io raised Pro from {markupIoProBefore2025} to {markupIoPro}{" "}

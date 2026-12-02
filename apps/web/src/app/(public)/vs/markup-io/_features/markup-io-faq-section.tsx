@@ -4,12 +4,7 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import type { FaqItem } from "@/app/_components/seo/faq-schema";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@workspace/ui/components/accordion";
+import { FaqDisclosureList } from "../../_features/faq-disclosure-list";
 import {
   markupIoPriceRise,
   markupIoPro,
@@ -19,14 +14,21 @@ import {
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 
+// List questions ("Is there a free Markup.io alternative?") belong to
+// /alternatives/markup-io: the two FAQs share no question.
 export const markupIoFaqs: FaqItem[] = [
   {
-    question: "Is there a free Markup.io alternative?",
-    answer: `Yes. FasterFixes is free to self-host with no member limits, and the hosted Pro plan is $${proPrice} a month flat for up to ${proPlan.seats} members. The dashboard is AGPL-3.0 and the widget is MIT.`,
+    question: "How much does FasterFixes cost compared to Markup.io?",
+    answer: `Markup.io starts at ${markupIoPro} a month for 50 MarkUps, with no free plan. FasterFixes is free to self-host with no member limits, and the hosted Pro plan is $${proPrice} a month flat for up to ${proPlan.seats} members. The dashboard is AGPL-3.0 and the widget is MIT.`,
   },
   {
     question: "Why did Markup.io raise its prices?",
     answer: `In January 2025 Markup.io raised Pro from ${markupIoProBefore2025} to ${markupIoPro} per month, a ${markupIoPriceRise}% increase, and removed the free plan entirely. Customers reported price changes of up to 280% on existing accounts and deletion notices for non-payment.`,
+  },
+  {
+    question: "Can I migrate from Markup.io?",
+    answer:
+      "Yes, and there is nothing to import. Add the FasterFixes widget to the site with a script tag or the React, Vue, Angular or Svelte package, connect GitHub, Linear or Jira, and new feedback lands there. Open Markup.io threads can stay where they are until they close.",
   },
   {
     question: "Does FasterFixes work without a Chrome extension?",
@@ -34,9 +36,9 @@ export const markupIoFaqs: FaqItem[] = [
       "Yes. FasterFixes runs as an in-page widget on every device the page supports: desktop, tablet, mobile. No browser extension required, including for auth-gated, localhost, and staging URLs.",
   },
   {
-    question: "Can I self-host a Markup.io alternative?",
+    question: "Can I self-host FasterFixes instead of Markup.io?",
     answer:
-      "Yes. FasterFixes is the only open-source option in this category. Deploy the AGPL-3.0 dashboard and MIT widget on Vercel, Railway, a VPS, or any infrastructure you control. All feedback data stays inside your environment.",
+      "Yes. Markup.io is cloud-only, and FasterFixes is the only open-source option in this category. Deploy the AGPL-3.0 dashboard and MIT widget on Vercel, Railway, a VPS, or any infrastructure you control. All feedback data stays inside your environment.",
   },
   {
     question:
@@ -61,22 +63,18 @@ export function MarkupIoFaqSection() {
           </h2>
         </div>
 
-        <div className="mx-auto mt-12 max-w-2xl">
-          <Accordion type="single" collapsible>
-            {markupIoFaqs.map((faq) => (
-              <AccordionItem key={faq.question} value={faq.question}>
-                <AccordionTrigger className="text-lg md:text-xl">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent>
-                  <p className="text-lg text-muted-foreground md:text-xl">
-                    {faq.answer}
-                  </p>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
+        <FaqDisclosureList
+          className="mx-auto mt-12 max-w-2xl"
+          questionClassName="text-lg md:text-xl"
+          items={markupIoFaqs.map((faq) => ({
+            question: faq.question,
+            content: (
+              <p className="text-lg text-muted-foreground md:text-xl">
+                {faq.answer}
+              </p>
+            ),
+          }))}
+        />
       </div>
     </section>
   );

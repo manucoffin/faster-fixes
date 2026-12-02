@@ -24,7 +24,7 @@ export function MarkupIoBreadcrumb() {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Markup.io alternative</BreadcrumbPage>
+            <BreadcrumbPage>Markup.io vs FasterFixes</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>

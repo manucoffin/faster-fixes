@@ -4,6 +4,7 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import { CheckIcon, XIcon } from "lucide-react";
+import Link from "next/link";
 import { COMPETITOR_PRICES } from "../../../_helpers/competitor-prices";
 import { formatPrice } from "../../../_helpers/format-competitor-price";
 
@@ -133,9 +134,7 @@ export function MarkupIoComparisonSection() {
           <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             Compare
           </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Markup.io vs FasterFixes
-          </h2>
+          <h2 className="text-3xl font-bold md:text-4xl">Feature by feature</h2>
         </div>
 
         <div className="mx-auto mt-12 max-w-4xl overflow-x-auto">
@@ -177,6 +176,17 @@ export function MarkupIoComparisonSection() {
             </tbody>
           </table>
         </div>
+
+        <p className="mx-auto mt-8 max-w-2xl text-center text-muted-foreground">
+          Comparing more than one tool? See{" "}
+          <Link
+            href="/alternatives/markup-io"
+            className="text-foreground underline underline-offset-4"
+          >
+            all Markup.io alternatives
+          </Link>
+          .
+        </p>
       </div>
     </section>
   );
