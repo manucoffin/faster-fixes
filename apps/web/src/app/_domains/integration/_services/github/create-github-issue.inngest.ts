@@ -12,7 +12,7 @@ import {
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
@@ -62,7 +62,7 @@ export const createGitHubIssue = inngest.createFunction(
       return { skipped: "auto_create_disabled" };
     }
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,

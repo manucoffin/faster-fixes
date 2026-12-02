@@ -4,7 +4,7 @@ import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { postMessage } from "./slack-client";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   readTitleFirstSentence,
@@ -37,7 +37,7 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
     if (!link.enabled) return { skipped: "slack_link_disabled" };
     if (!link.linkHealthy) return { skipped: "slack_link_unhealthy" };
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
