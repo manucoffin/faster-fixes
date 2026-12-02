@@ -32,7 +32,8 @@ export function buildRecordingPlayerDocument() {
     <title>Recording</title>
     <link rel="stylesheet" href="${RECORDING_PLAYER_STYLESHEET_PATH}" />
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; }
+      /* Letterbox around the scaled page, dark in both themes like a video player. */
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
       #stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
       .replayer-wrapper > iframe { border: 0; background: #fff; }
     </style>
