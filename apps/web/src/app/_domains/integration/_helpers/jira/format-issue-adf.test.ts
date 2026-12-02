@@ -1046,6 +1046,123 @@ describe("formatIssueAdf with a narrated Recording", () => {
     expect(expandTitles(doc)).toEqual(["Environment"]);
   });
 
+  const shortDiagnosticsExpand = {
+    type: "expand",
+    attrs: { title: "Diagnostics (2 console, 1 network)" },
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Console", marks: [{ type: "strong" }] },
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [
+          item(
+            { type: "text", text: "warn", marks: [{ type: "code" }] },
+            { type: "text", text: " Deprecated prop" },
+          ),
+          item(
+            { type: "text", text: "error", marks: [{ type: "code" }] },
+            { type: "text", text: " Save failed (×3)" },
+          ),
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Network", marks: [{ type: "strong" }] },
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [
+          item(
+            { type: "text", text: "POST", marks: [{ type: "code" }] },
+            {
+              type: "text",
+              text: " https://example.com/api/settings → 500 (120ms)",
+            },
+          ),
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          {
+            type: "text",
+            text: "Errors, warnings and failed requests. The full log is in Faster Fixes.",
+          },
+        ],
+      },
+    ],
+  };
+
+  it("keeps the narrated paragraph and a short Diagnostics when the file cannot be read", () => {
+    const doc = formatIssueAdf({
+      ...narrated,
+      recording: { ...narrated.recording!, startedAt: null, timeline: null },
+    });
+    const json = JSON.stringify(doc);
+
+    expect(json).toContain("Narrated recording: ");
+    expect(doc.content).toContainEqual(shortDiagnosticsExpand);
+    expect(json).not.toContain("api/ok");
+    expect(json).not.toContain("rendered");
+  });
+
+  it("drops the Recording paragraph and keeps a short Diagnostics once the Recording was removed", () => {
+    const doc = formatIssueAdf({
+      ...narrated,
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+    const json = JSON.stringify(doc);
+
+    expect(json).not.toContain("ecording: ");
+    expect(doc.content).toContainEqual(shortDiagnosticsExpand);
+  });
+
+  it("keeps a removed Recording's busy Trail under Jira's limit, cut by class", () => {
+    const message = "x".repeat(2_000);
+    const doc = formatIssueAdf({
+      ...narrated,
+      diagnosticTrail: {
+        console: Array.from({ length: 300 }, (_, index) => ({
+          level: index % 3 === 0 ? ("error" as const) : ("log" as const),
+          message: `${index} ${message}`,
+          timestamp: STARTED_AT + index * 1_000,
+        })),
+        network: [],
+        leftOut: { console: 30, network: 12 },
+      },
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+    const json = JSON.stringify(doc);
+
+    expect(json.length).toBeLessThanOrEqual(32_767);
+    expect(json).toMatch(
+      /\d+ entries left out\. The full log is in Faster Fixes\. The Widget left out 30 console and 12 network entries\./,
+    );
+    expect(json).not.toContain(`"text":"log"`);
+    expect(json).toContain(` 297 ${message}`);
+  });
+
+  it("keeps today's Diagnostics for a Feedback that is not narrated", () => {
+    const doc = formatIssueAdf({
+      ...narrated,
+      recording: null,
+      narratedRecordingRemoved: false,
+    });
+
+    expect(expandTitles(doc)).toContain("Diagnostics (3 console, 2 network)");
+    expect(JSON.stringify(doc)).not.toContain(
+      "Errors, warnings and failed requests.",
+    );
+  });
+
   it("says the same as the GitHub body", () => {
     const body = formatIssueBody({ ...narrated, id: "fb_1", projectId: "p" });
     const json = JSON.stringify(formatIssueAdf(narrated));

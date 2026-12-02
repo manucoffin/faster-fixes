@@ -6,8 +6,10 @@ import {
   formatDiagnosticTrailLines,
   formatNarratedRecordingDuration,
   formatTimelineLines,
+  formatTimelineNotes,
   getFeedbackTitle,
   isShortTimelineEntry,
+  mergeDiagnosticTrail,
   readPageSelection,
   type RecordingTimeline,
   type RecordingTimelineEntry,
@@ -29,6 +31,9 @@ const ISSUE_FULL_LOG_SENTENCE = "The full log is in Faster Fixes.";
 
 const NARRATED_TIMELINE_SCOPE_LINE =
   "Steps, errors, warnings and failed requests. The full log is in Faster Fixes.";
+
+const NARRATED_DIAGNOSTICS_SCOPE_LINE =
+  "Errors, warnings and failed requests. The full log is in Faster Fixes.";
 
 /** The left-out line of an Issue's Timeline, on every Tracker. */
 export function issueTimelineLeftOut(
@@ -89,6 +94,8 @@ export type FeedbackForIssue = {
   dashboardUrl: string;
   // Optional: absent or null when the Feedback has no Recording.
   recording?: IssueRecording | null;
+  // The team removed the narrated Recording: `recording` is then null.
+  narratedRecordingRemoved?: boolean;
   // Optional: absent or null on a page Feedback (ADR-0020).
   videoId?: string | null;
   videoTitle?: string | null;
@@ -196,6 +203,7 @@ export function formatIssueBodyContent(
 
 // The Timeline already holds the Diagnostic Trail's entries, on one clock with
 // the Reviewer's steps; Diagnostics stays when there is no readable Recording.
+// A narrated Feedback never prints its whole Trail: its block is short.
 function diagnosticsOrTimelineLines(
   feedback: FeedbackForIssue,
   timelineMaxCharacters: number,
@@ -210,17 +218,14 @@ function diagnosticsOrTimelineLines(
     return [
       "",
       "<details>",
-      `<summary>${describeTimeline(fitted)}</summary>`,
+      `<summary>${block.describe(fitted)}</summary>`,
       "",
       ...block.render(fitted),
       "",
       "</details>",
     ];
   }
-  // A readable narrated Recording with nothing to list prints no block.
-  if (feedback.recording?.form === "narrated" && feedback.recording.timeline) {
-    return [];
-  }
+  if (isNarratedFeedback(feedback)) return [];
 
   const lines: string[] = [];
   const diagnosticLines = formatDiagnosticTrailLines(feedback.diagnosticTrail);
@@ -230,7 +235,7 @@ function diagnosticsOrTimelineLines(
     lines.push("");
     lines.push("<details>");
     lines.push(
-      `<summary>Diagnostics (${consoleCount} console, ${networkCount} network)</summary>`,
+      `<summary>${describeDiagnostics(consoleCount, networkCount)}</summary>`,
     );
     lines.push("");
     lines.push(...diagnosticLines);
@@ -315,20 +320,103 @@ export function prepareIssueTimeline(
   };
 }
 
+/** Whether the Feedback carries, or carried, a narrated Recording. */
+export function isNarratedFeedback(
+  feedback: Pick<
+    FeedbackForIssue,
+    "videoId" | "recording" | "narratedRecordingRemoved"
+  >,
+): boolean {
+  if (feedback.videoId) return false;
+  if (feedback.recording) return feedback.recording.form === "narrated";
+  return feedback.narratedRecordingRemoved === true;
+}
+
+/**
+ * The Diagnostics an Issue gives of a narrated Feedback whose Recording gives
+ * no Timeline (events file unreadable, or Recording removed), on every
+ * Tracker: the Trail's console errors and warnings and failed requests, as
+ * timeline entries the cut can give up by class. `null` when the Feedback is
+ * not of that kind or there is nothing to list.
+ */
+export function prepareIssueShortDiagnostics(
+  feedback: Pick<
+    FeedbackForIssue,
+    "videoId" | "recording" | "narratedRecordingRemoved" | "diagnosticTrail"
+  >,
+): { timeline: IssueTimeline; scopeLine: string } | null {
+  if (!isNarratedFeedback(feedback) || feedback.recording?.timeline) {
+    return null;
+  }
+  // The reference instant is unused: the block is grouped, not timed.
+  const entries = mergeDiagnosticTrail(feedback.diagnosticTrail, 0).filter(
+    (entry): entry is IssueTimelineEntry =>
+      entry.kind !== "voice" && isShortTimelineEntry(entry),
+  );
+  if (entries.length === 0) return null;
+  return {
+    timeline: { entries, droppedCount: 0, afterSelectionCount: 0 },
+    scopeLine: NARRATED_DIAGNOSTICS_SCOPE_LINE,
+  };
+}
+
+/** The Trail's entries a cut short Diagnostics block still lists, in order. */
+export function keptDiagnosticTrail(timeline: IssueTimeline): DiagnosticTrail {
+  const trail: DiagnosticTrail = { console: [], network: [] };
+  for (const entry of timeline.entries) {
+    if (entry.kind === "console") trail.console.push(entry.entry);
+    if (entry.kind === "network") trail.network.push(entry.entry);
+  }
+  return trail;
+}
+
+export function describeDiagnostics(
+  consoleCount: number,
+  networkCount: number,
+) {
+  return `Diagnostics (${consoleCount} console, ${networkCount} network)`;
+}
+
 function issueTimelineBlock(feedback: FeedbackForIssue): {
   timeline: IssueTimeline;
+  describe: (timeline: IssueTimeline) => string;
   render: (timeline: IssueTimeline) => string[];
 } | null {
-  const prepared = prepareIssueTimeline(feedback);
-  if (!prepared) return null;
-  const { timeline, clock, scopeLine } = prepared;
   const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
+  const prepared = prepareIssueTimeline(feedback);
+  if (prepared) {
+    const { timeline, clock, scopeLine } = prepared;
+    return {
+      timeline,
+      describe: describeTimeline,
+      render: (cut) => [
+        ...formatTimelineLines(cut, leftOut, clock),
+        ...(scopeLine ? ["", scopeLine] : []),
+      ],
+    };
+  }
+
+  const diagnostics = prepareIssueShortDiagnostics(feedback);
+  if (!diagnostics) return null;
   return {
-    timeline,
-    render: (cut) => [
-      ...formatTimelineLines(cut, leftOut, clock),
-      ...(scopeLine ? ["", scopeLine] : []),
-    ],
+    timeline: diagnostics.timeline,
+    describe: (cut) => {
+      const kept = keptDiagnosticTrail(cut);
+      return describeDiagnostics(kept.console.length, kept.network.length);
+    },
+    render: (cut) => {
+      const notes = formatTimelineNotes(cut, leftOut);
+      const trailLines = formatDiagnosticTrailLines(keptDiagnosticTrail(cut));
+      // The grouped lines may end blank: one blank line before the scope line.
+      while (trailLines.at(-1) === "") trailLines.pop();
+      return [
+        ...notes,
+        ...(notes.length > 0 ? [""] : []),
+        ...trailLines,
+        "",
+        diagnostics.scopeLine,
+      ];
+    },
   };
 }
 
@@ -351,8 +439,9 @@ export function describeTimeline({ entries }: RecordingTimeline) {
 }
 
 /**
- * The length of the Timeline's lines in an Issue body when nothing is cut, `0`
- * when the body has no Timeline: what a Tracker subtracts to learn what the
+ * The length of the lines of the Timeline, or of a narrated Feedback's short
+ * Diagnostics, in an Issue body when nothing is cut, `0` when the body has
+ * neither: what a Tracker subtracts to learn what the
  * rest of its description leaves for the block.
  */
 export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {

@@ -720,6 +720,111 @@ describe("formatIssueBody with a narrated Recording", () => {
     expect(body).not.toContain("<summary>Timeline");
     expect(body).not.toContain("Diagnostics");
   });
+
+  const shortDiagnostics = [
+    "<details>",
+    "<summary>Diagnostics (2 console, 2 network)</summary>",
+    "",
+    "**Console**",
+    "",
+    "- `warn` Deprecated prop",
+    "- `error` Save failed (×3)",
+    "",
+    "**Network**",
+    "",
+    "- `POST` https://example.com/api/settings → 500 (120ms)",
+    "- `GET` https://example.com/api/late → ERR (0ms)",
+    "",
+    "Errors, warnings and failed requests. The full log is in Faster Fixes.",
+    "",
+    "</details>",
+  ].join("\n");
+
+  it("keeps the Recording line and a short Diagnostics block when the file cannot be read", () => {
+    const body = formatIssueBody({
+      ...narrated,
+      recording: { ...narrated.recording!, startedAt: null, timeline: null },
+    });
+
+    expect(body).toContain(
+      `**Narrated recording:** [Play in Faster Fixes](${playerUrl}) · 1 min 48 s`,
+    );
+    expect(body).toContain(shortDiagnostics);
+    expect(body).not.toContain("api/ok");
+    expect(body).not.toContain("rendered");
+  });
+
+  it("drops the Recording line and keeps a short Diagnostics block once the Recording was removed", () => {
+    const body = formatIssueBody({
+      ...narrated,
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+
+    expect(body).not.toContain("recording:**");
+    expect(body).toContain(shortDiagnostics);
+    expect(body).not.toContain("api/ok");
+    expect(body).not.toContain("rendered");
+  });
+
+  it("cuts the short Diagnostics block by class under the budget and says how many", () => {
+    const message = "x".repeat(2_000);
+    const busyTrail = {
+      console: [
+        ...Array.from({ length: 40 }, (_, index) => ({
+          level: "error" as const,
+          message: `${index} ${message}`,
+          timestamp: STARTED_AT + index * 1_000,
+        })),
+        { level: "log" as const, message: "rendered", timestamp: STARTED_AT },
+      ],
+      network: [],
+      leftOut: { console: 30, network: 12 },
+    };
+    const body = formatIssueBody({
+      ...narrated,
+      diagnosticTrail: busyTrail,
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+
+    expect(body.length).toBeLessThan(65_536);
+    expect(body).toContain(
+      "<summary>Diagnostics (24 console, 0 network)</summary>\n\n16 entries left out. The full log is in Faster Fixes. The Widget left out 30 console and 12 network entries.\n",
+    );
+    expect(body).not.toContain("`error` 15 x");
+    expect(body).toContain("`error` 16 x");
+    expect(body).not.toContain("rendered");
+  });
+
+  it("prints no Diagnostics when the Trail of a removed Recording has nothing to list", () => {
+    const body = formatIssueBody({
+      ...narrated,
+      diagnosticTrail: {
+        console: [{ level: "log", message: "rendered", timestamp: 0 }],
+        network: [],
+      },
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+
+    expect(body).not.toContain("Diagnostics");
+  });
+
+  it("keeps today's Diagnostics for a Feedback that is not narrated", () => {
+    const body = formatIssueBody({
+      ...narrated,
+      recording: null,
+      narratedRecordingRemoved: false,
+    });
+
+    expect(body).toContain(
+      "<summary>Diagnostics (3 console, 3 network)</summary>",
+    );
+    expect(body).toContain("api/ok");
+    expect(body).toContain("rendered");
+    expect(body).not.toContain("Errors, warnings and failed requests.");
+  });
 });
 
 describe("formatIssueBody for an area Selection", () => {

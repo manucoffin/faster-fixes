@@ -379,4 +379,33 @@ describe("formatTrelloCardDescription with a narrated Recording", () => {
     );
     expect(description).toContain("Page load");
   });
+
+  it("fits a removed Recording's busy Trail by class and ends on a whole line", () => {
+    const message = "x".repeat(1_000);
+    const description = formatTrelloCardDescription({
+      ...narrated({
+        console: Array.from({ length: 60 }, (_, index) => ({
+          level: index % 2 === 0 ? ("warn" as const) : ("log" as const),
+          message: `${index} ${message}`,
+          timestamp: STARTED_AT + index * 5_000,
+        })),
+        network: [],
+      }),
+      recording: null,
+      narratedRecordingRemoved: true,
+    });
+
+    expect(description.length).toBeLessThanOrEqual(
+      TRELLO_DESCRIPTION_MAX_CHARACTERS,
+    );
+    expect(description).not.toContain("Truncated");
+    expect(description).not.toContain("**Narrated recording:**");
+    expect(description).not.toContain("`log`");
+    expect(description).toMatch(
+      /<summary>Diagnostics \(\d+ console, 0 network\)<\/summary>\n\n\d+ entries left out\. The full log is in Faster Fixes\.\n/,
+    );
+    expect(description).toContain(
+      "Errors, warnings and failed requests. The full log is in Faster Fixes.\n\n</details>",
+    );
+  });
 });

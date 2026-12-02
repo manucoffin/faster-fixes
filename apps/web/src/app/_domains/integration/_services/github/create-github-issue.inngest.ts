@@ -13,6 +13,7 @@ import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
 import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
@@ -118,6 +119,7 @@ export const createGitHubIssue = inngest.createFunction(
       frameWidth: feedback.frameWidth,
       frameHeight: feedback.frameHeight,
       recording,
+      narratedRecordingRemoved: isNarratedRecordingRemoved(feedback),
     });
 
     const response = await octokit.request(

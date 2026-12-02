@@ -19,6 +19,7 @@ export {
   type TimelineLeftOut,
 } from "./_helpers/format-timeline-lines";
 export {
+  mergeDiagnosticTrail,
   mergeRecordingTimeline,
   type RecordingTimeline,
   type RecordingTimelineEntry,
