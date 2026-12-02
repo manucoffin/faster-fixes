@@ -52,6 +52,13 @@ type FeedbackProviderProps = {
    */
   captureRecording?: boolean;
   /**
+   * Takes a Screenshot of the viewport with each Feedback. Defaults to `true`.
+   * At `false` no Screenshot is ever taken, which spares large pages the work
+   * of the capture: the Feedback keeps its Selection, Diagnostic Trail and
+   * Recording.
+   */
+  captureScreenshot?: boolean;
+  /**
    * Offers Reviewers a narrated Recording: the page and their voice, recorded
    * on purpose. Defaults to `true`; set false and the Widget never offers it.
    */
@@ -136,6 +143,7 @@ export function FeedbackProvider({
   labels,
   captureDiagnostics = true,
   captureRecording = true,
+  captureScreenshot = true,
   narratedRecording = true,
   customMetadata,
   children,
@@ -161,6 +169,7 @@ export function FeedbackProvider({
       labels: stableLabels,
       captureDiagnostics,
       captureRecording,
+      captureScreenshot,
       narratedRecording,
       customMetadata: stableCustomMetadata,
     });
@@ -179,6 +188,7 @@ export function FeedbackProvider({
     stableLabels,
     captureDiagnostics,
     captureRecording,
+    captureScreenshot,
     narratedRecording,
     stableCustomMetadata,
   ]);

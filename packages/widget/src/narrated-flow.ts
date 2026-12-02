@@ -300,7 +300,7 @@ export function createNarratedFlow({
     }
     // Once the events have stopped, so the capture's own sandbox frame is
     // not in them, and before the card shows.
-    screenshot = captureViewportScreenshot();
+    screenshot = options.captureScreenshot ? captureViewportScreenshot() : null;
     take = stopped;
     how = stoppedAtLimit ? "atLimit" : "stopped";
     setMode("narrated-ready");

@@ -29,6 +29,10 @@ export function readScriptOptions(
   if (captureRecording !== null) {
     options.captureRecording = captureRecording.trim() !== "false";
   }
+  const captureScreenshot = script.getAttribute("data-capture-screenshot");
+  if (captureScreenshot !== null) {
+    options.captureScreenshot = captureScreenshot.trim() !== "false";
+  }
   const narratedRecording = script.getAttribute("data-narrated-recording");
   if (narratedRecording !== null) {
     options.narratedRecording = narratedRecording.trim() !== "false";

@@ -25,6 +25,13 @@ export type WidgetOptions = {
    */
   captureRecording?: boolean;
   /**
+   * Takes a Screenshot of the viewport with each Feedback. Defaults to `true`.
+   * At `false` no Screenshot is ever taken, which spares large pages the work
+   * of the capture: the Feedback keeps its Selection, Diagnostic Trail and
+   * Recording.
+   */
+  captureScreenshot?: boolean;
+  /**
    * Offers Reviewers a narrated Recording: the page and their voice, recorded
    * on purpose. Defaults to `true`. At `false` the Widget never offers it.
    * Independent of `captureRecording` and `captureDiagnostics`.
@@ -129,6 +136,7 @@ function resolveDisplayOptions(
     labels: resolveLabels(options.labels),
     captureDiagnostics: options.captureDiagnostics ?? true,
     captureRecording: options.captureRecording ?? true,
+    captureScreenshot: options.captureScreenshot ?? true,
     narratedRecording: options.narratedRecording ?? true,
     customMetadata: options.customMetadata,
   };

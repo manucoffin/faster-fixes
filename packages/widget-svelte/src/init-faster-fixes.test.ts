@@ -55,6 +55,7 @@ describe("initFasterFixes", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: false,
       captureRecording: false,
+      captureScreenshot: false,
       narratedRecording: false,
       customMetadata: () => ({ userId: "user_42" }),
     } as const;

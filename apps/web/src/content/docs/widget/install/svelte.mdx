@@ -57,6 +57,7 @@ Read `isVisible`, `feedbackItems` and `showPins` from the returned object, as in
 | `labels`             | `Partial<Labels>`                          | No       | Replaces any visible or announced string. See [Labels](/docs/widget/customization#labels).                                                                           |
 | `captureDiagnostics` | `boolean`                                  | No       | Records the console and network history leading to a report. Defaults to `true`                                                                                      |
 | `captureRecording`   | `boolean`                                  | No       | Keeps a Recording of the last minute on the page with each Feedback. Defaults to `true`. See [Recording](/docs/widget/recording).                                    |
+| `captureScreenshot`  | `boolean`                                  | No       | Takes a Screenshot of the viewport at each Selection. Defaults to `true`. See [Turning off the Screenshot](/docs/widget/recording#turning-off-the-screenshot).       |
 | `narratedRecording`  | `boolean`                                  | No       | Offers Reviewers a narrated Recording: the page and their voice, recorded on purpose. Defaults to `true`. See [Narrated Recording](/docs/widget/narrated-recording). |
 | `customMetadata`     | `CustomMetadata \| (() => CustomMetadata)` | No       | Key/value pairs sent with every Feedback, such as a user ID. See [Custom metadata](/docs/widget/custom-metadata).                                                    |
 

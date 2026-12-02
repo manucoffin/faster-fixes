@@ -94,7 +94,7 @@ GET /feedbacks?project=proj_xxx
 
 `customMetadata` holds the key/value pairs your site attached with the widget's `customMetadata` option, or `null` when it attached none.
 
-`screenshotUrl` is a signed URL that expires one hour after the response. Request the listing again to get a fresh one.
+`screenshotUrl` is a signed URL that expires one hour after the response. Request the listing again to get a fresh one. It is `null` when the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot).
 
 `recording` summarizes the Feedback's [Recording](/docs/widget/recording), or is `null` when it has none:
 

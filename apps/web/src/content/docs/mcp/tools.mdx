@@ -67,7 +67,7 @@ Gets one Feedback in full, page or Video alike. Use an ID from `list_feedbacks`.
 ### What it returns
 
 - The markdown of the Feedback, with the same sections as in `list_feedbacks`.
-- The Screenshot as an image, so a multimodal agent sees it without fetching a link. When the image cannot be downloaded or is larger than 3 MB, only the markdown is returned, and it still holds the Screenshot's link.
+- The Screenshot as an image, so a multimodal agent sees it without fetching a link. When the image cannot be downloaded or is larger than 3 MB, only the markdown is returned, and it still holds the Screenshot's link. When the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot), only the markdown is returned.
 
 When the Feedback has a Recording, a **Timeline** section takes the place of **Diagnostics**. It lists what the Reviewer did before submitting (page loads, clicks, typing, selections, navigations, scrolling, resizing), merged in time order with the console logs and network requests, each with its time before the Selection. It ends with the selected element:
 

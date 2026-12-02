@@ -150,7 +150,8 @@ export function mountWidget({
     element: Element;
     pinPoint: PinPoint;
     geometry: SelectionGeometry;
-    screenshot: Promise<Blob | null>;
+    /** Null when the site turned Screenshots off. */
+    screenshot: Promise<Blob | null> | null;
     recording: Promise<RecordingFile | null> | null;
   } | null = null;
 
@@ -387,7 +388,9 @@ export function mountWidget({
       element,
       pinPoint,
       geometry,
-      screenshot: captureViewportScreenshot(),
+      screenshot: options.captureScreenshot
+        ? captureViewportScreenshot()
+        : null,
       recording: pendingRecording,
     };
     popover.open(reference);
@@ -447,7 +450,8 @@ export function mountWidget({
         recordingFile ? { ...payload, recordingFollows: true } : payload,
         reviewerToken,
       );
-      void attachScreenshot(created.id, screenshot);
+      // Without a capture, the fallback must not run either: it would take one.
+      if (screenshot) void attachScreenshot(created.id, screenshot);
       if (recordingFile) attachRecording(created.id, recordingFile);
       if (destroyed) return;
       setFeedbackItems([...state.current.feedbackItems, created]);

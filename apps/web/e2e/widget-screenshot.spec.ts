@@ -261,4 +261,22 @@ test.describe("screenshot capture", () => {
     expect(countPixels(image, [0, 0, 255])).toBeGreaterThan(0);
     expect(countPixels(image, [255, 0, 0])).toBe(0);
   });
+
+  test('takes no Screenshot with data-capture-screenshot="false"', async ({
+    page,
+  }) => {
+    const api = await stubWidgetApi(page);
+    await seedReviewerToken(page);
+    await page.goto(`${TALL_PAGE_PATH}&captureScreenshot=false`);
+
+    await page.getByRole("button", { name: "Start feedback" }).click();
+    await page.locator("#below-fold-target").click();
+    await page.getByPlaceholder("Describe the issue...").fill("No capture");
+    await page.getByRole("button", { name: "Submit" }).click();
+
+    await expect.poll(() => api.createdIds()).toHaveLength(1);
+    // The upload follows the Feedback on its own, so give it time to show up.
+    await page.waitForTimeout(3_000);
+    expect(api.requestsTo("PUT", SCREENSHOT_PATH)).toHaveLength(0);
+  });
 });

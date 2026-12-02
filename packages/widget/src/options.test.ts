@@ -25,6 +25,7 @@ describe("validateOptions", () => {
         labels: DEFAULT_LABELS,
         captureDiagnostics: true,
         captureRecording: true,
+        captureScreenshot: true,
         narratedRecording: true,
       },
     });
@@ -39,6 +40,7 @@ describe("validateOptions", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: false,
       captureRecording: false,
+      captureScreenshot: false,
       narratedRecording: false,
     });
 
@@ -49,6 +51,7 @@ describe("validateOptions", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: false,
       captureRecording: false,
+      captureScreenshot: false,
       narratedRecording: false,
     });
   });
@@ -64,7 +67,19 @@ describe("validateOptions", () => {
       { narratedRecording: false },
       { captureRecording: true, captureDiagnostics: true },
     ],
-  ])("keeps the three capture switches independent: %j", (input, expected) => {
+    [
+      { captureScreenshot: false },
+      {
+        captureRecording: true,
+        captureDiagnostics: true,
+        narratedRecording: true,
+      },
+    ],
+    [
+      { captureRecording: false, narratedRecording: false },
+      { captureScreenshot: true },
+    ],
+  ])("keeps the four capture switches independent: %j", (input, expected) => {
     const result = validateOptions({ projectId: "proj_abc", ...input });
 
     expect(result.valid && result.options).toMatchObject(expected);
@@ -166,6 +181,7 @@ describe("validateDisplayOptions", () => {
         labels: DEFAULT_LABELS,
         captureDiagnostics: true,
         captureRecording: true,
+        captureScreenshot: true,
         narratedRecording: true,
       },
     });
