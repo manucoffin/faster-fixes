@@ -10,7 +10,7 @@ export const metadata = {
 
 # Privacy policy
 
-**Last updated: November 30, 2026**
+**Last updated: December 2, 2026**
 
 This Privacy Policy describes how FasterFixes ("we", "us", "our") collects, uses, and protects your personal data when you use our website and services.
 
@@ -33,6 +33,7 @@ When end-users submit feedback through the FasterFixes widget embedded on your w
 - The feedback message
 - A screenshot of the page at the time of submission
 - The page content and the end-user's interactions recorded during their visit to the page, up to about a minute before each feedback, without the values typed into form fields
+- When the end-user makes a narrated recording: the page content and their interactions while they record, their voice, and the transcript of their voice, for up to five minutes per narrated recording
 - The page URL
 - Browser and device metadata (user agent, screen resolution, operating system)
 - Timestamp
@@ -51,6 +52,7 @@ We use your data to:
 
 - Provide, maintain, and improve the FasterFixes service
 - Process feedback submissions and display them in your dashboard
+- Transcribe the voice of narrated recordings
 - Process payments and manage subscriptions
 - Send transactional emails (account confirmation, password reset, billing notifications)
 - Respond to support requests
@@ -68,8 +70,11 @@ We use the following third-party services that may process personal data on our 
 | Resend     | Transactional emails                           | EU / US        |
 | Vercel     | Hosting and infrastructure                     | EU (Frankfurt) |
 | Cloudflare | File storage (screenshots, recordings, videos) | EU             |
+| Mistral AI | Transcription of narrated recordings           | EU             |
 
-All third-party processors are bound by data processing agreements and are required to handle your data in compliance with applicable data protection laws.
+Mistral AI receives the audio of each narrated recording to transcribe it, on its EU endpoint. The transcription model we use is not covered by Mistral AI's zero data retention or its opt-out from training: Mistral AI may retain the audio and use it under its own terms.
+
+Every other third-party processor is bound by a data processing agreement and is required to handle your data in compliance with applicable data protection laws.
 
 ## Data storage and security
 
@@ -80,6 +85,8 @@ Your data is stored on servers located in the European Union (Frankfurt, Germany
 We retain your personal data for as long as your account is active or as needed to provide the service. If you delete your account, we will delete your personal data within 30 days, except where retention is required by law.
 
 Feedback data associated with a project is retained for as long as the project exists on the platform.
+
+A narrated recording, its audio and its transcript are retained for as long as the feedback they belong to. The team that owns the project can remove them at any time, and an end-user who wants theirs removed can ask that team.
 
 ## Your rights
 
