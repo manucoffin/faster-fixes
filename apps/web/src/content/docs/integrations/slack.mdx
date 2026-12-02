@@ -25,6 +25,19 @@ When the feedback has a [Recording](/docs/widget/recording), the message carries
 
 The message for new feedback waits up to 30 seconds for the Recording to finish uploading, then is posted with or without the button. If the Recording is removed, the button disappears at the next status change.
 
+## Narrated Recording
+
+A message for a feedback with a [narrated Recording](/docs/widget/narrated-recording) shows:
+
+- as its text, the Reviewer's written note, else the first sentence said in the Recording, in quotes, else a fallback label with the Recording's duration, such as `Narrated recording, 1 min 48 s`,
+- the page link, browser info and the Recording's duration,
+- the screenshot taken when the Reviewer stopped the Recording, when there is one,
+- a **Play narrated recording** button next to **Open in Faster Fixes**. The button opens the player in the dashboard and requires a login.
+
+The message carries no Timeline, no transcript beyond that first sentence, and no audio. With no note, the message for new feedback waits up to two minutes for the transcript, so that the first sentence can title it, then is posted with the fallback label if the transcript is not ready.
+
+If the narrated Recording is removed, the button and the duration disappear at the next status change, and a message titled by the first sentence is titled `Narrated recording` instead.
+
 ## Disabling and disconnecting
 
 Turn posting off per project from **[Project Settings](/settings) → Slack** without disconnecting. Disconnecting from **[Application Settings](/integrations) → Integrations** removes the workspace install and all project links. Existing Slack messages are not deleted and stop updating.
