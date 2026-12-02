@@ -12,14 +12,11 @@ import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { VsCrossLinks } from "../_features/vs-cross-links";
-import { MarkupIoBreadcrumb } from "./_features/markup-io-breadcrumb";
+import { VsFaqSection } from "../_features/vs-faq-section";
 import { MarkupIoCapabilitiesSection } from "./_features/markup-io-capabilities-section";
 import { MarkupIoComparisonSection } from "./_features/markup-io-comparison-section";
 import { MarkupIoCtaSection } from "./_features/markup-io-cta-section";
-import {
-  MarkupIoFaqSection,
-  markupIoFaqs,
-} from "./_features/markup-io-faq-section";
+import { markupIoFaqs } from "./_features/markup-io-faqs";
 import { MarkupIoHero } from "./_features/markup-io-hero";
 import { MarkupIoHonestTakeSection } from "./_features/markup-io-honest-take-section";
 import { markupIoPro } from "./_helpers/markup-io-prices";
@@ -65,14 +62,13 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div>
-      <MarkupIoBreadcrumb />
       <MarkupIoHero />
-      <MarkupIoWhySwitchSection />
       <MarkupIoComparisonSection />
-      <MarkupIoCapabilitiesSection />
       <MarkupIoPricingSection />
+      <MarkupIoWhySwitchSection />
+      <MarkupIoCapabilitiesSection />
       <MarkupIoHonestTakeSection />
-      <MarkupIoFaqSection />
+      <VsFaqSection faqs={markupIoFaqs} />
       <MarkupIoCtaSection />
       <VsCrossLinks currentSlug="markup-io" />
 

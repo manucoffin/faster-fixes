@@ -4,7 +4,6 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import type { FaqItem } from "@/app/_components/seo/faq-schema";
-import { FaqDisclosureList } from "../../_features/faq-disclosure-list";
 import {
   markupIoPriceRise,
   markupIoPro,
@@ -52,30 +51,3 @@ export const markupIoFaqs: FaqItem[] = [
       "Markup.io is positioned for design review across file types. FasterFixes is built for agencies shipping websites and web apps on any stack where feedback needs to reach a developer or AI agent: DOM selector and React component tree capture, structured sync to GitHub, Linear, and Jira, in-page widget on every device.",
   },
 ];
-
-export function MarkupIoFaqSection() {
-  return (
-    <section className="w-full py-16 md:py-24">
-      <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Frequently asked questions
-          </h2>
-        </div>
-
-        <FaqDisclosureList
-          className="mx-auto mt-12 max-w-2xl"
-          questionClassName="text-lg md:text-xl"
-          items={markupIoFaqs.map((faq) => ({
-            question: faq.question,
-            content: (
-              <p className="text-lg text-muted-foreground md:text-xl">
-                {faq.answer}
-              </p>
-            ),
-          }))}
-        />
-      </div>
-    </section>
-  );
-}
