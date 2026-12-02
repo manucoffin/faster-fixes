@@ -34,6 +34,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "never have to decode",
     tags: ["Page URL", "Console logs", "Session replay"],
   },
+  "/features/narrated-recording": {
+    eyebrow: "Narrated recording",
+    title: "Clients talk through the bug, your agent reads every word",
+    highlight: "every word",
+    tags: ["Voice transcript", "Page replay", "Console logs"],
+  },
   "/pricing": {
     eyebrow: "Pricing",
     title: "Flat $20 a month. Not per seat.",

@@ -34,6 +34,16 @@ export const featureLinks: FeatureLink[] = [
     linkLabel: "Explore the website bug reporting tool",
   },
   {
+    slug: "narrated-recording",
+    title: "Screen recording bug report",
+    navLabel: "Narrated recording",
+    summary: "Clients explain a bug out loud while they show it.",
+    description:
+      "Clients talk through the bug while they navigate your site. The report arrives with a replay of the page, a transcript synced to it, and the console and network logs.",
+    href: "/features/narrated-recording" as Route,
+    linkLabel: "Explore the screen recording bug report",
+  },
+  {
     slug: "video-review",
     title: "Video review",
     summary: "Clients comment on the exact moment of a video.",
