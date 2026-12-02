@@ -15,8 +15,12 @@ import {
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
-import { Mic } from "lucide-react";
+import { ListX, Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+  consoleRepeatLabel,
+  diagnosticTrailLeftOutLine,
+} from "../../_helpers/diagnostic-trail-lines";
 import {
   filterRecordingLog,
   findCurrentLogEntry,
@@ -125,6 +129,7 @@ export function RecordingLog({
         Success: ({ data }) => (
           <RecordingLogEntries
             voiceStateLine={voiceStateLine}
+            leftOutLine={diagnosticTrailLeftOutLine(data.leftOut)}
             entries={filterRecordingLog(data.entries, hidden)}
             // An unreadable file has no clock to place the entries on.
             clock={
@@ -144,6 +149,8 @@ export function RecordingLog({
 type RecordingLogEntriesProps = {
   /** Said in place of the sentences while the transcript is not ready. */
   voiceStateLine: string | null;
+  /** How many entries the Diagnostic Trail left out at capture. */
+  leftOutLine: string | null;
   entries: RecordingTimelineEntry[];
   clock: RecordingLogClock | null;
   time: number;
@@ -152,6 +159,7 @@ type RecordingLogEntriesProps = {
 
 function RecordingLogEntries({
   voiceStateLine,
+  leftOutLine,
   entries,
   clock,
   time,
@@ -188,6 +196,12 @@ function RecordingLogEntries({
         if (Date.now() < userScrollUntil.current) holdFollowing();
       }}
     >
+      {leftOutLine && (
+        <li className="flex items-start gap-2 px-3 py-1.5 text-xs text-muted-foreground">
+          <ListX aria-hidden className="mt-px size-3.5 shrink-0" />
+          {leftOutLine}
+        </li>
+      )}
       {voiceStateLine && (
         <li className="flex items-start gap-2 px-3 py-1.5 text-sm text-muted-foreground">
           <Mic aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -248,8 +262,9 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
   }
 
   if (entry.kind === "console") {
-    const { level, message } = entry.entry;
+    const { level, message, count } = entry.entry;
     const isError = level === "error" || level === "warn";
+    const repeatLabel = consoleRepeatLabel(count);
     return (
       <span className="flex min-w-0 flex-1 gap-2 font-mono">
         <span
@@ -260,7 +275,17 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
         >
           {level}
         </span>
-        <span className="min-w-0 break-all whitespace-pre-wrap">{message}</span>
+        <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
+          {message}
+        </span>
+        {repeatLabel && (
+          <span
+            aria-label={`Repeated ${count} times`}
+            className="shrink-0 rounded bg-muted px-1 text-muted-foreground tabular-nums"
+          >
+            {repeatLabel}
+          </span>
+        )}
       </span>
     );
   }

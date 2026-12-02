@@ -494,6 +494,55 @@ describe("getRecordingPlayback of a narrated Recording", () => {
     ]);
   });
 
+  it("returns the left-out counts the Trail carries", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({
+        diagnosticTrail: {
+          ...narratedTrail,
+          leftOut: { console: 30, network: 12 },
+        },
+      }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.leftOut).toEqual({ console: 30, network: 12 });
+  });
+
+  it("returns no left-out counts when the Trail carries none", async () => {
+    const { db } = fakeDb({ row: narratedRow() });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.leftOut).toBeNull();
+  });
+
+  it("returns a repeated console entry once, with its count", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({
+        diagnosticTrail: {
+          console: [
+            {
+              level: "error",
+              message: "Retrying",
+              timestamp: START + 2_000,
+              count: 12,
+            },
+          ],
+          network: [],
+        },
+      }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    const consoleEntries = playback.entries.filter(
+      (entry) => entry.kind === "console",
+    );
+    expect(consoleEntries).toHaveLength(1);
+    expect(consoleEntries[0]).toMatchObject({ entry: { count: 12 } });
+  });
+
   it("refuses a non-Member before anything is read", async () => {
     const { db } = fakeDb({ row: narratedRow(), membership: null });
 
@@ -527,6 +576,7 @@ describe("getRecordingPlayback of an automatic Recording", () => {
     const playback = await getRecordingPlayback(input, db);
 
     expect(playback.form).toBe("automatic");
+    expect(playback.leftOut).toBeNull();
   });
 
   it("has no voice, even with audio columns set", async () => {

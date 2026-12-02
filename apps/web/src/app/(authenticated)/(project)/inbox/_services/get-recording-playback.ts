@@ -14,6 +14,7 @@ import type { RecordingStep } from "@/app/_domains/feedback/_helpers/read-record
 import { isTranscriptionEnabled } from "@/server/transcription/config";
 import type { DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
+import { readDiagnosticTrailLeftOut } from "../_helpers/diagnostic-trail-lines";
 import type { RecordingForm } from "../_helpers/recording-stage";
 import type { GetRecordingPlaybackInput } from "./get-recording-playback.schema";
 
@@ -24,8 +25,10 @@ import type { GetRecordingPlaybackInput } from "./get-recording-playback.schema"
  * the two never disagree. A narrated Recording also gives its transcript's
  * state, its sentences as voice entries when ready, and whether this instance
  * transcribes, and its voice: whether the joined audio file exists, and the
- * audio map that places it on the Recording's clock. An unreadable file still
- * answers, with the Diagnostic Trail and the sentences.
+ * audio map that places it on the Recording's clock. The left-out counts are
+ * those the Diagnostic Trail carries, per stream, `null` when it carries none.
+ * An unreadable file still answers, with the Diagnostic Trail and the
+ * sentences.
  */
 export async function getRecordingPlayback(
   { feedbackId, userId }: GetRecordingPlaybackInput & { userId: string },
@@ -104,6 +107,7 @@ export async function getRecordingPlayback(
     transcript,
     transcribes,
     voice,
+    leftOut: readDiagnosticTrailLeftOut(diagnosticTrail),
     entries: playbackEntries({
       form,
       steps,
