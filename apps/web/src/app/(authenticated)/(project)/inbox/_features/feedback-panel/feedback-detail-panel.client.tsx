@@ -25,6 +25,7 @@ import { FeedbackPropertiesRail } from "./feedback-properties-rail.client";
 import { FeedbackTitleText } from "../../_components/feedback-title-text";
 import { RecordingPlayer } from "./recording-player.client";
 import { RecordingRow } from "./recording-row.client";
+import { RecordingTranscript } from "./recording-transcript.client";
 import { ScreenshotDialog } from "./screenshot-dialog.client";
 import { SelectionFrameOverlay } from "./selection-frame-overlay";
 
@@ -139,8 +140,15 @@ export function FeedbackDetailPanel({
                 <RecordingRow
                   feedbackId={feedback.id}
                   durationMs={feedback.recording.durationMs}
+                  form={feedback.recording.form}
                   onPlay={() => void setIsPlayerOpen(true)}
                 />
+                {feedback.recording.form === "narrated" && (
+                  <RecordingTranscript
+                    key={feedback.id}
+                    feedbackId={feedback.id}
+                  />
+                )}
                 <RecordingPlayer
                   feedbackId={feedback.id}
                   projectId={projectId}
