@@ -81,12 +81,22 @@ export type FeedbackForMarkdown = {
 };
 
 // A listing never carries a timeline: only that a Recording exists, how long
-// it is and how many steps are cached, from the Feedback's columns.
+// it is and how many steps are cached, from the Feedback's columns, and for a
+// narrated one its stored first sentence.
+type RecordingListSummary = {
+  durationMs: number;
+  stepCount: number | null;
+  // Absent reads as automatic.
+  form?: "automatic" | "narrated";
+  firstSentence?: string | null;
+};
+
 export type FeedbackListItemForMarkdown = Omit<
   FeedbackForMarkdown,
   "recording"
 > & {
-  recording?: { durationMs: number; stepCount: number | null } | null;
+  recording?: RecordingListSummary | null;
+  narratedRecordingRemoved?: boolean;
 };
 
 export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
@@ -171,10 +181,30 @@ function withRecordingDuration<
   };
 }
 
-/** One Feedback in list form: Diagnostics as today, plus the Recording line. */
+/**
+ * One Feedback in list form: Diagnostics as today, plus the Recording line. A
+ * narrated item gives its summary only: its Trail is read with `get_feedback`.
+ */
 export function formatFeedbackListItemAsMarkdown(
   f: FeedbackListItemForMarkdown,
 ): string {
+  if (f.recording?.form === "narrated" || f.narratedRecordingRemoved) {
+    const hasNote = f.comment.trim() !== "";
+    const whatsWrongLines = hasNote
+      ? [quote(f.comment)]
+      : [
+          f.recording
+            ? "The Reviewer wrote no note."
+            : "The narrated Recording was removed and the Reviewer wrote no note.",
+        ];
+    const lines = f.recording
+      ? ["", formatNarratedRecordingListLine(f.id, f.recording)]
+      : [];
+    return renderFeedbackMarkdown(withRecordingDuration(f), lines, {
+      whatsWrongLines,
+    });
+  }
+
   const lines = diagnosticsOrTimelineLines({
     diagnosticTrail: f.diagnosticTrail,
   });
@@ -186,9 +216,24 @@ export function formatFeedbackListItemAsMarkdown(
   return renderFeedbackMarkdown(withRecordingDuration(f), lines);
 }
 
+function formatNarratedRecordingListLine(
+  feedbackId: string,
+  { durationMs, stepCount, firstSentence }: RecordingListSummary,
+): string {
+  const duration = formatNarratedRecordingDuration(durationMs);
+  const summary =
+    stepCount === null
+      ? duration
+      : `${duration}, ${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
+  const sentence = collapseWhitespace(firstSentence ?? "");
+  const firstSentenceText =
+    sentence === "" ? "" : ` First sentence: "${sentence}".`;
+  return `**Narrated recording:** ${summary}.${firstSentenceText} Call \`get_feedback\` with id \`${feedbackId}\` to read its timeline and transcript.`;
+}
+
 function formatRecordingListLine(
   feedbackId: string,
-  { durationMs, stepCount }: { durationMs: number; stepCount: number | null },
+  { durationMs, stepCount }: RecordingListSummary,
 ): string {
   const duration = `${(durationMs / 1000).toFixed(1)} s`;
   const summary =

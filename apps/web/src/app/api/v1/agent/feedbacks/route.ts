@@ -73,7 +73,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ...(video ? { video } : {}),
-      feedbacks: items.map(({ videoTitle, ...item }) => item),
+      feedbacks: items.map(
+        ({ videoTitle, narratedRecordingRemoved, ...item }) => item,
+      ),
       count: items.length,
     });
   } catch (error) {

@@ -368,6 +368,84 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
     );
   });
 
+  describe("a narrated item", () => {
+    const narratedItem = {
+      ...feedback,
+      comment: "",
+      selector: null,
+      recording: {
+        durationMs: 108_000,
+        stepCount: 14,
+        form: "narrated" as const,
+        firstSentence: "The total is wrong after I add a coupon.",
+      },
+    };
+
+    it("gives the narrated line with the first sentence and no Diagnostics", () => {
+      const markdown = formatFeedbackListItemAsMarkdown(narratedItem);
+
+      expect(markdown).toContain(
+        '**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `fb_1` to read its timeline and transcript.',
+      );
+      expect(markdown).not.toContain("## Diagnostics");
+      expect(markdown).not.toContain("Save failed");
+      expect(markdown).not.toContain("**Recording:**");
+    });
+
+    it("leaves the first sentence out when there is none", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...narratedItem,
+        recording: {
+          ...narratedItem.recording,
+          stepCount: null,
+          firstSentence: null,
+        },
+      });
+
+      expect(markdown).toContain(
+        "**Narrated recording:** 1 min 48 s. Call `get_feedback` with id `fb_1` to read its timeline and transcript.",
+      );
+      expect(markdown).not.toContain("First sentence");
+    });
+
+    it("says in one line that the Reviewer wrote no note, quoting no label", () => {
+      const markdown = formatFeedbackListItemAsMarkdown(narratedItem);
+
+      expect(markdown).toContain(
+        "## What's wrong\n\nThe Reviewer wrote no note.\n",
+      );
+      expect(markdown).not.toContain("> ");
+      expect(markdown).not.toContain("Narrated recording, 1 min 48 s");
+    });
+
+    it("quotes the note when there is one", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...narratedItem,
+        comment: "Coupon breaks the total",
+      });
+
+      expect(markdown).toContain(
+        "## What's wrong\n\n> Coupon breaks the total\n",
+      );
+      expect(markdown).not.toContain("wrote no note");
+    });
+
+    it("says a removed Recording was removed, with no Recording line and no Diagnostics", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...feedback,
+        comment: "",
+        recording: null,
+        narratedRecordingRemoved: true,
+      });
+
+      expect(markdown).toContain(
+        "The narrated Recording was removed and the Reviewer wrote no note.",
+      );
+      expect(markdown).not.toContain("recording:**");
+      expect(markdown).not.toContain("## Diagnostics");
+    });
+  });
+
   it.each([
     ["absent", undefined],
     ["null", null],
@@ -761,6 +839,84 @@ describe("formatFeedbackListAsMarkdown", () => {
     expect(markdown).toContain(
       "**Viewport:** 1280×720\n\n**Recording:** 1.0 s, 1 step.",
     );
+  });
+
+  describe("a narrated item", () => {
+    const narratedItem = {
+      ...feedback,
+      comment: "",
+      selector: null,
+      recording: {
+        durationMs: 108_000,
+        stepCount: 14,
+        form: "narrated" as const,
+        firstSentence: "The total is wrong after I add a coupon.",
+      },
+    };
+
+    it("gives the narrated line with the first sentence and no Diagnostics", () => {
+      const markdown = formatFeedbackListItemAsMarkdown(narratedItem);
+
+      expect(markdown).toContain(
+        '**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `fb_1` to read its timeline and transcript.',
+      );
+      expect(markdown).not.toContain("## Diagnostics");
+      expect(markdown).not.toContain("Save failed");
+      expect(markdown).not.toContain("**Recording:**");
+    });
+
+    it("leaves the first sentence out when there is none", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...narratedItem,
+        recording: {
+          ...narratedItem.recording,
+          stepCount: null,
+          firstSentence: null,
+        },
+      });
+
+      expect(markdown).toContain(
+        "**Narrated recording:** 1 min 48 s. Call `get_feedback` with id `fb_1` to read its timeline and transcript.",
+      );
+      expect(markdown).not.toContain("First sentence");
+    });
+
+    it("says in one line that the Reviewer wrote no note, quoting no label", () => {
+      const markdown = formatFeedbackListItemAsMarkdown(narratedItem);
+
+      expect(markdown).toContain(
+        "## What's wrong\n\nThe Reviewer wrote no note.\n",
+      );
+      expect(markdown).not.toContain("> ");
+      expect(markdown).not.toContain("Narrated recording, 1 min 48 s");
+    });
+
+    it("quotes the note when there is one", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...narratedItem,
+        comment: "Coupon breaks the total",
+      });
+
+      expect(markdown).toContain(
+        "## What's wrong\n\n> Coupon breaks the total\n",
+      );
+      expect(markdown).not.toContain("wrote no note");
+    });
+
+    it("says a removed Recording was removed, with no Recording line and no Diagnostics", () => {
+      const markdown = formatFeedbackListItemAsMarkdown({
+        ...feedback,
+        comment: "",
+        recording: null,
+        narratedRecordingRemoved: true,
+      });
+
+      expect(markdown).toContain(
+        "The narrated Recording was removed and the Reviewer wrote no note.",
+      );
+      expect(markdown).not.toContain("recording:**");
+      expect(markdown).not.toContain("## Diagnostics");
+    });
   });
 
   it.each([

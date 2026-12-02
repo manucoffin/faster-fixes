@@ -120,6 +120,7 @@ describe("listFeedbacks", () => {
         createdAt: new Date("2026-01-02T03:04:05.000Z"),
         recording: null,
         videoTitle: null,
+        narratedRecordingRemoved: false,
       },
     ]);
   });
