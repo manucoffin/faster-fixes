@@ -1,5 +1,4 @@
 import { APP_URL } from "@/app/_constants/app";
-import { SITE_NAME } from "@/app/_constants/seo";
 import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
 import { FaqSchema } from "@/app/_components/seo/faq-schema";
 import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
@@ -24,13 +23,14 @@ import {
   markupIoAlternativePicks,
   markupIoAlternatives,
   markupIoBusiness,
+  markupIoExtraMarkUp,
   markupIoPro,
 } from "./_helpers/markup-io-alternatives";
 
 const toolCount = markupIoAlternatives.length;
 const pageUrl = `${APP_URL}/alternatives/markup-io`;
-const title = `${toolCount} Best Markup.io Alternatives in 2026, Compared | ${SITE_NAME}`;
-const description = `${toolCount} Markup.io alternatives compared on price, free plan, integrations and self-hosting. Pricing checked ${MARKUP_IO_ALTERNATIVES_CHECKED_ON}, with honest pros and cons for each.`;
+const title = `Markup.io alternatives: ${toolCount} tools compared, one self-hosted for $0`;
+const description = `Markup.io alternatives: ${toolCount} tools compared on price, free plan and self-hosting, with honest pros and cons. Pricing checked ${MARKUP_IO_ALTERNATIVES_CHECKED_ON}.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
 const dateModified = "2026-12-02T00:00:00.000Z";
 const competitorName = "Markup.io";
@@ -38,15 +38,15 @@ const competitorName = "Markup.io";
 const reasonsToLeave = [
   {
     title: "No free plan",
-    body: `Markup.io starts at ${markupIoPro} a month after a 14-day trial. Freelancers and small teams who review a few pages a month still pay the full price.`,
+    body: `Markup.io starts at ${markupIoPro} a month for 50 MarkUps, after a 14-day trial. Freelancers and small teams who review a few pages a month still pay the full price.`,
   },
   {
-    title: "Usage caps on every plan",
-    body: `Pro includes 50 MarkUps a month. The next step is Business, at ${markupIoBusiness} a month for 200.`,
+    title: "Capped MarkUps on Pro and Business",
+    body: `Pro tops out at 100 MarkUps a month and Business starts at ${markupIoBusiness} for 200. Every MarkUp over the allowance costs ${markupIoExtraMarkUp}.`,
   },
   {
     title: "Feedback stays in Markup.io",
-    body: "Markup.io names no tracker integrations on its pricing page. Developers still copy comments into GitHub, Linear or Jira by hand.",
+    body: "Markup.io connects to Slack, Microsoft Teams and Zapier, but has no native issue tracker integration. Getting a comment into GitHub, Linear or Jira takes a Zapier workflow or a copy and paste.",
   },
   {
     title: "Little developer context",
@@ -87,7 +87,7 @@ export default function Page() {
         toolCount={toolCount}
         pricingCheckedOn={MARKUP_IO_ALTERNATIVES_CHECKED_ON}
         title="The best Markup.io alternatives in 2026"
-        description={`Markup.io is a capable review tool for websites, PDFs and images, but it has no free plan and starts at ${markupIoPro} a month. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when Markup.io is still the better fit.`}
+        description={`Markup.io is a capable review tool for websites, PDFs, images and videos, but it has no free plan and starts at ${markupIoPro} a month. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when Markup.io is still the better fit.`}
       />
 
       <VsSection eyebrow="Why switch" title="Why teams look beyond Markup.io">

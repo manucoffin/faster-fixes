@@ -21,6 +21,9 @@ export const MARKUP_IO_ALTERNATIVES_CHECKED_ON = "December 2026";
 
 export const markupIoPro = formatPrice(markupIo.plans.pro);
 export const markupIoBusiness = formatPrice(markupIo.plans.business);
+export const markupIoExtraMarkUp = formatPrice(
+  markupIo.otherPrices.extraMarkUp,
+);
 
 export const markupIoAlternatives: AlternativeTool[] = [
   {

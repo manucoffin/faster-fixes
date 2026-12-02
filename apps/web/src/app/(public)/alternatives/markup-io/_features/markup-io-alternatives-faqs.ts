@@ -2,6 +2,7 @@ import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import type { VsFaqItem } from "../../../vs/_features/vs-faq-section";
 import {
   markupIoBusiness,
+  markupIoExtraMarkUp,
   markupIoPro,
 } from "../_helpers/markup-io-alternatives";
 
@@ -25,11 +26,11 @@ export const markupIoAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How much does Markup.io cost in 2026?",
-    answer: `Markup.io Pro is ${markupIoPro} a month with 50 MarkUps a month, and Business is ${markupIoBusiness} a month with 200. Yearly billing gives two months free. There is no free plan, only a 14-day trial. Prices were checked on Markup.io's pricing page in December 2026.`,
+    answer: `Markup.io Pro starts at ${markupIoPro} a month for 50 MarkUps, with 75 and 100 MarkUp tiers above it. Business starts at ${markupIoBusiness} a month for 200 MarkUps. Every plan includes unlimited users, and extra MarkUps cost ${markupIoExtraMarkUp} each, in batches of 10. Yearly billing gives two months free, except on the 50 MarkUp tier, which is monthly only. There is no free plan, only a 14-day trial. Prices were checked on Markup.io's pricing page in December 2026.`,
   },
   {
     question: "Which Markup.io alternative works with Jira or Linear?",
-    answer: `FasterFixes includes GitHub, Linear and Jira from $${proPrice} a month. Marker.io and Feedbucket also sync with both, while BugHerd and Userback keep their Jira integrations on higher tiers.`,
+    answer: `Markup.io itself has no native Jira or Linear integration: it connects to Slack, Microsoft Teams and Zapier. FasterFixes includes GitHub, Linear and Jira from $${proPrice} a month. Marker.io and Feedbucket also sync with both, while BugHerd and Userback keep their Jira integrations on higher tiers.`,
   },
   {
     question: "Which alternative can review PDFs like Markup.io?",

@@ -234,7 +234,11 @@ export const COMPETITOR_PRICES = {
     },
     // Pro before the January 2025 price rise: carried over from earlier copy,
     // not on the vendor's site any more, so it is the one figure not re-checked.
-    otherPrices: { proBefore2025: { amount: 29, currency: "USD" } },
+    otherPrices: {
+      proBefore2025: { amount: 29, currency: "USD" },
+      // Each MarkUp over the plan allowance, sold in batches of 10.
+      extraMarkUp: { amount: 4, currency: "USD" },
+    },
   },
   feedbucket: {
     verifiedOn: "2026-12-02",
