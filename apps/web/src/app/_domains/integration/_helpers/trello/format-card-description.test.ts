@@ -1,4 +1,6 @@
+import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
+import { formatIssueBodyContent } from "../github/format-issue-body";
 import {
   type FeedbackForTrelloCard,
   formatTrelloCardDescription,
@@ -133,6 +135,96 @@ describe("formatTrelloCardDescription", () => {
     expect(description.endsWith(`[View in dashboard](${dashboardUrl})`)).toBe(
       true,
     );
+  });
+
+  describe("with a Timeline", () => {
+    const SELECTION_AT = 1_794_400_060_000;
+    const steps = [
+      {
+        type: "click" as const,
+        timestamp: SELECTION_AT - 12_400,
+        offsetMs: -12_400,
+        label: 'button "Save changes"',
+        selector: "form.settings > button.primary",
+        detail: null,
+      },
+      {
+        type: "selection" as const,
+        timestamp: SELECTION_AT,
+        offsetMs: 0,
+        label: 'button "Save changes"',
+        selector: "#save",
+        detail: null,
+      },
+    ];
+    const withTimeline = (
+      diagnosticTrail: NonNullable<FeedbackForTrelloCard["diagnosticTrail"]>,
+    ): FeedbackForTrelloCard => ({
+      ...feedback,
+      diagnosticTrail,
+      recording: {
+        playerUrl: "https://app.example.com/inbox?feedback=fb_1&player=1",
+        durationMs: 48_000,
+        timeline: mergeRecordingTimeline({ steps, diagnosticTrail }),
+      },
+    });
+
+    it("gives up entries by class and ends on a whole line, with no truncation note", () => {
+      const message = "x".repeat(1_000);
+      const description = formatTrelloCardDescription(
+        withTimeline({
+          console: Array.from({ length: 40 }, (_, index) => ({
+            level: index % 10 === 0 ? ("error" as const) : ("log" as const),
+            message: `${index} ${message}`,
+            timestamp: SELECTION_AT - 40_000 + index * 500,
+          })),
+          network: [],
+        }),
+      );
+
+      expect(description.length).toBeLessThanOrEqual(
+        TRELLO_DESCRIPTION_MAX_CHARACTERS,
+      );
+      expect(description).not.toContain("Truncated");
+      expect(description).toMatch(
+        /\n\d+ entries left out\. The full log is in Faster Fixes\.\n/,
+      );
+      expect(description.match(/`error`/g)).toHaveLength(4);
+      expect(description).toContain('click button "Save changes"');
+      expect(description).toContain("</details>\n\n[Faster Fixes]");
+      expect(description.endsWith(`[View in dashboard](${dashboardUrl})`)).toBe(
+        true,
+      );
+    });
+
+    it("is the shared body and its footer when nothing is cut", () => {
+      const small = withTimeline({
+        console: [
+          { level: "log", message: "ready", timestamp: SELECTION_AT - 1_000 },
+        ],
+        network: [],
+      });
+
+      expect(formatTrelloCardDescription(small)).toBe(
+        `${formatIssueBodyContent({ ...small, screenshotUrl: null })}\n\n[Faster Fixes](https://faster-fixes.com) · [View in dashboard](${dashboardUrl})`,
+      );
+    });
+
+    it("still truncates with its note when the rest alone is too long", () => {
+      const description = formatTrelloCardDescription({
+        ...withTimeline({ console: [], network: [] }),
+        customMetadata: {
+          notes: "y".repeat(TRELLO_DESCRIPTION_MAX_CHARACTERS),
+        },
+      });
+
+      expect(description.length).toBeLessThanOrEqual(
+        TRELLO_DESCRIPTION_MAX_CHARACTERS,
+      );
+      expect(description).toContain(
+        "_Truncated. The full report is in the dashboard._",
+      );
+    });
   });
 
   it("leaves a description under the limit untouched", () => {

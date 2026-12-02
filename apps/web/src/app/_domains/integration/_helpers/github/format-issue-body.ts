@@ -8,6 +8,7 @@ import {
   getFeedbackTitle,
   readPageSelection,
   type RecordingTimeline,
+  type TimelineLeftOut,
 } from "@/app/_domains/feedback";
 import {
   describeVideoFeedbackTime,
@@ -21,6 +22,13 @@ import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 const ISSUE_TIMELINE_MAX_CHARACTERS = 50_000;
 
 const ISSUE_FULL_LOG_SENTENCE = "The full log is in Faster Fixes.";
+
+/** The left-out line of an Issue's Timeline, on every Tracker. */
+export function issueTimelineLeftOut(
+  diagnosticTrail: DiagnosticTrail | null | undefined,
+): TimelineLeftOut {
+  return { fullLog: ISSUE_FULL_LOG_SENTENCE, diagnosticTrail };
+}
 
 export type IssueRecording = {
   playerUrl: string;
@@ -88,9 +96,13 @@ export function formatIssueBody(feedback: FeedbackForIssue): string {
 
 /**
  * The body without its dashboard footer, for a Tracker that renders its own
- * footer or must truncate the content and still keep the dashboard link.
+ * footer or must fit the content and still keep the dashboard link. The
+ * Timeline's lines are cut by class order within `timelineMaxCharacters`.
  */
-export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
+export function formatIssueBodyContent(
+  feedback: FeedbackForIssue,
+  timelineMaxCharacters = ISSUE_TIMELINE_MAX_CHARACTERS,
+): string {
   if (feedback.videoId) return formatVideoIssueContent(feedback);
 
   const lines: string[] = [quoteComment(getFeedbackTitle(feedback)), ""];
@@ -142,22 +154,23 @@ export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
     lines.push("</details>");
   }
 
-  lines.push(...diagnosticsOrTimelineLines(feedback));
+  lines.push(...diagnosticsOrTimelineLines(feedback, timelineMaxCharacters));
 
   return lines.join("\n");
 }
 
 // The Timeline already holds the Diagnostic Trail's entries, on one clock with
 // the Reviewer's steps; Diagnostics stays when there is no readable Recording.
-function diagnosticsOrTimelineLines(feedback: FeedbackForIssue): string[] {
+function diagnosticsOrTimelineLines(
+  feedback: FeedbackForIssue,
+  timelineMaxCharacters: number,
+): string[] {
   const timeline = feedback.recording?.timeline;
   if (timeline && timeline.entries.length > 0) {
-    const leftOut = {
-      fullLog: ISSUE_FULL_LOG_SENTENCE,
-      diagnosticTrail: feedback.diagnosticTrail,
-    };
+    const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
     const fitted = fitTimeline(
       timeline,
+      timelineMaxCharacters,
       (cut) => formatTimelineLines(cut, leftOut).join("\n").length,
     );
     return [
@@ -241,10 +254,27 @@ export function describeTimeline({ entries }: RecordingTimeline) {
   return `Timeline (${steps} ${steps === 1 ? "step" : "steps"}, ${count("console")} console, ${count("network")} network)`;
 }
 
-// Leaves out entries by class order, the steps always kept, until the lines
-// fit the budget.
-function fitTimeline(
+/**
+ * The length of the Timeline's lines in an Issue body when nothing is cut, `0`
+ * when the body has no Timeline: what a Tracker subtracts to learn what the
+ * rest of its description leaves for the block.
+ */
+export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {
+  const timeline = feedback.recording?.timeline;
+  if (feedback.videoId || !timeline || timeline.entries.length === 0) return 0;
+  return formatTimelineLines(
+    timeline,
+    issueTimelineLeftOut(feedback.diagnosticTrail),
+  ).join("\n").length;
+}
+
+/**
+ * Leaves out entries by class order, the steps always kept, until `measure`
+ * of what stays fits `budget`.
+ */
+export function fitTimeline(
   timeline: RecordingTimeline,
+  budget: number,
   measure: (timeline: RecordingTimeline) => number,
 ): RecordingTimeline {
   const toTimeline = ({
@@ -259,9 +289,7 @@ function fitTimeline(
     droppedCount: timeline.droppedCount + leftOutCount,
   });
   return toTimeline(
-    cutTimeline(timeline.entries, ISSUE_TIMELINE_MAX_CHARACTERS, (cut) =>
-      measure(toTimeline(cut)),
-    ),
+    cutTimeline(timeline.entries, budget, (cut) => measure(toTimeline(cut))),
   );
 }
 

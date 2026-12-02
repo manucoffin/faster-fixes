@@ -18,9 +18,11 @@ import {
 import {
   describeTimeline,
   describeVideoLocation,
+  fitTimeline,
   formatIssueTitle,
   formatRecordingDuration,
   type IssueRecording,
+  issueTimelineLeftOut,
 } from "../github/format-issue-body";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 
@@ -155,7 +157,7 @@ export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   const timeline = feedback.recording?.timeline;
   const tail =
     timeline && timeline.entries.length > 0
-      ? buildTimelineExpand(fitTimeline(timeline, content))
+      ? fitTimelineExpand(timeline, feedback.diagnosticTrail, content)
       : buildDiagnosticsExpand(feedback.diagnosticTrail);
   if (tail) content.splice(content.length - 1, 0, tail);
 
@@ -378,12 +380,18 @@ function buildDiagnosticsExpand(trail: DiagnosticTrail | null): AdfNode | null {
   };
 }
 
-function buildTimelineExpand(timeline: RecordingTimeline): AdfNode {
+function buildTimelineExpand(
+  timeline: RecordingTimeline,
+  diagnosticTrail: DiagnosticTrail | null,
+): AdfNode {
   return {
     type: "expand",
     attrs: { title: describeTimeline(timeline) },
     content: [
-      ...formatTimelineNotes(timeline).map((note) => paragraph([text(note)])),
+      ...formatTimelineNotes(
+        timeline,
+        issueTimelineLeftOut(diagnosticTrail),
+      ).map((note) => paragraph([text(note)])),
       {
         type: "bulletList",
         content: timeline.entries.map((entry) =>
@@ -419,28 +427,24 @@ function timelineEntryNodes(entry: RecordingTimelineEntry): AdfText[] {
   return [text(formatTimelineStep(entry.step))];
 }
 
-// Drops entries from the start, the Selection always kept, until the whole
-// description fits Jira's limit.
-function fitTimeline(
+// The Timeline gives up entries by class order, the steps always kept, until
+// the whole description fits Jira's limit.
+function fitTimelineExpand(
   timeline: RecordingTimeline,
+  diagnosticTrail: DiagnosticTrail | null,
   rest: AdfNode[],
-): RecordingTimeline {
+): AdfNode {
   const budget =
     JIRA_DESCRIPTION_MAX_CHARACTERS -
     JSON.stringify({ version: 1, type: "doc", content: rest }).length;
-  let fitted = timeline;
-  while (
-    fitted.entries.length > 1 &&
+  const fitted = fitTimeline(
+    timeline,
+    budget,
     // +1 for the comma that joins the expand to its neighbours.
-    JSON.stringify(buildTimelineExpand(fitted)).length + 1 > budget
-  ) {
-    fitted = {
-      ...fitted,
-      entries: fitted.entries.slice(1),
-      droppedCount: fitted.droppedCount + 1,
-    };
-  }
-  return fitted;
+    (cut) =>
+      JSON.stringify(buildTimelineExpand(cut, diagnosticTrail)).length + 1,
+  );
+  return buildTimelineExpand(fitted, diagnosticTrail);
 }
 
 // Console messages can be multi-line; ADF list items read better as one line.

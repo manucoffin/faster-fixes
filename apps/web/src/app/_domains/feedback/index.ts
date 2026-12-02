@@ -15,6 +15,7 @@ export {
   formatTimelineOffset,
   formatTimelineSentence,
   formatTimelineStep,
+  type TimelineLeftOut,
 } from "./_helpers/format-timeline-lines";
 export {
   mergeRecordingTimeline,
