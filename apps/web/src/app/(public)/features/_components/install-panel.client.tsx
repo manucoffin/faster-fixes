@@ -12,6 +12,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
+import { cn } from "@workspace/ui/lib/utils";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -28,6 +29,8 @@ type InstallOption = {
   label: string;
   stacks: string;
   Icon: ComponentType<{ className?: string }>;
+  // Each framework's brand color, so the logos read at a glance.
+  iconClassName: string;
   steps: InstallStep[];
   guide: Route;
 };
@@ -37,6 +40,7 @@ const reactOption: InstallOption = {
   label: "React",
   stacks: "React, Next.js and Remix",
   Icon: ReactIcon,
+  iconClassName: "text-[#087EA4] dark:text-[#58C4DC]",
   steps: [
     {
       label: "Install",
@@ -60,6 +64,7 @@ const installOptions: InstallOption[] = [
     label: "Vue",
     stacks: "Vue and Nuxt",
     Icon: VueIcon,
+    iconClassName: "text-[#42B883]",
     steps: [
       {
         label: "Install",
@@ -80,6 +85,7 @@ const installOptions: InstallOption[] = [
     label: "Angular",
     stacks: "Angular and Analog",
     Icon: AngularIcon,
+    iconClassName: "text-[#DD0031]",
     steps: [
       {
         label: "Install",
@@ -100,6 +106,7 @@ const installOptions: InstallOption[] = [
     label: "Svelte",
     stacks: "Svelte and SvelteKit",
     Icon: SvelteIcon,
+    iconClassName: "text-[#FF3E00]",
     steps: [
       {
         label: "Install",
@@ -120,6 +127,8 @@ const installOptions: InstallOption[] = [
     label: "Script tag",
     stacks: "WordPress, Webflow, Astro and static HTML",
     Icon: JavascriptIcon,
+    // The letters are cut out of the yellow square: the black backdrop draws them.
+    iconClassName: "bg-black text-[#F7DF1E]",
     steps: [
       {
         label: "Paste into the template shared by every page",
@@ -147,13 +156,13 @@ export function InstallPanel() {
     >
       <div className="overflow-x-auto border-b p-2">
         <TabsList className="h-auto w-full min-w-max bg-transparent p-0">
-          {installOptions.map(({ value, label, Icon }) => (
+          {installOptions.map(({ value, label, Icon, iconClassName }) => (
             <TabsTrigger
               key={value}
               value={value}
               className="h-9 px-3 text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground dark:data-[state=active]:bg-muted"
             >
-              <Icon className="size-4" />
+              <Icon className={cn("size-4", iconClassName)} />
               {label}
             </TabsTrigger>
           ))}
