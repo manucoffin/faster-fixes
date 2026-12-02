@@ -1,4 +1,4 @@
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import {
@@ -10,7 +10,7 @@ import {
 
 /**
  * Decides whether a Feedback gets a Trello card and holds it back for its
- * Recording, then hands it to `create-trello-card`, which is throttled per
+ * Recording or its title, then hands it to `create-trello-card`, which is throttled per
  * Installation. The split exists because the triggering events carry only the
  * Feedback, and a throttle key can only read the event.
  */
@@ -45,7 +45,7 @@ export const requestTrelloCard = inngest.createFunction(
       return { skipped: "auto_create_disabled" };
     }
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
@@ -72,7 +72,11 @@ function readFeedback(feedbackId: string) {
   return prisma.feedback.findUnique({
     where: { id: feedbackId },
     select: {
+      // What the wait reads: a declared Recording, and a title to wait for.
+      comment: true,
       recording: { select: { key: true } },
+      recordingForm: true,
+      transcript: { select: { state: true } },
       trelloIssueLink: { select: { id: true } },
       project: {
         select: {

@@ -15,6 +15,23 @@ export function getFeedbackTitle(feedback: FeedbackTitleSource): string {
   return readFeedbackTitle(feedback).text;
 }
 
+/**
+ * What a title reads of a transcript: its state and its stored first sentence,
+ * never its sentences (ADR-0028). A Prisma `select` for the transcript relation.
+ */
+export const FEEDBACK_TITLE_TRANSCRIPT_SELECT = {
+  state: true,
+  firstSentence: true,
+} as const;
+
+/** The stored first sentence of a ready transcript, else `null`. */
+export function readTitleFirstSentence(
+  transcript: { state: string; firstSentence: string } | null | undefined,
+): string | null {
+  if (transcript?.state !== "ready") return null;
+  return transcript.firstSentence;
+}
+
 /** Where a title came from, so a surface can style each source its own way. */
 export type FeedbackTitleOrigin = "note" | "firstSentence" | "label";
 
@@ -41,10 +58,11 @@ export function formatNarratedRecordingLabel(
   durationMs: number | null,
 ): string {
   if (durationMs === null || durationMs <= 0) return "Narrated recording";
-  return `Narrated recording, ${formatDuration(durationMs)}`;
+  return `Narrated recording, ${formatNarratedRecordingDuration(durationMs)}`;
 }
 
-function formatDuration(durationMs: number): string {
+/** "1 min 48 s": a narrated Recording's duration as its label writes it. */
+export function formatNarratedRecordingDuration(durationMs: number): string {
   // Never "0 s": a Recording that exists lasted at least a second to the reader.
   const totalSeconds = Math.max(1, Math.round(durationMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);

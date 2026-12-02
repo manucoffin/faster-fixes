@@ -4,11 +4,16 @@ import {
 } from "../../_helpers/github/format-issue-body";
 import { isGitHubIssueStateMirroring } from "../../_helpers/github/status-mapping";
 import { getInstallationOctokit } from "./github-app";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  FeedbackStatusEnum,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
@@ -58,7 +63,7 @@ export const createGitHubIssue = inngest.createFunction(
       return { skipped: "auto_create_disabled" };
     }
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
@@ -81,11 +86,14 @@ export const createGitHubIssue = inngest.createFunction(
     const dashboardUrl = buildFeedbackDashboardUrl(feedback);
     const recording = await refreshIssueRecording(feedback);
 
-    const title = formatIssueTitle(feedback);
+    const title = formatIssueTitle({
+      comment: feedback.comment,
+      recordingDurationMs: feedback.recordingDurationMs,
+      firstSentence: readTitleFirstSentence(feedback.transcript),
+    });
     const body = formatIssueBody({
       id: feedback.id,
       comment: feedback.comment,
-      recordingDurationMs: feedback.recordingDurationMs,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -111,6 +119,7 @@ export const createGitHubIssue = inngest.createFunction(
       frameWidth: feedback.frameWidth,
       frameHeight: feedback.frameHeight,
       recording,
+      narratedRecordingRemoved: isNarratedRecordingRemoved(feedback),
     });
 
     const response = await octokit.request(
@@ -174,6 +183,8 @@ function readFeedback(feedbackId: string) {
       screenshot: { select: { key: true, bucket: true } },
       recording: { select: { key: true } },
       issueLink: { select: { id: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 }

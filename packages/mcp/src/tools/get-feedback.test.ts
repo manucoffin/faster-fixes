@@ -164,6 +164,53 @@ describe("get_feedback", () => {
     expect(result.content).toEqual([{ type: "text", text: MARKDOWN }]);
   });
 
+  it("returns the document of a pending transcript as it comes", async () => {
+    const pending = `# Feedback\n\n## What's wrong\n\nThe transcript of the narrated Recording is not ready. Call \`get_feedback\` again in a minute.\n`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        fetchStub({
+          [FEEDBACK_PATH]: (url) =>
+            url.searchParams.get("format") === "markdown"
+              ? new Response(pending, {
+                  headers: { "Content-Type": "text/markdown; charset=utf-8" },
+                })
+              : Response.json({
+                  id: FEEDBACK_ID,
+                  screenshotUrl: null,
+                  recording: {
+                    form: "narrated",
+                    transcript: {
+                      state: "pending",
+                      language: null,
+                      sentences: [],
+                    },
+                  },
+                }),
+        }),
+      ),
+    );
+
+    const result = await callGetFeedback();
+
+    expect(result.isError).toBeFalsy();
+    expect(result.content).toEqual([{ type: "text", text: pending }]);
+  });
+
+  it("describes the narrated Recording and its transcript", async () => {
+    const client = await connectTools(registerGetFeedback);
+
+    const { tools } = await client.listTools();
+    const description = tools.find(
+      (t) => t.name === "get_feedback",
+    )?.description;
+
+    expect(description).toContain("narrated recording");
+    expect(description).toContain("transcript");
+    expect(description).toContain("What's wrong");
+    expect(description).toContain("call get_feedback again a minute later");
+  });
+
   it("turns a Feedback not found into an error result", async () => {
     vi.stubGlobal(
       "fetch",

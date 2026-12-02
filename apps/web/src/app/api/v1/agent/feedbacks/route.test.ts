@@ -364,6 +364,117 @@ describe("GET /api/v1/agent/feedbacks with a Recording", () => {
     expect(markdown).not.toContain("## Timeline");
   });
 
+  describe("a narrated Recording", () => {
+    const trail = {
+      console: [{ level: "error", message: "Total failed", timestamp: 1 }],
+      network: [],
+    };
+    const narratedRow = {
+      ...withCachedSteps,
+      id: "feedback_narrated",
+      comment: "",
+      selector: null,
+      recordingDurationMs: 108_000,
+      recordingForm: "narrated",
+      diagnosticTrail: trail,
+      transcript: {
+        state: "ready",
+        firstSentence: "The total is wrong after I add a coupon.",
+      },
+    };
+    const removedRow = {
+      ...narratedRow,
+      id: "feedback_removed",
+      recordingId: null,
+      recordingDurationMs: null,
+      recordingFormatVersion: null,
+      recordingSteps: null,
+      recordingStepsVersion: null,
+      transcript: null,
+    };
+
+    it("summarizes the form and the first sentence, and leaves the Trail to get_feedback", async () => {
+      agentApiPrisma.feedback.findMany.mockResolvedValue([
+        narratedRow,
+        {
+          ...withCachedSteps,
+          recordingForm: "automatic",
+          diagnosticTrail: trail,
+        },
+      ]);
+
+      const response = await GET(agentRequest(LIST_URL));
+
+      const { feedbacks } = (await response.json()) as {
+        feedbacks: Record<string, unknown>[];
+      };
+      expect(feedbacks[0]).toMatchObject({
+        comment: "",
+        diagnosticTrail: null,
+        recording: {
+          form: "narrated",
+          durationMs: 108_000,
+          stepCount: 2,
+          firstSentence: "The total is wrong after I add a coupon.",
+        },
+      });
+      expect(feedbacks[1]).toMatchObject({
+        diagnosticTrail: trail,
+        recording: { form: "automatic", firstSentence: null },
+      });
+      expect(feedbacks[0]).not.toHaveProperty("narratedRecordingRemoved");
+    });
+
+    it.each([
+      ["pending", { state: "pending", firstSentence: "" }],
+      ["empty", { state: "empty", firstSentence: "" }],
+      ["unavailable", { state: "unavailable", firstSentence: "" }],
+      ["absent", null],
+    ])(
+      "gives a null first sentence while the transcript is %s",
+      async (_, transcript) => {
+        agentApiPrisma.feedback.findMany.mockResolvedValue([
+          { ...narratedRow, transcript },
+        ]);
+
+        const response = await GET(agentRequest(LIST_URL));
+
+        await expect(response.json()).resolves.toMatchObject({
+          feedbacks: [{ recording: { form: "narrated", firstSentence: null } }],
+        });
+      },
+    );
+
+    it("keeps the Trail out once the Recording was removed", async () => {
+      agentApiPrisma.feedback.findMany.mockResolvedValue([removedRow]);
+
+      const response = await GET(agentRequest(LIST_URL));
+
+      await expect(response.json()).resolves.toMatchObject({
+        feedbacks: [{ recording: null, diagnosticTrail: null }],
+      });
+    });
+
+    it("prints the narrated line and no Diagnostics in markdown", async () => {
+      agentApiPrisma.feedback.findMany.mockResolvedValue([
+        narratedRow,
+        removedRow,
+      ]);
+
+      const response = await GET(agentRequest(`${LIST_URL}&format=markdown`));
+
+      const markdown = await response.text();
+      expect(markdown).toContain(
+        '**Narrated recording:** 1 min 48 s, 2 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `feedback_narrated` to read its timeline and transcript.',
+      );
+      expect(markdown).toContain(
+        "The narrated Recording was removed and the Reviewer wrote no note.",
+      );
+      expect(markdown).not.toContain("## Diagnostics");
+      expect(markdown).not.toContain("Total failed");
+    });
+  });
+
   it("never reads a Recording file", async () => {
     agentApiPrisma.feedback.findMany.mockResolvedValue([
       withRecording,

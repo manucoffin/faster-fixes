@@ -1,5 +1,9 @@
 import { rethrowDomainErrorsAsNonRetriable } from "@/server/errors/non-retriable";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  FeedbackStatusEnum,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import { formatTrelloCardName } from "../../_helpers/trello/format-card-description";
 import {
   isTrelloCardMirroring,
@@ -71,7 +75,11 @@ export const createTrelloCard = inngest.createFunction(
       const card = await withTrelloAccessToken(organizationId, (token) =>
         createCard(token, {
           listId: link.newListId,
-          name: formatTrelloCardName(feedback),
+          name: formatTrelloCardName({
+            comment: feedback.comment,
+            recordingDurationMs: feedback.recordingDurationMs,
+            firstSentence: readTitleFirstSentence(feedback.transcript),
+          }),
           description,
           labelIds: link.defaultLabelIds,
         }),
@@ -133,6 +141,8 @@ function readFeedback(feedbackId: string) {
         select: { key: true, filename: true, mimeType: true, size: true },
       },
       trelloIssueLink: { select: { id: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 }

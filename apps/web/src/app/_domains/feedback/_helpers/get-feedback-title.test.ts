@@ -3,6 +3,7 @@ import {
   formatNarratedRecordingLabel,
   getFeedbackTitle,
   readFeedbackTitle,
+  readTitleFirstSentence,
 } from "./get-feedback-title";
 
 describe("getFeedbackTitle", () => {
@@ -96,5 +97,30 @@ describe("readFeedbackTitle", () => {
     const title = readFeedbackTitle(feedback);
     expect(title.source).toBe(source);
     expect(title.text).toBe(getFeedbackTitle(feedback));
+  });
+});
+
+describe("readTitleFirstSentence", () => {
+  it("returns the stored first sentence of a ready transcript", () => {
+    expect(
+      readTitleFirstSentence({
+        state: "ready",
+        firstSentence: "The total is wrong.",
+      }),
+    ).toBe("The total is wrong.");
+  });
+
+  it.each(["pending", "empty", "unavailable"])(
+    "returns null for a %s transcript",
+    (state) => {
+      expect(
+        readTitleFirstSentence({ state, firstSentence: "Stale sentence." }),
+      ).toBeNull();
+    },
+  );
+
+  it("returns null when there is no transcript", () => {
+    expect(readTitleFirstSentence(null)).toBeNull();
+    expect(readTitleFirstSentence(undefined)).toBeNull();
   });
 });

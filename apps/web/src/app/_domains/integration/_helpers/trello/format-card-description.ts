@@ -6,6 +6,7 @@ import {
   type FeedbackForIssue,
   formatIssueBodyContent,
   formatIssueTitle,
+  measureIssueTimelineLines,
 } from "../github/format-issue-body";
 
 // Trello refuses a card description longer than this.
@@ -25,18 +26,30 @@ export function formatTrelloCardName(feedback: FeedbackTitleSource): string {
 }
 
 /**
- * The shared Markdown body, cut to Trello's limit. The dashboard link is the
- * fallback for whatever is cut and for a Screenshot that failed to upload, so
- * the content gives way and the footer never does.
+ * The shared Markdown body, fitted to Trello's limit. The Timeline gives up
+ * entries by class order within what the rest of the description and its
+ * footer leave; the content is truncated only when it is still too long, as a
+ * last resort. The dashboard link is the fallback for whatever is cut and for
+ * a Screenshot that failed to upload, so the footer never gives way.
  */
 export function formatTrelloCardDescription(
   feedback: FeedbackForTrelloCard,
 ): string {
-  const content = formatIssueBodyContent({ ...feedback, screenshotUrl: null });
+  const issueFeedback = { ...feedback, screenshotUrl: null };
   const footer = `[Faster Fixes](https://faster-fixes.com) · [View in dashboard](${feedback.dashboardUrl})`;
+  const describe = (content: string) => `${content}\n\n${footer}`;
 
-  const full = `${content}\n\n${footer}`;
-  if (full.length <= TRELLO_DESCRIPTION_MAX_CHARACTERS) return full;
+  const uncut = describe(formatIssueBodyContent(issueFeedback, Infinity));
+  if (uncut.length <= TRELLO_DESCRIPTION_MAX_CHARACTERS) return uncut;
+
+  const timelineLength = measureIssueTimelineLines(issueFeedback);
+  const content = formatIssueBodyContent(
+    issueFeedback,
+    TRELLO_DESCRIPTION_MAX_CHARACTERS - (uncut.length - timelineLength),
+  );
+  if (describe(content).length <= TRELLO_DESCRIPTION_MAX_CHARACTERS) {
+    return describe(content);
+  }
 
   const budget =
     TRELLO_DESCRIPTION_MAX_CHARACTERS -

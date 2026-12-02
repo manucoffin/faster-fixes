@@ -156,6 +156,36 @@ describe("getFeedbackMarkdown", () => {
     expect(markdown).toBe(await agentMarkdown());
   });
 
+  it("gives a Member the agent route's document for a narrated Feedback", async () => {
+    vi.stubEnv("TRANSCRIPTION_PROVIDER", "openai-compatible");
+    vi.stubEnv("TRANSCRIPTION_BASE_URL", "https://stt.example.test");
+    vi.stubEnv("TRANSCRIPTION_MODEL", "whisper");
+    seedFeedback({
+      ...recordingRow,
+      comment: "",
+      recordingForm: "narrated",
+      transcript: {
+        state: "ready",
+        language: "en",
+        sentences: [
+          {
+            text: "The save button does nothing.",
+            startedAt: startedAt + 1_000,
+            endedAt: startedAt + 2_000,
+          },
+        ],
+      },
+    });
+
+    const markdown = await getFeedbackMarkdown(input, fakeDb({ id: "m_1" }));
+
+    expect(markdown).toContain(
+      "Said in the narrated Recording:\n\n> The save button does nothing.",
+    );
+    expect(markdown).toContain('- 1.0 s  said "The save button does nothing."');
+    expect(markdown).toBe(await agentMarkdown());
+  });
+
   it("gives a Member the agent route's document, Diagnostics included, for a Feedback without a Recording", async () => {
     seedFeedback(feedbackRow);
 

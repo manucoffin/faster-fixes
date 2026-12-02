@@ -1,6 +1,7 @@
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
 import { formatTrelloCardDescription } from "../../_helpers/trello/format-card-description";
+import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import type { Prisma } from "@workspace/db/types";
 
@@ -27,7 +28,6 @@ export async function getTrelloCardDescription(
   return formatTrelloCardDescription({
     id: feedback.id,
     comment: feedback.comment,
-    recordingDurationMs: feedback.recordingDurationMs,
     pageUrl: feedback.pageUrl,
     selector: feedback.selector,
     clickX: feedback.clickX,
@@ -52,6 +52,7 @@ export async function getTrelloCardDescription(
     frameWidth: feedback.frameWidth,
     frameHeight: feedback.frameHeight,
     recording,
+    narratedRecordingRemoved: isNarratedRecordingRemoved(feedback),
   });
 }
 

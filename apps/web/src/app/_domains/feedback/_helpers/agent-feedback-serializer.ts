@@ -1,5 +1,4 @@
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
-import { getFeedbackTitle } from "./get-feedback-title";
 import { readFeedbackSelection } from "./read-feedback-selection";
 
 /**
@@ -11,8 +10,6 @@ type FeedbackRow = {
   id: string;
   status: string;
   comment: string;
-  // Names a narrated Recording whose note is empty.
-  recordingDurationMs?: number | null;
   videoId: string | null;
   pageUrl: string | null;
   startMs: number | null;
@@ -54,7 +51,8 @@ export function toAgentFeedbackItem(
   return {
     id: f.id,
     status: f.status,
-    comment: getFeedbackTitle(f),
+    // The note as written: never the fallback label, never a spoken sentence.
+    comment: f.comment,
     videoId: f.videoId,
     pageUrl: f.pageUrl,
     selection: readFeedbackSelection(f),

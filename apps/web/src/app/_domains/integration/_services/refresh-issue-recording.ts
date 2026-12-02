@@ -1,7 +1,4 @@
-import {
-  mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
-} from "@/app/_domains/feedback";
+import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import {
   type FeedbackWithRecording,
   refreshFeedbackRecordingSteps,
@@ -9,13 +6,19 @@ import {
 import type { DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
 import { buildFeedbackDashboardUrl } from "../_helpers/build-feedback-dashboard-url";
-import type { IssueRecording } from "../_helpers/github/format-issue-body";
+import {
+  type IssueRecording,
+  toIssueTimeline,
+} from "../_helpers/github/format-issue-body";
 
 /**
- * What an Issue says of a Feedback's Recording: the player link, the duration
- * and the merged timeline, `null` when the file cannot be read. Steps come
- * from the cache when the derivation version matches and fill it otherwise.
- * `null` for a Feedback without a Recording or on a Video.
+ * What an Issue says of a Feedback's Recording: its form, the player link,
+ * the duration and the merged timeline, `null` when the file cannot be read.
+ * Steps come from the cache when the derivation version matches and fill it
+ * otherwise. `null` for a Feedback without a Recording or on a Video.
+ *
+ * Never reads the transcript: of the voice, only the first sentence leaves
+ * Faster Fixes, as a title (ADR-0028).
  */
 export async function refreshIssueRecording(
   feedback: FeedbackWithRecording & {
@@ -28,15 +31,27 @@ export async function refreshIssueRecording(
   const recording = await refreshFeedbackRecordingSteps(feedback, db);
   if (!recording) return null;
 
+  const form = feedback.recordingForm === "narrated" ? "narrated" : "automatic";
+  const diagnosticTrail = feedback.diagnosticTrail as DiagnosticTrail | null;
   return {
+    form,
     playerUrl: buildFeedbackDashboardUrl(feedback, { player: true }),
     durationMs: recording.durationMs,
+    startedAt: recording.startedAt,
     timeline: recording.readable
-      ? mergeRecordingTimeline({
-          steps: recording.steps,
-          diagnosticTrail: feedback.diagnosticTrail as DiagnosticTrail | null,
-          maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
-        })
+      ? toIssueTimeline(
+          form === "narrated"
+            ? mergeRecordingTimeline({
+                form,
+                steps: recording.steps,
+                diagnosticTrail,
+                endedAt: recording.endedAt,
+              })
+            : mergeRecordingTimeline({
+                steps: recording.steps,
+                diagnosticTrail,
+              }),
+        )
       : null,
   };
 }

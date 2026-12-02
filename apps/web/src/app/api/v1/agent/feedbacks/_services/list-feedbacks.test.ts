@@ -120,8 +120,32 @@ describe("listFeedbacks", () => {
         createdAt: new Date("2026-01-02T03:04:05.000Z"),
         recording: null,
         videoTitle: null,
+        narratedRecordingRemoved: false,
       },
     ]);
+  });
+
+  it("answers an empty comment for a narrated Feedback with no note", async () => {
+    const db = fakeDb([
+      {
+        ...feedbackRow,
+        comment: "",
+        selector: null,
+        recordingId: "asset_1",
+        recordingDurationMs: 108_000,
+        recordingFormatVersion: 1,
+        recordingForm: "narrated",
+        recordingSteps: null,
+        recordingStepsVersion: null,
+      },
+    ]);
+
+    const { items } = await listFeedbacks(
+      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      db,
+    );
+
+    expect(items[0]?.comment).toBe("");
   });
 
   it("carries the Video title with a video item", async () => {

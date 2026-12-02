@@ -1,12 +1,20 @@
 import {
   describeSelectionArea,
+  fitTimeline,
   type FeedbackTitleSource,
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
+  formatNarratedRecordingDuration,
   formatTimelineLines,
+  formatTimelineNotes,
   getFeedbackTitle,
+  isShortTimelineEntry,
+  mergeDiagnosticTrail,
   readPageSelection,
   type RecordingTimeline,
+  type RecordingTimelineEntry,
+  type TimelineClock,
+  type TimelineLeftOut,
 } from "@/app/_domains/feedback";
 import {
   describeVideoFeedbackTime,
@@ -17,20 +25,57 @@ import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 
 // GitHub's limit on an Issue body is 65,536 characters; this leaves room for
 // the rest of the body. Linear's is higher.
-const TIMELINE_MAX_CHARACTERS = 50_000;
+const ISSUE_TIMELINE_MAX_CHARACTERS = 50_000;
+
+const ISSUE_FULL_LOG_SENTENCE = "The full log is in Faster Fixes.";
+
+const NARRATED_TIMELINE_SCOPE_LINE =
+  "Steps, errors, warnings and failed requests. The full log is in Faster Fixes.";
+
+const NARRATED_DIAGNOSTICS_SCOPE_LINE =
+  "Errors, warnings and failed requests. The full log is in Faster Fixes.";
+
+/** The left-out line of an Issue's Timeline, on every Tracker. */
+export function issueTimelineLeftOut(
+  diagnosticTrail: DiagnosticTrail | null | undefined,
+): TimelineLeftOut {
+  return { fullLog: ISSUE_FULL_LOG_SENTENCE, diagnosticTrail };
+}
+
+/** A timeline entry an Issue may carry: never a sentence said (ADR-0028). */
+export type IssueTimelineEntry = Exclude<
+  RecordingTimelineEntry,
+  { kind: "voice" }
+>;
+
+export type IssueTimeline = Omit<RecordingTimeline, "entries"> & {
+  entries: IssueTimelineEntry[];
+};
+
+/** A merged timeline without its sentences, as an Issue may carry it. */
+export function toIssueTimeline(timeline: RecordingTimeline): IssueTimeline {
+  return {
+    ...timeline,
+    entries: timeline.entries.filter(
+      (entry): entry is IssueTimelineEntry => entry.kind !== "voice",
+    ),
+  };
+}
 
 export type IssueRecording = {
+  form: "automatic" | "narrated";
   playerUrl: string;
   durationMs: number;
+  /** Epoch milliseconds; `null` when the file cannot be read. */
+  startedAt: number | null;
   // `null` when the file cannot be read: Diagnostics is rendered instead.
-  timeline: RecordingTimeline | null;
+  timeline: IssueTimeline | null;
 };
 
 export type FeedbackForIssue = {
   id: string;
+  // The written note, empty when there is none.
   comment: string;
-  // Names a narrated Recording whose note is empty.
-  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -49,6 +94,8 @@ export type FeedbackForIssue = {
   dashboardUrl: string;
   // Optional: absent or null when the Feedback has no Recording.
   recording?: IssueRecording | null;
+  // The team removed the narrated Recording: `recording` is then null.
+  narratedRecordingRemoved?: boolean;
   // Optional: absent or null on a page Feedback (ADR-0020).
   videoId?: string | null;
   videoTitle?: string | null;
@@ -85,12 +132,19 @@ export function formatIssueBody(feedback: FeedbackForIssue): string {
 
 /**
  * The body without its dashboard footer, for a Tracker that renders its own
- * footer or must truncate the content and still keep the dashboard link.
+ * footer or must fit the content and still keep the dashboard link. The
+ * Timeline's lines are cut by class order within `timelineMaxCharacters`.
  */
-export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
+export function formatIssueBodyContent(
+  feedback: FeedbackForIssue,
+  timelineMaxCharacters = ISSUE_TIMELINE_MAX_CHARACTERS,
+): string {
   if (feedback.videoId) return formatVideoIssueContent(feedback);
 
-  const lines: string[] = [quoteComment(getFeedbackTitle(feedback)), ""];
+  // Only a note is quoted: a first sentence or a label is a title (ADR-0028).
+  const lines: string[] = hasNote(feedback.comment)
+    ? [quoteComment(feedback.comment), ""]
+    : [];
 
   // Page URL
   if (feedback.pageUrl) {
@@ -98,7 +152,10 @@ export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
     lines.push(`**Page:** [${displayUrl}](${feedback.pageUrl})`);
   }
 
-  lines.push(...selectionLines(feedback));
+  // A narrated Recording has no Selection to point at.
+  if (feedback.recording?.form !== "narrated") {
+    lines.push(...selectionLines(feedback));
+  }
 
   if (feedback.recording) {
     lines.push(formatRecordingLine(feedback.recording));
@@ -139,27 +196,36 @@ export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
     lines.push("</details>");
   }
 
-  lines.push(...diagnosticsOrTimelineLines(feedback));
+  lines.push(...diagnosticsOrTimelineLines(feedback, timelineMaxCharacters));
 
   return lines.join("\n");
 }
 
 // The Timeline already holds the Diagnostic Trail's entries, on one clock with
 // the Reviewer's steps; Diagnostics stays when there is no readable Recording.
-function diagnosticsOrTimelineLines(feedback: FeedbackForIssue): string[] {
-  const timeline = feedback.recording?.timeline;
-  if (timeline && timeline.entries.length > 0) {
-    const fitted = fitTimeline(timeline);
+// A narrated Feedback never prints its whole Trail: its block is short.
+function diagnosticsOrTimelineLines(
+  feedback: FeedbackForIssue,
+  timelineMaxCharacters: number,
+): string[] {
+  const block = issueTimelineBlock(feedback);
+  if (block) {
+    const fitted = fitTimeline(
+      block.timeline,
+      timelineMaxCharacters,
+      (cut) => block.render(cut).join("\n").length,
+    );
     return [
       "",
       "<details>",
-      `<summary>${describeTimeline(fitted)}</summary>`,
+      `<summary>${block.describe(fitted)}</summary>`,
       "",
-      ...formatTimelineLines(fitted),
+      ...block.render(fitted),
       "",
       "</details>",
     ];
   }
+  if (isNarratedFeedback(feedback)) return [];
 
   const lines: string[] = [];
   const diagnosticLines = formatDiagnosticTrailLines(feedback.diagnosticTrail);
@@ -169,7 +235,7 @@ function diagnosticsOrTimelineLines(feedback: FeedbackForIssue): string[] {
     lines.push("");
     lines.push("<details>");
     lines.push(
-      `<summary>Diagnostics (${consoleCount} console, ${networkCount} network)</summary>`,
+      `<summary>${describeDiagnostics(consoleCount, networkCount)}</summary>`,
     );
     lines.push("");
     lines.push(...diagnosticLines);
@@ -216,7 +282,148 @@ function codeParts({
     .map((part) => `\`${part}\``);
 }
 
-function formatRecordingLine({ playerUrl, durationMs }: IssueRecording) {
+/**
+ * The Timeline an Issue gives of a Recording, ready to fit, on every Tracker:
+ * every entry of an automatic one; a narrated one's short Timeline, timed from
+ * its start by `clock` and followed by `scopeLine`. `null` when there is
+ * nothing to list.
+ */
+export function prepareIssueTimeline(
+  feedback: Pick<FeedbackForIssue, "videoId" | "recording">,
+): {
+  timeline: IssueTimeline;
+  clock: TimelineClock | undefined;
+  scopeLine: string | null;
+} | null {
+  const recording = feedback.recording;
+  if (feedback.videoId || !recording?.timeline) return null;
+
+  if (recording.form !== "narrated") {
+    const timeline = recording.timeline;
+    if (timeline.entries.length === 0) return null;
+    return { timeline, clock: undefined, scopeLine: null };
+  }
+
+  // Filtered here too: the type keeps sentences out, this keeps out the rest.
+  const timeline = {
+    ...recording.timeline,
+    entries: recording.timeline.entries.filter(isShortTimelineEntry),
+  };
+  if (timeline.entries.length === 0) return null;
+  return {
+    timeline,
+    clock:
+      recording.startedAt === null
+        ? undefined
+        : { startedAt: recording.startedAt },
+    scopeLine: NARRATED_TIMELINE_SCOPE_LINE,
+  };
+}
+
+/** Whether the Feedback carries, or carried, a narrated Recording. */
+export function isNarratedFeedback(
+  feedback: Pick<
+    FeedbackForIssue,
+    "videoId" | "recording" | "narratedRecordingRemoved"
+  >,
+): boolean {
+  if (feedback.videoId) return false;
+  if (feedback.recording) return feedback.recording.form === "narrated";
+  return feedback.narratedRecordingRemoved === true;
+}
+
+/**
+ * The Diagnostics an Issue gives of a narrated Feedback whose Recording gives
+ * no Timeline (events file unreadable, or Recording removed), on every
+ * Tracker: the Trail's console errors and warnings and failed requests, as
+ * timeline entries the cut can give up by class. `null` when the Feedback is
+ * not of that kind or there is nothing to list.
+ */
+export function prepareIssueShortDiagnostics(
+  feedback: Pick<
+    FeedbackForIssue,
+    "videoId" | "recording" | "narratedRecordingRemoved" | "diagnosticTrail"
+  >,
+): { timeline: IssueTimeline; scopeLine: string } | null {
+  if (!isNarratedFeedback(feedback) || feedback.recording?.timeline) {
+    return null;
+  }
+  // The reference instant is unused: the block is grouped, not timed.
+  const entries = mergeDiagnosticTrail(feedback.diagnosticTrail, 0).filter(
+    (entry): entry is IssueTimelineEntry =>
+      entry.kind !== "voice" && isShortTimelineEntry(entry),
+  );
+  if (entries.length === 0) return null;
+  return {
+    timeline: { entries, droppedCount: 0, afterSelectionCount: 0 },
+    scopeLine: NARRATED_DIAGNOSTICS_SCOPE_LINE,
+  };
+}
+
+/** The Trail's entries a cut short Diagnostics block still lists, in order. */
+export function keptDiagnosticTrail(timeline: IssueTimeline): DiagnosticTrail {
+  const trail: DiagnosticTrail = { console: [], network: [] };
+  for (const entry of timeline.entries) {
+    if (entry.kind === "console") trail.console.push(entry.entry);
+    if (entry.kind === "network") trail.network.push(entry.entry);
+  }
+  return trail;
+}
+
+export function describeDiagnostics(
+  consoleCount: number,
+  networkCount: number,
+) {
+  return `Diagnostics (${consoleCount} console, ${networkCount} network)`;
+}
+
+function issueTimelineBlock(feedback: FeedbackForIssue): {
+  timeline: IssueTimeline;
+  describe: (timeline: IssueTimeline) => string;
+  render: (timeline: IssueTimeline) => string[];
+} | null {
+  const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
+  const prepared = prepareIssueTimeline(feedback);
+  if (prepared) {
+    const { timeline, clock, scopeLine } = prepared;
+    return {
+      timeline,
+      describe: describeTimeline,
+      render: (cut) => [
+        ...formatTimelineLines(cut, leftOut, clock),
+        ...(scopeLine ? ["", scopeLine] : []),
+      ],
+    };
+  }
+
+  const diagnostics = prepareIssueShortDiagnostics(feedback);
+  if (!diagnostics) return null;
+  return {
+    timeline: diagnostics.timeline,
+    describe: (cut) => {
+      const kept = keptDiagnosticTrail(cut);
+      return describeDiagnostics(kept.console.length, kept.network.length);
+    },
+    render: (cut) => {
+      const notes = formatTimelineNotes(cut, leftOut);
+      const trailLines = formatDiagnosticTrailLines(keptDiagnosticTrail(cut));
+      // The grouped lines may end blank: one blank line before the scope line.
+      while (trailLines.at(-1) === "") trailLines.pop();
+      return [
+        ...notes,
+        ...(notes.length > 0 ? [""] : []),
+        ...trailLines,
+        "",
+        diagnostics.scopeLine,
+      ];
+    },
+  };
+}
+
+function formatRecordingLine({ form, playerUrl, durationMs }: IssueRecording) {
+  if (form === "narrated") {
+    return `**Narrated recording:** [Play in Faster Fixes](${playerUrl}) \u00b7 ${formatNarratedRecordingDuration(durationMs)}`;
+  }
   return `**Recording:** [Play in Faster Fixes](${playerUrl}) \u00b7 ${formatRecordingDuration(durationMs)}`;
 }
 
@@ -231,20 +438,15 @@ export function describeTimeline({ entries }: RecordingTimeline) {
   return `Timeline (${steps} ${steps === 1 ? "step" : "steps"}, ${count("console")} console, ${count("network")} network)`;
 }
 
-// Drops entries from the start, the Selection always kept, until the lines fit.
-function fitTimeline(timeline: RecordingTimeline): RecordingTimeline {
-  let fitted = timeline;
-  while (
-    fitted.entries.length > 1 &&
-    formatTimelineLines(fitted).join("\n").length > TIMELINE_MAX_CHARACTERS
-  ) {
-    fitted = {
-      ...fitted,
-      entries: fitted.entries.slice(1),
-      droppedCount: fitted.droppedCount + 1,
-    };
-  }
-  return fitted;
+/**
+ * The length of the lines of the Timeline, or of a narrated Feedback's short
+ * Diagnostics, in an Issue body when nothing is cut, `0` when the body has
+ * neither: what a Tracker subtracts to learn what the
+ * rest of its description leaves for the block.
+ */
+export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {
+  const block = issueTimelineBlock(feedback);
+  return block ? block.render(block.timeline).join("\n").length : 0;
 }
 
 // A video Feedback has no page, element, Custom metadata or Diagnostics: the
@@ -302,6 +504,10 @@ export function describeVideoLocation(
   if (position) videoParts.push(position);
 
   return videoParts;
+}
+
+export function hasNote(comment: string) {
+  return comment.trim() !== "";
 }
 
 function quoteComment(comment: string) {

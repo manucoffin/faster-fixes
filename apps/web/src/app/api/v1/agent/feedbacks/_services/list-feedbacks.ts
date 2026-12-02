@@ -3,6 +3,10 @@ import {
   toAgentFeedbackItem,
   toAgentVideoBlock,
 } from "@/app/_domains/feedback/_helpers/agent-feedback-serializer";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback/_helpers/get-feedback-title";
 import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
@@ -67,19 +71,39 @@ export async function listFeedbacks(
       reviewer: { select: { name: true } },
       video: { select: { title: true } },
       screenshot: { select: { key: true, provider: true, bucket: true } },
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 
   const items = await Promise.all(
-    feedbacks.map(async (f) => ({
-      ...toAgentFeedbackItem(
+    feedbacks.map(async (f) => {
+      const item = toAgentFeedbackItem(
         f,
         f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
-      ),
-      recording: summarizeFeedbackRecording(f),
-      // Not part of the JSON item: the Markdown rendering names the Video.
-      videoTitle: f.video?.title ?? null,
-    })),
+      );
+      const narrated = f.recordingForm === "narrated";
+      const summary = summarizeFeedbackRecording(f);
+      return {
+        ...item,
+        // A narrated Trail can weigh 256 KB: a listing leaves it to
+        // get_feedback, also once the Recording was removed.
+        diagnosticTrail: narrated ? null : item.diagnosticTrail,
+        recording: summary
+          ? {
+              ...summary,
+              form: narrated ? ("narrated" as const) : ("automatic" as const),
+              // The stored first sentence only, never the sentences (ADR-0028).
+              firstSentence: narrated
+                ? readTitleFirstSentence(f.transcript)
+                : null,
+            }
+          : null,
+        // Not part of the JSON item: the Markdown rendering names the Video
+        // and says a narrated Recording was removed.
+        videoTitle: f.video?.title ?? null,
+        narratedRecordingRemoved: narrated && summary === null,
+      };
+    }),
   );
 
   // `projectId` travels back so the boundary can name the resolved Project in

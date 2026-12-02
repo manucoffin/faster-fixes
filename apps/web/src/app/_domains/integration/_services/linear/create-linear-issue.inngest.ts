@@ -11,12 +11,17 @@ import { getValidLabelIds } from "./get-valid-label-ids";
 import { LinearRequestError } from "./linear-request-error";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
 import { linearTrackerAdapter } from "./_linear-tracker-adapter";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  FeedbackStatusEnum,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import {
@@ -58,7 +63,7 @@ export const createLinearIssue = inngest.createFunction(
       return { skipped: "auto_create_disabled" };
     }
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
@@ -98,11 +103,14 @@ export const createLinearIssue = inngest.createFunction(
     const dashboardUrl = buildFeedbackDashboardUrl(feedback);
     const recording = await refreshIssueRecording(feedback);
 
-    const title = formatIssueTitle(feedback);
+    const title = formatIssueTitle({
+      comment: feedback.comment,
+      recordingDurationMs: feedback.recordingDurationMs,
+      firstSentence: readTitleFirstSentence(feedback.transcript),
+    });
     const description = formatIssueBody({
       id: feedback.id,
       comment: feedback.comment,
-      recordingDurationMs: feedback.recordingDurationMs,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -128,6 +136,7 @@ export const createLinearIssue = inngest.createFunction(
       frameWidth: feedback.frameWidth,
       frameHeight: feedback.frameHeight,
       recording,
+      narratedRecordingRemoved: isNarratedRecordingRemoved(feedback),
     });
 
     const created = await client.createIssue({
@@ -206,6 +215,8 @@ function readFeedback(feedbackId: string) {
       screenshot: { select: { key: true, bucket: true } },
       recording: { select: { key: true } },
       linearIssueLink: { select: { id: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 }
