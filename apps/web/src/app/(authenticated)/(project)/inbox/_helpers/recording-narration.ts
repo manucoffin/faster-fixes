@@ -1,5 +1,7 @@
+import type { TranscriptState } from "@/app/_domains/feedback/_helpers/get-transcript-sentences";
 import type { RecordingTimelineEntry } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
 import {
+  diagnosticMarkTone,
   type RecordingLogClock,
   recordingLogStepText,
   recordingLogTime,
@@ -95,6 +97,56 @@ export function isInPageLoadGap(
   return notches.some(
     ({ startTime, time: loadTime }) => time >= startTime && time < loadTime,
   );
+}
+
+/** A silence shorter than this is played. */
+export const SKIP_SILENCE_MINIMUM_MS = 2_000;
+/** How long before the next thing said or done a skip lands. */
+export const SKIP_SILENCE_LEAD_MS = 500;
+
+/**
+ * Where "Skip silence" jumps the playhead to, `null` when it plays on. With
+ * the playhead in a silence, the remaining stretch longer than the minimum
+ * is jumped to the lead before the next thing said or done: a sentence, a
+ * step (a page load included, so a gap is jumped too) or an entry the
+ * timeline marks. Plain console messages and successful requests do not hold
+ * playback, or a polling page would never skip. A trailing silence has
+ * nothing to land before and is played. Without a ready transcript speech
+ * cannot be told from silence, so there is never a jump.
+ */
+export function nextSilenceSkip({
+  entries,
+  clock,
+  transcriptState,
+  time,
+}: {
+  entries: readonly RecordingTimelineEntry[];
+  clock: RecordingLogClock;
+  transcriptState: TranscriptState | null;
+  time: number;
+}): number | null {
+  if (transcriptState !== "ready") return null;
+  let next = Infinity;
+  for (const entry of entries) {
+    if (entry.kind === "voice") {
+      const start = clamp(
+        entry.sentence.startedAt - clock.startedAt,
+        clock.durationMs,
+      );
+      const end = clamp(
+        entry.sentence.endedAt - clock.startedAt,
+        clock.durationMs,
+      );
+      if (time >= start && time < end) return null;
+      if (start > time) next = Math.min(next, start);
+      continue;
+    }
+    if (entry.kind !== "step" && diagnosticMarkTone(entry) === null) continue;
+    const at = recordingLogTime(entry, clock);
+    if (at > time) next = Math.min(next, at);
+  }
+  if (next === Infinity || next - time <= SKIP_SILENCE_MINIMUM_MS) return null;
+  return next - SKIP_SILENCE_LEAD_MS;
 }
 
 function clamp(time: number, durationMs: number): number {

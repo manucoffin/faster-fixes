@@ -124,11 +124,21 @@ function markTone(
   if (entry.kind === "step") {
     return entry.step.gapMs === undefined ? "step" : null;
   }
-  if (entry.kind === "voice") return null;
+  return diagnosticMarkTone(entry);
+}
+
+/**
+ * The tone of a Diagnostic Trail entry the timeline marks: a console error,
+ * a console warning or a failed request. `null` for any other entry.
+ */
+export function diagnosticMarkTone(
+  entry: RecordingTimelineEntry,
+): Exclude<RecordingTimelineMarkTone, "step"> | null {
   if (entry.kind === "console") {
     if (entry.entry.level === "error") return "error";
     return entry.entry.level === "warn" ? "warning" : null;
   }
+  if (entry.kind !== "network") return null;
   const { status } = entry.entry;
   return status === 0 || status >= 400 ? "error" : null;
 }

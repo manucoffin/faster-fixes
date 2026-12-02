@@ -13,10 +13,11 @@ import { formatTimecode } from "@/app/_domains/video/_helpers/format-timecode";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useQuery } from "@tanstack/react-query";
 import { FileWarning, Pause, Play } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { recordingTimelineMarks } from "../../_helpers/recording-log";
 import {
   isInPageLoadGap,
+  nextSilenceSkip,
   recordingCaptionAt,
   recordingPageLoadNotches,
   recordingSpeechBand,
@@ -33,6 +34,7 @@ import { useRecordingStage } from "./use-recording-stage";
 import { useStoredSwitch } from "./use-stored-switch";
 
 const CAPTIONS_STORAGE_KEY = "faster-fixes:recording-captions";
+const SKIP_SILENCE_STORAGE_KEY = "faster-fixes:recording-skip-silence";
 
 type RecordingStageProps = {
   feedbackId: string;
@@ -100,6 +102,29 @@ export function RecordingStage({
       : null;
   const notches = clock ? recordingPageLoadNotches(narratedEntries, clock) : [];
   const isPageLoadShown = isInPageLoadGap(notches, time);
+  const [isSkipSilenceOn, setIsSkipSilenceOn] = useStoredSwitch(
+    SKIP_SILENCE_STORAGE_KEY,
+    false,
+  );
+  // Without sentences, speech cannot be told from silence.
+  const isSkipSilenceOffered =
+    clock !== null &&
+    form === "narrated" &&
+    playback?.transcript?.state === "ready";
+  const skipTo =
+    clock && isSkipSilenceOffered && isSkipSilenceOn && isPlaying
+      ? nextSilenceSkip({
+          entries: narratedEntries,
+          clock,
+          transcriptState: playback.transcript?.state ?? null,
+          time,
+        })
+      : null;
+  // The ordinary seek, so the voice jumps with the replay.
+  const skipSilence = useEffectEvent((to: number) => seek(to));
+  useEffect(() => {
+    if (skipTo !== null) skipSilence(skipTo);
+  }, [skipTo]);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -244,6 +269,14 @@ export function RecordingStage({
               label="Captions"
               checked={areCaptionsOn}
               onCheckedChange={setAreCaptionsOn}
+              className="shrink-0"
+            />
+          )}
+          {isSkipSilenceOffered && (
+            <LabelledSwitch
+              label="Skip silence"
+              checked={isSkipSilenceOn}
+              onCheckedChange={setIsSkipSilenceOn}
               className="shrink-0"
             />
           )}
