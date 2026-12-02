@@ -123,6 +123,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "Markup.io alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
+  "/alternatives/userback": {
+    eyebrow: "Alternatives",
+    title: "The best Userback alternatives in 2026",
+    highlight: "Userback alternatives",
+    tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",

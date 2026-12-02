@@ -42,6 +42,10 @@ const alternativesLinks: { text: string; href: Route }[] = [
     text: "Markup.io alternatives",
     href: "/alternatives/markup-io" as Route,
   },
+  {
+    text: "Userback alternatives",
+    href: "/alternatives/userback" as Route,
+  },
 ];
 
 const legalLinks = [
