@@ -59,6 +59,10 @@ export const PLAN_LIMITS = {
     // Bytes, not countable resources: only the video quota check reads them.
     videoFileSize: 500 * MB,
     videoStorage: 500 * MB,
+    // A total of those that exist on Free, a number per month on the paid
+    // Plans: only the narrated Recording allowance reads them.
+    narratedRecordings: 5,
+    narratedRecordingMaxDurationSeconds: 60,
   },
   [SubscriptionPlanName.Pro]: {
     projects: 5,
@@ -74,6 +78,8 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 2 * GB,
     videoStorage: 20 * GB,
+    narratedRecordings: 50,
+    narratedRecordingMaxDurationSeconds: 180,
   },
   [SubscriptionPlanName.Agency]: {
     projects: Infinity,
@@ -89,6 +95,8 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 4 * GB,
     videoStorage: 100 * GB,
+    narratedRecordings: 200,
+    narratedRecordingMaxDurationSeconds: 300,
   },
 } as const;
 

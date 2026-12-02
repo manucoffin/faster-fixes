@@ -14,7 +14,7 @@ const NARRATED_RECORDING_MAX_DURATION_MS =
   NARRATED_RECORDING_MAX_DURATION_SECONDS * 1000;
 
 // Slack for a stop that lands a little after the Widget's own timer.
-const DURATION_TOLERANCE_MS = 5_000;
+export const NARRATED_RECORDING_DURATION_TOLERANCE_MS = 5_000;
 
 /** The containers browsers record audio in, and the extension each is stored under. */
 export const AUDIO_CONTAINER_EXTENSIONS = {
@@ -75,7 +75,10 @@ export const CreateNarratedRecordingFeedbackSchema = z.object({
     .number()
     .int()
     .nonnegative()
-    .max(NARRATED_RECORDING_MAX_DURATION_MS + DURATION_TOLERANCE_MS),
+    .max(
+      NARRATED_RECORDING_MAX_DURATION_MS +
+        NARRATED_RECORDING_DURATION_TOLERANCE_MS,
+    ),
   formatVersion: z.literal(NARRATED_RECORDING_FORMAT_VERSION),
   languageHint: LanguageHintSchema.optional(),
   // In the order of the audio parts of the request.

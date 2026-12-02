@@ -97,7 +97,7 @@ describe("GET /api/v1/widget/config", () => {
       enabled: true,
       branding: true,
       narratedRecordingOffered: true,
-      narratedRecordingMaxDurationSeconds: 300,
+      narratedRecordingMaxDurationSeconds: 60,
     });
     expect(widgetApiPrisma.subscription.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { referenceId: ORGANIZATION_ID } }),
@@ -114,7 +114,7 @@ describe("GET /api/v1/widget/config", () => {
       enabled: true,
       branding: true,
       narratedRecordingOffered: true,
-      narratedRecordingMaxDurationSeconds: 300,
+      narratedRecordingMaxDurationSeconds: 60,
     });
     expect(widgetApiPrisma.reviewer.findFirst).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe("GET /api/v1/widget/config", () => {
       enabled: true,
       branding: false,
       narratedRecordingOffered: true,
-      narratedRecordingMaxDurationSeconds: 300,
+      narratedRecordingMaxDurationSeconds: 180,
     });
   });
 
@@ -145,7 +145,7 @@ describe("GET /api/v1/widget/config", () => {
       enabled: false,
       branding: true,
       narratedRecordingOffered: true,
-      narratedRecordingMaxDurationSeconds: 300,
+      narratedRecordingMaxDurationSeconds: 60,
     });
   });
 
@@ -175,6 +175,87 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 300,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
+  });
+
+  describe("narrated Recording", () => {
+    // The narrated Recording count queries the Feedbacks with a narrated
+    // Recording; the Feedback capacity counts every Feedback.
+    function countFeedbacks({
+      narrated,
+      all,
+    }: {
+      narrated: number;
+      all: number;
+    }) {
+      widgetApiPrisma.feedback.count.mockImplementation(
+        ({ where }: { where: { recordingForm?: string } }) =>
+          Promise.resolve(where.recordingForm === "narrated" ? narrated : all),
+      );
+    }
+
+    async function readNarratedFields() {
+      const response = await GET(configRequest());
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        narratedRecordingOffered: boolean;
+        narratedRecordingMaxDurationSeconds: number;
+      };
+      return {
+        offered: body.narratedRecordingOffered,
+        maxDurationSeconds: body.narratedRecordingMaxDurationSeconds,
+      };
+    }
+
+    it.each([
+      ["agency", 300],
+      ["pro", 180],
+    ])("answers the %s Plan's maximum duration", async (plan, seconds) => {
+      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
+        subscriptionRow({ plan }),
+      );
+
+      await expect(readNarratedFields()).resolves.toEqual({
+        offered: true,
+        maxDurationSeconds: seconds,
+      });
+    });
+
+    it("offers it on the free Plan under five, with one minute", async () => {
+      countFeedbacks({ narrated: 4, all: 10 });
+
+      await expect(readNarratedFields()).resolves.toEqual({
+        offered: true,
+        maxDurationSeconds: 60,
+      });
+    });
+
+    it("stops offering it on the free Plan at five narrated Recordings", async () => {
+      countFeedbacks({ narrated: 5, all: 5 });
+
+      await expect(readNarratedFields()).resolves.toEqual({
+        offered: false,
+        maxDurationSeconds: 60,
+      });
+    });
+
+    it("stops offering it on the free Plan at the Feedback capacity", async () => {
+      countFeedbacks({ narrated: 0, all: 20 });
+
+      await expect(readNarratedFields()).resolves.toEqual({
+        offered: false,
+        maxDurationSeconds: 60,
+      });
+    });
+
+    it("offers it with five minutes off the cloud, whatever the count", async () => {
+      vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+      countFeedbacks({ narrated: 50, all: 500 });
+
+      await expect(readNarratedFields()).resolves.toEqual({
+        offered: true,
+        maxDurationSeconds: 300,
+      });
+    });
   });
 
   it("accepts a localhost origin so the widget can be tested before deploy", async () => {
