@@ -72,9 +72,15 @@ describe("readRecordingFile", () => {
     });
   });
 
-  it("refuses an unknown format version", async () => {
+  it("returns the events of a narrated Recording's file", async () => {
     expect(
       await readRecordingFile({ file: gzipFile(EVENTS), formatVersion: 2 }),
+    ).toEqual({ readable: true, events: EVENTS });
+  });
+
+  it("refuses an unknown format version", async () => {
+    expect(
+      await readRecordingFile({ file: gzipFile(EVENTS), formatVersion: 3 }),
     ).toEqual({ readable: false, reason: "unknown-format-version" });
   });
 

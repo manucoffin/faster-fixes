@@ -1,13 +1,10 @@
 import type { FeedbackItem, Labels } from "@fasterfixes/core";
 
 import { isWidgetEvent } from "./annotation.js";
+import { rowLabel } from "./feedback-list.js";
 import { createIcon } from "./icons.js";
 import { statusColor } from "./pins.js";
-import {
-  anchorBelow,
-  createActionButton,
-  POPOVER_FADEOUT_MS,
-} from "./popover-shell.js";
+import { createActionButton, POPOVER_FADEOUT_MS } from "./popover-shell.js";
 
 type PinPopoverActions = {
   /** Sends the new comment; a rejection is shown inline. */
@@ -18,23 +15,33 @@ type PinPopoverActions = {
   onClose: () => void;
 };
 
+/** What the popover opens from: a pin, or the list for a Feedback without one. */
+export type PopoverAnchor = {
+  /** Keeps the popover in place; returns the function that stops it. */
+  follow: (popover: HTMLElement) => () => void;
+  /** Where focus goes back when the Reviewer closes the popover. */
+  returnFocus: () => void;
+};
+
 export type PinPopover = {
-  open: (item: FeedbackItem, pin: HTMLElement) => void;
+  open: (item: FeedbackItem, anchor: PopoverAnchor) => void;
   /** Closes with the fade-out and notifies `onClose`. */
   dismiss: () => void;
-  /** Follows a reloaded list: refreshes the item, or closes when it has no pin anymore. */
-  sync: (pinned: readonly FeedbackItem[]) => void;
+  /** Follows a reloaded list: refreshes the item, or closes when it is no longer reachable from its anchor. */
+  sync: (reachable: readonly FeedbackItem[]) => void;
   /** Closes at once, without notifying. */
   close: () => void;
   readonly itemId: string | null;
+  /** Focus is inside the popover, so its own keys (Escape) belong to it. */
+  readonly hasFocus: boolean;
 };
 
 type PopoverView = "view" | "edit" | "confirm-delete";
 
 /**
- * The popover a pin opens: the Feedback's comment, Reviewer and Status, with
- * edit and a confirmed delete. It shares the comment popover's shell and
- * anchoring, and closes on an outside click or Escape.
+ * The popover a pin opens, or a list row for a narrated Recording: the
+ * Feedback's comment, Reviewer and Status, with edit and a confirmed delete. It
+ * shares the comment popover's shell, and closes on an outside click or Escape.
  */
 export function createPinPopover(
   document: Document,
@@ -124,7 +131,7 @@ export function createPinPopover(
   popover.append(header, errorMessage, viewPane, editPane, confirmPane);
 
   let item: FeedbackItem | null = null;
-  let pin: HTMLElement | null = null;
+  let anchorTo: PopoverAnchor | null = null;
   let view: PopoverView = "view";
   let busy = false;
   let fading = false;
@@ -138,7 +145,7 @@ export function createPinPopover(
     status.style.backgroundColor = statusColor(item.status);
     status.dataset.status = item.status;
     reviewer.textContent = item.reviewer.name;
-    comment.textContent = item.comment;
+    comment.textContent = rowLabel(item, labels);
     viewPane.hidden = view !== "view";
     editPane.hidden = view !== "edit";
     confirmPane.hidden = view !== "confirm-delete";
@@ -146,7 +153,8 @@ export function createPinPopover(
     errorMessage.textContent = error ?? "";
     textarea.disabled = busy;
     editCancelButton.disabled = busy;
-    saveButton.disabled = busy || textarea.value.trim() === "";
+    saveButton.disabled =
+      busy || (!acceptsEmptyNote() && !textarea.value.trim());
     saveButton.setAttribute("aria-busy", String(busy && view === "edit"));
     confirmCancelButton.disabled = busy;
     confirmDeleteButton.disabled = busy;
@@ -162,8 +170,13 @@ export function createPinPopover(
     render();
   }
 
+  // A narrated Recording is the subject of its Feedback: its note is optional.
+  function acceptsEmptyNote() {
+    return Boolean(item?.narratedRecording);
+  }
+
   function anchor() {
-    if (pin) stopAutoUpdate = anchorBelow(pin, popover);
+    if (anchorTo) stopAutoUpdate = anchorTo.follow(popover);
   }
 
   function freeze() {
@@ -180,15 +193,22 @@ export function createPinPopover(
     popover.classList.remove("fading");
     popover.remove();
     item = null;
-    pin = null;
+    anchorTo = null;
     busy = false;
     fading = false;
     error = null;
   }
 
+  // Closed by the Reviewer from inside the popover, so focus goes back to its anchor.
+  function dismissAndReturnFocus() {
+    const returnTo = anchorTo;
+    dismiss();
+    returnTo?.returnFocus();
+  }
+
   function dismiss() {
     if (!item || fading) return;
-    // Frozen where it is: the pin may move or go away, the fading popover must not.
+    // Frozen where it is: the anchor may move or go away, the fading popover must not.
     freeze();
     listening?.abort();
     listening = null;
@@ -216,12 +236,12 @@ export function createPinPopover(
     }
     if (item !== current) return;
     busy = false;
-    dismiss();
+    dismissAndReturnFocus();
   }
 
   function save() {
     const next = textarea.value.trim();
-    if (!next) return;
+    if (!next && !acceptsEmptyNote()) return;
     void run((current) => onSave(current, next));
   }
 
@@ -231,9 +251,14 @@ export function createPinPopover(
     void run(onDelete);
   }
 
-  closeButton.addEventListener("click", dismiss);
+  closeButton.addEventListener("click", dismissAndReturnFocus);
   editButton.addEventListener("click", () => {
     textarea.value = item?.comment ?? "";
+    const placeholder = acceptsEmptyNote()
+      ? labels.narratedNotePlaceholder
+      : labels.textareaPlaceholder;
+    textarea.placeholder = acceptsEmptyNote() ? placeholder : "";
+    textarea.setAttribute("aria-label", placeholder);
     setView("edit");
     textarea.focus();
   });
@@ -254,16 +279,14 @@ export function createPinPopover(
   textarea.addEventListener("input", render);
   popover.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || busy) return;
-    const returnTo = pin;
-    dismiss();
-    returnTo?.focus();
+    dismissAndReturnFocus();
   });
 
   return {
-    open(nextItem, nextPin) {
+    open(nextItem, nextAnchor) {
       close();
       item = nextItem;
-      pin = nextPin;
+      anchorTo = nextAnchor;
       setView("view");
       container.appendChild(popover);
       anchor();
@@ -278,10 +301,10 @@ export function createPinPopover(
       editButton.focus();
     },
     dismiss,
-    sync(pinned) {
+    sync(reachable) {
       if (!item || busy || fading) return;
       const current = item;
-      const next = pinned.find((candidate) => candidate.id === current.id);
+      const next = reachable.find((candidate) => candidate.id === current.id);
       if (!next) {
         close();
         onClose();
@@ -293,6 +316,9 @@ export function createPinPopover(
     close,
     get itemId() {
       return fading ? null : (item?.id ?? null);
+    },
+    get hasFocus() {
+      return popover.contains(container.activeElement);
     },
   };
 }

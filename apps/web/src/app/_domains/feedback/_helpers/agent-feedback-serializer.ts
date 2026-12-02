@@ -51,6 +51,7 @@ export function toAgentFeedbackItem(
   return {
     id: f.id,
     status: f.status,
+    // The note as written: never the fallback label, never a spoken sentence.
     comment: f.comment,
     videoId: f.videoId,
     pageUrl: f.pageUrl,

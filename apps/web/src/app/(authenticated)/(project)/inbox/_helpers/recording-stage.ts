@@ -6,6 +6,9 @@ import type {
   RecordingPlayerState,
 } from "@/app/_domains/feedback/_helpers/recording-player-protocol";
 
+/** What the Reviewer chose to record (ADR-0027); the stage plays each apart. */
+export type RecordingForm = "automatic" | "narrated";
+
 /** How long the player document has to answer the handshake. */
 export const RECORDING_HANDSHAKE_TIMEOUT_MS = 10_000;
 
@@ -128,15 +131,16 @@ export function viewRecordingStage(
 }
 
 /**
- * What the dashboard answers a player message with. A loaded Recording is
- * sent to its last instant, the one the Screenshot shows.
+ * What the dashboard answers a player message with. A loaded automatic
+ * Recording is sent to its last instant, the one the Screenshot shows; a
+ * narrated one to its first, paused, so it plays from the beginning.
  */
 export function answerPlayerMessage(
   message: PlayerMessage,
+  form: RecordingForm = "automatic",
 ): DashboardMessage[] {
-  return message.type === "loaded"
-    ? [{ type: "seek", time: message.duration }]
-    : [];
+  if (message.type !== "loaded") return [];
+  return [{ type: "seek", time: form === "narrated" ? 0 : message.duration }];
 }
 
 /** The messages one press of the play and pause button sends. */
@@ -150,10 +154,20 @@ export function togglePlayback(stage: RecordingStage): DashboardMessage[] {
   return [{ type: "play" }];
 }
 
-/** The playback rates the player offers, where 1 is the recorded pace. */
-export const RECORDING_SPEEDS = [1, 2, 4] as const;
+// Lower for the narrated form, where a voice has to stay intelligible.
+const RECORDING_SPEEDS = {
+  automatic: [1, 2, 4],
+  narrated: [1, 1.5, 2],
+} as const satisfies Record<RecordingForm, readonly number[]>;
 
-export type RecordingSpeed = (typeof RECORDING_SPEEDS)[number];
+export type RecordingSpeed = (typeof RECORDING_SPEEDS)[RecordingForm][number];
+
+/** The playback rates the player offers, where 1 is the recorded pace. */
+export function recordingSpeeds(
+  form: RecordingForm,
+): readonly RecordingSpeed[] {
+  return RECORDING_SPEEDS[form];
+}
 
 /** The messages a seek on the timeline sends, clamped to the Recording. */
 export function seekRecording(

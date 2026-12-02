@@ -13,6 +13,10 @@ import {
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -108,10 +112,13 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
-    label: "Screen recording",
+    label: NARRATED_RECORDING_ROW_LABEL,
     cells: [
-      { type: "no" },
-      { type: "yes", note: "Up to 1 minute · all plans" },
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      {
+        type: "yes",
+        note: "Screen video with voice · up to 1 minute · all plans",
+      },
     ],
   },
   {

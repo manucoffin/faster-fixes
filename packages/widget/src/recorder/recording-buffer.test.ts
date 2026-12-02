@@ -163,6 +163,19 @@ describe("createRecordingBuffer", () => {
     expect(buffer.copy()[0]?.durationMs).toBe(2_000);
   });
 
+  it("empties the buffer on restart and starts over with a full snapshot and no marker", () => {
+    const { buffer, run, clock, start } = setup();
+    run(45);
+    buffer.restart();
+    const [whole, ...rest] = buffer.copy();
+    expect(rest).toEqual([]);
+    expect(whole?.events).toEqual([{ kind: "snapshot", at: start + 45_000 }]);
+    expect(whole?.marker).toBeNull();
+
+    clock.advance(2_000);
+    expect(buffer.copy()[0]?.durationMs).toBe(2_000);
+  });
+
   describe("page-session marker", () => {
     it("is present while the Recording starts at the session's start", () => {
       const { buffer, run } = setup();

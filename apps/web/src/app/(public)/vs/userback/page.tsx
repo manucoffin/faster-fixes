@@ -9,7 +9,6 @@ import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metada
 import type { Metadata } from "next";
 import { COMPETITOR_PRICES } from "../../_helpers/competitor-prices";
 import { formatPrice } from "../../_helpers/format-competitor-price";
-import { UserbackAlternativesSection } from "./_features/userback-alternatives-section";
 import { UserbackComparisonSection } from "./_features/userback-comparison-section";
 import { UserbackCtaSection } from "./_features/userback-cta-section";
 import { UserbackDeveloperFirstSection } from "./_features/userback-developer-first-section";
@@ -24,26 +23,26 @@ import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
 
 const pageUrl = `${APP_URL}/vs/userback`;
-const title = `Userback Alternative: Open-Source & Self-Hosted | ${SITE_NAME}`;
+const title = `Userback vs ${SITE_NAME}: pricing, self-hosting, MCP`;
 const { business } = COMPETITOR_PRICES.userback.plans;
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 const description = `Userback ${business.name} is ${formatPrice(business)}/mo for ${business.seats} seats. FasterFixes is $0 self-hosted or $${agencyPrice}/mo for unlimited members. Compare features and costs.`;
 const datePublished = "2026-04-29T00:00:00.000Z";
-const dateModified = "2026-11-21T00:00:00.000Z";
+const dateModified = "2026-12-02T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/userback.
   keywords: [
-    "Userback alternative",
-    "Userback open source alternative",
-    "Userback free alternative",
-    "self-hosted Userback alternative",
-    "FOSS Userback",
-    "Userback vs FasterFixes",
-    "open source bug reporting tool",
+    "userback vs faster fixes",
+    "userback pricing",
+    "userback review",
+    "userback free plan",
+    "userback mcp",
+    "switching from userback",
     "self-hosted feedback widget",
     "feedback widget for developers",
     "feedback widget for Next.js",
@@ -68,7 +67,6 @@ export default function Page() {
       <UserbackFitSection />
       <UserbackPricingSection />
       <UserbackHonestTakeSection />
-      <UserbackAlternativesSection />
       <UserbackMigrationSection />
       <VsFaqSection faqs={userbackFaqs} />
       <UserbackCtaSection />

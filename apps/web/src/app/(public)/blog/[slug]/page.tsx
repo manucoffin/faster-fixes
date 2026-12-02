@@ -141,7 +141,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           sizes="(max-width: 672px) 100vw, 672px"
           className="mb-6 h-auto w-full rounded-lg"
           unoptimized
-          priority
+          preload
         />
 
         <TableOfContents headings={page.data.toc} />

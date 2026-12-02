@@ -1,5 +1,7 @@
 // Public surface of the subscription domain.
 export { usePlanGate } from "./plan-gate/use-plan-gate";
+export { formatDurationInMinutes } from "./_helpers/format-duration-in-minutes";
+export { getNarratedRecordingMonth } from "./_helpers/get-narrated-recording-month";
 export {
   AGENT_API_RATE_LIMITS,
   PAID_PLAN_NAMES,

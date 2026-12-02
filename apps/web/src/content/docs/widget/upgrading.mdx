@@ -3,6 +3,14 @@ title: Upgrading
 description: Upgrade the widget packages to a new major version.
 ---
 
+<Callout title="The narrated Recording is on by default">
+  The minor release that brings the narrated Recording offers it on every site
+  that installs it, with no code change: a microphone control lets the Reviewer
+  record the page while speaking. To turn it off, pass `narratedRecording:
+  false`, or set `data-narrated-recording="false"` on the script tag. See [The
+  narrated Recording](#narrated-recording).
+</Callout>
+
 <Callout title="Recording is on by default">
   The minor release that brings Recording turns it on for every site that
   installs it, with no code change. Each page Feedback carries a reconstruction
@@ -38,6 +46,33 @@ Summarize what changed and what needs a manual check.
 ```
 
 Then apply the section for the version you upgraded from, and every section above it from the bottom up.
+
+## The narrated Recording [#narrated-recording]
+
+The [narrated Recording](/docs/widget/narrated-recording) ships in these versions, with no breaking change:
+
+| Package                | Version |
+| ---------------------- | ------- |
+| `@fasterfixes/react`   | 1.2.0   |
+| `@fasterfixes/vue`     | 1.0.3   |
+| `@fasterfixes/angular` | 1.0.3   |
+| `@fasterfixes/svelte`  | 1.0.3   |
+| `@fasterfixes/widget`  | 1.6.0   |
+| `@fasterfixes/core`    | 0.6.0   |
+
+### 1. Decide whether to keep it on
+
+Once the package is upgraded, the widget offers the narrated Recording on desktop browsers, with no code change. It records the page and the Reviewer's voice, which is transcribed. To turn it off, pass `narratedRecording: false`, or set `data-narrated-recording="false"` on the script tag, where only the value `"false"` turns it off. `captureRecording: false` turns off the automatic Recording only. See [Turning it off](/docs/widget/narrated-recording#turning-it-off) for every Embed and for the `Permissions-Policy` header.
+
+If your site describes its data processing, add the voice and its transcription: the narrated Recording page has [a sentence for your privacy policy](/docs/widget/narrated-recording#a-sentence-for-your-privacy-policy).
+
+### 2. Translate the new labels
+
+Skip this step if you do not pass `labels`, or if you turned the narrated Recording off. The new keys all start with `narrated`, and some are functions. Their defaults and where each shows are in the [narrated Recording labels](/docs/widget/customization#narrated-recording-labels) table. The narrated cards also use `cancelButton`, `closeButton` and `retryButton`, which you may already translate. No key was removed or renamed.
+
+### 3. Update a self-hosted server first
+
+Skip this step on the cloud. A self-hosted server older than the feature does not offer the narrated Recording, so a widget upgraded first shows no microphone control until the server is updated. See [Self-hosting](/docs/self-hosting).
 
 ## From 0.0.x [#from-0-0-x]
 

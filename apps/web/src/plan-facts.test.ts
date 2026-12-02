@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
 import {
   PLAN_LIMITS,
   PLAN_PRICES,
@@ -27,6 +28,7 @@ const contentDirs = [
 
 const free = PLAN_LIMITS[SubscriptionPlanName.Free];
 const pro = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const agency = PLAN_LIMITS[SubscriptionPlanName.Agency];
 const freePrice = PLAN_PRICES[SubscriptionPlanName.Free];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
@@ -55,7 +57,12 @@ const LITERAL_RULES: readonly RegExp[] = [
     "g",
   ),
   new RegExp(String.raw`\bup\s+to\s+${NUMBER}(?:\s+members\b|\))`, "g"),
+  new RegExp(String.raw`\b${NUMBER}\s+narrated\s+recordings?\b`, "gi"),
 ];
+
+// A duration is only a narrated Recording limit when its line names one:
+// the comparison pages quote competitors' replay lengths.
+const NARRATED_DURATION = new RegExp(String.raw`\b${NUMBER}\s+minutes?\b`, "g");
 
 // A project or member count is only the Free plan's when the sentence also
 // names its feedback items.
@@ -70,6 +77,14 @@ function sentenceAround(source: string, index: number) {
   const start = before === -1 ? 0 : before;
   const end = afterMatch === -1 ? source.length : index + afterMatch;
   return source.slice(start, end);
+}
+
+// The line of a match: a TSX string rarely ends its sentence with whitespace,
+// so a sentence would run on into the next entry of a list.
+function lineAround(source: string, index: number) {
+  const start = source.lastIndexOf("\n", index);
+  const end = source.indexOf("\n", index);
+  return source.slice(start + 1, end === -1 ? source.length : end);
 }
 
 /** Every Faster Fixes plan fact written as a literal in a TSX file. */
@@ -89,14 +104,44 @@ function literalPlanFactsIn(file: string, source: string): PlanFact[] {
       /feedback\s+items/.test(sentenceAround(source, match.index)),
     )
     .map((match) => factAt(file, source, match.index, match[0]));
+  const narratedDurations = [...source.matchAll(NARRATED_DURATION)]
+    .filter((match) =>
+      /narrated\s+recording/i.test(lineAround(source, match.index)),
+    )
+    .map((match) => factAt(file, source, match.index, match[0]));
 
-  return [...literals, ...freePlanCounts];
+  return [...literals, ...freePlanCounts, ...narratedDurations];
+}
+
+function minutes(limits: (typeof PLAN_LIMITS)[SubscriptionPlanName]) {
+  return limits.narratedRecordingMaxDurationSeconds / 60;
 }
 
 type MdxRule = {
   readonly pattern: RegExp;
   readonly expected: readonly number[];
 };
+
+// The narrated Recording page's limits per Plan, durations in minutes.
+const NARRATED_MDX_RULES: readonly MdxRule[] = [
+  {
+    pattern: /^\| Free +\| (\d+) in total +\| (\d+) minutes? +\|/gm,
+    expected: [free.narratedRecordings, minutes(free)],
+  },
+  {
+    pattern: /^\| Pro +\| (\d+) per month +\| (\d+) minutes? +\|/gm,
+    expected: [pro.narratedRecordings, minutes(pro)],
+  },
+  {
+    pattern: /^\| Agency +\| (\d+) per month +\| (\d+) minutes? +\|/gm,
+    expected: [agency.narratedRecordings, minutes(agency)],
+  },
+  {
+    pattern:
+      /\bself-hosted instance has no count, and a narrated Recording there can run up to (\d+) minutes?\b/g,
+    expected: [NARRATED_RECORDING_MAX_DURATION_SECONDS / 60],
+  },
+];
 
 // The phrasings the blog uses today, each capture paired with the value it
 // states.
@@ -137,6 +182,7 @@ const MDX_RULES: readonly MdxRule[] = [
     pattern: /^\| \*\*Faster Fixes\*\* \|[^|]*\|\s*Yes \((\d+) projects?\)/gm,
     expected: [free.projects],
   },
+  ...NARRATED_MDX_RULES,
 ];
 
 /** Every plan fact of an MDX file that contradicts the constants. */
@@ -210,6 +256,30 @@ describe("literalPlanFactsIn", () => {
     expect(found.map(({ text }) => text)).toEqual(["one project", "1 member"]);
   });
 
+  it("names a literal narrated Recording count or duration", () => {
+    const found = literalPlanFactsIn(
+      "pricing-faq-section.tsx",
+      `"The Free plan includes 5 narrated recordings, up to 1 minute each."`,
+    );
+
+    expect(found.map(({ text }) => text)).toEqual([
+      "5 narrated recordings",
+      "1 minute",
+    ]);
+  });
+
+  it("accepts an interpolated narrated Recording limit and a competitor's replay length", () => {
+    const found = literalPlanFactsIn(
+      "page.tsx",
+      [
+        "`${free.narratedRecordings} narrated recordings, up to ${formatDurationInMinutes(free.narratedRecordingMaxDurationSeconds)} each.`",
+        `{ type: "yes", note: "Up to 1 minute · all plans" },`,
+      ].join("\n"),
+    );
+
+    expect(found).toEqual([]);
+  });
+
   it("accepts interpolations and competitor figures", () => {
     const found = literalPlanFactsIn(
       "page.tsx",
@@ -250,6 +320,37 @@ describe("contradictedPlanFactsIn", () => {
     );
 
     expect(found).toHaveLength(1);
+  });
+
+  it("names a narrated Recording limit that disagrees with PLAN_LIMITS", () => {
+    const found = contradictedPlanFactsIn(
+      "docs/widget/narrated-recording.mdx",
+      [
+        "| Plan   | Narrated Recordings | Maximum duration |",
+        "| ------ | ------------------- | ---------------- |",
+        `| Free   | ${free.narratedRecordings + 1} in total          | ${minutes(free)} minute         |`,
+        `| Pro    | ${pro.narratedRecordings} per month        | ${minutes(pro) + 1} minutes        |`,
+        `| Agency | ${agency.narratedRecordings} per month       | ${minutes(agency)} minutes        |`,
+        "",
+        "A self-hosted instance has no count, and a narrated Recording there can run up to 9 minutes.",
+      ].join("\n"),
+    );
+
+    expect(found.map(({ line }) => line)).toEqual([3, 4, 7]);
+  });
+
+  it("accepts narrated Recording limits that match the constants", () => {
+    const found = contradictedPlanFactsIn(
+      "docs/widget/narrated-recording.mdx",
+      [
+        `| Free   | ${free.narratedRecordings} in total          | ${minutes(free)} minute         |`,
+        `| Pro    | ${pro.narratedRecordings} per month        | ${minutes(pro)} minutes        |`,
+        `| Agency | ${agency.narratedRecordings} per month       | ${minutes(agency)} minutes        |`,
+        `A self-hosted instance has no count, and a narrated Recording there can run up to ${NARRATED_RECORDING_MAX_DURATION_SECONDS / 60} minutes.`,
+      ].join("\n"),
+    );
+
+    expect(found).toEqual([]);
   });
 
   it("accepts statements that match the constants", () => {
@@ -298,10 +399,26 @@ describe("the public pages", () => {
 describe("the blog and the docs", () => {
   const files = contentDirs.flatMap((directory) => filesIn(directory, ".mdx"));
 
-  it("finds the blog posts", () => {
+  it("finds the blog posts and the narrated Recording page", () => {
     expect(files.map(relative)).toEqual(
-      expect.arrayContaining(["content/blog/bugherd-alternatives.mdx"]),
+      expect.arrayContaining([
+        "content/blog/marker-io-alternatives.mdx",
+        "content/docs/widget/narrated-recording.mdx",
+      ]),
     );
+  });
+
+  // Without this, a renamed table would leave the rules above matching nothing.
+  it("find the narrated Recording limits on its page", () => {
+    const source = readFileSync(
+      path.join(sourceDir, "content/docs/widget/narrated-recording.mdx"),
+      "utf8",
+    );
+    const unmatched = NARRATED_MDX_RULES.filter(
+      ({ pattern }) => [...source.matchAll(pattern)].length === 0,
+    );
+
+    expect(unmatched).toEqual([]);
   });
 
   it("state the plan facts of PLAN_LIMITS and PLAN_PRICES", () => {

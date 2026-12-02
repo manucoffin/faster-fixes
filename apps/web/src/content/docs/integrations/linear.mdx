@@ -52,6 +52,22 @@ An automatic issue waits up to 30 seconds for the Recording to upload, a manual 
 
 When the reviewer drags to select an area instead of clicking an element, the issue shows an **Area** line with the area's size and position in the viewport, then an **Inside** line with the component path, source file and DOM selector of the element that contains the whole area. That element is context, not what was selected, and the issue has no click coordinates. The screenshot is the full viewport, without the area drawn on it.
 
+## Narrated Recording
+
+A feedback with a [narrated Recording](/docs/widget/narrated-recording) has no selection: the issue has no element or area lines, and its **Narrated recording** line links to the player, with the Recording's duration.
+
+The issue title follows one rule:
+
+1. the Reviewer's written note, when there is one,
+2. else the first sentence said in the Recording, read from its transcript,
+3. else a fallback label with the Recording's duration, such as `Narrated recording, 1 min 48 s`.
+
+With no note, an automatic issue waits up to two minutes for the transcript, so that the first sentence can title it: the issue may take that long to appear. Past the wait, or when the transcript is empty, unavailable or not made at all, the fallback label titles it. A manual issue is created at once, titled by the first sentence if the transcript is ready, else by the label.
+
+The issue carries the link to play the Recording and a short **Timeline**: the Reviewer's steps, console errors and warnings, and failed requests, timed from the start of the Recording. The full log stays in Faster Fixes. If the Recording cannot be read, a short **Diagnostics** section lists the errors, warnings and failed requests instead. The issue never carries the transcript or the audio: of the voice, only the first sentence leaves Faster Fixes, as a title.
+
+A title already sent to Linear is never rewritten. Removing the narrated Recording in the dashboard leaves the first sentence in the title: clean it up in Linear.
+
 ## Status sync
 
 Statuses map to Linear's workflow state **type**, not its name, so renamed or custom states work.

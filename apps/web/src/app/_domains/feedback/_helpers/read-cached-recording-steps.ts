@@ -23,6 +23,7 @@ const CachedRecordingStepsSchema = z.object({
       label: z.string().nullable(),
       selector: z.string().nullable(),
       detail: z.string().nullable(),
+      gapMs: z.number().optional(),
     }),
   ),
 });

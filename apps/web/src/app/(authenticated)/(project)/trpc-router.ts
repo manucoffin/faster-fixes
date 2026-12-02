@@ -100,6 +100,8 @@ import { CreateLinearIssueForFeedbackSchema } from "./inbox/_services/create-lin
 import { deleteFeedback } from "./inbox/_services/delete-feedback";
 import { DeleteFeedbackSchema } from "./inbox/_services/delete-feedback.schema";
 import { deleteFeedbackRecording } from "./inbox/_services/delete-feedback-recording";
+import { requestFeedbackTranscript } from "./inbox/_services/request-feedback-transcript";
+import { RequestFeedbackTranscriptSchema } from "./inbox/_services/request-feedback-transcript.schema";
 import { DeleteFeedbackRecordingSchema } from "./inbox/_services/delete-feedback-recording.schema";
 import { deleteFeedbacks } from "./inbox/_services/delete-feedbacks";
 import { DeleteFeedbacksSchema } from "./inbox/_services/delete-feedbacks.schema";
@@ -426,6 +428,14 @@ export const projectsRouter = router({
       .input(DeleteFeedbackRecordingSchema)
       .mutation(({ input, ctx }) =>
         deleteFeedbackRecording({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    requestTranscript: protectedProcedure
+      .input(RequestFeedbackTranscriptSchema)
+      .mutation(({ input, ctx }) =>
+        requestFeedbackTranscript({
           feedbackId: input.feedbackId,
           userId: ctx.session.user.id,
         }),

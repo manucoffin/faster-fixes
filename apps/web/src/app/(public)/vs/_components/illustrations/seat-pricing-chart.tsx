@@ -78,10 +78,16 @@ export function SeatPricingChart({
   const yStep = highestCost <= 200 ? 50 : 100;
   const yMax = Math.ceil(highestCost / yStep) * yStep;
   const yTicks = Array.from({ length: yMax / yStep + 1 }, (_, i) => i * yStep);
+  // Our own Pro seat limit is a tick too: it is where the hosted line steps up.
   const xTicks = [
     ...new Set([
       1,
-      ...tiers.map((tier) => tier.seats).filter((seats) => seats < maxSeats),
+      ...[
+        PLAN_LIMITS[SubscriptionPlanName.Pro].seats,
+        ...tiers.map((tier) => tier.seats),
+      ]
+        .filter((seats) => seats < maxSeats)
+        .sort((a, b) => a - b),
       maxSeats,
     ]),
   ];

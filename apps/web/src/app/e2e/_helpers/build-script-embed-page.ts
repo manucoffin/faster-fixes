@@ -6,6 +6,7 @@
  * the way a customer passes options with no `data-*` attribute, like `customMetadata`.
  * With `tall`, the page grows far below the fold, so a scenario can scroll before selecting.
  * With `nonce`, the script tag carries that nonce, as under a nonce-only policy.
+ * "Pricing details" is an ordinary link: following it is a full page load.
  */
 
 export const SCRIPT_EMBED_PAGE_PATH = "/e2e/script-embed";
@@ -21,6 +22,9 @@ type ScriptEmbedPageInput = {
   color: string | null;
   position: string | null;
   captureRecording: string | null;
+  captureScreenshot: string | null;
+  captureDiagnostics: string | null;
+  narratedRecording: string | null;
   nonce: string | null;
   tall: boolean;
 };
@@ -114,6 +118,9 @@ function buildScriptTag(input: ScriptEmbedPageInput, autoInit: boolean) {
     ["data-color", input.color],
     ["data-position", input.position],
     ["data-capture-recording", input.captureRecording],
+    ["data-capture-screenshot", input.captureScreenshot],
+    ["data-capture-diagnostics", input.captureDiagnostics],
+    ["data-narrated-recording", input.narratedRecording],
     ["nonce", input.nonce],
   ];
   const rendered = attributes
@@ -142,6 +149,7 @@ export function buildScriptEmbedPage(input: ScriptEmbedPageInput) {
     <nav>
       <a href="${basePath}" data-in-app>Home</a>
       <a href="${basePath}/second" data-in-app>Second page</a>
+      <a href="${basePath}/second">Pricing details</a>
     </nav>
     <main>
       <h1 id="page-title">${page.title}</h1>

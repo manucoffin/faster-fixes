@@ -8,7 +8,8 @@ export const RECORDING_FORMAT_VERSION = 1;
 // Below the cloud host's 4.5 MB request body limit, as the upload route checks.
 export const RECORDING_MAX_BYTES = 4 * 1024 * 1024;
 
-async function gzipEvents(events: readonly unknown[]) {
+/** The events as a gzip-compressed JSON array, with `CompressionStream`. */
+export async function gzipEvents(events: readonly unknown[]) {
   const stream = new Blob([JSON.stringify(events)])
     .stream()
     .pipeThrough(new CompressionStream("gzip"));

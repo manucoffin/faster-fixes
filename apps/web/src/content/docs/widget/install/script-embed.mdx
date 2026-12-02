@@ -41,14 +41,16 @@ const widget = init({ projectId: "proj_your_project_id" });
 
 The CDN tag reads its options from `data-*` attributes:
 
-| Attribute                  | Required | Description                                                                                                 |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `data-project-id`          | Yes      | Your Project ID. Without it, the script loads but does not initialize the widget.                           |
-| `data-api-origin`          | No       | API base URL. Defaults to `https://www.faster-fixes.com`                                                    |
-| `data-color`               | No       | Accent color. Any CSS color value. Defaults to `#02527E`                                                    |
-| `data-position`            | No       | Floating button placement. Defaults to `bottom-right`. See [Position](/docs/widget/customization#position). |
-| `data-capture-diagnostics` | No       | Set to `"false"` to disable the Diagnostic Trail.                                                           |
-| `data-capture-recording`   | No       | Set to `"false"` to disable the Recording. See [Recording](/docs/widget/recording).                         |
+| Attribute                  | Required | Description                                                                                                                                   |
+| -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-project-id`          | Yes      | Your Project ID. Without it, the script loads but does not initialize the widget.                                                             |
+| `data-api-origin`          | No       | API base URL. Defaults to `https://www.faster-fixes.com`                                                                                      |
+| `data-color`               | No       | Accent color. Any CSS color value. Defaults to `#02527E`                                                                                      |
+| `data-position`            | No       | Floating button placement. Defaults to `bottom-right`. See [Position](/docs/widget/customization#position).                                   |
+| `data-capture-diagnostics` | No       | Set to `"false"` to disable the Diagnostic Trail.                                                                                             |
+| `data-capture-recording`   | No       | Set to `"false"` to disable the Recording. See [Recording](/docs/widget/recording).                                                           |
+| `data-capture-screenshot`  | No       | Set to `"false"` to turn off the Screenshot. See [Turning off the Screenshot](/docs/widget/recording#turning-off-the-screenshot).             |
+| `data-narrated-recording`  | No       | Set to `"false"` to turn off the narrated Recording. Any other value leaves it on. See [Narrated Recording](/docs/widget/narrated-recording). |
 
 ```html
 <script
@@ -60,22 +62,35 @@ The CDN tag reads its options from `data-*` attributes:
 ></script>
 ```
 
+The [narrated Recording](/docs/widget/narrated-recording) is on by default. Only the value `"false"` turns it off: `data-narrated-recording="true"`, an empty value or any other value leaves it on.
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_your_project_id"
+  data-narrated-recording="false"
+  defer
+></script>
+```
+
 To set `labels` or `customMetadata`, use [manual initialization](#manual-initialization).
 
 ### Option object
 
 `init` accepts one option object:
 
-| Option               | Type                                       | Default                        | Description                                                                                                       |
-| -------------------- | ------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `projectId`          | `string`                                   | Required                       | Your Project ID, `proj_...`                                                                                       |
-| `apiOrigin`          | `string`                                   | `https://www.faster-fixes.com` | API base URL                                                                                                      |
-| `color`              | `string`                                   | `#02527E`                      | Accent color. Any CSS color value.                                                                                |
-| `position`           | `WidgetPosition`                           | `bottom-right`                 | Floating button placement                                                                                         |
-| `labels`             | `Partial<Labels>`                          | English defaults               | Replaces any visible or announced string. See [Labels](/docs/widget/customization#labels).                        |
-| `captureDiagnostics` | `boolean`                                  | `true`                         | Records the console and network history leading to a report                                                       |
-| `captureRecording`   | `boolean`                                  | `true`                         | Keeps a Recording of the last minute on the page with each Feedback. See [Recording](/docs/widget/recording).     |
-| `customMetadata`     | `CustomMetadata \| (() => CustomMetadata)` | None                           | Key/value pairs sent with every Feedback, such as a user ID. See [Custom metadata](/docs/widget/custom-metadata). |
+| Option               | Type                                       | Default                        | Description                                                                                                                                      |
+| -------------------- | ------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `projectId`          | `string`                                   | Required                       | Your Project ID, `proj_...`                                                                                                                      |
+| `apiOrigin`          | `string`                                   | `https://www.faster-fixes.com` | API base URL                                                                                                                                     |
+| `color`              | `string`                                   | `#02527E`                      | Accent color. Any CSS color value.                                                                                                               |
+| `position`           | `WidgetPosition`                           | `bottom-right`                 | Floating button placement                                                                                                                        |
+| `labels`             | `Partial<Labels>`                          | English defaults               | Replaces any visible or announced string. See [Labels](/docs/widget/customization#labels).                                                       |
+| `captureDiagnostics` | `boolean`                                  | `true`                         | Records the console and network history leading to a report                                                                                      |
+| `captureRecording`   | `boolean`                                  | `true`                         | Keeps a Recording of the last minute on the page with each Feedback. See [Recording](/docs/widget/recording).                                    |
+| `captureScreenshot`  | `boolean`                                  | `true`                         | Takes a Screenshot of the viewport at each Selection. See [Turning off the Screenshot](/docs/widget/recording#turning-off-the-screenshot).       |
+| `narratedRecording`  | `boolean`                                  | `true`                         | Offers Reviewers a narrated Recording: the page and their voice, recorded on purpose. See [Narrated Recording](/docs/widget/narrated-recording). |
+| `customMetadata`     | `CustomMetadata \| (() => CustomMetadata)` | None                           | Key/value pairs sent with every Feedback, such as a user ID. See [Custom metadata](/docs/widget/custom-metadata).                                |
 
 ### Manual initialization
 

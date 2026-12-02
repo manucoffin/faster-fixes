@@ -10,21 +10,21 @@ import {
 } from "./recording-tree";
 import {
   PAGE_SESSION_TAG,
-  RECORDING_FORMAT_VERSIONS,
+  RECORDING_FORMAT_VERSION_BY_FORM,
 } from "./recording-format";
 
-// Replay events in, steps out: what the Reviewer did before the Selection, as
-// data. No storage, no HTTP, no markdown; every surface that shows a Recording
+// Replay events in, steps out: what the Reviewer did before the Selection, or
+// during a narrated Recording, as data. No storage, no HTTP, no markdown; every surface that shows a Recording
 // as text reads its steps from here.
 
 // Bump on any change to what the derivation returns: a cached result from an
 // older version is derived again on its next read.
-export const RECORDING_STEPS_VERSION = 3;
+export const RECORDING_STEPS_VERSION = 4;
 
 /** The label of the last step when the Selection is an area. */
 export const AREA_SELECTION_LABEL = "Area selected";
 
-// Keeps the cached value small; the steps closest to the Selection are kept.
+// Keeps the cached value small; the steps closest to the end are kept.
 export const RECORDING_STEPS_MAX = 200;
 
 export type RecordingStepType =
@@ -47,11 +47,19 @@ export type RecordingStep = {
   label: string | null;
   selector: string | null;
   detail: string | null;
+  /**
+   * A narrated Recording's load after the first: the milliseconds not
+   * recorded between the previous page's last event and this load.
+   */
+  gapMs?: number;
 };
 
 // rrweb's EventType, IncrementalSource and MouseInteractions values.
+const DOM_CONTENT_LOADED = 0;
+const LOAD = 1;
 const FULL_SNAPSHOT = 2;
 const INCREMENTAL_SNAPSHOT = 3;
+const META = 4;
 const CUSTOM = 5;
 const MUTATION = 0;
 const MOUSE_INTERACTION = 2;
@@ -99,20 +107,36 @@ const PageSessionSchema = z.looseObject({
   }),
 });
 
-/**
- * The steps of a Recording, ending with the Selection: the Feedback's selected
- * element, or an area, never named after its container. The Recording itself
- * stops before it.
- */
-export function readRecordingSteps({
-  formatVersion,
-  events,
-  selection,
-}: {
+// rrweb opens each page with these, at the new page's time: they say nothing
+// of when the previous page stopped.
+const PAGE_OPENING_TYPES: ReadonlySet<number> = new Set([
+  DOM_CONTENT_LOADED,
+  LOAD,
+  META,
+]);
+
+type ReadRecordingStepsInput = {
   formatVersion: number;
   events: readonly RecordingEvent[];
-  selection: PageSelection;
-}):
+} & (
+  | {
+      /** The automatic form: the steps end with this Selection. */
+      selection: PageSelection;
+    }
+  | {
+      /** A narrated Recording has no Selection (ADR-0027). */
+      form: "narrated";
+    }
+);
+
+/**
+ * The steps of a Recording. An automatic one ends with the Selection: the
+ * Feedback's selected element, or an area, never named after its container;
+ * the Recording itself stops before it, and only its first page session is a
+ * load. A narrated one ends with the last thing the Reviewer did, and every
+ * page session is a load, each after the first carrying its gap.
+ */
+export function readRecordingSteps(input: ReadRecordingStepsInput):
   | {
       readable: true;
       startedAt: number;
@@ -120,7 +144,12 @@ export function readRecordingSteps({
       steps: RecordingStep[];
     }
   | { readable: false; reason: "unknown-format-version" | "empty" } {
-  if (!RECORDING_FORMAT_VERSIONS.has(formatVersion)) {
+  const { formatVersion, events } = input;
+  const narrated = "form" in input;
+  // A version names its form: an automatic file is never read as narrated.
+  const knownVersion =
+    RECORDING_FORMAT_VERSION_BY_FORM[narrated ? "narrated" : "automatic"];
+  if (formatVersion !== knownVersion) {
     return { readable: false, reason: "unknown-format-version" };
   }
   if (events.length === 0) return { readable: false, reason: "empty" };
@@ -138,6 +167,10 @@ export function readRecordingSteps({
     nodeId: number | null;
   })[] = [];
   let hasOpening = false;
+  // When the current page's full snapshot came, and the last event before it.
+  let snapshotAt: number | null = null;
+  let lastBeforeSnapshotAt: number | null = null;
+  let lastEventAt: number | null = null;
 
   // A run carries on in the last action when it has the same type and target:
   // it keeps its start and takes the latest detail.
@@ -159,14 +192,21 @@ export function readRecordingSteps({
   }
 
   for (const event of events) {
+    const previousEventAt = lastEventAt;
+    if (!PAGE_OPENING_TYPES.has(event.type)) lastEventAt = event.timestamp;
     if (event.type === FULL_SNAPSHOT) {
       const snapshot = FullSnapshotSchema.safeParse(event);
       if (snapshot.success) tree.applyFullSnapshot(snapshot.data.data.node);
+      snapshotAt = event.timestamp;
+      lastBeforeSnapshotAt = previousEventAt;
       continue;
     }
     if (event.type === CUSTOM) {
       const marker = PageSessionSchema.safeParse(event);
-      if (!marker.success || hasOpening) continue;
+      if (!marker.success) continue;
+      // The automatic form reads its opening page session only.
+      if (hasOpening && !narrated) continue;
+      const isFirstLoad = !hasOpening;
       hasOpening = true;
       const { navigationType, referrerPath } = marker.data.data.payload;
       actions.push({
@@ -180,6 +220,9 @@ export function readRecordingSteps({
             ? referrerPath
             : null,
         nodeId: null,
+        ...(!isFirstLoad && snapshotAt !== null && lastBeforeSnapshotAt !== null
+          ? { gapMs: Math.max(0, snapshotAt - lastBeforeSnapshotAt) }
+          : {}),
       });
       continue;
     }
@@ -228,22 +271,33 @@ export function readRecordingSteps({
     }
   }
 
+  const ending =
+    "selection" in input
+      ? [
+          {
+            type: "selection" as const,
+            timestamp: endedAt,
+            ...describeSelection(input.selection),
+            detail: null,
+            gapMs: undefined,
+          },
+        ]
+      : [];
   const steps = [
-    ...actions.slice(-(RECORDING_STEPS_MAX - 1)),
-    {
-      type: "selection" as const,
-      timestamp: endedAt,
-      ...describeSelection(selection),
-      detail: null,
-    },
-  ].map(({ type, timestamp, label, selector, detail }) => ({
-    type,
-    timestamp,
-    offsetMs: timestamp - endedAt,
-    label,
-    selector,
-    detail,
-  }));
+    ...actions.slice(-(RECORDING_STEPS_MAX - ending.length)),
+    ...ending,
+  ].map(
+    ({ type, timestamp, label, selector, detail, gapMs }): RecordingStep => ({
+      type,
+      timestamp,
+      offsetMs: timestamp - endedAt,
+      label,
+      selector,
+      detail,
+      // Absent rather than undefined, so an automatic step reads as before.
+      ...(gapMs === undefined ? {} : { gapMs }),
+    }),
+  );
   return { readable: true, startedAt, endedAt, steps };
 }
 

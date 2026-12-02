@@ -1,12 +1,12 @@
 ---
 title: Tools
-description: "Reference for MCP tools: list_feedbacks, get_feedback, list_videos and update_feedback_status."
+description: "Reference for MCP tools: list_feedbacks, get_feedback, list_videos, update_feedback_status and create_feedbacks."
 ---
 
 The MCP server exposes these tools. An agent works through them in four steps:
 
 1. `list_feedbacks` to see what is open.
-2. `get_feedback` to read one Feedback in full, with its Screenshot and, when it has a [Recording](/docs/widget/recording), the timeline of what the Reviewer did.
+2. `get_feedback` to read one Feedback in full, with its Screenshot and, when it has a [Recording](/docs/widget/recording), the timeline of what the Reviewer did, and for a [narrated Recording](/docs/widget/narrated-recording) what they said.
 3. Fix the issue in code.
 4. `update_feedback_status` to set the Status, for example `resolved`.
 
@@ -44,6 +44,12 @@ The listing never carries a Recording's timeline. A Feedback with a Recording ca
 **Recording:** 42.3 s, 18 steps. Call `get_feedback` with id `0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d` to read its timeline.
 ```
 
+A [narrated Recording](/docs/widget/narrated-recording) is listed as a summary only: its duration, its number of steps once known, and the first sentence the Reviewer said once the transcript is ready. Its console logs and network requests are left to `get_feedback`, and the listing never carries the transcript:
+
+```md
+**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+```
+
 A page Selection is an element the Reviewer clicked or an area they dragged. For an area, the Markdown output has an **Area** line with its size, position and viewport, then an **Inside** line with the component path, source file and selector of its container, the smallest element holding the whole area. The container tells the agent where to look in the code, not which element the comment is about. See the [Agent API](/docs/api-reference/agent-api#page-selection) for the JSON shape.
 
 Feedback left on a Video carries its `videoId` and a `selection` instead of the page fields: the marked time in milliseconds and, when the Reviewer marked one, a point or area in coordinates normalized from 0 to 1 of the frame. With `video_id`, the JSON output starts with a `video` block holding the Video's title, filename, duration and pixel size. The Markdown output names the Video, the time and the position on the frame. See the [Agent API](/docs/api-reference/agent-api#video-feedback) for the full item shape.
@@ -61,7 +67,7 @@ Gets one Feedback in full, page or Video alike. Use an ID from `list_feedbacks`.
 ### What it returns
 
 - The markdown of the Feedback, with the same sections as in `list_feedbacks`.
-- The Screenshot as an image, so a multimodal agent sees it without fetching a link. When the image cannot be downloaded or is larger than 3 MB, only the markdown is returned, and it still holds the Screenshot's link.
+- The Screenshot as an image, so a multimodal agent sees it without fetching a link. When the image cannot be downloaded or is larger than 3 MB, only the markdown is returned, and it still holds the Screenshot's link. When the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot), only the markdown is returned.
 
 When the Feedback has a Recording, a **Timeline** section takes the place of **Diagnostics**. It lists what the Reviewer did before submitting (page loads, clicks, typing, selections, navigations, scrolling, resizing), merged in time order with the console logs and network requests, each with its time before the Selection. It ends with the selected element:
 
@@ -75,6 +81,30 @@ When the Feedback has a Recording, a **Timeline** section takes the place of **D
 ```
 
 For an area, the last line reads `0.0 s  Area selected`. A long Timeline keeps the entries closest to the Selection. Typed values are never captured, so a typing step names the field and not what was typed. When the Recording file cannot be read, the Feedback keeps its **Diagnostics** section and a line says it has no timeline. See the [Agent API](/docs/api-reference/agent-api#get-a-feedback) for the full shape.
+
+For a narrated Recording, `get_feedback` returns:
+
+- Under "What's wrong", the note if the Reviewer wrote one, then the whole transcript of what they said.
+- A **Timeline** that counts from the start of the Recording and places each sentence said at its instant, among the steps, console logs and network requests of the whole Diagnostic Trail. It has no Selection: it ends with the last thing the Reviewer did.
+- No Screenshot, since a narrated Recording has none, and no audio: the voice is played in Faster Fixes only.
+
+```md
+## What's wrong
+
+Said in the narrated Recording:
+
+> The total is wrong after I add a coupon. It shows the old price.
+
+## Timeline
+
+Times count from the start of the narrated Recording, 1 min 48 s long.
+
+- 1.5 s said "The total is wrong after I add a coupon."
+- 4.0 s click button "Apply coupon" (#apply-coupon)
+- 4.5 s `error` Coupon total mismatch
+```
+
+The Feedback appears before its transcript is ready. While the transcript is pending, the document says so and asks to call `get_feedback` again in a minute. It also says when no speech was detected, when the transcript is unavailable, and when the instance does not transcribe narrated Recordings, as a [self-hosted instance](/docs/self-hosting) may not. When the team removed the narrated Recording, the document keeps the note and the Diagnostic Trail, with no Timeline and no transcript.
 
 ### Example usage (in an AI agent)
 
@@ -105,6 +135,44 @@ Updates the status of a feedback item.
 
 The agent calls `update_feedback_status` with the feedback ID and `status: "resolved"`.
 
+## `create_feedbacks`
+
+Creates up to 100 items of feedback in one call. Use it to import feedback from another tool, such as BugHerd, Marker.io, Userback or Usersnap: give the agent a CSV or JSON export and ask it to import it. Requires the `feedbacks:create` scope.
+
+The batch is created entirely or not at all. Imported feedback creates no Issue in GitHub, Linear, Jira or Trello, and sends no Slack notification. Each item counts against your Plan's feedback limit: a batch that would exceed it is refused, and the response says when the limit is reached.
+
+### Parameters
+
+| Parameter       | Type     | Required | Description                                                                                               |
+| --------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `feedbacks`     | `array`  | Yes      | 1 to 100 items, described below                                                                           |
+| `reviewer_name` | `string` | No       | Reviewer the items are attributed to. Reused if it exists in the project. Defaults to "Imported feedback" |
+| `source`        | `string` | No       | Origin tool, such as `bugherd`. Stored in each item's metadata                                            |
+
+Each item:
+
+| Field            | Type     | Required | Description                                                 |
+| ---------------- | -------- | -------- | ----------------------------------------------------------- |
+| `comment`        | `string` | Yes      | The feedback text                                           |
+| `pageUrl`        | `string` | Yes      | The page URL where the feedback was left                    |
+| `status`         | `string` | No       | `new` (default), `in_progress`, `resolved`, or `closed`     |
+| `selector`       | `string` | No       | CSS selector of the targeted element                        |
+| `clickX`         | `number` | No       | Click X coordinate, in pixels                               |
+| `clickY`         | `number` | No       | Click Y coordinate, in pixels                               |
+| `browserName`    | `string` | No       | Browser name                                                |
+| `browserVersion` | `string` | No       | Browser version                                             |
+| `os`             | `string` | No       | Operating system                                            |
+| `viewportWidth`  | `number` | No       | Viewport width, in pixels                                   |
+| `viewportHeight` | `number` | No       | Viewport height, in pixels                                  |
+| `createdAt`      | `string` | No       | ISO 8601 timestamp, to keep the original date               |
+| `metadata`       | `object` | No       | Key/value pairs, for example `{ "originalId": "bh-12345" }` |
+
+### Example usage (in an AI agent)
+
+> "Import this BugHerd export into Faster Fixes"
+
+The agent parses the file and calls `create_feedbacks` in batches of 100, with `source: "bugherd"`.
+
 ## Example session: video feedback
 
 > "Fix the feedback on the homepage walkthrough video"
@@ -126,11 +194,11 @@ Screenshot and frame URLs expire one hour after the call. List again to get fres
 
 ## Rate limits
 
-| Action                   | Limit                             |
-| ------------------------ | --------------------------------- |
-| `list_feedbacks`         | 200 requests/hour                 |
-| `get_feedback`           | Shares the `list_feedbacks` limit |
-| `list_videos`            | Shares the `list_feedbacks` limit |
-| `update_feedback_status` | 50 requests/hour                  |
+Limits are per hour and per Organization, shared by all its agent tokens.
 
-Rate limits are per agent token.
+| Operation                                             | Free  | Pro and Agency |
+| ----------------------------------------------------- | ----- | -------------- |
+| Read: `list_feedbacks`, `get_feedback`, `list_videos` | 1,000 | 5,000          |
+| Write: `update_feedback_status`, `create_feedbacks`   | 120   | 1,000          |
+
+A self-hosted instance has no rate limit.

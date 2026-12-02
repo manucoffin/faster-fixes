@@ -7,7 +7,7 @@ const bugherdFitPoints = [
   "Reviewers need a Chrome extension to comment on sites you cannot add a script to.",
   "Clients need their own task board to follow progress.",
   "You review Figma designs, PDFs or images, not only live pages.",
-  "You want screen-recorded video feedback.",
+  "You want a video of the whole screen, not a replay of the page.",
   "You need SSO, custom branding, or Asana, ClickUp and Monday.com integrations.",
 ];
 
@@ -43,8 +43,8 @@ export function BugherdFitSection() {
       <SectionBody className="mt-12 max-w-2xl">
         <p>
           If neither fits, our{" "}
-          <Link href="/blog/bugherd-alternatives">9 BugHerd alternatives</Link>{" "}
-          ranks the rest on real per-team pricing.
+          <Link href="/alternatives/bugherd">BugHerd alternatives</Link> page
+          compares eight tools on price, free plan and self-hosting.
         </p>
       </SectionBody>
     </VsSection>

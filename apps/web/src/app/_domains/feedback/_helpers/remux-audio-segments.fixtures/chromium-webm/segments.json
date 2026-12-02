@@ -1,0 +1,21 @@
+{
+  "browser": "chrome",
+  "spokenLanguage": "en",
+  "languageHint": ["en"],
+  "segments": [
+    {
+      "file": "segment-1.webm",
+      "mimeType": "audio/webm;codecs=opus",
+      "startedAt": 1796153290713,
+      "bytes": 77683
+    },
+    {
+      "file": "segment-2.webm",
+      "mimeType": "audio/webm;codecs=opus",
+      "startedAt": 1796153312179,
+      "bytes": 81923
+    }
+  ],
+  "stoppedAt": 1796153334156,
+  "remuxedSeconds": 43.14
+}

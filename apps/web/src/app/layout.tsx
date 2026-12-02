@@ -6,6 +6,7 @@ import {
   SITE_OG_LOCALE,
   SITE_TAGLINE,
 } from "@/app/_constants/seo";
+import { GoogleAnalytics } from "@/app/_components/google-analytics.client";
 import { TRPCProviderWrapper as TRPCProvider } from "@/lib/trpc/trpc-provider.client";
 import { isCloud } from "@/utils/environment/env";
 import { Analytics } from "@vercel/analytics/next";
@@ -94,6 +95,8 @@ export default function RootLayout({
                 <Toaster />
               </NuqsAdapter>
             </TRPCProvider>
+
+            <GoogleAnalytics />
           </ConsentProvider>
         </ThemeProvider>
 

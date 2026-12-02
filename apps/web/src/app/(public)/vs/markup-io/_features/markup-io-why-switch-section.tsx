@@ -1,4 +1,6 @@
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
+import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
+import { VsSection } from "../../_features/vs-section";
 import {
   markupIoPriceRise,
   markupIoPro,
@@ -6,7 +8,8 @@ import {
 } from "../_helpers/markup-io-prices";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
-const cards = [
+
+const points: VsPoint[] = [
   {
     title: `The ${markupIoPriceRise}% price shock`,
     body: `In January 2025 Markup.io raised Pro from ${markupIoProBefore2025} to ${markupIoPro} per month and eliminated the free plan entirely. Long-time customers reported a 280% increase on existing accounts and threats of data deletion for non-payment. FasterFixes is $${proPrice}/mo flat, or $0 if you self-host.`,
@@ -27,28 +30,12 @@ const cards = [
 
 export function MarkupIoWhySwitchSection() {
   return (
-    <section className="w-full py-16 md:py-24">
-      <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Why switch
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Why teams are leaving Markup.io
-          </h2>
-        </div>
-
-        <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2">
-          {cards.map((card) => (
-            <div key={card.title} className="rounded-xl border bg-muted/30 p-7">
-              <h3 className="text-lg font-semibold">{card.title}</h3>
-              <p className="mt-3 leading-relaxed text-muted-foreground">
-                {card.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+    <VsSection
+      tone="muted"
+      title="Why teams compare Markup.io and FasterFixes"
+      intro="Both tools let a client click a page and leave a comment. The difference starts after the click: what the report carries, and who can act on it without asking a follow-up question."
+    >
+      <VsPointGrid points={points} />
+    </VsSection>
   );
 }

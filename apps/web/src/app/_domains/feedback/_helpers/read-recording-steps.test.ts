@@ -171,6 +171,16 @@ describe("readRecordingSteps", () => {
   it("refuses a format version it does not know", () => {
     expect(
       readRecordingSteps({
+        formatVersion: 3,
+        events: [fullSnapshot(0)],
+        selection: ELEMENT_SELECTION,
+      }),
+    ).toEqual({ readable: false, reason: "unknown-format-version" });
+  });
+
+  it("refuses an automatic Recording stored under the narrated version", () => {
+    expect(
+      readRecordingSteps({
         formatVersion: 2,
         events: [fullSnapshot(0)],
         selection: ELEMENT_SELECTION,
@@ -513,5 +523,179 @@ describe("readRecordingSteps", () => {
     ).toEqual(["checked", "to 0,800", "1024x700", "to 0,0"]);
     expect(result.every(({ offsetMs }) => offsetMs <= 0)).toBe(true);
     expect(JSON.stringify(result)).not.toContain("acct_12345");
+  });
+});
+
+describe("readRecordingSteps of a narrated Recording", () => {
+  const meta = (at: number) => ({
+    type: 4,
+    timestamp: START + at,
+    data: { href: "https://app.example/settings", width: 1280, height: 720 },
+  });
+  // rrweb opens each page with its meta event and full snapshot; the Widget
+  // writes the page-session marker right after the snapshot.
+  const page = (at: number, payload: { navigationType: string }) => [
+    meta(at),
+    fullSnapshot(at),
+    pageSession(at, payload),
+  ];
+
+  function narratedSteps(events: { type: number; timestamp: number }[]) {
+    const result = readRecordingSteps({
+      formatVersion: 2,
+      events,
+      form: "narrated",
+    });
+    if (!result.readable) throw new Error(result.reason);
+    return result.steps;
+  }
+
+  it("refuses a narrated Recording stored under the automatic version", () => {
+    expect(
+      readRecordingSteps({
+        formatVersion: 1,
+        events: [fullSnapshot(0)],
+        form: "narrated",
+      }),
+    ).toEqual({ readable: false, reason: "unknown-format-version" });
+  });
+
+  it("ends with the last thing the Reviewer did, with no Selection step", () => {
+    const result = narratedSteps([
+      ...page(0, { navigationType: "load" }),
+      click(1_000, 10),
+      click(2_000, 11),
+      mutation(3_000, {}),
+    ]);
+    expect(result.map(({ type, label }) => [type, label])).toEqual([
+      ["load", "Page loaded"],
+      ["click", 'button "Save changes"'],
+      ["click", 'button "Cancel"'],
+    ]);
+    expect(result.at(-1)?.offsetMs).toBe(-1_000);
+  });
+
+  it("makes a load step of every page session, each worded by how the page was reached", () => {
+    const result = narratedSteps([
+      ...page(0, { navigationType: "load" }),
+      click(1_000, 10),
+      ...page(2_600, { navigationType: "reload" }),
+      click(3_000, 10),
+      ...page(5_000, { navigationType: "back_forward" }),
+    ]);
+    expect(result.map(({ type, label }) => [type, label])).toEqual([
+      ["load", "Page loaded"],
+      ["click", 'button "Save changes"'],
+      ["load", "Page reloaded"],
+      ["click", 'button "Save changes"'],
+      ["load", "Returned with back or forward"],
+    ]);
+  });
+
+  it("keeps the same-origin referrer path on a load after the first", () => {
+    const result = narratedSteps([
+      ...page(0, { navigationType: "load" }),
+      click(1_000, 10),
+      meta(2_000),
+      fullSnapshot(2_000),
+      pageSession(2_000, { navigationType: "load", referrerPath: "/cart" }),
+    ]);
+    expect(result.at(-1)).toMatchObject({ type: "load", detail: "/cart" });
+  });
+
+  it("carries the gap from the previous page's last event to the next full snapshot", () => {
+    const result = narratedSteps([
+      ...page(0, { navigationType: "load" }),
+      click(1_000, 10),
+      mutation(1_400, {}),
+      // The new page's meta event says nothing of when the last one stopped.
+      ...page(3_000, { navigationType: "load" }),
+      click(4_000, 10),
+      ...page(4_500, { navigationType: "reload" }),
+    ]);
+    const loads = result.filter(({ type }) => type === "load");
+    expect(loads).toEqual([
+      {
+        type: "load",
+        timestamp: START,
+        offsetMs: -4_500,
+        label: "Page loaded",
+        selector: null,
+        detail: null,
+      },
+      {
+        type: "load",
+        timestamp: START + 3_000,
+        offsetMs: -1_500,
+        label: "Page loaded",
+        selector: null,
+        detail: null,
+        gapMs: 1_600,
+      },
+      {
+        type: "load",
+        timestamp: START + 4_500,
+        offsetMs: 0,
+        label: "Page reloaded",
+        selector: null,
+        detail: null,
+        gapMs: 500,
+      },
+    ]);
+  });
+
+  it("gives the first load no gap", () => {
+    const [first] = narratedSteps([...page(0, { navigationType: "load" })]);
+    expect(first).not.toHaveProperty("gapMs");
+  });
+
+  it("keeps the last steps under the hard maximum", () => {
+    const clicks = Array.from({ length: RECORDING_STEPS_MAX + 50 }, (_, i) =>
+      click(1_000 + i, 10),
+    );
+    const result = narratedSteps([
+      ...page(0, { navigationType: "load" }),
+      ...clicks,
+    ]);
+    expect(result).toHaveLength(RECORDING_STEPS_MAX);
+    expect(result.at(-1)?.timestamp).toBe(clicks.at(-1)?.timestamp);
+  });
+
+  it("needs no filter for the Widget's own interface", () => {
+    // As the Widget writes a narrated file: its host is blocked, so rrweb
+    // serializes an empty placeholder, and the clicks on its stop button were
+    // dropped at capture. Nothing of the Widget reaches a step.
+    const snapshot = fullSnapshot(0);
+    const host = element(
+      "fasterfixes-widget",
+      { rr_width: "320px", rr_height: "48px" },
+      [],
+      90,
+    );
+    const body = snapshot.data.node.childNodes[0]?.childNodes?.[0];
+    body?.childNodes?.push(host);
+    const result = narratedSteps([
+      meta(0),
+      snapshot,
+      pageSession(0, { navigationType: "load" }),
+      click(1_000, 10),
+      mutation(2_000, {}),
+    ]);
+    expect(result.map(({ type }) => type)).toEqual(["load", "click"]);
+    expect(JSON.stringify(result)).not.toContain("fasterfixes");
+  });
+
+  it("leaves an automatic Recording's later page sessions out", () => {
+    const result = steps([
+      ...page(0, { navigationType: "load" }),
+      click(1_000, 10),
+      ...page(3_000, { navigationType: "reload" }),
+    ]);
+    expect(result.map(({ type }) => type)).toEqual([
+      "load",
+      "click",
+      "selection",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("gapMs");
   });
 });

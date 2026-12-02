@@ -24,6 +24,8 @@ export type FeedbackList = {
   close: () => void;
   readonly isOpen: boolean;
   render: (items: readonly FeedbackItem[]) => void;
+  /** Focuses the row of a Feedback, or the panel's first control when it has none. */
+  focusRow: (id: string) => void;
 };
 
 /** The items a list row is rendered for: resolved and closed only on request. */
@@ -35,6 +37,19 @@ export function listedFeedback(
   return items.filter(
     (item) => item.status !== "resolved" && item.status !== "closed",
   );
+}
+
+/**
+ * What a row says: the note, else for a narrated Recording the Widget's own
+ * fallback label with its duration. Never Feedback data from `labels`.
+ */
+export function rowLabel(
+  item: FeedbackItem,
+  labels: Pick<Labels, "narratedDuration" | "narratedFallbackTitle">,
+) {
+  if (item.comment || !item.narratedRecording) return item.comment;
+  const seconds = Math.round(item.narratedRecording.durationMs / 1_000);
+  return labels.narratedFallbackTitle(labels.narratedDuration(seconds));
 }
 
 /** The page a row names: the URL's path and query, or the raw value if unparsable. */
@@ -118,7 +133,7 @@ export function createFeedbackList(
     text.className = "list-item-text";
     const comment = document.createElement("span");
     comment.className = "list-item-comment";
-    comment.textContent = item.comment;
+    comment.textContent = rowLabel(item, labels);
     const page = document.createElement("span");
     page.className = "list-item-page";
     page.textContent = pagePath(item.pageUrl);
@@ -130,15 +145,29 @@ export function createFeedbackList(
     return row;
   }
 
+  function findRow(id: string | undefined) {
+    return Array.from(
+      rows.querySelectorAll<HTMLButtonElement>("button.list-item"),
+    ).find((button) => button.dataset.ffFeedbackId === id);
+  }
+
   function update() {
     toggle.textContent = showResolved
       ? labels.hideResolved
       : labels.showResolved;
     toggle.setAttribute("aria-pressed", String(showResolved));
+    const root = rows.getRootNode() as ShadowRoot | Document;
+    const focused = root.activeElement;
+    const focusedId =
+      focused instanceof HTMLElement && rows.contains(focused)
+        ? focused.dataset.ffFeedbackId
+        : undefined;
     const visible = listedFeedback(items, showResolved);
     rows.replaceChildren(...visible.map(createRow));
     rows.hidden = visible.length === 0;
     empty.hidden = visible.length > 0;
+    // A reload after an edit rebuilds the rows: the focus stays on its row.
+    if (focusedId) findRow(focusedId)?.focus();
   }
 
   function clearCloseTimer() {
@@ -177,6 +206,9 @@ export function createFeedbackList(
     render(next) {
       items = next;
       update();
+    },
+    focusRow(id) {
+      (findRow(id) ?? toggle).focus();
     },
   };
 }

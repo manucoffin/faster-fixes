@@ -1,6 +1,10 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { prisma } from "@workspace/db";
+import {
+  readInboxFeedbackTitle,
+  summarizeInboxRecording,
+} from "./_inbox-feedback-projection";
 import type { ListArchivedFeedbackInput } from "./list-archived-feedback.schema";
 
 export async function listArchivedFeedback(
@@ -57,6 +61,7 @@ export async function listArchivedFeedback(
         screenshot: {
           select: { id: true, key: true, provider: true, bucket: true },
         },
+        transcript: { select: { firstSentence: true } },
       },
     }),
     db.feedback.count({ where }),
@@ -67,7 +72,7 @@ export async function listArchivedFeedback(
       id: f.id,
       createdAt: f.createdAt,
       updatedAt: f.updatedAt,
-      comment: f.comment,
+      ...readInboxFeedbackTitle(f),
       pageUrl: f.pageUrl,
       // Null on a page Feedback (ADR-0020).
       videoId: f.videoId,
@@ -89,6 +94,7 @@ export async function listArchivedFeedback(
       screenshotUrl: f.screenshot
         ? await getSignedAssetUrl(f.screenshot)
         : null,
+      ...summarizeInboxRecording(f),
     })),
   );
 

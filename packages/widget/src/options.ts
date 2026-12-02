@@ -20,9 +20,23 @@ export type WidgetOptions = {
   captureDiagnostics?: boolean;
   /**
    * Keeps a Recording of the last minute on the page for each Feedback.
-   * Defaults to `true`. At `false` the recorder is never loaded.
+   * Defaults to `true`. At `false` the recorder is never loaded for it: this
+   * turns off the automatic Recording only, not the narrated one.
    */
   captureRecording?: boolean;
+  /**
+   * Takes a Screenshot of the viewport with each Feedback. Defaults to `true`.
+   * At `false` no Screenshot is ever taken, which spares large pages the work
+   * of the capture: the Feedback keeps its Selection, Diagnostic Trail and
+   * Recording.
+   */
+  captureScreenshot?: boolean;
+  /**
+   * Offers Reviewers a narrated Recording: the page and their voice, recorded
+   * on purpose. Defaults to `true`. At `false` the Widget never offers it.
+   * Independent of `captureRecording` and `captureDiagnostics`.
+   */
+  narratedRecording?: boolean;
   /**
    * Key/value pairs sent with every Feedback, shown to your team and in
    * mirrored Issues, never to Reviewers. Pass an object, or a synchronous
@@ -122,6 +136,8 @@ function resolveDisplayOptions(
     labels: resolveLabels(options.labels),
     captureDiagnostics: options.captureDiagnostics ?? true,
     captureRecording: options.captureRecording ?? true,
+    captureScreenshot: options.captureScreenshot ?? true,
+    narratedRecording: options.narratedRecording ?? true,
     customMetadata: options.customMetadata,
   };
 }

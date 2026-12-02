@@ -12,6 +12,9 @@ export const feedbackCreatedEvent = eventType("feedback/created", {
     feedbackId: z.string(),
     // Set when the Widget declared at creation that a Recording upload follows.
     recordingFollows: z.literal(true).optional(),
+    // Set when the Feedback was created with its narrated Recording, already
+    // stored: nothing follows.
+    narratedRecording: z.literal(true).optional(),
   }),
 });
 
@@ -19,6 +22,22 @@ export const feedbackCreatedEvent = eventType("feedback/created", {
 // so a function holding back an Issue or an announcement can go on.
 export const feedbackRecordingAttachedEvent = eventType(
   "feedback/recording-attached",
+  { schema: z.object({ feedbackId: z.string() }) },
+);
+
+// Emitted once when a narrated Recording's transcript leaves `pending`, for
+// ready, empty and unavailable alike, so a function holding back an Issue or
+// an announcement can go on.
+export const feedbackTranscriptSettledEvent = eventType(
+  "feedback/transcript-settled",
+  { schema: z.object({ feedbackId: z.string() }) },
+);
+
+// Emitted when a Member asks for a new try on an unavailable transcript, or
+// for a first one on a narrated Recording received before the instance
+// transcribed. Starts the same job as a new narrated Recording.
+export const feedbackTranscriptRequestedEvent = eventType(
+  "feedback/transcript-requested",
   { schema: z.object({ feedbackId: z.string() }) },
 );
 
@@ -41,6 +60,14 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
     actor: z.enum(["user", "agent", "tracker"]),
   }),
 });
+
+// Emitted by the upload route when an accepted narrated Recording brings the
+// Organization's count to its Plan's limit, on the cloud only. The handler
+// asks the allowance again before telling the owners.
+export const narratedRecordingLimitReachedEvent = eventType(
+  "subscription/narrated-recording-limit-reached",
+  { schema: z.object({ organizationId: z.string() }) },
+);
 
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),

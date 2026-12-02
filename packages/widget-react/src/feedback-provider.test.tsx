@@ -42,6 +42,8 @@ describe("FeedbackProvider", () => {
         labels={labels}
         captureDiagnostics={false}
         captureRecording={false}
+        captureScreenshot={false}
+        narratedRecording={false}
       >
         <p>child</p>
       </FeedbackProvider>,
@@ -56,6 +58,8 @@ describe("FeedbackProvider", () => {
       labels,
       captureDiagnostics: false,
       captureRecording: false,
+      captureScreenshot: false,
+      narratedRecording: false,
     });
     expect(console.warn).not.toHaveBeenCalled();
   });
@@ -159,6 +163,8 @@ describe("FeedbackProvider", () => {
     ["labels", { labels: { submitButton: "Go" } }],
     ["captureDiagnostics", { captureDiagnostics: false }],
     ["captureRecording", { captureRecording: false }],
+    ["captureScreenshot", { captureScreenshot: false }],
+    ["narratedRecording", { narratedRecording: false }],
   ] as const)("re-initialises when %s changes", (_, changed) => {
     const base = {
       projectId: "proj_1",
@@ -168,6 +174,8 @@ describe("FeedbackProvider", () => {
       labels: { submitButton: "Send" },
       captureDiagnostics: true,
       captureRecording: true,
+      captureScreenshot: true,
+      narratedRecording: true,
     } as const;
     const { rerender } = render(
       <FeedbackProvider {...base}>child</FeedbackProvider>,

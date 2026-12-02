@@ -8,6 +8,8 @@ import { formatDistanceToNow } from "date-fns";
 import { getWaitingDays, isWaitingTooLong } from "../../_helpers/board-summary";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
+import { FeedbackTitleText } from "../../_components/feedback-title-text";
+import { NarratedRecordingChip } from "../../_components/narrated-recording-chip";
 import { AssigneeAvatar, TrackerChips, WaitingChip } from "./kanban-card-parts";
 
 type FeedbackItem = ListFeedbackOutput[number];
@@ -62,6 +64,10 @@ function KanbanCardView({
     feedback.jiraIssueLink,
     feedback.trelloIssueLink,
   ].some(Boolean);
+  const narratedDurationMs =
+    feedback.recording?.form === "narrated"
+      ? feedback.recording.durationMs
+      : null;
 
   return (
     <div
@@ -98,7 +104,11 @@ function KanbanCardView({
       />
 
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-3 text-sm leading-snug">{feedback.comment}</p>
+        <FeedbackTitleText
+          className="line-clamp-3 text-sm leading-snug"
+          text={feedback.comment}
+          source={feedback.titleSource}
+        />
 
         {feedback.videoTitle !== null ? (
           <VideoSourceLine
@@ -115,8 +125,11 @@ function KanbanCardView({
           )
         )}
 
-        {(isWaiting || hasTracker) && (
+        {(isWaiting || hasTracker || narratedDurationMs !== null) && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {narratedDurationMs !== null && (
+              <NarratedRecordingChip durationMs={narratedDurationMs} />
+            )}
             {isWaiting && (
               <WaitingChip days={getWaitingDays(feedback.createdAt, now)} />
             )}

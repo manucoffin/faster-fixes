@@ -1,13 +1,8 @@
 import type { FaqItem } from "@/app/_components/seo/faq-schema";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@workspace/ui/components/accordion";
 import type { ReactNode } from "react";
 import { SectionBody } from "../../features/_components/section-body";
 import { SectionHeading } from "../../features/_components/section-heading";
+import { FaqDisclosureList } from "./faq-disclosure-list";
 
 export type VsFaqItem = FaqItem & { content?: ReactNode };
 
@@ -36,18 +31,14 @@ export function VsFaqSection({ faqs }: VsFaqSectionProps) {
           Frequently asked questions
         </SectionHeading>
 
-        <Accordion type="single" collapsible className="border-t">
-          {faqs.map((faq) => (
-            <AccordionItem key={faq.question} value={faq.question}>
-              <AccordionTrigger className="py-5 text-lg md:text-xl">
-                {faq.question}
-              </AccordionTrigger>
-              <AccordionContent>
-                {faq.content ?? <VsFaqAnswer>{faq.answer}</VsFaqAnswer>}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+        <FaqDisclosureList
+          className="border-t"
+          questionClassName="text-lg md:text-xl"
+          items={faqs.map((faq) => ({
+            question: faq.question,
+            content: faq.content ?? <VsFaqAnswer>{faq.answer}</VsFaqAnswer>,
+          }))}
+        />
       </div>
     </section>
   );

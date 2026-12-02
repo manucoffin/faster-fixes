@@ -1,16 +1,16 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { ReportFlowIllustration } from "../../_components/illustrations/report-flow-illustration";
+import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
+import { VsSection } from "../../_features/vs-section";
 
-const cards = [
+const points: VsPoint[] = [
   {
     title: "Screenshot + annotated coordinates",
     body: (
       <>
         Clients leave an{" "}
-        <Link
-          href={"/features/website-annotation" as Route}
-          className="text-foreground underline underline-offset-4 hover:no-underline"
-        >
+        <Link href={"/features/website-annotation" as Route}>
           annotation on any page
         </Link>{" "}
         of the live site, and every report ships with a screenshot of the page
@@ -36,28 +36,10 @@ const cards = [
 
 export function MarkupIoCapabilitiesSection() {
   return (
-    <section className="w-full py-16 md:py-24">
-      <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            What lands in every report
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Feedback developers can actually act on
-          </h2>
-        </div>
-
-        <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2">
-          {cards.map((card) => (
-            <div key={card.title} className="rounded-xl border bg-muted/30 p-7">
-              <h3 className="text-lg font-semibold">{card.title}</h3>
-              <p className="mt-3 leading-relaxed text-muted-foreground">
-                {card.body}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+    <VsSection title="Feedback developers can actually act on">
+      <ReportFlowIllustration />
+      {/* Points follow the diagram from left to right. */}
+      <VsPointGrid points={points} className="mt-16" />
+    </VsSection>
   );
 }

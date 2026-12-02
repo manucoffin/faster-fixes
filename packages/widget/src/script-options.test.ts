@@ -33,6 +33,8 @@ describe("readScriptOptions", () => {
           "data-position": "top-left",
           "data-capture-diagnostics": "true",
           "data-capture-recording": "true",
+          "data-capture-screenshot": "true",
+          "data-narrated-recording": "true",
         }),
       ),
     ).toEqual({
@@ -42,6 +44,8 @@ describe("readScriptOptions", () => {
       position: "top-left",
       captureDiagnostics: true,
       captureRecording: true,
+      captureScreenshot: true,
+      narratedRecording: true,
     });
   });
 
@@ -73,6 +77,40 @@ describe("readScriptOptions", () => {
         tag({ "data-project-id": "proj_abc", "data-capture-recording": value }),
       ),
     ).toMatchObject({ captureRecording: expected });
+  });
+
+  it.each([
+    ["false", false],
+    [" false ", false],
+    ["true", true],
+    ["", true],
+    ["off", true],
+  ])("reads data-capture-screenshot=%j as %s", (value, expected) => {
+    expect(
+      readScriptOptions(
+        tag({
+          "data-project-id": "proj_abc",
+          "data-capture-screenshot": value,
+        }),
+      ),
+    ).toEqual({ projectId: "proj_abc", captureScreenshot: expected });
+  });
+
+  it.each([
+    ["false", false],
+    [" false ", false],
+    ["true", true],
+    ["", true],
+    ["off", true],
+  ])("reads data-narrated-recording=%j as %s", (value, expected) => {
+    expect(
+      readScriptOptions(
+        tag({
+          "data-project-id": "proj_abc",
+          "data-narrated-recording": value,
+        }),
+      ),
+    ).toEqual({ projectId: "proj_abc", narratedRecording: expected });
   });
 
   it("reads each capture attribute on its own", () => {

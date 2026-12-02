@@ -10,10 +10,21 @@ import {
   formatConsoleEntry,
   formatNetworkEntry,
 } from "./format-diagnostic-entry";
-import { formatTimelineLines } from "./format-timeline-lines";
+import { fitTimeline } from "./cut-timeline";
 import {
+  formatTimelineLines,
+  formatTimelineNotes,
+  type TimelineLeftOut,
+} from "./format-timeline-lines";
+import type { AgentTranscript } from "./read-agent-transcript";
+import {
+  formatNarratedRecordingDuration,
+  getFeedbackTitle,
+} from "./get-feedback-title";
+import {
+  mergeDiagnosticTrail,
   mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
+  type RecordingTimeline,
 } from "./merge-recording-timeline";
 import type { FeedbackSelection } from "./read-feedback-selection";
 import {
@@ -22,10 +33,19 @@ import {
 } from "./read-page-selection";
 import type { RecordingStep } from "./read-recording-steps";
 
+// About 15,000 tokens: wider than an Issue's block, and under the output
+// ceiling of the usual MCP clients. A starting value, to calibrate on real
+// Recordings.
+const AGENT_TIMELINE_MAX_CHARACTERS = 60_000;
+const AGENT_LEFT_OUT_FULL_LOG =
+  "The JSON format returns the whole Diagnostic Trail.";
+
 export type FeedbackForMarkdown = {
   id: string;
   status: string;
   comment: string;
+  // Names a narrated Recording whose note is empty.
+  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -48,26 +68,262 @@ export type FeedbackForMarkdown = {
   selection?: FeedbackSelection | null;
   // Optional: only the single Feedback reads its Recording. Readable → the
   // Timeline takes the place of Diagnostics.
-  recording?: { readable: boolean; steps: RecordingStep[] } | null;
+  recording?: {
+    durationMs?: number;
+    readable: boolean;
+    steps: RecordingStep[];
+    // Absent reads as automatic.
+    form?: "automatic" | "narrated";
+    // Epoch milliseconds, `null` when the file cannot be read.
+    startedAt?: number | null;
+    endedAt?: number | null;
+    transcript?: AgentTranscript | null;
+  } | null;
+  // Tells a narrated Recording with no transcript on an instance that does not
+  // transcribe from one received before it did.
+  instanceTranscribes?: boolean;
+  // The team removed the narrated Recording: `recording` is then null.
+  narratedRecordingRemoved?: boolean;
+  // Times the Trail of a narrated Recording whose file cannot be read.
+  createdAt?: Date | string;
 };
 
 // A listing never carries a timeline: only that a Recording exists, how long
-// it is and how many steps are cached, from the Feedback's columns.
+// it is and how many steps are cached, from the Feedback's columns, and for a
+// narrated one its stored first sentence.
+type RecordingListSummary = {
+  durationMs: number;
+  stepCount: number | null;
+  // Absent reads as automatic.
+  form?: "automatic" | "narrated";
+  firstSentence?: string | null;
+};
+
 export type FeedbackListItemForMarkdown = Omit<
   FeedbackForMarkdown,
   "recording"
 > & {
-  recording?: { durationMs: number; stepCount: number | null } | null;
+  recording?: RecordingListSummary | null;
 };
 
 export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
-  return renderFeedbackMarkdown(f, diagnosticsOrTimelineLines(f));
+  if (!f.recording && f.narratedRecordingRemoved) {
+    return renderFeedbackMarkdown(
+      withRecordingDuration(f),
+      narratedDiagnosticsLines(f.diagnosticTrail),
+      { whatsWrongLines: removedRecordingWhatsWrongLines(f.comment) },
+    );
+  }
+  const narrated = f.recording?.form === "narrated" ? f.recording : null;
+  return renderFeedbackMarkdown(
+    withRecordingDuration(f),
+    narrated && !narrated.readable
+      ? unreadableNarratedLines({
+          diagnosticTrail: f.diagnosticTrail,
+          transcript: narrated.transcript ?? null,
+          createdAt: f.createdAt,
+        })
+      : diagnosticsOrTimelineLines(f),
+    narrated
+      ? {
+          whatsWrongLines: narratedWhatsWrongLines(
+            f.comment,
+            narrated.transcript ?? null,
+            f.instanceTranscribes ?? false,
+          ),
+        }
+      : {},
+  );
 }
 
-/** One Feedback in list form: Diagnostics as today, plus the Recording line. */
+// The transcript goes with the Recording, so only the note is left.
+function removedRecordingWhatsWrongLines(comment: string): string[] {
+  return comment.trim() !== ""
+    ? [quote(comment)]
+    : ["The narrated Recording was removed and the Reviewer wrote no note."];
+}
+
+/**
+ * A narrated Recording's Diagnostic Trail once the team removed it: grouped as
+ * today's Diagnostics, but cut by class under the agent budget, since a
+ * narrated Trail can weigh 256 KB.
+ */
+function narratedDiagnosticsLines(
+  diagnosticTrail: DiagnosticTrail | null | undefined,
+): string[] {
+  const render = (timeline: RecordingTimeline) => {
+    const kept = new Set(
+      timeline.entries.map((entry) =>
+        entry.kind === "console" || entry.kind === "network"
+          ? entry.entry
+          : null,
+      ),
+    );
+    const notes = formatTimelineNotes(timeline, {
+      fullLog: AGENT_LEFT_OUT_FULL_LOG,
+      diagnosticTrail,
+    });
+    const trailLines = formatDiagnosticTrailLines({
+      console: (diagnosticTrail?.console ?? []).filter((e) => kept.has(e)),
+      network: (diagnosticTrail?.network ?? []).filter((e) => kept.has(e)),
+    });
+    return [...notes, ...(notes.length > 0 ? [""] : []), ...trailLines];
+  };
+  const timeline = fitTimeline(
+    {
+      entries: mergeDiagnosticTrail(diagnosticTrail, 0),
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    },
+    AGENT_TIMELINE_MAX_CHARACTERS,
+    (cut) => render(cut).join("\n").length,
+  );
+  if (timeline.entries.length === 0) return [];
+  return ["", "## Diagnostics", "", ...render(timeline)];
+}
+
+/**
+ * A narrated Recording whose events file cannot be read has no steps and no
+ * start to count from: its sentences and its Trail are timed back from when
+ * the Feedback was sent, as the inbox does, and cut under the agent budget.
+ */
+function unreadableNarratedLines({
+  diagnosticTrail,
+  transcript,
+  createdAt,
+}: {
+  diagnosticTrail: DiagnosticTrail | null | undefined;
+  transcript: AgentTranscript | null;
+  createdAt: Date | string | undefined;
+}): string[] {
+  const unreadableLine =
+    "**Recording:** the file could not be read, so this Feedback has no timeline.";
+  const sentences = transcript?.state === "ready" ? transcript.sentences : [];
+  const sentAt = createdAt === undefined ? null : new Date(createdAt).getTime();
+  // Without the Feedback's creation, the last entry is the reference.
+  const referenceAt =
+    sentAt ??
+    Math.max(
+      0,
+      ...mergeDiagnosticTrail(diagnosticTrail, 0, sentences).map(
+        (entry) => entry.timestamp,
+      ),
+    );
+  const opening =
+    sentAt === null
+      ? "Times count back from the last entry."
+      : "Times count back from when the Feedback was sent.";
+  const leftOut: TimelineLeftOut = {
+    fullLog: AGENT_LEFT_OUT_FULL_LOG,
+    diagnosticTrail,
+  };
+  const render = (timeline: RecordingTimeline) => [
+    opening,
+    "",
+    ...formatTimelineLines(timeline, leftOut),
+  ];
+  const timeline = fitTimeline(
+    {
+      entries: mergeDiagnosticTrail(diagnosticTrail, referenceAt, sentences),
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    },
+    AGENT_TIMELINE_MAX_CHARACTERS,
+    (cut) => render(cut).join("\n").length,
+  );
+  if (timeline.entries.length === 0) return ["", unreadableLine];
+  return ["", "## Diagnostics", "", unreadableLine, "", ...render(timeline)];
+}
+
+// A narrated Recording has no Selection, and its label or a spoken sentence is
+// never quoted as a note.
+type RenderOptions = { whatsWrongLines?: string[] };
+
+function narratedWhatsWrongLines(
+  comment: string,
+  transcript: AgentTranscript | null,
+  instanceTranscribes: boolean,
+): string[] {
+  const lines = comment.trim() !== "" ? [quote(comment), ""] : [];
+  lines.push(...narratedTranscriptLines(transcript, instanceTranscribes));
+  return lines;
+}
+
+function narratedTranscriptLines(
+  transcript: AgentTranscript | null,
+  instanceTranscribes: boolean,
+): string[] {
+  if (!transcript) {
+    return [
+      instanceTranscribes
+        ? "This narrated Recording has no transcript."
+        : "This instance does not transcribe narrated Recordings.",
+    ];
+  }
+  const text = transcript.sentences
+    .map((sentence) => sentence.text)
+    .join(" ")
+    .trim();
+  switch (transcript.state) {
+    case "pending":
+      return [
+        "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute.",
+      ];
+    case "unavailable":
+      return ["The transcript of the narrated Recording is unavailable."];
+    case "ready":
+      if (text !== "") {
+        return ["Said in the narrated Recording:", "", quote(text)];
+      }
+      // A ready transcript with no readable sentence said nothing.
+      return ["No speech was detected in the narrated Recording."];
+    case "empty":
+      return ["No speech was detected in the narrated Recording."];
+  }
+}
+
+function quote(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+}
+
+// The agent item's `comment` is the note alone, so the label of a narrated
+// Recording with no note is named from the Recording's own duration.
+function withRecordingDuration<
+  T extends Omit<FeedbackForMarkdown, "recording">,
+>(f: T & { recording?: { durationMs?: number } | null }): T {
+  return {
+    ...f,
+    recordingDurationMs: f.recordingDurationMs ?? f.recording?.durationMs,
+  };
+}
+
+/**
+ * One Feedback in list form: Diagnostics as today, plus the Recording line. A
+ * narrated item gives its summary only: its Trail is read with `get_feedback`.
+ */
 export function formatFeedbackListItemAsMarkdown(
   f: FeedbackListItemForMarkdown,
 ): string {
+  if (f.recording?.form === "narrated" || f.narratedRecordingRemoved) {
+    const hasNote = f.comment.trim() !== "";
+    const whatsWrongLines = hasNote
+      ? [quote(f.comment)]
+      : [
+          f.recording
+            ? "The Reviewer wrote no note."
+            : "The narrated Recording was removed and the Reviewer wrote no note.",
+        ];
+    const lines = f.recording
+      ? ["", formatNarratedRecordingListLine(f.id, f.recording)]
+      : [];
+    return renderFeedbackMarkdown(withRecordingDuration(f), lines, {
+      whatsWrongLines,
+    });
+  }
+
   const lines = diagnosticsOrTimelineLines({
     diagnosticTrail: f.diagnosticTrail,
   });
@@ -76,12 +332,27 @@ export function formatFeedbackListItemAsMarkdown(
     if (lines.at(-1) !== "") lines.push("");
     lines.push(formatRecordingListLine(f.id, f.recording));
   }
-  return renderFeedbackMarkdown(f, lines);
+  return renderFeedbackMarkdown(withRecordingDuration(f), lines);
+}
+
+function formatNarratedRecordingListLine(
+  feedbackId: string,
+  { durationMs, stepCount, firstSentence }: RecordingListSummary,
+): string {
+  const duration = formatNarratedRecordingDuration(durationMs);
+  const summary =
+    stepCount === null
+      ? duration
+      : `${duration}, ${stepCount} ${stepCount === 1 ? "step" : "steps"}`;
+  const sentence = collapseWhitespace(firstSentence ?? "");
+  const firstSentenceText =
+    sentence === "" ? "" : ` First sentence: "${sentence}".`;
+  return `**Narrated recording:** ${summary}.${firstSentenceText} Call \`get_feedback\` with id \`${feedbackId}\` to read its timeline and transcript.`;
 }
 
 function formatRecordingListLine(
   feedbackId: string,
-  { durationMs, stepCount }: { durationMs: number; stepCount: number | null },
+  { durationMs, stepCount }: RecordingListSummary,
 ): string {
   const duration = `${(durationMs / 1000).toFixed(1)} s`;
   const summary =
@@ -94,6 +365,7 @@ function formatRecordingListLine(
 function renderFeedbackMarkdown(
   f: Omit<FeedbackForMarkdown, "recording">,
   diagnosticsLines: string[],
+  { whatsWrongLines }: RenderOptions = {},
 ): string {
   const md = f.metadata;
   const lines: string[] = [];
@@ -109,7 +381,7 @@ function renderFeedbackMarkdown(
   // Where to look — most actionable info first
   const locationLines: string[] = f.videoId ? videoLocationLines(f) : [];
   if (f.pageUrl) locationLines.push(`**Page URL:** ${f.pageUrl}`);
-  locationLines.push(...selectionLocationLines(f));
+  if (!whatsWrongLines) locationLines.push(...selectionLocationLines(f));
 
   if (locationLines.length > 0) {
     lines.push("");
@@ -122,11 +394,7 @@ function renderFeedbackMarkdown(
   lines.push("");
   lines.push("## What's wrong");
   lines.push("");
-  const quotedComment = f.comment
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
-  lines.push(quotedComment);
+  lines.push(...(whatsWrongLines ?? [quote(getFeedbackTitle(f))]));
 
   if (typeof md?.nearbyText === "string" && md.nearbyText) {
     lines.push("");
@@ -182,14 +450,30 @@ function diagnosticsOrTimelineLines({
   recording,
   diagnosticTrail,
 }: Pick<FeedbackForMarkdown, "recording" | "diagnosticTrail">): string[] {
+  if (
+    recording?.readable &&
+    recording.form === "narrated" &&
+    typeof recording.startedAt === "number" &&
+    typeof recording.endedAt === "number"
+  ) {
+    return narratedTimelineLines({
+      ...recording,
+      startedAt: recording.startedAt,
+      endedAt: recording.endedAt,
+      diagnosticTrail,
+    });
+  }
   if (recording?.readable) {
-    const timelineLines = formatTimelineLines(
-      mergeRecordingTimeline({
-        steps: recording.steps,
-        diagnosticTrail,
-        maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
-      }),
+    const leftOut: TimelineLeftOut = {
+      fullLog: AGENT_LEFT_OUT_FULL_LOG,
+      diagnosticTrail,
+    };
+    const timeline = fitTimeline(
+      mergeRecordingTimeline({ steps: recording.steps, diagnosticTrail }),
+      AGENT_TIMELINE_MAX_CHARACTERS,
+      (cut) => formatTimelineLines(cut, leftOut).join("\n").length,
     );
+    const timelineLines = formatTimelineLines(timeline, leftOut);
     if (timelineLines.length > 0) {
       return ["", "## Timeline", "", ...timelineLines];
     }
@@ -208,6 +492,51 @@ function diagnosticsOrTimelineLines({
     );
   }
   return lines;
+}
+
+// Steps, sentences and the Trail on the player's clock, from the start.
+function narratedTimelineLines({
+  steps,
+  startedAt,
+  endedAt,
+  durationMs,
+  transcript,
+  diagnosticTrail,
+}: {
+  steps: RecordingStep[];
+  startedAt: number;
+  endedAt: number;
+  durationMs?: number;
+  transcript?: AgentTranscript | null;
+  diagnosticTrail: DiagnosticTrail | null | undefined;
+}): string[] {
+  const leftOut: TimelineLeftOut = {
+    fullLog: AGENT_LEFT_OUT_FULL_LOG,
+    diagnosticTrail,
+  };
+  const clock = { startedAt };
+  const opening =
+    durationMs === undefined
+      ? "Times count from the start of the narrated Recording."
+      : `Times count from the start of the narrated Recording, ${formatNarratedRecordingDuration(durationMs)} long.`;
+  const render = (timeline: RecordingTimeline) => [
+    opening,
+    "",
+    ...formatTimelineLines(timeline, leftOut, clock),
+  ];
+  const timeline = fitTimeline(
+    mergeRecordingTimeline({
+      form: "narrated",
+      steps,
+      diagnosticTrail,
+      endedAt,
+      sentences: transcript?.state === "ready" ? transcript.sentences : [],
+    }),
+    AGENT_TIMELINE_MAX_CHARACTERS,
+    (cut) => render(cut).join("\n").length,
+  );
+  if (timeline.entries.length === 0) return [];
+  return ["", "## Timeline", "", ...render(timeline)];
 }
 
 // An area names its container as "Inside", never as the selected element, and

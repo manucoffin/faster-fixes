@@ -4,6 +4,10 @@ import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { updateMessage } from "./slack-client";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import { feedbackStatusChangedEvent } from "@/server/inngest/events";
@@ -31,6 +35,8 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
         reviewer: { select: { name: true } },
         video: { select: { title: true } },
         screenshot: { select: { key: true, bucket: true, provider: true } },
+        // The title reads the stored first sentence, never the sentences.
+        transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
         project: {
           include: {
             slackLink: { include: { installation: true } },
@@ -53,6 +59,9 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
       feedback: {
         reviewerName: feedback.reviewer.name,
         comment: feedback.comment,
+        recordingDurationMs: feedback.recordingDurationMs,
+        recordingForm: feedback.recordingForm,
+        firstSentence: readTitleFirstSentence(feedback.transcript),
         pageUrl: feedback.pageUrl,
         browserName: feedback.browserName,
         os: feedback.os,

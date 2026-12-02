@@ -31,3 +31,35 @@ model Subscription {
 
   @@map("subscription")
 }
+
+// One row per narrated Recording accepted, the record the paid Plans' monthly
+// count reads (CONTEXT.md, Plan). It holds no reference to its Feedback, so
+// removing a Recording, its Feedback or its Project gives no place back; only
+// the Organization's deletion clears it.
+model NarratedRecordingUsage {
+  id        String   @id @default(uuid())
+  // The instant the upload was accepted, by the server's clock.
+  createdAt DateTime @default(now())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("narrated_recording_usage")
+}
+
+// The claim that the owners were told the Organization reached its count of
+// narrated Recordings in a window: the start instant of the month on a paid
+// Plan, a fixed key on the free Plan. The unique pair is the claim, so two
+// uploads reaching the count together send one email.
+model NarratedRecordingLimitNotice {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  windowKey String
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, windowKey])
+  @@map("narrated_recording_limit_notice")
+}

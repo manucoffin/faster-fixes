@@ -41,3 +41,15 @@ The agent's timeline is derived from the Recording, so it inherits all of the ab
 - A bug that depends on the typed value has to be told in the comment.
 - The Screenshot gains its first privacy rule, limited to `data-ff-block`.
 - The documentation gives sites the two attributes, the switch, and a sentence for their privacy policy.
+
+## Amendment 2026-11-30: the voice of a narrated Recording is never filtered
+
+The decision above was written for the automatic Recording. A **narrated Recording** (ADR-0027, issue #499) follows it with these differences:
+
+- **Masking applies unchanged to the replay**: typed values are never captured, `data-ff-mask` and `data-ff-block` apply, nothing can be unmasked.
+- **Nothing the Reviewer says is removed.** The voice is kept as spoken; removal by the team is the only remedy afterwards.
+- **Consent is the deliberate start, the browser's microphone prompt and one line** shown before the start. The Reviewer can discard before sending, and nothing leaves the browser until they send.
+- **The site turns it off with an option of its own**, `narratedRecording` (default `true`), separate from `captureRecording`, which turns off the automatic form only. So `captureRecording` at `false` no longer means the recorder is never loaded (ADR-0016, amendment of 2026-11-30), nor that a Project has no Recording.
+- **Removal by the team takes the replay, the audio and the transcript together.**
+
+Where the voice may go is ADR-0028.

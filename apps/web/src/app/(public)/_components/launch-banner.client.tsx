@@ -6,13 +6,13 @@ import Link from "next/link";
 import * as React from "react";
 
 // Bump this key to re-show the banner after a future launch/campaign.
-const DISMISS_STORAGE_KEY = "launch-banner-video-review-dismissed";
+const DISMISS_STORAGE_KEY = "launch-banner-narrated-recording-dismissed";
 
-// Announcement window: 9 Nov 2026 through 9 Dec 2026, 09:00 Paris (CET,
+// Announcement window: 2 Dec 2026 through 2 Jan 2027, 09:00 Paris (CET,
 // UTC+1). Stored as fixed UTC instants so the window is identical regardless
 // of viewer timezone.
-const WINDOW_START_MS = Date.UTC(2026, 10, 9, 8, 0, 0);
-const WINDOW_END_MS = Date.UTC(2026, 11, 9, 8, 0, 0);
+const WINDOW_START_MS = Date.UTC(2026, 11, 2, 8, 0, 0);
+const WINDOW_END_MS = Date.UTC(2027, 0, 2, 8, 0, 0);
 
 // Read once per render on the client; nothing notifies a change, and a
 // dismissal in this tab is tracked in state instead.
@@ -55,13 +55,13 @@ export function LaunchBanner() {
     <div className="relative bg-primary text-primary-foreground">
       <div className="mx-auto flex items-center justify-center gap-2 px-10 py-4 text-center">
         <p>
-          <span aria-hidden="true">🎉</span> Faster Fixes now works on videos
-          too. Share a link, get timestamped client feedback.{" "}
+          <span aria-hidden="true">🎙️</span> New: screen recording with voice.
+          Clients show the bug and talk you through it.{" "}
           <Link
-            href="/#video-review"
+            href="/docs/widget/narrated-recording"
             className="font-medium underline underline-offset-2"
           >
-            See how it works
+            Read the docs
           </Link>
         </p>
       </div>

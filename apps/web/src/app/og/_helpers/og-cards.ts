@@ -34,6 +34,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "never have to decode",
     tags: ["Page URL", "Console logs", "Session replay"],
   },
+  "/features/narrated-recording": {
+    eyebrow: "Narrated recording",
+    title: "Clients talk through the bug, your agent reads every word",
+    highlight: "every word",
+    tags: ["Voice transcript", "Page replay", "Console logs"],
+  },
   "/pricing": {
     eyebrow: "Pricing",
     title: "Flat $20 a month. Not per seat.",
@@ -110,6 +116,24 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     title: "The open-source Marker.io alternative",
     highlight: "open-source",
     tags: ["Free self-hosted", "Flat rate", "MCP server"],
+  },
+  "/alternatives/markup-io": {
+    eyebrow: "Alternatives",
+    title: "The best Markup.io alternatives in 2026",
+    highlight: "Markup.io alternatives",
+    tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/userback": {
+    eyebrow: "Alternatives",
+    title: "The best Userback alternatives in 2026",
+    highlight: "Userback alternatives",
+    tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/bugherd": {
+    eyebrow: "Alternatives",
+    title: "The best BugHerd alternatives in 2026",
+    highlight: "BugHerd alternatives",
+    tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/vs/markup-io": {
     eyebrow: "Comparison",

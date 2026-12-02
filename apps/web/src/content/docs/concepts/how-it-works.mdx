@@ -11,7 +11,7 @@ The widget runs in the reviewer's browser. In feedback mode, a hint next to the 
 
 When they make a Selection:
 
-- A screenshot of the viewport is captured (excluding widget UI)
+- A screenshot of the viewport is captured (excluding widget UI), unless the site [turned it off](/docs/widget/recording#turning-off-the-screenshot)
 - A smart DOM selector is generated with fallback strategies. For an area, it targets the area's container: the smallest element that holds the whole rectangle.
 - On React sites, the React component tree is extracted (dev builds)
 - Browser metadata is collected (name, version, OS, viewport)

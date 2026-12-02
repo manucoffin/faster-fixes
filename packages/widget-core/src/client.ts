@@ -3,12 +3,18 @@ import type {
   CreateFeedbackResponse,
   FeedbackClient,
   FeedbackListResponse,
+  NarratedRecordingUpload,
+  NarratedRecordingUploadOptions,
+  NarratedRecordingUploadResult,
   RecordingDetails,
   UpdateFeedbackData,
   UpdateFeedbackResponse,
   WidgetConfig,
 } from "./types.js";
 import { DEFAULT_API_ORIGIN } from "./constants.js";
+
+// The code the widget API answers with when the Plan's capacity is reached.
+const RESOURCE_LIMIT_EXCEEDED = "RESOURCE_LIMIT_EXCEEDED";
 
 export type ClientOptions = {
   apiKey: string;
@@ -27,7 +33,7 @@ export class FasterFixesClient implements FeedbackClient {
     );
   }
 
-  private headers(reviewerToken?: string): HeadersInit {
+  private headers(reviewerToken?: string) {
     const h: Record<string, string> = {
       "X-API-Key": this.apiKey,
     };
@@ -138,6 +144,77 @@ export class FasterFixesClient implements FeedbackClient {
       body: formData,
     });
   }
+
+  /**
+   * Sends a narrated Recording and its Feedback in one atomic request
+   * (ADR-0029). `XMLHttpRequest` rather than `fetch`, which reports no upload
+   * progress. Never rejects: every ending is a result.
+   */
+  sendNarratedRecording(
+    { recordingId, data, events, audio }: NarratedRecordingUpload,
+    reviewerToken: string,
+    { onProgress }: NarratedRecordingUploadOptions = {},
+  ): Promise<NarratedRecordingUploadResult> {
+    const formData = new FormData();
+    formData.append("data", JSON.stringify(data));
+    formData.append("events", events, "events.gz");
+    audio.forEach((segment, position) => {
+      formData.append("audio", segment, `audio-${position}`);
+    });
+
+    const query = new URLSearchParams({ recordingId }).toString();
+    const url = `${this.apiOrigin}/api/v1/feedback/narrated-recording?${query}`;
+
+    return new Promise((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url);
+      for (const [name, value] of Object.entries(this.headers(reviewerToken))) {
+        xhr.setRequestHeader(name, value);
+      }
+      if (onProgress) {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            onProgress(event.loaded / event.total);
+          }
+        };
+      }
+      xhr.onload = () => resolve(toNarratedRecordingResult(xhr));
+      xhr.onerror = () => resolve({ outcome: "failed", status: 0 });
+      xhr.onabort = () => resolve({ outcome: "failed", status: 0 });
+      xhr.ontimeout = () => resolve({ outcome: "failed", status: 0 });
+      xhr.send(formData);
+    });
+  }
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function toNarratedRecordingResult(
+  xhr: XMLHttpRequest,
+): NarratedRecordingUploadResult {
+  const body = parseJson(xhr.responseText);
+  // 200 answers a retry with the Feedback the first request created.
+  if (xhr.status === 200 || xhr.status === 201) {
+    return typeof body === "object" && body !== null && "id" in body
+      ? { outcome: "sent", feedback: body as CreateFeedbackResponse }
+      : { outcome: "failed", status: xhr.status };
+  }
+  if (
+    xhr.status === 403 &&
+    typeof body === "object" &&
+    body !== null &&
+    "code" in body &&
+    body.code === RESOURCE_LIMIT_EXCEEDED
+  ) {
+    return { outcome: "plan-refused" };
+  }
+  return { outcome: "failed", status: xhr.status };
 }
 
 // The error body comes from the network, so its shape is checked rather than trusted.

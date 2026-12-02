@@ -1,4 +1,8 @@
-import { resolveOrganizationPlan } from "@/server/auth/subscription";
+import {
+  checkResourceLimit,
+  getNarratedRecordingAllowance,
+  resolveOrganizationPlan,
+} from "@/server/auth/subscription";
 import { prisma } from "@workspace/db";
 
 type GetWidgetConfigInput = {
@@ -9,19 +13,29 @@ type GetWidgetConfigInput = {
 
 /**
  * What an embedding page needs to render the widget: whether the Project left
- * it on, and whether its Plan still carries the Faster Fixes branding. A
- * Project with no widget config row counts as enabled, so a widget installed
- * before the setting existed keeps working.
+ * it on, whether its Plan still carries the Faster Fixes branding, and what its
+ * Plan allows of a narrated Recording. A Project with no widget config row
+ * counts as enabled, so a widget installed before the setting existed keeps
+ * working. The narrated Recording fields serve display only: the refusal at
+ * the upload is what binds.
  */
 export async function getWidgetConfig({
   organizationId,
   widgetConfig,
 }: GetWidgetConfigInput) {
-  const plan = await resolveOrganizationPlan(organizationId, prisma);
+  const [plan, allowance, feedbackCapacity] = await Promise.all([
+    resolveOrganizationPlan(organizationId, prisma),
+    getNarratedRecordingAllowance(organizationId, prisma),
+    // A narrated Recording is a Feedback: a Plan at its Feedback count cannot
+    // receive one either.
+    checkResourceLimit(organizationId, "feedbacks", prisma),
+  ]);
 
   return {
     enabled: widgetConfig?.enabled ?? true,
     branding: !plan.limits.whiteLabel,
+    narratedRecordingOffered: allowance.allowed && feedbackCapacity.allowed,
+    narratedRecordingMaxDurationSeconds: allowance.maxDurationSeconds,
   };
 }
 

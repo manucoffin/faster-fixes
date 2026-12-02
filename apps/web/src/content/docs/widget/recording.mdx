@@ -3,9 +3,16 @@ title: Recording
 description: What the widget records before each Feedback, what it never records, and how to mask, block or turn it off.
 ---
 
+A Recording takes one of two forms:
+
+- The **automatic Recording**, described on this page, is taken with no step for the Reviewer and covers the moments before their Selection. It holds no voice.
+- The **[narrated Recording](/docs/widget/narrated-recording)** is one the Reviewer makes on purpose, showing the problem while speaking. It replaces the automatic one for its Feedback.
+
+Both are reconstructions of the page, and [masking](#masking-and-blocking-content) applies to both.
+
 ## What it is
 
-A Recording works like a session replay, scoped to a single Feedback: it covers up to about a minute on the page before the Reviewer made the Selection, by clicking an element or dragging over an area. In the inbox, its last instant shows the same Selection frame as the Screenshot. Only Reviewers are recorded, never the other visitors of your site.
+The automatic Recording works like a session replay, scoped to a single Feedback: it covers up to about a minute on the page before the Reviewer made the Selection, by clicking an element or dragging over an area. In the inbox, its last instant shows the same Selection frame as the Screenshot. Only Reviewers are recorded, never the other visitors of your site.
 
 The widget keeps a buffer of the recent past while the page is open and attaches it when the Feedback is submitted, with no extra step for the Reviewer. A Recording is a reconstruction of the page, not a video of the screen, and holds no audio.
 
@@ -52,9 +59,72 @@ Set it on `<body>` to mask all text on the page:
 
 Masking does not apply to the Screenshot. The Screenshot still shows input values and the text of `data-ff-mask` elements. Only `data-ff-block` reaches it: a blocked element is removed from the Screenshot.
 
+### Turning off the Screenshot
+
+To draw the Screenshot, the widget copies the computed styles of every element on the page and fetches its fonts and images again. On a very large page, this can freeze the tab for a moment when the Reviewer makes a Selection.
+
+To keep the Screenshot, add `data-ff-block` to the heavy sections instead: they are left out of the Screenshot, and replaced by a placeholder in the Recording. See [Masking and blocking content](#masking-and-blocking-content).
+
+To turn the Screenshot off, set `captureScreenshot` to `false`. With the script embed, add `data-capture-screenshot="false"` to the script tag. The widget then never takes a Screenshot, neither at the Selection nor after the Feedback is submitted.
+
+<Tabs groupId="embed" items={["React", "Vue", "Angular", "Svelte", "Script embed"]} persist>
+<Tab value="React">
+
+```tsx
+<FeedbackProvider projectId="proj_your_project_id" captureScreenshot={false}>
+  {children}
+</FeedbackProvider>
+```
+
+</Tab>
+<Tab value="Vue">
+
+```ts
+createFasterFixes({
+  projectId: "proj_your_project_id",
+  captureScreenshot: false,
+});
+```
+
+</Tab>
+<Tab value="Angular">
+
+```ts
+provideFasterFixes({
+  projectId: "proj_your_project_id",
+  captureScreenshot: false,
+});
+```
+
+</Tab>
+<Tab value="Svelte">
+
+```ts
+initFasterFixes({
+  projectId: "proj_your_project_id",
+  captureScreenshot: false,
+});
+```
+
+</Tab>
+<Tab value="Script embed">
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_your_project_id"
+  data-capture-screenshot="false"
+></script>
+```
+
+</Tab>
+</Tabs>
+
+The Feedback keeps its Selection, its Diagnostic Trail, its Recording and its Custom metadata. The inbox shows **No screenshot captured** in place of the image. The MCP `get_feedback` tool and the [Agent API](/docs/api-reference/agent-api) return the Feedback without a Screenshot, so coding agents work with less visual context.
+
 ## Turning it off
 
-Set `captureRecording` to `false`. With the script embed, add `data-capture-recording="false"` to the script tag. The recorder is then never loaded.
+Set `captureRecording` to `false`. With the script embed, add `data-capture-recording="false"` to the script tag. This turns off the automatic Recording only: the narrated Recording has its own option, `narratedRecording`, described in [Turning it off](/docs/widget/narrated-recording#turning-it-off).
 
 <Tabs groupId="embed" items={["React", "Vue", "Angular", "Svelte", "Script embed"]} persist>
 <Tab value="React">
@@ -109,7 +179,7 @@ initFasterFixes({
 </Tab>
 </Tabs>
 
-Recording is independent of `captureDiagnostics`: turning off the Diagnostic Trail does not turn off Recording, and the reverse. There is no dashboard setting, and the Reviewer has no way to turn it off.
+Recording is independent of `captureDiagnostics` and `captureScreenshot`: turning off the Diagnostic Trail or the Screenshot does not turn off Recording, and the reverse. There is no dashboard setting, and the Reviewer has no way to turn it off.
 
 ## When a Feedback has no Recording
 

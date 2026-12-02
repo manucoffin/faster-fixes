@@ -1,4 +1,8 @@
-import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
+import {
+  PLAN_LIMITS,
+  PLAN_PRICES,
+  SubscriptionPlanName,
+} from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
 import { SITE_NAME } from "@/app/_constants/seo";
 import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
@@ -8,44 +12,42 @@ import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { VsCrossLinks } from "../_features/vs-cross-links";
-import { MarkupIoBreadcrumb } from "./_features/markup-io-breadcrumb";
+import { VsFaqSection } from "../_features/vs-faq-section";
 import { MarkupIoCapabilitiesSection } from "./_features/markup-io-capabilities-section";
 import { MarkupIoComparisonSection } from "./_features/markup-io-comparison-section";
 import { MarkupIoCtaSection } from "./_features/markup-io-cta-section";
-import {
-  MarkupIoFaqSection,
-  markupIoFaqs,
-} from "./_features/markup-io-faq-section";
+import { markupIoFaqs } from "./_features/markup-io-faqs";
 import { MarkupIoHero } from "./_features/markup-io-hero";
 import { MarkupIoHonestTakeSection } from "./_features/markup-io-honest-take-section";
-import { markupIoPriceRise } from "./_helpers/markup-io-prices";
+import { markupIoPro } from "./_helpers/markup-io-prices";
 import { MarkupIoPricingSection } from "./_features/markup-io-pricing-section";
 import { MarkupIoWhySwitchSection } from "./_features/markup-io-why-switch-section";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
+const proSeats = PLAN_LIMITS[SubscriptionPlanName.Pro].seats;
 
 const pageUrl = `${APP_URL}/vs/markup-io`;
-const title = `Markup.io Alternative: Open-Source & Developer-First | ${SITE_NAME}`;
-const description = `Markup.io raised prices ${markupIoPriceRise}% and killed its free plan. FasterFixes is open-source, self-hostable, $${proPrice}/mo: feedback flows to Claude Code, Cursor, Linear, and Jira.`;
+const title = `Markup.io vs ${SITE_NAME}: pricing, self-hosting, MCP`;
+const description = `Markup.io: ${markupIoPro}/mo for 50 MarkUps, no free plan. ${SITE_NAME}: $0 self-hosted, $${proPrice}/mo for ${proSeats} members, feedback to Linear, Jira and Claude Code.`;
 const datePublished = "2026-05-12T00:00:00.000Z";
-const dateModified = "2026-11-12T00:00:00.000Z";
+const dateModified = "2026-12-02T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/markup-io.
   keywords: [
-    "markup.io alternative",
-    "markup io alternative",
-    "markup.io free alternative",
-    "markup.io open source alternative",
     "markup.io vs faster fixes",
-    "open source visual feedback tool",
+    "markup.io pricing",
+    "markup.io review",
+    "markup.io free plan",
+    "markup.io mcp",
+    "switching from markup.io",
+    "is markup.io worth it",
     "self-hosted feedback widget",
     "visual feedback tool for developers",
-    "MCP server bug reporting",
-    "markup.io competitor",
   ],
   alternates: {
     canonical: pageUrl,
@@ -60,14 +62,13 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div>
-      <MarkupIoBreadcrumb />
       <MarkupIoHero />
-      <MarkupIoWhySwitchSection />
       <MarkupIoComparisonSection />
-      <MarkupIoCapabilitiesSection />
       <MarkupIoPricingSection />
+      <MarkupIoWhySwitchSection />
+      <MarkupIoCapabilitiesSection />
       <MarkupIoHonestTakeSection />
-      <MarkupIoFaqSection />
+      <VsFaqSection faqs={markupIoFaqs} />
       <MarkupIoCtaSection />
       <VsCrossLinks currentSlug="markup-io" />
 
@@ -84,7 +85,7 @@ export default function Page() {
       <BreadcrumbSchema
         items={[
           { name: "Home", url: APP_URL },
-          { name: "Markup.io alternative", url: pageUrl },
+          { name: `Markup.io vs ${SITE_NAME}`, url: pageUrl },
         ]}
       />
       <FaqSchema faqs={markupIoFaqs} />

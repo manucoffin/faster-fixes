@@ -1,0 +1,21 @@
+{
+  "browser": "safari",
+  "spokenLanguage": "fr",
+  "languageHint": ["en", "fr"],
+  "segments": [
+    {
+      "file": "segment-1.mp4",
+      "mimeType": "audio/mp4; codecs=mp4a.40.2",
+      "startedAt": 1796153455457,
+      "bytes": 67294
+    },
+    {
+      "file": "segment-2.mp4",
+      "mimeType": "audio/mp4; codecs=mp4a.40.2",
+      "startedAt": 1796153471806,
+      "bytes": 75347
+    }
+  ],
+  "stoppedAt": 1796153489695,
+  "remuxedSeconds": 33.792
+}

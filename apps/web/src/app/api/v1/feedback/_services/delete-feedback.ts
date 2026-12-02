@@ -10,11 +10,21 @@ type DeleteFeedbackInput = {
  * so this write applies no access rule of its own.
  */
 export async function deleteFeedback({ feedbackId }: DeleteFeedbackInput) {
-  const feedback = await prisma.feedback.delete({ where: { id: feedbackId } });
+  const feedback = await prisma.feedback.delete({
+    where: { id: feedbackId },
+    include: { audioSegments: { select: { assetId: true } } },
+  });
 
-  // The relations only null the references, so the screenshot and Recording
-  // Assets and their stored objects would outlive the Feedback.
-  for (const assetId of [feedback.screenshotId, feedback.recordingId]) {
+  // The relations only null the references or drop the segment rows, so the
+  // screenshot, Recording, audio segment and joined audio Assets and their
+  // stored objects would outlive the Feedback. The transcript cascades.
+  const assetIds = [
+    feedback.screenshotId,
+    feedback.recordingId,
+    ...feedback.audioSegments.map((segment) => segment.assetId),
+    feedback.joinedAudioId,
+  ];
+  for (const assetId of assetIds) {
     if (assetId) await deleteAsset(assetId);
   }
 }

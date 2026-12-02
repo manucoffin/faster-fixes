@@ -13,6 +13,10 @@ import {
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -134,6 +138,13 @@ const rows: VsComparisonRow[] = [
     cells: [
       { type: "yes", note: "Last minute before each feedback · all plans" },
       { type: "yes", note: "Last 3 min before each report · Team+" },
+    ],
+  },
+  {
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      { type: "no", note: "In development" },
     ],
   },
   {

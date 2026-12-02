@@ -60,6 +60,9 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// A recent period start, so the current month of a paid Plan always holds now.
+export const SUBSCRIPTION_PERIOD_START = new Date(Date.now() - 60 * 60 * 1000);
+
 /** An active paid Subscription, as the Plan resolution reads it back. */
 export function subscriptionRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -67,6 +70,8 @@ export function subscriptionRow(overrides: Record<string, unknown> = {}) {
     referenceId: ORGANIZATION_ID,
     plan: "pro",
     status: "active",
+    createdAt: SUBSCRIPTION_PERIOD_START,
+    periodStart: SUBSCRIPTION_PERIOD_START,
     periodEnd: null,
     ...overrides,
   };
@@ -76,6 +81,7 @@ export const widgetApiPrisma = {
   project: { findFirst: vi.fn() },
   reviewer: { findFirst: vi.fn() },
   subscription: { findFirst: vi.fn() },
+  asset: { findMany: vi.fn(), deleteMany: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -84,6 +90,7 @@ export const widgetApiPrisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
@@ -91,6 +98,7 @@ export const widgetApiPrisma = {
 export const getSignedAssetUrlDouble = vi.fn();
 export const inngestSendDouble = vi.fn();
 export const putObjectDouble = vi.fn();
+export const deleteObjectsDouble = vi.fn();
 export const createAssetDouble = vi.fn();
 
 /**
@@ -107,11 +115,21 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.feedback.count.mockResolvedValue(0);
   widgetApiPrisma.feedback.findFirst.mockResolvedValue(feedbackRow());
   widgetApiPrisma.feedback.findMany.mockResolvedValue([]);
+  widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(0);
+  widgetApiPrisma.narratedRecordingUsage.create.mockResolvedValue({});
+  // The batch form: every operation has already been issued, so the
+  // transaction settles them together.
+  widgetApiPrisma.$transaction.mockImplementation((operations: unknown) =>
+    Array.isArray(operations) ? Promise.all(operations) : undefined,
+  );
   allowRateLimit();
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
   inngestSendDouble.mockResolvedValue(undefined);
   putObjectDouble.mockResolvedValue(undefined);
+  deleteObjectsDouble.mockResolvedValue({ errors: [] });
+  widgetApiPrisma.asset.findMany.mockResolvedValue([]);
+  widgetApiPrisma.asset.deleteMany.mockResolvedValue({ count: 0 });
   createAssetDouble.mockResolvedValue({ id: SCREENSHOT_ASSET_ID });
 
   vi.spyOn(console, "info").mockImplementation(() => {});

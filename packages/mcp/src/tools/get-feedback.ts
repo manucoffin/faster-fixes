@@ -15,7 +15,7 @@ export function registerGetFeedback(
     {
       title: "Get Feedback",
       description:
-        "Get one feedback item in full, as markdown, with its screenshot as an image. When the feedback has a recording, a Timeline section lists what the reviewer did before submitting (clicks, typing, navigations, scrolling), merged in time order with the console logs and network requests, and ends with the selected element. Works for page and video feedback alike. Use the feedback ID from list_feedbacks.",
+        'Get one feedback item in full, as markdown, with its screenshot as an image. When the feedback has a recording, a Timeline section lists what the reviewer did before submitting (clicks, typing, navigations, scrolling), merged in time order with the console logs and network requests, and ends with the selected element. A narrated recording, where the reviewer spoke while browsing, comes with the transcript of what they said: each sentence sits in the Timeline at its instant, and the whole text is under "What\'s wrong" after the note. When the transcript is still pending, the document says so: call get_feedback again a minute later to read it. Works for page and video feedback alike. Use the feedback ID from list_feedbacks.',
       inputSchema: {
         feedback_id: z.string().uuid().describe("The feedback item ID"),
       },

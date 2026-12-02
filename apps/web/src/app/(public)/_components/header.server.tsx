@@ -109,6 +109,11 @@ export async function Header() {
                     links: featureLinks.map((feature) => ({
                       href: feature.href,
                       label: feature.navLabel ?? feature.title,
+                      icon: (
+                        <feature.icon
+                          className={cn("size-4", feature.iconClassName)}
+                        />
+                      ),
                     })),
                   },
                   { title: "Integrations", links: integrationLinks },
@@ -184,13 +189,24 @@ export async function Header() {
                         <li key={feature.slug}>
                           <Link
                             href={feature.href}
-                            className="flex flex-col gap-1 rounded-sm p-2 transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            className="flex flex-row items-start gap-3 rounded-sm p-2 transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                           >
-                            <span className="text-sm font-medium">
-                              {feature.navLabel ?? feature.title}
+                            <span
+                              className={cn(
+                                "flex size-7 shrink-0 items-center justify-center rounded-md",
+                                feature.iconTileClassName,
+                                feature.iconClassName,
+                              )}
+                            >
+                              <feature.icon className="size-4" />
                             </span>
-                            <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">
-                              {feature.summary}
+                            <span className="flex flex-col gap-1">
+                              <span className="text-sm font-medium">
+                                {feature.navLabel ?? feature.title}
+                              </span>
+                              <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                                {feature.summary}
+                              </span>
                             </span>
                           </Link>
                         </li>

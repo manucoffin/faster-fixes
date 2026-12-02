@@ -61,6 +61,10 @@ export const WIDGET_CSS = `
     border-radius: 24px;
   }
 
+  .toolbar[data-controls="4"][data-state="expanded"] {
+    height: 148px;
+  }
+
   .toolbar[data-state="collapsed"]:hover {
     transform: scale(1.05);
   }
@@ -440,6 +444,152 @@ export const WIDGET_CSS = `
     margin: 0 0 8px;
     color: #dc2626;
     font-size: 13px;
+  }
+
+  /* The narrated Recording flow, beside the toolbar. */
+  .card {
+    width: 300px;
+    padding: 14px;
+    border-radius: var(--ff-radius);
+    background-color: var(--ff-background);
+    color: var(--ff-foreground);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    font: 14px/1.4 var(--ff-font-family);
+    pointer-events: auto;
+  }
+
+  /* Stands in the toolbar's place while a narrated Recording runs. */
+  .pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 40px;
+    padding: 10px 4px 4px;
+    box-sizing: border-box;
+    border-radius: 20px;
+    background-color: var(--ff-background);
+    color: var(--ff-foreground);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    font: 500 11px/1 var(--ff-font-family);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pill-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #ef4444;
+    animation: ff-recording-pulse 1.4s ease-in-out infinite;
+  }
+
+  /* Beside the pill in the last seconds, in a warning colour. */
+  .pill-time-left {
+    padding: 6px 8px;
+    border-radius: calc(var(--ff-radius) - 2px);
+    background-color: var(--ff-background);
+    color: #fbbf24;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    font: 500 12px/1.3 var(--ff-font-family);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* A passing line, such as the voice recorded again after a page load. */
+  .pill-time-left.is-notice {
+    color: var(--ff-foreground);
+  }
+
+  .pill-stop {
+    margin-left: 0;
+    color: var(--ff-foreground);
+    cursor: pointer;
+  }
+
+  /* Widens to hold "Discard?" while it asks. */
+  .pill-discard {
+    margin-left: 0;
+    width: auto;
+    min-width: 32px;
+    color: var(--ff-foreground);
+    font: 500 11px/1 var(--ff-font-family);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pill-stop:focus-visible,
+  .pill-discard:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 1px;
+  }
+
+  /* Read by a screen reader, never seen. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  @keyframes ff-recording-pulse {
+    50% { opacity: 0.35; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pill-dot {
+      animation: none;
+    }
+  }
+
+  /* Translated labels may not fit on one row. */
+  .card .actions {
+    flex-wrap: wrap;
+  }
+
+  .card-title {
+    margin: 0 0 6px;
+    font-weight: 600;
+  }
+
+  .card-text {
+    margin: 0 0 10px;
+    color: #a1a1aa;
+    font-size: 13px;
+  }
+
+  .card-note {
+    min-height: 64px;
+    margin-bottom: 10px;
+  }
+
+  .card-note:disabled {
+    opacity: 0.6;
+  }
+
+  .card-progress {
+    height: 4px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    border-radius: 2px;
+    background-color: #3f3f46;
+  }
+
+  .card-progress-fill {
+    width: 0;
+    height: 100%;
+    background-color: var(--ff-accent);
+    transition: width 0.2s ease-out;
+  }
+
+  .card-progress-text {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card-progress-fill {
+      transition: none;
+    }
   }
 
   .list {

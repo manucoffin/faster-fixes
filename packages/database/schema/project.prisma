@@ -81,7 +81,7 @@ model Feedback {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  status  String @default("new")
+  status  String  @default("new")
   comment String
   pageUrl String?
 
@@ -124,7 +124,7 @@ model Feedback {
   // the replay format version are the ones the Widget declared at upload.
   // Never selected on the widget read path.
   recordingId            String?
-  recording              Asset?  @relation("FeedbackRecording", fields: [recordingId], references: [id], onDelete: SetNull)
+  recording              Asset?                 @relation("FeedbackRecording", fields: [recordingId], references: [id], onDelete: SetNull)
   recordingDurationMs    Int?
   recordingFormatVersion Int?
   // The steps derived from the Recording file, `{ startedAt, endedAt, steps }`,
@@ -133,6 +133,32 @@ model Feedback {
   // Recording must clear both.
   recordingSteps         Json?
   recordingStepsVersion  Int?
+  // The form of the Recording: "automatic" (taken before a Selection, attached
+  // after creation) or "narrated" (the subject of its Feedback, created with
+  // it, ADR-0027). Null when the Feedback has no Recording.
+  recordingForm          String?
+  // The identifier the Widget generated when a narrated Recording started, so a
+  // retried upload answers with the Feedback already created (ADR-0029). Null
+  // for every other Feedback.
+  recordingClientId      String?
+  // `{ languages, documentLang }` the Widget read when it sent a narrated
+  // Recording: a hint for its transcription.
+  languageHint           Json?
+  audioSegments          FeedbackAudioSegment[]
+  // The narrated Recording's audio segments joined into one file, with its
+  // duration set, in the container the browser recorded. Null until the
+  // background job has joined them, and when it could not. Removing the
+  // Recording must clear the four columns.
+  joinedAudioId          String?
+  joinedAudio            Asset?                 @relation("FeedbackJoinedAudio", fields: [joinedAudioId], references: [id], onDelete: SetNull)
+  joinedAudioContentType String?
+  joinedAudioDurationMs  Int?
+  // One entry per joined part, `{ offsetMs, startedAt, durationMs }`: its
+  // offset in the joined file, its start on the Recording's wall clock and its
+  // duration. The only record of a page-load gap once the segments are gone.
+  audioMap               Json?
+  // Never selected on the widget read path.
+  transcript             FeedbackTranscript?
 
   assigneeId String?
   assignee   Member? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
@@ -144,11 +170,59 @@ model Feedback {
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
 
+  @@unique([projectId, recordingClientId])
   @@index([projectId])
   @@index([reviewerId])
   @@index([assigneeId])
   @@index([videoId])
   @@map("feedback")
+}
+
+/// One audio part of a narrated Recording, in the container the browser wrote,
+/// kept as uploaded. `startedAt` is on the Recording's wall clock, the same as
+/// its events, so the audio can be joined and synchronised later.
+model FeedbackAudioSegment {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  assetId    String
+  asset      Asset    @relation("FeedbackAudioSegment", fields: [assetId], references: [id], onDelete: Cascade)
+
+  position    Int
+  contentType String
+  startedAt   DateTime
+  durationMs  Int
+
+  @@unique([feedbackId, position])
+  @@index([assetId])
+  @@map("feedback_audio_segments")
+}
+
+/// The transcript of a narrated Recording's voice, one per Feedback. Written
+/// `pending` with the Feedback when the instance transcribes; absent when it
+/// does not, which is not a state of its own.
+model FeedbackTranscript {
+  feedbackId String   @id
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // `pending`, `ready`, `empty` or `unavailable`.
+  state         String    @default("pending")
+  // The language the provider detected, when it returned one.
+  language      String?
+  // `[{ text, startedAt, endedAt }]`, instants on the Recording's wall clock.
+  // Empty in every state but `ready`.
+  sentences     Json      @default("[]")
+  // Stored so a list titles a row without loading every sentence. Empty in
+  // every state but `ready`.
+  firstSentence String    @default("")
+  // When the transcript last left `pending`.
+  settledAt     DateTime?
+
+  @@map("feedback_transcripts")
 }
 
 /// A Feedback's place within its Status column (ADR-0017). Kept out of the

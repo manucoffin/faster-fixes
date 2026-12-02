@@ -13,10 +13,13 @@ import { describe, expect, it } from "vitest";
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const publicRoutesDir = path.join(sourceDir, "app/(public)");
 const registryFile = "app/(public)/_helpers/competitor-prices.ts";
-// The registry and its formatters, whose docs show sample amounts.
+// The registry and its formatters, whose docs show sample amounts, and the
+// illustrations that draw a mock storefront with its own prices.
 const exemptFiles = [
   registryFile,
   "app/(public)/_helpers/format-competitor-price.ts",
+  "app/(public)/features/narrated-recording/_components/illustrations/narrated-hero-animation.tsx",
+  "app/(public)/features/narrated-recording/_components/illustrations/reconstruction-vs-video-animation.tsx",
 ];
 
 // Amounts that are not a vendor's price: the self-hosted $0, the mock

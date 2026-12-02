@@ -18,6 +18,7 @@
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
         "BASE_URL",
+        "NEXT_RUNTIME",
 
         "NEXT_PUBLIC_STRIPE_PUBLIC_KEY",
         "STRIPE_SECRET_KEY",
@@ -81,7 +82,13 @@
 
         "GITHUB_APP_ID",
         "GITHUB_PRIVATE_KEY",
-        "GITHUB_WEBHOOK_SECRET"
+        "GITHUB_WEBHOOK_SECRET",
+
+        // Transcription is off while TRANSCRIPTION_PROVIDER is unset.
+        "TRANSCRIPTION_PROVIDER",
+        "TRANSCRIPTION_API_KEY",
+        "TRANSCRIPTION_BASE_URL",
+        "TRANSCRIPTION_MODEL"
       ]
     }
   }

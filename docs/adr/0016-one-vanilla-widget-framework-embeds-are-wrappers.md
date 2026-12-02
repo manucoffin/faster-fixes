@@ -98,3 +98,10 @@ A **Recording** (ADR-0021) needs a DOM recorder of about 24 KB gzipped, next to 
 - **The cost on the page is bounded three ways**, with figures set at implementation: past a threshold of mutations the current slice of the buffer is dropped and recording resumes with the next one; no periodic snapshot is taken while the tab is hidden; pointer movement and scrolling are sampled. The recorder stays on the main thread.
 
 Rejected: bundling the recorder into the script (every visitor without a token pays for it); loading it at idle or on first interaction (shorter coverage, nobody protected). Left for later: loading `modern-screenshot` the same way, which would lighten the script further but makes a failed load cost a Screenshot.
+
+## Amendment 2026-11-30: the recorder also loads on demand for a narrated Recording
+
+The amendment of 2026-11-11 loads the recorder only when `captureRecording` is not `false`. The **narrated Recording** (ADR-0027) has an option of its own, `narratedRecording` (default `true`, `data-narrated-recording` on the script tag), independent of `captureRecording` (issue #512).
+
+- **With `captureRecording` at `false` and `narratedRecording` left on, the recorder loads on demand**, when the Reviewer starts a narrated Recording. With both at `false` it is never loaded.
+- **The recorder file's size ceiling covers the audio code** (the microphone, the local persistence, the resume after a full page load): it lives in that file, never in the script.

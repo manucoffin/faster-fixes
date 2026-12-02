@@ -3,13 +3,19 @@ import {
   PLAN_PRICES,
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
+import Link from "next/link";
 
 import { COMPETITOR_PRICES } from "../../../_helpers/competitor-prices";
 import { formatPrice } from "../../../_helpers/format-competitor-price";
+import { SectionBody } from "../../../features/_components/section-body";
 import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import { VsSection } from "../../_features/vs-section";
 
@@ -95,8 +101,14 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
-    label: "Screen recording",
-    cells: [{ type: "no" }, { type: "yes", note: "Annotated · all plans" }],
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      {
+        type: "yes",
+        note: `Screen video with voice · transcript on ${business.name}+`,
+      },
+    ],
   },
   {
     label: "MCP server for AI coding agents",
@@ -144,6 +156,12 @@ export function UserbackComparisonSection() {
           footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 12, 2026."
         />
       </div>
+      <SectionBody className="mt-4 max-w-3xl text-sm">
+        <p>
+          Comparing more than one tool? See{" "}
+          <Link href="/alternatives/userback">all Userback alternatives</Link>.
+        </p>
+      </SectionBody>
     </VsSection>
   );
 }

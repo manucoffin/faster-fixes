@@ -28,6 +28,27 @@ export function anchorBelow(reference: Element, floating: HTMLElement) {
   });
 }
 
+/**
+ * Keeps `floating` beside `reference` on `side`, flipped to the other side and
+ * shifted to stay on screen. Returns the function that stops it.
+ */
+export function anchorBeside(
+  reference: Element,
+  floating: HTMLElement,
+  side: "left" | "right",
+) {
+  return autoUpdate(reference, floating, () => {
+    void computePosition(reference, floating, {
+      strategy: "fixed",
+      placement: side,
+      middleware: [offset(12), flip(), shift({ padding: 8 })],
+    }).then(({ x, y }) => {
+      floating.style.left = `${x}px`;
+      floating.style.top = `${y}px`;
+    });
+  });
+}
+
 export function createActionButton(
   document: Document,
   text: string,

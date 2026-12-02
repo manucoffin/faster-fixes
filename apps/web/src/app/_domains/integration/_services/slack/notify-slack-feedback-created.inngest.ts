@@ -4,7 +4,11 @@ import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { postMessage } from "./slack-client";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import { feedbackCreatedEvent } from "@/server/inngest/events";
@@ -33,7 +37,7 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
     if (!link.enabled) return { skipped: "slack_link_disabled" };
     if (!link.linkHealthy) return { skipped: "slack_link_unhealthy" };
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
@@ -51,6 +55,9 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
       feedback: {
         reviewerName: feedback.reviewer.name,
         comment: feedback.comment,
+        recordingDurationMs: feedback.recordingDurationMs,
+        recordingForm: feedback.recordingForm,
+        firstSentence: readTitleFirstSentence(feedback.transcript),
         pageUrl: feedback.pageUrl,
         browserName: feedback.browserName,
         os: feedback.os,
@@ -114,6 +121,8 @@ function readFeedback(feedbackId: string) {
       reviewer: { select: { name: true } },
       video: { select: { title: true } },
       screenshot: { select: { key: true, bucket: true, provider: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
       recording: { select: { id: true } },
       slackMessage: { select: { id: true } },
       project: {

@@ -14,6 +14,8 @@ import { refreshJiraInstallationWebhooks } from "@/app/_domains/integration/_ser
 import { refreshJiraWebhooks } from "@/app/_domains/integration/_services/jira/refresh-jira-webhooks.inngest";
 import { scanTestimonialRequests } from "@/app/_domains/testimonial/_services/scan-testimonial-requests.inngest";
 import { sendTestimonialRequestSequence } from "@/app/_domains/testimonial/_services/send-testimonial-request-sequence.inngest";
+import { processNarratedRecording } from "@/app/_domains/feedback/_services/process-narrated-recording.inngest";
+import { notifyNarratedRecordingLimitReached } from "@/app/_domains/subscription/_services/notify-narrated-recording-limit-reached.inngest";
 import { reapAbandonedVideoUploads } from "@/app/_domains/video/_services/reap-abandoned-video-uploads.inngest";
 import { sendWelcomeEmail } from "@/app/_domains/user/_services/send-welcome-email.inngest";
 import { syncFeedbackStatusToGitHub } from "@/app/_domains/integration/_services/github/sync-feedback-status-to-github.inngest";
@@ -59,5 +61,7 @@ export const { GET, POST, PUT } = serve({
     notifySlackFeedbackCreated,
     updateSlackFeedbackMessage,
     reapAbandonedVideoUploads,
+    processNarratedRecording,
+    notifyNarratedRecordingLimitReached,
   ],
 });

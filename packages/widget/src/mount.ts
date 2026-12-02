@@ -12,6 +12,8 @@ import { resolveAreaContainer } from "./area-container.js";
 import { createAreaFrame } from "./area-frame.js";
 import { createCommentPopover } from "./comment-popover.js";
 import { createFeedbackList } from "./feedback-list.js";
+import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
+import { createNarratedFlow } from "./narrated-flow.js";
 import { buildFeedbackPayload } from "./feedback-payload.js";
 import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
@@ -25,10 +27,11 @@ import {
 import type { ResolvedDisplayOptions } from "./options.js";
 import type { PinPoint } from "./pin-placement.js";
 import { createPinPopover } from "./pin-popover.js";
-import { createPinLayer, resolveTarget } from "./pins.js";
+import { anchorBeside, anchorBelow } from "./popover-shell.js";
+import { createPinLayer, hasSelection, resolveTarget } from "./pins.js";
 import type {
+  LoadRecorder,
   PageRecording,
-  RecorderModule,
   RecordingFile,
 } from "./recorder/contract.js";
 import { uploadRecording } from "./recording-upload.js";
@@ -49,11 +52,20 @@ type MountInput = {
   reviewerToken: string;
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
-  recorder: Promise<RecorderModule | null> | undefined;
+  /**
+   * Fetches the recorder file: at mount for the automatic Recording, else on
+   * "Start recording". Without it there is no Recording.
+   */
+  loadRecorder: LoadRecorder | undefined;
+  /** Where a narrated Recording can be made; `null` leaves the control out. */
+  narratedRecording: NarratedRecordingOffer | null;
+  /** Whether a narrated Recording already made is resumed or offered here. */
+  narratedTakesPart: boolean;
 };
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
-type WidgetMode = "idle" | "annotating" | "selected";
+// `narrated` hands the Widget to the narrated flow, which keeps its own steps.
+type WidgetMode = "idle" | "annotating" | "selected" | "narrated";
 
 const sessionStore = () => window.sessionStorage;
 
@@ -61,10 +73,12 @@ const sessionStore = () => window.sessionStorage;
 const PENDING_ACTIVATE_DELAY_MS = 100;
 const PENDING_SCROLL_DELAY_MS = 200;
 
-// Resolved and closed Feedback stay in the list but get no pin.
+// Resolved and closed Feedback stay in the list but get no pin, nor does a
+// Feedback without a Selection.
 function isOpenOnPage(item: FeedbackItem, url: string) {
   return (
     item.pageUrl === url &&
+    hasSelection(item) &&
     item.status !== "resolved" &&
     item.status !== "closed"
   );
@@ -94,7 +108,9 @@ export function mountWidget({
   client,
   reviewerToken,
   branding,
-  recorder: recorderFile,
+  loadRecorder,
+  narratedRecording,
+  narratedTakesPart,
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
@@ -123,7 +139,7 @@ export function mountWidget({
   // The recorder file may still be on its way; it starts when it arrives.
   let recording: PageRecording | null = null;
   if (options.captureRecording) {
-    void recorderFile?.then((module) => {
+    void loadRecorder?.().then((module) => {
       if (module && !destroyed) recording = module.startRecording();
     });
   }
@@ -134,16 +150,21 @@ export function mountWidget({
     element: Element;
     pinPoint: PinPoint;
     geometry: SelectionGeometry;
-    screenshot: Promise<Blob | null>;
+    /** Null when the site turned Screenshots off. */
+    screenshot: Promise<Blob | null> | null;
     recording: Promise<RecordingFile | null> | null;
   } | null = null;
 
   function setMode(next: WidgetMode) {
+    // Read before the card or pill hides, which drops the focus to the page.
+    const returnFocus = next !== "narrated" && narrated.hasFocus();
     mode = next;
+    if (next !== "narrated") narrated.leave();
     // Annotating and commenting take over the page; a pin popover would sit in the way.
     if (next !== "idle") closePinPopover();
-    toolbar.setActive(next !== "idle");
-    if (next === "idle") setListOpen(false);
+    // The card stands beside the collapsed button, in the list's place.
+    toolbar.setActive(next === "annotating" || next === "selected");
+    if (next === "idle" || next === "narrated") setListOpen(false);
     if (next === "annotating") annotation.start();
     else annotation.stop();
     if (next !== "selected") {
@@ -152,6 +173,8 @@ export function mountWidget({
       areaFrame.hide();
       recording?.resume();
     }
+    // Keyboard users land back on the toolbar, never on the page's top.
+    if (returnFocus) toolbar.focus();
   }
 
   const overlay = document.createElement("div");
@@ -200,7 +223,11 @@ export function mountWidget({
       isOpenOnPage(item, window.location.href),
     );
     pinLayer.render(pinned);
-    pinPopover.sync(pinned);
+    // A narrated Recording's Feedback has no pin: its popover opens from the list.
+    pinPopover.sync([
+      ...pinned,
+      ...next.filter((item) => item.narratedRecording),
+    ]);
     list.render(next);
     state.set({ feedbackItems: next });
   }
@@ -224,16 +251,38 @@ export function mountWidget({
       );
       void loadFeedback();
     },
-    onClose: () => pinLayer.setActive(null),
+    onClose() {
+      popoverOnList = false;
+      pinLayer.setActive(null);
+    },
   });
+  let popoverOnList = false;
 
   function openPinPopover(item: FeedbackItem, pin: HTMLElement) {
-    pinPopover.open(item, pin);
+    pinPopover.open(item, {
+      follow: (floating) => anchorBelow(pin, floating),
+      returnFocus: () => pin.focus(),
+    });
+    popoverOnList = false;
     pinLayer.setActive(item);
+  }
+
+  // Beside the list, on the side away from the screen edge the list slides from.
+  function openListPopover(item: FeedbackItem) {
+    const side = options.position.includes("right") ? "left" : "right";
+    pinPopover.open(item, {
+      follow: (floating) => anchorBeside(list.element, floating, side),
+      returnFocus: () => {
+        if (list.isOpen) list.focusRow(item.id);
+      },
+    });
+    popoverOnList = true;
+    pinLayer.setActive(null);
   }
 
   function closePinPopover() {
     pinPopover.close();
+    popoverOnList = false;
     pinLayer.setActive(null);
   }
 
@@ -339,7 +388,9 @@ export function mountWidget({
       element,
       pinPoint,
       geometry,
-      screenshot: captureViewportScreenshot(),
+      screenshot: options.captureScreenshot
+        ? captureViewportScreenshot()
+        : null,
       recording: pendingRecording,
     };
     popover.open(reference);
@@ -374,7 +425,10 @@ export function mountWidget({
         );
         areaFrame.follow(container, area);
       },
-      onCancel: () => setMode("idle"),
+      onCancel() {
+        // Escape from inside the Feedback popover closes the popover only.
+        if (!pinPopover.hasFocus) setMode("idle");
+      },
     },
   );
 
@@ -396,7 +450,8 @@ export function mountWidget({
         recordingFile ? { ...payload, recordingFollows: true } : payload,
         reviewerToken,
       );
-      void attachScreenshot(created.id, screenshot);
+      // Without a capture, the fallback must not run either: it would take one.
+      if (screenshot) void attachScreenshot(created.id, screenshot);
       if (recordingFile) attachRecording(created.id, recordingFile);
       if (destroyed) return;
       setFeedbackItems([...state.current.feedbackItems, created]);
@@ -412,6 +467,16 @@ export function mountWidget({
     { labels: options.labels, position: options.position, branding },
     {
       onSelect(item) {
+        // No pin to reach on its page: the popover opens from the list, wherever it started.
+        if (item.narratedRecording) {
+          if (pinPopover.itemId === item.id) {
+            pinPopover.dismiss();
+            return;
+          }
+          if (mode === "selected") setMode("annotating");
+          openListPopover(item);
+          return;
+        }
         if (item.pageUrl !== window.location.href) {
           if (!isNavigableUrl(item.pageUrl)) return;
           storePendingFeedback(sessionStore, item.id);
@@ -426,22 +491,55 @@ export function mountWidget({
   );
 
   function setListOpen(open: boolean) {
+    if (!open && popoverOnList) closePinPopover();
     list.setOpen(open);
     toolbar.setListShown(open);
   }
+
+  const narrated = createNarratedFlow({
+    document,
+    shadow,
+    options,
+    client,
+    reviewerToken,
+    loadRecorder,
+    offer: narratedRecording,
+    takesPart: narratedTakesPart,
+    host: {
+      enter: () => setMode("narrated"),
+      exit: setMode,
+      setToolbarHidden(hidden) {
+        toolbar.element.hidden = hidden;
+      },
+      pageRecording: () => recording,
+      diagnostics: () => recorder,
+      onSent(sent, screenshot) {
+        if (screenshot) void attachScreenshot(sent.id, screenshot);
+        // A retry answered with the Feedback already created must not list it twice.
+        setFeedbackItems([
+          ...state.current.feedbackItems.filter(({ id }) => id !== sent.id),
+          sent,
+        ]);
+        void loadFeedback();
+      },
+    },
+  });
 
   const toolbar = createToolbar(document, options, {
     onStart: () => setMode("annotating"),
     onExit: () => setMode("idle"),
     onTogglePins: togglePins,
     onToggleList: () => setListOpen(!list.isOpen),
+    ...(narrated.open && { onNarrate: narrated.open }),
   });
   toolbar.setListShown(false);
 
   const stack = document.createElement("div");
   stack.className = "stack";
   applyStackLayout(stack, options.position);
-  stack.append(toolbar.element, list.element);
+  // First, so it sits nearest the screen edge in the toolbar's place.
+  stack.append(...narrated.pill, toolbar.element, list.element);
+  if (narrated.card) stack.append(narrated.card);
   shadow.append(overlay, hint, stack);
 
   // A client-side route change shows the new page's pins and drops the active item.
@@ -453,6 +551,7 @@ export function mountWidget({
   let destroyed = false;
   document.body.appendChild(host);
   void loadFeedback();
+  narrated.offerHeld();
 
   function togglePins() {
     const showPins = !state.current.showPins;
@@ -502,6 +601,7 @@ export function mountWidget({
       // Dropped first: the teardown below is not a state change to report.
       state.clear();
       state.set({ isVisible: false });
+      narrated.destroy();
       setMode("idle");
       closePinPopover();
       list.close();

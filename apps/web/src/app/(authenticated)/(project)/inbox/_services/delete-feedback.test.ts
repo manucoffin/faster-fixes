@@ -17,6 +17,8 @@ type FakeFeedback = {
   status: string;
   screenshotId: string | null;
   recordingId: string | null;
+  audioSegments: Array<{ assetId: string }>;
+  joinedAudioId: string | null;
   project: { organizationId: string };
 };
 
@@ -37,6 +39,8 @@ const archived: FakeFeedback = {
   status: "closed",
   screenshotId: null,
   recordingId: null,
+  audioSegments: [],
+  joinedAudioId: null,
   project: { organizationId: "org_1" },
 };
 
@@ -88,5 +92,48 @@ describe("deleteFeedback", () => {
 
     expect(deleteAsset).toHaveBeenCalledWith("asset_1");
     expect(deleteAsset).toHaveBeenCalledWith("recording_1");
+  });
+
+  it("frees the events and every audio segment of a narrated Recording", async () => {
+    const db = fakeDb(
+      {
+        ...archived,
+        recordingId: "events_1",
+        audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
+      },
+      { id: "member_1" },
+    );
+
+    await deleteFeedback(input, db);
+
+    expect(db.feedback.findUnique).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+      include: {
+        project: { select: { organizationId: true } },
+        audioSegments: { select: { assetId: true } },
+      },
+    });
+    expect(vi.mocked(deleteAsset).mock.calls).toEqual([
+      ["events_1"],
+      ["audio_1"],
+      ["audio_2"],
+    ]);
+  });
+
+  it("frees the joined audio of a narrated Recording", async () => {
+    const db = fakeDb(
+      { ...archived, recordingId: "events_1", joinedAudioId: "joined_1" },
+      { id: "member_1" },
+    );
+
+    await deleteFeedback(input, db);
+
+    expect(vi.mocked(deleteAsset).mock.calls).toEqual([
+      ["events_1"],
+      ["joined_1"],
+    ]);
+    expect(db.feedback.delete).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+    });
   });
 });

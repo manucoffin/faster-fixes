@@ -477,6 +477,8 @@ describe("GET /api/v1/agent/feedbacks/[id] with a Recording", () => {
         url: RECORDING_URL,
         readable: false,
         steps: [],
+        form: "automatic",
+        transcript: null,
       });
       expect(body.diagnosticTrail).toEqual(recordingRow.diagnosticTrail);
 
@@ -493,4 +495,258 @@ describe("GET /api/v1/agent/feedbacks/[id] with a Recording", () => {
     // The oversized case inflates up to the cap twice (JSON, then markdown).
     20_000,
   );
+});
+
+describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
+  const STARTED_AT = Date.parse("2026-11-04T09:10:00.000Z");
+  const ENDED_AT = STARTED_AT + 108_000;
+  const SENTENCES = [
+    {
+      text: "The total is wrong.",
+      startedAt: STARTED_AT + 1_000,
+      endedAt: STARTED_AT + 3_000,
+    },
+    {
+      text: "It doubles the tax.",
+      startedAt: STARTED_AT + 5_000,
+      endedAt: STARTED_AT + 7_000,
+    },
+  ];
+
+  const narratedRow = {
+    ...feedbackRow,
+    comment: "",
+    selector: null,
+    clickX: null,
+    clickY: null,
+    metadata: null,
+    diagnosticTrail: {
+      console: [
+        { level: "warn", message: "Retrying", timestamp: ENDED_AT, count: 4 },
+      ],
+      network: [],
+      leftOut: { console: 30, network: 12 },
+    },
+    recording: { key: "recordings/narrated.json.gz" },
+    recordingDurationMs: 108_000,
+    recordingFormatVersion: 2,
+    recordingForm: "narrated",
+    recordingSteps: {
+      startedAt: STARTED_AT,
+      endedAt: ENDED_AT,
+      steps: [
+        {
+          type: "click",
+          timestamp: STARTED_AT + 4_000,
+          offsetMs: -104_000,
+          label: 'button "Pay"',
+          selector: "#pay",
+          detail: null,
+        },
+      ],
+    },
+    recordingStepsVersion: RECORDING_STEPS_VERSION,
+    transcript: {
+      state: "ready",
+      language: "en",
+      sentences: SENTENCES,
+    },
+  };
+
+  function transcribingInstance() {
+    vi.stubEnv("TRANSCRIPTION_PROVIDER", "openai-compatible");
+    vi.stubEnv("TRANSCRIPTION_BASE_URL", "https://stt.example.test");
+    vi.stubEnv("TRANSCRIPTION_MODEL", "whisper");
+  }
+
+  async function readNarrated(row: Record<string, unknown> = narratedRow) {
+    seedFeedback(row);
+    return readItem(await GET(agentRequest(FEEDBACK_URL), routeContext()));
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("TRANSCRIPTION_PROVIDER", "");
+    getSignedAssetUrlDouble.mockImplementation(
+      async ({ key }: { key: string }) =>
+        `https://assets.example.test/signed/${key}`,
+    );
+  });
+
+  it("names the form and returns a ready transcript with its language and sentences", async () => {
+    transcribingInstance();
+
+    const body = await readNarrated();
+
+    expect(body.recording).toMatchObject({
+      form: "narrated",
+      durationMs: 108_000,
+      startedAt: STARTED_AT,
+      endedAt: ENDED_AT,
+      url: "https://assets.example.test/signed/recordings/narrated.json.gz",
+      transcript: { state: "ready", language: "en", sentences: SENTENCES },
+    });
+    expect(body.recording?.steps[0]?.offsetMs).toBe(-104_000);
+  });
+
+  it.each(["pending", "empty", "unavailable"])(
+    "returns a %s transcript with no sentences",
+    async (state) => {
+      transcribingInstance();
+
+      const body = await readNarrated({
+        ...narratedRow,
+        // The row's sentences are never handed out outside `ready`.
+        transcript: { state, language: null, sentences: SENTENCES },
+      });
+
+      expect(body.recording?.transcript).toEqual({
+        state,
+        language: null,
+        sentences: [],
+      });
+    },
+  );
+
+  it("returns a null transcript on an instance that does not transcribe", async () => {
+    const body = await readNarrated();
+
+    expect(body.recording?.form).toBe("narrated");
+    expect(body.recording?.transcript).toBeNull();
+  });
+
+  it("returns a null transcript for a narrated Recording received before the instance transcribed", async () => {
+    transcribingInstance();
+
+    const body = await readNarrated({ ...narratedRow, transcript: null });
+
+    expect(body.recording?.transcript).toBeNull();
+  });
+
+  it("returns an automatic Recording with its form and a null transcript", async () => {
+    transcribingInstance();
+
+    const body = await readNarrated({
+      ...narratedRow,
+      comment: "The save button does nothing",
+      recordingForm: "automatic",
+      recordingFormatVersion: 1,
+    });
+
+    expect(body.recording).toMatchObject({
+      form: "automatic",
+      transcript: null,
+    });
+  });
+
+  it("answers an empty comment and the whole Diagnostic Trail", async () => {
+    transcribingInstance();
+
+    const body = await readNarrated();
+
+    expect(body.comment).toBe("");
+    expect(body.diagnosticTrail).toEqual(narratedRow.diagnosticTrail);
+  });
+
+  it("links to no audio in any key", async () => {
+    transcribingInstance();
+    seedFeedback({
+      ...narratedRow,
+      joinedAudio: { key: "audio/joined.webm" },
+      joinedAudioId: "asset_audio",
+    });
+
+    const text = await (
+      await GET(agentRequest(FEEDBACK_URL), routeContext())
+    ).text();
+
+    expect(text).not.toContain("audio");
+    expect(getSignedAssetUrlDouble).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: "audio/joined.webm" }),
+    );
+  });
+
+  it("answers a Feedback whose transcript is pending, as soon as it exists", async () => {
+    transcribingInstance();
+
+    seedFeedback({
+      ...narratedRow,
+      transcript: { state: "pending", language: null, sentences: [] },
+    });
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(200);
+  });
+
+  async function readNarratedMarkdown(
+    row: Record<string, unknown> = narratedRow,
+  ) {
+    seedFeedback(row);
+    return (
+      await GET(agentRequest(`${FEEDBACK_URL}?format=markdown`), routeContext())
+    ).text();
+  }
+
+  it("carries what was said under What's wrong and in the Timeline, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown();
+
+    expect(markdown).toContain(
+      "## What's wrong\n\nSaid in the narrated Recording:\n\n> The total is wrong. It doubles the tax.\n",
+    );
+    expect(markdown).not.toContain("Narrated recording, 1 min 48 s");
+    expect(markdown).toContain(
+      [
+        "Times count from the start of the narrated Recording, 1 min 48 s long.",
+        "",
+        '- 1.0 s  said "The total is wrong."',
+        '- 4.0 s  click button "Pay" (#pay)',
+        '- 5.0 s  said "It doubles the tax."',
+      ].join("\n"),
+    );
+  });
+
+  it("says to call again while the transcript is pending, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown({
+      ...narratedRow,
+      transcript: { state: "pending", language: null, sentences: [] },
+    });
+
+    expect(markdown).toContain(
+      "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute.",
+    );
+  });
+
+  it("says a removed Recording left no note and gives its Trail as Diagnostics, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown({
+      ...narratedRow,
+      recording: null,
+      recordingDurationMs: null,
+      recordingFormatVersion: null,
+      recordingSteps: null,
+      transcript: null,
+    });
+
+    expect(markdown).toContain(
+      "## What's wrong\n\nThe narrated Recording was removed and the Reviewer wrote no note.\n",
+    );
+    expect(markdown).toContain(
+      "## Diagnostics\n\n**Console**\n\n- `warn` Retrying",
+    );
+    expect(markdown).not.toContain("## Timeline");
+  });
+
+  it("says the instance does not transcribe, in markdown", async () => {
+    const markdown = await readNarratedMarkdown();
+
+    expect(markdown).toContain(
+      "This instance does not transcribe narrated Recordings.",
+    );
+    expect(markdown).not.toContain("said ");
+  });
 });

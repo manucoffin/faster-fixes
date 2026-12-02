@@ -8,15 +8,19 @@ export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";
+export { fitTimeline, isShortTimelineEntry } from "./_helpers/cut-timeline";
+export { formatConsoleRepeat } from "./_helpers/format-diagnostic-entry";
 export {
   formatTimelineLines,
   formatTimelineNotes,
-  formatTimelineOffset,
   formatTimelineStep,
+  formatTimelineTime,
+  type TimelineClock,
+  type TimelineLeftOut,
 } from "./_helpers/format-timeline-lines";
 export {
+  mergeDiagnosticTrail,
   mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
   type RecordingTimeline,
   type RecordingTimelineEntry,
 } from "./_helpers/merge-recording-timeline";
@@ -24,7 +28,11 @@ export {
   type CachedRecordingSteps,
   readCachedRecordingSteps,
 } from "./_helpers/read-cached-recording-steps";
-export { RECORDING_MAX_DECOMPRESSED_BYTES } from "./_helpers/recording-format";
+export {
+  NARRATED_RECORDING_MAX_DURATION_SECONDS,
+  RECORDING_FORMAT_VERSION_BY_FORM,
+  RECORDING_MAX_DECOMPRESSED_BYTES,
+} from "./_helpers/recording-format";
 export {
   describeSelectionArea,
   readPageSelection,
@@ -33,3 +41,12 @@ export {
   RECORDING_STEPS_VERSION,
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
+export {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  type FeedbackTitleOrigin,
+  type FeedbackTitleSource,
+  formatNarratedRecordingDuration,
+  getFeedbackTitle,
+  readFeedbackTitle,
+  readTitleFirstSentence,
+} from "./_helpers/get-feedback-title";

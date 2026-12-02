@@ -1,0 +1,21 @@
+{
+  "browser": "firefox",
+  "spokenLanguage": "fr",
+  "languageHint": ["en", "fr"],
+  "segments": [
+    {
+      "file": "segment-1.ogg",
+      "mimeType": "audio/ogg; codecs=opus",
+      "startedAt": 1796153381723,
+      "bytes": 81069
+    },
+    {
+      "file": "segment-2.ogg",
+      "mimeType": "audio/ogg; codecs=opus",
+      "startedAt": 1796153402315,
+      "bytes": 84032
+    }
+  ],
+  "stoppedAt": 1796153423720,
+  "remuxedSeconds": 41.88
+}

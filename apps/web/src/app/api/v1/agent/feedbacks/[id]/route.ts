@@ -42,10 +42,11 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const { item, videoTitle } = await getFeedback({
-      feedbackId: idParsed.data,
-      projectIds: agentToken.organization.projects.map(({ id }) => id),
-    });
+    const { item, videoTitle, instanceTranscribes, narratedRecordingRemoved } =
+      await getFeedback({
+        feedbackId: idParsed.data,
+        projectIds: agentToken.organization.projects.map(({ id }) => id),
+      });
 
     console.info(
       `[agent-api] feedbacks:get tokenId=${agentToken.id} feedbackId=${item.id}`,
@@ -53,7 +54,12 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
     if (parsed.data.format === "markdown") {
       return new NextResponse(
-        formatFeedbackAsMarkdown({ ...item, videoTitle }),
+        formatFeedbackAsMarkdown({
+          ...item,
+          videoTitle,
+          instanceTranscribes,
+          narratedRecordingRemoved,
+        }),
         {
           status: 200,
           headers: { "Content-Type": "text/markdown; charset=utf-8" },

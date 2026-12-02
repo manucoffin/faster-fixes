@@ -9,12 +9,17 @@ import { isJiraStatusCategoryMirroring } from "../../_helpers/jira/transition-ma
 import { getValidJiraAccessToken } from "./token-access";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
-import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
 import { jiraTrackerAdapter } from "./_jira-tracker-adapter";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  FeedbackStatusEnum,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
@@ -60,7 +65,7 @@ export const createJiraIssue = inngest.createFunction(
       return { skipped: "auto_create_disabled" };
     }
 
-    const feedback = await findFeedbackWithAwaitedRecording({
+    const feedback = await findAwaitedFeedback({
       event,
       step,
       feedback: found,
@@ -112,6 +117,7 @@ export const createJiraIssue = inngest.createFunction(
       frameWidth: feedback.frameWidth,
       frameHeight: feedback.frameHeight,
       recording,
+      narratedRecordingRemoved: isNarratedRecordingRemoved(feedback),
     });
 
     let issue;
@@ -119,7 +125,11 @@ export const createJiraIssue = inngest.createFunction(
       issue = await createIssue(accessToken, installation.cloudId, {
         jiraProjectId: link.jiraProjectId,
         issueTypeId: link.issueTypeId,
-        summary: formatJiraSummary(feedback.comment),
+        summary: formatJiraSummary({
+          comment: feedback.comment,
+          recordingDurationMs: feedback.recordingDurationMs,
+          firstSentence: readTitleFirstSentence(feedback.transcript),
+        }),
         description,
         labels: link.defaultLabels,
       });
@@ -181,6 +191,8 @@ function readFeedback(feedbackId: string) {
       screenshot: { select: { key: true, bucket: true } },
       recording: { select: { key: true } },
       jiraIssueLink: { select: { id: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 }

@@ -1191,10 +1191,10 @@ describe("no-raw-tailwind-colors", () => {
     "src/app/(public)/(home)/_features/how-it-works/flow-animations.tsx",
     "src/app/(public)/(home)/_features/before-after-section.tsx",
     "src/app/(public)/(home)/_features/problem/problem-chat-animation.client.tsx",
-    "src/app/(public)/(home)/_features/video-review/video-review-animation.tsx",
     "src/app/(public)/(home)/_features/context/context-illustrations.tsx",
     "src/app/(public)/features/website-annotation/_components/illustrations/report-anatomy-illustration.tsx",
     "src/app/(public)/features/actionable-bug-reports/_components/illustrations/issue-and-slack-illustration.tsx",
+    "src/app/(public)/features/narrated-recording/_components/illustrations/narrated-hero-animation.tsx",
     "src/app/(public)/features/_components/typed-never-captured-animation.tsx",
   ];
 

@@ -1,0 +1,131 @@
+---
+title: Narrated Recording
+description: What a Reviewer records with their voice, how it is transcribed, its limits per Plan, and how to turn it off.
+---
+
+## What it is
+
+A narrated Recording lets the Reviewer show the problem while explaining it out loud. They start it from the widget, navigate the page while speaking, then stop and send it. The written note is optional.
+
+Like the automatic [Recording](/docs/widget/recording), it is a reconstruction of the page, not a video of the screen. It replaces the automatic Recording for its Feedback, and continues across page loads on your site.
+
+It is on by default, and only offered:
+
+- in a desktop browser, over HTTPS,
+- once the Reviewer allows the microphone.
+
+On phones and tablets, the control is hidden.
+
+## What is captured
+
+- The page's content as it changed, and the Reviewer's clicks, scrolling and pointer movements, on every page of your site they visit while recording.
+- The Reviewer's voice.
+- The console and network history during the Recording, as the Diagnostic Trail.
+
+## What is never captured
+
+The same as for the automatic Recording: form field values, the widget's own interface, canvas, video and third-party iframes. `data-ff-mask` and `data-ff-block` apply. See [Masking and blocking content](/docs/widget/recording#masking-and-blocking-content).
+
+Masking never applies to the voice: whatever the Reviewer says is recorded and transcribed, including a password read aloud.
+
+## Turning it off
+
+Set `narratedRecording` to `false`. With the script embed, add `data-narrated-recording="false"` to the script tag.
+
+<Tabs groupId="embed" items={["React", "Vue", "Angular", "Svelte", "Script embed"]} persist>
+<Tab value="React">
+
+```tsx
+<FeedbackProvider projectId="proj_your_project_id" narratedRecording={false}>
+  {children}
+</FeedbackProvider>
+```
+
+</Tab>
+<Tab value="Vue">
+
+```ts
+createFasterFixes({
+  projectId: "proj_your_project_id",
+  narratedRecording: false,
+});
+```
+
+</Tab>
+<Tab value="Angular">
+
+```ts
+provideFasterFixes({
+  projectId: "proj_your_project_id",
+  narratedRecording: false,
+});
+```
+
+</Tab>
+<Tab value="Svelte">
+
+```ts
+initFasterFixes({
+  projectId: "proj_your_project_id",
+  narratedRecording: false,
+});
+```
+
+</Tab>
+<Tab value="Script embed">
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_your_project_id"
+  data-narrated-recording="false"
+></script>
+```
+
+</Tab>
+</Tabs>
+
+This option is independent of `captureRecording`, which turns off the automatic Recording only.
+
+You can also refuse the microphone to every script on your site with the `Permissions-Policy` header. The widget then tells the Reviewer that the site does not allow the microphone.
+
+```http
+Permissions-Policy: microphone=()
+```
+
+## The transcript
+
+The voice is transcribed automatically after upload, sentence by sentence. On the cloud, transcription is done by Mistral AI on its EU endpoint. A [self-hosted instance](/docs/self-hosting) not set up for transcription shows no transcript.
+
+The full transcript is available in Faster Fixes, the [agent API](/docs/api-reference/agent-api) and the [MCP server](/docs/mcp/tools). Trackers and Notification channels only get its first sentence, as the title of a Feedback with no written note. The audio never leaves Faster Fixes.
+
+## Limits per Plan
+
+| Plan   | Narrated Recordings | Maximum duration |
+| ------ | ------------------- | ---------------- |
+| Free   | 5 in total          | 1 minute         |
+| Pro    | 50 per month        | 3 minutes        |
+| Agency | 200 per month       | 5 minutes        |
+
+On the Free Plan, removing a narrated Recording frees a place. A narrated Recording also counts as a Feedback. Once the limit is reached, the widget stops offering it and the Organization's owners receive an email. A self-hosted instance has no count, and a narrated Recording there can run up to 5 minutes.
+
+## Storage and removal
+
+A narrated Recording, its voice and its transcript are kept as long as the Feedback. Deleting the Feedback deletes them.
+
+Any Member can remove a Recording from the inbox and keep the Feedback. A title already sent to a Tracker is not rewritten.
+
+While recording, the widget stores the capture in IndexedDB on your site's origin so that it survives page loads. It is erased once sent, discarded, or after 24 hours.
+
+## A sentence for your privacy policy
+
+The example below can be adapted for your site's privacy policy. It is an example, not legal advice: check it against your own obligations.
+
+```text
+When you choose to record a narrated recording with our review tool, it
+records the page content, your clicks, scrolling and pointer movements, and
+your voice, until you stop it. Values typed into form fields are never
+recorded. Your voice is transcribed automatically. The recording and its
+transcript are processed by Faster Fixes on our behalf, and the transcription
+by its sub-processor in the EU, and are kept with your feedback.
+```

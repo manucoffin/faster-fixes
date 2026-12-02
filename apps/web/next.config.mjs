@@ -50,6 +50,12 @@ const nextConfig = {
         destination: "/docs/widget/control-the-widget",
         permanent: true,
       },
+      {
+        // The blog post was rewritten as this alternatives page.
+        source: "/blog/bugherd-alternatives",
+        destination: "/alternatives/bugherd",
+        permanent: true,
+      },
     ];
   },
 
