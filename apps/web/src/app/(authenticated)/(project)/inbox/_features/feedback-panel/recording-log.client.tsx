@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  formatTimelineOffset,
-  formatTimelineStep,
-} from "@/app/_domains/feedback/_helpers/format-timeline-lines";
+import { formatTimelineOffset } from "@/app/_domains/feedback/_helpers/format-timeline-lines";
 import type { RecordingTimelineEntry } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
@@ -25,6 +22,7 @@ import {
   RECORDING_LOG_SOURCES,
   type RecordingLogClock,
   type RecordingLogSource,
+  recordingLogStepText,
   recordingLogTime,
 } from "../../_helpers/recording-log";
 
@@ -213,7 +211,7 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
   if (entry.kind === "step") {
     return (
       <span className="min-w-0 flex-1 break-words">
-        {formatTimelineStep(entry.step)}
+        {recordingLogStepText(entry.step)}
       </span>
     );
   }

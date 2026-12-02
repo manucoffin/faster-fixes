@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterRecordingLog,
   findCurrentLogEntry,
+  recordingLogStepText,
   recordingLogTime,
   recordingTimelineMarks,
 } from "./recording-log";
@@ -169,5 +170,59 @@ describe("recordingTimelineMarks", () => {
       durationMs: 0,
     });
     expect(marks.map(({ position }) => position)).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
+describe("recordingLogStepText", () => {
+  const load = (overrides: Partial<RecordingStep>): RecordingStep => ({
+    ...step("load", 0),
+    label: "Page loaded",
+    ...overrides,
+  });
+
+  it("says how long a load after the first was not recorded", () => {
+    expect(recordingLogStepText(load({ gapMs: 1_640 }))).toBe(
+      "Page loaded. 1.6 s not recorded.",
+    );
+  });
+
+  it("keeps the wording of how the page was reached and where from", () => {
+    expect(
+      recordingLogStepText(load({ label: "Page reloaded", gapMs: 500 })),
+    ).toBe("Page reloaded. 0.5 s not recorded.");
+    expect(
+      recordingLogStepText(
+        load({ label: "Returned with back or forward", gapMs: 12_000 }),
+      ),
+    ).toBe("Returned with back or forward. 12.0 s not recorded.");
+    expect(recordingLogStepText(load({ detail: "/cart", gapMs: 0 }))).toBe(
+      "Page loaded, from /cart. 0.0 s not recorded.",
+    );
+  });
+
+  it("words the first load and every other step as before", () => {
+    expect(recordingLogStepText(load({}))).toBe("Page loaded");
+    expect(
+      recordingLogStepText({ ...step("click", 1_000), label: '"Save"' }),
+    ).toBe('click "Save"');
+  });
+
+  it("marks a load with its gap on the timeline", () => {
+    const marks = recordingTimelineMarks(
+      mergeRecordingTimeline({
+        form: "narrated",
+        steps: [
+          load({}),
+          load({ timestamp: STARTED_AT + 4_000, gapMs: 1_600 }),
+        ],
+        diagnosticTrail: null,
+        endedAt: STARTED_AT + 10_000,
+      }).entries,
+      clock,
+    );
+    expect(marks.map(({ text }) => text)).toEqual([
+      "Page loaded",
+      "Page loaded. 1.6 s not recorded.",
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import { collapseWhitespace } from "@/app/_domains/feedback/_helpers/format-diagnostic-entry";
 import { formatTimelineStep } from "@/app/_domains/feedback/_helpers/format-timeline-lines";
 import type { RecordingTimelineEntry } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
+import type { RecordingStep } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 
 // The log beside the player: the merged timeline entries, placed on the
 // player's clock, which counts milliseconds from the start of the Recording.
@@ -101,9 +102,21 @@ function markTone(
   return status === 0 || status >= 400 ? "error" : null;
 }
 
+/**
+ * A step as the log words it. A narrated Recording's load after the first
+ * also says how long was not recorded, such as "Page loaded. 1.6 s not
+ * recorded.".
+ */
+export function recordingLogStepText(step: RecordingStep): string {
+  const text = formatTimelineStep(step);
+  if (step.type !== "load" || step.gapMs === undefined) return text;
+  const seconds = (Math.round(step.gapMs / 100) / 10).toFixed(1);
+  return `${text}. ${seconds} s not recorded.`;
+}
+
 /** An entry as one line of plain text. */
 function recordingLogEntryText(entry: RecordingTimelineEntry): string {
-  if (entry.kind === "step") return formatTimelineStep(entry.step);
+  if (entry.kind === "step") return recordingLogStepText(entry.step);
   if (entry.kind === "console") {
     return `${entry.entry.level} ${collapseWhitespace(entry.entry.message)}`;
   }

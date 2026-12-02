@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileWarning, Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { recordingTimelineMarks } from "../../_helpers/recording-log";
-import { RECORDING_SPEEDS } from "../../_helpers/recording-stage";
+import { recordingSpeeds } from "../../_helpers/recording-stage";
 import type { SelectionFrame } from "../../_helpers/selection-frame";
 import { RecordingLog } from "./recording-log.client";
 import { RecordingTimeline } from "./recording-timeline.client";
@@ -31,11 +31,12 @@ type RecordingStageProps = {
 
 export function RecordingStage({
   feedbackId,
-  selectionFrame,
+  selectionFrame: feedbackSelectionFrame,
 }: RecordingStageProps) {
   const {
     frameRef,
     events,
+    form,
     status,
     areControlsEnabled,
     isResourceNoticeShown,
@@ -48,6 +49,8 @@ export function RecordingStage({
     seek,
     setSpeed,
   } = useRecordingStage(feedbackId);
+  // A narrated Recording has no Selection to frame.
+  const selectionFrame = form === "narrated" ? null : feedbackSelectionFrame;
   const isPlaying = state === "playing";
   const isLoaded = status === "loaded";
   const [isFrameShown, setIsFrameShown] = useState(true);
@@ -88,7 +91,9 @@ export function RecordingStage({
                 <iframe
                   ref={frameRef}
                   src="/recording-player"
-                  title="Recording"
+                  title={
+                    form === "narrated" ? "Narrated recording" : "Recording"
+                  }
                   // The minimum the replayer needs; it sandboxes the rebuilt page itself.
                   sandbox="allow-scripts allow-same-origin"
                   referrerPolicy="no-referrer"
@@ -155,7 +160,7 @@ export function RecordingStage({
             aria-label="Playback speed"
             className="flex shrink-0 items-center"
           >
-            {RECORDING_SPEEDS.map((rate) => (
+            {recordingSpeeds(form).map((rate) => (
               <Button
                 key={rate}
                 variant="ghost"

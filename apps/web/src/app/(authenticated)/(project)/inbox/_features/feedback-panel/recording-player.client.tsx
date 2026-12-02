@@ -1,5 +1,7 @@
 "use client";
 
+import { useTRPC } from "@/lib/trpc/trpc-client";
+import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -31,14 +33,27 @@ export function RecordingPlayer({
     projectId,
     onDeleted: () => onOpenChange(false),
   });
+  const trpc = useTRPC();
+  // Shared with the stage, so no second request; none while closed.
+  const { data: playback } = useQuery({
+    ...trpc.authenticated.projects.feedback.getRecordingPlayback.queryOptions({
+      feedbackId,
+    }),
+    enabled: open,
+  });
+  const isNarrated = playback?.form === "narrated";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-screen w-screen max-w-none flex-col gap-0 rounded-none border-none p-0 sm:max-w-none">
         <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3 pr-12">
-          <DialogTitle className="text-sm">Recording</DialogTitle>
+          <DialogTitle className="text-sm">
+            {isNarrated ? "Narrated recording" : "Recording"}
+          </DialogTitle>
           <DialogDescription className="sr-only">
-            Recording of the page before this feedback was submitted
+            {isNarrated
+              ? "Recording the reviewer made of the page while describing it"
+              : "Recording of the page before this feedback was submitted"}
           </DialogDescription>
           <div className="ml-auto">
             <RemoveRecordingDialog

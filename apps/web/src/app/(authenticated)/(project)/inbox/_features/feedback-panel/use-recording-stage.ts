@@ -43,6 +43,14 @@ export function useRecordingStage(feedbackId: string) {
     reduceRecordingStage,
     INITIAL_RECORDING_STAGE,
   );
+  // The same query the file query awaits, so the form is known before the
+  // player document can answer.
+  const { data: playback } = useQuery(
+    trpc.authenticated.projects.feedback.getRecordingPlayback.queryOptions({
+      feedbackId,
+    }),
+  );
+  const form = playback?.form ?? "automatic";
 
   // A file that cannot be fetched or read resolves with its cause, never
   // throws, since every cause leads to the same notice.
@@ -100,7 +108,7 @@ export function useRecordingStage(feedbackId: string) {
         loadSent = true;
         post({ type: "load", events });
       }
-      answerPlayerMessage(message).forEach(post);
+      answerPlayerMessage(message, form).forEach(post);
       dispatch(message);
     }
 
@@ -114,7 +122,7 @@ export function useRecordingStage(feedbackId: string) {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(timeout);
     };
-  }, [events, post]);
+  }, [events, form, post]);
 
   const toggle = () => togglePlayback(stage).forEach(post);
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -137,6 +145,7 @@ export function useRecordingStage(feedbackId: string) {
   return {
     frameRef,
     events,
+    form,
     status: view.status,
     areControlsEnabled: view.areControlsEnabled,
     isResourceNoticeShown: view.isResourceNoticeShown,

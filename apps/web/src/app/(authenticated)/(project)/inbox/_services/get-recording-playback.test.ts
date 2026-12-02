@@ -1,6 +1,8 @@
+import type { RecordingTimelineEntry } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
 import realRecording from "@/app/_domains/feedback/_helpers/read-recording-steps.real-recording.json";
 import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { PAGE_SESSION_TAG } from "@/app/_domains/feedback/_helpers/recording-format";
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRecordingPlayback } from "./get-recording-playback";
@@ -51,6 +53,7 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     recording: { key: "recordings/feedback.json.gz" },
     recordingDurationMs: endedAt - startedAt,
     recordingFormatVersion: 1,
+    recordingForm: "automatic",
     recordingSteps: null,
     recordingStepsVersion: null,
     project: { organizationId: "organization_1" },
@@ -198,5 +201,179 @@ describe("getRecordingPlayback", () => {
     await expect(getRecordingPlayback(input, db)).rejects.toThrow(
       new NotFoundError("Feedback not found."),
     );
+  });
+});
+
+describe("getRecordingPlayback of a narrated Recording", () => {
+  const START = 1_794_400_000_000;
+  // rrweb opens each page with its meta event and full snapshot; the Widget
+  // writes the page-session marker right after the snapshot.
+  const page = (at: number, navigationType: string) => [
+    { type: 4, timestamp: START + at, data: { href: "https://app.example/" } },
+    {
+      type: 2,
+      timestamp: START + at,
+      data: {
+        node: { id: 1, type: 0, childNodes: [] },
+        initialOffset: { left: 0, top: 0 },
+      },
+    },
+    {
+      type: 5,
+      timestamp: START + at,
+      data: { tag: PAGE_SESSION_TAG, payload: { navigationType } },
+    },
+  ];
+  const scroll = (at: number, y: number) => ({
+    type: 3,
+    timestamp: START + at,
+    data: { source: 3, id: 1, x: 0, y },
+  });
+  // Three pages: the second load comes 1.6 s after the last scroll of the
+  // first page, the third 0.5 s after the last scroll of the second.
+  const narratedFile = [
+    ...page(0, "load"),
+    scroll(1_000, 400),
+    ...page(2_600, "load"),
+    scroll(3_000, 200),
+    ...page(3_500, "reload"),
+    scroll(5_000, 600),
+  ];
+  const narratedTrail = {
+    console: [
+      { level: "warn", message: "Before the start", timestamp: START - 4_000 },
+      { level: "error", message: "Save failed", timestamp: START + 2_000 },
+      { level: "log", message: "After the stop", timestamp: START + 9_000 },
+    ],
+    network: [
+      {
+        method: "GET",
+        url: "/api/cart",
+        status: 200,
+        duration: 40,
+        timestamp: START + 3_200,
+      },
+    ],
+  };
+
+  function entryName(entry: RecordingTimelineEntry) {
+    if (entry.kind === "step") return entry.step.type;
+    if (entry.kind === "console") return entry.entry.message;
+    return entry.entry.url;
+  }
+
+  function narratedRow(overrides: Record<string, unknown> = {}) {
+    return feedbackRow({
+      selector: null,
+      metadata: null,
+      diagnosticTrail: narratedTrail,
+      recordingForm: "narrated",
+      recordingDurationMs: 5_000,
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    getStorageObjectDouble.mockResolvedValue(
+      gzipSync(JSON.stringify(narratedFile)),
+    );
+  });
+
+  it("returns the form, and the steps and the whole Trail in time order with no Selection step", async () => {
+    const { db } = fakeDb({ row: narratedRow() });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback).toMatchObject({
+      form: "narrated",
+      readable: true,
+      startedAt: START,
+      endedAt: START + 5_000,
+    });
+    expect(
+      playback.entries.map((entry) => [
+        entry.kind,
+        entryName(entry),
+        entry.timestamp - START,
+      ]),
+    ).toEqual([
+      ["console", "Before the start", -4_000],
+      ["step", "load", 0],
+      ["step", "scroll", 1_000],
+      ["console", "Save failed", 2_000],
+      ["step", "load", 2_600],
+      ["step", "scroll", 3_000],
+      ["network", "/api/cart", 3_200],
+      ["step", "load", 3_500],
+      ["step", "scroll", 5_000],
+      ["console", "After the stop", 9_000],
+    ]);
+    // Timed from the end of the Recording: an entry after the stop is positive.
+    expect(playback.entries.at(-1)?.offsetMs).toBe(4_000);
+  });
+
+  it("gives a Recording that crossed two page loads three load steps, the last two with their gap", async () => {
+    const { db } = fakeDb({ row: narratedRow() });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    const loads = playback.entries.flatMap((entry) =>
+      entry.kind === "step" && entry.step.type === "load" ? [entry.step] : [],
+    );
+    expect(loads.map(({ label, gapMs }) => [label, gapMs])).toEqual([
+      ["Page loaded", undefined],
+      ["Page loaded", 1_600],
+      ["Page reloaded", 500],
+    ]);
+  });
+
+  it("answers an unreadable file with the whole Trail and the readable flag off", async () => {
+    getStorageObjectDouble.mockResolvedValue(Buffer.from("not gzip"));
+    const { db } = fakeDb({ row: narratedRow() });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback).toMatchObject({ form: "narrated", readable: false });
+    expect(playback.entries.map((entry) => entry.kind)).toEqual([
+      "console",
+      "console",
+      "network",
+      "console",
+    ]);
+  });
+
+  it("refuses a non-Member before anything is read", async () => {
+    const { db } = fakeDb({ row: narratedRow(), membership: null });
+
+    await expect(getRecordingPlayback(input, db)).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+    expect(getStorageObjectDouble).not.toHaveBeenCalled();
+    expect(db.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("reports a removed narrated Recording as not found", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({
+        recording: null,
+        recordingDurationMs: null,
+        recordingFormatVersion: null,
+      }),
+    });
+
+    await expect(getRecordingPlayback(input, db)).rejects.toThrow(
+      new NotFoundError("Recording not found."),
+    );
+    expect(getStorageObjectDouble).not.toHaveBeenCalled();
+  });
+});
+
+describe("getRecordingPlayback of an automatic Recording", () => {
+  it("answers the automatic form", async () => {
+    const { db } = fakeDb();
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.form).toBe("automatic");
   });
 });
