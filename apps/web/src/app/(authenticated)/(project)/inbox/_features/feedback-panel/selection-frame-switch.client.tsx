@@ -1,9 +1,6 @@
 "use client";
 
-import { Label } from "@workspace/ui/components/label";
-import { Switch } from "@workspace/ui/components/switch";
-import { cn } from "@workspace/ui/lib/utils";
-import { useId } from "react";
+import { LabelledSwitch } from "./labelled-switch.client";
 
 type SelectionFrameSwitchProps = {
   checked: boolean;
@@ -16,14 +13,12 @@ export function SelectionFrameSwitch({
   onCheckedChange,
   className,
 }: SelectionFrameSwitchProps) {
-  const id = useId();
-
   return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
-      <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
-        Show selection frame
-      </Label>
-    </div>
+    <LabelledSwitch
+      label="Show selection frame"
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      className={className}
+    />
   );
 }

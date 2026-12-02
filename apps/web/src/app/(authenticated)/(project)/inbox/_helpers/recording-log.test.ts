@@ -209,7 +209,7 @@ describe("recordingLogStepText", () => {
     ).toBe('click "Save"');
   });
 
-  it("marks a load with its gap on the timeline", () => {
+  it("leaves a load with its gap to its notch on the timeline", () => {
     const marks = recordingTimelineMarks(
       mergeRecordingTimeline({
         form: "narrated",
@@ -222,10 +222,7 @@ describe("recordingLogStepText", () => {
       }).entries,
       clock,
     );
-    expect(marks.map(({ text }) => text)).toEqual([
-      "Page loaded",
-      "Page loaded. 1.6 s not recorded.",
-    ]);
+    expect(marks.map(({ text }) => text)).toEqual(["Page loaded"]);
   });
 });
 

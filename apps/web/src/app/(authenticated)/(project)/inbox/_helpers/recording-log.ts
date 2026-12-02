@@ -96,7 +96,8 @@ export type RecordingTimelineMark = {
 /**
  * The marks on the player's timeline: a dot per step, a tick per console
  * error, console warning and failed request. Other entries, sentences
- * included, are in the log only. Filters of the log do not apply.
+ * included, are in the log only, and a load with a gap is drawn as a notch
+ * over its gap instead of a dot. Filters of the log do not apply.
  */
 export function recordingTimelineMarks(
   entries: readonly RecordingTimelineEntry[],
@@ -120,7 +121,9 @@ export function recordingTimelineMarks(
 function markTone(
   entry: RecordingTimelineEntry,
 ): RecordingTimelineMarkTone | null {
-  if (entry.kind === "step") return "step";
+  if (entry.kind === "step") {
+    return entry.step.gapMs === undefined ? "step" : null;
+  }
   if (entry.kind === "voice") return null;
   if (entry.kind === "console") {
     if (entry.entry.level === "error") return "error";

@@ -15,14 +15,24 @@ import { useQuery } from "@tanstack/react-query";
 import { FileWarning, Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { recordingTimelineMarks } from "../../_helpers/recording-log";
+import {
+  isInPageLoadGap,
+  recordingCaptionAt,
+  recordingPageLoadNotches,
+  recordingSpeechBand,
+} from "../../_helpers/recording-narration";
 import { recordingSpeeds } from "../../_helpers/recording-stage";
 import { VOICE_NOTICE_TEXT } from "../../_helpers/recording-voice";
 import type { SelectionFrame } from "../../_helpers/selection-frame";
+import { LabelledSwitch } from "./labelled-switch.client";
 import { RecordingLog } from "./recording-log.client";
 import { RecordingTimeline } from "./recording-timeline.client";
 import { SelectionFrameOverlay } from "./selection-frame-overlay";
 import { SelectionFrameSwitch } from "./selection-frame-switch.client";
 import { useRecordingStage } from "./use-recording-stage";
+import { useStoredSwitch } from "./use-stored-switch";
+
+const CAPTIONS_STORAGE_KEY = "faster-fixes:recording-captions";
 
 type RecordingStageProps = {
   feedbackId: string;
@@ -66,13 +76,30 @@ export function RecordingStage({
       feedbackId,
     }),
   );
-  const marks =
+  const [areCaptionsOn, setAreCaptionsOn] = useStoredSwitch(
+    CAPTIONS_STORAGE_KEY,
+    true,
+  );
+  const clock =
     isLoaded && playback && playback.startedAt !== null
-      ? recordingTimelineMarks(playback.entries, {
-          startedAt: playback.startedAt,
-          durationMs: playback.durationMs,
-        })
-      : [];
+      ? { startedAt: playback.startedAt, durationMs: playback.durationMs }
+      : null;
+  const marks = clock
+    ? recordingTimelineMarks(playback?.entries ?? [], clock)
+    : [];
+  const narratedEntries =
+    clock && form === "narrated" ? (playback?.entries ?? []) : [];
+  // Captions and the band read the sentences, so only a ready transcript.
+  const hasSentences =
+    narratedEntries.length > 0 && playback?.transcript?.state === "ready";
+  const speechBand =
+    clock && hasSentences ? recordingSpeechBand(narratedEntries, clock) : [];
+  const caption =
+    clock && hasSentences && areCaptionsOn
+      ? recordingCaptionAt(narratedEntries, clock, time)
+      : null;
+  const notches = clock ? recordingPageLoadNotches(narratedEntries, clock) : [];
+  const isPageLoadShown = isInPageLoadGap(notches, time);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -121,6 +148,20 @@ export function RecordingStage({
                   className="absolute inset-0 cursor-default"
                   onClick={togglePlayback}
                 />
+              )}
+              {isPageLoadShown && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <span className="rounded-md bg-background/90 px-3 py-1.5 text-sm font-medium shadow-sm">
+                    Page load
+                  </span>
+                </div>
+              )}
+              {caption && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-6">
+                  <p className="max-w-2xl rounded-md bg-foreground/80 px-3 py-1.5 text-center text-sm leading-snug text-background">
+                    {caption}
+                  </p>
+                </div>
               )}
               {selectionFrame && isFrameShown && isOnSelectionInstant && (
                 <SelectionFrameBox frame={selectionFrame} />
@@ -172,6 +213,8 @@ export function RecordingStage({
             duration={duration}
             disabled={!areControlsEnabled}
             marks={marks}
+            speechBand={speechBand}
+            notches={notches}
             onSeek={seek}
           />
           <div
@@ -196,6 +239,14 @@ export function RecordingStage({
               </Button>
             ))}
           </div>
+          {hasSentences && (
+            <LabelledSwitch
+              label="Captions"
+              checked={areCaptionsOn}
+              onCheckedChange={setAreCaptionsOn}
+              className="shrink-0"
+            />
+          )}
           {selectionFrame && (
             <SelectionFrameSwitch
               checked={isFrameShown}
