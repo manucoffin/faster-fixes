@@ -2,7 +2,19 @@ import type { ConsoleEntry, NetworkEntry } from "@fasterfixes/core";
 
 // One Diagnostic Trail entry, as the Diagnostics section and the timeline show it.
 export function formatConsoleEntry(entry: ConsoleEntry): string {
-  return `\`${entry.level}\` ${collapseWhitespace(entry.message)}`;
+  const repeat = formatConsoleRepeat(entry.count);
+  return `\`${entry.level}\` ${collapseWhitespace(entry.message)}${repeat}`;
+}
+
+/**
+ * How many identical messages a console entry stands for, such as " (×12)",
+ * or "" for one that did not repeat. Read defensively: the Trail is stored
+ * as JSON.
+ */
+export function formatConsoleRepeat(count: unknown): string {
+  return typeof count === "number" && Number.isInteger(count) && count > 1
+    ? ` (×${count})`
+    : "";
 }
 
 export function formatNetworkEntry(entry: NetworkEntry): string {

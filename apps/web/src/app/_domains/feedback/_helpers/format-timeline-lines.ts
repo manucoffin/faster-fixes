@@ -21,13 +21,24 @@ export type TimelineLeftOut = {
 };
 
 /**
+ * The clock of a narrated timeline, the player's: times count from the start
+ * of the Recording. Without it, times count back from the Selection.
+ */
+export type TimelineClock = {
+  /** Epoch milliseconds of the Recording's start. */
+  startedAt: number;
+};
+
+/**
  * Render a merged timeline as markdown lines: what was left out first, then
- * one bullet per entry with its time from the Selection. Returns `[]` for an
- * empty timeline, like `formatDiagnosticTrailLines`.
+ * one bullet per entry with its time, from the Selection or, given a
+ * `clock`, from the start of the Recording. Returns `[]` for an empty
+ * timeline, like `formatDiagnosticTrailLines`.
  */
 export function formatTimelineLines(
   timeline: RecordingTimeline,
   leftOut: TimelineLeftOut,
+  clock?: TimelineClock,
 ): string[] {
   if (timeline.entries.length === 0) return [];
   const notes = formatTimelineNotes(timeline, leftOut);
@@ -36,8 +47,7 @@ export function formatTimelineLines(
     ...notes,
     ...(notes.length > 0 ? [""] : []),
     ...timeline.entries.map(
-      (entry) =>
-        `- ${formatTimelineOffset(entry.offsetMs)}  ${formatEntry(entry)}`,
+      (entry) => `- ${formatTimelineTime(entry, clock)}  ${formatEntry(entry)}`,
     ),
   ];
 }
@@ -131,6 +141,20 @@ export function formatTimelineStep({
   return type === "selection"
     ? `${line}, the element the comment is about`
     : line;
+}
+
+/**
+ * An entry's time: from the start of the Recording given a `clock`, so one
+ * from before the start is negative and one after the stop is past the
+ * duration; otherwise its offset from the Selection.
+ */
+function formatTimelineTime(
+  entry: Pick<RecordingTimelineEntry, "timestamp" | "offsetMs">,
+  clock?: TimelineClock,
+): string {
+  return formatTimelineOffset(
+    clock ? entry.timestamp - clock.startedAt : entry.offsetMs,
+  );
 }
 
 export function formatTimelineOffset(offsetMs: number): string {

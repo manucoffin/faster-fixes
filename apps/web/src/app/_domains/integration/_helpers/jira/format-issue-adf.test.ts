@@ -409,6 +409,33 @@ describe("formatIssueAdf with a Recording", () => {
     });
   });
 
+  it("renders a repeated console entry once with its count", () => {
+    const repeatedTrail = {
+      console: [
+        {
+          level: "error" as const,
+          message: "Save failed",
+          timestamp: SELECTION_AT - 11_000,
+          count: 7,
+        },
+      ],
+      network: [],
+    };
+    const doc = formatIssueAdf({
+      ...withTrail,
+      diagnosticTrail: repeatedTrail,
+      recording: {
+        ...recording,
+        timeline: mergeRecordingTimeline({
+          steps,
+          diagnosticTrail: repeatedTrail,
+        }),
+      },
+    });
+
+    expect(JSON.stringify(doc)).toContain('"text":" Save failed (×7)"');
+  });
+
   it("orders its sections as the GitHub body does", () => {
     const githubSections = formatIssueBody({
       ...withTrail,

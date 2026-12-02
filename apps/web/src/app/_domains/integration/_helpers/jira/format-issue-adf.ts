@@ -7,6 +7,7 @@ import {
   describeSelectionArea,
   type FeedbackTitleSource,
   fitTimeline,
+  formatConsoleRepeat,
   formatTimelineNotes,
   formatTimelineOffset,
   formatTimelineSentence,
@@ -409,7 +410,9 @@ function timelineEntryNodes(entry: RecordingTimelineEntry): AdfText[] {
   if (entry.kind === "console") {
     return [
       text(entry.entry.level, [{ type: "code" }]),
-      text(` ${collapseWhitespace(entry.entry.message)}`),
+      text(
+        ` ${collapseWhitespace(entry.entry.message)}${formatConsoleRepeat(entry.entry.count)}`,
+      ),
     ];
   }
   if (entry.kind === "network") {

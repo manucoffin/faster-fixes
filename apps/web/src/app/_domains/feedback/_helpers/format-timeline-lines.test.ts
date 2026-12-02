@@ -237,3 +237,124 @@ describe("formatTimelineLines of a sentence said", () => {
     ).toEqual(['- -4.0 s  said "It fails here."']);
   });
 });
+
+describe("formatTimelineLines of a repeated console entry", () => {
+  const repeated = (count: number | undefined): RecordingTimelineEntry => ({
+    kind: "console",
+    timestamp: SELECTED_AT - 2_000,
+    offsetMs: -2_000,
+    entry: {
+      level: "warn",
+      message: "Retrying",
+      timestamp: SELECTED_AT - 2_000,
+      count,
+    },
+  });
+
+  it("renders the entry once with its count", () => {
+    const lines = renderLines({
+      entries: [repeated(12), selection],
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    });
+
+    expect(lines[0]).toBe("- -2.0 s  `warn` Retrying (×12)");
+  });
+
+  it("gives no count to an entry that did not repeat", () => {
+    const lines = renderLines({
+      entries: [repeated(1), repeated(undefined), selection],
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    });
+
+    expect(lines.slice(0, 2)).toEqual([
+      "- -2.0 s  `warn` Retrying",
+      "- -2.0 s  `warn` Retrying",
+    ]);
+  });
+
+  it("renders the count on the narrated clock too", () => {
+    const lines = formatTimelineLines(
+      { entries: [repeated(3)], droppedCount: 0, afterSelectionCount: 0 },
+      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
+      { startedAt: SELECTED_AT - 10_000 },
+    );
+
+    expect(lines).toEqual(["- 8.0 s  `warn` Retrying (×3)"]);
+  });
+});
+
+describe("formatTimelineLines on the narrated clock", () => {
+  const STARTED_AT = 1_794_400_000_000;
+  const ENDED_AT = STARTED_AT + 108_000;
+  const narrated = (timestamp: number): RecordingTimelineEntry => ({
+    kind: "step",
+    timestamp,
+    // Narrated offsets count back from the stop.
+    offsetMs: timestamp - ENDED_AT,
+    step: {
+      type: "click",
+      label: null,
+      selector: "#buy",
+      detail: null,
+      timestamp,
+      offsetMs: timestamp - ENDED_AT,
+    },
+  });
+  const voice: RecordingTimelineEntry = {
+    kind: "voice",
+    sentence: {
+      text: "This button does nothing.",
+      startedAt: STARTED_AT + 4_200,
+      endedAt: STARTED_AT + 6_000,
+    },
+    timestamp: STARTED_AT + 4_200,
+    offsetMs: STARTED_AT + 4_200 - ENDED_AT,
+  };
+
+  it("counts each time from the start of the Recording", () => {
+    const lines = formatTimelineLines(
+      {
+        entries: [narrated(STARTED_AT), voice, narrated(STARTED_AT + 75_300)],
+        droppedCount: 0,
+        afterSelectionCount: 0,
+      },
+      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
+      { startedAt: STARTED_AT },
+    );
+
+    expect(lines).toEqual([
+      "- 0.0 s  click (#buy)",
+      '- 4.2 s  said "This button does nothing."',
+      "- 75.3 s  click (#buy)",
+    ]);
+  });
+
+  it("gives an entry from before the start a negative time and one after the stop a time past the duration", () => {
+    const lines = formatTimelineLines(
+      {
+        entries: [narrated(STARTED_AT - 1_500), narrated(ENDED_AT + 2_000)],
+        droppedCount: 0,
+        afterSelectionCount: 0,
+      },
+      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
+      { startedAt: STARTED_AT },
+    );
+
+    expect(lines).toEqual([
+      "- -1.5 s  click (#buy)",
+      "- 110.0 s  click (#buy)",
+    ]);
+  });
+
+  it("keeps the automatic times without a clock", () => {
+    const lines = renderLines({
+      entries: [narrated(ENDED_AT - 3_000)],
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    });
+
+    expect(lines).toEqual(["- -3.0 s  click (#buy)"]);
+  });
+});

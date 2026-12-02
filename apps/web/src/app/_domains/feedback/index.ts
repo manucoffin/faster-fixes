@@ -9,6 +9,7 @@ export {
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";
 export { fitTimeline } from "./_helpers/cut-timeline";
+export { formatConsoleRepeat } from "./_helpers/format-diagnostic-entry";
 export {
   formatTimelineLines,
   formatTimelineNotes,
