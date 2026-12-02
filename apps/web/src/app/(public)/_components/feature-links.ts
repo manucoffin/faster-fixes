@@ -74,8 +74,7 @@ export const featureLinks: FeatureLink[] = [
     summary: "Clients comment on the exact moment of a video.",
     description:
       "Upload a video and share a link. Clients mark the exact moment or a range and point at the frame, with no account needed.",
-    href: "/#video-review" as Route,
-    linkLabel: "See video review",
+    href: "/features#video-review" as Route,
   },
   {
     slug: "kanban-board",

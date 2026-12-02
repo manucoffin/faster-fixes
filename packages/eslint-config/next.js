@@ -178,7 +178,6 @@ const rawTailwindColorOptions = {
     "/\\(home\\)/_features/how-it-works/flow-animations\\.tsx$",
     "/\\(home\\)/_features/before-after-section\\.tsx$",
     "/\\(home\\)/_features/problem/problem-chat-animation\\.client\\.tsx$",
-    "/\\(home\\)/_features/video-review/video-review-animation\\.tsx$",
     "/\\(home\\)/_features/context/context-illustrations\\.tsx$",
     "/features/website-annotation/_components/illustrations/[^/]+\\.tsx$",
     "/features/actionable-bug-reports/_components/illustrations/[^/]+\\.tsx$",
