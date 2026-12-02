@@ -5,6 +5,10 @@ import {
 } from "@/app/_domains/subscription";
 import { CheckIcon, XIcon } from "lucide-react";
 import Link from "next/link";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { COMPETITOR_PRICES } from "../../../_helpers/competitor-prices";
 import { formatPrice } from "../../../_helpers/format-competitor-price";
 
@@ -96,6 +100,10 @@ const rows: { label: string; cells: [Cell, Cell] }[] = [
       { type: "yes", note: "Last minute before each feedback · all plans" },
       { type: "no" },
     ],
+  },
+  {
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [{ type: "yes", note: NARRATED_RECORDING_NOTE }, { type: "no" }],
   },
   {
     label: "React package",

@@ -7,7 +7,7 @@ const bugherdFitPoints = [
   "Reviewers need a Chrome extension to comment on sites you cannot add a script to.",
   "Clients need their own task board to follow progress.",
   "You review Figma designs, PDFs or images, not only live pages.",
-  "You want screen-recorded video feedback.",
+  "You want a video of the whole screen, not a replay of the page.",
   "You need SSO, custom branding, or Asana, ClickUp and Monday.com integrations.",
 ];
 

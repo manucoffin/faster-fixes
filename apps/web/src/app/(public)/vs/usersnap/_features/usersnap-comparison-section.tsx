@@ -12,6 +12,10 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
@@ -123,6 +127,16 @@ const rows: VsComparisonRow[] = [
     cells: [
       { type: "yes", note: "Last minute before each feedback · all plans" },
       { type: "no", note: "Manual screen recording only" },
+    ],
+  },
+  {
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      {
+        type: "yes",
+        note: "Screen video, voice optional · up to 3 minutes · no desktop Safari",
+      },
     ],
   },
   {

@@ -4,6 +4,10 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import { CheckIcon, XIcon } from "lucide-react";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { COMPETITOR_PRICES } from "../../../_helpers/competitor-prices";
 import {
   formatAmount,
@@ -83,6 +87,13 @@ const rows: { label: string; cells: [Cell, Cell] }[] = [
     cells: [
       { type: "yes", note: "Last minute before each feedback · all plans" },
       { type: "no" },
+    ],
+  },
+  {
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      { type: "yes", note: "Video comments inside Ruttl's own review mode" },
     ],
   },
   {

@@ -10,6 +10,10 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import { VsSection } from "../../_features/vs-section";
 
@@ -95,8 +99,14 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
-    label: "Screen recording",
-    cells: [{ type: "no" }, { type: "yes", note: "Annotated · all plans" }],
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      {
+        type: "yes",
+        note: `Screen video with voice · transcript on ${business.name}+`,
+      },
+    ],
   },
   {
     label: "MCP server for AI coding agents",

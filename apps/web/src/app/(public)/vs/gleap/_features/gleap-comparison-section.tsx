@@ -9,6 +9,10 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  NARRATED_RECORDING_NOTE,
+  NARRATED_RECORDING_ROW_LABEL,
+} from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
@@ -115,6 +119,13 @@ const rows: VsComparisonRow[] = [
     cells: [
       { type: "yes", note: "Last minute before each Feedback · every plan" },
       { type: "yes", note: "Last 10 to 15 minutes · Growth and up" },
+    ],
+  },
+  {
+    label: NARRATED_RECORDING_ROW_LABEL,
+    cells: [
+      { type: "yes", note: NARRATED_RECORDING_NOTE },
+      { type: "partial", note: "Screen recording · voice not documented" },
     ],
   },
   {
