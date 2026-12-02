@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
 import {
   PLAN_LIMITS,
   PLAN_PRICES,
@@ -27,6 +28,7 @@ const contentDirs = [
 
 const free = PLAN_LIMITS[SubscriptionPlanName.Free];
 const pro = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const agency = PLAN_LIMITS[SubscriptionPlanName.Agency];
 const freePrice = PLAN_PRICES[SubscriptionPlanName.Free];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
@@ -93,10 +95,35 @@ function literalPlanFactsIn(file: string, source: string): PlanFact[] {
   return [...literals, ...freePlanCounts];
 }
 
+function minutes(limits: (typeof PLAN_LIMITS)[SubscriptionPlanName]) {
+  return limits.narratedRecordingMaxDurationSeconds / 60;
+}
+
 type MdxRule = {
   readonly pattern: RegExp;
   readonly expected: readonly number[];
 };
+
+// The narrated Recording page's limits per Plan, durations in minutes.
+const NARRATED_MDX_RULES: readonly MdxRule[] = [
+  {
+    pattern: /^\| Free +\| (\d+) in total +\| (\d+) minutes? +\|/gm,
+    expected: [free.narratedRecordings, minutes(free)],
+  },
+  {
+    pattern: /^\| Pro +\| (\d+) per month +\| (\d+) minutes? +\|/gm,
+    expected: [pro.narratedRecordings, minutes(pro)],
+  },
+  {
+    pattern: /^\| Agency +\| (\d+) per month +\| (\d+) minutes? +\|/gm,
+    expected: [agency.narratedRecordings, minutes(agency)],
+  },
+  {
+    pattern:
+      /\bself-hosted instance has no count, and a narrated Recording there can run up to (\d+) minutes?\b/g,
+    expected: [NARRATED_RECORDING_MAX_DURATION_SECONDS / 60],
+  },
+];
 
 // The phrasings the blog uses today, each capture paired with the value it
 // states.
@@ -137,6 +164,7 @@ const MDX_RULES: readonly MdxRule[] = [
     pattern: /^\| \*\*Faster Fixes\*\* \|[^|]*\|\s*Yes \((\d+) projects?\)/gm,
     expected: [free.projects],
   },
+  ...NARRATED_MDX_RULES,
 ];
 
 /** Every plan fact of an MDX file that contradicts the constants. */
@@ -252,6 +280,37 @@ describe("contradictedPlanFactsIn", () => {
     expect(found).toHaveLength(1);
   });
 
+  it("names a narrated Recording limit that disagrees with PLAN_LIMITS", () => {
+    const found = contradictedPlanFactsIn(
+      "docs/widget/narrated-recording.mdx",
+      [
+        "| Plan   | Narrated Recordings | Maximum duration |",
+        "| ------ | ------------------- | ---------------- |",
+        `| Free   | ${free.narratedRecordings + 1} in total          | ${minutes(free)} minute         |`,
+        `| Pro    | ${pro.narratedRecordings} per month        | ${minutes(pro) + 1} minutes        |`,
+        `| Agency | ${agency.narratedRecordings} per month       | ${minutes(agency)} minutes        |`,
+        "",
+        "A self-hosted instance has no count, and a narrated Recording there can run up to 9 minutes.",
+      ].join("\n"),
+    );
+
+    expect(found.map(({ line }) => line)).toEqual([3, 4, 7]);
+  });
+
+  it("accepts narrated Recording limits that match the constants", () => {
+    const found = contradictedPlanFactsIn(
+      "docs/widget/narrated-recording.mdx",
+      [
+        `| Free   | ${free.narratedRecordings} in total          | ${minutes(free)} minute         |`,
+        `| Pro    | ${pro.narratedRecordings} per month        | ${minutes(pro)} minutes        |`,
+        `| Agency | ${agency.narratedRecordings} per month       | ${minutes(agency)} minutes        |`,
+        `A self-hosted instance has no count, and a narrated Recording there can run up to ${NARRATED_RECORDING_MAX_DURATION_SECONDS / 60} minutes.`,
+      ].join("\n"),
+    );
+
+    expect(found).toEqual([]);
+  });
+
   it("accepts statements that match the constants", () => {
     const found = contradictedPlanFactsIn(
       "blog/post.mdx",
@@ -298,10 +357,26 @@ describe("the public pages", () => {
 describe("the blog and the docs", () => {
   const files = contentDirs.flatMap((directory) => filesIn(directory, ".mdx"));
 
-  it("finds the blog posts", () => {
+  it("finds the blog posts and the narrated Recording page", () => {
     expect(files.map(relative)).toEqual(
-      expect.arrayContaining(["content/blog/bugherd-alternatives.mdx"]),
+      expect.arrayContaining([
+        "content/blog/bugherd-alternatives.mdx",
+        "content/docs/widget/narrated-recording.mdx",
+      ]),
     );
+  });
+
+  // Without this, a renamed table would leave the rules above matching nothing.
+  it("find the narrated Recording limits on its page", () => {
+    const source = readFileSync(
+      path.join(sourceDir, "content/docs/widget/narrated-recording.mdx"),
+      "utf8",
+    );
+    const unmatched = NARRATED_MDX_RULES.filter(
+      ({ pattern }) => [...source.matchAll(pattern)].length === 0,
+    );
+
+    expect(unmatched).toEqual([]);
   });
 
   it("state the plan facts of PLAN_LIMITS and PLAN_PRICES", () => {
