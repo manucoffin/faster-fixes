@@ -12,6 +12,7 @@ export {
   formatTimelineLines,
   formatTimelineNotes,
   formatTimelineOffset,
+  formatTimelineSentence,
   formatTimelineStep,
 } from "./_helpers/format-timeline-lines";
 export {
@@ -37,6 +38,8 @@ export {
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
 export {
+  type FeedbackTitleOrigin,
   type FeedbackTitleSource,
   getFeedbackTitle,
+  readFeedbackTitle,
 } from "./_helpers/get-feedback-title";

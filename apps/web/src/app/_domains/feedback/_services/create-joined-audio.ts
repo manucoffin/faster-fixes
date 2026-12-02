@@ -48,6 +48,7 @@ function findNarratedFeedback(db: typeof prisma, feedbackId: string) {
     where: { id: feedbackId },
     select: {
       projectId: true,
+      recordingId: true,
       recordingForm: true,
       joinedAudioId: true,
       audioSegments: {
@@ -87,7 +88,12 @@ export async function createJoinedAudio(
   { db, storage, remux }: CreateJoinedAudioDeps,
 ): Promise<CreateJoinedAudioResult> {
   const feedback = await findNarratedFeedback(db, feedbackId);
-  if (!feedback || feedback.recordingForm !== "narrated") {
+  // A removed Recording keeps its form and clears `recordingId`.
+  if (
+    !feedback ||
+    feedback.recordingForm !== "narrated" ||
+    !feedback.recordingId
+  ) {
     return { outcome: "no-narrated-recording" };
   }
   if (feedback.joinedAudioId) return { outcome: "already-joined" };
@@ -135,6 +141,7 @@ export async function createJoinedAudio(
         where: {
           id: feedbackId,
           recordingForm: "narrated",
+          recordingId: { not: null },
           joinedAudioId: null,
         },
         data: {

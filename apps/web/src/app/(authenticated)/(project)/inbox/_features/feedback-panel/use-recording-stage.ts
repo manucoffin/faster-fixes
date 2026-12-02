@@ -27,12 +27,13 @@ import {
   togglePlayback,
   viewRecordingStage,
 } from "../../_helpers/recording-stage";
+import { useRecordingVoice } from "./use-recording-voice";
 
 /**
  * The dashboard's side of the player document (ADR-0023): it fetches and
  * reads the Recording file, hands the events to the framed player and folds
  * the player's answers into the stage. The replayer itself only ever runs in
- * the frame.
+ * the frame. A narrated Recording's voice follows the stage's playhead.
  */
 export function useRecordingStage(feedbackId: string) {
   const trpc = useTRPC();
@@ -43,6 +44,14 @@ export function useRecordingStage(feedbackId: string) {
     reduceRecordingStage,
     INITIAL_RECORDING_STAGE,
   );
+  // The same query the file query awaits, so the form is known before the
+  // player document can answer.
+  const { data: playback } = useQuery(
+    trpc.authenticated.projects.feedback.getRecordingPlayback.queryOptions({
+      feedbackId,
+    }),
+  );
+  const form = playback?.form ?? "automatic";
 
   // A file that cannot be fetched or read resolves with its cause, never
   // throws, since every cause leads to the same notice.
@@ -100,7 +109,7 @@ export function useRecordingStage(feedbackId: string) {
         loadSent = true;
         post({ type: "load", events });
       }
-      answerPlayerMessage(message).forEach(post);
+      answerPlayerMessage(message, form).forEach(post);
       dispatch(message);
     }
 
@@ -114,9 +123,30 @@ export function useRecordingStage(feedbackId: string) {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(timeout);
     };
-  }, [events, post]);
+  }, [events, form, post]);
 
-  const toggle = () => togglePlayback(stage).forEach(post);
+  const voice = useRecordingVoice({
+    feedbackId,
+    voice: playback?.voice ?? null,
+    startedAt: playback?.startedAt ?? null,
+    isStagePlayable: view.status !== "unplayable",
+    time: stage.time,
+    state: stage.state,
+    speed,
+  });
+
+  const toggle = () => {
+    const messages = togglePlayback(stage);
+    if (!messages.some((message) => message.type === "play")) {
+      messages.forEach(post);
+      return;
+    }
+    // Waits for the voice, so the first second is not the replay alone.
+    const seek = messages.find((message) => message.type === "seek");
+    void voice
+      .prepareToPlay(seek?.type === "seek" ? seek.time : stage.time)
+      .then(() => messages.forEach(post));
+  };
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     // The player fills a dialog, which would otherwise keep Space for itself.
     const surface = frameRef.current?.closest('[role="dialog"]') ?? null;
@@ -137,6 +167,7 @@ export function useRecordingStage(feedbackId: string) {
   return {
     frameRef,
     events,
+    form,
     status: view.status,
     areControlsEnabled: view.areControlsEnabled,
     isResourceNoticeShown: view.isResourceNoticeShown,
@@ -145,6 +176,10 @@ export function useRecordingStage(feedbackId: string) {
     duration: stage.duration,
     isOnSelectionInstant: isSelectionFrameShown(stage),
     speed,
+    audioRef: voice.audioRef,
+    audioSrc: voice.audioSrc,
+    onAudioError: voice.onAudioError,
+    voiceNotice: voice.notice,
     togglePlayback: toggle,
     seek: (time: number) => seekRecording(stage, time).forEach(post),
     setSpeed: (next: RecordingSpeed) => {

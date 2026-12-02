@@ -12,10 +12,28 @@ export type FeedbackTitleSource = {
 };
 
 export function getFeedbackTitle(feedback: FeedbackTitleSource): string {
-  if (feedback.comment.trim() !== "") return feedback.comment;
+  return readFeedbackTitle(feedback).text;
+}
+
+/** Where a title came from, so a surface can style each source its own way. */
+export type FeedbackTitleOrigin = "note" | "firstSentence" | "label";
+
+/** The title of {@link getFeedbackTitle} with where it came from. */
+export function readFeedbackTitle(feedback: FeedbackTitleSource): {
+  text: string;
+  source: FeedbackTitleOrigin;
+} {
+  if (feedback.comment.trim() !== "") {
+    return { text: feedback.comment, source: "note" };
+  }
   const firstSentence = feedback.firstSentence?.trim() ?? "";
-  if (firstSentence !== "") return firstSentence;
-  return formatNarratedRecordingLabel(feedback.recordingDurationMs ?? null);
+  if (firstSentence !== "") {
+    return { text: firstSentence, source: "firstSentence" };
+  }
+  return {
+    text: formatNarratedRecordingLabel(feedback.recordingDurationMs ?? null),
+    source: "label",
+  };
 }
 
 /** "Narrated recording, 1 min 48 s", in English whatever the Widget's labels. */

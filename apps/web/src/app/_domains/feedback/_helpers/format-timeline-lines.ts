@@ -48,7 +48,15 @@ export function formatTimelineNotes({
 function formatEntry(entry: RecordingTimelineEntry): string {
   if (entry.kind === "console") return formatConsoleEntry(entry.entry);
   if (entry.kind === "network") return formatNetworkEntry(entry.entry);
+  if (entry.kind === "voice") {
+    return formatTimelineSentence(entry.sentence.text);
+  }
   return formatTimelineStep(entry.step);
+}
+
+/** A sentence said, as a timeline line. */
+export function formatTimelineSentence(text: string): string {
+  return `said "${text}"`;
 }
 
 export function formatTimelineStep({

@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  formatTimelineOffset,
-  formatTimelineStep,
-} from "@/app/_domains/feedback/_helpers/format-timeline-lines";
+import { formatTimelineOffset } from "@/app/_domains/feedback/_helpers/format-timeline-lines";
 import type { RecordingTimelineEntry } from "@/app/_domains/feedback/_helpers/merge-recording-timeline";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
@@ -18,17 +15,25 @@ import {
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import { ListX, Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+  consoleRepeatLabel,
+  diagnosticTrailLeftOutLine,
+} from "../../_helpers/diagnostic-trail-lines";
 import {
   filterRecordingLog,
   findCurrentLogEntry,
-  RECORDING_LOG_SOURCES,
   type RecordingLogClock,
   type RecordingLogSource,
+  recordingLogSources,
+  recordingLogStepText,
   recordingLogTime,
+  recordingLogVoiceStateLine,
 } from "../../_helpers/recording-log";
 
 const SOURCE_LABEL: Record<RecordingLogSource, string> = {
+  voice: "Voice",
   step: "Steps",
   console: "Console",
   network: "Network",
@@ -45,7 +50,7 @@ type RecordingLogProps = {
   onSeek: (time: number) => void;
 };
 
-// Steps, console and network entries in time order, beside the player.
+// Voice, steps, console and network entries in time order, beside the player.
 export function RecordingLog({
   feedbackId,
   time,
@@ -62,6 +67,12 @@ export function RecordingLog({
     }),
   );
 
+  const transcript = playbackQuery.data?.transcript ?? null;
+  const voiceStateLine =
+    transcript && !hidden.has("voice")
+      ? recordingLogVoiceStateLine(transcript.state)
+      : null;
+
   const toggleSource = (source: RecordingLogSource) =>
     setHidden((current) => {
       const next = new Set(current);
@@ -76,7 +87,7 @@ export function RecordingLog({
         aria-label="Log sources"
         className="flex shrink-0 gap-1 border-b p-2"
       >
-        {RECORDING_LOG_SOURCES.map((source) => (
+        {recordingLogSources(transcript).map((source) => (
           <Button
             key={source}
             variant={hidden.has(source) ? "ghost" : "secondary"}
@@ -117,6 +128,8 @@ export function RecordingLog({
         dataKey: "entries",
         Success: ({ data }) => (
           <RecordingLogEntries
+            voiceStateLine={voiceStateLine}
+            leftOutLine={diagnosticTrailLeftOutLine(data.leftOut)}
             entries={filterRecordingLog(data.entries, hidden)}
             // An unreadable file has no clock to place the entries on.
             clock={
@@ -134,6 +147,10 @@ export function RecordingLog({
 }
 
 type RecordingLogEntriesProps = {
+  /** Said in place of the sentences while the transcript is not ready. */
+  voiceStateLine: string | null;
+  /** How many entries the Diagnostic Trail left out at capture. */
+  leftOutLine: string | null;
   entries: RecordingTimelineEntry[];
   clock: RecordingLogClock | null;
   time: number;
@@ -141,6 +158,8 @@ type RecordingLogEntriesProps = {
 };
 
 function RecordingLogEntries({
+  voiceStateLine,
+  leftOutLine,
   entries,
   clock,
   time,
@@ -177,6 +196,18 @@ function RecordingLogEntries({
         if (Date.now() < userScrollUntil.current) holdFollowing();
       }}
     >
+      {leftOutLine && (
+        <li className="flex items-start gap-2 px-3 py-1.5 text-xs text-muted-foreground">
+          <ListX aria-hidden className="mt-px size-3.5 shrink-0" />
+          {leftOutLine}
+        </li>
+      )}
+      {voiceStateLine && (
+        <li className="flex items-start gap-2 px-3 py-1.5 text-sm text-muted-foreground">
+          <Mic aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {voiceStateLine}
+        </li>
+      )}
       {entries.map((entry, index) => (
         <li
           key={`${entry.kind}-${entry.timestamp}-${index}`}
@@ -213,14 +244,27 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
   if (entry.kind === "step") {
     return (
       <span className="min-w-0 flex-1 break-words">
-        {formatTimelineStep(entry.step)}
+        {recordingLogStepText(entry.step)}
+      </span>
+    );
+  }
+
+  if (entry.kind === "voice") {
+    return (
+      <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm leading-snug">
+        <Mic
+          aria-label="Said"
+          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 break-words">{entry.sentence.text}</span>
       </span>
     );
   }
 
   if (entry.kind === "console") {
-    const { level, message } = entry.entry;
+    const { level, message, count } = entry.entry;
     const isError = level === "error" || level === "warn";
+    const repeatLabel = consoleRepeatLabel(count);
     return (
       <span className="flex min-w-0 flex-1 gap-2 font-mono">
         <span
@@ -231,7 +275,17 @@ function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
         >
           {level}
         </span>
-        <span className="min-w-0 break-all whitespace-pre-wrap">{message}</span>
+        <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
+          {message}
+        </span>
+        {repeatLabel && (
+          <span
+            aria-label={`Repeated ${count} times`}
+            className="shrink-0 rounded bg-muted px-1 text-muted-foreground tabular-nums"
+          >
+            {repeatLabel}
+          </span>
+        )}
       </span>
     );
   }

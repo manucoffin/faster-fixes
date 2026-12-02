@@ -8,6 +8,7 @@ import {
   type FeedbackTitleSource,
   formatTimelineNotes,
   formatTimelineOffset,
+  formatTimelineSentence,
   formatTimelineStep,
   getFeedbackTitle,
   readPageSelection,
@@ -411,6 +412,9 @@ function timelineEntryNodes(entry: RecordingTimelineEntry): AdfText[] {
         ` ${url} → ${status === 0 ? "ERR" : status} (${Math.round(duration)}ms)`,
       ),
     ];
+  }
+  if (entry.kind === "voice") {
+    return [text(formatTimelineSentence(entry.sentence.text))];
   }
   return [text(formatTimelineStep(entry.step))];
 }

@@ -184,3 +184,22 @@ describe("formatTimelineLines", () => {
     ).toEqual([]);
   });
 });
+
+describe("formatTimelineLines of a sentence said", () => {
+  it("quotes the sentence", () => {
+    const entry: RecordingTimelineEntry = {
+      kind: "voice",
+      sentence: { text: "It fails here.", startedAt: 1_000, endedAt: 2_000 },
+      timestamp: 1_000,
+      offsetMs: -4_000,
+    };
+
+    expect(
+      formatTimelineLines({
+        entries: [entry],
+        droppedCount: 0,
+        afterSelectionCount: 0,
+      }),
+    ).toEqual(['- -4.0 s  said "It fails here."']);
+  });
+});

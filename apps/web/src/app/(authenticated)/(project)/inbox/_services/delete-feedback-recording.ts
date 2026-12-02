@@ -4,9 +4,30 @@ import { prisma } from "@workspace/db";
 import { Prisma } from "@workspace/db/types";
 import type { DeleteFeedbackRecordingInput } from "./delete-feedback-recording.schema";
 
+const clearedRecording = {
+  recordingId: null,
+  recordingDurationMs: null,
+  recordingFormatVersion: null,
+  recordingSteps: Prisma.DbNull,
+  recordingStepsVersion: null,
+};
+
+// Keeps `recordingForm` and `recordingClientId`: the form is what says a
+// narrated Recording was removed and what the free Plan counts by, and the
+// identifier stops a retried upload from creating the Feedback again.
+const clearedNarratedRecording = {
+  ...clearedRecording,
+  joinedAudioId: null,
+  joinedAudioContentType: null,
+  joinedAudioDurationMs: null,
+  audioMap: Prisma.DbNull,
+  languageHint: Prisma.DbNull,
+};
+
 /**
  * Removes a Feedback's Recording and keeps the Feedback (ADR-0022). Unlike
- * deleting a Feedback, it is open on any Status. Nothing is sent to Trackers
+ * deleting a Feedback, it is open on any Status. A narrated Recording goes
+ * with its voice and its transcript (ADR-0028). Nothing is sent to Trackers
  * or Notification channels.
  */
 export async function deleteFeedbackRecording(
@@ -17,6 +38,9 @@ export async function deleteFeedbackRecording(
     where: { id: feedbackId },
     select: {
       recordingId: true,
+      recordingForm: true,
+      joinedAudioId: true,
+      audioSegments: { select: { assetId: true } },
       project: { select: { organizationId: true } },
     },
   });
@@ -37,21 +61,34 @@ export async function deleteFeedbackRecording(
     throw new NotFoundError("Recording not found.");
   }
 
-  // Cleared before the Asset goes, so the Feedback reads as one without a
-  // Recording even if freeing the Asset fails halfway.
-  await db.feedback.update({
-    where: { id: feedbackId },
-    data: {
-      recordingId: null,
-      recordingDurationMs: null,
-      recordingFormatVersion: null,
-      recordingSteps: Prisma.DbNull,
-      recordingStepsVersion: null,
-    },
-    select: { id: true },
-  });
+  // The rows are cleared before the files go, so the Feedback reads as one
+  // without a Recording even if freeing a file fails halfway.
+  if (feedback.recordingForm === "narrated") {
+    await db.$transaction(async (tx) => {
+      await tx.feedback.update({
+        where: { id: feedbackId },
+        data: clearedNarratedRecording,
+        select: { id: true },
+      });
+      await tx.feedbackAudioSegment.deleteMany({ where: { feedbackId } });
+      await tx.feedbackTranscript.deleteMany({ where: { feedbackId } });
+    });
+  } else {
+    await db.feedback.update({
+      where: { id: feedbackId },
+      data: clearedRecording,
+      select: { id: true },
+    });
+  }
 
-  await deleteAsset(feedback.recordingId, db);
+  const assetIds = [
+    feedback.recordingId,
+    feedback.joinedAudioId,
+    ...feedback.audioSegments.map((segment) => segment.assetId),
+  ];
+  for (const assetId of assetIds) {
+    if (assetId) await deleteAsset(assetId, db);
+  }
 
   return { id: feedbackId };
 }

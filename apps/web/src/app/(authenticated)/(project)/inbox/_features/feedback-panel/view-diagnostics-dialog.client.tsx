@@ -24,8 +24,13 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
-import { Terminal } from "lucide-react";
+import { ListX, Terminal } from "lucide-react";
 import { useState } from "react";
+import {
+  consoleRepeatLabel,
+  diagnosticTrailLeftOutLine,
+  readDiagnosticTrailLeftOut,
+} from "../../_helpers/diagnostic-trail-lines";
 
 type ViewDiagnosticsDialogProps = {
   projectId: string;
@@ -94,9 +99,18 @@ type DiagnosticsTabsProps = {
 function DiagnosticsTabs({ trail }: DiagnosticsTabsProps) {
   const consoleCount = trail.console.length;
   const networkCount = trail.network.length;
+  const leftOutLine = diagnosticTrailLeftOutLine(
+    readDiagnosticTrailLeftOut(trail),
+  );
 
   return (
     <Tabs defaultValue="console">
+      {leftOutLine && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <ListX aria-hidden className="size-3.5 shrink-0" />
+          {leftOutLine}
+        </p>
+      )}
       <TabsList>
         <TabsTrigger value="console">Console ({consoleCount})</TabsTrigger>
         <TabsTrigger value="network">Network ({networkCount})</TabsTrigger>
@@ -135,6 +149,7 @@ type ConsoleRowProps = {
 
 function ConsoleRow({ entry }: ConsoleRowProps) {
   const isError = entry.level === "error" || entry.level === "warn";
+  const repeatLabel = consoleRepeatLabel(entry.count);
   return (
     <li className="flex gap-2 px-3 py-1.5 font-mono text-xs">
       <span
@@ -144,7 +159,17 @@ function ConsoleRow({ entry }: ConsoleRowProps) {
       >
         {entry.level}
       </span>
-      <span className="break-all whitespace-pre-wrap">{entry.message}</span>
+      <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
+        {entry.message}
+      </span>
+      {repeatLabel && (
+        <span
+          aria-label={`Repeated ${entry.count} times`}
+          className="shrink-0 rounded bg-muted px-1 text-muted-foreground tabular-nums"
+        >
+          {repeatLabel}
+        </span>
+      )}
     </li>
   );
 }

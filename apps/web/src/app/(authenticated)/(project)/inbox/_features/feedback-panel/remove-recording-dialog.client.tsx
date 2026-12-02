@@ -15,11 +15,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Trash2 } from "lucide-react";
 
 type RemoveRecordingDialogProps = {
+  isNarrated: boolean;
   onConfirm: () => void;
   disabled?: boolean;
 };
 
 export function RemoveRecordingDialog({
+  isNarrated,
   onConfirm,
   disabled,
 }: RemoveRecordingDialogProps) {
@@ -35,9 +37,9 @@ export function RemoveRecordingDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Remove this recording?</AlertDialogTitle>
           <AlertDialogDescription>
-            The recording is deleted permanently. The feedback and its
-            screenshot are kept. Steps already written to mirrored issues are
-            not removed.
+            {isNarrated
+              ? "The recording, the voice and its transcript are deleted permanently. The feedback, its note and its screenshot are kept. A title already sent to a tracker is not changed."
+              : "The recording is deleted permanently. The feedback and its screenshot are kept. Steps already written to mirrored issues are not removed."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
