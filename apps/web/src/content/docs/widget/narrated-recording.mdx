@@ -1,96 +1,36 @@
 ---
 title: Narrated Recording
-description: What a Reviewer records with their voice, what is never captured, how it is transcribed, its limits per Plan, and how to turn it off.
+description: What a Reviewer records with their voice, how it is transcribed, its limits per Plan, and how to turn it off.
 ---
 
 ## What it is
 
-A narrated Recording is one the Reviewer makes on purpose: they start it from the widget, show the problem on the page while speaking, and stop it. It is the subject of its Feedback, in place of a Selection, and the written note is optional. Like the automatic [Recording](/docs/widget/recording), it is a reconstruction of the page, not a video of the screen. Unlike it, it always carries the Reviewer's voice.
+A narrated Recording lets the Reviewer show the problem while explaining it out loud. They start it from the widget, navigate the page while speaking, then stop and send it. The written note is optional.
 
-Starting a narrated Recording replaces the automatic one, so a Feedback never carries both.
+Like the automatic [Recording](/docs/widget/recording), it is a reconstruction of the page, not a video of the screen. It replaces the automatic Recording for its Feedback, and continues across page loads on your site.
 
-The widget offers it only where it can work:
+It is on by default, and only offered:
 
-- in a desktop browser, in a secure context (HTTPS),
-- with a microphone the Reviewer allows.
+- in a desktop browser, over HTTPS,
+- once the Reviewer allows the microphone.
 
-Phones and tablets are not offered it: the control is absent there, with no message, and no option offers it anyway. The control is also absent when the browser lacks `MediaRecorder`, `CompressionStream` or IndexedDB.
+On phones and tablets, the control is hidden.
 
 ## What is captured
 
-- The page's content as it changed, the Reviewer's clicks, scrolling and pointer movements, as for the automatic Recording, across every page they visit on your site while recording.
-- The Reviewer's voice, from the microphone.
-
-Nothing outside the page is captured: no browser interface, other tabs, other applications or system dialogs.
+- The page's content as it changed, and the Reviewer's clicks, scrolling and pointer movements, on every page of your site they visit while recording.
+- The Reviewer's voice.
+- The console and network history during the Recording, as the Diagnostic Trail.
 
 ## What is never captured
 
-The same as for the automatic Recording: the value of every form field, the text of `contenteditable` elements, the widget's own interface, canvas content, video frames and third-party iframes. Elements marked with `data-ff-mask` or `data-ff-block` are masked or blocked in both forms. See [Masking and blocking content](/docs/widget/recording#masking-and-blocking-content).
+The same as for the automatic Recording: form field values, the widget's own interface, canvas, video and third-party iframes. `data-ff-mask` and `data-ff-block` apply. See [Masking and blocking content](/docs/widget/recording#masking-and-blocking-content).
 
-## The voice is not filtered
-
-Masking applies to the page, never to the voice. Whatever the Reviewer says is recorded and transcribed as said, including a name, an email address or a password read aloud.
-
-The microphone permission belongs to your site's origin, not to Faster Fixes: the browser asks on behalf of your site, and any answer it remembers applies to your site. The widget uses the microphone only while a narrated Recording is running, and releases it when the Recording stops.
-
-## Consent
-
-- The Reviewer starts a narrated Recording deliberately, with "Start recording". The widget never starts one by itself.
-- Before the start, the widget shows the line: "The page as displayed and your voice are recorded and sent to the team. What you type in fields is never captured."
-- The browser then asks for the microphone. If the Reviewer refuses, or your site does not allow the microphone, there is no narrated Recording: the widget says why and offers a written comment instead.
-- After the stop, the Reviewer can discard the Recording, or record again, before sending. Nothing leaves the browser until they send.
-
-## The transcript
-
-Once the narrated Recording is received, its voice is transcribed automatically, sentence by sentence on the Recording's clock. On the cloud, transcription is done by a sub-processor, Mistral AI, on its EU endpoint. The voice is never processed outside the EU.
-
-A transcript is in one of four states:
-
-| State       | Shown in the inbox               | Meaning                                                   |
-| ----------- | -------------------------------- | --------------------------------------------------------- |
-| In progress | "Transcription in progress."     | The Feedback is visible; its transcript is not ready yet. |
-| Ready       | The transcript                   | The sentences said, with their language.                  |
-| No speech   | "No speech detected."            | Nothing intelligible was said.                            |
-| Unavailable | "The transcript is unavailable." | Transcription failed. A Member can retry it.              |
-
-On a [self-hosted instance](/docs/self-hosting) that is not set up to transcribe, a narrated Recording has no transcript at all.
-
-What leaves Faster Fixes:
-
-- When the Feedback has no written note, the first sentence said stands in as its title. That sentence is all of the transcript that reaches a Tracker or a Notification channel.
-- The whole transcript is read only in Faster Fixes and by agents through the [agent API](/docs/api-reference/agent-api) and the [MCP server](/docs/mcp/tools).
-- The audio is never handed out: agents, Trackers and Notification channels get no audio link. The voice is played in Faster Fixes only.
-
-## Limits per Plan
-
-| Plan   | Narrated Recordings | Maximum duration |
-| ------ | ------------------- | ---------------- |
-| Free   | 5 in total          | 1 minute         |
-| Pro    | 50 per month        | 3 minutes        |
-| Agency | 200 per month       | 5 minutes        |
-
-On the free Plan, the count is of the narrated Recordings that exist: removing one frees a place. On the paid Plans, it is of those received in the current month of the billing period, and removing one gives nothing back. A narrated Recording is also a Feedback, and counts against the free Plan's Feedback limit.
-
-When the Organization reaches its count, the widget stops offering the narrated Recording: the control is absent and Reviewers can still leave written comments. The Organization's owners receive an email. A Recording that reaches its maximum duration, or the size the upload allows, stops by itself, and the Reviewer can send what was captured.
-
-The transcript is included on every Plan. A self-hosted instance has no count, and a narrated Recording there can run up to 5 minutes.
-
-## Page loads and the Diagnostic Trail
-
-A narrated Recording continues across a full page load on your site: the widget resumes it by itself on the new page, and the Recording carries a short gap. If it cannot resume, for example because the Reviewer left your site or refused the microphone again, it stops there and the widget offers to send what was captured.
-
-Its Diagnostic Trail, the console and network history, covers more than an ordinary Feedback's: the recent history before the start, everything during the Recording, page loads included, and what followed the stop until the Reviewer sent it. It stays bounded, keeping errors, warnings and failed requests first. Two things are missing from it by design:
-
-- What a page emits after a full page load, before the widget has mounted on it.
-- A request still in flight when the page unloads.
-
-## Local storage on your site
-
-While a narrated Recording is made, what is captured is kept in the browser, in IndexedDB on your site's origin, so that it survives a page load. It is erased when the Recording is sent, when it is discarded, or after 24 hours. A Recording that could not be sent stays on the device until then, and the widget offers to send it again.
+Masking never applies to the voice: whatever the Reviewer says is recorded and transcribed, including a password read aloud.
 
 ## Turning it off
 
-The narrated Recording is on by default. Set `narratedRecording` to `false` to turn it off. With the script embed, add `data-narrated-recording="false"` to the script tag: only the value `"false"` turns it off.
+Set `narratedRecording` to `false`. With the script embed, add `data-narrated-recording="false"` to the script tag.
 
 <Tabs groupId="embed" items={["React", "Vue", "Angular", "Svelte", "Script embed"]} persist>
 <Tab value="React">
@@ -145,30 +85,37 @@ initFasterFixes({
 </Tab>
 </Tabs>
 
-It is independent of `captureRecording` and `captureDiagnostics`: `captureRecording: false` turns off the automatic Recording only.
+This option is independent of `captureRecording`, which turns off the automatic Recording only.
 
-As a second lock, your site can refuse the microphone to every script with the `Permissions-Policy` response header. The widget then tells the Reviewer that the site does not allow the microphone.
+You can also refuse the microphone to every script on your site with the `Permissions-Policy` header. The widget then tells the Reviewer that the site does not allow the microphone.
 
 ```http
 Permissions-Policy: microphone=()
 ```
 
-There is no switch for transcription alone: a site that refuses transcription turns the narrated Recording off.
+## The transcript
+
+The voice is transcribed automatically after upload, sentence by sentence. On the cloud, transcription is done by Mistral AI on its EU endpoint. A [self-hosted instance](/docs/self-hosting) not set up for transcription shows no transcript.
+
+The full transcript is available in Faster Fixes, the [agent API](/docs/api-reference/agent-api) and the [MCP server](/docs/mcp/tools). Trackers and Notification channels only get its first sentence, as the title of a Feedback with no written note. The audio never leaves Faster Fixes.
+
+## Limits per Plan
+
+| Plan   | Narrated Recordings | Maximum duration |
+| ------ | ------------------- | ---------------- |
+| Free   | 5 in total          | 1 minute         |
+| Pro    | 50 per month        | 3 minutes        |
+| Agency | 200 per month       | 5 minutes        |
+
+On the Free Plan, removing a narrated Recording frees a place. A narrated Recording also counts as a Feedback. Once the limit is reached, the widget stops offering it and the Organization's owners receive an email. A self-hosted instance has no count, and a narrated Recording there can run up to 5 minutes.
 
 ## Storage and removal
 
-A narrated Recording, its voice and its transcript are stored with the Feedback's other files and kept as long as the Feedback, on every Plan, with no expiry. Existing narrated Recordings are kept after a downgrade.
+A narrated Recording, its voice and its transcript are kept as long as the Feedback. Deleting the Feedback deletes them.
 
-They are deleted when:
+Any Member can remove a Recording from the inbox and keep the Feedback. A title already sent to a Tracker is not rewritten.
 
-- a Member removes the Recording from the inbox, which keeps the Feedback,
-- the Feedback is deleted,
-- the Project is deleted,
-- the Organization or the account is deleted.
-
-Archiving a Feedback deletes nothing. A Reviewer who wants their Recording removed asks your team, which removes it from the inbox.
-
-A title already sent to a Tracker is not rewritten when the Recording is removed: clean it up in the Tracker.
+While recording, the widget stores the capture in IndexedDB on your site's origin so that it survives page loads. It is erased once sent, discarded, or after 24 hours.
 
 ## A sentence for your privacy policy
 
