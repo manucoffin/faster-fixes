@@ -16,6 +16,7 @@ import { FileWarning, Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { recordingTimelineMarks } from "../../_helpers/recording-log";
 import { recordingSpeeds } from "../../_helpers/recording-stage";
+import { VOICE_NOTICE_TEXT } from "../../_helpers/recording-voice";
 import type { SelectionFrame } from "../../_helpers/selection-frame";
 import { RecordingLog } from "./recording-log.client";
 import { RecordingTimeline } from "./recording-timeline.client";
@@ -45,6 +46,10 @@ export function RecordingStage({
     duration,
     isOnSelectionInstant,
     speed,
+    audioRef,
+    audioSrc,
+    onAudioError,
+    voiceNotice,
     togglePlayback,
     seek,
     setSpeed,
@@ -123,6 +128,20 @@ export function RecordingStage({
             </>
           )}
         </div>
+        {audioSrc && (
+          // Played by the stage only: no native controls, nothing to show.
+          <audio
+            ref={audioRef}
+            src={audioSrc}
+            preload="auto"
+            onError={onAudioError}
+          />
+        )}
+        {voiceNotice && (
+          <p className="shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
+            {VOICE_NOTICE_TEXT[voiceNotice]}
+          </p>
+        )}
         {isResourceNoticeShown && (
           <p className="shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
             This page may look different from what the reviewer saw. The

@@ -5,6 +5,7 @@ import {
 import { refreshFeedbackRecordingSteps } from "@/server/recording/refresh-feedback-recording-steps";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import {
+  readAudioMap,
   readTranscriptSentences,
   readTranscriptState,
   type TranscriptSentence,
@@ -22,8 +23,9 @@ import type { GetRecordingPlaybackInput } from "./get-recording-playback.schema"
  * merged timeline, uncapped. The steps come from the agent surface's cache, so
  * the two never disagree. A narrated Recording also gives its transcript's
  * state, its sentences as voice entries when ready, and whether this instance
- * transcribes. An unreadable file still answers, with the Diagnostic Trail and
- * the sentences.
+ * transcribes, and its voice: whether the joined audio file exists, and the
+ * audio map that places it on the Recording's clock. An unreadable file still
+ * answers, with the Diagnostic Trail and the sentences.
  */
 export async function getRecordingPlayback(
   { feedbackId, userId }: GetRecordingPlaybackInput & { userId: string },
@@ -45,6 +47,8 @@ export async function getRecordingPlayback(
       recordingSteps: true,
       recordingStepsVersion: true,
       transcript: { select: { state: true, sentences: true } },
+      joinedAudioId: true,
+      audioMap: true,
       project: { select: { organizationId: true } },
     },
   });
@@ -80,6 +84,17 @@ export async function getRecordingPlayback(
     transcript?.state === "ready"
       ? readTranscriptSentences(feedback.transcript?.sentences)
       : [];
+  const audioMap =
+    form === "narrated" ? (readAudioMap(feedback.audioMap) ?? []) : [];
+  // Without its map the joined file cannot be played in step, so it counts
+  // as missing.
+  const voice =
+    form === "narrated"
+      ? {
+          isJoined: feedback.joinedAudioId !== null && audioMap.length > 0,
+          audioMap,
+        }
+      : null;
   const { steps, ...playback } = recording;
   return {
     ...playback,
@@ -88,6 +103,7 @@ export async function getRecordingPlayback(
     formatVersion,
     transcript,
     transcribes,
+    voice,
     entries: playbackEntries({
       form,
       steps,

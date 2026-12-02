@@ -57,6 +57,8 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     recordingSteps: null,
     recordingStepsVersion: null,
     transcript: null,
+    joinedAudioId: null,
+    audioMap: null,
     project: { organizationId: "organization_1" },
     ...overrides,
   };
@@ -435,6 +437,44 @@ describe("getRecordingPlayback of a narrated Recording", () => {
     });
   });
 
+  it("returns the voice: the joined file and its audio map", async () => {
+    const audioMap = [
+      { offsetMs: 0, startedAt: START, durationMs: 1_000 },
+      { offsetMs: 1_000, startedAt: START + 2_600, durationMs: 2_400 },
+    ];
+    const { db } = fakeDb({
+      row: narratedRow({ joinedAudioId: "asset_audio", audioMap }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.voice).toEqual({ isJoined: true, audioMap });
+  });
+
+  it("has no joined file while the segments remain unjoined", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({
+        joinedAudioId: null,
+        audioMap: null,
+        audioSegments: [{ id: "segment_1" }, { id: "segment_2" }],
+      }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.voice).toEqual({ isJoined: false, audioMap: [] });
+  });
+
+  it("counts a joined file with no readable audio map as missing", async () => {
+    const { db } = fakeDb({
+      row: narratedRow({ joinedAudioId: "asset_audio", audioMap: [] }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.voice).toEqual({ isJoined: false, audioMap: [] });
+  });
+
   it("answers an unreadable file with the Trail and the sentences", async () => {
     getStorageObjectDouble.mockResolvedValue(Buffer.from("not gzip"));
     const { db } = fakeDb({
@@ -487,6 +527,19 @@ describe("getRecordingPlayback of an automatic Recording", () => {
     const playback = await getRecordingPlayback(input, db);
 
     expect(playback.form).toBe("automatic");
+  });
+
+  it("has no voice, even with audio columns set", async () => {
+    const { db } = fakeDb({
+      row: feedbackRow({
+        joinedAudioId: "asset_audio",
+        audioMap: [{ offsetMs: 0, startedAt, durationMs: 1_000 }],
+      }),
+    });
+
+    const playback = await getRecordingPlayback(input, db);
+
+    expect(playback.voice).toBeNull();
   });
 
   it("has no transcript", async () => {
