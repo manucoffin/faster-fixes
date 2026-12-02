@@ -3,6 +3,12 @@ import { createTrelloCardCover } from "./create-trello-card-cover";
 import { TRELLO_ATTACHMENT_MAX_BYTES } from "./trello-client";
 import { TrelloRequestError } from "./trello-request-error";
 
+// The Trello cipher reads its key at module load in cloud mode. Vitest hoists
+// this above the imports, so the key is set before they are evaluated.
+vi.hoisted(() => {
+  vi.stubEnv("TRELLO_TOKEN_ENCRYPTION_KEY", "b".repeat(64));
+});
+
 const SCREENSHOT = {
   key: "feedback-screenshots/project_1/shot.png",
   filename: "screenshot.png",
