@@ -22,6 +22,12 @@ Stripe is not needed for self-hosted installs. The billing code only runs on the
 
 [Recording](/docs/widget/recording) is included and needs no extra service and no configuration. It works as on the cloud, with the same 4 MB cap per Recording, and each Recording is stored with the screenshots and videos in your storage backend. The script embed fetches the recorder file from the public CDN, `cdn.jsdelivr.net`, at the widget's version, whatever host serves your backend; the framework packages bundle it. On a network that blocks the CDN, feedback is still sent, without a Recording.
 
+[Narrated Recordings](/docs/widget/narrated-recording) use the storage you already configured, with the Recording and its voice stored beside the Feedback's other files. There is nothing to install. A self-hosted instance has no count, and a narrated Recording can run up to 5 minutes. Its voice is transcribed only once you turn [Transcription](#transcription) on.
+
+Update the server before the Widget. A server older than the feature does not offer the narrated Recording, so a Widget upgraded first shows no microphone control until the server is updated.
+
+There is no built-in purge: a narrated Recording is kept as long as its Feedback, as on the cloud. A lifecycle rule on your storage is your choice.
+
 ## Docker Compose
 
 The repository includes a `docker-compose.yml` that runs the app, PostgreSQL, and a self-hosted Inngest server on one machine, with files stored on local disk. You need Docker with Compose 2.24 or later and an email provider. The numbered steps after this section describe a deployment without Docker.
@@ -38,7 +44,7 @@ Set the values in `.env`:
 - `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`: generate each with `openssl rand -hex 32`.
 - The email provider: SMTP, Resend, or Plunk. See [SMTP](#smtp) for the SMTP variables.
 
-Compose passes `.env` to the app container, so you can add any other variable from `apps/web/.env.example`, such as integration credentials or S3 storage settings.
+Compose passes `.env` to the app container, so you can add any other variable from `apps/web/.env.example`, such as integration credentials or S3 storage settings. `.env.docker.example` already lists the [Transcription](#transcription) variables, commented out.
 
 Build and start the stack:
 
@@ -62,11 +68,11 @@ The Inngest dashboard listens on `127.0.0.1:8288` and has no authentication. Ope
 
 Compose prefixes each volume name with `faster-fixes_`.
 
-| Volume          | Contents                                           |
-| --------------- | -------------------------------------------------- |
-| `postgres-data` | The database                                       |
-| `app-storage`   | Screenshots, recordings, videos, logos and avatars |
-| `inngest-data`  | Background job state and run history               |
+| Volume          | Contents                                                                    |
+| --------------- | --------------------------------------------------------------------------- |
+| `postgres-data` | The database                                                                |
+| `app-storage`   | Screenshots, Recordings (automatic and narrated), videos, logos and avatars |
+| `inngest-data`  | Background job state and run history                                        |
 
 Back up `postgres-data` and `app-storage` together, since the database references the stored files. To dump the database, run `docker compose exec postgres pg_dump -U fasterfixes fasterfixes > backup.sql`. `docker compose down -v` deletes all volumes.
 
@@ -221,6 +227,43 @@ Port 587 uses STARTTLS. For implicit TLS on port 465, set `SMTP_PORT=465` and `S
 Use a sender address authorized by your mail server. `EMAIL_FROM` overrides both transactional sender addresses. Alternatively, `MAIL_FROM_DOMAIN` sets the domain for `contact@` and `noreply@` addresses without changing the application domain.
 
 SMTP does not need Resend or Plunk API keys. It sends rendered transactional emails, but has no contact-management API, so marketing contact/segment synchronization is skipped. Keep credentials in your private environment file, not in Git.
+
+### Transcription
+
+Transcription of a [narrated Recording](/docs/widget/narrated-recording)'s voice is optional and off by default. Skip this step unless you want transcripts. It is on once `TRANSCRIPTION_PROVIDER` is set:
+
+| Variable                 | Mistral                                             | OpenAI-compatible                |
+| ------------------------ | --------------------------------------------------- | -------------------------------- |
+| `TRANSCRIPTION_PROVIDER` | `mistral`                                           | `openai-compatible`              |
+| `TRANSCRIPTION_API_KEY`  | Required                                            | Optional, sent as a bearer token |
+| `TRANSCRIPTION_BASE_URL` | Optional, defaults to `https://api.eu.mistral.ai`   | Required                         |
+| `TRANSCRIPTION_MODEL`    | Optional, defaults to `voxtral-mini-transcribe-3-0` | Required                         |
+
+```bash
+TRANSCRIPTION_PROVIDER="mistral"
+TRANSCRIPTION_API_KEY="..."
+```
+
+With `TRANSCRIPTION_PROVIDER` unset, the other three variables are ignored. With it set to an unknown provider, or without a variable the provider requires, the server refuses to start and names the missing variable.
+
+An OpenAI-compatible endpoint, such as a hosted service or a local Whisper server, receives the audio at `TRANSCRIPTION_BASE_URL` followed by `/v1/audio/transcriptions`, with `response_format` set to `verbose_json`. It must answer with timestamped segments, in seconds:
+
+```json
+{
+  "language": "en",
+  "segments": [
+    { "start": 0.0, "end": 3.2, "text": "The checkout button does nothing." }
+  ]
+}
+```
+
+`language` is optional. An answer with text but no `segments` is refused, and the transcript is marked unavailable.
+
+Without transcription, the product is complete: a narrated Recording plays with its Diagnostic Trail, and has no transcript. The log beside the player has no "Voice" source, and an Issue or a message with no written note is titled by the fallback label, such as `Narrated recording, 1 min 48 s`.
+
+Turning transcription on later transcribes new narrated Recordings only: nothing is backfilled. For one received before, a Member opens its Feedback in the inbox and clicks **Transcribe**. A transcript that failed shows **Retry** instead.
+
+On the cloud, the voice is transcribed by Mistral AI on its EU endpoint. With your own provider, you decide where the voice is processed: it leaves your instance for whichever endpoint `TRANSCRIPTION_BASE_URL` names.
 
 ### Trello
 
