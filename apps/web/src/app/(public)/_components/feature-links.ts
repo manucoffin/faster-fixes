@@ -1,4 +1,13 @@
+import { McpIcon } from "@workspace/ui/components/icons/mcp-icon";
+import {
+  Bug,
+  Clapperboard,
+  Mic,
+  SquareDashedMousePointer,
+  SquareKanban,
+} from "lucide-react";
 import type { Route } from "next";
+import type { ComponentType } from "react";
 
 type FeatureLink = {
   // Also the card's `id` on /features, so a feature without a page links to its card.
@@ -10,12 +19,19 @@ type FeatureLink = {
   description: string;
   href: Route;
   linkLabel?: string;
+  icon: ComponentType<{ className?: string }>;
+  // Hues from the board's assignee palette, kept clear of the status colours.
+  iconClassName: string;
+  iconTileClassName: string;
 };
 
 // Titles and link labels repeat each target page's primary keyword, for SEO.
 export const featureLinks: FeatureLink[] = [
   {
     slug: "website-annotation",
+    icon: SquareDashedMousePointer,
+    iconClassName: "text-violet-700 dark:text-violet-300",
+    iconTileClassName: "bg-violet-500/15",
     title: "Website annotation tool",
     summary: "Clients click an element on your site and comment.",
     description:
@@ -25,6 +41,9 @@ export const featureLinks: FeatureLink[] = [
   },
   {
     slug: "website-bug-reporting",
+    icon: Bug,
+    iconClassName: "text-orange-700 dark:text-orange-300",
+    iconTileClassName: "bg-orange-500/15",
     title: "Website bug reporting tool",
     navLabel: "Actionable bug reports",
     summary: "Bug reports with a replay, console and network logs.",
@@ -35,6 +54,9 @@ export const featureLinks: FeatureLink[] = [
   },
   {
     slug: "narrated-recording",
+    icon: Mic,
+    iconClassName: "text-pink-700 dark:text-pink-300",
+    iconTileClassName: "bg-pink-500/15",
     title: "Screen recording bug report",
     navLabel: "Narrated recording",
     summary: "Clients explain a bug out loud while they show it.",
@@ -45,6 +67,9 @@ export const featureLinks: FeatureLink[] = [
   },
   {
     slug: "video-review",
+    icon: Clapperboard,
+    iconClassName: "text-sky-700 dark:text-sky-300",
+    iconTileClassName: "bg-sky-500/15",
     title: "Video review",
     summary: "Clients comment on the exact moment of a video.",
     description:
@@ -54,6 +79,9 @@ export const featureLinks: FeatureLink[] = [
   },
   {
     slug: "kanban-board",
+    icon: SquareKanban,
+    iconClassName: "text-teal-700 dark:text-teal-300",
+    iconTileClassName: "bg-teal-500/15",
     title: "Kanban board",
     summary: "Triage, assign and resolve every piece of feedback.",
     description:
@@ -62,6 +90,9 @@ export const featureLinks: FeatureLink[] = [
   },
   {
     slug: "mcp-server",
+    icon: McpIcon,
+    iconClassName: "text-indigo-700 dark:text-indigo-300",
+    iconTileClassName: "bg-indigo-500/15",
     title: "MCP server",
     summary: "Your coding agent fetches and fixes feedback.",
     description:
