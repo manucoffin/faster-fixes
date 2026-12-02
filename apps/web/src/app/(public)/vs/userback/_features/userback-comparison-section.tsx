@@ -3,9 +3,11 @@ import {
   PLAN_PRICES,
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
+import Link from "next/link";
 
 import { COMPETITOR_PRICES } from "../../../_helpers/competitor-prices";
 import { formatPrice } from "../../../_helpers/format-competitor-price";
+import { SectionBody } from "../../../features/_components/section-body";
 import {
   type VsComparisonRow,
   VsComparisonTable,
@@ -154,6 +156,12 @@ export function UserbackComparisonSection() {
           footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 12, 2026."
         />
       </div>
+      <SectionBody className="mt-4 max-w-3xl text-sm">
+        <p>
+          Comparing more than one tool? See{" "}
+          <Link href="/alternatives/userback">all Userback alternatives</Link>.
+        </p>
+      </SectionBody>
     </VsSection>
   );
 }
