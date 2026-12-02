@@ -226,6 +226,102 @@ describe("mergeRecordingTimeline", () => {
   });
 });
 
+describe("mergeRecordingTimeline of a narrated Recording", () => {
+  const STARTED_AT = SELECTED_AT - 60_000;
+  const ENDED_AT = SELECTED_AT;
+  const load = (timestamp: number, gapMs?: number): RecordingStep => ({
+    ...step("load", timestamp, "Page loaded"),
+    ...(gapMs === undefined ? {} : { gapMs }),
+  });
+
+  it("returns every step and the whole Trail in time order, with no Selection", () => {
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [
+        load(STARTED_AT),
+        step("click", STARTED_AT + 10_000),
+        load(STARTED_AT + 30_000, 1_600),
+        step("click", ENDED_AT),
+      ],
+      diagnosticTrail: {
+        console: [log(STARTED_AT - 5_000), log(STARTED_AT + 20_000, "error")],
+        network: [request(STARTED_AT + 31_000), request(ENDED_AT + 4_000)],
+      },
+      endedAt: ENDED_AT,
+    });
+
+    expect(
+      timeline.entries.map((entry) => [entry.kind, entry.offsetMs]),
+    ).toEqual([
+      ["console", -65_000],
+      ["step", -60_000],
+      ["step", -50_000],
+      ["console", -40_000],
+      ["step", -30_000],
+      ["network", -29_000],
+      ["step", 0],
+      ["network", 4_000],
+    ]);
+    expect(timeline.entries[4]).toMatchObject({
+      kind: "step",
+      step: { type: "load", gapMs: 1_600 },
+    });
+    expect(timeline.droppedCount).toBe(0);
+    expect(timeline.afterSelectionCount).toBe(0);
+  });
+
+  it("keeps every entry after the last step", () => {
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [load(STARTED_AT), step("click", ENDED_AT - 30_000)],
+      diagnosticTrail: {
+        console: [log(ENDED_AT - 10_000), log(ENDED_AT + 2_000)],
+        network: [],
+      },
+      endedAt: ENDED_AT,
+    });
+
+    expect(kinds(timeline)).toEqual(["step", "step", "console", "console"]);
+  });
+
+  it("is never capped", () => {
+    const logs = Array.from(
+      { length: RECORDING_TIMELINE_MAX_ENTRIES * 2 },
+      (_, i) => log(STARTED_AT + i),
+    );
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [load(STARTED_AT)],
+      diagnosticTrail: { console: logs, network: [] },
+      endedAt: ENDED_AT,
+    });
+
+    expect(timeline.entries).toHaveLength(logs.length + 1);
+  });
+
+  it("puts a step before a Trail entry logged at the same instant", () => {
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [step("click", STARTED_AT)],
+      diagnosticTrail: { console: [log(STARTED_AT)], network: [] },
+      endedAt: ENDED_AT,
+    });
+
+    expect(kinds(timeline)).toEqual(["step", "console"]);
+  });
+
+  it("reads a missing Diagnostic Trail as the steps alone", () => {
+    const timeline = mergeRecordingTimeline({
+      form: "narrated",
+      steps: [load(STARTED_AT)],
+      diagnosticTrail: null,
+      endedAt: ENDED_AT,
+    });
+
+    expect(timestamps(timeline)).toEqual([STARTED_AT]);
+  });
+});
+
 describe("mergeDiagnosticTrail", () => {
   it("puts console and network entries in time order, timed from the reference", () => {
     const entries = mergeDiagnosticTrail(

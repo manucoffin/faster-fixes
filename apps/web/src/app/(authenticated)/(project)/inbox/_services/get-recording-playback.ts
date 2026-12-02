@@ -30,6 +30,7 @@ export async function getRecordingPlayback(
       recording: { select: { key: true } },
       recordingDurationMs: true,
       recordingFormatVersion: true,
+      recordingForm: true,
       recordingSteps: true,
       recordingStepsVersion: true,
       project: { select: { organizationId: true } },

@@ -15,6 +15,8 @@ export type FeedbackWithRecording = {
   recording: { key: string } | null;
   recordingDurationMs: number | null;
   recordingFormatVersion: number | null;
+  /** "automatic" or "narrated" (ADR-0027); `null` with no Recording. */
+  recordingForm: string | null;
   recordingSteps: unknown;
   recordingStepsVersion: number | null;
 };
@@ -63,14 +65,18 @@ async function deriveAndCache(
   const file = await getRecordingEvents(recording);
   if (!file.readable) return null;
 
-  const result = readRecordingSteps({
-    formatVersion,
-    events: file.events,
-    selection: readPageSelection({
-      selector: feedback.selector,
-      metadata: feedback.metadata as Record<string, unknown> | null,
-    }),
-  });
+  const result = readRecordingSteps(
+    feedback.recordingForm === "narrated"
+      ? { formatVersion, events: file.events, form: "narrated" }
+      : {
+          formatVersion,
+          events: file.events,
+          selection: readPageSelection({
+            selector: feedback.selector,
+            metadata: feedback.metadata as Record<string, unknown> | null,
+          }),
+        },
+  );
   if (!result.readable) return null;
 
   const derived = {
