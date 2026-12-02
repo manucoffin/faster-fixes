@@ -34,6 +34,7 @@ function readFixture(name: string) {
 
 type FeedbackRow = {
   projectId: string;
+  recordingId: string | null;
   recordingForm: string | null;
   joinedAudioId: string | null;
   joinedAudioContentType: string | null;
@@ -73,6 +74,7 @@ function createFakeDatabase() {
         if (!row) return null;
         return {
           projectId: row.projectId,
+          recordingId: row.recordingId,
           recordingForm: row.recordingForm,
           joinedAudioId: row.joinedAudioId,
           audioSegments: state.segments
@@ -91,13 +93,19 @@ function createFakeDatabase() {
         where,
         data,
       }: {
-        where: { id: string; recordingForm: string; joinedAudioId: null };
+        where: {
+          id: string;
+          recordingForm: string;
+          recordingId: { not: null };
+          joinedAudioId: null;
+        };
         data: Partial<FeedbackRow>;
       }) => {
         const row = state.feedback.get(where.id);
         if (
           !row ||
           row.recordingForm !== where.recordingForm ||
+          row.recordingId === null ||
           row.joinedAudioId !== where.joinedAudioId
         ) {
           return { count: 0 };
@@ -151,6 +159,7 @@ function createFakeDatabase() {
     ) {
       state.feedback.set(FEEDBACK_ID, {
         projectId: PROJECT_ID,
+        recordingId: "asset_events",
         recordingForm: "narrated",
         joinedAudioId: null,
         joinedAudioContentType: null,
@@ -394,7 +403,7 @@ describe("createJoinedAudio", () => {
   it("ends with no error when the Recording was removed before the run", async () => {
     const database = createFakeDatabase();
     const { storage } = createStorageDouble();
-    database.addNarratedFeedback([], { recordingForm: null });
+    database.addNarratedFeedback([], { recordingId: null });
 
     const result = await createJoinedAudio(FEEDBACK_ID, {
       db: database.db,
@@ -431,7 +440,7 @@ describe("createJoinedAudio", () => {
     storage.put.mockImplementationOnce(async ({ key, body }) => {
       objects.set(key, body);
       const feedback = database.state.feedback.get(FEEDBACK_ID);
-      if (feedback) feedback.recordingForm = null;
+      if (feedback) feedback.recordingId = null;
     });
 
     const result = await createJoinedAudio(FEEDBACK_ID, deps);

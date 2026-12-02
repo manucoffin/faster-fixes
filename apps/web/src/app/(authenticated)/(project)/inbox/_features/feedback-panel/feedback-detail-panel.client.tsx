@@ -151,6 +151,12 @@ export function FeedbackDetailPanel({
               </>
             )}
 
+            {feedback.narratedRecordingRemoved && (
+              <p className="rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
+                Narrated recording removed.
+              </p>
+            )}
+
             {sections.elementContext && element.hasContext && (
               <ElementContextCard element={element} />
             )}

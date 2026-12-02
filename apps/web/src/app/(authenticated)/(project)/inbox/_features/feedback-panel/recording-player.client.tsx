@@ -57,6 +57,7 @@ export function RecordingPlayer({
           </DialogDescription>
           <div className="ml-auto">
             <RemoveRecordingDialog
+              isNarrated={isNarrated}
               onConfirm={() => deleteRecording.mutate({ feedbackId })}
               disabled={deleteRecording.isPending}
             />
