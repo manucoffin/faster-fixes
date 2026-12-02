@@ -719,6 +719,27 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
     );
   });
 
+  it("says a removed Recording left no note and gives its Trail as Diagnostics, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown({
+      ...narratedRow,
+      recording: null,
+      recordingDurationMs: null,
+      recordingFormatVersion: null,
+      recordingSteps: null,
+      transcript: null,
+    });
+
+    expect(markdown).toContain(
+      "## What's wrong\n\nThe narrated Recording was removed and the Reviewer wrote no note.\n",
+    );
+    expect(markdown).toContain(
+      "## Diagnostics\n\n**Console**\n\n- `warn` Retrying",
+    );
+    expect(markdown).not.toContain("## Timeline");
+  });
+
   it("says the instance does not transcribe, in markdown", async () => {
     const markdown = await readNarratedMarkdown();
 

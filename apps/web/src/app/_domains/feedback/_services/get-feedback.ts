@@ -56,6 +56,9 @@ export async function getFeedback(
     // Not part of the JSON item either: the Markdown rendering tells an
     // instance that does not transcribe from a Recording with no transcript.
     instanceTranscribes,
+    // Nor this: the Markdown rendering says the team removed the Recording.
+    narratedRecordingRemoved:
+      feedback.recordingForm === "narrated" && recording === null,
   };
 }
 

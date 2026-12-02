@@ -13,6 +13,7 @@ import {
 import { fitTimeline } from "./cut-timeline";
 import {
   formatTimelineLines,
+  formatTimelineNotes,
   type TimelineLeftOut,
 } from "./format-timeline-lines";
 import type { AgentTranscript } from "./read-agent-transcript";
@@ -21,6 +22,7 @@ import {
   getFeedbackTitle,
 } from "./get-feedback-title";
 import {
+  mergeDiagnosticTrail,
   mergeRecordingTimeline,
   type RecordingTimeline,
 } from "./merge-recording-timeline";
@@ -35,6 +37,8 @@ import type { RecordingStep } from "./read-recording-steps";
 // ceiling of the usual MCP clients. A starting value, to calibrate on real
 // Recordings.
 const AGENT_TIMELINE_MAX_CHARACTERS = 60_000;
+const AGENT_LEFT_OUT_FULL_LOG =
+  "The JSON format returns the whole Diagnostic Trail.";
 
 export type FeedbackForMarkdown = {
   id: string;
@@ -78,6 +82,10 @@ export type FeedbackForMarkdown = {
   // Tells a narrated Recording with no transcript on an instance that does not
   // transcribe from one received before it did.
   instanceTranscribes?: boolean;
+  // The team removed the narrated Recording: `recording` is then null.
+  narratedRecordingRemoved?: boolean;
+  // Times the Trail of a narrated Recording whose file cannot be read.
+  createdAt?: Date | string;
 };
 
 // A listing never carries a timeline: only that a Recording exists, how long
@@ -96,14 +104,26 @@ export type FeedbackListItemForMarkdown = Omit<
   "recording"
 > & {
   recording?: RecordingListSummary | null;
-  narratedRecordingRemoved?: boolean;
 };
 
 export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
+  if (!f.recording && f.narratedRecordingRemoved) {
+    return renderFeedbackMarkdown(
+      withRecordingDuration(f),
+      narratedDiagnosticsLines(f.diagnosticTrail),
+      { whatsWrongLines: removedRecordingWhatsWrongLines(f.comment) },
+    );
+  }
   const narrated = f.recording?.form === "narrated" ? f.recording : null;
   return renderFeedbackMarkdown(
     withRecordingDuration(f),
-    diagnosticsOrTimelineLines(f),
+    narrated && !narrated.readable
+      ? unreadableNarratedLines({
+          diagnosticTrail: f.diagnosticTrail,
+          transcript: narrated.transcript ?? null,
+          createdAt: f.createdAt,
+        })
+      : diagnosticsOrTimelineLines(f),
     narrated
       ? {
           whatsWrongLines: narratedWhatsWrongLines(
@@ -114,6 +134,105 @@ export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
         }
       : {},
   );
+}
+
+// The transcript goes with the Recording, so only the note is left.
+function removedRecordingWhatsWrongLines(comment: string): string[] {
+  return comment.trim() !== ""
+    ? [quote(comment)]
+    : ["The narrated Recording was removed and the Reviewer wrote no note."];
+}
+
+/**
+ * A narrated Recording's Diagnostic Trail once the team removed it: grouped as
+ * today's Diagnostics, but cut by class under the agent budget, since a
+ * narrated Trail can weigh 256 KB.
+ */
+function narratedDiagnosticsLines(
+  diagnosticTrail: DiagnosticTrail | null | undefined,
+): string[] {
+  const render = (timeline: RecordingTimeline) => {
+    const kept = new Set(
+      timeline.entries.map((entry) =>
+        entry.kind === "console" || entry.kind === "network"
+          ? entry.entry
+          : null,
+      ),
+    );
+    const notes = formatTimelineNotes(timeline, {
+      fullLog: AGENT_LEFT_OUT_FULL_LOG,
+      diagnosticTrail,
+    });
+    const trailLines = formatDiagnosticTrailLines({
+      console: (diagnosticTrail?.console ?? []).filter((e) => kept.has(e)),
+      network: (diagnosticTrail?.network ?? []).filter((e) => kept.has(e)),
+    });
+    return [...notes, ...(notes.length > 0 ? [""] : []), ...trailLines];
+  };
+  const timeline = fitTimeline(
+    {
+      entries: mergeDiagnosticTrail(diagnosticTrail, 0),
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    },
+    AGENT_TIMELINE_MAX_CHARACTERS,
+    (cut) => render(cut).join("\n").length,
+  );
+  if (timeline.entries.length === 0) return [];
+  return ["", "## Diagnostics", "", ...render(timeline)];
+}
+
+/**
+ * A narrated Recording whose events file cannot be read has no steps and no
+ * start to count from: its sentences and its Trail are timed back from when
+ * the Feedback was sent, as the inbox does, and cut under the agent budget.
+ */
+function unreadableNarratedLines({
+  diagnosticTrail,
+  transcript,
+  createdAt,
+}: {
+  diagnosticTrail: DiagnosticTrail | null | undefined;
+  transcript: AgentTranscript | null;
+  createdAt: Date | string | undefined;
+}): string[] {
+  const unreadableLine =
+    "**Recording:** the file could not be read, so this Feedback has no timeline.";
+  const sentences = transcript?.state === "ready" ? transcript.sentences : [];
+  const sentAt = createdAt === undefined ? null : new Date(createdAt).getTime();
+  // Without the Feedback's creation, the last entry is the reference.
+  const referenceAt =
+    sentAt ??
+    Math.max(
+      0,
+      ...mergeDiagnosticTrail(diagnosticTrail, 0, sentences).map(
+        (entry) => entry.timestamp,
+      ),
+    );
+  const opening =
+    sentAt === null
+      ? "Times count back from the last entry."
+      : "Times count back from when the Feedback was sent.";
+  const leftOut: TimelineLeftOut = {
+    fullLog: AGENT_LEFT_OUT_FULL_LOG,
+    diagnosticTrail,
+  };
+  const render = (timeline: RecordingTimeline) => [
+    opening,
+    "",
+    ...formatTimelineLines(timeline, leftOut),
+  ];
+  const timeline = fitTimeline(
+    {
+      entries: mergeDiagnosticTrail(diagnosticTrail, referenceAt, sentences),
+      droppedCount: 0,
+      afterSelectionCount: 0,
+    },
+    AGENT_TIMELINE_MAX_CHARACTERS,
+    (cut) => render(cut).join("\n").length,
+  );
+  if (timeline.entries.length === 0) return ["", unreadableLine];
+  return ["", "## Diagnostics", "", unreadableLine, "", ...render(timeline)];
 }
 
 // A narrated Recording has no Selection, and its label or a spoken sentence is
@@ -346,7 +465,7 @@ function diagnosticsOrTimelineLines({
   }
   if (recording?.readable) {
     const leftOut: TimelineLeftOut = {
-      fullLog: "The JSON format returns the whole Diagnostic Trail.",
+      fullLog: AGENT_LEFT_OUT_FULL_LOG,
       diagnosticTrail,
     };
     const timeline = fitTimeline(
@@ -392,7 +511,7 @@ function narratedTimelineLines({
   diagnosticTrail: DiagnosticTrail | null | undefined;
 }): string[] {
   const leftOut: TimelineLeftOut = {
-    fullLog: "The JSON format returns the whole Diagnostic Trail.",
+    fullLog: AGENT_LEFT_OUT_FULL_LOG,
     diagnosticTrail,
   };
   const clock = { startedAt };

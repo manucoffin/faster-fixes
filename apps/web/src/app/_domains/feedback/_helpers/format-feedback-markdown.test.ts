@@ -695,6 +695,165 @@ describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
     });
   });
 
+  describe("when the events file cannot be read", () => {
+    const unreadable = formatFeedbackAsMarkdown({
+      ...narratedFeedback,
+      createdAt: new Date(ENDED_AT + 2_000),
+      recording: {
+        ...narrated,
+        readable: false,
+        startedAt: null,
+        endedAt: null,
+        steps: [],
+      },
+    });
+
+    it("gives the unreadable line, then the sentences and the Trail in time order", () => {
+      expect(unreadable).not.toContain("## Timeline");
+      expect(unreadable).toContain(
+        [
+          "## Diagnostics",
+          "",
+          "**Recording:** the file could not be read, so this Feedback has no timeline.",
+          "",
+          "Times count back from when the Feedback was sent.",
+          "",
+          '- -107.0 s  said "The pay button does nothing."',
+          "- -105.5 s  `error` Payment failed",
+          '- -104.0 s  said "I clicked it twice."',
+        ].join("\n"),
+      );
+      expect(unreadable).not.toContain("click button");
+    });
+
+    it("keeps every sentence when the Trail is cut", () => {
+      const padding = "x".repeat(2_000);
+      const markdown = formatFeedbackAsMarkdown({
+        ...narratedFeedback,
+        createdAt: new Date(ENDED_AT),
+        diagnosticTrail: {
+          console: Array.from({ length: 60 }, (_, index) => ({
+            level: "error" as const,
+            message: `Error ${index} ${padding}`,
+            timestamp: STARTED_AT + index * 100,
+          })),
+          network: [],
+        },
+        recording: {
+          ...narrated,
+          readable: false,
+          startedAt: null,
+          endedAt: null,
+          steps: [],
+        },
+      });
+      const diagnostics = markdown.slice(markdown.indexOf("## Diagnostics"));
+
+      expect(diagnostics.length).toBeLessThanOrEqual(60_000);
+      expect(diagnostics).toContain('said "The pay button does nothing."');
+      expect(diagnostics).toContain('said "I clicked it twice."');
+      expect(diagnostics).toMatch(
+        /\n\d+ entries left out\. The JSON format returns the whole Diagnostic Trail\.\n/,
+      );
+      expect(diagnostics).not.toContain("Error 0 ");
+      expect(diagnostics).toContain("Error 59 ");
+    });
+  });
+
+  describe("once the team removed the Recording", () => {
+    const removed: FeedbackForMarkdown = {
+      ...narratedFeedback,
+      recording: null,
+      narratedRecordingRemoved: true,
+      diagnosticTrail: {
+        console: [
+          { level: "log", message: "Booted", timestamp: STARTED_AT },
+          {
+            level: "error",
+            message: "Payment failed",
+            timestamp: STARTED_AT + 4_500,
+          },
+        ],
+        network: [
+          {
+            method: "POST",
+            url: "https://example.com/api/pay",
+            status: 500,
+            duration: 30,
+            timestamp: STARTED_AT + 4_400,
+          },
+        ],
+      },
+    };
+
+    it("says the Recording was removed and no note was written", () => {
+      expect(whatsWrong(formatFeedbackAsMarkdown(removed))).toBe(
+        "The narrated Recording was removed and the Reviewer wrote no note.",
+      );
+    });
+
+    it("quotes the note when there is one", () => {
+      expect(
+        whatsWrong(
+          formatFeedbackAsMarkdown({
+            ...removed,
+            comment: "Checkout is broken",
+          }),
+        ),
+      ).toBe("> Checkout is broken");
+    });
+
+    it("gives the Trail in a Diagnostics section and no Timeline", () => {
+      const markdown = formatFeedbackAsMarkdown(removed);
+
+      expect(markdown).not.toContain("## Timeline");
+      expect(markdown).not.toContain("left out");
+      expect(markdown).toContain(
+        [
+          "## Diagnostics",
+          "",
+          "**Console**",
+          "",
+          "- `log` Booted",
+          "- `error` Payment failed",
+          "",
+          "**Network**",
+          "",
+        ].join("\n"),
+      );
+    });
+
+    it("cuts the Trail by class within 60,000 characters and names the JSON format", () => {
+      const padding = "x".repeat(2_000);
+      const markdown = formatFeedbackAsMarkdown({
+        ...removed,
+        diagnosticTrail: {
+          console: Array.from({ length: 40 }, (_, index) => ({
+            level: "error" as const,
+            message: `Error ${index} ${padding}`,
+            timestamp: STARTED_AT + index * 100,
+          })),
+          network: Array.from({ length: 40 }, (_, index) => ({
+            method: "GET",
+            url: `https://example.com/api/${index}?${padding}`,
+            status: 200,
+            duration: 10,
+            timestamp: STARTED_AT + index * 100 + 50,
+          })),
+          leftOut: { console: 30, network: 12 },
+        },
+      });
+      const diagnostics = markdown.slice(markdown.indexOf("## Diagnostics"));
+
+      expect(diagnostics.length).toBeLessThanOrEqual(60_000);
+      expect(diagnostics).toMatch(
+        /^## Diagnostics\n\n\d+ entries left out\. The JSON format returns the whole Diagnostic Trail\. The Widget left out 30 console and 12 network entries\.\n\n\*\*Console\*\*/,
+      );
+      expect(diagnostics).not.toContain("`GET`");
+      expect(diagnostics).toContain("Error 39 ");
+    });
+  });
+
   it("leaves the automatic document unchanged", () => {
     expect(
       formatFeedbackAsMarkdown({ ...feedback, instanceTranscribes: true }),
