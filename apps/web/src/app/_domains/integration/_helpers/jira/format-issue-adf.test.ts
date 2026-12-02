@@ -46,19 +46,57 @@ describe("formatJiraSummary", () => {
       formatJiraSummary({ comment: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
+
+  it("keeps the note over the first sentence", () => {
+    expect(
+      formatJiraSummary({
+        comment: "The save button does nothing",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("The save button does nothing");
+  });
+
+  it("takes the first sentence when the note is empty, with no quotes", () => {
+    expect(
+      formatJiraSummary({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("So I clicked save.");
+  });
+
+  it("cuts a long first sentence at 80 characters", () => {
+    expect(
+      formatJiraSummary({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence:
+          "So when I click on the save button at the bottom of the settings page nothing happens at all",
+      }),
+    ).toBe(
+      "So when I click on the save button at the bottom of the settings page nothing...",
+    );
+  });
+
+  it("names a removed Recording with no note", () => {
+    expect(formatJiraSummary({ comment: "", recordingDurationMs: null })).toBe(
+      "Narrated recording",
+    );
+  });
 });
 
 describe("formatIssueAdf", () => {
-  it("quotes the narrated Recording label when the note is empty", () => {
-    const doc = formatIssueAdf({
-      ...feedback,
-      comment: "",
-      selector: null,
-      recordingDurationMs: 42_000,
-    });
-    expect(JSON.stringify(doc.content[0])).toContain(
-      "Narrated recording, 42 s",
-    );
+  it("opens on the page line when the note is empty", () => {
+    const doc = formatIssueAdf({ ...feedback, comment: "", selector: null });
+    expect(doc.content.some((node) => node.type === "blockquote")).toBe(false);
+    expect(JSON.stringify(doc.content[0])).toContain("Page: ");
+  });
+
+  it("quotes the note when there is one", () => {
+    const doc = formatIssueAdf(feedback);
+    expect(doc.content[0]?.type).toBe("blockquote");
   });
 
   it("renders a Custom metadata expand after Environment with one bullet per pair, in declared order", () => {

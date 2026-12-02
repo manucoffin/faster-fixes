@@ -40,8 +40,10 @@ export {
   readRecordingSteps,
 } from "./_helpers/read-recording-steps";
 export {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   type FeedbackTitleOrigin,
   type FeedbackTitleSource,
   getFeedbackTitle,
   readFeedbackTitle,
+  readTitleFirstSentence,
 } from "./_helpers/get-feedback-title";

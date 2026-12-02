@@ -244,4 +244,43 @@ describe("formatTrelloCardName", () => {
       formatTrelloCardName({ comment: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
+
+  it("keeps the note over the first sentence", () => {
+    expect(
+      formatTrelloCardName({
+        comment: "The save button does nothing",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("The save button does nothing");
+  });
+
+  it("takes the first sentence when the note is empty, with no quotes", () => {
+    expect(
+      formatTrelloCardName({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("So I clicked save.");
+  });
+
+  it("cuts a long first sentence at 80 characters", () => {
+    expect(
+      formatTrelloCardName({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence:
+          "So when I click on the save button at the bottom of the settings page nothing happens at all",
+      }),
+    ).toBe(
+      "So when I click on the save button at the bottom of the settings page nothing...",
+    );
+  });
+
+  it("names a removed Recording with no note", () => {
+    expect(
+      formatTrelloCardName({ comment: "", recordingDurationMs: null }),
+    ).toBe("Narrated recording");
+  });
 });

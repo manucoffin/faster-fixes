@@ -14,7 +14,11 @@ import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
 import { jiraTrackerAdapter } from "./_jira-tracker-adapter";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  FeedbackStatusEnum,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
@@ -88,7 +92,6 @@ export const createJiraIssue = inngest.createFunction(
 
     const description = formatIssueAdf({
       comment: feedback.comment,
-      recordingDurationMs: feedback.recordingDurationMs,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -120,7 +123,11 @@ export const createJiraIssue = inngest.createFunction(
       issue = await createIssue(accessToken, installation.cloudId, {
         jiraProjectId: link.jiraProjectId,
         issueTypeId: link.issueTypeId,
-        summary: formatJiraSummary(feedback),
+        summary: formatJiraSummary({
+          comment: feedback.comment,
+          recordingDurationMs: feedback.recordingDurationMs,
+          firstSentence: readTitleFirstSentence(feedback.transcript),
+        }),
         description,
         labels: link.defaultLabels,
       });
@@ -182,6 +189,8 @@ function readFeedback(feedbackId: string) {
       screenshot: { select: { key: true, bucket: true } },
       recording: { select: { key: true } },
       jiraIssueLink: { select: { id: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
     },
   });
 }

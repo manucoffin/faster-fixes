@@ -64,17 +64,58 @@ describe("formatIssueTitle", () => {
       formatIssueTitle({ comment: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
+
+  it("keeps the note over the first sentence", () => {
+    expect(
+      formatIssueTitle({
+        comment: "The save button does nothing",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("The save button does nothing");
+  });
+
+  it("takes the first sentence when the note is empty, with no quotes", () => {
+    expect(
+      formatIssueTitle({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence: "So I clicked save.",
+      }),
+    ).toBe("So I clicked save.");
+  });
+
+  it("cuts a long first sentence at 80 characters", () => {
+    expect(
+      formatIssueTitle({
+        comment: "",
+        recordingDurationMs: 108_000,
+        firstSentence:
+          "So when I click on the save button at the bottom of the settings page nothing happens at all",
+      }),
+    ).toBe(
+      "So when I click on the save button at the bottom of the settings page nothing...",
+    );
+  });
+
+  it("names a removed Recording with no note", () => {
+    expect(formatIssueTitle({ comment: "", recordingDurationMs: null })).toBe(
+      "Narrated recording",
+    );
+  });
 });
 
 describe("formatIssueBody", () => {
-  it("opens on the narrated Recording label when the note is empty", () => {
-    const body = formatIssueBody({
-      ...feedback,
-      comment: "",
-      selector: null,
-      recordingDurationMs: 42_000,
-    });
-    expect(body.startsWith("> Narrated recording, 42 s\n")).toBe(true);
+  it("opens on the page line when the note is empty", () => {
+    const body = formatIssueBody({ ...feedback, comment: "", selector: null });
+    expect(body.startsWith("**Page:** [example.com/settings]")).toBe(true);
+    expect(body.split("\n").some((line) => line.startsWith(">"))).toBe(false);
+  });
+
+  it("quotes the note when there is one", () => {
+    expect(
+      formatIssueBody(feedback).startsWith("> The save button does nothing\n"),
+    ).toBe(true);
   });
 
   it("renders a collapsible Custom metadata block after Environment, in declared order", () => {

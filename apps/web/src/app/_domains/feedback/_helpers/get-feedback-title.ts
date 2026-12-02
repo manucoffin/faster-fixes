@@ -15,6 +15,23 @@ export function getFeedbackTitle(feedback: FeedbackTitleSource): string {
   return readFeedbackTitle(feedback).text;
 }
 
+/**
+ * What a title reads of a transcript: its state and its stored first sentence,
+ * never its sentences (ADR-0028). A Prisma `select` for the transcript relation.
+ */
+export const FEEDBACK_TITLE_TRANSCRIPT_SELECT = {
+  state: true,
+  firstSentence: true,
+} as const;
+
+/** The stored first sentence of a ready transcript, else `null`. */
+export function readTitleFirstSentence(
+  transcript: { state: string; firstSentence: string } | null | undefined,
+): string | null {
+  if (transcript?.state !== "ready") return null;
+  return transcript.firstSentence;
+}
+
 /** Where a title came from, so a surface can style each source its own way. */
 export type FeedbackTitleOrigin = "note" | "firstSentence" | "label";
 

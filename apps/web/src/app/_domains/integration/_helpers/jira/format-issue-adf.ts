@@ -22,6 +22,7 @@ import {
   describeVideoLocation,
   formatIssueTitle,
   formatRecordingDuration,
+  hasNote,
   type IssueRecording,
   issueTimelineLeftOut,
 } from "../github/format-issue-body";
@@ -54,9 +55,8 @@ export type AdfDocument = {
 };
 
 export type FeedbackForJiraIssue = {
+  // The written note, empty when there is none.
   comment: string;
-  // Names a narrated Recording whose note is empty.
-  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -122,7 +122,10 @@ export function formatJiraSummary(feedback: FeedbackTitleSource): string {
 export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   if (feedback.videoId) return formatVideoIssueAdf(feedback);
 
-  const content: AdfNode[] = [quoteComment(getFeedbackTitle(feedback))];
+  // Only a note is quoted: a first sentence or a label is a title (ADR-0028).
+  const content: AdfNode[] = hasNote(feedback.comment)
+    ? [quoteComment(feedback.comment)]
+    : [];
 
   if (feedback.pageUrl) {
     const displayUrl = feedback.pageUrl.replace(/^https?:\/\//, "");

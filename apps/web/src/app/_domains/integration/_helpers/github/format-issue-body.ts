@@ -39,9 +39,8 @@ export type IssueRecording = {
 
 export type FeedbackForIssue = {
   id: string;
+  // The written note, empty when there is none.
   comment: string;
-  // Names a narrated Recording whose note is empty.
-  recordingDurationMs?: number | null;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -105,7 +104,10 @@ export function formatIssueBodyContent(
 ): string {
   if (feedback.videoId) return formatVideoIssueContent(feedback);
 
-  const lines: string[] = [quoteComment(getFeedbackTitle(feedback)), ""];
+  // Only a note is quoted: a first sentence or a label is a title (ADR-0028).
+  const lines: string[] = hasNote(feedback.comment)
+    ? [quoteComment(feedback.comment), ""]
+    : [];
 
   // Page URL
   if (feedback.pageUrl) {
@@ -323,6 +325,10 @@ export function describeVideoLocation(
   if (position) videoParts.push(position);
 
   return videoParts;
+}
+
+export function hasNote(comment: string) {
+  return comment.trim() !== "";
 }
 
 function quoteComment(comment: string) {
