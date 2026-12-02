@@ -1,6 +1,9 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
-import { formatIssueBodyContent } from "../github/format-issue-body";
+import {
+  formatIssueBodyContent,
+  toIssueTimeline,
+} from "../github/format-issue-body";
 import {
   type FeedbackForTrelloCard,
   formatTrelloCardDescription,
@@ -80,6 +83,8 @@ describe("formatTrelloCardDescription", () => {
     const description = formatTrelloCardDescription({
       ...feedback,
       recording: {
+        form: "automatic",
+        startedAt: null,
         playerUrl: "https://app.example.com/inbox?feedback=fb_1&player=1",
         durationMs: 12_000,
         timeline: null,
@@ -163,9 +168,13 @@ describe("formatTrelloCardDescription", () => {
       ...feedback,
       diagnosticTrail,
       recording: {
+        form: "automatic",
+        startedAt: null,
         playerUrl: "https://app.example.com/inbox?feedback=fb_1&player=1",
         durationMs: 48_000,
-        timeline: mergeRecordingTimeline({ steps, diagnosticTrail }),
+        timeline: toIssueTimeline(
+          mergeRecordingTimeline({ steps, diagnosticTrail }),
+        ),
       },
     });
 
@@ -282,5 +291,92 @@ describe("formatTrelloCardName", () => {
     expect(
       formatTrelloCardName({ comment: "", recordingDurationMs: null }),
     ).toBe("Narrated recording");
+  });
+});
+
+describe("formatTrelloCardDescription with a narrated Recording", () => {
+  const STARTED_AT = 1_794_400_000_000;
+  const ENDED_AT = STARTED_AT + 300_000;
+  const steps = [
+    {
+      type: "load" as const,
+      timestamp: STARTED_AT,
+      offsetMs: -300_000,
+      label: "Page load",
+      selector: null,
+      detail: null,
+    },
+  ];
+  const narrated = (
+    diagnosticTrail: NonNullable<FeedbackForTrelloCard["diagnosticTrail"]>,
+  ): FeedbackForTrelloCard => ({
+    ...feedback,
+    comment: "",
+    diagnosticTrail,
+    recording: {
+      form: "narrated",
+      startedAt: STARTED_AT,
+      playerUrl: "https://app.example.com/inbox?feedback=fb_1&player=1",
+      durationMs: 300_000,
+      timeline: toIssueTimeline(
+        mergeRecordingTimeline({
+          form: "narrated",
+          steps,
+          diagnosticTrail,
+          endedAt: ENDED_AT,
+        }),
+      ),
+    },
+  });
+
+  it("is the GitHub body without the Screenshot, footer apart", () => {
+    const card = narrated({
+      console: [
+        {
+          level: "error",
+          message: "Save failed",
+          timestamp: STARTED_AT + 1_000,
+        },
+      ],
+      network: [],
+    });
+    const description = formatTrelloCardDescription(card);
+
+    expect(description).toContain(
+      "**Narrated recording:** [Play in Faster Fixes](https://app.example.com/inbox?feedback=fb_1&player=1) · 5 min",
+    );
+    expect(description).not.toContain("**Element:**");
+    expect(
+      description.startsWith(
+        formatIssueBodyContent({ ...card, screenshotUrl: null }),
+      ),
+    ).toBe(true);
+  });
+
+  it("fits a busy five-minute Recording by class and ends on a whole line", () => {
+    const message = "x".repeat(1_000);
+    const description = formatTrelloCardDescription(
+      narrated({
+        console: Array.from({ length: 60 }, (_, index) => ({
+          level: index % 2 === 0 ? ("warn" as const) : ("log" as const),
+          message: `${index} ${message}`,
+          timestamp: STARTED_AT + index * 5_000,
+        })),
+        network: [],
+      }),
+    );
+
+    expect(description.length).toBeLessThanOrEqual(
+      TRELLO_DESCRIPTION_MAX_CHARACTERS,
+    );
+    expect(description).not.toContain("Truncated");
+    expect(description).not.toContain("`log`");
+    expect(description).toMatch(
+      /\n\d+ entries left out\. The full log is in Faster Fixes\.\n/,
+    );
+    expect(description).toContain(
+      "Steps, errors, warnings and failed requests. The full log is in Faster Fixes.\n\n</details>",
+    );
+    expect(description).toContain("Page load");
   });
 });

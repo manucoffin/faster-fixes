@@ -1,6 +1,6 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
-import { formatIssueBody } from "../github/format-issue-body";
+import { formatIssueBody, toIssueTimeline } from "../github/format-issue-body";
 import {
   type FeedbackForJiraIssue,
   formatIssueAdf,
@@ -358,12 +358,16 @@ describe("formatIssueAdf with a Recording", () => {
   };
   const playerUrl = "https://app.example.com/inbox?feedbackId=fb_1&player=true";
   const recording = {
+    form: "automatic" as const,
     playerUrl,
     durationMs: 48_300,
-    timeline: mergeRecordingTimeline({
-      steps,
-      diagnosticTrail: withTrail.diagnosticTrail,
-    }),
+    startedAt: null,
+    timeline: toIssueTimeline(
+      mergeRecordingTimeline({
+        steps,
+        diagnosticTrail: withTrail.diagnosticTrail,
+      }),
+    ),
   };
 
   const recordingParagraph = (duration: string) => ({
@@ -464,10 +468,12 @@ describe("formatIssueAdf with a Recording", () => {
       diagnosticTrail: repeatedTrail,
       recording: {
         ...recording,
-        timeline: mergeRecordingTimeline({
-          steps,
-          diagnosticTrail: repeatedTrail,
-        }),
+        timeline: toIssueTimeline(
+          mergeRecordingTimeline({
+            steps,
+            diagnosticTrail: repeatedTrail,
+          }),
+        ),
       },
     });
 
@@ -535,7 +541,13 @@ describe("formatIssueAdf with a Recording", () => {
     const today = formatIssueAdf(feedback);
     const doc = formatIssueAdf({
       ...feedback,
-      recording: { playerUrl, durationMs: 48_300, timeline: null },
+      recording: {
+        form: "automatic",
+        playerUrl,
+        durationMs: 48_300,
+        startedAt: null,
+        timeline: null,
+      },
     });
 
     expect(doc.content).toEqual([
@@ -560,31 +572,33 @@ describe("formatIssueAdf with a Recording", () => {
   });
 
   it("keeps a Timeline of 120 typical entries whole", () => {
-    const timeline = mergeRecordingTimeline({
-      steps: [
-        ...Array.from({ length: 59 }, (_, index) => ({
-          ...steps[0]!,
-          timestamp: SELECTION_AT - 60_000 + index * 1_000,
-          offsetMs: -60_000 + index * 1_000,
-        })),
-        steps[1]!,
-      ],
-      diagnosticTrail: {
-        console: Array.from({ length: 30 }, (_, index) => ({
-          level: "error" as const,
-          message:
-            "TypeError: Cannot read properties of undefined (reading 'id')",
-          timestamp: SELECTION_AT - 59_500 + index * 2_000,
-        })),
-        network: Array.from({ length: 30 }, (_, index) => ({
-          method: "GET",
-          url: "https://example.com/api/projects/prj_1/settings?include=members",
-          status: 200,
-          duration: 84,
-          timestamp: SELECTION_AT - 58_500 + index * 2_000,
-        })),
-      },
-    });
+    const timeline = toIssueTimeline(
+      mergeRecordingTimeline({
+        steps: [
+          ...Array.from({ length: 59 }, (_, index) => ({
+            ...steps[0]!,
+            timestamp: SELECTION_AT - 60_000 + index * 1_000,
+            offsetMs: -60_000 + index * 1_000,
+          })),
+          steps[1]!,
+        ],
+        diagnosticTrail: {
+          console: Array.from({ length: 30 }, (_, index) => ({
+            level: "error" as const,
+            message:
+              "TypeError: Cannot read properties of undefined (reading 'id')",
+            timestamp: SELECTION_AT - 59_500 + index * 2_000,
+          })),
+          network: Array.from({ length: 30 }, (_, index) => ({
+            method: "GET",
+            url: "https://example.com/api/projects/prj_1/settings?include=members",
+            status: 200,
+            duration: 84,
+            timestamp: SELECTION_AT - 58_500 + index * 2_000,
+          })),
+        },
+      }),
+    );
 
     const doc = formatIssueAdf({
       ...feedback,
@@ -599,17 +613,19 @@ describe("formatIssueAdf with a Recording", () => {
 
   it("leaves out plain messages before errors when the description would pass Jira's limit", () => {
     const message = "x".repeat(2_000);
-    const timeline = mergeRecordingTimeline({
-      steps,
-      diagnosticTrail: {
-        console: Array.from({ length: 40 }, (_, index) => ({
-          level: index % 10 === 0 ? ("error" as const) : ("log" as const),
-          message,
-          timestamp: SELECTION_AT - 40_000 + index * 1_000,
-        })),
-        network: [],
-      },
-    });
+    const timeline = toIssueTimeline(
+      mergeRecordingTimeline({
+        steps,
+        diagnosticTrail: {
+          console: Array.from({ length: 40 }, (_, index) => ({
+            level: index % 10 === 0 ? ("error" as const) : ("log" as const),
+            message,
+            timestamp: SELECTION_AT - 40_000 + index * 1_000,
+          })),
+          network: [],
+        },
+      }),
+    );
 
     const doc = formatIssueAdf({
       ...feedback,
@@ -630,25 +646,27 @@ describe("formatIssueAdf with a Recording", () => {
 
   it("gives up the oldest errors once every plain message is out, never a step", () => {
     const message = "x".repeat(2_000);
-    const timeline = mergeRecordingTimeline({
-      steps,
-      diagnosticTrail: {
-        console: Array.from({ length: 30 }, (_, index) => ({
-          level: "warn" as const,
-          message: `${index} ${message}`,
-          timestamp: SELECTION_AT - 40_000 + index * 1_000,
-        })),
-        network: [
-          {
-            method: "GET",
-            url: "https://example.com/api/ok",
-            status: 200,
-            duration: 10,
-            timestamp: SELECTION_AT - 1_000,
-          },
-        ],
-      },
-    });
+    const timeline = toIssueTimeline(
+      mergeRecordingTimeline({
+        steps,
+        diagnosticTrail: {
+          console: Array.from({ length: 30 }, (_, index) => ({
+            level: "warn" as const,
+            message: `${index} ${message}`,
+            timestamp: SELECTION_AT - 40_000 + index * 1_000,
+          })),
+          network: [
+            {
+              method: "GET",
+              url: "https://example.com/api/ok",
+              status: 200,
+              duration: 10,
+              timestamp: SELECTION_AT - 1_000,
+            },
+          ],
+        },
+      }),
+    );
 
     const doc = formatIssueAdf({
       ...feedback,

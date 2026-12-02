@@ -4,10 +4,14 @@ import {
   type FeedbackTitleSource,
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
+  formatNarratedRecordingDuration,
   formatTimelineLines,
   getFeedbackTitle,
+  isShortTimelineEntry,
   readPageSelection,
   type RecordingTimeline,
+  type RecordingTimelineEntry,
+  type TimelineClock,
   type TimelineLeftOut,
 } from "@/app/_domains/feedback";
 import {
@@ -23,6 +27,9 @@ const ISSUE_TIMELINE_MAX_CHARACTERS = 50_000;
 
 const ISSUE_FULL_LOG_SENTENCE = "The full log is in Faster Fixes.";
 
+const NARRATED_TIMELINE_SCOPE_LINE =
+  "Steps, errors, warnings and failed requests. The full log is in Faster Fixes.";
+
 /** The left-out line of an Issue's Timeline, on every Tracker. */
 export function issueTimelineLeftOut(
   diagnosticTrail: DiagnosticTrail | null | undefined,
@@ -30,11 +37,34 @@ export function issueTimelineLeftOut(
   return { fullLog: ISSUE_FULL_LOG_SENTENCE, diagnosticTrail };
 }
 
+/** A timeline entry an Issue may carry: never a sentence said (ADR-0028). */
+export type IssueTimelineEntry = Exclude<
+  RecordingTimelineEntry,
+  { kind: "voice" }
+>;
+
+export type IssueTimeline = Omit<RecordingTimeline, "entries"> & {
+  entries: IssueTimelineEntry[];
+};
+
+/** A merged timeline without its sentences, as an Issue may carry it. */
+export function toIssueTimeline(timeline: RecordingTimeline): IssueTimeline {
+  return {
+    ...timeline,
+    entries: timeline.entries.filter(
+      (entry): entry is IssueTimelineEntry => entry.kind !== "voice",
+    ),
+  };
+}
+
 export type IssueRecording = {
+  form: "automatic" | "narrated";
   playerUrl: string;
   durationMs: number;
+  /** Epoch milliseconds; `null` when the file cannot be read. */
+  startedAt: number | null;
   // `null` when the file cannot be read: Diagnostics is rendered instead.
-  timeline: RecordingTimeline | null;
+  timeline: IssueTimeline | null;
 };
 
 export type FeedbackForIssue = {
@@ -115,7 +145,10 @@ export function formatIssueBodyContent(
     lines.push(`**Page:** [${displayUrl}](${feedback.pageUrl})`);
   }
 
-  lines.push(...selectionLines(feedback));
+  // A narrated Recording has no Selection to point at.
+  if (feedback.recording?.form !== "narrated") {
+    lines.push(...selectionLines(feedback));
+  }
 
   if (feedback.recording) {
     lines.push(formatRecordingLine(feedback.recording));
@@ -167,23 +200,26 @@ function diagnosticsOrTimelineLines(
   feedback: FeedbackForIssue,
   timelineMaxCharacters: number,
 ): string[] {
-  const timeline = feedback.recording?.timeline;
-  if (timeline && timeline.entries.length > 0) {
-    const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
+  const block = issueTimelineBlock(feedback);
+  if (block) {
     const fitted = fitTimeline(
-      timeline,
+      block.timeline,
       timelineMaxCharacters,
-      (cut) => formatTimelineLines(cut, leftOut).join("\n").length,
+      (cut) => block.render(cut).join("\n").length,
     );
     return [
       "",
       "<details>",
       `<summary>${describeTimeline(fitted)}</summary>`,
       "",
-      ...formatTimelineLines(fitted, leftOut),
+      ...block.render(fitted),
       "",
       "</details>",
     ];
+  }
+  // A readable narrated Recording with nothing to list prints no block.
+  if (feedback.recording?.form === "narrated" && feedback.recording.timeline) {
+    return [];
   }
 
   const lines: string[] = [];
@@ -241,7 +277,50 @@ function codeParts({
     .map((part) => `\`${part}\``);
 }
 
-function formatRecordingLine({ playerUrl, durationMs }: IssueRecording) {
+/**
+ * The Timeline an Issue gives of a Recording, ready to fit: every entry of an
+ * automatic one; a narrated one's short Timeline, timed from its start and
+ * followed by the line that says what it lists. `null` when there is nothing
+ * to list.
+ */
+function issueTimelineBlock(feedback: FeedbackForIssue): {
+  timeline: RecordingTimeline;
+  render: (timeline: RecordingTimeline) => string[];
+} | null {
+  const recording = feedback.recording;
+  if (feedback.videoId || !recording?.timeline) return null;
+  const leftOut = issueTimelineLeftOut(feedback.diagnosticTrail);
+
+  if (recording.form !== "narrated") {
+    const timeline = recording.timeline;
+    if (timeline.entries.length === 0) return null;
+    return { timeline, render: (cut) => formatTimelineLines(cut, leftOut) };
+  }
+
+  // Filtered here too: the type keeps sentences out, this keeps out the rest.
+  const timeline = {
+    ...recording.timeline,
+    entries: recording.timeline.entries.filter(isShortTimelineEntry),
+  };
+  if (timeline.entries.length === 0) return null;
+  const clock: TimelineClock | undefined =
+    recording.startedAt === null
+      ? undefined
+      : { startedAt: recording.startedAt };
+  return {
+    timeline,
+    render: (cut) => [
+      ...formatTimelineLines(cut, leftOut, clock),
+      "",
+      NARRATED_TIMELINE_SCOPE_LINE,
+    ],
+  };
+}
+
+function formatRecordingLine({ form, playerUrl, durationMs }: IssueRecording) {
+  if (form === "narrated") {
+    return `**Narrated recording:** [Play in Faster Fixes](${playerUrl}) \u00b7 ${formatNarratedRecordingDuration(durationMs)}`;
+  }
   return `**Recording:** [Play in Faster Fixes](${playerUrl}) \u00b7 ${formatRecordingDuration(durationMs)}`;
 }
 
@@ -262,12 +341,8 @@ export function describeTimeline({ entries }: RecordingTimeline) {
  * rest of its description leaves for the block.
  */
 export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {
-  const timeline = feedback.recording?.timeline;
-  if (feedback.videoId || !timeline || timeline.entries.length === 0) return 0;
-  return formatTimelineLines(
-    timeline,
-    issueTimelineLeftOut(feedback.diagnosticTrail),
-  ).join("\n").length;
+  const block = issueTimelineBlock(feedback);
+  return block ? block.render(block.timeline).join("\n").length : 0;
 }
 
 // A video Feedback has no page, element, Custom metadata or Diagnostics: the

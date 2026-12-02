@@ -8,7 +8,7 @@ export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";
-export { fitTimeline } from "./_helpers/cut-timeline";
+export { fitTimeline, isShortTimelineEntry } from "./_helpers/cut-timeline";
 export { formatConsoleRepeat } from "./_helpers/format-diagnostic-entry";
 export {
   formatTimelineLines,
@@ -16,6 +16,7 @@ export {
   formatTimelineOffset,
   formatTimelineSentence,
   formatTimelineStep,
+  type TimelineClock,
   type TimelineLeftOut,
 } from "./_helpers/format-timeline-lines";
 export {

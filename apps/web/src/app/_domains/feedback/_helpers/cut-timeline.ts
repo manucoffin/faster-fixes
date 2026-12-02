@@ -73,6 +73,15 @@ export function fitTimeline(
   );
 }
 
+/**
+ * Whether an entry belongs to the short Timeline an Issue gives of a narrated
+ * Recording: a step, a console error or warning, or a failed request. A
+ * sentence, a successful request and a plain message stay behind the link.
+ */
+export function isShortTimelineEntry(entry: RecordingTimelineEntry): boolean {
+  return entry.kind === "step" || classOf(entry) === "upper";
+}
+
 function classOf(
   entry: RecordingTimelineEntry,
 ): "lower" | "upper" | "always kept" {
