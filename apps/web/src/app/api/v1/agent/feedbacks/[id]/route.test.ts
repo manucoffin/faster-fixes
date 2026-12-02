@@ -529,7 +529,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
     },
     recording: { key: "recordings/narrated.json.gz" },
     recordingDurationMs: 108_000,
-    recordingFormatVersion: 1,
+    recordingFormatVersion: 2,
     recordingForm: "narrated",
     recordingSteps: {
       startedAt: STARTED_AT,
@@ -629,6 +629,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
       ...narratedRow,
       comment: "The save button does nothing",
       recordingForm: "automatic",
+      recordingFormatVersion: 1,
     });
 
     expect(body.recording).toMatchObject({

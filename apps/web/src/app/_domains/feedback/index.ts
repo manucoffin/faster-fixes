@@ -30,6 +30,7 @@ export {
 } from "./_helpers/read-cached-recording-steps";
 export {
   NARRATED_RECORDING_MAX_DURATION_SECONDS,
+  RECORDING_FORMAT_VERSION_BY_FORM,
   RECORDING_MAX_DECOMPRESSED_BYTES,
 } from "./_helpers/recording-format";
 export {

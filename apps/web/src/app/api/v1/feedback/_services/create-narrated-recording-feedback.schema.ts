@@ -1,14 +1,9 @@
-import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
+import {
+  NARRATED_RECORDING_MAX_DURATION_SECONDS,
+  RECORDING_FORMAT_VERSION_BY_FORM,
+} from "@/app/_domains/feedback";
 import { z } from "zod";
 import { DiagnosticTrailSchema } from "./create-feedback.schema";
-
-/**
- * The layout of a narrated Recording's events file: a gzip-compressed JSON
- * array of rrweb events, starting with a full snapshot, possibly holding
- * several. Automatic and narrated Recordings share one numbering, the automatic
- * form being 1, so a reader never takes one form for the other.
- */
-const NARRATED_RECORDING_FORMAT_VERSION = 2;
 
 const NARRATED_RECORDING_MAX_DURATION_MS =
   NARRATED_RECORDING_MAX_DURATION_SECONDS * 1000;
@@ -79,7 +74,9 @@ export const CreateNarratedRecordingFeedbackSchema = z.object({
       NARRATED_RECORDING_MAX_DURATION_MS +
         NARRATED_RECORDING_DURATION_TOLERANCE_MS,
     ),
-  formatVersion: z.literal(NARRATED_RECORDING_FORMAT_VERSION),
+  // A gzip-compressed JSON array of rrweb events, starting with a full
+  // snapshot, possibly holding several.
+  formatVersion: z.literal(RECORDING_FORMAT_VERSION_BY_FORM.narrated),
   languageHint: LanguageHintSchema.optional(),
   // In the order of the audio parts of the request.
   audioSegments: z.array(AudioSegmentSchema).min(1),

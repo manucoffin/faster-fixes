@@ -22,7 +22,7 @@ const narrated = {
   metadata: null,
   recording: { key: "recordings/fb_1.json.gz" },
   recordingDurationMs: 108_000,
-  recordingFormatVersion: 1,
+  recordingFormatVersion: 2,
   recordingForm: "narrated",
   recordingSteps: {
     startedAt: STARTED_AT,
@@ -101,7 +101,7 @@ describe("refreshIssueRecording", () => {
 
   it("calls an automatic Recording automatic", async () => {
     const recording = await refreshIssueRecording(
-      { ...narrated, recordingForm: "automatic" },
+      { ...narrated, recordingForm: "automatic", recordingFormatVersion: 1 },
       db,
     );
 

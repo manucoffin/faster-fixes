@@ -171,6 +171,16 @@ describe("readRecordingSteps", () => {
   it("refuses a format version it does not know", () => {
     expect(
       readRecordingSteps({
+        formatVersion: 3,
+        events: [fullSnapshot(0)],
+        selection: ELEMENT_SELECTION,
+      }),
+    ).toEqual({ readable: false, reason: "unknown-format-version" });
+  });
+
+  it("refuses an automatic Recording stored under the narrated version", () => {
+    expect(
+      readRecordingSteps({
         formatVersion: 2,
         events: [fullSnapshot(0)],
         selection: ELEMENT_SELECTION,
@@ -532,13 +542,23 @@ describe("readRecordingSteps of a narrated Recording", () => {
 
   function narratedSteps(events: { type: number; timestamp: number }[]) {
     const result = readRecordingSteps({
-      formatVersion: 1,
+      formatVersion: 2,
       events,
       form: "narrated",
     });
     if (!result.readable) throw new Error(result.reason);
     return result.steps;
   }
+
+  it("refuses a narrated Recording stored under the automatic version", () => {
+    expect(
+      readRecordingSteps({
+        formatVersion: 1,
+        events: [fullSnapshot(0)],
+        form: "narrated",
+      }),
+    ).toEqual({ readable: false, reason: "unknown-format-version" });
+  });
 
   it("ends with the last thing the Reviewer did, with no Selection step", () => {
     const result = narratedSteps([

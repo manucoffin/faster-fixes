@@ -272,6 +272,7 @@ describe("getRecordingPlayback of a narrated Recording", () => {
       metadata: null,
       diagnosticTrail: narratedTrail,
       recordingForm: "narrated",
+      recordingFormatVersion: 2,
       recordingDurationMs: 5_000,
       ...overrides,
     });

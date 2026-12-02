@@ -1,8 +1,19 @@
 // What the dashboard knows of the file format the Widget writes, shared by the
 // server-side reader, the derivation of steps and the browser-side reader.
 
+/**
+ * The replay format version of each Recording form (ADR-0027). The forms share
+ * one numbering, so a file's version names its form.
+ */
+export const RECORDING_FORMAT_VERSION_BY_FORM = {
+  automatic: 1,
+  narrated: 2,
+} as const;
+
 /** The replay format versions the dashboard reads. */
-export const RECORDING_FORMAT_VERSIONS: ReadonlySet<number> = new Set([1]);
+export const RECORDING_FORMAT_VERSIONS: ReadonlySet<number> = new Set(
+  Object.values(RECORDING_FORMAT_VERSION_BY_FORM),
+);
 
 // The upload is capped at 4 MB of gzip; DOM snapshots rarely compress past
 // 15:1, so this bound only stops a file built to inflate.

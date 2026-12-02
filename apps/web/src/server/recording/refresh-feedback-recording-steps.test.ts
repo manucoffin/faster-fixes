@@ -66,7 +66,7 @@ function feedback(
     metadata: { elementDescription: 'button "Save"' },
     recording: { key: "recordings/feedback.json.gz" },
     recordingDurationMs: endedAt - startedAt,
-    recordingFormatVersion: 1,
+    recordingFormatVersion: 2,
     recordingForm: "narrated",
     recordingSteps: null,
     recordingStepsVersion: null,
@@ -112,7 +112,7 @@ describe("refreshFeedbackRecordingSteps", () => {
     const { db } = fakeDb();
 
     const recording = await refreshFeedbackRecordingSteps(
-      feedback({ recordingForm: "automatic" }),
+      feedback({ recordingForm: "automatic", recordingFormatVersion: 1 }),
       db,
     );
 

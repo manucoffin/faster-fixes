@@ -164,6 +164,7 @@ describe("getFeedbackMarkdown", () => {
       ...recordingRow,
       comment: "",
       recordingForm: "narrated",
+      recordingFormatVersion: 2,
       transcript: {
         state: "ready",
         language: "en",

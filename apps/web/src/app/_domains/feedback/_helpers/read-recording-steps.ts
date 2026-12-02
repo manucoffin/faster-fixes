@@ -10,7 +10,7 @@ import {
 } from "./recording-tree";
 import {
   PAGE_SESSION_TAG,
-  RECORDING_FORMAT_VERSIONS,
+  RECORDING_FORMAT_VERSION_BY_FORM,
 } from "./recording-format";
 
 // Replay events in, steps out: what the Reviewer did before the Selection, or
@@ -146,7 +146,10 @@ export function readRecordingSteps(input: ReadRecordingStepsInput):
   | { readable: false; reason: "unknown-format-version" | "empty" } {
   const { formatVersion, events } = input;
   const narrated = "form" in input;
-  if (!RECORDING_FORMAT_VERSIONS.has(formatVersion)) {
+  // A version names its form: an automatic file is never read as narrated.
+  const knownVersion =
+    RECORDING_FORMAT_VERSION_BY_FORM[narrated ? "narrated" : "automatic"];
+  if (formatVersion !== knownVersion) {
     return { readable: false, reason: "unknown-format-version" };
   }
   if (events.length === 0) return { readable: false, reason: "empty" };
