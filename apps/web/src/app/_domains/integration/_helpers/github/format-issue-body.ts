@@ -1,4 +1,5 @@
 import {
+  cutTimeline,
   describeSelectionArea,
   type FeedbackTitleSource,
   formatCustomMetadataLines,
@@ -17,7 +18,9 @@ import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 
 // GitHub's limit on an Issue body is 65,536 characters; this leaves room for
 // the rest of the body. Linear's is higher.
-const TIMELINE_MAX_CHARACTERS = 50_000;
+const ISSUE_TIMELINE_MAX_CHARACTERS = 50_000;
+
+const ISSUE_FULL_LOG_SENTENCE = "The full log is in Faster Fixes.";
 
 export type IssueRecording = {
   playerUrl: string;
@@ -149,13 +152,20 @@ export function formatIssueBodyContent(feedback: FeedbackForIssue): string {
 function diagnosticsOrTimelineLines(feedback: FeedbackForIssue): string[] {
   const timeline = feedback.recording?.timeline;
   if (timeline && timeline.entries.length > 0) {
-    const fitted = fitTimeline(timeline);
+    const leftOut = {
+      fullLog: ISSUE_FULL_LOG_SENTENCE,
+      diagnosticTrail: feedback.diagnosticTrail,
+    };
+    const fitted = fitTimeline(
+      timeline,
+      (cut) => formatTimelineLines(cut, leftOut).join("\n").length,
+    );
     return [
       "",
       "<details>",
       `<summary>${describeTimeline(fitted)}</summary>`,
       "",
-      ...formatTimelineLines(fitted),
+      ...formatTimelineLines(fitted, leftOut),
       "",
       "</details>",
     ];
@@ -231,20 +241,28 @@ export function describeTimeline({ entries }: RecordingTimeline) {
   return `Timeline (${steps} ${steps === 1 ? "step" : "steps"}, ${count("console")} console, ${count("network")} network)`;
 }
 
-// Drops entries from the start, the Selection always kept, until the lines fit.
-function fitTimeline(timeline: RecordingTimeline): RecordingTimeline {
-  let fitted = timeline;
-  while (
-    fitted.entries.length > 1 &&
-    formatTimelineLines(fitted).join("\n").length > TIMELINE_MAX_CHARACTERS
-  ) {
-    fitted = {
-      ...fitted,
-      entries: fitted.entries.slice(1),
-      droppedCount: fitted.droppedCount + 1,
-    };
-  }
-  return fitted;
+// Leaves out entries by class order, the steps always kept, until the lines
+// fit the budget.
+function fitTimeline(
+  timeline: RecordingTimeline,
+  measure: (timeline: RecordingTimeline) => number,
+): RecordingTimeline {
+  const toTimeline = ({
+    entries,
+    leftOutCount,
+  }: {
+    entries: RecordingTimeline["entries"];
+    leftOutCount: number;
+  }) => ({
+    ...timeline,
+    entries,
+    droppedCount: timeline.droppedCount + leftOutCount,
+  });
+  return toTimeline(
+    cutTimeline(timeline.entries, ISSUE_TIMELINE_MAX_CHARACTERS, (cut) =>
+      measure(toTimeline(cut)),
+    ),
+  );
 }
 
 // A video Feedback has no page, element, Custom metadata or Diagnostics: the

@@ -174,6 +174,41 @@ describe("formatTimelineLines", () => {
     ]);
   });
 
+  it("says where the full log is and what the Widget left out", () => {
+    const lines = formatTimelineLines(
+      { entries: [selection], droppedCount: 1, afterSelectionCount: 2 },
+      {
+        fullLog: "The full log is in Faster Fixes.",
+        diagnosticTrail: {
+          console: [],
+          network: [],
+          leftOut: { console: 0, network: 1 },
+        },
+      },
+    );
+
+    expect(lines.slice(0, 2)).toEqual([
+      "1 entry left out. The full log is in Faster Fixes. The Widget left out 1 network entry.",
+      "2 entries after the Selection omitted.",
+    ]);
+  });
+
+  it("gives no left-out line when the cut left nothing out", () => {
+    const lines = formatTimelineLines(
+      { entries: [selection], droppedCount: 0, afterSelectionCount: 0 },
+      {
+        fullLog: "The full log is in Faster Fixes.",
+        diagnosticTrail: {
+          console: [],
+          network: [],
+          leftOut: { console: 3, network: 0 },
+        },
+      },
+    );
+
+    expect(lines).toHaveLength(1);
+  });
+
   it("returns no lines for an empty timeline", () => {
     expect(
       formatTimelineLines({

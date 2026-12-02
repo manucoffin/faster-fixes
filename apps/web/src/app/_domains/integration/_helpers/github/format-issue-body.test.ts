@@ -332,13 +332,13 @@ describe("formatIssueBody with a Recording", () => {
     );
   });
 
-  it("drops the earliest entries and says so when the Timeline is too long", () => {
+  it("leaves out plain messages before errors when the Timeline is too long", () => {
     const message = "x".repeat(2_000);
     const timeline = mergeRecordingTimeline({
       steps,
       diagnosticTrail: {
         console: Array.from({ length: 40 }, (_, index) => ({
-          level: "log" as const,
+          level: index % 10 === 0 ? ("error" as const) : ("log" as const),
           message,
           timestamp: SELECTION_AT - 40_000 + index * 1_000,
         })),
@@ -353,9 +353,71 @@ describe("formatIssueBody with a Recording", () => {
 
     expect(body.length).toBeLessThan(65_536);
     expect(body).toContain(
-      "<summary>Timeline (2 steps, 24 console, 0 network)</summary>\n\n16 earlier entries omitted.",
+      "<summary>Timeline (2 steps, 24 console, 0 network)</summary>\n\n16 entries left out. The full log is in Faster Fixes.\n",
     );
+    expect(body.match(/`error`/g)).toHaveLength(4);
+    expect(body).toContain('click button "Save changes"');
     expect(body).toContain(", the element the comment is about");
+  });
+
+  it("gives up the oldest errors last, once every plain message is out", () => {
+    const message = "x".repeat(2_000);
+    const timeline = mergeRecordingTimeline({
+      steps,
+      diagnosticTrail: {
+        console: Array.from({ length: 30 }, (_, index) => ({
+          level: "warn" as const,
+          message: `${index} ${message}`,
+          timestamp: SELECTION_AT - 40_000 + index * 1_000,
+        })),
+        network: [
+          {
+            method: "GET",
+            url: "https://example.com/api/ok",
+            status: 200,
+            duration: 10,
+            timestamp: SELECTION_AT - 1_000,
+          },
+        ],
+      },
+    });
+
+    const body = formatIssueBody({
+      ...feedback,
+      recording: { ...recording, timeline },
+    });
+
+    expect(body).toContain("7 entries left out.");
+    expect(body).not.toContain("api/ok");
+    expect(body).not.toContain("`warn` 5 x");
+    expect(body).toContain("`warn` 6 x");
+    expect(body).toContain('click button "Save changes"');
+  });
+
+  it("says what the Widget left out after what the cut left out", () => {
+    const message = "x".repeat(2_000);
+    const diagnosticTrail = {
+      console: Array.from({ length: 40 }, (_, index) => ({
+        level: "log" as const,
+        message,
+        timestamp: SELECTION_AT - 40_000 + index * 1_000,
+      })),
+      network: [],
+      leftOut: { console: 30, network: 12 },
+    };
+
+    const body = formatIssueBody({
+      ...feedback,
+      diagnosticTrail,
+      recording: {
+        ...recording,
+        timeline: mergeRecordingTimeline({ steps, diagnosticTrail }),
+      },
+    });
+
+    expect(body).toContain(
+      "16 entries left out. The full log is in Faster Fixes. The Widget left out 30 console and 12 network entries.\n",
+    );
   });
 
   it("counts a single step in the singular", () => {

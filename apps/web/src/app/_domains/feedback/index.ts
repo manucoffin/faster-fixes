@@ -8,6 +8,7 @@ export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";
+export { cutTimeline } from "./_helpers/cut-timeline";
 export {
   formatTimelineLines,
   formatTimelineNotes,
@@ -17,7 +18,6 @@ export {
 } from "./_helpers/format-timeline-lines";
 export {
   mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
   type RecordingTimeline,
   type RecordingTimelineEntry,
 } from "./_helpers/merge-recording-timeline";

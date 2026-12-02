@@ -1,7 +1,4 @@
-import {
-  mergeRecordingTimeline,
-  RECORDING_TIMELINE_MAX_ENTRIES,
-} from "@/app/_domains/feedback";
+import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import {
   type FeedbackWithRecording,
   refreshFeedbackRecordingSteps,
@@ -35,7 +32,6 @@ export async function refreshIssueRecording(
       ? mergeRecordingTimeline({
           steps: recording.steps,
           diagnosticTrail: feedback.diagnosticTrail as DiagnosticTrail | null,
-          maxEntries: RECORDING_TIMELINE_MAX_ENTRIES,
         })
       : null,
   };

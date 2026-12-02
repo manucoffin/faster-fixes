@@ -34,7 +34,7 @@ export type RecordingTimelineEntry =
 export type RecordingTimeline = {
   /** In time order; an automatic timeline ends with the Selection. */
   entries: RecordingTimelineEntry[];
-  /** Entries left out by the cap, from the start of the timeline. */
+  /** Entries left out by the cap or by the cut by class order. */
   droppedCount: number;
   /** Diagnostic Trail entries logged while the Reviewer wrote the comment. */
   afterSelectionCount: number;
