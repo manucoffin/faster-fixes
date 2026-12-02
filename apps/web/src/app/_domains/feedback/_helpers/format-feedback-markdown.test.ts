@@ -378,6 +378,252 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
   });
 });
 
+describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
+  const STARTED_AT = 1_794_400_000_000;
+  const ENDED_AT = STARTED_AT + 108_000;
+  const sentences = [
+    {
+      text: "The pay button does nothing.",
+      startedAt: STARTED_AT + 3_000,
+      endedAt: STARTED_AT + 5_000,
+    },
+    {
+      text: "I clicked it twice.",
+      startedAt: STARTED_AT + 6_000,
+      endedAt: STARTED_AT + 7_500,
+    },
+  ];
+  const narrated = {
+    form: "narrated" as const,
+    readable: true,
+    durationMs: 108_000,
+    startedAt: STARTED_AT,
+    endedAt: ENDED_AT,
+    steps: [
+      {
+        type: "click" as const,
+        timestamp: STARTED_AT + 4_000,
+        offsetMs: -104_000,
+        label: 'button "Pay"',
+        selector: "#pay",
+        detail: null,
+      },
+    ],
+    transcript: { state: "ready" as const, language: "en", sentences },
+  };
+  const narratedFeedback: FeedbackForMarkdown = {
+    ...feedback,
+    comment: "",
+    selector: "#pay",
+    metadata: { elementDescription: 'button "Pay"' },
+    diagnosticTrail: {
+      console: [
+        {
+          level: "error",
+          message: "Payment failed",
+          timestamp: STARTED_AT + 4_500,
+        },
+      ],
+      network: [],
+    },
+    recording: narrated,
+    instanceTranscribes: true,
+  };
+
+  function whatsWrong(markdown: string) {
+    const start = markdown.indexOf("## What's wrong\n\n") + 17;
+    return markdown.slice(start, markdown.indexOf("\n\n## ", start));
+  }
+
+  type Transcript = NonNullable<FeedbackForMarkdown["recording"]>["transcript"];
+  const withTranscript = (
+    transcript: Transcript,
+    { comment = "", instanceTranscribes = true } = {},
+  ) =>
+    formatFeedbackAsMarkdown({
+      ...narratedFeedback,
+      comment,
+      recording: { ...narrated, transcript },
+      instanceTranscribes,
+    });
+  const settled = (state: "pending" | "empty" | "unavailable") => ({
+    state,
+    language: null,
+    sentences: [],
+  });
+
+  const cases: [string, Transcript, boolean, string][] = [
+    [
+      "ready",
+      narrated.transcript,
+      true,
+      "Said in the narrated Recording:\n\n> The pay button does nothing. I clicked it twice.",
+    ],
+    [
+      "pending",
+      settled("pending"),
+      true,
+      "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute.",
+    ],
+    [
+      "empty",
+      settled("empty"),
+      true,
+      "No speech was detected in the narrated Recording.",
+    ],
+    [
+      "unavailable",
+      settled("unavailable"),
+      true,
+      "The transcript of the narrated Recording is unavailable.",
+    ],
+    [
+      "absent on an instance that does not transcribe",
+      null,
+      false,
+      "This instance does not transcribe narrated Recordings.",
+    ],
+    [
+      "absent on an instance that transcribes",
+      null,
+      true,
+      "This narrated Recording has no transcript.",
+    ],
+  ];
+
+  it.each(cases)(
+    "holds only the line of a transcript %s when there is no note",
+    (_, transcript, instanceTranscribes, expected) => {
+      expect(
+        whatsWrong(withTranscript(transcript, { instanceTranscribes })),
+      ).toBe(expected);
+    },
+  );
+
+  it.each(cases)(
+    "quotes the note before the line of a transcript %s",
+    (_, transcript, instanceTranscribes, expected) => {
+      const markdown = withTranscript(transcript, {
+        comment: "Checkout is broken",
+        instanceTranscribes,
+      });
+      expect(whatsWrong(markdown)).toBe(`> Checkout is broken\n\n${expected}`);
+    },
+  );
+
+  it("quotes neither the label nor a spoken sentence as a note", () => {
+    const markdown = withTranscript(narrated.transcript);
+
+    expect(markdown).not.toContain("Narrated recording, 1 min 48 s");
+    expect(markdown).not.toContain("## What's wrong\n\n>");
+  });
+
+  it("names the page and no selector in Where to look", () => {
+    const markdown = withTranscript(narrated.transcript);
+
+    expect(markdown).toContain(
+      "## Where to look\n\n**Page URL:** https://example.com/settings\n\n## What's wrong",
+    );
+    expect(markdown).not.toContain("**DOM selector:**");
+    expect(markdown).not.toContain("**Element:**");
+  });
+
+  it("places the sentences among the steps and the Trail, timed from the start", () => {
+    const markdown = withTranscript(narrated.transcript);
+
+    expect(markdown).not.toContain("## Diagnostics");
+    expect(markdown).toContain(
+      [
+        "## Timeline",
+        "",
+        "Times count from the start of the narrated Recording, 1 min 48 s long.",
+        "",
+        '- 3.0 s  said "The pay button does nothing."',
+        '- 4.0 s  click button "Pay" (#pay)',
+        "- 4.5 s  `error` Payment failed",
+        '- 6.0 s  said "I clicked it twice."',
+      ].join("\n"),
+    );
+  });
+
+  it("places no sentence in the Timeline unless the transcript is ready", () => {
+    const markdown = withTranscript({
+      state: "pending",
+      language: null,
+      sentences,
+    });
+
+    expect(markdown).not.toContain("said ");
+  });
+
+  describe("over the budget", () => {
+    const padding = "x".repeat(2_000);
+    const at = (index: number) => STARTED_AT + index * 100;
+    const markdown = formatFeedbackAsMarkdown({
+      ...narratedFeedback,
+      diagnosticTrail: {
+        console: Array.from({ length: 40 }, (_, index) => ({
+          level: "error" as const,
+          message: `Error ${index} ${padding}`,
+          timestamp: at(index * 20 + 1),
+        })),
+        network: Array.from({ length: 40 }, (_, index) => ({
+          method: "GET",
+          url: `https://example.com/api/${index}?${padding}`,
+          status: 200,
+          duration: 10,
+          timestamp: at(index * 20 + 2),
+        })),
+      },
+      recording: {
+        ...narrated,
+        steps: Array.from({ length: 20 }, (_, index) => ({
+          type: "click" as const,
+          timestamp: at(index * 40),
+          offsetMs: at(index * 40) - ENDED_AT,
+          label: `button "Step ${index}"`,
+          selector: null,
+          detail: null,
+        })),
+        transcript: {
+          state: "ready",
+          language: "en",
+          sentences: Array.from({ length: 20 }, (_, index) => ({
+            text: `Sentence ${index}.`,
+            startedAt: at(index * 40 + 3),
+            endedAt: at(index * 40 + 4),
+          })),
+        },
+      },
+    });
+    const timeline = markdown.slice(markdown.indexOf("## Timeline"));
+
+    it("fits the section within 60,000 characters", () => {
+      expect(timeline.length).toBeLessThanOrEqual(60_000);
+    });
+
+    it("keeps every step and every sentence whole", () => {
+      for (let index = 0; index < 20; index++) {
+        expect(timeline).toContain(`click button "Step ${index}"\n`);
+        expect(timeline).toContain(`said "Sentence ${index}."\n`);
+      }
+      expect(timeline).not.toContain("`GET`");
+    });
+
+    it("names the JSON format in the left-out line", () => {
+      expect(timeline).toMatch(
+        /^## Timeline\n\nTimes count from the start of the narrated Recording, 1 min 48 s long\.\n\n\d+ entries left out\. The JSON format returns the whole Diagnostic Trail\.\n/,
+      );
+    });
+  });
+
+  it("leaves the automatic document unchanged", () => {
+    expect(
+      formatFeedbackAsMarkdown({ ...feedback, instanceTranscribes: true }),
+    ).toBe(todaysOutput);
+  });
+});
+
 describe("formatFeedbackAsMarkdown on a video Feedback", () => {
   const videoFeedback: FeedbackForMarkdown = {
     ...feedback,

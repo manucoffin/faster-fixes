@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const { item, videoTitle } = await getFeedback({
+    const { item, videoTitle, instanceTranscribes } = await getFeedback({
       feedbackId: idParsed.data,
       projectIds: agentToken.organization.projects.map(({ id }) => id),
     });
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
     if (parsed.data.format === "markdown") {
       return new NextResponse(
-        formatFeedbackAsMarkdown({ ...item, videoTitle }),
+        formatFeedbackAsMarkdown({ ...item, videoTitle, instanceTranscribes }),
         {
           status: 200,
           headers: { "Content-Type": "text/markdown; charset=utf-8" },

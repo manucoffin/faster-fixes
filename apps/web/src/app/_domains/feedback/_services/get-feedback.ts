@@ -1,6 +1,7 @@
 import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
+import { isTranscriptionEnabled } from "@/server/transcription/config";
 import { prisma } from "@workspace/db";
 import { refreshFeedbackRecording } from "./refresh-feedback-recording";
 
@@ -39,9 +40,10 @@ export async function getFeedback(
     throw new NotFoundError("Feedback not found");
   }
 
+  const instanceTranscribes = isTranscriptionEnabled();
   const [screenshotUrl, recording] = await Promise.all([
     feedback.screenshot ? getSignedAssetUrl(feedback.screenshot) : null,
-    refreshFeedbackRecording(feedback, db),
+    refreshFeedbackRecording(feedback, db, instanceTranscribes),
   ]);
 
   return {
@@ -51,6 +53,9 @@ export async function getFeedback(
     },
     // Not part of the JSON item: the Markdown rendering names the Video.
     videoTitle: feedback.video?.title ?? null,
+    // Not part of the JSON item either: the Markdown rendering tells an
+    // instance that does not transcribe from a Recording with no transcript.
+    instanceTranscribes,
   };
 }
 

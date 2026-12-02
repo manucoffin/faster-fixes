@@ -677,15 +677,54 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
     expect(response.status).toBe(200);
   });
 
-  it("still names the label of a narrated Recording with no note in markdown", async () => {
-    seedFeedback(narratedRow);
-
-    const markdown = await (
+  async function readNarratedMarkdown(
+    row: Record<string, unknown> = narratedRow,
+  ) {
+    seedFeedback(row);
+    return (
       await GET(agentRequest(`${FEEDBACK_URL}?format=markdown`), routeContext())
     ).text();
+  }
+
+  it("carries what was said under What's wrong and in the Timeline, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown();
 
     expect(markdown).toContain(
-      "## What's wrong\n\n> Narrated recording, 1 min 48 s",
+      "## What's wrong\n\nSaid in the narrated Recording:\n\n> The total is wrong. It doubles the tax.\n",
     );
+    expect(markdown).not.toContain("Narrated recording, 1 min 48 s");
+    expect(markdown).toContain(
+      [
+        "Times count from the start of the narrated Recording, 1 min 48 s long.",
+        "",
+        '- 1.0 s  said "The total is wrong."',
+        '- 4.0 s  click button "Pay" (#pay)',
+        '- 5.0 s  said "It doubles the tax."',
+      ].join("\n"),
+    );
+  });
+
+  it("says to call again while the transcript is pending, in markdown", async () => {
+    transcribingInstance();
+
+    const markdown = await readNarratedMarkdown({
+      ...narratedRow,
+      transcript: { state: "pending", language: null, sentences: [] },
+    });
+
+    expect(markdown).toContain(
+      "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute.",
+    );
+  });
+
+  it("says the instance does not transcribe, in markdown", async () => {
+    const markdown = await readNarratedMarkdown();
+
+    expect(markdown).toContain(
+      "This instance does not transcribe narrated Recordings.",
+    );
+    expect(markdown).not.toContain("said ");
   });
 });

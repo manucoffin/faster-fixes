@@ -30,12 +30,12 @@ export async function getFeedbackMarkdown(
     throw new ForbiddenError("Access denied.");
   }
 
-  const { item, videoTitle } = await getFeedback(
+  const { item, videoTitle, instanceTranscribes } = await getFeedback(
     { feedbackId, projectIds: [projectId] },
     db,
   );
 
-  return formatFeedbackAsMarkdown({ ...item, videoTitle });
+  return formatFeedbackAsMarkdown({ ...item, videoTitle, instanceTranscribes });
 }
 
 export type GetFeedbackMarkdownOutput = Awaited<
