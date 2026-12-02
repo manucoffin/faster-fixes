@@ -5,6 +5,10 @@ import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-e
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { postMessage } from "./slack-client";
 import { findFeedbackWithAwaitedRecording } from "../find-feedback-with-awaited-recording";
+import {
+  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
+  readTitleFirstSentence,
+} from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import { feedbackCreatedEvent } from "@/server/inngest/events";
@@ -52,6 +56,8 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
         reviewerName: feedback.reviewer.name,
         comment: feedback.comment,
         recordingDurationMs: feedback.recordingDurationMs,
+        recordingForm: feedback.recordingForm,
+        firstSentence: readTitleFirstSentence(feedback.transcript),
         pageUrl: feedback.pageUrl,
         browserName: feedback.browserName,
         os: feedback.os,
@@ -115,6 +121,8 @@ function readFeedback(feedbackId: string) {
       reviewer: { select: { name: true } },
       video: { select: { title: true } },
       screenshot: { select: { key: true, bucket: true, provider: true } },
+      // The title reads the stored first sentence, never the sentences.
+      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
       recording: { select: { id: true } },
       slackMessage: { select: { id: true } },
       project: {

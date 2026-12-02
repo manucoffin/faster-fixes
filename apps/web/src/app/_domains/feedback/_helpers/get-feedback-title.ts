@@ -58,10 +58,11 @@ export function formatNarratedRecordingLabel(
   durationMs: number | null,
 ): string {
   if (durationMs === null || durationMs <= 0) return "Narrated recording";
-  return `Narrated recording, ${formatDuration(durationMs)}`;
+  return `Narrated recording, ${formatNarratedRecordingDuration(durationMs)}`;
 }
 
-function formatDuration(durationMs: number): string {
+/** "1 min 48 s": a narrated Recording's duration as its label writes it. */
+export function formatNarratedRecordingDuration(durationMs: number): string {
   // Never "0 s": a Recording that exists lasted at least a second to the reader.
   const totalSeconds = Math.max(1, Math.round(durationMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);

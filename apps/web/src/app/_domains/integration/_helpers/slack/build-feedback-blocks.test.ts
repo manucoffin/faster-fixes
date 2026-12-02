@@ -311,4 +311,133 @@ describe("buildFeedbackBlocks", () => {
       });
     });
   });
+
+  describe("page Feedback with a narrated Recording", () => {
+    const narrated = {
+      reviewerName: "Ada",
+      comment: "",
+      recordingForm: "narrated",
+      recordingDurationMs: 108_000 as number | null,
+      firstSentence: null as string | null,
+      pageUrl: "https://example.com/settings",
+      browserName: "Chrome",
+      os: "macOS",
+    };
+    const dashboardUrl = "https://app.example.com/inbox?feedbackId=fb_1";
+    const playerUrl =
+      "https://app.example.com/inbox?feedbackId=fb_1&player=true";
+
+    function build(
+      overrides: Partial<typeof narrated> = {},
+      link: string | null = playerUrl,
+    ) {
+      return buildFeedbackBlocks({
+        feedback: { ...narrated, ...overrides },
+        status: "new",
+        actor: "human",
+        dashboardUrl,
+        playerUrl: link,
+        screenshotUrl: null,
+      });
+    }
+
+    function contextTexts(blocks: Record<string, unknown>[]) {
+      const context = blocks.find((block) => block.type === "context") as
+        | { elements: { text: string }[] }
+        | undefined;
+      return context?.elements.map((element) => element.text) ?? [];
+    }
+
+    it("is titled by the note as written when there is one", () => {
+      const { blocks, text } = build({
+        comment: "Checkout fails",
+        firstSentence: "So when I click pay nothing happens.",
+      });
+
+      expect(text).toBe("New feedback from Ada: Checkout fails");
+      expect(blocks[0]).toMatchObject({
+        text: { text: "*Ada*\nCheckout fails" },
+      });
+    });
+
+    it("quotes the first sentence said when there is no note", () => {
+      const { blocks, text } = build({
+        firstSentence: "So when I click pay nothing happens.",
+      });
+
+      expect(text).toBe(
+        'New feedback from Ada: "So when I click pay nothing happens."',
+      );
+      expect(blocks[0]).toMatchObject({
+        text: { text: '*Ada*\n"So when I click pay nothing happens."' },
+      });
+    });
+
+    it("falls back to the label with neither a note nor a first sentence", () => {
+      const { blocks, text } = build();
+
+      expect(text).toBe(
+        "New feedback from Ada: Narrated recording, 1 min 48 s",
+      );
+      expect(blocks[0]).toMatchObject({
+        text: { text: "*Ada*\nNarrated recording, 1 min 48 s" },
+      });
+    });
+
+    it("reads Play narrated recording on its button", () => {
+      expect(build().blocks.at(-1)).toEqual({
+        type: "actions",
+        elements: [
+          {
+            type: "button",
+            text: { type: "plain_text", text: "Open in Faster Fixes" },
+            url: dashboardUrl,
+          },
+          {
+            type: "button",
+            text: { type: "plain_text", text: "Play narrated recording" },
+            url: playerUrl,
+          },
+        ],
+      });
+    });
+
+    it("adds the duration to the context line after the page and the environment", () => {
+      expect(contextTexts(build().blocks)).toEqual([
+        "<https://example.com/settings|https://example.com/settings>",
+        "Chrome · macOS",
+        "1 min 48 s",
+      ]);
+    });
+
+    it("gives no first sentence and no player button once the Recording was removed", () => {
+      // A removal clears the duration and the transcript, and keeps the form.
+      const { blocks, text } = build(
+        { recordingDurationMs: null, firstSentence: null },
+        null,
+      );
+
+      expect(text).toBe("New feedback from Ada: Narrated recording");
+      expect(contextTexts(blocks)).toEqual([
+        "<https://example.com/settings|https://example.com/settings>",
+        "Chrome · macOS",
+      ]);
+      expect(blocks.at(-1)).toMatchObject({ type: "section" });
+      expect(JSON.stringify(blocks)).not.toContain("Play");
+    });
+
+    it("keeps the automatic form's button and context line", () => {
+      const { blocks } = build({
+        comment: "The save button does nothing",
+        recordingForm: "automatic",
+        recordingDurationMs: 48_000,
+      });
+
+      expect(contextTexts(blocks)).toEqual([
+        "<https://example.com/settings|https://example.com/settings>",
+        "Chrome · macOS",
+      ]);
+      expect(JSON.stringify(blocks.at(-1))).toContain('"Play recording"');
+    });
+  });
 });

@@ -43,6 +43,7 @@ export {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   type FeedbackTitleOrigin,
   type FeedbackTitleSource,
+  formatNarratedRecordingDuration,
   getFeedbackTitle,
   readFeedbackTitle,
   readTitleFirstSentence,

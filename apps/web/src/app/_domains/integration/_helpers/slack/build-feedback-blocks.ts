@@ -1,4 +1,8 @@
-import { type FeedbackStatus, getFeedbackTitle } from "@/app/_domains/feedback";
+import {
+  type FeedbackStatus,
+  formatNarratedRecordingDuration,
+  readFeedbackTitle,
+} from "@/app/_domains/feedback";
 import { describeVideoLocation } from "../github/format-issue-body";
 
 // Block Kit blocks are loosely typed; we model only the shapes we emit rather
@@ -40,8 +44,12 @@ export function statusBadge(
 type BuildFeedbackBlocksFeedback = {
   reviewerName: string | null;
   comment: string;
-  // Names a narrated Recording whose note is empty.
   recordingDurationMs?: number | null;
+  // "narrated" or "automatic"; null when the Feedback never had a Recording.
+  recordingForm?: string | null;
+  // The stored first sentence of a ready transcript only, never the sentences
+  // (ADR-0028).
+  firstSentence?: string | null;
   pageUrl: string | null;
   browserName: string | null;
   os: string | null;
@@ -84,7 +92,8 @@ export function buildFeedbackBlocks({
   screenshotUrl,
 }: BuildFeedbackBlocksParams): BuildFeedbackBlocksResult {
   const reviewerName = feedback.reviewerName ?? "Anonymous";
-  const comment = getFeedbackTitle(feedback);
+  const comment = formatSlackTitle(feedback);
+  const narrated = feedback.recordingForm === "narrated";
 
   const blocks: SlackBlock[] = [
     {
@@ -118,6 +127,14 @@ export function buildFeedbackBlocks({
 
   if (environment) {
     contextElements.push({ type: "mrkdwn", text: environment });
+  }
+
+  // The duration is cleared with a removed Recording, so it goes with it.
+  if (narrated && feedback.recordingDurationMs) {
+    contextElements.push({
+      type: "mrkdwn",
+      text: formatNarratedRecordingDuration(feedback.recordingDurationMs),
+    });
   }
 
   // Slack rejects a context block without elements.
@@ -155,7 +172,10 @@ export function buildFeedbackBlocks({
         openButton,
         {
           type: "button",
-          text: { type: "plain_text", text: "Play recording" },
+          text: {
+            type: "plain_text",
+            text: narrated ? "Play narrated recording" : "Play recording",
+          },
           url: playerUrl,
         },
       ],
@@ -174,4 +194,13 @@ export function buildFeedbackBlocks({
   const text = `New feedback from ${reviewerName}: ${comment}`;
 
   return { blocks, text };
+}
+
+/**
+ * The title rule styled by source: the note as written, the first sentence in
+ * quotes so the channel can tell it was spoken, the label as is.
+ */
+function formatSlackTitle(feedback: BuildFeedbackBlocksFeedback): string {
+  const title = readFeedbackTitle(feedback);
+  return title.source === "firstSentence" ? `"${title.text}"` : title.text;
 }
