@@ -129,6 +129,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "Userback alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
+  "/alternatives/bugherd": {
+    eyebrow: "Alternatives",
+    title: "The best BugHerd alternatives in 2026",
+    highlight: "BugHerd alternatives",
+    tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",

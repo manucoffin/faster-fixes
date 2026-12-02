@@ -6,6 +6,9 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AppLogo } from "@/app/_components/app-logo";
+import { bugherdAlternatives } from "../alternatives/bugherd/_helpers/bugherd-alternatives";
+import { markupIoAlternatives } from "../alternatives/markup-io/_helpers/markup-io-alternatives";
+import { userbackAlternatives } from "../alternatives/userback/_helpers/userback-alternatives";
 
 const productLinks: { text: string; href: string; external?: boolean }[] = [
   { text: "Features", href: "/features" },
@@ -39,12 +42,16 @@ const comparisonLinks: { text: string; href: Route }[] = [
 
 const alternativesLinks: { text: string; href: Route }[] = [
   {
-    text: "Markup.io alternatives",
+    text: `${markupIoAlternatives.length} Markup.io alternatives`,
     href: "/alternatives/markup-io" as Route,
   },
   {
-    text: "Userback alternatives",
+    text: `${userbackAlternatives.length} Userback alternatives`,
     href: "/alternatives/userback" as Route,
+  },
+  {
+    text: `${bugherdAlternatives.length} BugHerd alternatives`,
+    href: "/alternatives/bugherd" as Route,
   },
 ];
 
