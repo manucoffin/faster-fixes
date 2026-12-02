@@ -22,17 +22,18 @@ Each token has fine-grained permissions:
 | ------------------------- | ----------------------------------------------------------- |
 | `feedbacks:read`          | List and read feedback items, and list Videos               |
 | `feedbacks:update_status` | Update feedback status (new, in_progress, resolved, closed) |
+| `feedbacks:create`        | Create feedback items, to import them from another tool     |
 
 `feedbacks:read` covers `GET /feedbacks` and `GET /videos` of the [Agent API](/docs/api-reference/agent-api).
 
 ## Rate limits
 
-| Action           | Limit             |
-| ---------------- | ----------------- |
-| Read operations  | 200 requests/hour |
-| Write operations | 50 requests/hour  |
+| Operation | Free           | Pro and Agency |
+| --------- | -------------- | -------------- |
+| Read      | 1,000 per hour | 5,000 per hour |
+| Write     | 120 per hour   | 1,000 per hour |
 
-Rate limits are tracked per token. Exceeding the limit returns a `429 Too Many Requests` response.
+Rate limits are tracked per Organization, shared by all its tokens. Exceeding the limit returns a `429 Too Many Requests` response. A self-hosted instance has no rate limit.
 
 ## Security
 

@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: "Reference for MCP tools: list_feedbacks, get_feedback, list_videos and update_feedback_status."
+description: "Reference for MCP tools: list_feedbacks, get_feedback, list_videos, update_feedback_status and create_feedbacks."
 ---
 
 The MCP server exposes these tools. An agent works through them in four steps:
@@ -135,6 +135,44 @@ Updates the status of a feedback item.
 
 The agent calls `update_feedback_status` with the feedback ID and `status: "resolved"`.
 
+## `create_feedbacks`
+
+Creates up to 100 items of feedback in one call. Use it to import feedback from another tool, such as BugHerd, Marker.io, Userback or Usersnap: give the agent a CSV or JSON export and ask it to import it. Requires the `feedbacks:create` scope.
+
+The batch is created entirely or not at all. Imported feedback creates no Issue in GitHub, Linear, Jira or Trello, and sends no Slack notification. Each item counts against your Plan's feedback limit: a batch that would exceed it is refused, and the response says when the limit is reached.
+
+### Parameters
+
+| Parameter       | Type     | Required | Description                                                                                               |
+| --------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `feedbacks`     | `array`  | Yes      | 1 to 100 items, described below                                                                           |
+| `reviewer_name` | `string` | No       | Reviewer the items are attributed to. Reused if it exists in the project. Defaults to "Imported feedback" |
+| `source`        | `string` | No       | Origin tool, such as `bugherd`. Stored in each item's metadata                                            |
+
+Each item:
+
+| Field            | Type     | Required | Description                                                 |
+| ---------------- | -------- | -------- | ----------------------------------------------------------- |
+| `comment`        | `string` | Yes      | The feedback text                                           |
+| `pageUrl`        | `string` | Yes      | The page URL where the feedback was left                    |
+| `status`         | `string` | No       | `new` (default), `in_progress`, `resolved`, or `closed`     |
+| `selector`       | `string` | No       | CSS selector of the targeted element                        |
+| `clickX`         | `number` | No       | Click X coordinate, in pixels                               |
+| `clickY`         | `number` | No       | Click Y coordinate, in pixels                               |
+| `browserName`    | `string` | No       | Browser name                                                |
+| `browserVersion` | `string` | No       | Browser version                                             |
+| `os`             | `string` | No       | Operating system                                            |
+| `viewportWidth`  | `number` | No       | Viewport width, in pixels                                   |
+| `viewportHeight` | `number` | No       | Viewport height, in pixels                                  |
+| `createdAt`      | `string` | No       | ISO 8601 timestamp, to keep the original date               |
+| `metadata`       | `object` | No       | Key/value pairs, for example `{ "originalId": "bh-12345" }` |
+
+### Example usage (in an AI agent)
+
+> "Import this BugHerd export into Faster Fixes"
+
+The agent parses the file and calls `create_feedbacks` in batches of 100, with `source: "bugherd"`.
+
 ## Example session: video feedback
 
 > "Fix the feedback on the homepage walkthrough video"
@@ -156,11 +194,11 @@ Screenshot and frame URLs expire one hour after the call. List again to get fres
 
 ## Rate limits
 
-| Action                   | Limit                             |
-| ------------------------ | --------------------------------- |
-| `list_feedbacks`         | 200 requests/hour                 |
-| `get_feedback`           | Shares the `list_feedbacks` limit |
-| `list_videos`            | Shares the `list_feedbacks` limit |
-| `update_feedback_status` | 50 requests/hour                  |
+Limits are per hour and per Organization, shared by all its agent tokens.
 
-Rate limits are per agent token.
+| Operation                                             | Free  | Pro and Agency |
+| ----------------------------------------------------- | ----- | -------------- |
+| Read: `list_feedbacks`, `get_feedback`, `list_videos` | 1,000 | 5,000          |
+| Write: `update_feedback_status`, `create_feedbacks`   | 120   | 1,000          |
+
+A self-hosted instance has no rate limit.

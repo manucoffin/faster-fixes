@@ -605,18 +605,98 @@ Content-Type: application/json
 }
 ```
 
-If a GitHub issue is linked, the status change is automatically synced. The call is the same for page and video feedback.
+If the feedback is mirrored to a Tracker (GitHub, Linear, Jira or Trello), the status change is synced to it. The call is the same for page and video feedback.
+
+---
+
+## Create feedbacks
+
+```
+POST /feedbacks
+Content-Type: application/json
+```
+
+Creates up to 100 items of feedback in one call, to import feedback from another tool. The batch is created entirely or not at all. Imported feedback creates no Issue in GitHub, Linear, Jira or Trello, and sends no Slack notification.
+
+### Body
+
+```json
+{
+  "project": "proj_xxx",
+  "source": "bugherd",
+  "reviewer_name": "Imported from BugHerd",
+  "feedbacks": [
+    {
+      "comment": "The logo is blurry on mobile.",
+      "pageUrl": "https://myapp.com/",
+      "createdAt": "2026-03-02T09:14:00Z"
+    }
+  ]
+}
+```
+
+### Parameters
+
+| Field           | Type     | Required | Description                                                                                               |
+| --------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `project`       | `string` | Yes      | Project public ID                                                                                         |
+| `feedbacks`     | `array`  | Yes      | 1 to 100 items, described below                                                                           |
+| `reviewer_name` | `string` | No       | Reviewer the items are attributed to. Reused if it exists in the project. Defaults to "Imported feedback" |
+| `source`        | `string` | No       | Origin tool, such as `bugherd`. Stored in each item's metadata                                            |
+
+Each item:
+
+| Field            | Type     | Required | Description                                                 |
+| ---------------- | -------- | -------- | ----------------------------------------------------------- |
+| `comment`        | `string` | Yes      | The feedback text                                           |
+| `pageUrl`        | `string` | Yes      | The page URL where the feedback was left                    |
+| `status`         | `string` | No       | `new` (default), `in_progress`, `resolved`, or `closed`     |
+| `selector`       | `string` | No       | CSS selector of the targeted element                        |
+| `clickX`         | `number` | No       | Click X coordinate, in pixels                               |
+| `clickY`         | `number` | No       | Click Y coordinate, in pixels                               |
+| `browserName`    | `string` | No       | Browser name                                                |
+| `browserVersion` | `string` | No       | Browser version                                             |
+| `os`             | `string` | No       | Operating system                                            |
+| `viewportWidth`  | `number` | No       | Viewport width, in pixels                                   |
+| `viewportHeight` | `number` | No       | Viewport height, in pixels                                  |
+| `createdAt`      | `string` | No       | ISO 8601 timestamp, to keep the original date               |
+| `metadata`       | `object` | No       | Key/value pairs, for example `{ "originalId": "bh-12345" }` |
+
+### Response
+
+`201 Created`:
+
+```json
+{
+  "created": 1,
+  "feedbacks": [
+    {
+      "id": "uuid",
+      "status": "new",
+      "comment": "The logo is blurry on mobile.",
+      "pageUrl": "https://myapp.com/",
+      "createdAt": "2026-03-02T09:14:00Z"
+    }
+  ],
+  "reviewer": { "id": "uuid", "name": "Imported from BugHerd" },
+  "atLimit": false
+}
+```
+
+`atLimit` is `true` once the Organization has reached its Plan's feedback limit. A batch that would exceed the limit is refused with `403` and the code `RESOURCE_LIMIT_EXCEEDED`, with `current`, `limit` and `requested` in the body.
 
 ---
 
 ## Rate limits
 
-| Action         | Limit             |
-| -------------- | ----------------- |
-| List feedbacks | 200 requests/hour |
-| Update status  | 50 requests/hour  |
+Limits are per hour and per Organization, shared by all its agent tokens.
 
-Get a feedback and List videos count against the same read limit as List feedbacks.
+| Operation                                         | Free  | Pro and Agency |
+| ------------------------------------------------- | ----- | -------------- |
+| Read: list feedbacks, get a feedback, list videos | 1,000 | 5,000          |
+| Write: update feedback status, create feedbacks   | 120   | 1,000          |
+
+Over the limit, the API returns `429` with a `Retry-After` header. A self-hosted instance has no rate limit.
 
 ## Required scopes
 
@@ -626,3 +706,4 @@ Get a feedback and List videos count against the same read limit as List feedbac
 | `GET /feedbacks/:id`         | `feedbacks:read`          |
 | `GET /videos`                | `feedbacks:read`          |
 | `POST /feedbacks/:id/status` | `feedbacks:update_status` |
+| `POST /feedbacks`            | `feedbacks:create`        |
