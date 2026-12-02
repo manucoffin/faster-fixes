@@ -111,6 +111,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "open-source",
     tags: ["Free self-hosted", "Flat rate", "MCP server"],
   },
+  "/alternatives/markup-io": {
+    eyebrow: "Alternatives",
+    title: "The best Markup.io alternatives in 2026",
+    highlight: "Markup.io alternatives",
+    tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",
