@@ -160,10 +160,13 @@ export function InstallPanel() {
             <TabsTrigger
               key={value}
               value={value}
-              className="h-9 px-3 text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground dark:data-[state=active]:bg-muted"
+              className="group h-9 px-3 text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground max-sm:flex-none max-sm:data-[state=active]:flex-1 dark:data-[state=active]:bg-muted"
             >
               <Icon className={cn("size-4", iconClassName)} />
-              {label}
+              {/* Five labels overflow a phone: only the active tab shows its name there. */}
+              <span className="max-sm:sr-only max-sm:group-data-[state=active]:not-sr-only">
+                {label}
+              </span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -179,8 +182,8 @@ export function InstallPanel() {
           {steps.map(({ label, code, isCommand }) => (
             <div key={label} className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">{label}</p>
-              <div className="relative rounded-lg bg-muted">
-                <pre className="overflow-x-auto py-3 pr-12 pl-4 font-mono text-sm leading-relaxed">
+              <div className="flex items-start rounded-lg bg-muted">
+                <pre className="min-w-0 flex-1 overflow-x-auto py-3 pr-2 pl-4 font-mono text-xs leading-relaxed sm:text-sm">
                   <code>
                     {isCommand && (
                       <span className="text-muted-foreground select-none">
@@ -195,7 +198,7 @@ export function InstallPanel() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Copy: ${label}`}
-                  className="absolute top-1.5 right-1.5 text-muted-foreground"
+                  className="m-1.5 shrink-0 text-muted-foreground"
                 />
               </div>
             </div>
