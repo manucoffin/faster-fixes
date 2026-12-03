@@ -11,6 +11,7 @@ export const emailAndPassword: NonNullable<
   enabled: true,
   requireEmailVerification: true,
   autoSignIn: true,
+  revokeSessionsOnPasswordReset: true,
 
   sendResetPassword: async ({ user, url }) => {
     try {
