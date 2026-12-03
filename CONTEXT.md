@@ -88,7 +88,7 @@ The sign-in subsystem: credentials, sessions, email verification, password reset
 _Avoid_: Login, Identity.
 
 **Organization**:
-The tenant. Owns Projects (and through them Videos), Installations, Agent tokens and the Subscription. Every User acts within one active Organization.
+The tenant. Owns Projects (and through them Videos), Installations, Agent tokens, Webhook endpoints and the Subscription. Every User acts within one active Organization.
 _Avoid_: Team, Workspace, Company.
 
 **Member**:
@@ -156,7 +156,7 @@ _Avoid_: Integration target, Sink.
 
 **Notification channel**:
 A category of **Integration** where Faster Fixes _announces_ Feedback one-way, holding no mirror and creating no Issue. First instance: Slack. Distinct from a **Tracker** (two-way, mirrors Feedback as an Issue and converges its state). Not to be confused with a Slack _channel_ (the specific room a Project posts into).
-_Avoid_: Webhook (implementation detail), Sink.
+_Avoid_: Webhook (a customer-defined **Webhook endpoint**, not a Notification channel), Sink.
 
 **Installation**:
 The org-level connection to an **Integration** — a **Tracker** (`GitHubInstallation`, `LinearInstallation`, `JiraInstallation`, `TrelloInstallation`) or a **Notification channel** (`SlackInstallation`). One per (Organization × Integration).
@@ -188,6 +188,28 @@ The per-Feedback record connecting a single Feedback to its mirrored issue in a 
 **Mirrored Status**:
 The Status an **Issue link** last converged on, together with the Issue's state at that moment. An Issue link whose Mirrored Status differs from its Feedback's Status, or has none yet, is _pending_: the Feedback wins until the Tracker has converged to it.
 _Avoid_: Synced status, Last sync source.
+
+### Webhooks
+
+**Webhook endpoint**:
+A URL a customer registers so Faster Fixes calls it when something happens to a Feedback. Defined by the customer and pointing at a system of their own, so it is not an **Integration**: it has no **Installation** and no **Project link**. Not a **Notification channel** either, although both are one-way: Faster Fixes shapes nothing for a particular product. Owned by an **Organization**, which may have several. Each one chooses the **Webhook event types** it is sent, and covers either every **Project** of the Organization, future ones included, or a chosen list of them. "Webhooks" names the feature, never the entity.
+_Avoid_: Webhook (ambiguous between the URL, the request and the feature), Integration, Destination, Receiver (too close to Reviewer), Subscriber, Listener, Subscription (reserved for billing).
+
+**Webhook event**:
+Something that happened to a Feedback, published by Faster Fixes to the **Webhook endpoints** that, at that moment, are registered for its **Webhook event type** and cover its **Project**. It exists only for those endpoints: with none there is no Webhook event, and an endpoint registered later, or widened later, is never sent earlier ones. Each has a stable identity and one **Webhook event type**.
+_Avoid_: Event (the bare word also means the internal events the application runs on, which are not Webhook events), Notification, Message.
+
+**Webhook event type**:
+The kind of thing a **Webhook event** reports, drawn from a fixed catalogue: `feedback.created`, a Reviewer submitted a Feedback, and `feedback.status_changed`, a Feedback's **Status** became a different one. The same types serve a Feedback about a page and one about a **Video**.
+_Avoid_: Topic, Trigger.
+
+**Delivery**:
+The sending of one **Webhook event** to one **Webhook endpoint**. It succeeds or fails as a whole, once its **Attempts** are over.
+_Avoid_: Notification, Dispatch, Send.
+
+**Attempt**:
+One request of a **Delivery** to its **Webhook endpoint**. A Delivery that does not succeed at first makes further Attempts.
+_Avoid_: Retry (every Attempt after the first is one, the first is not), Try.
 
 ### Diagnostics
 
@@ -240,6 +262,13 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - An **Installation** is owned by an Organization and shared across all Projects in that Organization
 - The same **Feedback** may exist as a GitHub Issue and a Linear Issue at the same time; both are mirrors of the Feedback, not peers of each other
 - A **Notification channel** (Slack) receives one-way announcements of a Feedback; unlike a **Tracker** it holds no mirror, has no **Issue link**, and never feeds state back to the Feedback
+- A **Webhook endpoint** is not an **Integration**: no **Installation** connects it and no **Project link** binds it
+- A **Webhook endpoint** is owned by an **Organization**, which may have several; it is managed by the `owner` and `admin` Roles only
+- A **Webhook event** is about one **Feedback**, has one **Webhook event type**, and has one **Delivery** per **Webhook endpoint** that was registered for that type and covered the Feedback's **Project** when it happened
+- A **Feedback** an **Agent** creates is an import and publishes no **Webhook event**; setting a Feedback's **Status** to the one it already has publishes none either
+- A `feedback.status_changed` **Webhook event** is published whoever the **Status actor** is, the **Agent** included, and names that actor and the previous **Status**
+- A `feedback.created` **Webhook event** is published once, when the Feedback is complete or the wait for its **Recording** or transcript is over
+- A **Delivery** has one or more **Attempts**
 
 ## Example dialogue
 
@@ -257,3 +286,4 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - **"Integration" vs "external system"**: the glossary said "external system" while the UI and the team said "integration". Resolved: **Integration** is the canonical umbrella term; **Tracker** and **Notification channel** are its two categories, and **Installation** and **Project link** apply to both.
 - **"metadata"** — the Widget's HTTP payload and `Feedback` record carry a `metadata` bag holding the element context and pin placement the Widget itself writes and reads back, and the API reference once labelled it "Custom metadata". Resolved: that bag has no domain name and is widget-internal; the developer-declared pairs are **Custom metadata**, a separate concept with its own field, and the bare word "metadata" is not used for them.
 - **"API key"** — the widget historically embedded an `apiKey` stored like a secret (SHA-256 hash, last-4 shown, "regenerate" flow). Resolved: the widget surface has **no secret**. It embeds the public **Project public ID**, secured by the **allowed origins** (domain + subdomains) + **Reviewer token**. Genuine secrets exist only on the agent surface (**Agent token**). The widget `apiKey` is being removed.
+- **"Webhook"**: once listed as a word to avoid for a **Notification channel**, as an implementation detail. Resolved: the word belongs to the customer-defined **Webhook endpoint**, a concept outside **Integrations**; "Webhooks" names the feature, and a bare "webhook" is never used for the endpoint, a **Webhook event** or a **Delivery**.
