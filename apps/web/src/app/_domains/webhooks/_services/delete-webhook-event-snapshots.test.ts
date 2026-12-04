@@ -8,7 +8,7 @@ const EARLIER = new Date(Date.UTC(2026, 11, 3, 12));
 const PAYLOAD = { id: "evt_abc", type: "feedback.created", data: {} };
 
 function event(id: string, feedbackId: string | null, projectId: string) {
-  return { id, payload: PAYLOAD, feedbackId, projectId };
+  return { id, publicId: `evt_${id}`, payload: PAYLOAD, feedbackId, projectId };
 }
 
 function delivery(
@@ -20,6 +20,7 @@ function delivery(
   return {
     id,
     webhookEventId,
+    createdAt: EARLIER,
     status,
     nextAttemptAt: status === "retrying" ? NOW : null,
     stopReason: null,

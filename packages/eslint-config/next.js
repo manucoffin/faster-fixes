@@ -127,6 +127,7 @@ const serviceVerbOptions = {
     "notify",
     "open",
     "publish",
+    "purge",
     "refresh",
     "regenerate",
     "register",

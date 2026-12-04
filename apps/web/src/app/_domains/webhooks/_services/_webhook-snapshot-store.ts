@@ -21,4 +21,17 @@ export type WebhookSnapshotStore = {
     stopReason: WebhookDeliveryStopReason;
     completedAt: Date;
   }): Promise<void>;
+  /**
+   * Deletes the Deliveries created before the cutoff, test ones included, with
+   * their Attempts. Returns how many went.
+   */
+  deleteDeliveriesCreatedBefore(cutoff: Date): Promise<number>;
+  /** Deletes every Webhook event left with no Delivery. Returns how many went. */
+  deleteWebhookEventsWithoutDelivery(): Promise<number>;
+  /**
+   * Clears the snapshot still left on a real Webhook event whose Feedback or
+   * Project reference is gone; a test event, told by its `evt_test_` id, keeps
+   * its own. Returns how many were cleared.
+   */
+  clearOrphanedWebhookEventPayloads(): Promise<number>;
 };

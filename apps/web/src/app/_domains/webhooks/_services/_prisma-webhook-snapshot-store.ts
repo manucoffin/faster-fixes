@@ -1,5 +1,6 @@
 import { prisma } from "@workspace/db";
 import { Prisma } from "@workspace/db/types";
+import { WEBHOOK_TEST_EVENT_ID_PREFIX } from "../_helpers/webhook-limits";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type {
   WebhookEventsAbout,
@@ -41,6 +42,30 @@ export function prismaWebhookSnapshotStore(
           nextAttemptAt: null,
         },
       });
+    },
+    async deleteDeliveriesCreatedBefore(cutoff) {
+      // Their Attempts go by the schema's cascade.
+      const { count } = await db.webhookDelivery.deleteMany({
+        where: { createdAt: { lt: cutoff } },
+      });
+      return count;
+    },
+    async deleteWebhookEventsWithoutDelivery() {
+      const { count } = await db.webhookEvent.deleteMany({
+        where: { deliveries: { none: {} } },
+      });
+      return count;
+    },
+    async clearOrphanedWebhookEventPayloads() {
+      const { count } = await db.webhookEvent.updateMany({
+        where: {
+          payload: { not: Prisma.DbNull },
+          NOT: { publicId: { startsWith: WEBHOOK_TEST_EVENT_ID_PREFIX } },
+          OR: [{ feedbackId: null }, { projectId: null }],
+        },
+        data: { payload: Prisma.DbNull },
+      });
+      return count;
     },
   };
 }

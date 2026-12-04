@@ -1,3 +1,4 @@
+import { isWebhookEventPayloadDeleted } from "../_helpers/is-webhook-event-payload-deleted";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-reason";
 import type {
@@ -7,6 +8,7 @@ import type {
 
 type StoredEvent = {
   id: string;
+  publicId: string;
   payload: unknown;
   feedbackId: string | null;
   projectId: string | null;
@@ -15,6 +17,7 @@ type StoredEvent = {
 type StoredDelivery = {
   id: string;
   webhookEventId: string;
+  createdAt: Date;
   status: WebhookDeliveryStatus;
   nextAttemptAt: Date | null;
   stopReason: WebhookDeliveryStopReason | null;
@@ -78,7 +81,43 @@ export function inMemoryWebhookSnapshotStore({
       }
       return Promise.resolve();
     },
+    deleteDeliveriesCreatedBefore(cutoff) {
+      const expired = new Set(
+        state.deliveries
+          .filter(({ createdAt }) => createdAt < cutoff)
+          .map(({ id }) => id),
+      );
+      remove(state.deliveries, ({ id }) => expired.has(id));
+      remove(state.attempts, ({ deliveryId }) => expired.has(deliveryId));
+      return Promise.resolve(expired.size);
+    },
+    deleteWebhookEventsWithoutDelivery() {
+      const delivered = new Set(
+        state.deliveries.map(({ webhookEventId }) => webhookEventId),
+      );
+      return Promise.resolve(
+        remove(state.events, ({ id }) => !delivered.has(id)),
+      );
+    },
+    clearOrphanedWebhookEventPayloads() {
+      let cleared = 0;
+      for (const event of state.events) {
+        if (event.payload !== null && isWebhookEventPayloadDeleted(event)) {
+          event.payload = null;
+          cleared += 1;
+        }
+      }
+      return Promise.resolve(cleared);
+    },
   };
 
   return { store, ...state };
+}
+
+/** Removes in place, so the arrays handed to the test stay current. */
+function remove<T>(rows: T[], shouldRemove: (row: T) => boolean): number {
+  const kept = rows.filter((row) => !shouldRemove(row));
+  const removed = rows.length - kept.length;
+  rows.splice(0, rows.length, ...kept);
+  return removed;
 }
