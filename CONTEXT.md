@@ -197,7 +197,7 @@ A URL a customer registers so Faster Fixes calls it when something happens to a 
 _Avoid_: Webhook (ambiguous between the URL, the request and the feature), Integration, Destination, Receiver (too close to Reviewer), Subscriber, Listener, Subscription (reserved for billing).
 
 **Webhook event**:
-Something that happened to a Feedback, published by Faster Fixes to the **Webhook endpoints** that, at that moment, are registered for its **Webhook event type** and cover its **Project**. It exists only for those endpoints: with none there is no Webhook event, and an endpoint registered later, or widened later, is never sent earlier ones. Each has a stable identity and one **Webhook event type**. It describes the Feedback as it was when it happened and is fixed from then on: every **Delivery** and every **Attempt** of it says the same thing, whatever became of the Feedback since.
+Something that happened to a Feedback, published by Faster Fixes to the **Webhook endpoints** that, at that moment, are registered for its **Webhook event type** and cover its **Project**. It exists only for those endpoints: with none there is no Webhook event, and an endpoint registered later, or widened later, is never sent earlier ones. Each has a stable identity and one **Webhook event type**. It describes the Feedback as it was when it happened and is fixed from then on: every **Delivery** and every **Attempt** of it says the same thing, whatever changed on the Feedback since. Only deleting the Feedback, or its Project, ends that: what the Webhook event says is deleted with it.
 _Avoid_: Event (the bare word also means the internal events the application runs on, which are not Webhook events), Notification, Message.
 
 **Webhook event type**:
@@ -281,6 +281,7 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - A **Webhook event** can reach a **Webhook endpoint** more than once, and Webhook events reach it in no promised order
 - A **Disabled** **Webhook endpoint** has no **Webhook event** published to it, and none is sent later for the time it was Disabled; its unfinished **Deliveries** fail
 - Deleting a **Webhook endpoint** deletes its **Deliveries** and their **Attempts**
+- Deleting a **Feedback**, or its **Project**, removes what its **Webhook events** say: their unfinished **Deliveries** fail and none is sent again, while the Deliveries and **Attempts** already made stay readable
 - A **Webhook endpoint** of an **Organization** whose **Plan** does not include webhooks keeps its state and has no **Webhook event** published to it, and none is sent later for that time; an `owner` or `admin` can still read it and delete it, and nothing else, until the Plan includes webhooks again
 - An **Organization** has at most twenty **Webhook endpoints** on the cloud instance, **Disabled** ones included; the ceiling is the same on every **Plan** that includes webhooks, and a self-hosted instance has none
 - A **Webhook event** describes its **Feedback** as it was when the event happened; a transcript still pending at that moment stays pending in it, and no later Webhook event completes it
