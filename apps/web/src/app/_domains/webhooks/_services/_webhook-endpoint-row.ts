@@ -1,0 +1,22 @@
+import { getWebhookEndpointCoverage } from "../_helpers/get-webhook-endpoint-coverage";
+import { WebhookEventTypeEnum } from "../_helpers/webhook-event-type";
+import type { WebhookEventType } from "../_types/webhook-event-type";
+import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
+
+/**
+ * What the list row and the endpoint page header both show of an endpoint.
+ * Never a secret.
+ */
+export function toWebhookEndpointRow(endpoint: StoredWebhookEndpoint) {
+  return {
+    id: endpoint.id,
+    url: endpoint.url,
+    description: endpoint.description,
+    eventTypes: endpoint.eventTypes.filter(
+      (type): type is WebhookEventType =>
+        WebhookEventTypeEnum.safeParse(type).success,
+    ),
+    coverage: getWebhookEndpointCoverage(endpoint),
+    isDisabled: endpoint.disabledAt !== null,
+  };
+}

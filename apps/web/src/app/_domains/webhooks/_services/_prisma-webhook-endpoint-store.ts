@@ -14,6 +14,7 @@ const STORED_ENDPOINT_SELECT = {
   coversAllProjects: true,
   disabledAt: true,
   disabledCause: true,
+  disabledBy: { select: { id: true, name: true } },
   createdAt: true,
   projects: {
     select: { project: { select: { id: true, name: true } } },
@@ -49,6 +50,19 @@ export function prismaWebhookEndpointStore(
         select: STORED_ENDPOINT_SELECT,
       });
       return endpoints.map(toStoredEndpoint);
+    },
+    async findEndpoint(endpointId) {
+      const endpoint = await db.webhookEndpoint.findUnique({
+        where: { id: endpointId },
+        select: STORED_ENDPOINT_SELECT,
+      });
+      return endpoint ? toStoredEndpoint(endpoint) : null;
+    },
+    listSigningSecretStates(endpointId) {
+      return db.webhookSigningSecret.findMany({
+        where: { endpointId },
+        select: { id: true, createdAt: true, expiresAt: true },
+      });
     },
     countEndpoints(organizationId) {
       return db.webhookEndpoint.count({ where: { organizationId } });

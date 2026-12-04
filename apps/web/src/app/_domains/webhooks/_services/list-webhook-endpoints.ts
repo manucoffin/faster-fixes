@@ -1,9 +1,7 @@
 import { isCloud } from "@/utils/environment/env";
-import { getWebhookEndpointCoverage } from "../_helpers/get-webhook-endpoint-coverage";
-import { WebhookEventTypeEnum } from "../_helpers/webhook-event-type";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
-import type { WebhookEventType } from "../_types/webhook-event-type";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
+import { toWebhookEndpointRow } from "./_webhook-endpoint-row";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { ListWebhookEndpointsInput } from "./list-webhook-endpoints.schema";
 import { requireWebhookManager } from "./require-webhook-manager";
@@ -32,17 +30,7 @@ export async function listWebhookEndpoints(
 
   const stored = await store.listEndpoints(organizationId);
 
-  const endpoints = stored.map((endpoint) => ({
-    id: endpoint.id,
-    url: endpoint.url,
-    description: endpoint.description,
-    eventTypes: endpoint.eventTypes.filter(
-      (type): type is WebhookEventType =>
-        WebhookEventTypeEnum.safeParse(type).success,
-    ),
-    coverage: getWebhookEndpointCoverage(endpoint),
-    isDisabled: endpoint.disabledAt !== null,
-  }));
+  const endpoints = stored.map(toWebhookEndpointRow);
 
   return {
     endpoints,

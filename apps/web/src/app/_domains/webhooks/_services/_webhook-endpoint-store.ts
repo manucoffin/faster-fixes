@@ -1,3 +1,5 @@
+import type { SigningSecretState } from "../_types/signing-secret";
+
 /** A Webhook endpoint as the management services read it. Never a secret. */
 export type StoredWebhookEndpoint = {
   id: string;
@@ -11,6 +13,8 @@ export type StoredWebhookEndpoint = {
   projects: { id: string; name: string }[];
   disabledAt: Date | null;
   disabledCause: string | null;
+  /** The User who disabled it, null when not Disabled or when the User is gone. */
+  disabledBy: { id: string; name: string } | null;
   createdAt: Date;
 };
 
@@ -41,6 +45,10 @@ export type WebhookEndpointStore = {
   }): Promise<string | null>;
   /** Every endpoint of the Organization, Disabled ones included, oldest first. */
   listEndpoints(organizationId: string): Promise<StoredWebhookEndpoint[]>;
+  /** One endpoint by id, whatever its Organization, null when it does not exist. */
+  findEndpoint(endpointId: string): Promise<StoredWebhookEndpoint | null>;
+  /** The endpoint's Signing secrets, without their values. */
+  listSigningSecretStates(endpointId: string): Promise<SigningSecretState[]>;
   /** How many endpoints the Organization has, Disabled ones included. */
   countEndpoints(organizationId: string): Promise<number>;
   /** The ids among `projectIds` that are Projects of the Organization. */

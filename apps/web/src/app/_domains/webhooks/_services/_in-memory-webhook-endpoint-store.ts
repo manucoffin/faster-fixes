@@ -6,7 +6,7 @@ import type {
 
 type Member = { organizationId: string; userId: string; role: string };
 type Project = { id: string; organizationId: string; name: string };
-type StoredSigningSecret = {
+export type StoredSigningSecret = {
   id: string;
   endpointId: string;
   secretEncrypted: string;
@@ -22,16 +22,18 @@ export function inMemoryWebhookEndpointStore({
   members = [],
   projects = [],
   endpoints = [],
+  signingSecrets = [],
 }: {
   members?: Member[];
   projects?: Project[];
   endpoints?: StoredWebhookEndpoint[];
+  signingSecrets?: StoredSigningSecret[];
 } = {}) {
   const state = {
     members: [...members],
     projects: [...projects],
     endpoints: endpoints.map((endpoint) => ({ ...endpoint })),
-    signingSecrets: [] as StoredSigningSecret[],
+    signingSecrets: signingSecrets.map((secret) => ({ ...secret })),
   };
   let created = 0;
 
@@ -48,6 +50,21 @@ export function inMemoryWebhookEndpointStore({
           .filter((endpoint) => endpoint.organizationId === organizationId)
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
           .map((endpoint) => ({ ...endpoint })),
+      );
+    },
+    findEndpoint(endpointId) {
+      const endpoint = state.endpoints.find((e) => e.id === endpointId);
+      return Promise.resolve(endpoint ? { ...endpoint } : null);
+    },
+    listSigningSecretStates(endpointId) {
+      return Promise.resolve(
+        state.signingSecrets
+          .filter((secret) => secret.endpointId === endpointId)
+          .map(({ id, createdAt, expiresAt }) => ({
+            id,
+            createdAt,
+            expiresAt,
+          })),
       );
     },
     countEndpoints(organizationId) {
@@ -82,6 +99,7 @@ export function inMemoryWebhookEndpointStore({
           .map(({ id, name }) => ({ id, name })),
         disabledAt: null,
         disabledCause: null,
+        disabledBy: null,
         createdAt: endpoint.createdAt,
       };
       state.endpoints.push(stored);
@@ -116,6 +134,7 @@ export function buildStoredWebhookEndpoint(
     projects: [],
     disabledAt: null,
     disabledCause: null,
+    disabledBy: null,
     createdAt: new Date(Date.UTC(2026, 11, 1, 0, sequence)),
     ...overrides,
   };
