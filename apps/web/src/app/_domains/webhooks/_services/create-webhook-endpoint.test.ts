@@ -113,8 +113,8 @@ describe("createWebhookEndpoint", () => {
       eventTypes: ["feedback.created", "feedback.status_changed"],
       coversAllProjects: false,
       projects: [
-        { id: "project_1", name: "Storefront" },
         { id: "project_2", name: "Admin" },
+        { id: "project_1", name: "Storefront" },
       ],
       disabledAt: null,
       createdAt: NOW,

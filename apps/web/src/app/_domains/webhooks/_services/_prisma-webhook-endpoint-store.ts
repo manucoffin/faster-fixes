@@ -92,6 +92,19 @@ export function prismaWebhookEndpointStore(
       });
       return toStoredEndpoint(created);
     },
+    async updateEndpoint({ endpointId, projectIds, ...changes }) {
+      // One nested write, so Prisma runs it in a single transaction.
+      await db.webhookEndpoint.update({
+        where: { id: endpointId },
+        data: {
+          ...changes,
+          projects: {
+            deleteMany: {},
+            create: projectIds.map((projectId) => ({ projectId })),
+          },
+        },
+      });
+    },
     async deleteEndpoint(endpointId) {
       // The relations cascade to the coverage, Signing secrets, Deliveries
       // and Attempts.

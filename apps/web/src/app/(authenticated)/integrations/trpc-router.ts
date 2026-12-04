@@ -11,6 +11,8 @@ import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhoo
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
 import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
+import { updateWebhookEndpoint } from "@/app/_domains/webhooks/_services/update-webhook-endpoint";
+import { UpdateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/update-webhook-endpoint.schema";
 import { headers } from "next/headers";
 import { createAgentToken } from "./_services/create-agent-token";
 import { CreateAgentTokenSchema } from "./_services/create-agent-token.schema";
@@ -98,6 +100,11 @@ export const integrationsRouter = router({
       .input(CreateWebhookEndpointSchema)
       .mutation(({ input, ctx }) =>
         createWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
+      ),
+    update: protectedProcedure
+      .input(UpdateWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        updateWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
       ),
     disable: protectedProcedure
       .input(DisableWebhookEndpointSchema)

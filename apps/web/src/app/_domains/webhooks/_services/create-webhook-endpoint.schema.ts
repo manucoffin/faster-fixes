@@ -2,11 +2,14 @@ import z from "zod";
 import { WebhookEventTypeEnum } from "../_helpers/webhook-event-type";
 import { WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH } from "../_helpers/webhook-limits";
 
+/**
+ * The fields of a Webhook endpoint and their input rules, shared by
+ * registration and edit.
+ */
 // No URL rule beyond presence: the registration check in the service owns the
 // refusals and their sentences, so the form and the server never disagree.
-export const CreateWebhookEndpointSchema = z
+export const WebhookEndpointFieldsSchema = z
   .object({
-    organizationId: z.string(),
     url: z.string().trim().min(1, "Enter a valid URL."),
     description: z
       .string()
@@ -30,6 +33,14 @@ export const CreateWebhookEndpointSchema = z
       coversAllProjects || projectIds.length > 0,
     { message: "Choose at least one project.", path: ["projectIds"] },
   );
+
+export type WebhookEndpointFieldsInput = z.infer<
+  typeof WebhookEndpointFieldsSchema
+>;
+
+// `safeExtend` keeps the coverage refinement, which `extend` refuses.
+export const CreateWebhookEndpointSchema =
+  WebhookEndpointFieldsSchema.safeExtend({ organizationId: z.string() });
 
 export type CreateWebhookEndpointInput = z.infer<
   typeof CreateWebhookEndpointSchema

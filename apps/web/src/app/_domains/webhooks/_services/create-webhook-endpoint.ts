@@ -1,11 +1,9 @@
 import {
   ConflictError,
-  NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
-import { getWebhookEndpointUrlRefusalMessage } from "../_helpers/get-webhook-endpoint-url-refusal-message";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
@@ -13,6 +11,8 @@ import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { CreateWebhookEndpointInput } from "./create-webhook-endpoint.schema";
 import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal";
+import { requireAcceptedWebhookEndpointUrl } from "./require-accepted-webhook-endpoint-url";
+import { requireWebhookEndpointProjects } from "./require-webhook-endpoint-projects";
 import { requireWebhookManager } from "./require-webhook-manager";
 import { requireWebhooksFeature } from "./require-webhooks-feature";
 import {
@@ -20,7 +20,6 @@ import {
   signingSecretCipher,
   type SigningSecretCipher,
 } from "./signing-secret-crypto";
-import { WebhookEndpointUrlRefusedError } from "./webhook-endpoint-url-refused-error";
 
 type CreateWebhookEndpointDependencies = {
   store: WebhookEndpointStore;
@@ -77,24 +76,15 @@ export async function createWebhookEndpoint(
     );
   }
 
-  const chosenProjectIds = coversAllProjects ? [] : [...new Set(projectIds)];
-  if (chosenProjectIds.length > 0) {
-    const found = await store.findProjectIds({
-      organizationId,
-      projectIds: chosenProjectIds,
-    });
-    if (found.length !== chosenProjectIds.length) {
-      throw new NotFoundError("Project not found.");
-    }
-  }
+  const chosenProjectIds = await requireWebhookEndpointProjects(
+    { organizationId, coversAllProjects, projectIds },
+    store,
+  );
 
-  const refusal = await getUrlRefusal(url);
-  if (refusal !== null) {
-    throw new WebhookEndpointUrlRefusedError(
-      refusal,
-      getWebhookEndpointUrlRefusalMessage(refusal, { isCloud: onCloud }),
-    );
-  }
+  await requireAcceptedWebhookEndpointUrl(url, {
+    getUrlRefusal,
+    isCloud: onCloud,
+  });
 
   const signingSecret = generateSigningSecret();
 

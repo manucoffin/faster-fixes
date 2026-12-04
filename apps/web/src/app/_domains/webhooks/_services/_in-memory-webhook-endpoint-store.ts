@@ -99,9 +99,7 @@ export function inMemoryWebhookEndpointStore({
         description: endpoint.description,
         eventTypes: [...endpoint.eventTypes],
         coversAllProjects: endpoint.coversAllProjects,
-        projects: state.projects
-          .filter((project) => endpoint.projectIds.includes(project.id))
-          .map(({ id, name }) => ({ id, name })),
+        projects: projectsNamed(state.projects, endpoint.projectIds),
         disabledAt: null,
         disabledCause: null,
         disabledBy: null,
@@ -118,6 +116,18 @@ export function inMemoryWebhookEndpointStore({
         expiresAt: null,
       });
       return Promise.resolve({ ...stored });
+    },
+    updateEndpoint({ endpointId, projectIds, ...changes }) {
+      // In place, so the arrays handed to the test see the change.
+      const endpoint = state.endpoints.find((e) => e.id === endpointId);
+      if (endpoint) {
+        Object.assign(endpoint, {
+          ...changes,
+          eventTypes: [...changes.eventTypes],
+          projects: projectsNamed(state.projects, projectIds),
+        });
+      }
+      return Promise.resolve();
     },
     deleteEndpoint(endpointId) {
       // In place, so the arrays handed to the test see the cascade.
@@ -157,6 +167,14 @@ export function inMemoryWebhookEndpointStore({
   };
 
   return { store, ...state };
+}
+
+// Ordered by name, as the Prisma store reads them.
+function projectsNamed(projects: Project[], projectIds: string[]) {
+  return projects
+    .filter((project) => projectIds.includes(project.id))
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function removeWhere<T>(items: T[], matches: (item: T) => boolean) {

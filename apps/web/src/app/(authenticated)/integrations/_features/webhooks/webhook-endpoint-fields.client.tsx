@@ -1,6 +1,6 @@
 "use client";
 
-import type { CreateWebhookEndpointInput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
+import type { WebhookEndpointFieldsInput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
 import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
@@ -41,7 +41,7 @@ type WebhookEndpointFieldsProps = {
 export function WebhookEndpointFields({
   disabled,
 }: WebhookEndpointFieldsProps) {
-  const { control } = useFormContext<CreateWebhookEndpointInput>();
+  const { control } = useFormContext<WebhookEndpointFieldsInput>();
   const coversAllProjects = useWatch({ control, name: "coversAllProjects" });
 
   return (
@@ -181,7 +181,7 @@ export function WebhookEndpointFields({
 function ProjectChoices({ disabled }: WebhookEndpointFieldsProps) {
   const trpc = useTRPC();
   const { data: activeOrg } = useActiveOrganization();
-  const { control } = useFormContext<CreateWebhookEndpointInput>();
+  const { control } = useFormContext<WebhookEndpointFieldsInput>();
 
   const projectsQuery = useQuery(
     trpc.authenticated.projects.list.queryOptions(

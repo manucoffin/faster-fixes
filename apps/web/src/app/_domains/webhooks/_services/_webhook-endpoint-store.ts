@@ -38,6 +38,16 @@ export type NewWebhookEndpoint = {
   secretEncrypted: string;
 };
 
+/** What an edit replaces: the destination, never the secret nor the state. */
+export type WebhookEndpointChanges = {
+  url: string;
+  description: string | null;
+  eventTypes: string[];
+  coversAllProjects: boolean;
+  /** Replaces the chosen list. Empty when it covers every Project. */
+  projectIds: string[];
+};
+
 /**
  * What the Webhook endpoint management services read and write. Prisma in
  * production, an in-memory fake in the tests.
@@ -66,6 +76,13 @@ export type WebhookEndpointStore = {
    * or none of them.
    */
   createEndpoint(endpoint: NewWebhookEndpoint): Promise<StoredWebhookEndpoint>;
+  /**
+   * Replaces the endpoint's destination and its chosen list together, or
+   * neither. Leaves the Signing secrets, the Disabled and the health fields.
+   */
+  updateEndpoint(
+    input: WebhookEndpointChanges & { endpointId: string },
+  ): Promise<void>;
   /**
    * Deletes the endpoint with its coverage, Signing secrets, Deliveries and
    * Attempts.
