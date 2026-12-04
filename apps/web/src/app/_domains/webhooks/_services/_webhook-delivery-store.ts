@@ -24,6 +24,10 @@ export type DeliveryToAttempt = {
     id: string;
     url: string;
     disabledAt: Date | null;
+    /** Health: the start of the current failure streak, null when not failing. */
+    failingSince: Date | null;
+    /** Health: whether the "first failed Delivery" email was requested for the streak. */
+    failureEmailSent: boolean;
     /** Every stored Signing secret, encrypted; validity is the caller's. */
     signingSecrets: {
       id: string;
@@ -54,6 +58,14 @@ export type DeliveryProgress = {
   status: WebhookDeliveryStatus;
   nextAttemptAt: Date | null;
   completedAt: Date | null;
+  /** Set when the Delivery fails before its Attempts ran out. */
+  stopReason: WebhookDeliveryStopReason | null;
+};
+
+/** The endpoint's health fields as an Attempt leaves them. */
+export type EndpointHealth = {
+  failingSince: Date | null;
+  failureEmailSent: boolean;
 };
 
 /**
@@ -65,11 +77,18 @@ export type WebhookDeliveryStore = {
   findDelivery(deliveryId: string): Promise<DeliveryToAttempt | null>;
   /** The automatic Attempts the Delivery made, manual ones left out. */
   countAutomaticAttempts(deliveryId: string): Promise<number>;
-  /** Stores the Attempt and the Delivery's progress together, or neither. */
+  /**
+   * Stores the Attempt, the Delivery's progress and the endpoint's health
+   * together, or none of them. With `disabledAt`, the endpoint also becomes
+   * Disabled by Faster Fixes, and every other Delivery under way to it fails
+   * with the "endpoint Disabled" stop reason.
+   */
   recordAttempt(input: {
     deliveryId: string;
     attempt: NewWebhookAttempt;
     progress: DeliveryProgress;
+    endpointHealth: EndpointHealth;
+    disabledAt: Date | null;
   }): Promise<void>;
   /**
    * Fails the Delivery with the stop reason if it is still under way

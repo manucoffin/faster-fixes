@@ -8,6 +8,7 @@ import type {
   SendWebhookAttemptOutput,
   sendWebhookAttempt,
 } from "./send-webhook-attempt";
+import type { WebhookEndpointEmail } from "./request-webhook-endpoint-email";
 import { WebhookAttemptSigningError } from "./webhook-attempt-signing-error";
 
 const NOW = new Date(Date.UTC(2026, 11, 4, 12));
@@ -104,8 +105,12 @@ function setup({
   const send = vi.fn<typeof sendWebhookAttempt>(() =>
     Promise.resolve(outcomes.shift() ?? success),
   );
+  const requestEmail = vi.fn<
+    (email: WebhookEndpointEmail, endpointId: string) => Promise<void>
+  >(() => Promise.resolve());
   let clock = NOW;
   const deps = {
+    requestEmail,
     store: fixture.store,
     send,
     now: () => clock,
@@ -117,6 +122,7 @@ function setup({
   return {
     ...fixture,
     send,
+    requestEmail,
     deps,
     willAnswer: (...next: SendWebhookAttemptOutput[]) => outcomes.push(...next),
     advance: (ms: number) => {
@@ -492,4 +498,270 @@ describe("runWebhookAttempt, automatic mode", () => {
       stopReason: null,
     });
   });
+});
+
+describe("runWebhookAttempt, endpoint health", () => {
+  const DAY = 24 * HOUR;
+  const lastRank = () =>
+    Array.from({ length: WEBHOOK_ATTEMPT_MAX_COUNT - 1 }, (_, i) =>
+      automaticAttempt(i + 1),
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("starts the streak at the first failure and keeps it at the next ones", async () => {
+    const t = setup();
+    t.willAnswer(serverError, serverError);
+
+    await t.run();
+    expect(t.endpoints[0]).toMatchObject({
+      failingSince: NOW,
+      failureEmailSent: false,
+    });
+
+    t.advance(5000);
+    await t.run();
+    expect(t.endpoints[0]?.failingSince).toEqual(NOW);
+    expect(t.requestEmail).not.toHaveBeenCalled();
+  });
+
+  it("clears the streak and resets the flag on a success", async () => {
+    const t = setup({
+      endpoint: {
+        failingSince: new Date(NOW.getTime() - DAY),
+        failureEmailSent: true,
+      },
+    });
+
+    await t.run();
+
+    expect(t.endpoints[0]).toMatchObject({
+      failingSince: null,
+      failureEmailSent: false,
+    });
+    expect(t.requestEmail).not.toHaveBeenCalled();
+  });
+
+  it("requests the first failed Delivery email at a Delivery's eighth failure and sets the flag", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: lastRank(),
+      endpoint: { failingSince: new Date(NOW.getTime() - DAY) },
+    });
+    t.willAnswer(serverError);
+
+    await t.run();
+
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["firstFailedDelivery", "endpoint_1"],
+    ]);
+    expect(t.endpoints[0]).toMatchObject({
+      failureEmailSent: true,
+      failingSince: new Date(NOW.getTime() - DAY),
+      disabledAt: null,
+    });
+  });
+
+  it("requests no email at a failure before the eighth", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: lastRank().slice(1),
+    });
+    t.willAnswer(serverError);
+
+    await t.run();
+
+    expect(t.requestEmail).not.toHaveBeenCalled();
+    expect(t.endpoints[0]?.failureEmailSent).toBe(false);
+  });
+
+  it("requests the first failed Delivery email once per streak", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: lastRank(),
+      endpoint: {
+        failingSince: new Date(NOW.getTime() - DAY),
+        failureEmailSent: true,
+      },
+    });
+    t.willAnswer(serverError);
+
+    await t.run();
+
+    expect(t.requestEmail).not.toHaveBeenCalled();
+    expect(t.delivery()?.status).toBe("failed");
+  });
+
+  it("requests it again once a success ended the streak", async () => {
+    const t = setup({
+      endpoint: {
+        failingSince: new Date(NOW.getTime() - DAY),
+        failureEmailSent: true,
+      },
+    });
+    // A success on this Delivery ends the streak.
+    await t.run();
+
+    t.deliveries.push({
+      id: "delivery_2",
+      webhookEventId: "event_1",
+      endpointId: "endpoint_1",
+      status: "retrying",
+      isTest: false,
+      nextAttemptAt: null,
+      stopReason: null,
+      completedAt: null,
+    });
+    t.attempts.push(
+      ...lastRank().map((attempt) => ({
+        ...attempt,
+        deliveryId: "delivery_2",
+      })),
+    );
+    t.willAnswer(serverError);
+    t.advance(HOUR);
+
+    await runWebhookAttempt(
+      { deliveryId: "delivery_2", mode: "automatic" },
+      t.deps,
+    );
+
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["firstFailedDelivery", "endpoint_1"],
+    ]);
+  });
+
+  it("leaves the endpoint enabled just before 5 days of failures", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      endpoint: { failingSince: new Date(NOW.getTime() - 5 * DAY + 1) },
+    });
+    t.willAnswer(serverError);
+
+    await t.run();
+
+    expect(t.endpoints[0]?.disabledAt).toBeNull();
+    expect(t.delivery()?.status).toBe("retrying");
+  });
+
+  it("disables the endpoint at the failure that crosses 5 days and fails every Delivery under way to it", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: [automaticAttempt(1)],
+      endpoint: { failingSince: new Date(NOW.getTime() - 5 * DAY) },
+    });
+    const other = (
+      id: string,
+      status: "pending" | "retrying" | "succeeded",
+    ) => ({
+      id,
+      webhookEventId: "event_1",
+      endpointId: "endpoint_1",
+      status,
+      isTest: false,
+      nextAttemptAt: null,
+      stopReason: null,
+      completedAt: null,
+    });
+    t.deliveries.push(
+      other("pending_1", "pending"),
+      other("retrying_1", "retrying"),
+      other("done_1", "succeeded"),
+      { ...other("elsewhere_1", "pending"), endpointId: "endpoint_2" },
+    );
+    t.willAnswer(serverError);
+
+    await expect(t.run()).resolves.toMatchObject({
+      isSent: true,
+      deliveryStatus: "failed",
+      retryAt: null,
+    });
+
+    expect(t.endpoints[0]).toMatchObject({
+      disabledAt: NOW,
+      disabledCause: "faster_fixes",
+      disabledById: null,
+    });
+    const byId = (id: string) => t.deliveries.find((d) => d.id === id);
+    for (const id of ["delivery_1", "pending_1", "retrying_1"]) {
+      expect(byId(id)).toMatchObject({
+        status: "failed",
+        stopReason: "endpoint_disabled",
+        nextAttemptAt: null,
+        completedAt: NOW,
+      });
+    }
+    expect(byId("done_1")?.status).toBe("succeeded");
+    expect(byId("elsewhere_1")?.status).toBe("pending");
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["endpointDisabled", "endpoint_1"],
+    ]);
+  });
+
+  it("requests only the endpoint Disabled email when the eighth failure also crosses 5 days", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: lastRank(),
+      endpoint: { failingSince: new Date(NOW.getTime() - 6 * DAY) },
+    });
+    t.willAnswer(serverError);
+
+    await t.run();
+
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["endpointDisabled", "endpoint_1"],
+    ]);
+    expect(t.endpoints[0]?.failureEmailSent).toBe(false);
+    // Its Attempts ran out on their own.
+    expect(t.delivery()).toMatchObject({ status: "failed", stopReason: null });
+  });
+
+  it("can disable at the first failure of a streak older than 5 days", async () => {
+    const t = setup({
+      endpoint: { failingSince: new Date(NOW.getTime() - 10 * DAY) },
+    });
+    t.willAnswer(timeout);
+
+    await t.run();
+
+    expect(t.endpoints[0]?.disabledAt).toEqual(NOW);
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["endpointDisabled", "endpoint_1"],
+    ]);
+  });
+
+  it.each([
+    [
+      "a Disabled endpoint",
+      { endpoint: { disabledAt: new Date(NOW.getTime() - HOUR) }, event: {} },
+    ],
+    ["a missing payload", { endpoint: {}, event: { payload: null } }],
+    ["a deleted Feedback", { endpoint: {}, event: { feedbackId: null } }],
+  ])(
+    "leaves the health fields alone and requests nothing for a Delivery stopped by %s",
+    async (_, overrides) => {
+      const failingSince = new Date(NOW.getTime() - 6 * DAY);
+      const t = setup({
+        delivery: { status: "retrying" },
+        attempts: lastRank(),
+        ...overrides,
+        endpoint: { failingSince, ...overrides.endpoint },
+      });
+
+      await t.run();
+
+      expect(t.send).not.toHaveBeenCalled();
+      expect(t.endpoints[0]).toMatchObject({
+        failingSince,
+        failureEmailSent: false,
+      });
+      expect(t.requestEmail).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -155,6 +155,22 @@ export const webhookDeliveryRequestedEvent = eventType(
   { schema: z.object({ deliveryId: z.string(), endpointId: z.string() }) },
 );
 
+// Asks for the "first failed Delivery" email to the owners and admins of the
+// endpoint's Organization: a Delivery to it failed its eighth Attempt, the
+// first since its last success. The handler reads the endpoint again.
+export const webhookEndpointDeliveryFailedEvent = eventType(
+  "webhook/endpoint.delivery-failed",
+  { schema: z.object({ endpointId: z.string() }) },
+);
+
+// Asks for the "endpoint Disabled" email to the owners and admins of the
+// endpoint's Organization, once Faster Fixes disabled it after 5 days of
+// failed Attempts. The handler checks it is still Disabled by Faster Fixes.
+export const webhookEndpointDisabledEvent = eventType(
+  "webhook/endpoint.disabled",
+  { schema: z.object({ endpointId: z.string() }) },
+);
+
 type AnyEventType = EventType<
   string,
   StandardSchemaV1<Record<string, unknown>>

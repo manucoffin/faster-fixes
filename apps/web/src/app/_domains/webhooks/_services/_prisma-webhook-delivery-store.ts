@@ -33,6 +33,8 @@ export function prismaWebhookDeliveryStore(
               id: true,
               url: true,
               disabledAt: true,
+              failingSince: true,
+              failureEmailSent: true,
               signingSecrets: {
                 select: {
                   id: true,
@@ -56,14 +58,43 @@ export function prismaWebhookDeliveryStore(
         where: { deliveryId, isManual: false },
       });
     },
-    async recordAttempt({ deliveryId, attempt, progress }) {
-      await db.$transaction([
-        db.webhookAttempt.create({ data: { ...attempt, deliveryId } }),
-        db.webhookDelivery.update({
+    async recordAttempt({
+      deliveryId,
+      attempt,
+      progress,
+      endpointHealth,
+      disabledAt,
+    }) {
+      await db.$transaction(async (tx) => {
+        await tx.webhookAttempt.create({ data: { ...attempt, deliveryId } });
+        const { endpointId } = await tx.webhookDelivery.update({
           where: { id: deliveryId },
           data: progress,
-        }),
-      ]);
+          select: { endpointId: true },
+        });
+        await tx.webhookEndpoint.update({
+          where: { id: endpointId },
+          data: disabledAt
+            ? {
+                ...endpointHealth,
+                disabledAt,
+                disabledCause: "faster_fixes",
+                disabledById: null,
+              }
+            : endpointHealth,
+        });
+        if (disabledAt) {
+          await tx.webhookDelivery.updateMany({
+            where: { endpointId, status: { in: UNDER_WAY } },
+            data: {
+              status: "failed",
+              stopReason: "endpoint_disabled",
+              completedAt: disabledAt,
+              nextAttemptAt: null,
+            },
+          });
+        }
+      });
     },
     async failDelivery({ deliveryId, stopReason, completedAt }) {
       // Conditional on the status, so a Delivery that finished meanwhile

@@ -1,12 +1,21 @@
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-reason";
+import type { WebhookEndpointDisabledCause } from "../_types/webhook-endpoint-disabled-cause";
 import type { StoredSigningSecret } from "./_in-memory-webhook-endpoint-store";
 import type {
   NewWebhookAttempt,
   WebhookDeliveryStore,
 } from "./_webhook-delivery-store";
 
-type StoredEndpoint = { id: string; url: string; disabledAt: Date | null };
+type StoredEndpoint = {
+  id: string;
+  url: string;
+  disabledAt: Date | null;
+  disabledCause?: WebhookEndpointDisabledCause | null;
+  disabledById?: string | null;
+  failingSince?: Date | null;
+  failureEmailSent?: boolean;
+};
 
 type StoredEvent = {
   id: string;
@@ -50,7 +59,13 @@ export function inMemoryWebhookDeliveryStore({
   attempts?: StoredAttempt[];
 } = {}) {
   const state = {
-    endpoints: endpoints.map((endpoint) => ({ ...endpoint })),
+    endpoints: endpoints.map((endpoint) => ({
+      disabledCause: null,
+      disabledById: null,
+      failingSince: null,
+      failureEmailSent: false,
+      ...endpoint,
+    })),
     signingSecrets: signingSecrets.map((secret) => ({ ...secret })),
     events: events.map((event) => ({ ...event })),
     deliveries: deliveries.map((delivery) => ({ ...delivery })),
@@ -75,7 +90,11 @@ export function inMemoryWebhookDeliveryStore({
         nextAttemptAt: delivery.nextAttemptAt,
         webhookEvent: { ...event },
         endpoint: {
-          ...endpoint,
+          id: endpoint.id,
+          url: endpoint.url,
+          disabledAt: endpoint.disabledAt,
+          failingSince: endpoint.failingSince,
+          failureEmailSent: endpoint.failureEmailSent,
           signingSecrets: state.signingSecrets
             .filter((secret) => secret.endpointId === endpoint.id)
             .map(({ endpointId: _, ...secret }) => secret),
@@ -89,10 +108,42 @@ export function inMemoryWebhookDeliveryStore({
         ).length,
       );
     },
-    recordAttempt({ deliveryId, attempt, progress }) {
+    recordAttempt({
+      deliveryId,
+      attempt,
+      progress,
+      endpointHealth,
+      disabledAt,
+    }) {
       state.attempts.push({ ...attempt, deliveryId });
       const delivery = state.deliveries.find(({ id }) => id === deliveryId);
-      if (delivery) Object.assign(delivery, progress);
+      if (!delivery) return Promise.resolve();
+      Object.assign(delivery, progress);
+
+      const endpoint = state.endpoints.find(
+        ({ id }) => id === delivery.endpointId,
+      );
+      if (endpoint) Object.assign(endpoint, endpointHealth);
+      if (endpoint && disabledAt) {
+        Object.assign(endpoint, {
+          disabledAt,
+          disabledCause: "faster_fixes",
+          disabledById: null,
+        });
+        for (const other of state.deliveries) {
+          if (
+            other.endpointId === endpoint.id &&
+            UNDER_WAY.includes(other.status)
+          ) {
+            Object.assign(other, {
+              status: "failed",
+              stopReason: "endpoint_disabled",
+              completedAt: disabledAt,
+              nextAttemptAt: null,
+            });
+          }
+        }
+      }
       return Promise.resolve();
     },
     failDelivery({ deliveryId, stopReason, completedAt }) {

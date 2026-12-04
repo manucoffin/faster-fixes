@@ -2,6 +2,7 @@ import { isCloud } from "@/utils/environment/env";
 import { getValidSigningSecrets } from "../_helpers/get-valid-signing-secrets";
 import { getWebhookAttemptFailureReasonMessage } from "../_helpers/get-webhook-attempt-failure-reason-message";
 import { getWebhookAttemptRetryDelay } from "../_helpers/get-webhook-attempt-retry-delay";
+import { isWebhookEndpointDueForDisabling } from "../_helpers/is-webhook-endpoint-due-for-disabling";
 import { isWebhookEventPayloadDeleted } from "../_helpers/is-webhook-event-payload-deleted";
 import { signWebhookRequest } from "../_helpers/sign-webhook-request";
 import type { WebhookDestinationPolicy } from "../_helpers/webhook-allowed-ip-ranges";
@@ -12,8 +13,13 @@ import { prismaWebhookDeliveryStore } from "./_prisma-webhook-delivery-store";
 import type {
   DeliveryProgress,
   DeliveryToAttempt,
+  EndpointHealth,
   WebhookDeliveryStore,
 } from "./_webhook-delivery-store";
+import {
+  requestWebhookEndpointEmail,
+  type WebhookEndpointEmail,
+} from "./request-webhook-endpoint-email";
 import { sendWebhookAttempt } from "./send-webhook-attempt";
 import { signingSecretCipher } from "./signing-secret-crypto";
 import { WebhookAttemptSigningError } from "./webhook-attempt-signing-error";
@@ -39,6 +45,11 @@ type RunWebhookAttemptDependencies = {
   /** Reads a Signing secret's plaintext from its stored ciphertext. */
   readSigningSecret: (secretEncrypted: string) => string;
   policy: WebhookDestinationPolicy;
+  /** Asks for an email about the endpoint; called after the write, never throws. */
+  requestEmail: (
+    email: WebhookEndpointEmail,
+    endpointId: string,
+  ) => Promise<void>;
 };
 
 /** Why no request was sent. */
@@ -114,6 +125,102 @@ function signAttempt(
   return signature;
 }
 
+/** What an automatic Attempt writes, and the email it asks for. */
+type AttemptOutcomeWrite = {
+  progress: DeliveryProgress;
+  endpointHealth: EndpointHealth;
+  /** Set when this Attempt makes Faster Fixes disable the endpoint. */
+  disabledAt: Date | null;
+  email: WebhookEndpointEmail | null;
+};
+
+/** A success ends the Delivery and the endpoint's failure streak. */
+function afterSuccess(finishedAt: Date): AttemptOutcomeWrite {
+  return {
+    progress: {
+      status: "succeeded",
+      nextAttemptAt: null,
+      completedAt: finishedAt,
+      stopReason: null,
+    },
+    endpointHealth: { failingSince: null, failureEmailSent: false },
+    disabledAt: null,
+    email: null,
+  };
+}
+
+/**
+ * A failure retries on the schedule or ends the Delivery at its eighth
+ * Attempt, starts the endpoint's failure streak if none is running, then
+ * applies the health rule.
+ */
+function afterFailure({
+  endpoint,
+  rank,
+  attemptedAt,
+  finishedAt,
+}: {
+  endpoint: DeliveryToAttempt["endpoint"];
+  rank: number;
+  attemptedAt: Date;
+  finishedAt: Date;
+}): AttemptOutcomeWrite {
+  const failingSince = endpoint.failingSince ?? attemptedAt;
+
+  if (isWebhookEndpointDueForDisabling(failingSince, finishedAt)) {
+    return {
+      progress: {
+        status: "failed",
+        nextAttemptAt: null,
+        completedAt: finishedAt,
+        // An eighth failure ran out of Attempts on its own: no stop reason.
+        stopReason:
+          getWebhookAttemptRetryDelay(rank) === null
+            ? null
+            : "endpoint_disabled",
+      },
+      endpointHealth: {
+        failingSince,
+        failureEmailSent: endpoint.failureEmailSent,
+      },
+      disabledAt: finishedAt,
+      email: "endpointDisabled",
+    };
+  }
+
+  const delayMs = getWebhookAttemptRetryDelay(rank);
+  if (delayMs !== null) {
+    return {
+      progress: {
+        status: "retrying",
+        nextAttemptAt: new Date(finishedAt.getTime() + delayMs),
+        completedAt: null,
+        stopReason: null,
+      },
+      endpointHealth: {
+        failingSince,
+        failureEmailSent: endpoint.failureEmailSent,
+      },
+      disabledAt: null,
+      email: null,
+    };
+  }
+
+  // The Delivery failed as a whole: the "first failed Delivery" email goes
+  // once per streak.
+  return {
+    progress: {
+      status: "failed",
+      nextAttemptAt: null,
+      completedAt: finishedAt,
+      stopReason: null,
+    },
+    endpointHealth: { failingSince, failureEmailSent: true },
+    disabledAt: null,
+    email: endpoint.failureEmailSent ? null : "firstFailedDelivery",
+  };
+}
+
 /**
  * Runs one Attempt of a Delivery: reads the Delivery, its Webhook event and
  * its endpoint as they are now, sends at most one request, records it and
@@ -131,6 +238,7 @@ export async function runWebhookAttempt(
     now = () => new Date(),
     readSigningSecret = signingSecretCipher.decrypt,
     policy = { isCloud: isCloud(), allowedRanges: getWebhookAllowedIpRanges() },
+    requestEmail = requestWebhookEndpointEmail,
   }: Partial<RunWebhookAttemptDependencies> = {},
 ): Promise<RunWebhookAttemptResult> {
   const delivery = await store.findDelivery(deliveryId);
@@ -184,24 +292,9 @@ export async function runWebhookAttempt(
   const rank = (await store.countAutomaticAttempts(deliveryId)) + 1;
   const finishedAt = now();
 
-  let progress: DeliveryProgress;
-  if (outcome.isSuccess) {
-    progress = {
-      status: "succeeded",
-      nextAttemptAt: null,
-      completedAt: finishedAt,
-    };
-  } else {
-    const delayMs = getWebhookAttemptRetryDelay(rank);
-    progress =
-      delayMs === null
-        ? { status: "failed", nextAttemptAt: null, completedAt: finishedAt }
-        : {
-            status: "retrying",
-            nextAttemptAt: new Date(finishedAt.getTime() + delayMs),
-            completedAt: null,
-          };
-  }
+  const write = outcome.isSuccess
+    ? afterSuccess(finishedAt)
+    : afterFailure({ endpoint, rank, attemptedAt, finishedAt });
 
   const isResponse = outcome.kind === "response";
   await store.recordAttempt({
@@ -217,16 +310,20 @@ export async function runWebhookAttempt(
       requestHeaders: headers,
       isManual: false,
     },
-    progress,
+    progress: write.progress,
+    endpointHealth: write.endpointHealth,
+    disabledAt: write.disabledAt,
   });
+  // After the write, so a mailer problem can never undo or fail the Attempt.
+  if (write.email) await requestEmail(write.email, endpoint.id);
 
   return {
     isSent: true,
     statusCode: isResponse ? outcome.statusCode : null,
     failureReason: isResponse ? null : outcome.reason,
     durationMs: outcome.durationMs,
-    deliveryStatus: progress.status,
-    retryAt: progress.nextAttemptAt,
+    deliveryStatus: write.progress.status,
+    retryAt: write.progress.nextAttemptAt,
   };
 }
 
