@@ -10,6 +10,7 @@ import type {
   IssueLinkUpdate,
   MirroredIssueLink,
   StatusConvergence,
+  WrittenStatus,
 } from "./update-status";
 
 /**
@@ -23,26 +24,45 @@ export function prismaStatusConvergence(
 ): StatusConvergence {
   return {
     store: {
-      async writeStatuses({ feedbackIds, status, from, issueLink }) {
-        const writeFeedbacks = db.feedback.updateManyAndReturn({
-          where: {
-            id: { in: feedbackIds },
-            ...(from && { status: { in: from } }),
-          },
-          data: { status },
-          select: { id: true },
+      writeStatuses({ feedbackIds, status, from, issueLink }) {
+        return db.$transaction(async (tx) => {
+          const current = await tx.feedback.findMany({
+            where: {
+              id: { in: feedbackIds },
+              ...(from && { status: { in: from } }),
+            },
+            select: { id: true, status: true },
+          });
+
+          // One write per Status read, each guarded on it: a Feedback whose
+          // Status moved since the read is skipped, so the previous Status
+          // reported for every Feedback written is the one it overwrote.
+          const idsByStatus = new Map<string, string[]>();
+          for (const row of current) {
+            idsByStatus.set(row.status, [
+              ...(idsByStatus.get(row.status) ?? []),
+              row.id,
+            ]);
+          }
+
+          const written: WrittenStatus[] = [];
+          for (const [previous, previousIds] of idsByStatus) {
+            const previousStatus = FeedbackStatusEnum.parse(previous);
+            const ids = await tx.feedback.updateManyAndReturn({
+              where: {
+                id: { in: previousIds },
+                status: { in: [previousStatus] },
+              },
+              data: { status },
+              select: { id: true },
+            });
+            written.push(...ids.map(({ id }) => ({ id, previousStatus })));
+          }
+
+          if (issueLink) await updateIssueLink(tx, issueLink);
+
+          return written;
         });
-
-        const written = issueLink
-          ? (
-              await db.$transaction([
-                writeFeedbacks,
-                updateIssueLink(db, issueLink),
-              ])
-            )[0]
-          : await writeFeedbacks;
-
-        return written.map((feedback) => feedback.id);
       },
       findIssueLink(reference) {
         switch (reference.tracker) {
@@ -268,7 +288,7 @@ async function findTrelloIssueLink(
 }
 
 function updateIssueLink(
-  db: typeof prisma,
+  db: Prisma.TransactionClient,
   { tracker, id, data }: IssueLinkUpdate,
 ) {
   switch (tracker) {

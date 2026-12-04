@@ -96,7 +96,12 @@ describe("updateFeedbackStatus", () => {
     );
 
     expect(convergence.events).toEqual([
-      { feedbackId: FEEDBACK_ID, newStatus: "in_progress", actor: "agent" },
+      {
+        feedbackId: FEEDBACK_ID,
+        newStatus: "in_progress",
+        previousStatus: "new",
+        actor: "agent",
+      },
     ]);
   });
 

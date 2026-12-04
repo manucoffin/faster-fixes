@@ -121,8 +121,16 @@ export function resetAgentApiDoubles() {
   // Fire-and-forget `lastUsedAt` write: the handler only calls `.catch` on it.
   agentApiPrisma.agentToken.update.mockResolvedValue(undefined);
   agentApiPrisma.subscription.findFirst.mockResolvedValue(null);
+  // Batch form takes the operations, interactive form a callback on the client.
   agentApiPrisma.$transaction.mockImplementation(
-    async (operations: Promise<unknown>[]) => Promise.all(operations),
+    async (
+      operations:
+        | Promise<unknown>[]
+        | ((tx: typeof agentApiPrisma) => Promise<unknown>),
+    ) =>
+      typeof operations === "function"
+        ? operations(agentApiPrisma)
+        : Promise.all(operations),
   );
   allowRateLimit();
 

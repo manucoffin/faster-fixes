@@ -55,6 +55,9 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
   schema: z.object({
     feedbackId: z.string(),
     newStatus: FeedbackStatusEnum,
+    // Always set by the Status choke point. Optional because an event already
+    // in flight at release has none, and the schema runs before every handler.
+    previousStatus: FeedbackStatusEnum.optional(),
     // Set when a Tracker webhook drove the change, so that Tracker is not echoed back.
     origin: z.enum(["github", "linear", "jira", "trello"]).optional(),
     actor: z.enum(["user", "agent", "tracker"]),

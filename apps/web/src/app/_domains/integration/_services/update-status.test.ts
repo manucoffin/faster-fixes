@@ -18,8 +18,42 @@ describe("updateStatus", () => {
       b: "in_progress",
     });
     expect(convergence.events).toEqual([
-      { feedbackId: "a", newStatus: "in_progress", actor: "user" },
-      { feedbackId: "b", newStatus: "in_progress", actor: "user" },
+      {
+        feedbackId: "a",
+        newStatus: "in_progress",
+        previousStatus: "new",
+        actor: "user",
+      },
+      {
+        feedbackId: "b",
+        newStatus: "in_progress",
+        previousStatus: "resolved",
+        actor: "user",
+      },
+    ]);
+  });
+
+  it("carries each Feedback's own previous Status in a bulk change", async () => {
+    const convergence = inMemoryStatusConvergence({
+      a: "new",
+      b: "in_progress",
+      c: "closed",
+    });
+
+    await updateStatus(
+      { feedbackIds: ["a", "b", "c"], status: "resolved", actor: "user" },
+      convergence,
+    );
+
+    expect(
+      convergence.events.map(({ feedbackId, previousStatus }) => ({
+        feedbackId,
+        previousStatus,
+      })),
+    ).toEqual([
+      { feedbackId: "a", previousStatus: "new" },
+      { feedbackId: "b", previousStatus: "in_progress" },
+      { feedbackId: "c", previousStatus: "closed" },
     ]);
   });
 
@@ -34,7 +68,12 @@ describe("updateStatus", () => {
     ).resolves.toEqual(["a"]);
 
     expect(convergence.events).toEqual([
-      { feedbackId: "a", newStatus: "resolved", actor: "user" },
+      {
+        feedbackId: "a",
+        newStatus: "resolved",
+        previousStatus: "resolved",
+        actor: "user",
+      },
     ]);
   });
 
@@ -49,7 +88,12 @@ describe("updateStatus", () => {
     ).resolves.toEqual(["b"]);
 
     expect(convergence.events).toEqual([
-      { feedbackId: "b", newStatus: "resolved", actor: "agent" },
+      {
+        feedbackId: "b",
+        newStatus: "resolved",
+        previousStatus: "new",
+        actor: "agent",
+      },
     ]);
   });
 
@@ -66,6 +110,7 @@ describe("updateStatus", () => {
       {
         feedbackId: "a",
         newStatus: "resolved",
+        previousStatus: "new",
         origin: "jira",
         actor: "tracker",
       },
@@ -131,7 +176,12 @@ describe("updateStatus", () => {
       movedOn: "in_progress",
     });
     expect(convergence.events).toEqual([
-      { feedbackId: "archived", newStatus: "new", actor: "user" },
+      {
+        feedbackId: "archived",
+        newStatus: "new",
+        previousStatus: "closed",
+        actor: "user",
+      },
     ]);
   });
 
