@@ -1,4 +1,6 @@
 import { protectedProcedure, router } from "@/server/trpc/trpc";
+import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
+import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
 import { headers } from "next/headers";
 import { createAgentToken } from "./_services/create-agent-token";
 import { CreateAgentTokenSchema } from "./_services/create-agent-token.schema";
@@ -61,6 +63,16 @@ export const integrationsRouter = router({
         deleteAgentToken({
           organizationId: input.organizationId,
           tokenId: input.tokenId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  webhookEndpoint: router({
+    list: protectedProcedure
+      .input(ListWebhookEndpointsSchema)
+      .query(({ input, ctx }) =>
+        listWebhookEndpoints({
+          organizationId: input.organizationId,
           userId: ctx.session.user.id,
         }),
       ),

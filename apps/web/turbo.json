@@ -84,6 +84,9 @@
         "GITHUB_PRIVATE_KEY",
         "GITHUB_WEBHOOK_SECRET",
 
+        // Outbound webhooks are not configured while this key is unset.
+        "WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY",
+
         // Transcription is off while TRANSCRIPTION_PROVIDER is unset.
         "TRANSCRIPTION_PROVIDER",
         "TRANSCRIPTION_API_KEY",
