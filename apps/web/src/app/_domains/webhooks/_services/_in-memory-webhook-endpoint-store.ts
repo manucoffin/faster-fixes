@@ -112,9 +112,24 @@ export function inMemoryWebhookEndpointStore({
       });
       return Promise.resolve({ ...stored });
     },
+    deleteEndpoint(endpointId) {
+      // In place, so the arrays handed to the test see the cascade.
+      removeWhere(state.endpoints, (endpoint) => endpoint.id === endpointId);
+      removeWhere(
+        state.signingSecrets,
+        (secret) => secret.endpointId === endpointId,
+      );
+      return Promise.resolve();
+    },
   };
 
   return { store, ...state };
+}
+
+function removeWhere<T>(items: T[], matches: (item: T) => boolean) {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    if (matches(items[index] as T)) items.splice(index, 1);
+  }
 }
 
 let sequence = 0;

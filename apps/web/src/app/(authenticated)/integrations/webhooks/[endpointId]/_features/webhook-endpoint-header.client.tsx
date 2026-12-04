@@ -9,14 +9,15 @@ import {
 } from "@workspace/ui/components/alert";
 import { CircleOff } from "lucide-react";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
+import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
 
 type WebhookEndpointHeaderProps = {
   endpoint: GetWebhookEndpointOutput;
 };
 
 /**
- * URL, badge, description and coverage. The menu and "Send test event" join
- * it on the right.
+ * URL, badge, description and coverage, with the menu on the right.
+ * "Send test event" joins it there.
  */
 export function WebhookEndpointHeader({
   endpoint,
@@ -38,6 +39,7 @@ export function WebhookEndpointHeader({
             {getWebhookEndpointSummary(endpoint)}
           </p>
         </div>
+        <WebhookEndpointMenu endpointId={endpoint.id} url={endpoint.url} />
       </div>
 
       {endpoint.coverage.kind === "none" && (

@@ -61,4 +61,9 @@ export type WebhookEndpointStore = {
    * or none of them.
    */
   createEndpoint(endpoint: NewWebhookEndpoint): Promise<StoredWebhookEndpoint>;
+  /**
+   * Deletes the endpoint with its coverage, Signing secrets, Deliveries and
+   * Attempts.
+   */
+  deleteEndpoint(endpointId: string): Promise<void>;
 };

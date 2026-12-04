@@ -1,14 +1,15 @@
 "use client";
 
 import type { GetWebhookEndpointOutput } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
+import { DeleteWebhookEndpointSection } from "./delete-webhook-endpoint-section.client";
 
 type WebhookEndpointSettingsProps = {
   endpoint: GetWebhookEndpointOutput;
 };
 
 /**
- * The Settings tab. The edit form, the Signing secret and "Delete endpoint"
- * arrive as sections of their own.
+ * The Settings tab. The edit form and the Signing secret arrive as sections
+ * of their own, above "Delete endpoint".
  */
 export function WebhookEndpointSettings({
   endpoint,
@@ -43,6 +44,15 @@ export function WebhookEndpointSettings({
             </dd>
           </div>
         </dl>
+      </SettingsSection>
+      <SettingsSection
+        title="Delete endpoint"
+        description="Removes the endpoint and its delivery history."
+      >
+        <DeleteWebhookEndpointSection
+          endpointId={endpoint.id}
+          url={endpoint.url}
+        />
       </SettingsSection>
     </div>
   );

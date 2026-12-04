@@ -1,6 +1,8 @@
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { createWebhookEndpoint } from "@/app/_domains/webhooks/_services/create-webhook-endpoint";
 import { CreateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
+import { deleteWebhookEndpoint } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint";
+import { DeleteWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint.schema";
 import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
@@ -92,6 +94,14 @@ export const integrationsRouter = router({
       .input(CreateWebhookEndpointSchema)
       .mutation(({ input, ctx }) =>
         createWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
+      ),
+    delete: protectedProcedure
+      .input(DeleteWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        deleteWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
       ),
   }),
   github: router({

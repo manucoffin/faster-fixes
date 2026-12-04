@@ -90,5 +90,10 @@ export function prismaWebhookEndpointStore(
       });
       return toStoredEndpoint(created);
     },
+    async deleteEndpoint(endpointId) {
+      // The relations cascade to the coverage, Signing secrets, Deliveries
+      // and Attempts.
+      await db.webhookEndpoint.delete({ where: { id: endpointId } });
+    },
   };
 }
