@@ -23,6 +23,7 @@ import {
 } from "@workspace/ui/components/tabs";
 import { AlertCircle, Webhook } from "lucide-react";
 import Link from "next/link";
+import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
 import { WebhookDeliveriesTab } from "./webhook-deliveries-tab.client";
 import { WebhookEndpointHeader } from "./webhook-endpoint-header.client";
 import { WebhookEndpointSettings } from "./webhook-endpoint-settings.client";
@@ -94,7 +95,12 @@ export function WebhookEndpointPage({ endpointId }: WebhookEndpointPageProps) {
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
               <TabsContent value="deliveries">
-                <WebhookDeliveriesTab endpointId={endpoint.id} />
+                <WebhookDeliveriesTab
+                  endpointId={endpoint.id}
+                  actionUnavailableReason={getWebhookActionUnavailableReason(
+                    endpoint,
+                  )}
+                />
               </TabsContent>
               <TabsContent value="settings">
                 <WebhookEndpointSettings endpoint={endpoint} />

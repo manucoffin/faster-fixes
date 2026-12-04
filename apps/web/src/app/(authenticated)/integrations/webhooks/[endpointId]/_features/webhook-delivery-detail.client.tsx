@@ -22,6 +22,7 @@ import { formatDistanceToNow } from "date-fns";
 import { AlertCircle, FileX } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { WebhookDeliveryResponse } from "../../../_features/webhooks/webhook-delivery-response";
+import { RedeliverWebhookDeliveryButton } from "./redeliver-webhook-delivery-button.client";
 
 const STOP_REASON_MESSAGE: Record<WebhookDeliveryStopReason, string> = {
   endpoint_disabled: "Stopped because the endpoint was disabled.",
@@ -32,12 +33,15 @@ const STOP_REASON_MESSAGE: Record<WebhookDeliveryStopReason, string> = {
 type WebhookDeliveryDetailProps = {
   endpointId: string;
   deliveryId: string;
+  /** Why the endpoint's actions are unavailable (Plan, encryption key), null when they are not. */
+  actionUnavailableReason: string | null;
 };
 
 /** An open Delivery of the log: its Attempts, what was sent and what came back. */
 export function WebhookDeliveryDetail({
   endpointId,
   deliveryId,
+  actionUnavailableReason,
 }: WebhookDeliveryDetailProps) {
   const trpc = useTRPC();
   const deliveryQuery = useQuery(
@@ -73,15 +77,27 @@ export function WebhookDeliveryDetail({
         </EmptyHeader>
       </Empty>
     ),
-    Success: ({ data }) => <DeliveryDetail delivery={data} />,
+    Success: ({ data }) => (
+      <DeliveryDetail
+        endpointId={endpointId}
+        delivery={data}
+        actionUnavailableReason={actionUnavailableReason}
+      />
+    ),
   });
 }
 
 type DeliveryDetailProps = {
+  endpointId: string;
   delivery: GetWebhookDeliveryOutput;
+  actionUnavailableReason: string | null;
 };
 
-function DeliveryDetail({ delivery }: DeliveryDetailProps) {
+function DeliveryDetail({
+  endpointId,
+  delivery,
+  actionUnavailableReason,
+}: DeliveryDetailProps) {
   const { nextAttempt, stopReason, attempts } = delivery;
   // Null follows the most recent Attempt, also after a refetch adds one.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -90,28 +106,36 @@ function DeliveryDetail({ delivery }: DeliveryDetailProps) {
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <div className="flex flex-col gap-1">
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          Event ID
-          <CopyableText className="font-mono text-foreground">
-            {delivery.webhookEvent.publicId}
-          </CopyableText>
-        </span>
-        {nextAttempt && (
-          <p className="text-xs text-muted-foreground">
-            Attempt {nextAttempt.rank} of {WEBHOOK_ATTEMPT_MAX_COUNT} is
-            scheduled{" "}
-            <span title={nextAttempt.at.toLocaleString("en-US")}>
-              {formatDistanceToNow(nextAttempt.at, { addSuffix: true })}
-            </span>
-            .
-          </p>
-        )}
-        {stopReason && (
-          <p className="text-xs text-muted-foreground">
-            {STOP_REASON_MESSAGE[stopReason]}
-          </p>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            Event ID
+            <CopyableText className="font-mono text-foreground">
+              {delivery.webhookEvent.publicId}
+            </CopyableText>
+          </span>
+          {nextAttempt && (
+            <p className="text-xs text-muted-foreground">
+              Attempt {nextAttempt.rank} of {WEBHOOK_ATTEMPT_MAX_COUNT} is
+              scheduled{" "}
+              <span title={nextAttempt.at.toLocaleString("en-US")}>
+                {formatDistanceToNow(nextAttempt.at, { addSuffix: true })}
+              </span>
+              .
+            </p>
+          )}
+          {stopReason && (
+            <p className="text-xs text-muted-foreground">
+              {STOP_REASON_MESSAGE[stopReason]}
+            </p>
+          )}
+        </div>
+        <RedeliverWebhookDeliveryButton
+          endpointId={endpointId}
+          deliveryId={delivery.id}
+          refusal={delivery.redeliveryRefusal}
+          actionUnavailableReason={actionUnavailableReason}
+        />
       </div>
 
       {selected ? (

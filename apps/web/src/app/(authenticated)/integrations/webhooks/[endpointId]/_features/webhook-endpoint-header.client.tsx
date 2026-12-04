@@ -8,6 +8,7 @@ import {
   AlertTitle,
 } from "@workspace/ui/components/alert";
 import { CircleOff, CirclePause } from "lucide-react";
+import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { SendWebhookTestEventDialog } from "./send-webhook-test-event-dialog.client";
@@ -45,7 +46,7 @@ export function WebhookEndpointHeader({
           <SendWebhookTestEventDialog
             endpointId={endpoint.id}
             eventTypes={endpoint.eventTypes}
-            unavailableReason={getTestEventUnavailableReason(endpoint)}
+            unavailableReason={getWebhookActionUnavailableReason(endpoint)}
           />
           <WebhookEndpointMenu
             endpointId={endpoint.id}
@@ -88,16 +89,4 @@ export function WebhookEndpointHeader({
       )}
     </div>
   );
-}
-
-/** The same refusals as the service, so the button never leads to one. */
-function getTestEventUnavailableReason({
-  hasWebhooksFeature,
-  isConfigured,
-}: GetWebhookEndpointOutput) {
-  if (!hasWebhooksFeature) return "Webhooks are available on Pro and Agency.";
-  if (!isConfigured) {
-    return "Webhooks are not configured on this instance. Set WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY to enable them.";
-  }
-  return null;
 }

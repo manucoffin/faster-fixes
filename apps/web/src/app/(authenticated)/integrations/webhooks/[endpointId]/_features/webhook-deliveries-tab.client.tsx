@@ -37,11 +37,14 @@ const RETENTION_DAYS = Math.round(WEBHOOK_DELIVERY_RETENTION_MS / DAY_MS);
 
 type WebhookDeliveriesTabProps = {
   endpointId: string;
+  /** Why the endpoint's actions are unavailable (Plan, encryption key), null when they are not. */
+  actionUnavailableReason: string | null;
 };
 
 /** The Delivery log of an endpoint, newest first, a page at a time. */
 export function WebhookDeliveriesTab({
   endpointId,
+  actionUnavailableReason,
 }: WebhookDeliveriesTabProps) {
   const trpc = useTRPC();
 
@@ -95,7 +98,11 @@ export function WebhookDeliveriesTab({
         Success: ({ data }) => {
           const deliveries = data?.pages.flatMap((page) => page.items) ?? [];
           return deliveries.length > 0 ? (
-            <DeliveriesTable endpointId={endpointId} deliveries={deliveries} />
+            <DeliveriesTable
+              endpointId={endpointId}
+              deliveries={deliveries}
+              actionUnavailableReason={actionUnavailableReason}
+            />
           ) : (
             <NoDeliveries />
           );
@@ -134,10 +141,15 @@ function NoDeliveries() {
 
 type DeliveriesTableProps = {
   endpointId: string;
+  actionUnavailableReason: string | null;
   deliveries: ListWebhookDeliveriesOutput["items"];
 };
 
-function DeliveriesTable({ endpointId, deliveries }: DeliveriesTableProps) {
+function DeliveriesTable({
+  endpointId,
+  deliveries,
+  actionUnavailableReason,
+}: DeliveriesTableProps) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
@@ -214,6 +226,7 @@ function DeliveriesTable({ endpointId, deliveries }: DeliveriesTableProps) {
                       <WebhookDeliveryDetail
                         endpointId={endpointId}
                         deliveryId={delivery.id}
+                        actionUnavailableReason={actionUnavailableReason}
                       />
                     </TableCell>
                   </TableRow>
