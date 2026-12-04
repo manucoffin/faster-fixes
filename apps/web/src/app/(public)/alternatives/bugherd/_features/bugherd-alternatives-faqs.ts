@@ -44,7 +44,7 @@ export const bugherdAlternativesFaqs: VsFaqItem[] = [
       "FasterFixes is the only open-source option in this category. The dashboard, API and MCP server are licensed under AGPL-3.0, and the widget packages under MIT. You deploy the whole stack on your own infrastructure, connect your own database and own all your feedback data. No other tool on this list, BugHerd included, offers a self-hosted deployment.",
   },
   {
-    question: "How much does BugHerd cost in 2026?",
+    question: "How much does BugHerd cost in 2027?",
     answer: `BugHerd has no free plan, only a 7-day trial. ${bugherdStandard.name} is ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members, or ${yearly(bugherdStandard)} billed yearly. ${bugherdStudio.name} is ${formatPrice(bugherdStudio)} a month for ${bugherdStudio.seats} members, or ${yearly(bugherdStudio)} billed yearly. ${bugherdPremium.name} is ${formatPrice(bugherdPremium)} a month for ${bugherdPremium.seats} members, or ${yearly(bugherdPremium)} billed yearly. Each extra member costs ${formatPrice(bugherdExtraSeat)} a month, and client users are unlimited on every plan. Prices were checked on BugHerd's pricing page in ${BUGHERD_ALTERNATIVES_CHECKED_ON}.`,
   },
   {

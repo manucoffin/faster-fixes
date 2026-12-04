@@ -38,7 +38,7 @@ const pageUrl = `${APP_URL}/alternatives/userback`;
 const title = `Userback alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Userback starts at ${formatPrice(userbackTeam)}/mo for ${userbackTeam.seats} seats and has no self-hosted option. ${toolCount} alternatives compared on price, free plan and self-hosting, one at $0.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-02T00:00:00.000Z";
+const dateModified = "2026-12-04T00:00:00.000Z";
 const competitorName = "Userback";
 
 const reasonsToLeave = [
@@ -92,7 +92,7 @@ export default function Page() {
         breadcrumbLabel="Userback alternatives"
         tools={userbackAlternatives}
         pricingCheckedOn={USERBACK_ALTERNATIVES_CHECKED_ON}
-        title="The best Userback alternatives in 2026"
+        title="The best Userback alternatives in 2027"
         description={`Userback is a capable feedback platform, with session replay, surveys and a feature portal in one subscription, but it is cloud only and sells seat bundles from ${formatPrice(userbackTeam)} a month. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when Userback is still the better fit.`}
       />
 

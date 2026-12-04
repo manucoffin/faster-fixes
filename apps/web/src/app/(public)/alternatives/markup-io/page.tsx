@@ -32,7 +32,7 @@ const pageUrl = `${APP_URL}/alternatives/markup-io`;
 const title = `Markup.io alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Markup.io alternatives: ${toolCount} tools compared on price, free plan and self-hosting, with honest pros and cons. Pricing checked ${MARKUP_IO_ALTERNATIVES_CHECKED_ON}.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-02T00:00:00.000Z";
+const dateModified = "2026-12-04T00:00:00.000Z";
 const competitorName = "Markup.io";
 
 const reasonsToLeave = [
@@ -86,7 +86,7 @@ export default function Page() {
         breadcrumbLabel="Markup.io alternatives"
         tools={markupIoAlternatives}
         pricingCheckedOn={MARKUP_IO_ALTERNATIVES_CHECKED_ON}
-        title="The best Markup.io alternatives in 2026"
+        title="The best Markup.io alternatives in 2027"
         description={`Markup.io is a capable review tool for websites, PDFs, images and videos, but it has no free plan and starts at ${markupIoPro} a month. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when Markup.io is still the better fit.`}
       />
 

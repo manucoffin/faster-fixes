@@ -119,19 +119,19 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/alternatives/markup-io": {
     eyebrow: "Alternatives",
-    title: "The best Markup.io alternatives in 2026",
+    title: "The best Markup.io alternatives in 2027",
     highlight: "Markup.io alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/alternatives/userback": {
     eyebrow: "Alternatives",
-    title: "The best Userback alternatives in 2026",
+    title: "The best Userback alternatives in 2027",
     highlight: "Userback alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/alternatives/bugherd": {
     eyebrow: "Alternatives",
-    title: "The best BugHerd alternatives in 2026",
+    title: "The best BugHerd alternatives in 2027",
     highlight: "BugHerd alternatives",
     tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
