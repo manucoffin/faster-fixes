@@ -86,6 +86,8 @@
 
         // Outbound webhooks are not configured while this key is unset.
         "WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY",
+        // Self-hosted only: private CIDR ranges Webhook endpoints may reach.
+        "WEBHOOK_ALLOWED_IP_RANGES",
 
         // Transcription is off while TRANSCRIPTION_PROVIDER is unset.
         "TRANSCRIPTION_PROVIDER",
