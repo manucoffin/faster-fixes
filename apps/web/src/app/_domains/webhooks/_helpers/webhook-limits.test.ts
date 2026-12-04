@@ -4,6 +4,7 @@ import {
   SIGNING_SECRET_OVERLAP_MS,
   SIGNING_SECRET_PREFIX,
   WEBHOOK_ATTEMPT_TIMEOUT_MS,
+  WEBHOOK_DELIVERY_LOG_PAGE_SIZE,
   WEBHOOK_ENDPOINT_CEILING,
   WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH,
   WEBHOOK_EVENT_ID_PREFIX,
@@ -32,6 +33,10 @@ describe("webhook limits", () => {
 
   it("signs a Webhook event's Screenshot URL for 7 days", () => {
     expect(WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS).toBe(604_800);
+  });
+
+  it("shows the Delivery log 50 Deliveries at a time", () => {
+    expect(WEBHOOK_DELIVERY_LOG_PAGE_SIZE).toBe(50);
   });
 
   it("prefixes a Webhook event id with evt_", () => {

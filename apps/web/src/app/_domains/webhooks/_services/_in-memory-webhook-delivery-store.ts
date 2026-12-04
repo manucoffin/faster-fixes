@@ -2,6 +2,7 @@ import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-reason";
 import type { WebhookEndpointDisabledCause } from "../_types/webhook-endpoint-disabled-cause";
 import type { StoredSigningSecret } from "./_in-memory-webhook-endpoint-store";
+import type { WebhookDeliveryLogStore } from "./_webhook-delivery-log-store";
 import type {
   NewWebhookAttempt,
   WebhookDeliveryStore,
@@ -23,6 +24,8 @@ type StoredEvent = {
   payload: unknown;
   feedbackId: string | null;
   projectId: string | null;
+  /** Defaults to `feedback.created`. */
+  type?: string;
 };
 
 type StoredDelivery = {
@@ -34,6 +37,8 @@ type StoredDelivery = {
   nextAttemptAt: Date | null;
   stopReason: WebhookDeliveryStopReason | null;
   completedAt: Date | null;
+  /** Defaults to the epoch. */
+  createdAt?: Date;
 };
 
 type StoredAttempt = NewWebhookAttempt & { deliveryId: string };
@@ -43,7 +48,8 @@ const UNDER_WAY: readonly WebhookDeliveryStatus[] = ["pending", "retrying"];
 /**
  * A Webhook delivery store over arrays, for tests: `endpoints`,
  * `signingSecrets`, `events`, `deliveries` and `attempts` hold the current
- * state, and a test may change them between two Attempts.
+ * state, and a test may change them between two Attempts. `logStore` reads
+ * the same state as the Delivery log does.
  */
 export function inMemoryWebhookDeliveryStore({
   endpoints = [],
@@ -165,5 +171,51 @@ export function inMemoryWebhookDeliveryStore({
     },
   };
 
-  return { store, ...state };
+  const logStore: WebhookDeliveryLogStore = {
+    listDeliveries({ endpointId, cursor, limit }) {
+      const newestFirst = state.deliveries
+        .filter((delivery) => delivery.endpointId === endpointId)
+        .map((delivery) => ({
+          ...delivery,
+          createdAt: delivery.createdAt ?? new Date(0),
+        }))
+        .sort(
+          (a, b) =>
+            b.createdAt.getTime() - a.createdAt.getTime() ||
+            b.id.localeCompare(a.id),
+        );
+      const start = cursor
+        ? newestFirst.findIndex(({ id }) => id === cursor) + 1
+        : 0;
+      // A cursor that is no longer in the log ends it.
+      if (cursor && start === 0) return Promise.resolve([]);
+
+      return Promise.resolve(
+        newestFirst.slice(start, start + limit).map((delivery) => {
+          const attempts = state.attempts
+            .filter((attempt) => attempt.deliveryId === delivery.id)
+            .sort((a, b) => a.attemptedAt.getTime() - b.attemptedAt.getTime());
+          const last = attempts.at(-1);
+          return {
+            id: delivery.id,
+            status: delivery.status,
+            isTest: delivery.isTest,
+            eventType:
+              state.events.find(({ id }) => id === delivery.webhookEventId)
+                ?.type ?? "feedback.created",
+            createdAt: delivery.createdAt,
+            attemptCount: attempts.length,
+            lastAttempt: last
+              ? {
+                  responseStatus: last.responseStatus,
+                  durationMs: last.durationMs,
+                }
+              : null,
+          };
+        }),
+      );
+    },
+  };
+
+  return { store, logStore, ...state };
 }

@@ -100,3 +100,6 @@ export const WEBHOOK_DELIVERY_CONCURRENCY_CEILING_SELF_HOSTED = 20;
  * a Delivery's creation.
  */
 export const WEBHOOK_DELIVERY_RETENTION_MS = 30 * DAY_MS;
+
+/** How many Deliveries one page of an endpoint's Delivery log shows. */
+export const WEBHOOK_DELIVERY_LOG_PAGE_SIZE = 50;
