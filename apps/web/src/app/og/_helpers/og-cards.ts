@@ -95,9 +95,9 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/atarim": {
     eyebrow: "Comparison",
-    title: "Atarim alternatives: 9 tools compared",
-    highlight: "9 tools compared",
-    tags: ["Self-hosted", "Flat pricing", "MCP server"],
+    title: "The open-source Atarim alternative",
+    highlight: "open-source",
+    tags: ["Self-hosted", "No AI credits", "MCP server"],
   },
   "/vs/bugherd": {
     eyebrow: "Comparison",
@@ -134,6 +134,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     title: "The best BugHerd alternatives in 2026",
     highlight: "BugHerd alternatives",
     tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/atarim": {
+    eyebrow: "Alternatives",
+    title: "The best Atarim alternatives in 2027",
+    highlight: "Atarim alternatives",
+    tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/vs/markup-io": {
     eyebrow: "Comparison",

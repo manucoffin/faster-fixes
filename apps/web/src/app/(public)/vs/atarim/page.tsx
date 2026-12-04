@@ -9,7 +9,6 @@ import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metada
 import type { Metadata } from "next";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import { formatPrice } from "@/app/(public)/_helpers/format-competitor-price";
-import { AtarimAlternativesSection } from "./_features/atarim-alternatives-section";
 import { AtarimComparisonSection } from "./_features/atarim-comparison-section";
 import { AtarimCtaSection } from "./_features/atarim-cta-section";
 import { atarimFaqs } from "./_features/atarim-faqs";
@@ -29,28 +28,27 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const atarimPro = COMPETITOR_PRICES.atarim.plans.pro;
 
 const pageUrl = `${APP_URL}/vs/atarim`;
-const title = "Atarim alternatives: 9 tools compared, one self-hosted for $0";
-const description = `Atarim alternatives: nine tools compared on price, free plan and self-hosting. Atarim ${atarimPro.name} is ${formatPrice(atarimPro)}/mo flat. FasterFixes is $${proPrice}/mo, or $0 to self-host.`;
+const title = "Atarim vs FasterFixes: pricing, self-hosting, MCP";
+const description = `Atarim ${atarimPro.name} is ${formatPrice(atarimPro)}/mo with AI credits on top. FasterFixes is an open-source feedback widget at $${proPrice}/mo, or $0 to self-host, with MCP for Claude Code and Cursor.`;
 const datePublished = "2026-04-30T00:00:00.000Z";
-const dateModified = "2026-11-23T00:00:00.000Z";
+const dateModified = "2026-12-04T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/atarim.
   keywords: [
-    "Atarim alternatives",
     "Atarim alternative",
-    "Atarim open source alternative",
-    "Atarim free alternative",
-    "self-hosted Atarim alternative",
-    "FOSS Atarim",
     "Atarim vs FasterFixes",
-    "open source bug reporting tool",
+    "Atarim pricing",
+    "Atarim free plan",
+    "Atarim MCP",
+    "Atarim open source alternative",
+    "switching from Atarim",
     "self-hosted feedback widget",
     "feedback widget for developers",
-    "feedback widget for Next.js",
   ],
   alternates: {
     canonical: pageUrl,
@@ -66,12 +64,11 @@ export default function Page() {
   return (
     <div>
       <AtarimHero />
-      <AtarimAlternativesSection />
+      <AtarimComparisonSection />
+      <AtarimPricingSection />
+      <AtarimWhatIsSection />
       <AtarimFitSection />
       <AtarimIntegrationsSection />
-      <AtarimWhatIsSection />
-      <AtarimPricingSection />
-      <AtarimComparisonSection />
       <AtarimMigrationSection />
       <VsFaqSection faqs={atarimFaqs} />
       <AtarimCtaSection />
@@ -90,7 +87,7 @@ export default function Page() {
       <BreadcrumbSchema
         items={[
           { name: "Home", url: APP_URL },
-          { name: "Atarim alternatives", url: pageUrl },
+          { name: "Atarim alternative", url: pageUrl },
         ]}
       />
       <HowToSchema

@@ -6,6 +6,7 @@ import type { Route } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AppLogo } from "@/app/_components/app-logo";
+import { atarimAlternatives } from "../alternatives/atarim/_helpers/atarim-alternatives";
 import { bugherdAlternatives } from "../alternatives/bugherd/_helpers/bugherd-alternatives";
 import { markupIoAlternatives } from "../alternatives/markup-io/_helpers/markup-io-alternatives";
 import { userbackAlternatives } from "../alternatives/userback/_helpers/userback-alternatives";
@@ -52,6 +53,10 @@ const alternativesLinks: { text: string; href: Route }[] = [
   {
     text: `${bugherdAlternatives.length} BugHerd alternatives`,
     href: "/alternatives/bugherd" as Route,
+  },
+  {
+    text: `${atarimAlternatives.length} Atarim alternatives`,
+    href: "/alternatives/atarim" as Route,
   },
 ];
 
