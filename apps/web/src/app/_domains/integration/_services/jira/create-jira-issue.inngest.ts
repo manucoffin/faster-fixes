@@ -9,7 +9,7 @@ import { isJiraStatusCategoryMirroring } from "../../_helpers/jira/transition-ma
 import { getValidJiraAccessToken } from "./token-access";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
-import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";

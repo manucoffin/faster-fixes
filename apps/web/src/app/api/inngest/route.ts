@@ -27,6 +27,7 @@ import { syncGitHubIssueStatus } from "@/app/_domains/integration/_services/gith
 import { syncJiraIssueStatus } from "@/app/_domains/integration/_services/jira/sync-jira-issue-status.inngest";
 import { syncLinearIssueStatus } from "@/app/_domains/integration/_services/linear/sync-linear-issue-status.inngest";
 import { updateSlackFeedbackMessage } from "@/app/_domains/integration/_services/slack/update-slack-feedback-message.inngest";
+import { publishFeedbackCreated } from "@/app/_domains/webhooks/_services/publish-feedback-created.inngest";
 import { publishFeedbackStatusChanged } from "@/app/_domains/webhooks/_services/publish-feedback-status-changed.inngest";
 import { serve } from "inngest/next";
 
@@ -64,6 +65,7 @@ export const { GET, POST, PUT } = serve({
     reapAbandonedVideoUploads,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
+    publishFeedbackCreated,
     publishFeedbackStatusChanged,
   ],
 });
