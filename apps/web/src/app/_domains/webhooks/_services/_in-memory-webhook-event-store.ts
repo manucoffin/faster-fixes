@@ -88,7 +88,9 @@ export function inMemoryWebhookEventStore({
         }),
       );
       state.deliveries.push(...created);
-      return Promise.resolve(created.map(({ id }) => id));
+      return Promise.resolve(
+        created.map(({ id, endpointId }) => ({ deliveryId: id, endpointId })),
+      );
     },
   };
 

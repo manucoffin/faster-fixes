@@ -10,6 +10,7 @@ import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEventStore } from "./_prisma-webhook-event-store";
 import type {
   PublishableWebhookEndpoint,
+  PublishedDelivery,
   WebhookEventStore,
 } from "./_webhook-event-store";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
@@ -54,7 +55,7 @@ function matchesWebhookEvent(
 /**
  * Publishes something that happened to a Feedback: stores the Webhook event,
  * its snapshot and one `pending` Delivery per endpoint that matches at this
- * moment, and returns the ids of the Deliveries. Sends nothing itself; each
+ * moment, and returns each Delivery with its endpoint id. Sends nothing itself; each
  * check stops publication with nothing stored.
  */
 export async function publishWebhookEvent(
@@ -68,7 +69,7 @@ export async function publishWebhookEvent(
     signScreenshotUrl = getSignedAssetUrl,
     baseUrl = getAuthBaseUrl(),
   }: Partial<PublishWebhookEventDependencies> = {},
-): Promise<string[]> {
+): Promise<PublishedDelivery[]> {
   if (!isConfigured) return [];
 
   const feedback = await store.findFeedback(feedbackId);

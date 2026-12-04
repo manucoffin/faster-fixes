@@ -35,6 +35,9 @@ export type NewWebhookEvent = {
   endpointIds: string[];
 };
 
+/** A Delivery just created, with the endpoint it goes to. */
+export type PublishedDelivery = { deliveryId: string; endpointId: string };
+
 /**
  * What the publication service reads and writes. Prisma in production, an
  * in-memory fake in the tests.
@@ -51,7 +54,7 @@ export type WebhookEventStore = {
   listEndpoints(organizationId: string): Promise<PublishableWebhookEndpoint[]>;
   /**
    * Stores the Webhook event and its Deliveries together, or none of them,
-   * and returns the ids of the Deliveries.
+   * and returns each Delivery with its endpoint id.
    */
-  createWebhookEvent(event: NewWebhookEvent): Promise<string[]>;
+  createWebhookEvent(event: NewWebhookEvent): Promise<PublishedDelivery[]>;
 };
