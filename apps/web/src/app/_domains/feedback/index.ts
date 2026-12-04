@@ -9,6 +9,7 @@ export {
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";
 export { fitTimeline, isShortTimelineEntry } from "./_helpers/cut-timeline";
+export { toAgentFeedbackListItem } from "./_helpers/agent-feedback-serializer";
 export { formatConsoleRepeat } from "./_helpers/format-diagnostic-entry";
 export {
   formatTimelineLines,

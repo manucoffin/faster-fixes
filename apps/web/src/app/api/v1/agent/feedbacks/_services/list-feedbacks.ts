@@ -1,13 +1,9 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
-import {
-  toAgentFeedbackItem,
-  toAgentVideoBlock,
-} from "@/app/_domains/feedback/_helpers/agent-feedback-serializer";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
-  readTitleFirstSentence,
-} from "@/app/_domains/feedback/_helpers/get-feedback-title";
-import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
+  type FeedbackStatus,
+  toAgentFeedbackListItem,
+} from "@/app/_domains/feedback";
+import { toAgentVideoBlock } from "@/app/_domains/feedback/_helpers/agent-feedback-serializer";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { prisma } from "@workspace/db";
@@ -77,31 +73,17 @@ export async function listFeedbacks(
 
   const items = await Promise.all(
     feedbacks.map(async (f) => {
-      const item = toAgentFeedbackItem(
+      const item = toAgentFeedbackListItem(
         f,
         f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
       );
-      const narrated = f.recordingForm === "narrated";
-      const summary = summarizeFeedbackRecording(f);
       return {
         ...item,
-        // A narrated Trail can weigh 256 KB: a listing leaves it to
-        // get_feedback, also once the Recording was removed.
-        diagnosticTrail: narrated ? null : item.diagnosticTrail,
-        recording: summary
-          ? {
-              ...summary,
-              form: narrated ? ("narrated" as const) : ("automatic" as const),
-              // The stored first sentence only, never the sentences (ADR-0028).
-              firstSentence: narrated
-                ? readTitleFirstSentence(f.transcript)
-                : null,
-            }
-          : null,
         // Not part of the JSON item: the Markdown rendering names the Video
         // and says a narrated Recording was removed.
         videoTitle: f.video?.title ?? null,
-        narratedRecordingRemoved: narrated && summary === null,
+        narratedRecordingRemoved:
+          f.recordingForm === "narrated" && item.recording === null,
       };
     }),
   );
