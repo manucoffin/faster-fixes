@@ -34,3 +34,13 @@ describe("PLAN_FEATURES", () => {
     expect(labels.filter((label) => /transcri/i.test(label))).toEqual([]);
   });
 });
+
+describe("PLAN_LIMITS", () => {
+  it.each([
+    [SubscriptionPlanName.Free, false],
+    [SubscriptionPlanName.Pro, true],
+    [SubscriptionPlanName.Agency, true],
+  ])("gates webhooks on the %s Plan to %s", (plan, webhooks) => {
+    expect(PLAN_LIMITS[plan].webhooks).toBe(webhooks);
+  });
+});

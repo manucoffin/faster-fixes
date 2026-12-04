@@ -22,6 +22,9 @@ model Project {
   slackLink    ProjectSlackLink?
   trelloLink   ProjectTrelloLink?
 
+  webhookEndpoints WebhookEndpointProject[]
+  webhookEvents    WebhookEvent[]
+
   @@index([organizationId])
   @@index([publicId])
   @@map("project")
@@ -169,6 +172,7 @@ model Feedback {
   trelloIssueLink FeedbackTrelloIssueLink?
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
+  webhookEvents   WebhookEvent[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])
