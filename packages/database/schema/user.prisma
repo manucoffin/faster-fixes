@@ -29,6 +29,9 @@ model User {
   uploadedAssets Asset[] @relation("AssetUploader")
   uploadedVideos Video[] @relation("VideoUploader")
 
+  createdWebhookEndpoints  WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
+  disabledWebhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointDisabledBy")
+
   @@unique([email])
   @@map("user")
 }

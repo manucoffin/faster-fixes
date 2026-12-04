@@ -13,6 +13,7 @@ import { JiraIntegrationSection } from "./_features/jira/jira-integration-sectio
 import { LinearIntegrationSection } from "./_features/linear/linear-integration-section.client";
 import { SlackIntegrationSection } from "./_features/slack/slack-integration-section.client";
 import { TrelloIntegrationSection } from "./_features/trello/trello-integration-section.client";
+import { WebhooksSection } from "./_features/webhooks/webhooks-section.client";
 
 export default async function IntegrationsPage({
   searchParams,
@@ -117,6 +118,8 @@ export default async function IntegrationsPage({
         >
           <AgentTokensSection />
         </DashboardSection>
+
+        <WebhooksSection />
       </div>
     </DashboardPageContent>
   );

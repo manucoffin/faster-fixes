@@ -56,6 +56,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: false,
     trelloIntegration: false,
     slackIntegration: false,
+    webhooks: false,
     whiteLabel: false,
     videos: 1,
     // Bytes, not countable resources: only the video quota check reads them.
@@ -76,6 +77,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: true,
     trelloIntegration: true,
     slackIntegration: true,
+    webhooks: true,
     whiteLabel: true,
     videos: Infinity,
     videoFileSize: 2 * GB,
@@ -93,6 +95,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: true,
     trelloIntegration: true,
     slackIntegration: true,
+    webhooks: true,
     whiteLabel: true,
     videos: Infinity,
     videoFileSize: 4 * GB,

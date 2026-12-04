@@ -143,6 +143,15 @@ export const jiraWebhooksRefreshRequestedEvent = eventType(
   { schema: z.object({ installationId: z.string() }) },
 );
 
+// Starts one Delivery of a Webhook event to one Webhook endpoint. Internal: the
+// name is never exposed and is distinct from the public Webhook event types.
+// The handler reads everything else from the Delivery row.
+/** @public Declared for the publication and delivery documents of #654, which send and handle it. */
+export const webhookDeliveryRequestedEvent = eventType(
+  "webhook/delivery.requested",
+  { schema: z.object({ deliveryId: z.string() }) },
+);
+
 type AnyEventType = EventType<
   string,
   StandardSchemaV1<Record<string, unknown>>

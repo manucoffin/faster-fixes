@@ -128,6 +128,7 @@ describe("the schema rules wiring", () => {
     expect(options.allowImportPatterns).toEqual([
       "^@/app/_domains/feedback$",
       "/_domains/project/_helpers/normalize-domain$",
+      "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
       "^@/app/_domains/subscription$",
     ]);
   });
@@ -170,6 +171,14 @@ describe("the schema rules wiring", () => {
       [
         "src/app/_domains/project/_services/domain.schema.ts",
         "../_helpers/normalize-domain",
+      ],
+      [
+        "src/app/_domains/webhooks/_services/create-webhook-endpoint.schema.ts",
+        "../_helpers/webhook-event-type",
+      ],
+      [
+        "src/app/_domains/webhooks/_services/create-webhook-endpoint.schema.ts",
+        "../_helpers/webhook-limits",
       ],
       [
         "src/app/admin/users/_services/create-subscription.schema.ts",
