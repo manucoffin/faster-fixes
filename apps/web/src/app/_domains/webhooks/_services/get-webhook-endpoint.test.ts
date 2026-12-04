@@ -38,10 +38,14 @@ function read(
     endpoint = buildStoredWebhookEndpoint({ id: "endpoint_read" }),
     signingSecrets = [secret({})],
     endpointId = "endpoint_read",
+    isConfigured = true,
+    webhookOrganizations = ["org_1", "org_2"],
   }: {
     endpoint?: StoredWebhookEndpoint;
     signingSecrets?: StoredSigningSecret[];
     endpointId?: string;
+    isConfigured?: boolean;
+    webhookOrganizations?: string[];
   } = {},
 ) {
   const { store } = inMemoryWebhookEndpointStore({
@@ -49,7 +53,16 @@ function read(
     endpoints: [endpoint],
     signingSecrets,
   });
-  return getWebhookEndpoint({ endpointId, userId }, { store, now: () => NOW });
+  return getWebhookEndpoint(
+    { endpointId, userId },
+    {
+      store,
+      now: () => NOW,
+      isConfigured,
+      hasWebhooksFeature: async (organizationId) =>
+        webhookOrganizations.includes(organizationId),
+    },
+  );
 }
 
 describe("getWebhookEndpoint", () => {
@@ -113,6 +126,8 @@ describe("getWebhookEndpoint", () => {
       isDisabled: false,
       disabled: null,
       signingSecret: { previousExpiresAt: null },
+      isConfigured: true,
+      hasWebhooksFeature: true,
     });
     expect(JSON.stringify(result)).not.toMatch(/whsec_|ciphertext/);
   });
@@ -187,5 +202,23 @@ describe("getWebhookEndpoint", () => {
     });
 
     expect(result.signingSecret).toEqual({ previousExpiresAt: null });
+  });
+
+  it("reads on a Plan without webhooks, and says so", async () => {
+    const result = await read("owner_1", { webhookOrganizations: [] });
+
+    expect(result.hasWebhooksFeature).toBe(false);
+  });
+
+  it("answers for the endpoint's own Organization's Plan", async () => {
+    const result = await read("owner_1", { webhookOrganizations: ["org_2"] });
+
+    expect(result.hasWebhooksFeature).toBe(false);
+  });
+
+  it("reads while the key is missing, and says so", async () => {
+    const result = await read("owner_1", { isConfigured: false });
+
+    expect(result.isConfigured).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
-import { CircleOff } from "lucide-react";
+import { CircleOff, CirclePause } from "lucide-react";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
@@ -44,6 +44,7 @@ export function WebhookEndpointHeader({
           endpointId={endpoint.id}
           url={endpoint.url}
           isDisabled={endpoint.isDisabled}
+          canToggle={endpoint.hasWebhooksFeature}
         />
       </div>
 
@@ -51,10 +52,23 @@ export function WebhookEndpointHeader({
         <WebhookEndpointDisabledNotice
           endpointId={endpoint.id}
           disabled={endpoint.disabled}
+          canEnable={endpoint.hasWebhooksFeature}
         />
       )}
 
-      {endpoint.coverage.kind === "none" && (
+      {!endpoint.hasWebhooksFeature && (
+        <Alert>
+          <CirclePause />
+          <AlertTitle>This endpoint receives nothing on this plan.</AlertTitle>
+          <AlertDescription>
+            It is kept as it is, and receives events again once the plan
+            includes webhooks. You can read it, reveal its signing secret and
+            delete it.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {endpoint.coverage.kind === "none" && endpoint.hasWebhooksFeature && (
         <Alert>
           <CircleOff />
           <AlertTitle>This endpoint receives nothing</AlertTitle>

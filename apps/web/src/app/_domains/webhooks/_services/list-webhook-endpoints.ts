@@ -1,5 +1,6 @@
 import { isCloud } from "@/utils/environment/env";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
+import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import { toWebhookEndpointRow } from "./_webhook-endpoint-row";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
@@ -11,6 +12,7 @@ type ListWebhookEndpointsDependencies = {
   store: WebhookEndpointStore;
   isCloud: boolean;
   isConfigured: boolean;
+  hasWebhooksFeature: (organizationId: string) => Promise<boolean>;
 };
 
 /**
@@ -24,6 +26,7 @@ export async function listWebhookEndpoints(
     store = prismaWebhookEndpointStore(),
     isCloud: onCloud = isCloud(),
     isConfigured = isWebhooksConfigured(),
+    hasWebhooksFeature = hasWebhooksFeatureInPlan,
   }: Partial<ListWebhookEndpointsDependencies> = {},
 ) {
   await requireWebhookManager({ organizationId, userId }, store);
@@ -37,6 +40,8 @@ export async function listWebhookEndpoints(
     // Disabled endpoints count; a self-hosted instance has no ceiling.
     canAddEndpoint: !onCloud || stored.length < WEBHOOK_ENDPOINT_CEILING,
     isConfigured,
+    // False on Free: the section shows the upgrade prompt and the banner.
+    hasWebhooksFeature: await hasWebhooksFeature(organizationId),
   };
 }
 

@@ -17,6 +17,8 @@ type WebhookEndpointMenuProps = {
   endpointId: string;
   url: string;
   isDisabled: boolean;
+  /** False on a Plan without webhooks, which allows deletion only. */
+  canToggle: boolean;
 };
 
 /** The header menu: disable or enable, and delete. */
@@ -24,6 +26,7 @@ export function WebhookEndpointMenu({
   endpointId,
   url,
   isDisabled,
+  canToggle,
 }: WebhookEndpointMenuProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const { disable, enable, isPending } = useToggleWebhookEndpoint(endpointId);
@@ -37,18 +40,19 @@ export function WebhookEndpointMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {isDisabled ? (
-            <DropdownMenuItem disabled={isPending} onSelect={enable}>
-              <Play className="size-4" />
-              Enable endpoint
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem disabled={isPending} onSelect={disable}>
-              <Pause className="size-4" />
-              Disable endpoint
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
+          {canToggle &&
+            (isDisabled ? (
+              <DropdownMenuItem disabled={isPending} onSelect={enable}>
+                <Play className="size-4" />
+                Enable endpoint
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem disabled={isPending} onSelect={disable}>
+                <Pause className="size-4" />
+                Disable endpoint
+              </DropdownMenuItem>
+            ))}
+          {canToggle && <DropdownMenuSeparator />}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setIsDeleteOpen(true)}

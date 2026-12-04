@@ -21,16 +21,23 @@ const EXPIRE_DESCRIPTION =
 type WebhookSigningSecretSectionProps = {
   endpointId: string;
   signingSecret: GetWebhookEndpointOutput["signingSecret"];
+  /** False on Free: reading only, no rotation and no expiry. */
+  hasWebhooksFeature: boolean;
+  /** False while the encryption key is missing: no reveal, no rotation. */
+  isConfigured: boolean;
 };
 
 /**
  * The current Signing secret, masked, with "Rotate secret" and, during the
  * 24 hour overlap, when the previous secret expires and "Expire it now". The
- * previous secret's value is never shown.
+ * previous secret's value is never shown. Rotating needs the Plan and the
+ * key, revealing the key only, expiring the Plan only.
  */
 export function WebhookSigningSecretSection({
   endpointId,
   signingSecret,
+  hasWebhooksFeature,
+  isConfigured,
 }: WebhookSigningSecretSectionProps) {
   const secret = useWebhookSigningSecret(endpointId);
   const [confirming, setConfirming] = useState<"rotate" | "expire" | null>(
@@ -52,34 +59,49 @@ export function WebhookSigningSecretSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <MaskedSigningSecret
-        key={secret.rotationCount}
-        value={secret.value}
-        onReveal={secret.reveal}
-        isRevealing={secret.isRevealing}
-        defaultVisible={secret.rotationCount > 0}
-      />
+      {isConfigured ? (
+        <MaskedSigningSecret
+          key={secret.rotationCount}
+          value={secret.value}
+          onReveal={secret.reveal}
+          isRevealing={secret.isRevealing}
+          defaultVisible={secret.rotationCount > 0}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          The signing secret cannot be read while webhooks are not configured on
+          this instance. Set{" "}
+          <code className="font-mono text-xs">
+            WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY
+          </code>{" "}
+          to read and rotate it.
+        </p>
+      )}
       {previousExpiresAt && (
         <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
           <p className="text-muted-foreground">
             The previous secret stays valid until {previousExpiresAt}.
           </p>
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirming("expire")}
-            >
-              Expire it now
-            </Button>
-          </div>
+          {hasWebhooksFeature && (
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirming("expire")}
+              >
+                Expire it now
+              </Button>
+            </div>
+          )}
         </div>
       )}
-      <div>
-        <Button variant="outline" onClick={() => setConfirming("rotate")}>
-          Rotate secret
-        </Button>
-      </div>
+      {hasWebhooksFeature && isConfigured && (
+        <div>
+          <Button variant="outline" onClick={() => setConfirming("rotate")}>
+            Rotate secret
+          </Button>
+        </div>
+      )}
 
       <AlertDialog
         open={confirming !== null}

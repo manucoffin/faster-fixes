@@ -1,9 +1,15 @@
 "use client";
 
+import type { ListWebhookEndpointsOutput } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
 import {
   Empty,
   EmptyContent,
@@ -13,8 +19,8 @@ import {
   EmptyTitle,
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { AlertTriangle, Webhook } from "lucide-react";
-import { CreateWebhookEndpointDialog } from "./create-webhook-endpoint-dialog.client";
+import { AlertTriangle, CirclePause, Webhook } from "lucide-react";
+import { WebhookEndpointListAction } from "./webhook-endpoint-list-action.client";
 import { WebhookEndpointRow } from "./webhook-endpoint-row.client";
 
 export function WebhookEndpointList() {
@@ -49,41 +55,57 @@ export function WebhookEndpointList() {
         </EmptyHeader>
       </Empty>
     ),
-    Empty: (
-      <Empty className="border-none p-4">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Webhook />
-          </EmptyMedia>
-          <EmptyTitle>No webhook endpoints</EmptyTitle>
-          <EmptyDescription>
-            Add an endpoint to be notified when feedback is submitted or its
-            status changes.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <CreateWebhookEndpointDialog />
-        </EmptyContent>
-      </Empty>
-    ),
-    dataKey: "endpoints",
-    Success: ({ data }) => (
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col divide-y">
-          {data.endpoints.map((endpoint) => (
-            <WebhookEndpointRow key={endpoint.id} endpoint={endpoint} />
-          ))}
-        </div>
-        <div className="flex flex-col items-start gap-2">
-          <CreateWebhookEndpointDialog disabled={!data.canAddEndpoint} />
-          {!data.canAddEndpoint && (
-            <p className="text-sm text-muted-foreground">
-              This organization has the maximum number of webhook endpoints.
-              Delete one before adding another.
-            </p>
+    Empty: <NoWebhookEndpoints />,
+    Success: ({ data }) =>
+      data.endpoints.length === 0 ? (
+        <NoWebhookEndpoints list={data} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {!data.hasWebhooksFeature && (
+            <Alert>
+              <CirclePause />
+              <AlertTitle>
+                These endpoints receive nothing on this plan.
+              </AlertTitle>
+              <AlertDescription>
+                They are kept as they are, and receive events again once the
+                plan includes webhooks.
+              </AlertDescription>
+            </Alert>
           )}
+          <div className="flex flex-col divide-y">
+            {data.endpoints.map((endpoint) => (
+              <WebhookEndpointRow key={endpoint.id} endpoint={endpoint} />
+            ))}
+          </div>
+          <WebhookEndpointListAction list={data} />
         </div>
-      </div>
-    ),
+      ),
   });
+}
+
+type NoWebhookEndpointsProps = {
+  list?: ListWebhookEndpointsOutput;
+};
+
+function NoWebhookEndpoints({ list }: NoWebhookEndpointsProps) {
+  return (
+    <Empty className="border-none p-4">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Webhook />
+        </EmptyMedia>
+        <EmptyTitle>No webhook endpoints</EmptyTitle>
+        <EmptyDescription>
+          An endpoint is notified when feedback is submitted or its status
+          changes.
+        </EmptyDescription>
+      </EmptyHeader>
+      {list && (
+        <EmptyContent>
+          <WebhookEndpointListAction list={list} />
+        </EmptyContent>
+      )}
+    </Empty>
+  );
 }

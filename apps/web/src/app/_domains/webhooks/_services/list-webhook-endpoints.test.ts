@@ -18,12 +18,17 @@ const members = [
 function list(
   userId: string,
   endpoints: StoredWebhookEndpoint[] = [],
-  { isCloud = true, isConfigured = true } = {},
+  { isCloud = true, isConfigured = true, hasWebhooksFeature = true } = {},
 ) {
   const { store } = inMemoryWebhookEndpointStore({ members, endpoints });
   return listWebhookEndpoints(
     { organizationId: "org_1", userId },
-    { store, isCloud, isConfigured },
+    {
+      store,
+      isCloud,
+      isConfigured,
+      hasWebhooksFeature: async () => hasWebhooksFeature,
+    },
   );
 }
 
@@ -143,5 +148,19 @@ describe("listWebhookEndpoints", () => {
     });
     expect(result.isConfigured).toBe(false);
     expect(result.endpoints).toHaveLength(1);
+  });
+
+  it("says whether the Plan includes webhooks", async () => {
+    await expect(list("owner_1")).resolves.toMatchObject({
+      hasWebhooksFeature: true,
+    });
+  });
+
+  it("still lists every endpoint on a Plan without webhooks", async () => {
+    const result = await list("owner_1", endpoints(2), {
+      hasWebhooksFeature: false,
+    });
+    expect(result.hasWebhooksFeature).toBe(false);
+    expect(result.endpoints).toHaveLength(2);
   });
 });

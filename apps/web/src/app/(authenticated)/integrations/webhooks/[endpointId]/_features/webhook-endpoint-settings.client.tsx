@@ -3,6 +3,7 @@
 import type { GetWebhookEndpointOutput } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { DeleteWebhookEndpointSection } from "./delete-webhook-endpoint-section.client";
 import { UpdateWebhookEndpointForm } from "./update-webhook-endpoint-form.client";
+import { WebhookEndpointDestination } from "./webhook-endpoint-destination";
 import { WebhookSigningSecretSection } from "./webhook-signing-secret-section.client";
 
 type WebhookEndpointSettingsProps = {
@@ -19,7 +20,11 @@ export function WebhookEndpointSettings({
         title="Destination"
         description="Where requests are sent, and what triggers them."
       >
-        <UpdateWebhookEndpointForm endpoint={endpoint} />
+        {endpoint.hasWebhooksFeature ? (
+          <UpdateWebhookEndpointForm endpoint={endpoint} />
+        ) : (
+          <WebhookEndpointDestination endpoint={endpoint} />
+        )}
       </SettingsSection>
       <SettingsSection
         title="Signing secret"
@@ -28,6 +33,8 @@ export function WebhookEndpointSettings({
         <WebhookSigningSecretSection
           endpointId={endpoint.id}
           signingSecret={endpoint.signingSecret}
+          hasWebhooksFeature={endpoint.hasWebhooksFeature}
+          isConfigured={endpoint.isConfigured}
         />
       </SettingsSection>
       <SettingsSection
