@@ -1,7 +1,4 @@
-import {
-  ConflictError,
-  PreconditionFailedError,
-} from "@/server/errors/domain-errors";
+import { ConflictError } from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
@@ -14,6 +11,7 @@ import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal
 import { requireAcceptedWebhookEndpointUrl } from "./require-accepted-webhook-endpoint-url";
 import { requireWebhookEndpointProjects } from "./require-webhook-endpoint-projects";
 import { requireWebhookManager } from "./require-webhook-manager";
+import { requireWebhooksConfigured } from "./require-webhooks-configured";
 import { requireWebhooksFeature } from "./require-webhooks-feature";
 import {
   isWebhooksConfigured,
@@ -60,11 +58,7 @@ export async function createWebhookEndpoint(
 
   await requireWebhooksFeature(organizationId, hasWebhooksFeature);
 
-  if (!isConfigured) {
-    throw new PreconditionFailedError(
-      "Webhooks are not configured on this instance. Set WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY to enable them.",
-    );
-  }
+  requireWebhooksConfigured(isConfigured);
 
   // No lock: two concurrent creations may pass the ceiling by one (#654).
   if (

@@ -3,15 +3,13 @@
 import type { GetWebhookEndpointOutput } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { DeleteWebhookEndpointSection } from "./delete-webhook-endpoint-section.client";
 import { UpdateWebhookEndpointForm } from "./update-webhook-endpoint-form.client";
+import { WebhookSigningSecretSection } from "./webhook-signing-secret-section.client";
 
 type WebhookEndpointSettingsProps = {
   endpoint: GetWebhookEndpointOutput;
 };
 
-/**
- * The Settings tab. The Signing secret arrives as a section of its own,
- * between the destination and "Delete endpoint".
- */
+/** The Settings tab: destination, Signing secret and deletion. */
 export function WebhookEndpointSettings({
   endpoint,
 }: WebhookEndpointSettingsProps) {
@@ -22,6 +20,15 @@ export function WebhookEndpointSettings({
         description="Where requests are sent, and what triggers them."
       >
         <UpdateWebhookEndpointForm endpoint={endpoint} />
+      </SettingsSection>
+      <SettingsSection
+        title="Signing secret"
+        description="Verify the signature of each request with this secret."
+      >
+        <WebhookSigningSecretSection
+          endpointId={endpoint.id}
+          signingSecret={endpoint.signingSecret}
+        />
       </SettingsSection>
       <SettingsSection
         title="Delete endpoint"

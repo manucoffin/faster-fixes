@@ -64,6 +64,28 @@ export type WebhookEndpointStore = {
   findEndpoint(endpointId: string): Promise<StoredWebhookEndpoint | null>;
   /** The endpoint's Signing secrets, without their values. */
   listSigningSecretStates(endpointId: string): Promise<SigningSecretState[]>;
+  /**
+   * The encrypted value of the endpoint's current Signing secret, the one
+   * with no expiry, null when it has none.
+   */
+  findCurrentSigningSecret(endpointId: string): Promise<string | null>;
+  /**
+   * Applies a rotation together, or not at all: deletes `deletedIds`, sets
+   * the expiry of `replacedId` and stores a new current secret.
+   */
+  rotateSigningSecret(input: {
+    endpointId: string;
+    replacedId: string | null;
+    replacedExpiresAt: Date;
+    deletedIds: string[];
+    secretEncrypted: string;
+    createdAt: Date;
+  }): Promise<void>;
+  /** Deletes the endpoint's Signing secrets among `secretIds`. */
+  deleteSigningSecrets(input: {
+    endpointId: string;
+    secretIds: string[];
+  }): Promise<void>;
   /** How many endpoints the Organization has, Disabled ones included. */
   countEndpoints(organizationId: string): Promise<number>;
   /** The ids among `projectIds` that are Projects of the Organization. */

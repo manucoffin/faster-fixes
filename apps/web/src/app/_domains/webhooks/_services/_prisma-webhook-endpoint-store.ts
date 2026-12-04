@@ -66,6 +66,44 @@ export function prismaWebhookEndpointStore(
         select: { id: true, createdAt: true, expiresAt: true },
       });
     },
+    async findCurrentSigningSecret(endpointId) {
+      const secret = await db.webhookSigningSecret.findFirst({
+        where: { endpointId, expiresAt: null },
+        orderBy: { createdAt: "desc" },
+        select: { secretEncrypted: true },
+      });
+      return secret?.secretEncrypted ?? null;
+    },
+    async rotateSigningSecret({
+      endpointId,
+      replacedId,
+      replacedExpiresAt,
+      deletedIds,
+      secretEncrypted,
+      createdAt,
+    }) {
+      await db.$transaction([
+        db.webhookSigningSecret.deleteMany({
+          where: { endpointId, id: { in: deletedIds } },
+        }),
+        ...(replacedId
+          ? [
+              db.webhookSigningSecret.updateMany({
+                where: { endpointId, id: replacedId },
+                data: { expiresAt: replacedExpiresAt },
+              }),
+            ]
+          : []),
+        db.webhookSigningSecret.create({
+          data: { endpointId, secretEncrypted, createdAt },
+        }),
+      ]);
+    },
+    async deleteSigningSecrets({ endpointId, secretIds }) {
+      await db.webhookSigningSecret.deleteMany({
+        where: { endpointId, id: { in: secretIds } },
+      });
+    },
     countEndpoints(organizationId) {
       return db.webhookEndpoint.count({ where: { organizationId } });
     },

@@ -41,6 +41,7 @@ export function inMemoryWebhookEndpointStore({
     users: [...users],
   };
   let created = 0;
+  let rotated = 0;
 
   const store: WebhookEndpointStore = {
     findMemberRole({ organizationId, userId }) {
@@ -71,6 +72,52 @@ export function inMemoryWebhookEndpointStore({
             expiresAt,
           })),
       );
+    },
+    findCurrentSigningSecret(endpointId) {
+      const current = state.signingSecrets
+        .filter(
+          (secret) =>
+            secret.endpointId === endpointId && secret.expiresAt === null,
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+      return Promise.resolve(current?.secretEncrypted ?? null);
+    },
+    rotateSigningSecret({
+      endpointId,
+      replacedId,
+      replacedExpiresAt,
+      deletedIds,
+      secretEncrypted,
+      createdAt,
+    }) {
+      // In place, so the arrays handed to the test see the change.
+      removeWhere(
+        state.signingSecrets,
+        (secret) =>
+          secret.endpointId === endpointId && deletedIds.includes(secret.id),
+      );
+      const replaced = state.signingSecrets.find(
+        (secret) =>
+          secret.endpointId === endpointId && secret.id === replacedId,
+      );
+      if (replaced) replaced.expiresAt = replacedExpiresAt;
+      rotated += 1;
+      state.signingSecrets.push({
+        id: `rotated_secret_${rotated}`,
+        endpointId,
+        secretEncrypted,
+        createdAt,
+        expiresAt: null,
+      });
+      return Promise.resolve();
+    },
+    deleteSigningSecrets({ endpointId, secretIds }) {
+      removeWhere(
+        state.signingSecrets,
+        (secret) =>
+          secret.endpointId === endpointId && secretIds.includes(secret.id),
+      );
+      return Promise.resolve();
     },
     countEndpoints(organizationId) {
       return Promise.resolve(

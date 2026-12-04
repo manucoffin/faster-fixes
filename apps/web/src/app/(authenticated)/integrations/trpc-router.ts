@@ -5,12 +5,18 @@ import { deleteWebhookEndpoint } from "@/app/_domains/webhooks/_services/delete-
 import { DeleteWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint.schema";
 import { disableWebhookEndpoint } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint";
 import { DisableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint.schema";
+import { expireWebhookSigningSecret } from "@/app/_domains/webhooks/_services/expire-webhook-signing-secret";
+import { ExpireWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/expire-webhook-signing-secret.schema";
 import { enableWebhookEndpoint } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint";
 import { EnableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint.schema";
 import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
 import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
+import { getWebhookSigningSecret } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret";
+import { GetWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret.schema";
+import { rotateWebhookSigningSecret } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret";
+import { RotateWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret.schema";
 import { updateWebhookEndpoint } from "@/app/_domains/webhooks/_services/update-webhook-endpoint";
 import { UpdateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/update-webhook-endpoint.schema";
 import { headers } from "next/headers";
@@ -126,6 +132,31 @@ export const integrationsRouter = router({
       .input(DeleteWebhookEndpointSchema)
       .mutation(({ input, ctx }) =>
         deleteWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A mutation, so the plain value is fetched on demand and never cached.
+    revealSigningSecret: protectedProcedure
+      .input(GetWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        getWebhookSigningSecret({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    rotateSigningSecret: protectedProcedure
+      .input(RotateWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        rotateWebhookSigningSecret({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    expireSigningSecret: protectedProcedure
+      .input(ExpireWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        expireWebhookSigningSecret({
           endpointId: input.endpointId,
           userId: ctx.session.user.id,
         }),
