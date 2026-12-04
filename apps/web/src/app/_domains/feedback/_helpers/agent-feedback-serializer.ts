@@ -1,4 +1,6 @@
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
+import { readTitleFirstSentence } from "./get-feedback-title";
+import { summarizeFeedbackRecording } from "./read-cached-recording-steps";
 import { readFeedbackSelection } from "./read-feedback-selection";
 
 /**
@@ -77,6 +79,40 @@ export function toAgentFeedbackItem(
       : (f.customMetadata as CustomMetadata | null),
     reviewerName: f.reviewer.name,
     createdAt: f.createdAt,
+  };
+}
+
+type FeedbackListRow = FeedbackRow &
+  Parameters<typeof summarizeFeedbackRecording>[0] & {
+    recordingForm: string | null;
+    transcript: { state: string; firstSentence: string } | null;
+  };
+
+/**
+ * One Feedback of a listing: the item of {@link toAgentFeedbackItem} with a
+ * summary of its Recording. The agent API listing and the Webhook event payload
+ * both compose it here, so the two cannot drift.
+ */
+export function toAgentFeedbackListItem(
+  f: FeedbackListRow,
+  screenshotUrl: string | null,
+) {
+  const item = toAgentFeedbackItem(f, screenshotUrl);
+  const narrated = f.recordingForm === "narrated";
+  const summary = summarizeFeedbackRecording(f);
+  return {
+    ...item,
+    // A narrated Trail can weigh 256 KB: a listing leaves it to
+    // get_feedback, also once the Recording was removed.
+    diagnosticTrail: narrated ? null : item.diagnosticTrail,
+    recording: summary
+      ? {
+          ...summary,
+          form: narrated ? ("narrated" as const) : ("automatic" as const),
+          // The stored first sentence only, never the sentences (ADR-0028).
+          firstSentence: narrated ? readTitleFirstSentence(f.transcript) : null,
+        }
+      : null,
   };
 }
 

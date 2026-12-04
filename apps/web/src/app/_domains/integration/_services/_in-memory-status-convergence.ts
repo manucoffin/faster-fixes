@@ -46,11 +46,14 @@ export function inMemoryStatusConvergence(
   const convergence: StatusConvergence = {
     store: {
       writeStatuses({ feedbackIds, status, from, issueLink }) {
-        const written = [...new Set(feedbackIds)].filter((id) => {
-          const current = statuses.get(id);
-          return current !== undefined && (!from || from.includes(current));
+        const written = [...new Set(feedbackIds)].flatMap((id) => {
+          const previousStatus = statuses.get(id);
+          if (!previousStatus || (from && !from.includes(previousStatus))) {
+            return [];
+          }
+          return [{ id, previousStatus }];
         });
-        for (const id of written) statuses.set(id, status);
+        for (const { id } of written) statuses.set(id, status);
         if (issueLink) {
           issueLinks.push(issueLink);
           recordIssueLink(issueLink);

@@ -55,6 +55,9 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
   schema: z.object({
     feedbackId: z.string(),
     newStatus: FeedbackStatusEnum,
+    // Always set by the Status choke point. Optional because an event already
+    // in flight at release has none, and the schema runs before every handler.
+    previousStatus: FeedbackStatusEnum.optional(),
     // Set when a Tracker webhook drove the change, so that Tracker is not echoed back.
     origin: z.enum(["github", "linear", "jira", "trello"]).optional(),
     actor: z.enum(["user", "agent", "tracker"]),
@@ -146,7 +149,6 @@ export const jiraWebhooksRefreshRequestedEvent = eventType(
 // Starts one Delivery of a Webhook event to one Webhook endpoint. Internal: the
 // name is never exposed and is distinct from the public Webhook event types.
 // The handler reads everything else from the Delivery row.
-/** @public Declared for the publication and delivery documents of #654, which send and handle it. */
 export const webhookDeliveryRequestedEvent = eventType(
   "webhook/delivery.requested",
   { schema: z.object({ deliveryId: z.string() }) },

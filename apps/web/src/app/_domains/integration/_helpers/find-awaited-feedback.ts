@@ -102,7 +102,3 @@ function awaitsTitle(feedback: AwaitableFeedback): boolean {
     feedback.transcript?.state === "pending"
   );
 }
-
-export type FindAwaitedFeedbackOutput = Awaited<
-  ReturnType<typeof findAwaitedFeedback>
->;

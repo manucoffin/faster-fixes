@@ -208,7 +208,12 @@ describe("moveFeedback", () => {
       expect(convergence.store.writeStatuses).toHaveBeenCalledTimes(1);
       expect(convergence.statuses.get("moved")).toBe("in_progress");
       expect(convergence.events).toEqual([
-        { feedbackId: "moved", newStatus: "in_progress", actor: "user" },
+        {
+          feedbackId: "moved",
+          newStatus: "in_progress",
+          previousStatus: "new",
+          actor: "user",
+        },
       ]);
       expect(db.feedback.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
