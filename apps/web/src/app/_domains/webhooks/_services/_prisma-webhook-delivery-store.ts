@@ -69,20 +69,22 @@ export function prismaWebhookDeliveryStore(
         await tx.webhookAttempt.create({ data: { ...attempt, deliveryId } });
         const { endpointId } = await tx.webhookDelivery.update({
           where: { id: deliveryId },
-          data: progress,
+          data: progress ?? {},
           select: { endpointId: true },
         });
-        await tx.webhookEndpoint.update({
-          where: { id: endpointId },
-          data: disabledAt
-            ? {
-                ...endpointHealth,
-                disabledAt,
-                disabledCause: "faster_fixes",
-                disabledById: null,
-              }
-            : endpointHealth,
-        });
+        const disabled = disabledAt
+          ? {
+              disabledAt,
+              disabledCause: "faster_fixes" as const,
+              disabledById: null,
+            }
+          : {};
+        if (endpointHealth || disabledAt) {
+          await tx.webhookEndpoint.update({
+            where: { id: endpointId },
+            data: { ...endpointHealth, ...disabled },
+          });
+        }
         if (disabledAt) {
           await tx.webhookDelivery.updateMany({
             where: { endpointId, status: { in: UNDER_WAY } },

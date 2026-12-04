@@ -79,15 +79,16 @@ export type WebhookDeliveryStore = {
   countAutomaticAttempts(deliveryId: string): Promise<number>;
   /**
    * Stores the Attempt, the Delivery's progress and the endpoint's health
-   * together, or none of them. With `disabledAt`, the endpoint also becomes
+   * together, or none of them; a null `progress` or `endpointHealth` leaves
+   * those fields as they are. With `disabledAt`, the endpoint also becomes
    * Disabled by Faster Fixes, and every other Delivery under way to it fails
    * with the "endpoint Disabled" stop reason.
    */
   recordAttempt(input: {
     deliveryId: string;
     attempt: NewWebhookAttempt;
-    progress: DeliveryProgress;
-    endpointHealth: EndpointHealth;
+    progress: DeliveryProgress | null;
+    endpointHealth: EndpointHealth | null;
     disabledAt: Date | null;
   }): Promise<void>;
   /**

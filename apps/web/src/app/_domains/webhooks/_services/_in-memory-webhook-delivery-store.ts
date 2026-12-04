@@ -118,12 +118,12 @@ export function inMemoryWebhookDeliveryStore({
       state.attempts.push({ ...attempt, deliveryId });
       const delivery = state.deliveries.find(({ id }) => id === deliveryId);
       if (!delivery) return Promise.resolve();
-      Object.assign(delivery, progress);
+      if (progress) Object.assign(delivery, progress);
 
       const endpoint = state.endpoints.find(
         ({ id }) => id === delivery.endpointId,
       );
-      if (endpoint) Object.assign(endpoint, endpointHealth);
+      if (endpoint && endpointHealth) Object.assign(endpoint, endpointHealth);
       if (endpoint && disabledAt) {
         Object.assign(endpoint, {
           disabledAt,

@@ -2,6 +2,7 @@ import { Webhook } from "standardwebhooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { WEBHOOK_ATTEMPT_MAX_COUNT } from "../_helpers/webhook-limits";
+import type { WebhookAttemptMode } from "../_types/webhook-attempt-mode";
 import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import { runWebhookAttempt } from "./run-webhook-attempt";
 import type {
@@ -129,8 +130,8 @@ function setup({
       clock = new Date(clock.getTime() + ms);
       vi.setSystemTime(clock);
     },
-    run: () =>
-      runWebhookAttempt({ deliveryId: "delivery_1", mode: "automatic" }, deps),
+    run: (mode: WebhookAttemptMode = "automatic") =>
+      runWebhookAttempt({ deliveryId: "delivery_1", mode }, deps),
     delivery: () => fixture.deliveries[0],
   };
 }
@@ -764,4 +765,311 @@ describe("runWebhookAttempt, endpoint health", () => {
       expect(t.requestEmail).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("runWebhookAttempt, manual mode", () => {
+  const DAY = 24 * HOUR;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends one Attempt flagged manual, with the same webhook-id and body", async () => {
+    const t = setup({
+      delivery: { status: "failed", completedAt: NOW },
+      attempts: [automaticAttempt(1)],
+    });
+
+    await t.run("manual");
+
+    expect(t.send).toHaveBeenCalledOnce();
+    const sent = t.send.mock.calls[0]?.[0];
+    expect(sent?.headers["webhook-id"]).toBe("evt_abc");
+    expect(sent?.body).toBe(JSON.stringify(PAYLOAD));
+    expect(t.attempts.at(-1)).toMatchObject({
+      isManual: true,
+      responseStatus: 204,
+    });
+  });
+
+  it("leaves the status and the next Attempt time on a failure and asks for no retry", async () => {
+    const nextAttemptAt = new Date(NOW.getTime() + 2 * HOUR);
+    const t = setup({
+      delivery: { status: "retrying", nextAttemptAt },
+      attempts: [automaticAttempt(1), automaticAttempt(2)],
+    });
+    t.willAnswer(serverError);
+
+    await expect(t.run("manual")).resolves.toEqual({
+      isSent: true,
+      statusCode: 500,
+      failureReason: null,
+      durationMs: 80,
+      deliveryStatus: "retrying",
+      retryAt: null,
+    });
+    expect(t.delivery()).toMatchObject({
+      status: "retrying",
+      nextAttemptAt,
+      completedAt: null,
+    });
+  });
+
+  it("marks the Delivery succeeded on a success, and the following automatic call sends nothing", async () => {
+    const t = setup({
+      delivery: {
+        status: "retrying",
+        nextAttemptAt: new Date(NOW.getTime() + HOUR),
+      },
+      attempts: [automaticAttempt(1)],
+      endpoint: { failingSince: new Date(NOW.getTime() - DAY) },
+    });
+
+    await expect(t.run("manual")).resolves.toMatchObject({
+      isSent: true,
+      deliveryStatus: "succeeded",
+      retryAt: null,
+    });
+    expect(t.delivery()).toMatchObject({
+      status: "succeeded",
+      nextAttemptAt: null,
+      completedAt: NOW,
+    });
+    expect(t.endpoints[0]?.failingSince).toBeNull();
+
+    await expect(t.run()).resolves.toMatchObject({
+      isSent: false,
+      reason: "deliveryOver",
+    });
+    expect(t.send).toHaveBeenCalledOnce();
+  });
+
+  it("marks a Delivery stopped by a Disabled endpoint succeeded and drops its stop reason", async () => {
+    const t = setup({
+      delivery: {
+        status: "failed",
+        stopReason: "endpoint_disabled",
+        completedAt: new Date(NOW.getTime() - DAY),
+      },
+    });
+
+    await t.run("manual");
+
+    expect(t.delivery()).toMatchObject({
+      status: "succeeded",
+      stopReason: null,
+      completedAt: NOW,
+    });
+  });
+
+  it("starts the streak on a failure and requests no first failed Delivery email", async () => {
+    const t = setup({
+      delivery: { status: "failed", completedAt: NOW },
+      attempts: Array.from({ length: WEBHOOK_ATTEMPT_MAX_COUNT }, (_, i) =>
+        automaticAttempt(i + 1),
+      ),
+    });
+    t.willAnswer(timeout);
+
+    await t.run("manual");
+
+    expect(t.endpoints[0]).toMatchObject({
+      failingSince: NOW,
+      failureEmailSent: false,
+      disabledAt: null,
+    });
+    expect(t.requestEmail).not.toHaveBeenCalled();
+  });
+
+  it("disables the endpoint on a failure that crosses 5 days and fails the Deliveries under way", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: [automaticAttempt(1)],
+      endpoint: { failingSince: new Date(NOW.getTime() - 5 * DAY) },
+    });
+    t.willAnswer(serverError);
+
+    await expect(t.run("manual")).resolves.toMatchObject({
+      isSent: true,
+      deliveryStatus: "failed",
+    });
+
+    expect(t.endpoints[0]).toMatchObject({
+      disabledAt: NOW,
+      disabledCause: "faster_fixes",
+    });
+    expect(t.delivery()).toMatchObject({
+      status: "failed",
+      stopReason: "endpoint_disabled",
+    });
+    expect(t.requestEmail.mock.calls).toEqual([
+      ["endpointDisabled", "endpoint_1"],
+    ]);
+  });
+
+  it("is not counted in the rank of the automatic Attempts", async () => {
+    const t = setup({
+      delivery: { status: "retrying" },
+      attempts: [automaticAttempt(1)],
+    });
+    t.willAnswer(serverError, serverError);
+
+    await t.run("manual");
+    // The automatic Attempt that follows is the second, retried 5 minutes
+    // on; counting the manual one would make it the third, at 30 minutes.
+    await expect(t.run()).resolves.toMatchObject({
+      retryAt: new Date(NOW.getTime() + 5 * 60 * 1000),
+    });
+  });
+
+  it.each([
+    [
+      "a pending Delivery",
+      { delivery: { status: "pending" as const } },
+      "deliveryPending",
+    ],
+    [
+      "a test Delivery",
+      {
+        delivery: { status: "failed" as const, isTest: true },
+        event: { publicId: "evt_test_abc", feedbackId: null, projectId: null },
+      },
+      "testDelivery",
+    ],
+    [
+      "a Delivery with no snapshot",
+      { delivery: { status: "failed" as const }, event: { payload: null } },
+      "payloadDeleted",
+    ],
+    [
+      "a Delivery whose Feedback is gone",
+      {
+        delivery: { status: "failed" as const },
+        event: { feedbackId: null },
+      },
+      "payloadDeleted",
+    ],
+    [
+      "a Disabled endpoint",
+      {
+        delivery: { status: "retrying" as const },
+        endpoint: { disabledAt: new Date(NOW.getTime() - HOUR) },
+      },
+      "endpointDisabled",
+    ],
+  ])("is refused on %s", async (_, overrides, reason) => {
+    const t = setup({ attempts: [automaticAttempt(1)], ...overrides });
+    const before = { ...t.delivery() };
+
+    await expect(t.run("manual")).resolves.toMatchObject({
+      isSent: false,
+      reason,
+    });
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.attempts).toHaveLength(1);
+    if (reason !== "payloadDeleted") expect(t.delivery()).toEqual(before);
+  });
+});
+
+describe("runWebhookAttempt, test mode", () => {
+  const DAY = 24 * HOUR;
+  const testDelivery = {
+    delivery: { isTest: true },
+    event: { publicId: "evt_test_abc", feedbackId: null, projectId: null },
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends one Attempt on a Disabled endpoint and returns its response code and duration", async () => {
+    const t = setup({
+      ...testDelivery,
+      endpoint: { disabledAt: new Date(NOW.getTime() - DAY) },
+    });
+
+    await expect(t.run("test")).resolves.toEqual({
+      isSent: true,
+      statusCode: 204,
+      failureReason: null,
+      durationMs: 120,
+      deliveryStatus: "succeeded",
+      retryAt: null,
+    });
+    expect(t.send).toHaveBeenCalledOnce();
+    expect(t.delivery()).toMatchObject({
+      status: "succeeded",
+      completedAt: NOW,
+    });
+  });
+
+  it("ends the Delivery failed on a failure, never retried", async () => {
+    const t = setup(testDelivery);
+    t.willAnswer(serverError);
+
+    await expect(t.run("test")).resolves.toMatchObject({
+      isSent: true,
+      statusCode: 500,
+      deliveryStatus: "failed",
+      retryAt: null,
+    });
+    expect(t.delivery()).toMatchObject({
+      status: "failed",
+      nextAttemptAt: null,
+      completedAt: NOW,
+    });
+  });
+
+  it.each([
+    ["a success", success],
+    ["a failure", serverError],
+  ])("leaves the health fields and emails alone on %s", async (_, answer) => {
+    const failingSince = new Date(NOW.getTime() - 6 * DAY);
+    const t = setup({
+      ...testDelivery,
+      endpoint: { failingSince, failureEmailSent: true },
+    });
+    t.willAnswer(answer);
+
+    await t.run("test");
+
+    expect(t.endpoints[0]).toMatchObject({
+      failingSince,
+      failureEmailSent: true,
+      disabledAt: null,
+    });
+    expect(t.requestEmail).not.toHaveBeenCalled();
+  });
+
+  it("is refused on a real Delivery", async () => {
+    const t = setup();
+
+    await expect(t.run("test")).resolves.toMatchObject({
+      isSent: false,
+      reason: "realDelivery",
+    });
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.delivery()?.status).toBe("pending");
+  });
+
+  it("is refused on a test Delivery already over", async () => {
+    const t = setup({
+      ...testDelivery,
+      delivery: { isTest: true, status: "succeeded", completedAt: NOW },
+    });
+
+    await expect(t.run("test")).resolves.toMatchObject({
+      isSent: false,
+      reason: "deliveryOver",
+    });
+    expect(t.send).not.toHaveBeenCalled();
+  });
 });

@@ -1,19 +1,17 @@
 import { isCloud } from "@/utils/environment/env";
 import { getValidSigningSecrets } from "../_helpers/get-valid-signing-secrets";
 import { getWebhookAttemptFailureReasonMessage } from "../_helpers/get-webhook-attempt-failure-reason-message";
-import { getWebhookAttemptRetryDelay } from "../_helpers/get-webhook-attempt-retry-delay";
-import { isWebhookEndpointDueForDisabling } from "../_helpers/is-webhook-endpoint-due-for-disabling";
+import { getWebhookAttemptOutcome } from "../_helpers/get-webhook-attempt-outcome";
 import { isWebhookEventPayloadDeleted } from "../_helpers/is-webhook-event-payload-deleted";
 import { signWebhookRequest } from "../_helpers/sign-webhook-request";
 import type { WebhookDestinationPolicy } from "../_helpers/webhook-allowed-ip-ranges";
 import type { WebhookAttemptFailureReason } from "../_types/webhook-attempt-failure-reason";
+import type { WebhookAttemptMode } from "../_types/webhook-attempt-mode";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import { getWebhookAllowedIpRanges } from "./get-webhook-allowed-ip-ranges";
 import { prismaWebhookDeliveryStore } from "./_prisma-webhook-delivery-store";
 import type {
-  DeliveryProgress,
   DeliveryToAttempt,
-  EndpointHealth,
   WebhookDeliveryStore,
 } from "./_webhook-delivery-store";
 import {
@@ -27,15 +25,9 @@ import { WebhookAttemptSigningError } from "./webhook-attempt-signing-error";
 /** Sent with every Attempt, so a receiver can tell where a request came from. */
 const WEBHOOK_USER_AGENT = "FasterFixes-Webhooks/1.0";
 
-/**
- * How the Attempt is run. `automatic` is the durable Delivery function's; the
- * manual and test modes join it for redelivery and the test event.
- */
-type RunWebhookAttemptMode = "automatic";
-
 type RunWebhookAttemptInput = {
   deliveryId: string;
-  mode: RunWebhookAttemptMode;
+  mode: WebhookAttemptMode;
 };
 
 type RunWebhookAttemptDependencies = {
@@ -52,11 +44,16 @@ type RunWebhookAttemptDependencies = {
   ) => Promise<void>;
 };
 
-/** Why no request was sent. */
+/**
+ * Why no request was sent. For the manual and test modes, each is the reason
+ * the screen refuses the redelivery or the test event.
+ */
 type WebhookAttemptNotSentReason =
   | "deliveryNotFound"
   | "payloadDeleted"
   | "testDelivery"
+  | "realDelivery"
+  | "deliveryPending"
   | "deliveryOver"
   | "endpointDisabled";
 
@@ -125,100 +122,46 @@ function signAttempt(
   return signature;
 }
 
-/** What an automatic Attempt writes, and the email it asks for. */
-type AttemptOutcomeWrite = {
-  progress: DeliveryProgress;
-  endpointHealth: EndpointHealth;
-  /** Set when this Attempt makes Faster Fixes disable the endpoint. */
-  disabledAt: Date | null;
-  email: WebhookEndpointEmail | null;
-};
-
-/** A success ends the Delivery and the endpoint's failure streak. */
-function afterSuccess(finishedAt: Date): AttemptOutcomeWrite {
-  return {
-    progress: {
-      status: "succeeded",
-      nextAttemptAt: null,
-      completedAt: finishedAt,
-      stopReason: null,
-    },
-    endpointHealth: { failingSince: null, failureEmailSent: false },
-    disabledAt: null,
-    email: null,
-  };
+/**
+ * Why the mode refuses this Delivery before sending, null when it may send.
+ * Only the automatic mode fails a Delivery it refuses: a refusal from the
+ * screen changes nothing.
+ */
+function getRefusal(
+  mode: WebhookAttemptMode,
+  { isTest, status, endpoint }: DeliveryToAttempt,
+): WebhookAttemptNotSentReason | null {
+  switch (mode) {
+    case "automatic":
+      if (isTest) return "testDelivery";
+      // A manual success, a Disabled endpoint or a deletion ended it: no
+      // cancel event is needed to stop the remaining Attempts.
+      if (!isUnderWay(status)) return "deliveryOver";
+      if (endpoint.disabledAt !== null) return "endpointDisabled";
+      return null;
+    case "manual":
+      if (isTest) return "testDelivery";
+      // Not attempted yet: its automatic Attempts are still to come.
+      if (status === "pending") return "deliveryPending";
+      if (endpoint.disabledAt !== null) return "endpointDisabled";
+      return null;
+    case "test":
+      // Allowed on a Disabled endpoint, to check a fix before enabling.
+      if (!isTest) return "realDelivery";
+      if (!isUnderWay(status)) return "deliveryOver";
+      return null;
+  }
 }
 
-/**
- * A failure retries on the schedule or ends the Delivery at its eighth
- * Attempt, starts the endpoint's failure streak if none is running, then
- * applies the health rule.
- */
-function afterFailure({
-  endpoint,
-  rank,
-  attemptedAt,
-  finishedAt,
-}: {
-  endpoint: DeliveryToAttempt["endpoint"];
-  rank: number;
-  attemptedAt: Date;
-  finishedAt: Date;
-}): AttemptOutcomeWrite {
-  const failingSince = endpoint.failingSince ?? attemptedAt;
-
-  if (isWebhookEndpointDueForDisabling(failingSince, finishedAt)) {
-    return {
-      progress: {
-        status: "failed",
-        nextAttemptAt: null,
-        completedAt: finishedAt,
-        // An eighth failure ran out of Attempts on its own: no stop reason.
-        stopReason:
-          getWebhookAttemptRetryDelay(rank) === null
-            ? null
-            : "endpoint_disabled",
-      },
-      endpointHealth: {
-        failingSince,
-        failureEmailSent: endpoint.failureEmailSent,
-      },
-      disabledAt: finishedAt,
-      email: "endpointDisabled",
-    };
-  }
-
-  const delayMs = getWebhookAttemptRetryDelay(rank);
-  if (delayMs !== null) {
-    return {
-      progress: {
-        status: "retrying",
-        nextAttemptAt: new Date(finishedAt.getTime() + delayMs),
-        completedAt: null,
-        stopReason: null,
-      },
-      endpointHealth: {
-        failingSince,
-        failureEmailSent: endpoint.failureEmailSent,
-      },
-      disabledAt: null,
-      email: null,
-    };
-  }
-
-  // The Delivery failed as a whole: the "first failed Delivery" email goes
-  // once per streak.
-  return {
-    progress: {
-      status: "failed",
-      nextAttemptAt: null,
-      completedAt: finishedAt,
-      stopReason: null,
-    },
-    endpointHealth: { failingSince, failureEmailSent: true },
-    disabledAt: null,
-    email: endpoint.failureEmailSent ? null : "firstFailedDelivery",
-  };
+/** The Delivery's status once the outcome is written. */
+function getStatusAfter(
+  delivery: DeliveryToAttempt,
+  outcome: ReturnType<typeof getWebhookAttemptOutcome>,
+): WebhookDeliveryStatus {
+  if (outcome.progress) return outcome.progress.status;
+  // Disabling fails every Delivery under way to the endpoint, this one too.
+  if (outcome.disabledAt && isUnderWay(delivery.status)) return "failed";
+  return delivery.status;
 }
 
 /**
@@ -231,7 +174,7 @@ function afterFailure({
  * the Attempt cannot be signed: the runner retries.
  */
 export async function runWebhookAttempt(
-  { deliveryId }: RunWebhookAttemptInput,
+  { deliveryId, mode }: RunWebhookAttemptInput,
   {
     store = prismaWebhookDeliveryStore(),
     send = sendWebhookAttempt,
@@ -264,21 +207,16 @@ export async function runWebhookAttempt(
     return notSent("payloadDeleted", "failed");
   }
 
-  if (delivery.isTest) return notSent("testDelivery", delivery.status);
-  // A manual success, a Disabled endpoint or a deletion ended it: no cancel
-  // event is needed to stop the remaining Attempts.
-  if (!isUnderWay(delivery.status)) {
-    return notSent("deliveryOver", delivery.status);
-  }
-
-  if (endpoint.disabledAt !== null) {
+  const refusal = getRefusal(mode, delivery);
+  if (refusal === "endpointDisabled" && mode === "automatic") {
     await store.failDelivery({
       deliveryId,
       stopReason: "endpoint_disabled",
       completedAt: now(),
     });
-    return notSent("endpointDisabled", "failed");
+    return notSent(refusal, "failed");
   }
+  if (refusal) return notSent(refusal, delivery.status);
 
   const attemptedAt = now();
   const body = JSON.stringify(webhookEvent.payload);
@@ -289,12 +227,19 @@ export async function runWebhookAttempt(
   };
 
   const outcome = await send({ url: endpoint.url, headers, body, policy });
-  const rank = (await store.countAutomaticAttempts(deliveryId)) + 1;
-  const finishedAt = now();
-
-  const write = outcome.isSuccess
-    ? afterSuccess(finishedAt)
-    : afterFailure({ endpoint, rank, attemptedAt, finishedAt });
+  // Manual and test Attempts take no rank among the automatic ones.
+  const rank =
+    mode === "automatic"
+      ? (await store.countAutomaticAttempts(deliveryId)) + 1
+      : 0;
+  const write = getWebhookAttemptOutcome({
+    mode,
+    isSuccess: outcome.isSuccess,
+    endpoint,
+    rank,
+    attemptedAt,
+    finishedAt: now(),
+  });
 
   const isResponse = outcome.kind === "response";
   await store.recordAttempt({
@@ -308,7 +253,7 @@ export async function runWebhookAttempt(
         : getWebhookAttemptFailureReasonMessage(outcome.reason),
       responseBody: isResponse ? outcome.responseExcerpt : null,
       requestHeaders: headers,
-      isManual: false,
+      isManual: mode === "manual",
     },
     progress: write.progress,
     endpointHealth: write.endpointHealth,
@@ -322,8 +267,9 @@ export async function runWebhookAttempt(
     statusCode: isResponse ? outcome.statusCode : null,
     failureReason: isResponse ? null : outcome.reason,
     durationMs: outcome.durationMs,
-    deliveryStatus: write.progress.status,
-    retryAt: write.progress.nextAttemptAt,
+    deliveryStatus: getStatusAfter(delivery, write),
+    retryAt:
+      mode === "automatic" ? (write.progress?.nextAttemptAt ?? null) : null,
   };
 }
 
