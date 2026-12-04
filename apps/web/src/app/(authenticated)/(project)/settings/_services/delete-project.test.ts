@@ -9,6 +9,10 @@ const { deleteProject } = await import("./delete-project");
 
 type FakeDb = NonNullable<Parameters<typeof deleteProject>[1]>;
 
+const deleteSnapshots = vi.fn<NonNullable<Parameters<typeof deleteProject>[2]>>(
+  async () => {},
+);
+
 type VideoAssets = { fileAssetId: string | null; posterAssetId: string | null };
 type FeedbackAssets = {
   screenshotId: string | null;
@@ -28,11 +32,17 @@ function fakeDb({
   screenshots?: FeedbackAssets[];
   videos?: VideoAssets[];
 } = {}) {
+  const projectTable = {
+    findUnique: vi.fn().mockResolvedValue(project),
+    delete: vi.fn().mockResolvedValue(project),
+  };
+  // Marked, so a test tells the transaction client from the outer one.
+  const tx = { project: projectTable, isTransaction: true };
   return {
-    project: {
-      findUnique: vi.fn().mockResolvedValue(project),
-      delete: vi.fn().mockResolvedValue(project),
-    },
+    project: projectTable,
+    $transaction: vi.fn(async (run: (client: typeof tx) => Promise<unknown>) =>
+      run(tx),
+    ),
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     feedback: {
       findMany: vi
@@ -50,12 +60,13 @@ const input = { projectId: "project_1", userId: "user_1" };
 describe("deleteProject", () => {
   beforeEach(() => {
     deleteAssets.mockReset();
+    deleteSnapshots.mockClear();
   });
 
   it("reports an unknown project as not found", async () => {
     const db = fakeDb({ project: null });
 
-    await expect(deleteProject(input, db)).rejects.toThrow(
+    await expect(deleteProject(input, db, deleteSnapshots)).rejects.toThrow(
       new NotFoundError("Project not found."),
     );
     expect(db.project.delete).not.toHaveBeenCalled();
@@ -64,11 +75,26 @@ describe("deleteProject", () => {
   it("refuses a caller who is neither owner nor admin of the organization", async () => {
     const db = fakeDb({ membership: null });
 
-    await expect(deleteProject(input, db)).rejects.toThrow(
+    await expect(deleteProject(input, db, deleteSnapshots)).rejects.toThrow(
       new ForbiddenError("Access denied."),
     );
     expect(db.project.delete).not.toHaveBeenCalled();
     expect(deleteAssets).not.toHaveBeenCalled();
+    expect(deleteSnapshots).not.toHaveBeenCalled();
+  });
+
+  it("removes the Webhook event snapshots of the project in its transaction, before deleting it", async () => {
+    const db = fakeDb();
+
+    await deleteProject(input, db, deleteSnapshots);
+
+    expect(deleteSnapshots).toHaveBeenCalledWith(
+      { projectId: "project_1" },
+      { db: expect.objectContaining({ isTransaction: true }) },
+    );
+    expect(deleteSnapshots.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(db.project.delete).mock.invocationCallOrder[0]!,
+    );
   });
 
   it("frees the screenshot of every feedback once the project is deleted", async () => {
@@ -79,7 +105,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await expect(deleteProject(input, db)).resolves.toEqual({
+    await expect(deleteProject(input, db, deleteSnapshots)).resolves.toEqual({
       id: "project_1",
     });
     expect(db.project.delete).toHaveBeenCalledWith({
@@ -100,7 +126,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db);
+    await deleteProject(input, db, deleteSnapshots);
 
     expect(db.video.findMany).toHaveBeenCalledWith({
       where: { projectId: "project_1" },
@@ -127,7 +153,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db);
+    await deleteProject(input, db, deleteSnapshots);
 
     expect(db.feedback.findMany).toHaveBeenCalledWith({
       where: {
@@ -169,7 +195,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db);
+    await deleteProject(input, db, deleteSnapshots);
 
     expect(deleteAssets).toHaveBeenCalledWith([
       "asset_1",
@@ -198,7 +224,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db);
+    await deleteProject(input, db, deleteSnapshots);
 
     expect(deleteAssets).toHaveBeenCalledWith([
       "events_1",

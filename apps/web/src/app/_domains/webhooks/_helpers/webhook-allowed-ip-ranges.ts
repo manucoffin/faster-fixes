@@ -2,7 +2,7 @@ import ipaddr from "ipaddr.js";
 
 type WebhookAllowedIpRange = ReturnType<typeof ipaddr.parseCIDR>;
 
-type WebhookDestinationPolicy = {
+export type WebhookDestinationPolicy = {
   isCloud: boolean;
   allowedRanges: readonly WebhookAllowedIpRange[];
 };

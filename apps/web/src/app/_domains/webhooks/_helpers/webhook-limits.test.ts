@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   SIGNING_SECRET_OVERLAP_MS,
   SIGNING_SECRET_PREFIX,
+  WEBHOOK_ATTEMPT_TIMEOUT_MS,
   WEBHOOK_ENDPOINT_CEILING,
   WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH,
   WEBHOOK_EVENT_ID_PREFIX,
+  WEBHOOK_RESPONSE_EXCERPT_BYTES,
   WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS,
 } from "./webhook-limits";
 
@@ -34,5 +36,13 @@ describe("webhook limits", () => {
 
   it("prefixes a Webhook event id with evt_", () => {
     expect(WEBHOOK_EVENT_ID_PREFIX).toBe("evt_");
+  });
+
+  it("bounds an Attempt at 10 seconds", () => {
+    expect(WEBHOOK_ATTEMPT_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it("keeps the first 1 KB of a response body", () => {
+    expect(WEBHOOK_RESPONSE_EXCERPT_BYTES).toBe(1024);
   });
 });

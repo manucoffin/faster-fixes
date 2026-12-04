@@ -34,23 +34,23 @@ export const publishFeedbackCreated = inngest.createFunction(
     if (!feedback) return { skipped: "feedback_not_found" };
 
     // One step: a retried run reuses the stored result and never publishes twice.
-    const deliveryIds = await step.run("publish-webhook-event", () =>
+    const deliveries = await step.run("publish-webhook-event", () =>
       publishWebhookEvent({
         type: "feedback.created",
         feedbackId,
         occurredAt: new Date(event.ts),
       }),
     );
-    if (deliveryIds.length === 0) return { published: false };
+    if (deliveries.length === 0) return { published: false };
 
     await step.sendEvent(
       "request-deliveries",
-      deliveryIds.map((deliveryId) =>
-        buildEvent(webhookDeliveryRequestedEvent, { deliveryId }),
+      deliveries.map(({ deliveryId, endpointId }) =>
+        buildEvent(webhookDeliveryRequestedEvent, { deliveryId, endpointId }),
       ),
     );
 
-    return { published: true, deliveryIds };
+    return { published: true, deliveries };
   },
 );
 

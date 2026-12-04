@@ -1,3 +1,4 @@
+import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type {
   NewWebhookEvent,
   PublishableFeedback,
@@ -9,7 +10,7 @@ type StoredDelivery = {
   id: string;
   webhookEventId: string;
   endpointId: string;
-  status: string;
+  status: WebhookDeliveryStatus;
   nextAttemptAt: Date | null;
   attemptCount: number;
 };
@@ -76,16 +77,20 @@ export function inMemoryWebhookEventStore({
     createWebhookEvent({ endpointIds, ...event }) {
       const webhookEventId = `webhook_event_${state.events.length + 1}`;
       state.events.push({ ...event, id: webhookEventId });
-      const created = endpointIds.map((endpointId) => ({
-        id: `delivery_${webhookEventId}_${endpointId}`,
-        webhookEventId,
-        endpointId,
-        status: "pending",
-        nextAttemptAt: null,
-        attemptCount: 0,
-      }));
+      const created = endpointIds.map(
+        (endpointId): StoredDelivery => ({
+          id: `delivery_${webhookEventId}_${endpointId}`,
+          webhookEventId,
+          endpointId,
+          status: "pending",
+          nextAttemptAt: null,
+          attemptCount: 0,
+        }),
+      );
       state.deliveries.push(...created);
-      return Promise.resolve(created.map(({ id }) => id));
+      return Promise.resolve(
+        created.map(({ id, endpointId }) => ({ deliveryId: id, endpointId })),
+      );
     },
   };
 

@@ -59,9 +59,12 @@ export function prismaWebhookEventStore(
             create: endpointIds.map((endpointId) => ({ endpointId })),
           },
         },
-        select: { deliveries: { select: { id: true } } },
+        select: { deliveries: { select: { id: true, endpointId: true } } },
       });
-      return created.deliveries.map(({ id }) => id);
+      return created.deliveries.map(({ id, endpointId }) => ({
+        deliveryId: id,
+        endpointId,
+      }));
     },
   };
 }

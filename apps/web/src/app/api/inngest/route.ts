@@ -29,6 +29,10 @@ import { syncLinearIssueStatus } from "@/app/_domains/integration/_services/line
 import { updateSlackFeedbackMessage } from "@/app/_domains/integration/_services/slack/update-slack-feedback-message.inngest";
 import { publishFeedbackCreated } from "@/app/_domains/webhooks/_services/publish-feedback-created.inngest";
 import { publishFeedbackStatusChanged } from "@/app/_domains/webhooks/_services/publish-feedback-status-changed.inngest";
+import { deliverWebhookDelivery } from "@/app/_domains/webhooks/_services/deliver-webhook-delivery.inngest";
+import { purgeExpiredWebhookDeliveries } from "@/app/_domains/webhooks/_services/purge-expired-webhook-deliveries.inngest";
+import { notifyWebhookEndpointDeliveryFailed } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-delivery-failed.inngest";
+import { notifyWebhookEndpointDisabled } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-disabled.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -67,5 +71,9 @@ export const { GET, POST, PUT } = serve({
     notifyNarratedRecordingLimitReached,
     publishFeedbackCreated,
     publishFeedbackStatusChanged,
+    deliverWebhookDelivery,
+    purgeExpiredWebhookDeliveries,
+    notifyWebhookEndpointDeliveryFailed,
+    notifyWebhookEndpointDisabled,
   ],
 });

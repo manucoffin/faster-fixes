@@ -1,3 +1,4 @@
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { deleteAssets } from "@/server/storage/delete-assets";
 import { prisma } from "@workspace/db";
@@ -6,6 +7,7 @@ import type { DeleteProjectInput } from "./delete-project.schema";
 export async function deleteProject(
   { projectId, userId }: DeleteProjectInput & { userId: string },
   db: typeof prisma = prisma,
+  deleteSnapshots: typeof deleteWebhookEventSnapshots = deleteWebhookEventSnapshots,
 ) {
   const project = await db.project.findUnique({ where: { id: projectId } });
 
@@ -53,7 +55,10 @@ export async function deleteProject(
     select: { fileAssetId: true, posterAssetId: true },
   });
 
-  await db.project.delete({ where: { id: projectId } });
+  await db.$transaction(async (tx) => {
+    await deleteSnapshots({ projectId }, { db: tx });
+    await tx.project.delete({ where: { id: projectId } });
+  });
 
   await deleteAssets(
     [

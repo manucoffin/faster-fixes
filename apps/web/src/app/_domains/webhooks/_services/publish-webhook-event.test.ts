@@ -127,18 +127,19 @@ describe("publishWebhookEvent", () => {
       ],
     });
 
-    const deliveryIds = await publish(created);
+    const published = await publish(created);
 
     expect(deliveries).toEqual([
       expect.objectContaining({
-        id: deliveryIds[0],
         endpointId: "endpoint_created",
         status: "pending",
         nextAttemptAt: null,
         attemptCount: 0,
       }),
     ]);
-    expect(deliveryIds).toHaveLength(1);
+    expect(published).toEqual([
+      { deliveryId: deliveries[0]?.id, endpointId: "endpoint_created" },
+    ]);
   });
 
   it("matches an endpoint covering every Project for any Project of the Organization", async () => {
@@ -208,7 +209,7 @@ describe("publishWebhookEvent", () => {
       ],
     });
 
-    const deliveryIds = await publish(statusChanged);
+    const published = await publish(statusChanged);
 
     expect(events).toHaveLength(1);
     expect(deliveries.map((d) => d.endpointId)).toEqual([
@@ -218,7 +219,13 @@ describe("publishWebhookEvent", () => {
     expect(deliveries.every((d) => d.webhookEventId === events[0]?.id)).toBe(
       true,
     );
-    expect(deliveryIds).toEqual(deliveries.map((d) => d.id));
+    expect(published).toEqual(
+      deliveries.map((d) => ({ deliveryId: d.id, endpointId: d.endpointId })),
+    );
+    expect(published.map((p) => p.endpointId)).toEqual([
+      "endpoint_a",
+      "endpoint_b",
+    ]);
   });
 
   it("stores nothing and signs nothing with no matching endpoint", async () => {
