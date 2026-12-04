@@ -14,6 +14,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "stripe:listen": "stripe listen --forward-to localhost:3000/api/auth/stripe/webhook",
     "inngest": "pnpm dlx inngest-cli@latest dev",
+    "webhook:receiver": "node scripts/webhook-receiver.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

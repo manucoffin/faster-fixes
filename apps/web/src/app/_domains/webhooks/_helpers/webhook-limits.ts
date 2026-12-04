@@ -82,17 +82,17 @@ export const WEBHOOK_ATTEMPT_MAX_COUNT =
  */
 export const WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS = 5 * DAY_MS;
 
-/** @public Read by the durable Delivery function of #679. Deliveries in flight to one endpoint. */
+/** Deliveries in flight to one endpoint. */
 export const WEBHOOK_DELIVERY_CONCURRENCY_PER_ENDPOINT = 1;
 
 /**
- * @public Read by the durable Delivery function of #679. Deliveries in flight
- * on the cloud, which shares the Free plan of the durable function runner with
- * the Integrations. Raised to the self-hosted ceiling when that changes.
+ * Deliveries in flight on the cloud, which shares the Free plan of the durable
+ * function runner with the Integrations. Raised to the self-hosted ceiling
+ * when that changes.
  */
 export const WEBHOOK_DELIVERY_CONCURRENCY_CEILING_CLOUD = 2;
 
-/** @public Read by the durable Delivery function of #679. Deliveries in flight on a self-hosted instance. */
+/** Deliveries in flight on a self-hosted instance. */
 export const WEBHOOK_DELIVERY_CONCURRENCY_CEILING_SELF_HOSTED = 20;
 
 /**
