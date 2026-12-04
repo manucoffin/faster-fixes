@@ -148,9 +148,12 @@ function DeliveryDetail({
           <AttemptExchange delivery={delivery} attempt={selected} />
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          This delivery has not been attempted yet.
-        </p>
+        <div className="flex flex-col gap-4">
+          <p className="text-xs text-muted-foreground">
+            This delivery has not been attempted yet.
+          </p>
+          {delivery.isPayloadDeleted && <PayloadDeletedNotice />}
+        </div>
       )}
     </div>
   );
@@ -206,6 +209,23 @@ function AttemptList({ attempts, selectedId, onSelect }: AttemptListProps) {
   );
 }
 
+function PayloadDeletedNotice() {
+  return (
+    <Empty className="border p-4">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <FileX />
+        </EmptyMedia>
+        <EmptyTitle>Payload deleted</EmptyTitle>
+        <EmptyDescription>
+          The feedback or project of this event was deleted, and its content
+          with it. The delivery cannot be redelivered.
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
 type AttemptExchangeProps = {
   delivery: GetWebhookDeliveryOutput;
   attempt: Attempt;
@@ -224,18 +244,7 @@ function AttemptExchange({ delivery, attempt }: AttemptExchangeProps) {
 
       <ExchangeSection title="Request body">
         {delivery.isPayloadDeleted ? (
-          <Empty className="border p-4">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <FileX />
-              </EmptyMedia>
-              <EmptyTitle>Payload deleted</EmptyTitle>
-              <EmptyDescription>
-                The feedback or project of this event was deleted, and its
-                content with it. The delivery cannot be redelivered.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <PayloadDeletedNotice />
         ) : (
           <CodeBlock>{JSON.stringify(delivery.payload, null, 2)}</CodeBlock>
         )}

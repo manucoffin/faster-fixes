@@ -23,7 +23,7 @@ import {
 } from "@workspace/ui/components/tabs";
 import { AlertCircle, Webhook } from "lucide-react";
 import Link from "next/link";
-import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
+import { getWebhookActionUnavailableReason } from "../_helpers/get-webhook-action-unavailable-reason";
 import { WebhookDeliveriesTab } from "./webhook-deliveries-tab.client";
 import { WebhookEndpointHeader } from "./webhook-endpoint-header.client";
 import { WebhookEndpointSettings } from "./webhook-endpoint-settings.client";

@@ -9,7 +9,7 @@ import {
 } from "@workspace/ui/components/alert";
 import { CircleOff, CirclePause } from "lucide-react";
 import { useState } from "react";
-import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
+import { getWebhookActionUnavailableReason } from "../_helpers/get-webhook-action-unavailable-reason";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { WebhookEndpointFailingNotice } from "./webhook-endpoint-failing-notice";

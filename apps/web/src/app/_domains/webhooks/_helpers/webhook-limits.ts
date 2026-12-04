@@ -99,7 +99,10 @@ export const WEBHOOK_DELIVERY_CONCURRENCY_CEILING_SELF_HOSTED = 20;
  * How long Deliveries, their Attempts and their Webhook events are kept, from
  * a Delivery's creation.
  */
-export const WEBHOOK_DELIVERY_RETENTION_MS = 30 * DAY_MS;
+export const WEBHOOK_DELIVERY_RETENTION_DAYS = 30;
+
+export const WEBHOOK_DELIVERY_RETENTION_MS =
+  WEBHOOK_DELIVERY_RETENTION_DAYS * DAY_MS;
 
 /** How many Deliveries one page of an endpoint's Delivery log shows. */
 export const WEBHOOK_DELIVERY_LOG_PAGE_SIZE = 50;

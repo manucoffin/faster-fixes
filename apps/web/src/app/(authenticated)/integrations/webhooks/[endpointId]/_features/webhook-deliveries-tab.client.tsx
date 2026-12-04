@@ -1,6 +1,6 @@
 "use client";
 
-import { WEBHOOK_DELIVERY_RETENTION_MS } from "@/app/_domains/webhooks/_helpers/webhook-limits";
+import { WEBHOOK_DELIVERY_RETENTION_DAYS } from "@/app/_domains/webhooks/_helpers/webhook-limits";
 import type { ListWebhookDeliveriesOutput } from "@/app/_domains/webhooks/_services/list-webhook-deliveries";
 import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useTRPC } from "@/lib/trpc/trpc-client";
@@ -38,9 +38,6 @@ import {
   SendWebhookTestEventDialog,
 } from "./send-webhook-test-event-dialog.client";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const RETENTION_DAYS = Math.round(WEBHOOK_DELIVERY_RETENTION_MS / DAY_MS);
-
 type WebhookDeliveriesTabProps = {
   endpointId: string;
   /** The types the endpoint is registered for, to preselect the test event's. */
@@ -69,7 +66,7 @@ export function WebhookDeliveriesTab({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs text-muted-foreground">
-          Deliveries are kept for {RETENTION_DAYS} days.
+          Deliveries are kept for {WEBHOOK_DELIVERY_RETENTION_DAYS} days.
         </p>
         <Button
           variant="outline"
