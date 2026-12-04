@@ -3,7 +3,7 @@
 import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Label } from "@workspace/ui/components/label";
@@ -34,12 +34,21 @@ export function SendWebhookTestEventContent({
   eventTypes,
 }: SendWebhookTestEventContentProps) {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const [type, setType] = useState<WebhookEventType>(
     eventTypes[0] ?? WEBHOOK_EVENT_TYPE_OPTIONS[0].value,
   );
 
   const sendTestEvent = useMutation(
-    trpc.authenticated.integrations.webhookEndpoint.sendTestEvent.mutationOptions(),
+    trpc.authenticated.integrations.webhookEndpoint.sendTestEvent.mutationOptions(
+      {
+        // On settle: a send that failed may still have stored its Delivery.
+        onSettled: () =>
+          queryClient.invalidateQueries(
+            trpc.authenticated.integrations.webhookEndpoint.listDeliveries.pathFilter(),
+          ),
+      },
+    ),
   );
   const result = sendTestEvent.data;
 

@@ -2,6 +2,7 @@
 
 import { WEBHOOK_DELIVERY_RETENTION_MS } from "@/app/_domains/webhooks/_helpers/webhook-limits";
 import type { ListWebhookDeliveriesOutput } from "@/app/_domains/webhooks/_services/list-webhook-deliveries";
+import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
@@ -10,6 +11,7 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -31,12 +33,18 @@ import { Fragment, useState } from "react";
 import { WebhookDeliveryDetail } from "./webhook-delivery-detail.client";
 import { WebhookDeliveryResponse } from "../../../_features/webhooks/webhook-delivery-response";
 import { WebhookDeliveryStatusLabel } from "./webhook-delivery-status";
+import {
+  SendWebhookTestEventButton,
+  SendWebhookTestEventDialog,
+} from "./send-webhook-test-event-dialog.client";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_DAYS = Math.round(WEBHOOK_DELIVERY_RETENTION_MS / DAY_MS);
 
 type WebhookDeliveriesTabProps = {
   endpointId: string;
+  /** The types the endpoint is registered for, to preselect the test event's. */
+  eventTypes: WebhookEventType[];
   /** Why the endpoint's actions are unavailable (Plan, encryption key), null when they are not. */
   actionUnavailableReason: string | null;
 };
@@ -44,9 +52,11 @@ type WebhookDeliveriesTabProps = {
 /** The Delivery log of an endpoint, newest first, a page at a time. */
 export function WebhookDeliveriesTab({
   endpointId,
+  eventTypes,
   actionUnavailableReason,
 }: WebhookDeliveriesTabProps) {
   const trpc = useTRPC();
+  const [isTestEventOpen, setTestEventOpen] = useState(false);
 
   const deliveriesQuery = useInfiniteQuery(
     trpc.authenticated.integrations.webhookEndpoint.listDeliveries.infiniteQueryOptions(
@@ -104,7 +114,10 @@ export function WebhookDeliveriesTab({
               actionUnavailableReason={actionUnavailableReason}
             />
           ) : (
-            <NoDeliveries />
+            <NoDeliveries
+              actionUnavailableReason={actionUnavailableReason}
+              onSendTestEvent={() => setTestEventOpen(true)}
+            />
           );
         },
       })}
@@ -119,11 +132,27 @@ export function WebhookDeliveriesTab({
           {deliveriesQuery.isFetchingNextPage ? "Loading" : "Load more"}
         </Button>
       )}
+
+      {/* Outside the empty state, which the refetch after a send replaces. */}
+      <SendWebhookTestEventDialog
+        endpointId={endpointId}
+        eventTypes={eventTypes}
+        open={isTestEventOpen}
+        onOpenChange={setTestEventOpen}
+      />
     </div>
   );
 }
 
-function NoDeliveries() {
+type NoDeliveriesProps = {
+  actionUnavailableReason: string | null;
+  onSendTestEvent: () => void;
+};
+
+function NoDeliveries({
+  actionUnavailableReason,
+  onSendTestEvent,
+}: NoDeliveriesProps) {
   return (
     <Empty className="border">
       <EmptyHeader>
@@ -132,9 +161,17 @@ function NoDeliveries() {
         </EmptyMedia>
         <EmptyTitle>No deliveries yet</EmptyTitle>
         <EmptyDescription>
-          A delivery appears here each time a subscribed event occurs.
+          A delivery appears here each time a subscribed event occurs. Send a
+          test event to check your endpoint now.
         </EmptyDescription>
       </EmptyHeader>
+      <EmptyContent>
+        <SendWebhookTestEventButton
+          variant="default"
+          unavailableReason={actionUnavailableReason}
+          onClick={onSendTestEvent}
+        />
+      </EmptyContent>
     </Empty>
   );
 }

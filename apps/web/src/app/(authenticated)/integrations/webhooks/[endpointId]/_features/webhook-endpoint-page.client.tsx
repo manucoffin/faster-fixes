@@ -97,6 +97,7 @@ export function WebhookEndpointPage({ endpointId }: WebhookEndpointPageProps) {
               <TabsContent value="deliveries">
                 <WebhookDeliveriesTab
                   endpointId={endpoint.id}
+                  eventTypes={endpoint.eventTypes}
                   actionUnavailableReason={getWebhookActionUnavailableReason(
                     endpoint,
                   )}

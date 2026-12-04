@@ -8,11 +8,15 @@ import {
   AlertTitle,
 } from "@workspace/ui/components/alert";
 import { CircleOff, CirclePause } from "lucide-react";
+import { useState } from "react";
 import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { WebhookEndpointFailingNotice } from "./webhook-endpoint-failing-notice";
-import { SendWebhookTestEventDialog } from "./send-webhook-test-event-dialog.client";
+import {
+  SendWebhookTestEventButton,
+  SendWebhookTestEventDialog,
+} from "./send-webhook-test-event-dialog.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
 
 type WebhookEndpointHeaderProps = {
@@ -26,6 +30,8 @@ type WebhookEndpointHeaderProps = {
 export function WebhookEndpointHeader({
   endpoint,
 }: WebhookEndpointHeaderProps) {
+  const [isTestEventOpen, setTestEventOpen] = useState(false);
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -44,10 +50,15 @@ export function WebhookEndpointHeader({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <SendWebhookTestEventButton
+            unavailableReason={getWebhookActionUnavailableReason(endpoint)}
+            onClick={() => setTestEventOpen(true)}
+          />
           <SendWebhookTestEventDialog
             endpointId={endpoint.id}
             eventTypes={endpoint.eventTypes}
-            unavailableReason={getWebhookActionUnavailableReason(endpoint)}
+            open={isTestEventOpen}
+            onOpenChange={setTestEventOpen}
           />
           <WebhookEndpointMenu
             endpointId={endpoint.id}

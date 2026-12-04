@@ -8,7 +8,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import {
   Tooltip,
@@ -18,26 +17,26 @@ import {
 import { Send } from "lucide-react";
 import { SendWebhookTestEventContent } from "../../../_features/webhooks/send-webhook-test-event-content.client";
 
-type SendWebhookTestEventDialogProps = {
-  endpointId: string;
-  eventTypes: WebhookEventType[];
+type SendWebhookTestEventButtonProps = {
   /** Why a test event cannot be sent, null when it can. */
   unavailableReason: string | null;
+  onClick: () => void;
+  variant?: "default" | "outline";
 };
 
-/** "Send test event" in the endpoint header, and its dialog. */
-export function SendWebhookTestEventDialog({
-  endpointId,
-  eventTypes,
+/** "Send test event", disabled with its reason on hover when unavailable. */
+export function SendWebhookTestEventButton({
   unavailableReason,
-}: SendWebhookTestEventDialogProps) {
+  onClick,
+  variant = "outline",
+}: SendWebhookTestEventButtonProps) {
   if (unavailableReason) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
           {/* A span, since a disabled button fires no hover event. */}
           <span tabIndex={0}>
-            <Button variant="outline" disabled>
+            <Button variant={variant} disabled>
               <Send className="size-4" />
               Send test event
             </Button>
@@ -51,13 +50,33 @@ export function SendWebhookTestEventDialog({
   }
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Send className="size-4" />
-          Send test event
-        </Button>
-      </DialogTrigger>
+    <Button variant={variant} onClick={onClick}>
+      <Send className="size-4" />
+      Send test event
+    </Button>
+  );
+}
+
+type SendWebhookTestEventDialogProps = {
+  endpointId: string;
+  eventTypes: WebhookEventType[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+/**
+ * The "Send test event" dialog, controlled by its opener so that it outlives
+ * the button that opened it (the empty log disappears once the test Delivery
+ * is listed).
+ */
+export function SendWebhookTestEventDialog({
+  endpointId,
+  eventTypes,
+  open,
+  onOpenChange,
+}: SendWebhookTestEventDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Send test event</DialogTitle>
