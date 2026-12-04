@@ -72,6 +72,8 @@ describe("isWebhookDestinationAllowed", () => {
     ["IPv4-mapped private", "::ffff:10.0.0.1"],
     ["NAT64", "64:ff9b::a00:1"],
     ["6to4", "2002:7f00:1::"],
+    ["IPv4-compatible loopback", "::7f00:1"],
+    ["IPv4-compatible public", "::808:808"],
   ])("refuses a %s address (%s)", (_, address) => {
     expect(isWebhookDestinationAllowed(address, noRanges)).toBe(false);
   });
@@ -105,6 +107,23 @@ describe("isWebhookDestinationAllowed", () => {
     expect(isWebhookDestinationAllowed("::ffff:169.254.169.254", policy)).toBe(
       false,
     );
+  });
+
+  it("refuses link-local carried by NAT64 or 6to4 even when the wrapper is listed", () => {
+    const policy = selfHostedWith("64:ff9b::/96,2002::/16,::/96");
+    expect(isWebhookDestinationAllowed("64:ff9b::a9fe:a9fe", policy)).toBe(
+      false,
+    );
+    expect(isWebhookDestinationAllowed("2002:a9fe:a9fe::1", policy)).toBe(
+      false,
+    );
+    expect(isWebhookDestinationAllowed("::a9fe:a9fe", policy)).toBe(false);
+  });
+
+  it("matches the IPv4 address a NAT64 or 6to4 form carries against an IPv4 range", () => {
+    const policy = selfHostedWith("10.0.0.0/8");
+    expect(isWebhookDestinationAllowed("64:ff9b::a00:1", policy)).toBe(true);
+    expect(isWebhookDestinationAllowed("2002:a00:1::", policy)).toBe(true);
   });
 
   it("is not widened by an invalid entry", () => {
