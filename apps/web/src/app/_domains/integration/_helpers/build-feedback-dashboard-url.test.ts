@@ -39,4 +39,13 @@ describe("buildFeedbackDashboardUrl", () => {
       ),
     ).toBe("https://app.example.com/videos/video-1?feedbackId=feedback-1");
   });
+
+  it("builds on the instance URL it is given instead of the environment", () => {
+    expect(
+      buildFeedbackDashboardUrl(
+        { id: "feedback-1", videoId: null },
+        { baseUrl: "https://faster-fixes.example.org" },
+      ),
+    ).toBe("https://faster-fixes.example.org/inbox?feedbackId=feedback-1");
+  });
 });
