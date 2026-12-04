@@ -16,3 +16,6 @@ export const SIGNING_SECRET_OVERLAP_MS = 24 * 60 * 60 * 1000;
 
 /** The prefix of every Signing secret, as Standard Webhooks writes it (ADR-0033). */
 export const SIGNING_SECRET_PREFIX = "whsec_";
+
+/** The longest description an endpoint takes, so a row stays readable. */
+export const WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH = 200;

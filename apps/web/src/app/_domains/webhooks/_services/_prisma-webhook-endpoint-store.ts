@@ -1,5 +1,34 @@
 import { prisma } from "@workspace/db";
-import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
+import type { Prisma } from "@workspace/db/types";
+import type {
+  StoredWebhookEndpoint,
+  WebhookEndpointStore,
+} from "./_webhook-endpoint-store";
+
+const STORED_ENDPOINT_SELECT = {
+  id: true,
+  organizationId: true,
+  url: true,
+  description: true,
+  eventTypes: true,
+  coversAllProjects: true,
+  disabledAt: true,
+  disabledCause: true,
+  createdAt: true,
+  projects: {
+    select: { project: { select: { id: true, name: true } } },
+    orderBy: { project: { name: "asc" } },
+  },
+} satisfies Prisma.WebhookEndpointSelect;
+
+function toStoredEndpoint({
+  projects,
+  ...endpoint
+}: Prisma.WebhookEndpointGetPayload<{
+  select: typeof STORED_ENDPOINT_SELECT;
+}>): StoredWebhookEndpoint {
+  return { ...endpoint, projects: projects.map(({ project }) => project) };
+}
 
 /** The production Webhook endpoint store. */
 export function prismaWebhookEndpointStore(
@@ -17,26 +46,35 @@ export function prismaWebhookEndpointStore(
       const endpoints = await db.webhookEndpoint.findMany({
         where: { organizationId },
         orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          organizationId: true,
-          url: true,
-          description: true,
-          eventTypes: true,
-          coversAllProjects: true,
-          disabledAt: true,
-          disabledCause: true,
-          createdAt: true,
+        select: STORED_ENDPOINT_SELECT,
+      });
+      return endpoints.map(toStoredEndpoint);
+    },
+    countEndpoints(organizationId) {
+      return db.webhookEndpoint.count({ where: { organizationId } });
+    },
+    async findProjectIds({ organizationId, projectIds }) {
+      const projects = await db.project.findMany({
+        where: { organizationId, id: { in: projectIds } },
+        select: { id: true },
+      });
+      return projects.map((project) => project.id);
+    },
+    async createEndpoint({ projectIds, secretEncrypted, ...endpoint }) {
+      // One nested write, so Prisma runs it in a single transaction.
+      const created = await db.webhookEndpoint.create({
+        data: {
+          ...endpoint,
           projects: {
-            select: { project: { select: { id: true, name: true } } },
-            orderBy: { project: { name: "asc" } },
+            create: projectIds.map((projectId) => ({ projectId })),
+          },
+          signingSecrets: {
+            create: { secretEncrypted, createdAt: endpoint.createdAt },
           },
         },
+        select: STORED_ENDPOINT_SELECT,
       });
-      return endpoints.map(({ projects, ...endpoint }) => ({
-        ...endpoint,
-        projects: projects.map(({ project }) => project),
-      }));
+      return toStoredEndpoint(created);
     },
   };
 }

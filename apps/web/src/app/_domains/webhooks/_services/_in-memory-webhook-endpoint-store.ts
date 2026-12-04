@@ -1,25 +1,39 @@
 import type {
+  NewWebhookEndpoint,
   StoredWebhookEndpoint,
   WebhookEndpointStore,
 } from "./_webhook-endpoint-store";
 
 type Member = { organizationId: string; userId: string; role: string };
+type Project = { id: string; organizationId: string; name: string };
+type StoredSigningSecret = {
+  id: string;
+  endpointId: string;
+  secretEncrypted: string;
+  createdAt: Date;
+  expiresAt: Date | null;
+};
 
 /**
- * A Webhook endpoint store over arrays, for tests: `endpoints` and `members`
- * hold the current state.
+ * A Webhook endpoint store over arrays, for tests: `members`, `projects`,
+ * `endpoints` and `signingSecrets` hold the current state.
  */
 export function inMemoryWebhookEndpointStore({
   members = [],
+  projects = [],
   endpoints = [],
 }: {
   members?: Member[];
+  projects?: Project[];
   endpoints?: StoredWebhookEndpoint[];
 } = {}) {
   const state = {
     members: [...members],
+    projects: [...projects],
     endpoints: endpoints.map((endpoint) => ({ ...endpoint })),
+    signingSecrets: [] as StoredSigningSecret[],
   };
+  let created = 0;
 
   const store: WebhookEndpointStore = {
     findMemberRole({ organizationId, userId }) {
@@ -35,6 +49,50 @@ export function inMemoryWebhookEndpointStore({
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
           .map((endpoint) => ({ ...endpoint })),
       );
+    },
+    countEndpoints(organizationId) {
+      return Promise.resolve(
+        state.endpoints.filter(
+          (endpoint) => endpoint.organizationId === organizationId,
+        ).length,
+      );
+    },
+    findProjectIds({ organizationId, projectIds }) {
+      return Promise.resolve(
+        state.projects
+          .filter(
+            (project) =>
+              project.organizationId === organizationId &&
+              projectIds.includes(project.id),
+          )
+          .map((project) => project.id),
+      );
+    },
+    createEndpoint(endpoint: NewWebhookEndpoint) {
+      created += 1;
+      const stored: StoredWebhookEndpoint = {
+        id: `created_endpoint_${created}`,
+        organizationId: endpoint.organizationId,
+        url: endpoint.url,
+        description: endpoint.description,
+        eventTypes: [...endpoint.eventTypes],
+        coversAllProjects: endpoint.coversAllProjects,
+        projects: state.projects
+          .filter((project) => endpoint.projectIds.includes(project.id))
+          .map(({ id, name }) => ({ id, name })),
+        disabledAt: null,
+        disabledCause: null,
+        createdAt: endpoint.createdAt,
+      };
+      state.endpoints.push(stored);
+      state.signingSecrets.push({
+        id: `created_secret_${created}`,
+        endpointId: stored.id,
+        secretEncrypted: endpoint.secretEncrypted,
+        createdAt: endpoint.createdAt,
+        expiresAt: null,
+      });
+      return Promise.resolve({ ...stored });
     },
   };
 

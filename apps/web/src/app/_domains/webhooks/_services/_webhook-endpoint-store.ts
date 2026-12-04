@@ -14,6 +14,21 @@ export type StoredWebhookEndpoint = {
   createdAt: Date;
 };
 
+/** What a new endpoint is stored with, its first Signing secret included. */
+export type NewWebhookEndpoint = {
+  organizationId: string;
+  url: string;
+  description: string | null;
+  eventTypes: string[];
+  coversAllProjects: boolean;
+  /** Empty when it covers every Project. */
+  projectIds: string[];
+  createdById: string;
+  createdAt: Date;
+  /** The first Signing secret, already encrypted. */
+  secretEncrypted: string;
+};
+
 /**
  * What the Webhook endpoint management services read and write. Prisma in
  * production, an in-memory fake in the tests.
@@ -26,4 +41,16 @@ export type WebhookEndpointStore = {
   }): Promise<string | null>;
   /** Every endpoint of the Organization, Disabled ones included, oldest first. */
   listEndpoints(organizationId: string): Promise<StoredWebhookEndpoint[]>;
+  /** How many endpoints the Organization has, Disabled ones included. */
+  countEndpoints(organizationId: string): Promise<number>;
+  /** The ids among `projectIds` that are Projects of the Organization. */
+  findProjectIds(input: {
+    organizationId: string;
+    projectIds: string[];
+  }): Promise<string[]>;
+  /**
+   * Stores the endpoint, its coverage and its first Signing secret together,
+   * or none of them.
+   */
+  createEndpoint(endpoint: NewWebhookEndpoint): Promise<StoredWebhookEndpoint>;
 };

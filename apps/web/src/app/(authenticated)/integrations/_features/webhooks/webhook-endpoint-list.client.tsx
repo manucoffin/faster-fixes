@@ -6,6 +6,7 @@ import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -13,6 +14,7 @@ import {
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { AlertTriangle, Webhook } from "lucide-react";
+import { CreateWebhookEndpointDialog } from "./create-webhook-endpoint-dialog.client";
 import { WebhookEndpointRow } from "./webhook-endpoint-row.client";
 
 export function WebhookEndpointList() {
@@ -59,14 +61,28 @@ export function WebhookEndpointList() {
             status changes.
           </EmptyDescription>
         </EmptyHeader>
+        <EmptyContent>
+          <CreateWebhookEndpointDialog />
+        </EmptyContent>
       </Empty>
     ),
     dataKey: "endpoints",
     Success: ({ data }) => (
-      <div className="flex flex-col divide-y">
-        {data.endpoints.map((endpoint) => (
-          <WebhookEndpointRow key={endpoint.id} endpoint={endpoint} />
-        ))}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y">
+          {data.endpoints.map((endpoint) => (
+            <WebhookEndpointRow key={endpoint.id} endpoint={endpoint} />
+          ))}
+        </div>
+        <div className="flex flex-col items-start gap-2">
+          <CreateWebhookEndpointDialog disabled={!data.canAddEndpoint} />
+          {!data.canAddEndpoint && (
+            <p className="text-sm text-muted-foreground">
+              This organization has the maximum number of webhook endpoints.
+              Delete one before adding another.
+            </p>
+          )}
+        </div>
       </div>
     ),
   });
