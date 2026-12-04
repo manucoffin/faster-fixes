@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { buildTestWebhookEventInput } from "./build-test-webhook-event-input";
 import { buildWebhookEventPayload } from "./build-webhook-event-payload";
+
+function keysOf(value: object) {
+  return Object.keys(value).sort();
+}
 
 const BASE_URL = "https://app.example.com";
 const SCREENSHOT_URL = "https://assets.example.test/signed";
@@ -337,6 +342,20 @@ describe("buildWebhookEventPayload", () => {
       firstSentence: null,
       transcript: { state: "pending", language: null, sentences: [] },
     });
+  });
+
+  it("is fed by the test event's fictitious Feedback with the keys of a real page Feedback", () => {
+    // A key added to the real Feedback fails here until the sample carries it.
+    const { feedback: sample } = buildTestWebhookEventInput({
+      type: "feedback.created",
+      id: "evt_test_1",
+      organizationId: "org_1",
+      baseUrl: BASE_URL,
+      now: OCCURRED_AT,
+    });
+    expect(keysOf(sample)).toEqual(keysOf(pageFeedback));
+    expect(keysOf(sample.project)).toEqual(keysOf(pageFeedback.project));
+    expect(keysOf(sample.reviewer)).toEqual(keysOf(pageFeedback.reviewer));
   });
 
   it("publishes a null transcript for an automatic Recording", () => {
