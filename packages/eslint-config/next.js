@@ -138,6 +138,7 @@ const serviceVerbOptions = {
     "restore",
     "revoke",
     "rotate",
+    "run",
     "select",
     "send",
     "sign",

@@ -38,6 +38,12 @@ export const WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS = 7 * 24 * 60 * 60;
 export const WEBHOOK_EVENT_ID_PREFIX = "evt_";
 
 /**
+ * The prefix of a test Webhook event's public id. A test event is about no
+ * Feedback, so it never loses its payload to a deletion.
+ */
+export const WEBHOOK_TEST_EVENT_ID_PREFIX = "evt_test_";
+
+/**
  * How long one Attempt may take, connection, response headers and the
  * response excerpt included. A receiver acknowledges first and works later.
  */
