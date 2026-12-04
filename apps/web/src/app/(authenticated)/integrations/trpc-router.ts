@@ -3,6 +3,10 @@ import { createWebhookEndpoint } from "@/app/_domains/webhooks/_services/create-
 import { CreateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
 import { deleteWebhookEndpoint } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint";
 import { DeleteWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint.schema";
+import { disableWebhookEndpoint } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint";
+import { DisableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint.schema";
+import { enableWebhookEndpoint } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint";
+import { EnableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint.schema";
 import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
@@ -94,6 +98,22 @@ export const integrationsRouter = router({
       .input(CreateWebhookEndpointSchema)
       .mutation(({ input, ctx }) =>
         createWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
+      ),
+    disable: protectedProcedure
+      .input(DisableWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        disableWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    enable: protectedProcedure
+      .input(EnableWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        enableWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
       ),
     delete: protectedProcedure
       .input(DeleteWebhookEndpointSchema)

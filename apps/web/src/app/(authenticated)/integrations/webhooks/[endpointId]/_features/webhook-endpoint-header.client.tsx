@@ -9,6 +9,7 @@ import {
 } from "@workspace/ui/components/alert";
 import { CircleOff } from "lucide-react";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
+import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
 
 type WebhookEndpointHeaderProps = {
@@ -16,8 +17,8 @@ type WebhookEndpointHeaderProps = {
 };
 
 /**
- * URL, badge, description and coverage, with the menu on the right.
- * "Send test event" joins it there.
+ * URL, badge, description and coverage, with the menu on the right, then
+ * the notices. "Send test event" joins the menu there.
  */
 export function WebhookEndpointHeader({
   endpoint,
@@ -39,8 +40,19 @@ export function WebhookEndpointHeader({
             {getWebhookEndpointSummary(endpoint)}
           </p>
         </div>
-        <WebhookEndpointMenu endpointId={endpoint.id} url={endpoint.url} />
+        <WebhookEndpointMenu
+          endpointId={endpoint.id}
+          url={endpoint.url}
+          isDisabled={endpoint.isDisabled}
+        />
       </div>
+
+      {endpoint.disabled && (
+        <WebhookEndpointDisabledNotice
+          endpointId={endpoint.id}
+          disabled={endpoint.disabled}
+        />
+      )}
 
       {endpoint.coverage.kind === "none" && (
         <Alert>

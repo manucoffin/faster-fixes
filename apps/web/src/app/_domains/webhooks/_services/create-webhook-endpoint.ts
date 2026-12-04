@@ -1,21 +1,20 @@
-import { checkFeatureAccess } from "@/server/auth/subscription";
 import {
   ConflictError,
-  ForbiddenError,
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
-import { prisma } from "@workspace/db";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { getWebhookEndpointUrlRefusalMessage } from "../_helpers/get-webhook-endpoint-url-refusal-message";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
+import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { CreateWebhookEndpointInput } from "./create-webhook-endpoint.schema";
 import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal";
 import { requireWebhookManager } from "./require-webhook-manager";
+import { requireWebhooksFeature } from "./require-webhooks-feature";
 import {
   isWebhooksConfigured,
   signingSecretCipher,
@@ -32,9 +31,6 @@ type CreateWebhookEndpointDependencies = {
   isConfigured: boolean;
   isCloud: boolean;
 };
-
-const hasWebhooksFeatureInPlan = async (organizationId: string) =>
-  (await checkFeatureAccess(organizationId, "webhooks", prisma)).allowed;
 
 /**
  * Registers a Webhook endpoint with its coverage and a first Signing secret,
@@ -63,9 +59,7 @@ export async function createWebhookEndpoint(
 ) {
   await requireWebhookManager({ organizationId, userId }, store);
 
-  if (!(await hasWebhooksFeature(organizationId))) {
-    throw new ForbiddenError("Webhooks are available on Pro and Agency.");
-  }
+  await requireWebhooksFeature(organizationId, hasWebhooksFeature);
 
   if (!isConfigured) {
     throw new PreconditionFailedError(

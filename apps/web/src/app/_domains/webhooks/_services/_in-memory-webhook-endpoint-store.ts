@@ -6,6 +6,7 @@ import type {
 
 type Member = { organizationId: string; userId: string; role: string };
 type Project = { id: string; organizationId: string; name: string };
+type User = { id: string; name: string };
 export type StoredSigningSecret = {
   id: string;
   endpointId: string;
@@ -16,24 +17,28 @@ export type StoredSigningSecret = {
 
 /**
  * A Webhook endpoint store over arrays, for tests: `members`, `projects`,
- * `endpoints` and `signingSecrets` hold the current state.
+ * `endpoints`, `signingSecrets` and `users` hold the current state.
  */
 export function inMemoryWebhookEndpointStore({
   members = [],
   projects = [],
   endpoints = [],
   signingSecrets = [],
+  users = [],
 }: {
   members?: Member[];
   projects?: Project[];
   endpoints?: StoredWebhookEndpoint[];
   signingSecrets?: StoredSigningSecret[];
+  /** The Users a disable can name, by id. */
+  users?: User[];
 } = {}) {
   const state = {
     members: [...members],
     projects: [...projects],
     endpoints: endpoints.map((endpoint) => ({ ...endpoint })),
     signingSecrets: signingSecrets.map((secret) => ({ ...secret })),
+    users: [...users],
   };
   let created = 0;
 
@@ -100,6 +105,8 @@ export function inMemoryWebhookEndpointStore({
         disabledAt: null,
         disabledCause: null,
         disabledBy: null,
+        failingSince: null,
+        failureEmailSent: false,
         createdAt: endpoint.createdAt,
       };
       state.endpoints.push(stored);
@@ -119,6 +126,32 @@ export function inMemoryWebhookEndpointStore({
         state.signingSecrets,
         (secret) => secret.endpointId === endpointId,
       );
+      return Promise.resolve();
+    },
+    disableEndpoint({ endpointId, disabledAt, disabledCause, disabledById }) {
+      // In place, so the arrays handed to the test see the change.
+      const endpoint = state.endpoints.find((e) => e.id === endpointId);
+      if (endpoint) {
+        const user = state.users.find((u) => u.id === disabledById);
+        Object.assign(endpoint, {
+          disabledAt,
+          disabledCause,
+          disabledBy: user ? { ...user } : null,
+        });
+      }
+      return Promise.resolve();
+    },
+    enableEndpoint(endpointId) {
+      const endpoint = state.endpoints.find((e) => e.id === endpointId);
+      if (endpoint) {
+        Object.assign(endpoint, {
+          disabledAt: null,
+          disabledCause: null,
+          disabledBy: null,
+          failingSince: null,
+          failureEmailSent: false,
+        });
+      }
       return Promise.resolve();
     },
   };
@@ -150,6 +183,8 @@ export function buildStoredWebhookEndpoint(
     disabledAt: null,
     disabledCause: null,
     disabledBy: null,
+    failingSince: null,
+    failureEmailSent: false,
     createdAt: new Date(Date.UTC(2026, 11, 1, 0, sequence)),
     ...overrides,
   };

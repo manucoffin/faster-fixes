@@ -15,6 +15,8 @@ const STORED_ENDPOINT_SELECT = {
   disabledAt: true,
   disabledCause: true,
   disabledBy: { select: { id: true, name: true } },
+  failingSince: true,
+  failureEmailSent: true,
   createdAt: true,
   projects: {
     select: { project: { select: { id: true, name: true } } },
@@ -94,6 +96,24 @@ export function prismaWebhookEndpointStore(
       // The relations cascade to the coverage, Signing secrets, Deliveries
       // and Attempts.
       await db.webhookEndpoint.delete({ where: { id: endpointId } });
+    },
+    async disableEndpoint({ endpointId, ...disabled }) {
+      await db.webhookEndpoint.update({
+        where: { id: endpointId },
+        data: disabled,
+      });
+    },
+    async enableEndpoint(endpointId) {
+      await db.webhookEndpoint.update({
+        where: { id: endpointId },
+        data: {
+          disabledAt: null,
+          disabledCause: null,
+          disabledById: null,
+          failingSince: null,
+          failureEmailSent: false,
+        },
+      });
     },
   };
 }

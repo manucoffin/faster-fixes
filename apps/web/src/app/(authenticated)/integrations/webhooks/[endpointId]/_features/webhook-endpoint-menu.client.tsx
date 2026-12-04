@@ -5,23 +5,28 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pause, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DeleteWebhookEndpointDialog } from "./delete-webhook-endpoint-dialog.client";
+import { useToggleWebhookEndpoint } from "./use-toggle-webhook-endpoint";
 
 type WebhookEndpointMenuProps = {
   endpointId: string;
   url: string;
+  isDisabled: boolean;
 };
 
-/** The header menu. Disable and enable join it above "Delete endpoint". */
+/** The header menu: disable or enable, and delete. */
 export function WebhookEndpointMenu({
   endpointId,
   url,
+  isDisabled,
 }: WebhookEndpointMenuProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const { disable, enable, isPending } = useToggleWebhookEndpoint(endpointId);
 
   return (
     <>
@@ -32,6 +37,18 @@ export function WebhookEndpointMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {isDisabled ? (
+            <DropdownMenuItem disabled={isPending} onSelect={enable}>
+              <Play className="size-4" />
+              Enable endpoint
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem disabled={isPending} onSelect={disable}>
+              <Pause className="size-4" />
+              Disable endpoint
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setIsDeleteOpen(true)}

@@ -1,4 +1,5 @@
 import type { SigningSecretState } from "../_types/signing-secret";
+import type { WebhookEndpointDisabledCause } from "../_types/webhook-endpoint-disabled-cause";
 
 /** A Webhook endpoint as the management services read it. Never a secret. */
 export type StoredWebhookEndpoint = {
@@ -15,6 +16,10 @@ export type StoredWebhookEndpoint = {
   disabledCause: string | null;
   /** The User who disabled it, null when not Disabled or when the User is gone. */
   disabledBy: { id: string; name: string } | null;
+  /** Health: the start of the current failure streak, null when not failing. */
+  failingSince: Date | null;
+  /** Health: whether the "first failed Delivery" email went out for the streak. */
+  failureEmailSent: boolean;
   createdAt: Date;
 };
 
@@ -66,4 +71,16 @@ export type WebhookEndpointStore = {
    * Attempts.
    */
   deleteEndpoint(endpointId: string): Promise<void>;
+  /** Marks the endpoint Disabled, with the date, the cause and the User. */
+  disableEndpoint(input: {
+    endpointId: string;
+    disabledAt: Date;
+    disabledCause: WebhookEndpointDisabledCause;
+    disabledById: string | null;
+  }): Promise<void>;
+  /**
+   * Clears the Disabled fields and resets the health fields, so the failure
+   * clock restarts.
+   */
+  enableEndpoint(endpointId: string): Promise<void>;
 };
