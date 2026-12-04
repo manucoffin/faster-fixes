@@ -1,5 +1,5 @@
-// The fixed limits of Webhook endpoints and their Signing secrets, each a
-// named constant so changing one is a one-line change.
+// The fixed limits of Webhook endpoints, their Signing secrets and their
+// Webhook events, each a named constant so changing one is a one-line change.
 
 /**
  * The most Webhook endpoints an Organization has on the cloud, Disabled ones
@@ -19,3 +19,9 @@ export const SIGNING_SECRET_PREFIX = "whsec_";
 
 /** The longest description an endpoint takes, so a row stays readable. */
 export const WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH = 200;
+
+/**
+ * The largest Webhook event payload, in bytes of its UTF-8 JSON text. Above
+ * it, the size fallback removes whole fields rather than drop the event.
+ */
+export const WEBHOOK_EVENT_PAYLOAD_CEILING_BYTES = 1_048_576;
