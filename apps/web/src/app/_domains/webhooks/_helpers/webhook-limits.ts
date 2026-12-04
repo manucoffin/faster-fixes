@@ -36,3 +36,12 @@ export const WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS = 7 * 24 * 60 * 60;
 
 /** The prefix of a Webhook event's public id. Only the prefix is a contract. */
 export const WEBHOOK_EVENT_ID_PREFIX = "evt_";
+
+/**
+ * How long one Attempt may take, connection, response headers and the
+ * response excerpt included. A receiver acknowledges first and works later.
+ */
+export const WEBHOOK_ATTEMPT_TIMEOUT_MS = 10_000;
+
+/** How much of a response body an Attempt keeps, in bytes. The rest is not read. */
+export const WEBHOOK_RESPONSE_EXCERPT_BYTES = 1024;
