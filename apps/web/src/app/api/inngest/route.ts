@@ -27,6 +27,7 @@ import { syncGitHubIssueStatus } from "@/app/_domains/integration/_services/gith
 import { syncJiraIssueStatus } from "@/app/_domains/integration/_services/jira/sync-jira-issue-status.inngest";
 import { syncLinearIssueStatus } from "@/app/_domains/integration/_services/linear/sync-linear-issue-status.inngest";
 import { updateSlackFeedbackMessage } from "@/app/_domains/integration/_services/slack/update-slack-feedback-message.inngest";
+import { publishFeedbackStatusChanged } from "@/app/_domains/webhooks/_services/publish-feedback-status-changed.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -63,5 +64,6 @@ export const { GET, POST, PUT } = serve({
     reapAbandonedVideoUploads,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
+    publishFeedbackStatusChanged,
   ],
 });
