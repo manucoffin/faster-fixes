@@ -11,6 +11,7 @@ import { CircleOff, CirclePause } from "lucide-react";
 import { getWebhookActionUnavailableReason } from "./get-webhook-action-unavailable-reason";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
+import { WebhookEndpointFailingNotice } from "./webhook-endpoint-failing-notice";
 import { SendWebhookTestEventDialog } from "./send-webhook-test-event-dialog.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
 
@@ -33,7 +34,7 @@ export function WebhookEndpointHeader({
             <h1 className="min-w-0 truncate font-mono text-lg font-medium">
               {endpoint.url}
             </h1>
-            <WebhookEndpointBadge isDisabled={endpoint.isDisabled} />
+            <WebhookEndpointBadge health={endpoint.health.kind} />
           </div>
           {endpoint.description && (
             <p className="text-sm">{endpoint.description}</p>
@@ -51,7 +52,7 @@ export function WebhookEndpointHeader({
           <WebhookEndpointMenu
             endpointId={endpoint.id}
             url={endpoint.url}
-            isDisabled={endpoint.isDisabled}
+            isDisabled={endpoint.health.kind === "disabled"}
             canToggle={endpoint.hasWebhooksFeature}
           />
         </div>
@@ -63,6 +64,10 @@ export function WebhookEndpointHeader({
           disabled={endpoint.disabled}
           canEnable={endpoint.hasWebhooksFeature}
         />
+      )}
+
+      {endpoint.health.kind === "failing" && (
+        <WebhookEndpointFailingNotice health={endpoint.health} />
       )}
 
       {!endpoint.hasWebhooksFeature && (

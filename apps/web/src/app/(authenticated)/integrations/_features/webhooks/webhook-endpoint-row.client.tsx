@@ -23,7 +23,7 @@ export function WebhookEndpointRow({ endpoint }: WebhookEndpointRowProps) {
           {getWebhookEndpointSummary(endpoint)}
         </span>
       </div>
-      <WebhookEndpointBadge isDisabled={endpoint.isDisabled} />
+      <WebhookEndpointBadge health={endpoint.health.kind} />
       <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );

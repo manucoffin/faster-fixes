@@ -1,12 +1,17 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
-import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
+import {
+  WEBHOOK_ENDPOINT_CEILING,
+  WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS,
+} from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
+
+const NOW = new Date("2026-12-04T12:00:00Z");
 
 const members = [
   { organizationId: "org_1", userId: "owner_1", role: "owner" },
@@ -25,6 +30,7 @@ function list(
     { organizationId: "org_1", userId },
     {
       store,
+      now: () => NOW,
       isCloud,
       isConfigured,
       hasWebhooksFeature: async () => hasWebhooksFeature,
@@ -71,7 +77,7 @@ describe("listWebhookEndpoints", () => {
           kind: "projects",
           projects: [{ id: "project_1", name: "Storefront" }],
         },
-        isDisabled: false,
+        health: { kind: "active" },
       },
     ]);
     expect(JSON.stringify(result)).not.toMatch(/secret/i);
@@ -102,7 +108,35 @@ describe("listWebhookEndpoints", () => {
       }),
     ]);
 
-    expect(result.endpoints[0]?.isDisabled).toBe(true);
+    expect(result.endpoints[0]?.health).toEqual({ kind: "disabled" });
+  });
+
+  it("marks an endpoint whose Attempts are failing, with its Disabled date", async () => {
+    const failingSince = new Date("2026-12-03T08:00:00Z");
+    const result = await list("owner_1", [
+      buildStoredWebhookEndpoint({ failingSince }),
+    ]);
+
+    expect(result.endpoints[0]?.health).toEqual({
+      kind: "failing",
+      since: failingSince,
+      disablesAt: new Date(
+        failingSince.getTime() + WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS,
+      ),
+      disablesAtNextFailure: false,
+    });
+  });
+
+  it("marks a Disabled endpoint Disabled, never Failing", async () => {
+    const result = await list("owner_1", [
+      buildStoredWebhookEndpoint({
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+        failingSince: new Date("2026-11-28T08:00:00Z"),
+      }),
+    ]);
+
+    expect(result.endpoints[0]?.health).toEqual({ kind: "disabled" });
   });
 
   it("drops a stored type the catalogue no longer holds", async () => {

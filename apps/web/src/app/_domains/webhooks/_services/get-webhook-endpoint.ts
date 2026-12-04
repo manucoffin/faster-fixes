@@ -34,14 +34,15 @@ export async function getWebhookEndpoint(
     store,
   );
 
+  const at = now();
   const secrets = await store.listSigningSecretStates(endpoint.id);
   // A valid secret with an expiry is the previous one, inside its overlap.
-  const previous = getValidSigningSecrets(secrets, now()).find(
+  const previous = getValidSigningSecrets(secrets, at).find(
     (secret) => secret.expiresAt !== null,
   );
 
   return {
-    ...toWebhookEndpointRow(endpoint),
+    ...toWebhookEndpointRow(endpoint, at),
     disabled: endpoint.disabledAt
       ? {
           at: endpoint.disabledAt,
