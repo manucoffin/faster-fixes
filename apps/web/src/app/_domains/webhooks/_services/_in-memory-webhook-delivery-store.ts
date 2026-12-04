@@ -215,6 +215,38 @@ export function inMemoryWebhookDeliveryStore({
         }),
       );
     },
+    findDelivery({ endpointId, deliveryId }) {
+      const delivery = state.deliveries.find(
+        ({ id, endpointId: owner }) =>
+          id === deliveryId && owner === endpointId,
+      );
+      const event = state.events.find(
+        ({ id }) => id === delivery?.webhookEventId,
+      );
+      if (!delivery || !event) return Promise.resolve(null);
+
+      return Promise.resolve({
+        id: delivery.id,
+        status: delivery.status,
+        isTest: delivery.isTest,
+        createdAt: delivery.createdAt ?? new Date(0),
+        completedAt: delivery.completedAt,
+        nextAttemptAt: delivery.nextAttemptAt,
+        stopReason: delivery.stopReason,
+        webhookEvent: {
+          publicId: event.publicId,
+          type: event.type ?? "feedback.created",
+          payload: event.payload,
+          feedbackId: event.feedbackId,
+          projectId: event.projectId,
+        },
+        attempts: state.attempts
+          .map((attempt, index) => ({ ...attempt, id: `attempt_${index}` }))
+          .filter((attempt) => attempt.deliveryId === delivery.id)
+          .sort((a, b) => a.attemptedAt.getTime() - b.attemptedAt.getTime())
+          .map(({ deliveryId: _, ...attempt }) => attempt),
+      });
+    },
   };
 
   return { store, logStore, ...state };

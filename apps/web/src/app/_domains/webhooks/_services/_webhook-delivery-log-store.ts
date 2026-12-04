@@ -1,4 +1,5 @@
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
+import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-reason";
 
 /** One Delivery as a row of the endpoint's log shows it. */
 export type WebhookDeliveryLogItem = {
@@ -17,6 +18,45 @@ export type WebhookDeliveryLogItem = {
   } | null;
 };
 
+/** One Attempt as the open Delivery shows it. */
+export type WebhookDeliveryLogAttempt = {
+  id: string;
+  attemptedAt: Date;
+  durationMs: number | null;
+  /** The response code, null when no response was read. */
+  responseStatus: number | null;
+  /** The failure reason's sentence, as stored, null when a response was read. */
+  failureReason: string | null;
+  /** The first 1 KB of the response body. */
+  responseBody: string | null;
+  /** The headers as sent. */
+  requestHeaders: Record<string, string>;
+  isManual: boolean;
+};
+
+/** One Delivery as it opens in the log, with its Webhook event and Attempts. */
+export type WebhookDeliveryLogDetail = {
+  id: string;
+  status: WebhookDeliveryStatus;
+  isTest: boolean;
+  createdAt: Date;
+  completedAt: Date | null;
+  nextAttemptAt: Date | null;
+  stopReason: WebhookDeliveryStopReason | null;
+  webhookEvent: {
+    publicId: string;
+    type: string;
+    /** The snapshot every Attempt sends, null once removed. */
+    payload: unknown;
+    /** Null once the Feedback is deleted. */
+    feedbackId: string | null;
+    /** Null once the Project is deleted. */
+    projectId: string | null;
+  };
+  /** Every Attempt, oldest first. */
+  attempts: WebhookDeliveryLogAttempt[];
+};
+
 /**
  * What the Delivery log reads. Prisma in production, the in-memory Webhook
  * delivery store in the tests.
@@ -31,4 +71,9 @@ export type WebhookDeliveryLogStore = {
     cursor: string | null;
     limit: number;
   }): Promise<WebhookDeliveryLogItem[]>;
+  /** One Delivery of the endpoint, null when it does not exist or is another endpoint's. */
+  findDelivery(input: {
+    endpointId: string;
+    deliveryId: string;
+  }): Promise<WebhookDeliveryLogDetail | null>;
 };

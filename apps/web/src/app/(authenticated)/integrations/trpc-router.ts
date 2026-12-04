@@ -11,6 +11,8 @@ import { enableWebhookEndpoint } from "@/app/_domains/webhooks/_services/enable-
 import { EnableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint.schema";
 import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
+import { getWebhookDelivery } from "@/app/_domains/webhooks/_services/get-webhook-delivery";
+import { GetWebhookDeliverySchema } from "@/app/_domains/webhooks/_services/get-webhook-delivery.schema";
 import { listWebhookDeliveries } from "@/app/_domains/webhooks/_services/list-webhook-deliveries";
 import { ListWebhookDeliveriesSchema } from "@/app/_domains/webhooks/_services/list-webhook-deliveries.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
@@ -110,6 +112,15 @@ export const integrationsRouter = router({
         listWebhookDeliveries({
           endpointId: input.endpointId,
           cursor: input.cursor,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    getDelivery: protectedProcedure
+      .input(GetWebhookDeliverySchema)
+      .query(({ input, ctx }) =>
+        getWebhookDelivery({
+          endpointId: input.endpointId,
+          deliveryId: input.deliveryId,
           userId: ctx.session.user.id,
         }),
       ),

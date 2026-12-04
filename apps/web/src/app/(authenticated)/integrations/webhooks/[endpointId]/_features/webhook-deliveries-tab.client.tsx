@@ -26,7 +26,9 @@ import {
 } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
-import { AlertCircle, RefreshCw, Send } from "lucide-react";
+import { AlertCircle, ChevronRight, RefreshCw, Send } from "lucide-react";
+import { Fragment, useState } from "react";
+import { WebhookDeliveryDetail } from "./webhook-delivery-detail.client";
 import { WebhookDeliveryResponse } from "./webhook-delivery-response";
 import { WebhookDeliveryStatusLabel } from "./webhook-delivery-status";
 
@@ -93,7 +95,7 @@ export function WebhookDeliveriesTab({
         Success: ({ data }) => {
           const deliveries = data?.pages.flatMap((page) => page.items) ?? [];
           return deliveries.length > 0 ? (
-            <DeliveriesTable deliveries={deliveries} />
+            <DeliveriesTable endpointId={endpointId} deliveries={deliveries} />
           ) : (
             <NoDeliveries />
           );
@@ -131,15 +133,19 @@ function NoDeliveries() {
 }
 
 type DeliveriesTableProps = {
+  endpointId: string;
   deliveries: ListWebhookDeliveriesOutput["items"];
 };
 
-function DeliveriesTable({ deliveries }: DeliveriesTableProps) {
+function DeliveriesTable({ endpointId, deliveries }: DeliveriesTableProps) {
+  const [openId, setOpenId] = useState<string | null>(null);
+
   return (
     <div className="rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-8" />
             <TableHead>Status</TableHead>
             <TableHead>Event</TableHead>
             <TableHead>Last response</TableHead>
@@ -148,41 +154,73 @@ function DeliveriesTable({ deliveries }: DeliveriesTableProps) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {deliveries.map((delivery) => (
-            <TableRow key={delivery.id}>
-              <TableCell>
-                <WebhookDeliveryStatusLabel status={delivery.status} />
-              </TableCell>
-              <TableCell>
-                <span className="flex items-center gap-2">
-                  <code className="text-xs">{delivery.eventType}</code>
-                  {delivery.isTest && (
-                    <Badge variant="secondary" className="font-normal">
-                      Test
-                    </Badge>
-                  )}
-                </span>
-              </TableCell>
-              <TableCell>
-                {/* A pending Delivery has not been sent: no response to show. */}
-                {delivery.lastAttempt && (
-                  <WebhookDeliveryResponse
-                    responseStatus={delivery.lastAttempt.responseStatus}
-                    durationMs={delivery.lastAttempt.durationMs}
-                  />
+          {deliveries.map((delivery) => {
+            const isOpen = delivery.id === openId;
+            return (
+              <Fragment key={delivery.id}>
+                <TableRow
+                  className="cursor-pointer"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenId(isOpen ? null : delivery.id)}
+                >
+                  <TableCell>
+                    <ChevronRight
+                      className={cn(
+                        "size-4 text-muted-foreground transition-transform",
+                        isOpen && "rotate-90",
+                      )}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <WebhookDeliveryStatusLabel status={delivery.status} />
+                  </TableCell>
+                  <TableCell>
+                    <span className="flex items-center gap-2">
+                      <code className="text-xs">{delivery.eventType}</code>
+                      {delivery.isTest && (
+                        <Badge variant="secondary" className="font-normal">
+                          Test
+                        </Badge>
+                      )}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {/* A pending Delivery has not been sent: no response to show. */}
+                    {delivery.lastAttempt && (
+                      <WebhookDeliveryResponse
+                        responseStatus={delivery.lastAttempt.responseStatus}
+                        durationMs={delivery.lastAttempt.durationMs}
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {delivery.attemptCount}
+                  </TableCell>
+                  <TableCell
+                    className="text-right text-xs text-muted-foreground"
+                    title={delivery.createdAt.toLocaleString("en-US")}
+                  >
+                    {formatDistanceToNow(delivery.createdAt, {
+                      addSuffix: true,
+                    })}
+                  </TableCell>
+                </TableRow>
+                {isOpen && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={6}
+                      className="bg-muted/20 p-4 whitespace-normal"
+                    >
+                      <WebhookDeliveryDetail
+                        endpointId={endpointId}
+                        deliveryId={delivery.id}
+                      />
+                    </TableCell>
+                  </TableRow>
                 )}
-              </TableCell>
-              <TableCell className="text-xs text-muted-foreground">
-                {delivery.attemptCount}
-              </TableCell>
-              <TableCell
-                className="text-right text-xs text-muted-foreground"
-                title={delivery.createdAt.toLocaleString("en-US")}
-              >
-                {formatDistanceToNow(delivery.createdAt, { addSuffix: true })}
-              </TableCell>
-            </TableRow>
-          ))}
+              </Fragment>
+            );
+          })}
         </TableBody>
       </Table>
     </div>

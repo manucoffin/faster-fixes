@@ -1,6 +1,11 @@
 import { prisma } from "@workspace/db";
+import { z } from "zod";
 import { WebhookDeliveryStatusEnum } from "../_helpers/webhook-delivery-status";
+import { WebhookDeliveryStopReasonEnum } from "../_helpers/webhook-delivery-stop-reason";
 import type { WebhookDeliveryLogStore } from "./_webhook-delivery-log-store";
+
+// The Attempt service stores the headers it sent as a flat string record.
+const RequestHeadersSchema = z.record(z.string(), z.string());
 
 /** The production Delivery log store. */
 export function prismaWebhookDeliveryLogStore(
@@ -47,6 +52,55 @@ export function prismaWebhookDeliveryLogStore(
           };
         },
       );
+    },
+    async findDelivery({ endpointId, deliveryId }) {
+      const delivery = await db.webhookDelivery.findFirst({
+        where: { id: deliveryId, endpointId },
+        select: {
+          id: true,
+          status: true,
+          isTest: true,
+          createdAt: true,
+          completedAt: true,
+          nextAttemptAt: true,
+          stopReason: true,
+          webhookEvent: {
+            select: {
+              publicId: true,
+              type: true,
+              payload: true,
+              feedbackId: true,
+              projectId: true,
+            },
+          },
+          attempts: {
+            orderBy: [{ attemptedAt: "asc" }, { id: "asc" }],
+            select: {
+              id: true,
+              attemptedAt: true,
+              durationMs: true,
+              responseStatus: true,
+              failureReason: true,
+              responseBody: true,
+              requestHeaders: true,
+              isManual: true,
+            },
+          },
+        },
+      });
+      if (!delivery) return null;
+
+      return {
+        ...delivery,
+        status: WebhookDeliveryStatusEnum.parse(delivery.status),
+        stopReason: WebhookDeliveryStopReasonEnum.nullable().parse(
+          delivery.stopReason,
+        ),
+        attempts: delivery.attempts.map((attempt) => ({
+          ...attempt,
+          requestHeaders: RequestHeadersSchema.parse(attempt.requestHeaders),
+        })),
+      };
     },
   };
 }
