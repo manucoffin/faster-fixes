@@ -1,7 +1,6 @@
 "use client";
 
 import type { WebhookEndpointFieldsInput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
-import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
@@ -23,12 +22,7 @@ import {
 } from "@workspace/ui/components/radio-group";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useFormContext, useWatch } from "react-hook-form";
-
-// The catalogue as the form offers it. None is preselected (ADR-0030).
-const EVENT_TYPE_OPTIONS: { value: WebhookEventType; label: string }[] = [
-  { value: "feedback.created", label: "Feedback submitted" },
-  { value: "feedback.status_changed", label: "Feedback status changed" },
-];
+import { WEBHOOK_EVENT_TYPE_OPTIONS } from "./webhook-event-type-options";
 
 type WebhookEndpointFieldsProps = {
   disabled?: boolean;
@@ -99,7 +93,7 @@ export function WebhookEndpointFields({
               Only the events you choose are sent to this endpoint.
             </FormDescription>
             <div className="flex flex-col gap-2">
-              {EVENT_TYPE_OPTIONS.map((option) => (
+              {WEBHOOK_EVENT_TYPE_OPTIONS.map((option) => (
                 <div key={option.value} className="flex items-center gap-2">
                   <Checkbox
                     id={`webhook-event-${option.value}`}

@@ -19,6 +19,8 @@ import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-web
 import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
 import { getWebhookSigningSecret } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret";
 import { GetWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret.schema";
+import { sendWebhookTestEvent } from "@/app/_domains/webhooks/_services/send-webhook-test-event";
+import { SendWebhookTestEventSchema } from "@/app/_domains/webhooks/_services/send-webhook-test-event.schema";
 import { rotateWebhookSigningSecret } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret";
 import { RotateWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret.schema";
 import { updateWebhookEndpoint } from "@/app/_domains/webhooks/_services/update-webhook-endpoint";
@@ -147,6 +149,16 @@ export const integrationsRouter = router({
       .mutation(({ input, ctx }) =>
         enableWebhookEndpoint({
           endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Waits for the one Attempt, at most its 10 second timeout.
+    sendTestEvent: protectedProcedure
+      .input(SendWebhookTestEventSchema)
+      .mutation(({ input, ctx }) =>
+        sendWebhookTestEvent({
+          endpointId: input.endpointId,
+          type: input.type,
           userId: ctx.session.user.id,
         }),
       ),

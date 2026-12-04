@@ -29,7 +29,7 @@ import { formatDistanceToNow } from "date-fns";
 import { AlertCircle, ChevronRight, RefreshCw, Send } from "lucide-react";
 import { Fragment, useState } from "react";
 import { WebhookDeliveryDetail } from "./webhook-delivery-detail.client";
-import { WebhookDeliveryResponse } from "./webhook-delivery-response";
+import { WebhookDeliveryResponse } from "../../../_features/webhooks/webhook-delivery-response";
 import { WebhookDeliveryStatusLabel } from "./webhook-delivery-status";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

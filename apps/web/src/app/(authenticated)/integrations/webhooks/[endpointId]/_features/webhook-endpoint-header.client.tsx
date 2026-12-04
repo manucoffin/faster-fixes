@@ -10,6 +10,7 @@ import {
 import { CircleOff, CirclePause } from "lucide-react";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
+import { SendWebhookTestEventDialog } from "./send-webhook-test-event-dialog.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
 
 type WebhookEndpointHeaderProps = {
@@ -18,7 +19,7 @@ type WebhookEndpointHeaderProps = {
 
 /**
  * URL, badge, description and coverage, with the menu on the right, then
- * the notices. "Send test event" joins the menu there.
+ * the notices.
  */
 export function WebhookEndpointHeader({
   endpoint,
@@ -40,12 +41,19 @@ export function WebhookEndpointHeader({
             {getWebhookEndpointSummary(endpoint)}
           </p>
         </div>
-        <WebhookEndpointMenu
-          endpointId={endpoint.id}
-          url={endpoint.url}
-          isDisabled={endpoint.isDisabled}
-          canToggle={endpoint.hasWebhooksFeature}
-        />
+        <div className="flex items-center gap-2">
+          <SendWebhookTestEventDialog
+            endpointId={endpoint.id}
+            eventTypes={endpoint.eventTypes}
+            unavailableReason={getTestEventUnavailableReason(endpoint)}
+          />
+          <WebhookEndpointMenu
+            endpointId={endpoint.id}
+            url={endpoint.url}
+            isDisabled={endpoint.isDisabled}
+            canToggle={endpoint.hasWebhooksFeature}
+          />
+        </div>
       </div>
 
       {endpoint.disabled && (
@@ -80,4 +88,16 @@ export function WebhookEndpointHeader({
       )}
     </div>
   );
+}
+
+/** The same refusals as the service, so the button never leads to one. */
+function getTestEventUnavailableReason({
+  hasWebhooksFeature,
+  isConfigured,
+}: GetWebhookEndpointOutput) {
+  if (!hasWebhooksFeature) return "Webhooks are available on Pro and Agency.";
+  if (!isConfigured) {
+    return "Webhooks are not configured on this instance. Set WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY to enable them.";
+  }
+  return null;
 }

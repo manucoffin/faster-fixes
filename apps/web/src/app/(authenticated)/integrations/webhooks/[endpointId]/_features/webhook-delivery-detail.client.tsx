@@ -21,7 +21,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { AlertCircle, FileX } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { WebhookDeliveryResponse } from "./webhook-delivery-response";
+import { WebhookDeliveryResponse } from "../../../_features/webhooks/webhook-delivery-response";
 
 const STOP_REASON_MESSAGE: Record<WebhookDeliveryStopReason, string> = {
   endpoint_disabled: "Stopped because the endpoint was disabled.",

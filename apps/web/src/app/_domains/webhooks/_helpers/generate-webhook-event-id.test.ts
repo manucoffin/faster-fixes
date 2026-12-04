@@ -9,8 +9,16 @@ describe("generateWebhookEventId", () => {
     expect(id.startsWith("evt_test_")).toBe(false);
   });
 
+  it("opens with evt_test_ for a test event", () => {
+    expect(generateWebhookEventId({ isTest: true })).toMatch(
+      /^evt_test_[0-9a-f]{32}$/,
+    );
+  });
+
   it("returns a different id each time", () => {
-    const ids = new Set(Array.from({ length: 100 }, generateWebhookEventId));
+    const ids = new Set(
+      Array.from({ length: 100 }, () => generateWebhookEventId()),
+    );
     expect(ids.size).toBe(100);
   });
 });

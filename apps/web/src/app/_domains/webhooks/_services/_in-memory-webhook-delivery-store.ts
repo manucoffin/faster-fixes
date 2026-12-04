@@ -3,6 +3,7 @@ import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-
 import type { WebhookEndpointDisabledCause } from "../_types/webhook-endpoint-disabled-cause";
 import type { StoredSigningSecret } from "./_in-memory-webhook-endpoint-store";
 import type { WebhookDeliveryLogStore } from "./_webhook-delivery-log-store";
+import type { WebhookTestEventStore } from "./_webhook-test-event-store";
 import type {
   NewWebhookAttempt,
   WebhookDeliveryStore,
@@ -26,6 +27,8 @@ type StoredEvent = {
   projectId: string | null;
   /** Defaults to `feedback.created`. */
   type?: string;
+  organizationId?: string;
+  occurredAt?: Date;
 };
 
 type StoredDelivery = {
@@ -49,7 +52,8 @@ const UNDER_WAY: readonly WebhookDeliveryStatus[] = ["pending", "retrying"];
  * A Webhook delivery store over arrays, for tests: `endpoints`,
  * `signingSecrets`, `events`, `deliveries` and `attempts` hold the current
  * state, and a test may change them between two Attempts. `logStore` reads
- * the same state as the Delivery log does.
+ * the same state as the Delivery log does, and `testEventStore` writes a test
+ * Webhook event into it.
  */
 export function inMemoryWebhookDeliveryStore({
   endpoints = [],
@@ -249,5 +253,30 @@ export function inMemoryWebhookDeliveryStore({
     },
   };
 
-  return { store, logStore, ...state };
+  const testEventStore: WebhookTestEventStore = {
+    createTestDelivery({ endpointId, createdAt, ...event }) {
+      const webhookEventId = `event_${state.events.length + 1}`;
+      const deliveryId = `delivery_${state.deliveries.length + 1}`;
+      state.events.push({
+        ...event,
+        id: webhookEventId,
+        feedbackId: null,
+        projectId: null,
+      });
+      state.deliveries.push({
+        id: deliveryId,
+        webhookEventId,
+        endpointId,
+        status: "pending",
+        isTest: true,
+        nextAttemptAt: null,
+        stopReason: null,
+        completedAt: null,
+        createdAt,
+      });
+      return Promise.resolve({ deliveryId });
+    },
+  };
+
+  return { store, logStore, testEventStore, ...state };
 }
