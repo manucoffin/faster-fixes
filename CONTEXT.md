@@ -41,7 +41,7 @@ The capture of the Reviewer's viewport taken at the moment of Selection, or at t
 _Avoid_: Capture (the act of taking it), Image, Attachment.
 
 **Recording**:
-A demonstration over time of what happened on the page, attached to a Feedback. In both its forms it is a reconstruction of the page, not a film of the screen: it shows nothing outside the page. It takes one of two forms, told apart by whether the Reviewer made it on purpose. The **automatic Recording** is the replay of the moments leading up to the Feedback, the page's content as it changed and the Reviewer's interactions with it, taken with no step for the Reviewer. It carries no voice. It ends at the Selection and never shows the Widget's own interface. It never holds what the Reviewer typed, nor what the customer's site marked as sensitive. Fixed when the Feedback is created: never added or changed afterwards, though the team can remove it and keep the Feedback. Best-effort: a Feedback may have none. The **narrated Recording** is the one a Reviewer makes on purpose: they start it, show the problem while speaking, and stop it. It always carries their voice: without the microphone there is no narrated Recording. It hides what the automatic Recording hides, what the Reviewer typed and what the customer's site marked as sensitive, but nothing the Reviewer says: the voice is kept as spoken. It is what its Feedback is about, not a complement to a Selection: that Feedback has no Selection, and its written note is optional. It belongs to the page where it was started; the pages crossed while recording, with or without a full page load, are steps of the Recording, and a full page load leaves a short gap in it. Starting a narrated Recording replaces the automatic one, so a Feedback never carries both. Like the automatic form it is fixed when the Feedback is created, never added to an existing Feedback, replaced or trimmed, and the team can remove it and keep the Feedback. Its voice is turned into a **transcript**, the written form of what the Reviewer said, sentence by sentence on the Recording's clock. The transcript may be pending, empty when nothing intelligible was said, or unavailable. On a self-hosted instance that is not set up to transcribe, a narrated Recording has no transcript at all. The whole transcript is read only in Faster Fixes and by agents; when the Feedback has no written note, the first sentence said stands in as its title, and that sentence is all of the transcript that reaches a Tracker or a Notification channel. Neither form expires: a Recording is kept as long as its Feedback, unless the team removes it. Neither form is ever a Video.
+A demonstration over time of what happened on the page, attached to a Feedback. In both its forms it is a reconstruction of the page, not a film of the screen: it shows nothing outside the page. It takes one of two forms, told apart by whether the Reviewer made it on purpose. The **automatic Recording** is the replay of the moments leading up to the Feedback, the page's content as it changed and the Reviewer's interactions with it, taken with no step for the Reviewer. It carries no voice. It ends at the Selection and never shows the Widget's own interface. It never holds what the Reviewer typed, nor what the customer's site marked as sensitive. Fixed when the Feedback is created: never added or changed afterwards, though the team can remove it and keep the Feedback. Best-effort: a Feedback may have none. The **narrated Recording** is the one a Reviewer makes on purpose: they start it, show the problem while speaking, and stop it. It always carries their voice: without the microphone there is no narrated Recording. It hides what the automatic Recording hides, what the Reviewer typed and what the customer's site marked as sensitive, but nothing the Reviewer says: the voice is kept as spoken. It is what its Feedback is about, not a complement to a Selection: that Feedback has no Selection, and its written note is optional. It belongs to the page where it was started; the pages crossed while recording, with or without a full page load, are steps of the Recording, and a full page load leaves a short gap in it. Starting a narrated Recording replaces the automatic one, so a Feedback never carries both. Like the automatic form it is fixed when the Feedback is created, never added to an existing Feedback, replaced or trimmed, and the team can remove it and keep the Feedback. Its voice is turned into a **transcript**, the written form of what the Reviewer said, sentence by sentence on the Recording's clock. The transcript may be pending, empty when nothing intelligible was said, or unavailable. On a self-hosted instance that is not set up to transcribe, a narrated Recording has no transcript at all. The whole transcript is read in Faster Fixes, through the API and in a **Webhook event**; when the Feedback has no written note, the first sentence said stands in as its title, and that sentence is all of the transcript that reaches a Tracker or a Notification channel. Neither form expires: a Recording is kept as long as its Feedback, unless the team removes it. Neither form is ever a Video.
 _Avoid_: Video (a file uploaded for review), Video feedback (a Feedback with a narrated Recording), Filmed Recording (nothing is filmed), Screen recording, Session replay (a Recording exists only attached to a Feedback), Replay.
 
 **Selection frame**:
@@ -74,8 +74,9 @@ The web origins a Project's widget may call the API from: the Project's register
 **Reviewer token**:
 The per-Reviewer secret that authorizes reading and submitting Feedback. Created in the dashboard, delivered to a Reviewer via URL param or localStorage. This — not the Project public ID — is the gate on Feedback access.
 
-**Agent token**:
-The organization-scoped secret (`ff_agent_`) for the agent/MCP API. The only genuine secret credential in the system; stored hashed and revocable.
+**API token**:
+The organization-scoped secret (`ff_agent_`) that authenticates a caller of the API, a coding agent or the customer's own script alike. The only credential that authenticates a caller of Faster Fixes; stored hashed and revocable.
+_Avoid_: Agent token, API key
 
 ### Account & billing
 
@@ -88,7 +89,7 @@ The sign-in subsystem: credentials, sessions, email verification, password reset
 _Avoid_: Login, Identity.
 
 **Organization**:
-The tenant. Owns Projects (and through them Videos), Installations, Agent tokens, Webhook endpoints and the Subscription. Every User acts within one active Organization.
+The tenant. Owns Projects (and through them Videos), Installations, API tokens, Webhook endpoints and the Subscription. Every User acts within one active Organization.
 _Avoid_: Team, Workspace, Company.
 
 **Member**:
@@ -104,7 +105,7 @@ A pending offer for an email address to become a Member of an Organization, with
 An Organization's billing relationship, mirrored from Stripe. At most one active per Organization. Belongs to the Organization, never to a User.
 
 **Plan**:
-The tier a Subscription grants (`free`, `pro`, `agency`), defining limits (projects, members, Videos) and feature access. An Organization without an active Subscription is on the free Plan; a self-hosted instance always resolves to the top Plan. Video limits (one Video on the free Plan, a storage budget and a maximum file size on every Plan) apply only on the cloud instance: a self-hosted instance has none. The same holds for narrated Recording limits: a maximum duration on every Plan, a total of five on the free Plan, each also counted as a Feedback, and on the paid Plans a number per month, counted over the Subscription's billing period and never given back when one is removed. Transcription comes with every narrated Recording on every Plan. An Organization above a limit keeps what it has and cannot add more.
+The tier a Subscription grants (`free`, `pro`, `agency`), defining limits (projects, members, Videos) and feature access. An Organization without an active Subscription is on the free Plan; a self-hosted instance always resolves to the top Plan. Video limits (one Video on the free Plan, a storage budget and a maximum file size on every Plan) apply only on the cloud instance: a self-hosted instance has none. The same holds for narrated Recording limits: a maximum duration on every Plan, a total of five on the free Plan, each also counted as a Feedback, and on the paid Plans a number per month, counted over the Subscription's billing period and never given back when one is removed. Transcription comes with every narrated Recording on every Plan. Webhooks come with the paid Plans only. An Organization above a limit keeps what it has and cannot add more.
 
 **Paying organization**:
 An Organization whose Subscription is `active` or `past_due` in Stripe. Trialing, unpaid, paused and incomplete Subscriptions do not count. The unit for MRR, conversion and churn.
@@ -130,7 +131,7 @@ _Avoid_: Campaign, Drip, Survey.
 The state of a Feedback. Canonical values: `new`, `in_progress`, `resolved`, `archived`.
 
 **Status actor**:
-Who or what drove a Status change: a **User**, a Tracker sync, or the **Agent** (an Agent-token caller). Travels on the status-change event so a **Notification channel** can distinguish an agent-resolved Feedback from a human-resolved one.
+Who or what drove a Status change: a **User**, a Tracker sync, or the **Agent** (any **API token** caller, a coding agent or the customer's own script). Travels on the status-change event so a **Notification channel** can distinguish an agent-resolved Feedback from a human-resolved one.
 
 **Rank**:
 A Feedback's place within its Status column of its Project's board, set by a User to say what the team handles first. Shared by every Member. A Feedback without a Rank sits above ranked ones, newest first, and a Status change clears it.
@@ -196,7 +197,7 @@ A URL a customer registers so Faster Fixes calls it when something happens to a 
 _Avoid_: Webhook (ambiguous between the URL, the request and the feature), Integration, Destination, Receiver (too close to Reviewer), Subscriber, Listener, Subscription (reserved for billing).
 
 **Webhook event**:
-Something that happened to a Feedback, published by Faster Fixes to the **Webhook endpoints** that, at that moment, are registered for its **Webhook event type** and cover its **Project**. It exists only for those endpoints: with none there is no Webhook event, and an endpoint registered later, or widened later, is never sent earlier ones. Each has a stable identity and one **Webhook event type**.
+Something that happened to a Feedback, published by Faster Fixes to the **Webhook endpoints** that, at that moment, are registered for its **Webhook event type** and cover its **Project**. It exists only for those endpoints: with none there is no Webhook event, and an endpoint registered later, or widened later, is never sent earlier ones. Each has a stable identity and one **Webhook event type**. It describes the Feedback as it was when it happened and is fixed from then on: every **Delivery** and every **Attempt** of it says the same thing, whatever became of the Feedback since.
 _Avoid_: Event (the bare word also means the internal events the application runs on, which are not Webhook events), Notification, Message.
 
 **Webhook event type**:
@@ -210,6 +211,14 @@ _Avoid_: Notification, Dispatch, Send.
 **Attempt**:
 One request of a **Delivery** to its **Webhook endpoint**. A Delivery that does not succeed at first makes further Attempts.
 _Avoid_: Retry (every Attempt after the first is one, the first is not), Try.
+
+**Disabled**:
+The state of a **Webhook endpoint** that is sent nothing. An `owner` or `admin` puts it there on purpose, or Faster Fixes does once every **Attempt** to it has failed for five days. Only an `owner` or `admin` enables it again. Distinct from **Reconnect required**, which is an authorization the **Integration** refused: nothing is refused here, the customer's system stopped answering.
+_Avoid_: Paused, Broken, Failing (an endpoint whose Attempts fail but that is still sent Webhook events), Reconnect required.
+
+**Signing secret**:
+The secret of one **Webhook endpoint**, created by Faster Fixes, with which every **Attempt** is signed so the customer's system can check the request came from Faster Fixes. Checking is the customer's choice; signing is not. It authenticates no one to Faster Fixes, which sets it apart from the **API token**. An `owner` or `admin` can read it again at any time and replace it; for a day after a replacement, Attempts are signed with both the old and the new one.
+_Avoid_: Webhook secret, Endpoint key, Token.
 
 ### Diagnostics
 
@@ -227,7 +236,7 @@ One captured `fetch`/`XHR` call: method, URL, status, duration, timestamp. Metad
 The fixed-size in-memory store the Widget fills from page load; oldest entries drop when full. A Diagnostic Trail is a snapshot of this buffer at submission time, except with a narrated Recording, where the buffer supplies only the history before the start and after the stop.
 
 **Custom metadata**:
-Key/value pairs the customer's site declares in its Widget configuration and that travel with every Feedback submitted from it: a user ID in the customer's system, a release version, a tenant, a feature flag. Declared by the developer, never captured by the Widget; one flat set per Feedback, fixed at submission; shown to the team in the inbox, in mirrored Issues and on the agent surface, never to a Reviewer. Distinct from the **Diagnostic Trail** (what the Widget observed) and unaffected by turning capture off.
+Key/value pairs the customer's site declares in its Widget configuration and that travel with every Feedback submitted from it: a user ID in the customer's system, a release version, a tenant, a feature flag. Declared by the developer, never captured by the Widget; one flat set per Feedback, fixed at submission; shown to the team in the inbox, in mirrored Issues, on the agent surface and in a **Webhook event**, never to a Reviewer. Distinct from the **Diagnostic Trail** (what the Widget observed) and unaffected by turning capture off.
 _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which the Widget reads back), Tags, Context, Attributes, User properties.
 
 ## Relationships
@@ -269,6 +278,13 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - A `feedback.status_changed` **Webhook event** is published whoever the **Status actor** is, the **Agent** included, and names that actor and the previous **Status**
 - A `feedback.created` **Webhook event** is published once, when the Feedback is complete or the wait for its **Recording** or transcript is over
 - A **Delivery** has one or more **Attempts**
+- A **Webhook event** can reach a **Webhook endpoint** more than once, and Webhook events reach it in no promised order
+- A **Disabled** **Webhook endpoint** has no **Webhook event** published to it, and none is sent later for the time it was Disabled; its unfinished **Deliveries** fail
+- Deleting a **Webhook endpoint** deletes its **Deliveries** and their **Attempts**
+- A **Webhook endpoint** of an **Organization** whose **Plan** does not include webhooks keeps its state and has no **Webhook event** published to it, and none is sent later for that time; an `owner` or `admin` can still read it and delete it, and nothing else, until the Plan includes webhooks again
+- An **Organization** has at most twenty **Webhook endpoints** on the cloud instance, **Disabled** ones included; the ceiling is the same on every **Plan** that includes webhooks, and a self-hosted instance has none
+- A **Webhook event** describes its **Feedback** as it was when the event happened; a transcript still pending at that moment stays pending in it, and no later Webhook event completes it
+- There is one API: a coding agent and the receiver behind a **Webhook endpoint** call the same one, each with an **API token**, and both are the **Agent** as a **Status actor**
 
 ## Example dialogue
 
@@ -285,5 +301,6 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - **"logs"** — used loosely for the captured browser data. Resolved: the canonical term is **Diagnostic Trail** (console + network), distinct from server-side logs.
 - **"Integration" vs "external system"**: the glossary said "external system" while the UI and the team said "integration". Resolved: **Integration** is the canonical umbrella term; **Tracker** and **Notification channel** are its two categories, and **Installation** and **Project link** apply to both.
 - **"metadata"** — the Widget's HTTP payload and `Feedback` record carry a `metadata` bag holding the element context and pin placement the Widget itself writes and reads back, and the API reference once labelled it "Custom metadata". Resolved: that bag has no domain name and is widget-internal; the developer-declared pairs are **Custom metadata**, a separate concept with its own field, and the bare word "metadata" is not used for them.
-- **"API key"** — the widget historically embedded an `apiKey` stored like a secret (SHA-256 hash, last-4 shown, "regenerate" flow). Resolved: the widget surface has **no secret**. It embeds the public **Project public ID**, secured by the **allowed origins** (domain + subdomains) + **Reviewer token**. Genuine secrets exist only on the agent surface (**Agent token**). The widget `apiKey` is being removed.
+- **"API key"** — the widget historically embedded an `apiKey` stored like a secret (SHA-256 hash, last-4 shown, "regenerate" flow). Resolved: the widget surface has **no secret**. It embeds the public **Project public ID**, secured by the **allowed origins** (domain + subdomains) + **Reviewer token**. Genuine secrets exist only on the API (**API token**). The widget `apiKey` is being removed.
 - **"Webhook"**: once listed as a word to avoid for a **Notification channel**, as an implementation detail. Resolved: the word belongs to the customer-defined **Webhook endpoint**, a concept outside **Integrations**; "Webhooks" names the feature, and a bare "webhook" is never used for the endpoint, a **Webhook event** or a **Delivery**.
+- **"Agent token" and "Agent API"**: named when a coding agent was the only caller, which hid the API from a developer with no agent. Resolved: the credential is the **API token** and there is a single API, called the REST API in the docs; **Agent** stays the **Status actor** for any API token caller. The `ff_agent_` prefix and the `/api/v1/agent` path are retained; their rename is deferred.
