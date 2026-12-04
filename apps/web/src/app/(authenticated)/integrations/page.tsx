@@ -13,13 +13,40 @@ import { JiraIntegrationSection } from "./_features/jira/jira-integration-sectio
 import { LinearIntegrationSection } from "./_features/linear/linear-integration-section.client";
 import { SlackIntegrationSection } from "./_features/slack/slack-integration-section.client";
 import { TrelloIntegrationSection } from "./_features/trello/trello-integration-section.client";
+import {
+  WebhooksPrototypeEndpointPage,
+  WebhooksPrototypeSection,
+} from "./_features/webhooks-prototype/webhooks-prototype.client";
+
+// PROTOTYPE, throwaway: the webhook management screen is never mounted in a production build.
+const showWebhooksPrototype = process.env.NODE_ENV !== "production";
 
 export default async function IntegrationsPage({
   searchParams,
 }: PageProps<"/integrations">) {
   // The Trello callback lands here with `?trello=cancelled` when the User
   // declined the consent screen.
-  const { trello } = await searchParams;
+  const { trello, variant, endpoint } = await searchParams;
+
+  // PROTOTYPE: variant A opens an endpoint on its own page, simulated here
+  // with a search param instead of a real `/integrations/webhooks/[id]` route.
+  if (
+    showWebhooksPrototype &&
+    typeof endpoint === "string" &&
+    (variant ?? "A") === "A"
+  ) {
+    return (
+      <DashboardPageContent
+        breadcrumbs={[
+          { label: "Integrations", link: "/integrations" },
+          { label: "Webhooks", link: "/integrations" },
+          { label: "Endpoint" },
+        ]}
+      >
+        <WebhooksPrototypeEndpointPage endpointId={endpoint} />
+      </DashboardPageContent>
+    );
+  }
 
   return (
     <DashboardPageContent breadcrumbs={[{ label: "Integrations" }]}>
@@ -117,6 +144,8 @@ export default async function IntegrationsPage({
         >
           <AgentTokensSection />
         </DashboardSection>
+
+        {showWebhooksPrototype && <WebhooksPrototypeSection />}
       </div>
     </DashboardPageContent>
   );
