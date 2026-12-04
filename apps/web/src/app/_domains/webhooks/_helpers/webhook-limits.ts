@@ -25,3 +25,14 @@ export const WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH = 200;
  * it, the size fallback removes whole fields rather than drop the event.
  */
 export const WEBHOOK_EVENT_PAYLOAD_CEILING_BYTES = 1_048_576;
+
+/**
+ * How long the Screenshot URL of a Webhook event stays valid, from its
+ * publication: the whole retry window. Seven days is also the longest life a
+ * presigned URL can have on S3-compatible storage. Never signed again, so a
+ * redelivery after it carries a dead URL.
+ */
+export const WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS = 7 * 24 * 60 * 60;
+
+/** The prefix of a Webhook event's public id. Only the prefix is a contract. */
+export const WEBHOOK_EVENT_ID_PREFIX = "evt_";

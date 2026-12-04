@@ -126,6 +126,7 @@ const serviceVerbOptions = {
     "move",
     "notify",
     "open",
+    "publish",
     "refresh",
     "regenerate",
     "register",
