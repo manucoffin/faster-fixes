@@ -1,3 +1,4 @@
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAsset } from "@/server/storage/delete-asset";
 import { prisma } from "@workspace/db";
 
@@ -11,9 +12,15 @@ export async function deleteVideoFeedback({
 }: {
   feedbackId: string;
 }) {
-  const feedback = await prisma.feedback.delete({
-    where: { id: feedbackId },
-    select: { screenshotId: true },
+  const feedback = await prisma.$transaction(async (tx) => {
+    await deleteWebhookEventSnapshots(
+      { feedbackIds: [feedbackId] },
+      { db: tx },
+    );
+    return tx.feedback.delete({
+      where: { id: feedbackId },
+      select: { screenshotId: true },
+    });
   });
 
   // The relation only nulls the reference, so the Screenshot Asset and its
