@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+### Patch Changes
+
+- [#713](https://github.com/manucoffin/faster-fixes/pull/713) [`8ebabee`](https://github.com/manucoffin/faster-fixes/commit/8ebabee60a001c7f585656eb3f7440d6f56dff43) Thanks [@manucoffin](https://github.com/manucoffin)! - The README says Custom metadata is shown in the REST API, the name the docs now use for the API formerly called the agent API. No code change.
+
 ## 1.6.0
 
 ### Minor Changes

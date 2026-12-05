@@ -1,5 +1,11 @@
 # @fasterfixes/mcp
 
+## 0.3.1
+
+### Patch Changes
+
+- [#713](https://github.com/manucoffin/faster-fixes/pull/713) [`8ebabee`](https://github.com/manucoffin/faster-fixes/commit/8ebabee60a001c7f585656eb3f7440d6f56dff43) Thanks [@manucoffin](https://github.com/manucoffin)! - The README calls the credential an API token, the name the dashboard and docs now use, and says where to create it: Integrations → API tokens → Create token. Existing tokens and `FASTER_FIXES_TOKEN` configurations keep working unchanged. No code change.
+
 ## 0.3.0
 
 ### Minor Changes
