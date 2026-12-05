@@ -73,8 +73,18 @@ describe("restoreFeedbacks", () => {
       feedback_3: "resolved",
     });
     expect(convergence.events).toEqual([
-      { feedbackId: "feedback_1", newStatus: "new", actor: "user" },
-      { feedbackId: "feedback_2", newStatus: "new", actor: "user" },
+      {
+        feedbackId: "feedback_1",
+        newStatus: "new",
+        previousStatus: "closed",
+        actor: "user",
+      },
+      {
+        feedbackId: "feedback_2",
+        newStatus: "new",
+        previousStatus: "closed",
+        actor: "user",
+      },
     ]);
   });
 
@@ -94,7 +104,12 @@ describe("restoreFeedbacks", () => {
     });
     expect(convergence.statuses.get("feedback_2")).toBe("in_progress");
     expect(convergence.events).toEqual([
-      { feedbackId: "feedback_1", newStatus: "new", actor: "user" },
+      {
+        feedbackId: "feedback_1",
+        newStatus: "new",
+        previousStatus: "closed",
+        actor: "user",
+      },
     ]);
   });
 

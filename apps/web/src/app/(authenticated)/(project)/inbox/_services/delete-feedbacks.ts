@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAssets } from "@/server/storage/delete-assets";
 import { prisma } from "@workspace/db";
 import type { DeleteFeedbacksInput } from "./delete-feedbacks.schema";
@@ -6,6 +7,7 @@ import type { DeleteFeedbacksInput } from "./delete-feedbacks.schema";
 export async function deleteFeedbacks(
   { projectId, feedbackIds, userId }: DeleteFeedbacksInput & { userId: string },
   db: typeof prisma = prisma,
+  deleteSnapshots: typeof deleteWebhookEventSnapshots = deleteWebhookEventSnapshots,
 ) {
   const project = await db.project.findUnique({
     where: { id: projectId },
@@ -35,6 +37,7 @@ export async function deleteFeedbacks(
   const candidates = await db.feedback.findMany({
     where,
     select: {
+      id: true,
       screenshotId: true,
       recordingId: true,
       audioSegments: { select: { assetId: true } },
@@ -46,7 +49,13 @@ export async function deleteFeedbacks(
     return { deleted: 0, requested };
   }
 
-  const { count: deleted } = await db.feedback.deleteMany({ where });
+  const { count: deleted } = await db.$transaction(async (tx) => {
+    await deleteSnapshots(
+      { feedbackIds: candidates.map((feedback) => feedback.id) },
+      { db: tx },
+    );
+    return tx.feedback.deleteMany({ where });
+  });
 
   const assetIds = candidates
     .flatMap((f) => [

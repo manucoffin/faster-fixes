@@ -91,6 +91,8 @@ export const widgetApiPrisma = {
     delete: vi.fn(),
   },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
+  webhookEvent: { updateMany: vi.fn() },
+  webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
@@ -118,10 +120,18 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(0);
   widgetApiPrisma.narratedRecordingUsage.create.mockResolvedValue({});
   // The batch form: every operation has already been issued, so the
-  // transaction settles them together.
-  widgetApiPrisma.$transaction.mockImplementation((operations: unknown) =>
-    Array.isArray(operations) ? Promise.all(operations) : undefined,
-  );
+  // transaction settles them together. The interactive form runs on the
+  // double itself.
+  widgetApiPrisma.$transaction.mockImplementation((operations: unknown) => {
+    if (Array.isArray(operations)) return Promise.all(operations);
+    if (typeof operations === "function") {
+      const run = operations as (client: typeof widgetApiPrisma) => unknown;
+      return run(widgetApiPrisma);
+    }
+    return undefined;
+  });
+  widgetApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  widgetApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);

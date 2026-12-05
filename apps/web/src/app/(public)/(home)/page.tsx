@@ -24,7 +24,6 @@ import { ProblemSection } from "./_features/problem/problem-section";
 import { SolutionSection } from "./_features/solution/solution-section";
 import { TestimonialsSection } from "@/app/_domains/testimonial/testimonials-section/testimonials-section";
 import { DemoWidget } from "./_features/widget-demo/demo-widget.client";
-import { WorksWithSection } from "./_features/works-with-section";
 
 export const metadata: Metadata = {
   title: {
@@ -64,7 +63,6 @@ export default function Page() {
     <>
       <div>
         <HeroSection />
-        <WorksWithSection />
         <FeaturesOverviewSection />
         <HowItWorksSection />
         <ProblemSection />

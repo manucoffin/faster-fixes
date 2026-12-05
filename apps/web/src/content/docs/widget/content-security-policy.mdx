@@ -1,9 +1,64 @@
 ---
 title: Content Security Policy
-description: The directives a site's Content Security Policy needs for the widget, its Screenshot and its Recording.
+description: What a Content Security Policy is, how to tell whether your site has one, and the directives it needs for the widget, its Screenshot and its Recording.
 ---
 
-If your site sends a `Content-Security-Policy` header, it must allow what the widget loads and requests. The lists below were established by running each embed on a page with a strict policy and recording what the browser refused.
+A Content Security Policy (CSP) is a list of rules your site sends to the browser, naming where a page may load scripts from, which servers it may send requests to, and where its images may come from. The browser refuses anything the list does not name.
+
+Sites add one to limit the damage of a cross-site scripting (XSS) attack: if an attacker manages to inject a script into a page, the browser still refuses to run code from an unknown origin or to send data to an unknown server.
+
+## Do you need this page?
+
+Faster Fixes does not require a Content Security Policy. If your site has none, the widget works as installed and you can skip this page.
+
+If your site has one, the policy does not know about the widget yet. The browser treats it like any unknown script and blocks it until you allow its origins. The usual sign is a widget that does not appear, with messages in the browser console such as `Refused to load the script` or `Refused to connect to`, naming the blocked URL and the directive that refused it.
+
+## Check whether your site has a policy
+
+1. Open your site, then the browser's developer tools.
+2. In the **Network** tab, reload the page and select the first request, the page itself.
+3. Under **Response Headers**, look for `Content-Security-Policy`.
+
+A policy can also be set in the page's HTML, as a `<meta http-equiv="Content-Security-Policy">` tag in the `<head>`. A `Content-Security-Policy-Report-Only` header only reports violations and blocks nothing.
+
+The policy is usually defined in one of these places: the `headers()` of `next.config.js` or a middleware, a `vercel.json`, `netlify.toml` or `_headers` file, a security middleware such as Helmet, your server configuration (Nginx, Apache), or your CDN. That is where you add the widget's sources.
+
+## How a policy reads
+
+A policy is a list of directives separated by semicolons. Each directive names a kind of resource, followed by the sources allowed for it.
+
+```text
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self' https://js.stripe.com
+```
+
+| Directive     | Controls                                                          |
+| ------------- | ----------------------------------------------------------------- |
+| `default-src` | Every kind of resource whose directive is missing from the policy |
+| `script-src`  | Where scripts may be loaded from                                  |
+| `connect-src` | Where scripts may send requests, with `fetch` or `XMLHttpRequest` |
+| `img-src`     | Where images may be loaded from                                   |
+
+`'self'` means your site's own origin. `data:` allows images embedded directly in a URL. A nonce is a random value your server generates for each response: a script tag that carries it is allowed, whatever its origin.
+
+## Add the widget to your policy
+
+Add the widget's sources to the directives your policy already has, without removing anything. The sections below list them for each embed.
+
+When the policy has no directive for a kind of resource, the browser falls back to `default-src`. Adding that directive replaces the fallback, so start it with the sources of `default-src`, then add the widget's. For the script embed, the policy above becomes:
+
+```text
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self' https://js.stripe.com https://cdn.jsdelivr.net;
+  connect-src 'self' https://www.faster-fixes.com;
+  img-src 'self' data:
+```
+
+`script-src` already existed, so the CDN is appended to it. `connect-src` and `img-src` were missing and covered by `default-src 'self'`, so they start with `'self'`.
+
+The lists below were established by running each embed on a page with a strict policy and recording what the browser refused.
 
 ## Script embed
 

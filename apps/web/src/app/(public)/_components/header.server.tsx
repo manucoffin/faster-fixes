@@ -7,7 +7,6 @@ import { Button } from "@workspace/ui/components/button";
 import { GithubIcon } from "@workspace/ui/components/icons/github-icon";
 import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
-import { McpIcon } from "@workspace/ui/components/icons/mcp-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
 import {
@@ -19,6 +18,7 @@ import {
   NavigationMenuTrigger,
 } from "@workspace/ui/components/navigation-menu";
 import { cn } from "@workspace/ui/lib/utils";
+import { Webhook } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { GitHubStarsHeaderLink } from "../_features/github-stars/github-stars-header-link.client";
@@ -77,10 +77,10 @@ const integrationLinks = [
     icon: <SlackIcon colored className="size-4 shrink-0" />,
   },
   {
-    href: "/integrations/mcp",
-    label: "MCP server",
-    description: "Fetch, fix, and resolve feedback from your coding agent.",
-    icon: <McpIcon className="size-4 shrink-0" />,
+    href: "/docs/webhooks/overview",
+    label: "Webhooks",
+    description: "Get a signed POST on your server when feedback changes.",
+    icon: <Webhook className="size-4 shrink-0" />,
   },
 ] satisfies {
   href: string;

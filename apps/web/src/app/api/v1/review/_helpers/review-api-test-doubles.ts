@@ -245,6 +245,8 @@ export const reviewApiPrisma = {
     delete: deleteIn(() => reviewApiTables.assets),
   },
   subscription: { findFirst: vi.fn() },
+  webhookEvent: { updateMany: vi.fn() },
+  webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
@@ -278,6 +280,12 @@ export function resetReviewApiDoubles() {
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);
+  // The interactive form runs on the double itself.
+  reviewApiPrisma.$transaction.mockImplementation(
+    (run: (client: typeof reviewApiPrisma) => unknown) => run(reviewApiPrisma),
+  );
+  reviewApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  reviewApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
 
   storageDouble.getSignedUrl.mockImplementation(

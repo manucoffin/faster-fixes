@@ -120,7 +120,7 @@ const rows: VsComparisonRow[] = [
   {
     label: "Issue tracker sync",
     cells: [
-      "Two-way with GitHub, Linear, Jira, Trello",
+      "Two-way with GitHub, Linear, Jira, Trello · webhooks",
       "Jira, ClickUp (two-way), Zapier, and more",
     ],
   },

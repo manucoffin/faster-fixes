@@ -1,0 +1,49 @@
+---
+title: Zapier, Make and n8n
+description: Send Faster Fixes Webhook events to a Zapier, Make or n8n catch hook, with nothing to install.
+---
+
+Zapier, Make and n8n receive Webhook events through a catch hook URL. There is no app to install.
+
+## Setup
+
+<Steps>
+<Step>
+
+Start a workflow with the tool's catch hook trigger:
+
+- Zapier: **Webhooks by Zapier**, then **Catch Hook**.
+- Make: **Webhooks**, then **Custom webhook**.
+- n8n: the **Webhook** node, with the `POST` method.
+
+</Step>
+<Step>
+
+Copy the URL the tool gives you.
+
+</Step>
+<Step>
+
+In Faster Fixes, [add an endpoint](/docs/webhooks/overview#add-an-endpoint) with that URL, and choose its Webhook event types and Projects.
+
+</Step>
+<Step>
+
+Click **Send test event** and pick each event type you registered. The test event fills every field, so the tool learns all the keys you can map. Back in the tool, load the request it caught.
+
+</Step>
+<Step>
+
+Build the rest of the workflow on those fields.
+
+</Step>
+</Steps>
+
+## Tips
+
+- **Filter test events.** Their `id` starts with `evt_test_`, and their Feedback and Project ids are not real. See [Test events](/docs/webhooks/events#test-events).
+- **Deduplicate on `id`.** A Webhook event can arrive more than once, and each request runs the workflow again. Store each handled `id` in a data store and stop when it is already there.
+- **Map from the body.** The useful fields are `type`, `id`, `createdAt` and `data.feedback`. You do not need the headers. See [Events](/docs/webhooks/events).
+- **Verifying is optional.** A catch hook that cannot compute an HMAC still receives every event. An n8n Code node can verify it, see [Verify signatures](/docs/webhooks/verify-signatures#verify-by-hand).
+- **Answer quickly.** If your workflow answers the request itself, respond `2xx` before any slow step: Faster Fixes waits 10 seconds.
+- **n8n on a private network.** A self-hosted Faster Fixes instance reaches it once an administrator lists its range in `WEBHOOK_ALLOWED_IP_RANGES`. See [Test locally](/docs/webhooks/overview#test-locally).

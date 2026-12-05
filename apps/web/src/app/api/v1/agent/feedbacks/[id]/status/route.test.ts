@@ -62,6 +62,12 @@ function seedFeedback({
         ? { id: FEEDBACK_ID, status: stored }
         : null,
   );
+  agentApiPrisma.feedback.findMany.mockImplementation(
+    async ({ where }: { where: { status?: { in: string[] } } }) =>
+      where.status && !where.status.in.includes(stored)
+        ? []
+        : [{ id: FEEDBACK_ID, status: stored }],
+  );
   agentApiPrisma.feedback.updateManyAndReturn.mockImplementation(
     async ({
       where,
@@ -239,6 +245,7 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
         data: {
           feedbackId: FEEDBACK_ID,
           newStatus: "in_progress",
+          previousStatus: "new",
           actor: "agent",
         },
       },
@@ -294,6 +301,7 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
         data: {
           feedbackId: FEEDBACK_ID,
           newStatus: "resolved",
+          previousStatus: "new",
           actor: "agent",
         },
       },

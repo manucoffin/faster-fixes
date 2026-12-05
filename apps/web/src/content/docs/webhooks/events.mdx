@@ -1,0 +1,357 @@
+---
+title: Events
+description: The JSON body your endpoint receives for each Webhook event type, with full examples and every field.
+---
+
+Each request is a `POST` with a JSON body carrying one Webhook event.
+
+## Envelope
+
+| Field          | Type       | Description                                                                                                        |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`           | `string`   | Starts with `evt_`, otherwise opaque. The same on every retry and redelivery: deduplicate on it                    |
+| `type`         | `string`   | `feedback.created` or `feedback.status_changed`                                                                    |
+| `createdAt`    | `string`   | When it happened, as an ISO 8601 date. Not when the request was sent                                               |
+| `organization` | `object`   | `{ id }` of the Organization                                                                                       |
+| `project`      | `object`   | `{ id, name }` of the Project. `id` works wherever the [REST API](/docs/api-reference/rest-api) takes a Project ID |
+| `data`         | `object`   | `feedback`, plus `previousStatus` and `actor` on `feedback.status_changed`                                         |
+| `omitted`      | `string[]` | Fields removed to fit the [size limit](#size-limit). Almost always empty                                           |
+
+## Event types
+
+| Type                      | Sent when                               |
+| ------------------------- | --------------------------------------- |
+| `feedback.created`        | A Reviewer submits a Feedback           |
+| `feedback.status_changed` | A Feedback's Status becomes another one |
+
+Both types cover a Feedback left on a page and one left on a Video. An endpoint receives only the types it was registered for.
+
+`feedback.created`:
+
+- Sent once per Feedback.
+- Waits up to 30 seconds for a Recording and up to 2 minutes for a transcript, then is sent as is. It is never completed later: read the rest with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
+- Never sent for a Feedback created through the [REST API](/docs/api-reference/rest-api#create-feedbacks).
+
+`feedback.status_changed`:
+
+- Sent whoever changed the Status, see [`actor`](#actor). Never sent when the Status does not change.
+- `data.feedback.status` is the new Status, even if the Feedback has changed again since.
+- Can arrive before the `feedback.created` of the same Feedback.
+
+Deleting a Feedback sends no Webhook event.
+
+## Examples
+
+Every key is always present: a value that does not apply is `null`.
+
+<Tabs items={["Page feedback", "Video feedback", "Status changed"]}>
+<Tab value="Page feedback">
+
+A Reviewer clicked an element and wrote a note. The Feedback has an automatic [Recording](/docs/widget/recording).
+
+```json
+{
+  "id": "evt_3f9a1c7e5b2d48f6a0c9e1b7d4f2a8c6",
+  "type": "feedback.created",
+  "createdAt": "2026-11-04T09:12:34.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "data": {
+    "feedback": {
+      "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "status": "new",
+      "comment": "The Subscribe button does nothing when clicked.",
+      "videoId": null,
+      "pageUrl": "https://acme.com/pricing",
+      "selection": null,
+      "selector": "#pricing > .plan-pro > button",
+      "clickX": 64,
+      "clickY": 18,
+      "viewportWidth": 1440,
+      "viewportHeight": 900,
+      "browserName": "Chrome",
+      "browserVersion": "142",
+      "os": "macOS",
+      "screenshotUrl": "https://…/shot.png?X-Amz-Expires=604800&…",
+      "metadata": {
+        "elementDescription": "button \"Subscribe\"",
+        "selection": {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "element": {
+            "left": 620,
+            "top": 480,
+            "width": 200,
+            "height": 44
+          },
+          "click": {
+            "x": 64,
+            "y": 18
+          }
+        }
+      },
+      "diagnosticTrail": {
+        "console": [
+          {
+            "level": "error",
+            "message": "TypeError: Cannot read properties of undefined (reading 'id')",
+            "timestamp": 1794400058000
+          }
+        ],
+        "network": [
+          {
+            "method": "POST",
+            "url": "https://acme.com/api/subscribe",
+            "status": 500,
+            "duration": 182,
+            "timestamp": 1794400057800
+          }
+        ]
+      },
+      "customMetadata": {
+        "userId": "user_42",
+        "release": "2.4.1"
+      },
+      "reviewerName": "Sarah",
+      "createdAt": "2026-11-04T09:12:33.000Z",
+      "recording": {
+        "durationMs": 42300,
+        "stepCount": null,
+        "form": "automatic",
+        "firstSentence": null,
+        "transcript": null
+      },
+      "video": null,
+      "url": "https://www.faster-fixes.com/inbox?feedbackId=0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d"
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Video feedback">
+
+A Reviewer marked a point on a Video frame. There is no page context and no Recording, so `pageUrl`, `metadata`, `diagnosticTrail`, `customMetadata` and `recording` are `null`.
+
+```json
+{
+  "id": "evt_8d2b6f0a4c1e49a7b3f5d9c2e6a0b4f1",
+  "type": "feedback.created",
+  "createdAt": "2026-11-04T09:20:05.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "data": {
+    "feedback": {
+      "id": "7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d",
+      "status": "new",
+      "comment": "The logo jumps when the menu opens",
+      "videoId": "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
+      "pageUrl": null,
+      "selection": {
+        "startMs": 12340,
+        "endMs": null,
+        "point": {
+          "x": 0.42,
+          "y": 0.61
+        },
+        "area": null
+      },
+      "selector": null,
+      "clickX": null,
+      "clickY": null,
+      "viewportWidth": null,
+      "viewportHeight": null,
+      "browserName": "Chrome",
+      "browserVersion": "142",
+      "os": "macOS",
+      "screenshotUrl": "https://…/frame.jpg?X-Amz-Expires=604800&…",
+      "metadata": null,
+      "diagnosticTrail": null,
+      "customMetadata": null,
+      "reviewerName": "Curious Otter",
+      "createdAt": "2026-11-04T09:20:05.000Z",
+      "recording": null,
+      "video": {
+        "id": "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
+        "title": "Homepage walkthrough v1"
+      },
+      "url": "https://www.faster-fixes.com/videos/d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23?feedbackId=7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d"
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Status changed">
+
+A REST API caller resolved a [narrated Recording](/docs/widget/narrated-recording). It has no Selection or Screenshot, and its `diagnosticTrail` is left out for size: [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) returns it.
+
+```json
+{
+  "id": "evt_c7e1a9f3b5d24086a2c4e6f8b0d1a3c5",
+  "type": "feedback.status_changed",
+  "createdAt": "2026-11-05T14:40:00.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "data": {
+    "feedback": {
+      "id": "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+      "status": "resolved",
+      "comment": "",
+      "videoId": null,
+      "pageUrl": "https://acme.com/checkout",
+      "selection": null,
+      "selector": null,
+      "clickX": null,
+      "clickY": null,
+      "viewportWidth": 1440,
+      "viewportHeight": 900,
+      "browserName": "Safari",
+      "browserVersion": "18.1",
+      "os": "macOS",
+      "screenshotUrl": null,
+      "metadata": {},
+      "diagnosticTrail": null,
+      "customMetadata": {
+        "userId": "user_42"
+      },
+      "reviewerName": "Sarah",
+      "createdAt": "2026-11-04T10:02:11.000Z",
+      "recording": {
+        "durationMs": 108000,
+        "stepCount": null,
+        "form": "narrated",
+        "firstSentence": "The total is wrong after I add a coupon.",
+        "transcript": {
+          "state": "ready",
+          "language": "en",
+          "sentences": [
+            {
+              "text": "The total is wrong after I add a coupon.",
+              "startedAt": 1794403322400,
+              "endedAt": 1794403325100
+            },
+            {
+              "text": "It still shows the full price.",
+              "startedAt": 1794403325600,
+              "endedAt": 1794403327900
+            }
+          ]
+        }
+      },
+      "video": null,
+      "url": "https://www.faster-fixes.com/inbox?feedbackId=5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c"
+    },
+    "previousStatus": "in_progress",
+    "actor": "api"
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+</Tabs>
+
+## Feedback fields
+
+`data.feedback` has the keys of a Feedback in a [REST API listing](/docs/api-reference/rest-api#list-feedbacks), plus `video`, `url` and the whole transcript.
+
+| Field                                 | Type             | Description                                                                                                                   |
+| ------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                  | `string`         | The Feedback ID the REST API takes                                                                                            |
+| `status`                              | `string`         | `new`, `in_progress`, `resolved` or `closed`. The dashboard shows `closed` as **Archived**                                    |
+| `comment`                             | `string`         | The Reviewer's note. An empty string when there is none                                                                       |
+| `videoId`                             | `string \| null` | The Video ID, `null` on a page                                                                                                |
+| `pageUrl`                             | `string \| null` | The page URL, `null` on a Video                                                                                               |
+| `selection`                           | `object \| null` | On a Video, the marked time and position. See [Video feedback](/docs/api-reference/rest-api#video-feedback)                   |
+| `selector`                            | `string \| null` | CSS selector of the element, or of the container of an area                                                                   |
+| `clickX`, `clickY`                    | `number \| null` | Click point inside the element, in CSS pixels                                                                                 |
+| `viewportWidth`, `viewportHeight`     | `number \| null` | Reviewer's viewport, in CSS pixels                                                                                            |
+| `browserName`, `browserVersion`, `os` | `string \| null` | Reviewer's browser and operating system                                                                                       |
+| `screenshotUrl`                       | `string \| null` | Signed URL of the Screenshot or Video frame. Valid 7 days from the event, never signed again: download it when you receive it |
+| `metadata`                            | `object \| null` | Page and Selection context from the Widget. See [Page Selection](/docs/api-reference/rest-api#page-selection)                 |
+| `diagnosticTrail`                     | `object \| null` | Console messages and network requests. `null` for a narrated Recording                                                        |
+| `customMetadata`                      | `object \| null` | Pairs set with the Widget's [`customMetadata`](/docs/widget/custom-metadata) option                                           |
+| `reviewerName`                        | `string`         | The Reviewer's name                                                                                                           |
+| `createdAt`                           | `string`         | When the Feedback was submitted, as an ISO 8601 date                                                                          |
+| `recording`                           | `object \| null` | Recording summary, `null` when there is none                                                                                  |
+| `recording.durationMs`                | `number`         | Duration in milliseconds                                                                                                      |
+| `recording.stepCount`                 | `number \| null` | Number of steps, `null` until the Feedback has been read in full                                                              |
+| `recording.form`                      | `string`         | `automatic` or `narrated`                                                                                                     |
+| `recording.firstSentence`             | `string \| null` | First sentence of a narrated Recording, once its transcript is `ready`                                                        |
+| `recording.transcript`                | `object \| null` | Transcript of a narrated Recording. `null` for an automatic one, or on a self-hosted instance that does not transcribe        |
+| `recording.transcript.state`          | `string`         | `pending`, `ready`, `empty` or `unavailable`                                                                                  |
+| `recording.transcript.language`       | `string \| null` | Detected language                                                                                                             |
+| `recording.transcript.sentences`      | `array`          | `{ text, startedAt, endedAt }`, times in epoch milliseconds. Empty unless `ready`                                             |
+| `video`                               | `object \| null` | `{ id, title }` of the Video, `null` on a page                                                                                |
+| `url`                                 | `string`         | The Feedback in the Faster Fixes dashboard                                                                                    |
+
+`metadata`, `diagnosticTrail` and `customMetadata` are free-form: their keys vary from one Feedback to the next.
+
+### `actor`
+
+On `feedback.status_changed` only, `data.actor` says who changed the Status:
+
+| Value     | Changed by                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`    | A team member, in the dashboard                                                                                                                                   |
+| `api`     | A [REST API](/docs/api-reference/rest-api#update-feedback-status) caller, the MCP server included                                                                 |
+| `tracker` | A two-way synced [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) |
+
+If your receiver sets Statuses through the REST API, ignore events where `actor` is `api` so it never reacts to its own changes.
+
+## Size limit
+
+A Webhook event weighs at most 1 MiB. Above that, whole fields of `data.feedback` are removed in this order until it fits: `diagnosticTrail`, `metadata`, `recording.transcript.sentences`, then everything but `id`, `status` and `url`. Each removal is named in `omitted`, the last one as `feedback`. Read the missing fields with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
+
+```json
+{
+  "id": "evt_5b9d3f7a1c2e48b6a4d0f8e2c6b1a9d7",
+  "type": "feedback.created",
+  "createdAt": "2026-11-04T09:12:34.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "data": {
+    "feedback": {
+      "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "status": "new",
+      "url": "https://www.faster-fixes.com/inbox?feedbackId=0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d"
+    }
+  },
+  "omitted": ["feedback"]
+}
+```
+
+## Test events
+
+**Send test event** sends an event about a fictitious Feedback on a page. Its `id` starts with `evt_test_`, and its Feedback and Project ids are unknown to the REST API.
+
+## Versioning
+
+- The format only grows: a published key is never removed, renamed or retyped.
+- Ignore keys, `type`, `actor` and `status` values you do not know.
+- Answer an unknown `type` with a `2xx`.

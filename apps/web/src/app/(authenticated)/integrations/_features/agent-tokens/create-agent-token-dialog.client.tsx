@@ -112,7 +112,7 @@ export function CreateAgentTokenDialog() {
         {rawToken ? (
           <>
             <DialogHeader>
-              <DialogTitle>Agent token created</DialogTitle>
+              <DialogTitle>API token created</DialogTitle>
               <DialogDescription>
                 Copy this token now. It will not be shown again.
               </DialogDescription>
@@ -140,11 +140,11 @@ export function CreateAgentTokenDialog() {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Create agent token</DialogTitle>
+              <DialogTitle>Create API token</DialogTitle>
               <DialogDescription>
-                This token authenticates the Faster Fixes MCP server, giving
-                your AI coding agent access to feedback across all projects in
-                this organization.
+                This token authenticates the Faster Fixes MCP server and the
+                REST API, giving your AI coding agent or your own tools access
+                to feedback across all projects in this organization.
               </DialogDescription>
             </DialogHeader>
 

@@ -1,4 +1,4 @@
-import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import {

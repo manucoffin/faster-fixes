@@ -16,6 +16,7 @@ export type StatusActor = "user" | "agent" | Tracker;
 export type StatusChangedEventData = {
   feedbackId: string;
   newStatus: FeedbackStatus;
+  previousStatus: FeedbackStatus;
   origin?: Tracker;
   actor: "user" | "agent" | "tracker";
 };
@@ -76,19 +77,22 @@ export type FeedbackIssueLinkReference<
   T extends MirroringTracker = MirroringTracker,
 > = { tracker: T; feedbackId: string };
 
+/** A Feedback a guarded write wrote, with the Status it had before the write. */
+export type WrittenStatus = { id: string; previousStatus: FeedbackStatus };
+
 export type StatusConvergenceStore = {
   /**
    * Writes `status` to each Feedback whose Status is in `from` (any Status
-   * when omitted), in one guarded write, and returns the ids it wrote. An
-   * `issueLink` is updated in the same transaction, whether or not the
-   * Feedback was written.
+   * when omitted), in one guarded write, and returns those it wrote with the
+   * Status each had before, read in the same transaction. An `issueLink` is
+   * updated in the same transaction, whether or not the Feedback was written.
    */
   writeStatuses(input: {
     feedbackIds: string[];
     status: FeedbackStatus;
     from?: FeedbackStatus[];
     issueLink?: IssueLinkUpdate;
-  }): Promise<string[]>;
+  }): Promise<WrittenStatus[]>;
   /** Answers a link of the reference's Tracker. */
   findIssueLink(reference: IssueReference): Promise<MirroredIssueLink | null>;
   /** Answers the Feedback's link of that Tracker, with the Feedback's Status read now. */
@@ -144,15 +148,16 @@ export async function updateStatus(
 
   if (written.length > 0) {
     await sendEvents(
-      written.map((feedbackId) => ({
-        feedbackId,
+      written.map(({ id, previousStatus }) => ({
+        feedbackId: id,
         newStatus: status,
+        previousStatus,
         ...toEventActor(actor),
       })),
     );
   }
 
-  return written;
+  return written.map(({ id }) => id);
 }
 
 function toEventActor(

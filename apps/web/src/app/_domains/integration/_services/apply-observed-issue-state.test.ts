@@ -122,6 +122,7 @@ describe("applyObservedIssueState", () => {
       {
         feedbackId: "feedback_1",
         newStatus: "resolved",
+        previousStatus: "in_progress",
         origin: "jira",
         actor: "tracker",
       },
@@ -345,6 +346,7 @@ describe("applyObservedIssueState on GitHub", () => {
       {
         feedbackId: "feedback_1",
         newStatus: "resolved",
+        previousStatus: "new",
         origin: "github",
         actor: "tracker",
       },
@@ -509,6 +511,7 @@ describe("applyObservedIssueState on Linear", () => {
         {
           feedbackId: "feedback_1",
           newStatus: status,
+          previousStatus: feedbackStatusFromLinearStateType(from),
           origin: "linear",
           actor: "tracker",
         },
@@ -714,6 +717,7 @@ describe("applyObservedIssueState on Trello", () => {
         {
           feedbackId: "feedback_1",
           newStatus: status,
+          previousStatus: from,
           origin: "trello",
           actor: "tracker",
         },

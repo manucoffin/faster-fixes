@@ -67,7 +67,7 @@ export function WebsiteAnnotationOpenSource() {
             </h3>
             <SectionBody className="mt-4">
               <p>
-                The app (dashboard, widget API and agent API) is AGPL-3.0, and
+                The app (dashboard, widget API and REST API) is AGPL-3.0, and
                 the widget your clients load runs on MIT packages:{" "}
                 <code>@fasterfixes/widget</code> and the framework packages,
                 plus the MCP server.

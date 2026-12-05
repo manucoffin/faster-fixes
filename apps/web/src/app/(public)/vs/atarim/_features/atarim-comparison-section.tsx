@@ -141,7 +141,7 @@ const rows: VsComparisonRow[] = [
   {
     label: "Project management integrations",
     cells: [
-      "GitHub, Linear, Jira, Trello · more coming",
+      "GitHub, Linear, Jira, Trello, webhooks · more coming",
       "Jira, Asana, ClickUp, Monday, Trello, Slack, Figma, Zapier, +",
     ],
   },

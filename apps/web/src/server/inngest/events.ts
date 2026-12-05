@@ -55,6 +55,9 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
   schema: z.object({
     feedbackId: z.string(),
     newStatus: FeedbackStatusEnum,
+    // Always set by the Status choke point. Optional because an event already
+    // in flight at release has none, and the schema runs before every handler.
+    previousStatus: FeedbackStatusEnum.optional(),
     // Set when a Tracker webhook drove the change, so that Tracker is not echoed back.
     origin: z.enum(["github", "linear", "jira", "trello"]).optional(),
     actor: z.enum(["user", "agent", "tracker"]),
@@ -141,6 +144,31 @@ export const trelloCardCreateRequestedEvent = eventType(
 export const jiraWebhooksRefreshRequestedEvent = eventType(
   "jira/webhooks.refresh-requested",
   { schema: z.object({ installationId: z.string() }) },
+);
+
+// Starts one Delivery of a Webhook event to one Webhook endpoint. Internal: the
+// name is never exposed and is distinct from the public Webhook event types.
+// The handler reads everything else from the Delivery row. The endpoint id
+// travels with it because a concurrency key is read on the triggering event.
+export const webhookDeliveryRequestedEvent = eventType(
+  "webhook/delivery.requested",
+  { schema: z.object({ deliveryId: z.string(), endpointId: z.string() }) },
+);
+
+// Asks for the "first failed Delivery" email to the owners and admins of the
+// endpoint's Organization: a Delivery to it failed its eighth Attempt, the
+// first since its last success. The handler reads the endpoint again.
+export const webhookEndpointDeliveryFailedEvent = eventType(
+  "webhook/endpoint.delivery-failed",
+  { schema: z.object({ endpointId: z.string() }) },
+);
+
+// Asks for the "endpoint Disabled" email to the owners and admins of the
+// endpoint's Organization, once Faster Fixes disabled it after 5 days of
+// failed Attempts. The handler checks it is still Disabled by Faster Fixes.
+export const webhookEndpointDisabledEvent = eventType(
+  "webhook/endpoint.disabled",
+  { schema: z.object({ endpointId: z.string() }) },
 );
 
 type AnyEventType = EventType<

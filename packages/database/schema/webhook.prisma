@@ -1,0 +1,160 @@
+// Outbound webhooks (CONTEXT.md "Webhooks", ADR-0030). The whole data model of
+// the feature is laid in one migration so the documents built in parallel add
+// no competing one. States and types are strings validated by the webhook
+// domain, never database enums.
+
+// A URL a customer registers so Faster Fixes calls it. Owned by the
+// Organization, not by a Project nor by its creator (ADR-0030).
+model WebhookEndpoint {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  url         String
+  description String?
+  // Webhook event types chosen explicitly, from the catalogue of the webhook
+  // domain. There is no "all" value.
+  eventTypes  String[]
+
+  // Coverage: every Project of the Organization, future ones included, or the
+  // Projects of the join. Not covering every Project with no join row left
+  // covers nothing: it never falls back to every Project.
+  coversAllProjects Boolean                  @default(false)
+  projects          WebhookEndpointProject[]
+
+  // Disabled when `disabledAt` is set. `disabledCause` is "member" or
+  // "faster_fixes"; the User is kept for information only.
+  disabledAt    DateTime?
+  disabledCause String?
+  disabledById  String?
+  disabledBy    User?     @relation("WebhookEndpointDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+
+  // Health: written by delivery, reset by enabling. The start of the current
+  // failure streak, null while the last Delivery succeeded, and whether the
+  // "first failed Delivery" email went out for that streak.
+  failingSince     DateTime?
+  failureEmailSent Boolean   @default(false)
+
+  // For information only: an endpoint belongs to the Organization.
+  createdById String?
+  createdBy   User?   @relation("WebhookEndpointCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  signingSecrets WebhookSigningSecret[]
+  deliveries     WebhookDelivery[]
+
+  @@index([organizationId])
+  @@map("webhook_endpoint")
+}
+
+// A Project of an endpoint's chosen list. Deleting the Project removes the row,
+// which is how a deleted Project leaves the list silently.
+model WebhookEndpointProject {
+  endpointId String
+  endpoint   WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  projectId  String
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([endpointId, projectId])
+  @@index([projectId])
+  @@map("webhook_endpoint_project")
+}
+
+// At most two per endpoint: the current one, with no expiry, and during the
+// 24 hour overlap the one it replaced (ADR-0033). Encrypted at rest under the
+// webhook signing secret key (ADR-0003).
+model WebhookSigningSecret {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  endpointId String
+  endpoint   WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  secretEncrypted String // ciphertext
+  // Null for the current secret; set on a replaced one, which no read
+  // considers once it has passed.
+  expiresAt       DateTime?
+
+  @@index([endpointId])
+  @@map("webhook_signing_secret")
+}
+
+// Something that happened to a Feedback, published to the endpoints covering
+// it at that moment. Its Project and Feedback references survive as null; the
+// payload snapshot is removed with the Feedback or its Project.
+model WebhookEvent {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  // `evt_` followed by an opaque part, `evt_test_` for a test event.
+  publicId   String   @unique
+  type       String
+  occurredAt DateTime
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  feedbackId     String?
+  feedback       Feedback?    @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+
+  // The request body every Attempt sends, fixed when the event happened.
+  payload Json?
+
+  deliveries WebhookDelivery[]
+
+  @@index([organizationId])
+  @@index([feedbackId])
+  @@index([projectId])
+  @@map("webhook_event")
+}
+
+// One Webhook event to one endpoint. The URL is not stored: each Attempt reads
+// the endpoint as it is when sent.
+model WebhookDelivery {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  webhookEventId String
+  webhookEvent   WebhookEvent    @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+  endpointId     String
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  // "pending" | "retrying" | "succeeded" | "failed".
+  status        String    @default("pending")
+  isTest        Boolean   @default(false)
+  nextAttemptAt DateTime?
+  // Why the Delivery was stopped without an Attempt, null otherwise.
+  stopReason    String?
+  completedAt   DateTime?
+
+  attempts WebhookAttempt[]
+
+  @@unique([webhookEventId, endpointId])
+  @@index([endpointId, createdAt])
+  @@map("webhook_delivery")
+}
+
+// One request of a Delivery. No request body (it is the Webhook event payload)
+// and no response headers.
+model WebhookAttempt {
+  id          String   @id @default(uuid())
+  attemptedAt DateTime @default(now())
+
+  deliveryId String
+  delivery   WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  durationMs     Int?
+  // The response code, or the reason no response was read.
+  responseStatus Int?
+  failureReason  String?
+  // The first 1 KB of the response body.
+  responseBody   String?
+  requestHeaders Json
+  isManual       Boolean @default(false)
+
+  @@index([deliveryId])
+  @@map("webhook_attempt")
+}

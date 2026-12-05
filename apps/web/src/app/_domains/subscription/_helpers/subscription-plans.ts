@@ -56,6 +56,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: false,
     trelloIntegration: false,
     slackIntegration: false,
+    webhooks: false,
     whiteLabel: false,
     videos: 1,
     // Bytes, not countable resources: only the video quota check reads them.
@@ -76,6 +77,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: true,
     trelloIntegration: true,
     slackIntegration: true,
+    webhooks: true,
     whiteLabel: true,
     videos: Infinity,
     videoFileSize: 2 * GB,
@@ -93,6 +95,7 @@ export const PLAN_LIMITS = {
     jiraIntegration: true,
     trelloIntegration: true,
     slackIntegration: true,
+    webhooks: true,
     whiteLabel: true,
     videos: Infinity,
     videoFileSize: 4 * GB,
@@ -143,7 +146,15 @@ function narratedRecordingFeature(plan: SubscriptionPlanName) {
   };
 }
 
-export const PLAN_FEATURES = {
+/** One line of a Plan's feature list; `href` links the line to the page that explains it. */
+export type PlanFeature = {
+  id: string;
+  label: string;
+  highlighted: boolean;
+  href?: `/${string}`;
+};
+
+export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
   [SubscriptionPlanName.Free]: [
     {
       id: "projects",
@@ -233,6 +244,12 @@ export const PLAN_FEATURES = {
       id: "slack_integration",
       label: "Slack notifications",
       highlighted: false,
+    },
+    {
+      id: "webhooks",
+      label: "Webhooks",
+      highlighted: false,
+      href: "/docs/webhooks/overview",
     },
     {
       id: "white_label",

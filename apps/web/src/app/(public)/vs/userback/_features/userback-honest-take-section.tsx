@@ -6,7 +6,7 @@ const userbackWins = [
   "You run NPS, CSAT, or in-app microsurveys.",
   "You want a public feature request portal with voting.",
   "You need SOC 2 Type II compliance or SSO available today.",
-  "You rely on ClickUp two-way sync or Zapier.",
+  "You rely on ClickUp two-way sync or a native Zapier app.",
 ];
 
 export function UserbackHonestTakeSection() {

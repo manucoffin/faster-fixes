@@ -4,7 +4,7 @@ import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { postMessage } from "./slack-client";
-import { findAwaitedFeedback } from "../find-awaited-feedback";
+import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   readTitleFirstSentence,

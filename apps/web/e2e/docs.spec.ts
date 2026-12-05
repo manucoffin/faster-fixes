@@ -38,6 +38,54 @@ test.describe("docs", () => {
     );
   });
 
+  test("the Agent API page redirects permanently to the REST API page", async ({
+    request,
+  }) => {
+    const response = await request.get("/docs/api-reference/agent-api", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(308);
+    expect(response.headers()["location"]).toBe("/docs/api-reference/rest-api");
+  });
+
+  test("the Agent Tokens page redirects permanently to the API Tokens page", async ({
+    request,
+  }) => {
+    const response = await request.get("/docs/concepts/agent-tokens", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(308);
+    expect(response.headers()["location"]).toBe("/docs/concepts/api-tokens");
+  });
+
+  test("the Feedback API page redirects permanently to the Widget API page", async ({
+    request,
+  }) => {
+    const response = await request.get("/docs/api-reference/feedback-api", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(308);
+    expect(response.headers()["location"]).toBe(
+      "/docs/api-reference/widget-api",
+    );
+  });
+
+  test("the REST API page loads with its title and the historical-name sentence", async ({
+    page,
+  }) => {
+    await page.goto("/docs/api-reference/rest-api");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "REST API" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("article").getByText(/keep a historical name/),
+    ).toBeVisible();
+  });
+
   test("the widget overview links to every install page", async ({ page }) => {
     await page.goto("/docs/widget/overview");
 
@@ -114,5 +162,24 @@ test.describe("docs", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Svelte" }),
     ).toBeVisible();
+  });
+
+  test("the Webhooks Overview loads and its sidebar lists the five Webhooks pages in order", async ({
+    page,
+  }) => {
+    await page.goto("/docs/webhooks/overview");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeVisible();
+    await expect(
+      page.locator('#nd-sidebar a[href^="/docs/webhooks/"]'),
+    ).toHaveText([
+      "Overview",
+      "Events",
+      "Verify signatures",
+      "Zapier, Make and n8n",
+      "Troubleshooting",
+    ]);
   });
 });

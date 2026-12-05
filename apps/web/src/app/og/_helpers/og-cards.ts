@@ -12,8 +12,8 @@ export type OgCardContent = {
 export const OG_CARDS: Record<string, OgCardContent> = {
   "/": {
     eyebrow: "Website feedback",
-    title: "Let your AI coding agent handle client feedback",
-    highlight: "AI coding agent",
+    title: "The website feedback tool built for developers",
+    highlight: "built for developers",
     tags: ["Open source", "MCP server", "Free plan"],
   },
   "/features": {
@@ -95,9 +95,9 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/atarim": {
     eyebrow: "Comparison",
-    title: "Atarim alternatives: 9 tools compared",
-    highlight: "9 tools compared",
-    tags: ["Self-hosted", "Flat pricing", "MCP server"],
+    title: "The open-source Atarim alternative",
+    highlight: "open-source",
+    tags: ["Self-hosted", "No AI credits", "MCP server"],
   },
   "/vs/bugherd": {
     eyebrow: "Comparison",
@@ -119,20 +119,32 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/alternatives/markup-io": {
     eyebrow: "Alternatives",
-    title: "The best Markup.io alternatives in 2026",
+    title: "The best Markup.io alternatives in 2027",
     highlight: "Markup.io alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/alternatives/userback": {
     eyebrow: "Alternatives",
-    title: "The best Userback alternatives in 2026",
+    title: "The best Userback alternatives in 2027",
     highlight: "Userback alternatives",
     tags: ["7 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/alternatives/bugherd": {
     eyebrow: "Alternatives",
-    title: "The best BugHerd alternatives in 2026",
+    title: "The best BugHerd alternatives in 2027",
     highlight: "BugHerd alternatives",
+    tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/atarim": {
+    eyebrow: "Alternatives",
+    title: "The best Atarim alternatives in 2027",
+    highlight: "Atarim alternatives",
+    tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/ruttl": {
+    eyebrow: "Alternatives",
+    title: "The best Ruttl alternatives in 2027",
+    highlight: "Ruttl alternatives",
     tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/vs/markup-io": {
@@ -143,9 +155,9 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/ruttl": {
     eyebrow: "Comparison",
-    title: "Ruttl alternatives: 8 tools compared",
-    highlight: "8 tools compared",
-    tags: ["Open source", "Self-hosted", "MCP server"],
+    title: "The open-source Ruttl alternative",
+    highlight: "open-source",
+    tags: ["Self-hosted", "No seat fees", "MCP server"],
   },
   "/vs/userback": {
     eyebrow: "Comparison",

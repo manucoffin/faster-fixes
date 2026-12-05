@@ -37,7 +37,7 @@ const pageUrl = `${APP_URL}/alternatives/bugherd`;
 const title = `BugHerd alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `BugHerd starts at ${formatPrice(bugherdStandard)}/mo for ${bugherdStandard.seats} members, then ${formatPrice(bugherdExtraSeat)} per seat, with no free plan. ${toolCount} alternatives compared on price, free plan and self-hosting, one at $0.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-02T00:00:00.000Z";
+const dateModified = "2026-12-04T00:00:00.000Z";
 const competitorName = "BugHerd";
 
 const reasonsToLeave = [
@@ -92,7 +92,7 @@ export default function Page() {
         breadcrumbLabel="BugHerd alternatives"
         tools={bugherdAlternatives}
         pricingCheckedOn={BUGHERD_ALTERNATIVES_CHECKED_ON}
-        title="The best BugHerd alternatives in 2026"
+        title="The best BugHerd alternatives in 2027"
         description={`BugHerd is a proven tool for non-technical clients, but it has no free plan and its per-seat pricing compounds fast: ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members, then ${formatPrice(bugherdExtraSeat)} for each extra one. We compared ${toolCount} alternatives on price, free plan, integrations and self-hosting, and say plainly when BugHerd is still the better fit.`}
       />
 

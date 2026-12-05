@@ -8,8 +8,8 @@ const capabilities = [
     body: "GitHub Issues, Linear and Jira mirror feedback both ways, and Slack announces new feedback. Each integration runs on app credentials you register for your instance.",
   },
   {
-    title: "Agent API without hosted rate limits",
-    body: "The hourly limits on the agent API apply to the hosted version only. Point the MCP server at your domain and your coding agent talks to your instance directly.",
+    title: "REST API without hosted rate limits",
+    body: "The hourly limits on the REST API apply to the hosted version only. Point the MCP server at your domain and your coding agent talks to your instance directly.",
   },
   {
     title: "Storage you choose",

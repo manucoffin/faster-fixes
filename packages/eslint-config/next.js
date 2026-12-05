@@ -34,6 +34,9 @@ const schemaPurityOptions = {
     // A pure string helper: the domain schema normalises a host name inside a
     // `transform`, and the helper has no import of its own.
     "/_domains/project/_helpers/normalize-domain$",
+    // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
+    // constants): neither module imports anything but `zod`.
+    "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
     // The plan and status vocabulary of the subscription domain, read through
     // that domain's barrel, which is the only sanctioned cross-domain
     // specifier. The values are enums; the barrel's other exports are client
@@ -112,7 +115,9 @@ const serviceVerbOptions = {
     "create",
     "decline",
     "delete",
+    "disable",
     "disconnect",
+    "enable",
     "expire",
     "handle",
     "impersonate",
@@ -121,9 +126,12 @@ const serviceVerbOptions = {
     "move",
     "notify",
     "open",
+    "publish",
+    "purge",
     "refresh",
     "regenerate",
     "register",
+    "redeliver",
     "reject",
     "request",
     "require",
@@ -131,6 +139,8 @@ const serviceVerbOptions = {
     "replace",
     "restore",
     "revoke",
+    "rotate",
+    "run",
     "select",
     "send",
     "sign",
@@ -174,7 +184,7 @@ const rawTailwindColorOptions = {
   // The home page and feature page illustrations only: drawn mock screens keep
   // fixed colours on purpose, independently of the theme.
   ignorePathPatterns: [
-    "/\\(home\\)/_features/hero/hero-flow-animation\\.client\\.tsx$",
+    "/\\(home\\)/_features/hero/hero-flow-[^/]+\\.tsx$",
     "/\\(home\\)/_features/how-it-works/flow-animations\\.tsx$",
     "/\\(home\\)/_features/before-after-section\\.tsx$",
     "/\\(home\\)/_features/problem/problem-chat-animation\\.client\\.tsx$",
@@ -618,7 +628,9 @@ export const nextJsConfig = withBinarySeverity([
             "/src/mdx-no-em-dash\\.test\\.ts$",
             "/src/competitor-price-literals\\.test\\.ts$",
             "/src/plan-facts\\.test\\.ts$",
+            "/src/former-api-names\\.test\\.ts$",
             "/src/widget-labels-documented\\.test\\.ts$",
+            "/src/webhook-events-documented\\.test\\.ts$",
             "/src/server/server-only-alias\\.test\\.ts$",
             // Not structural: it tests the error formatter of `trpc.ts` under
             // a behaviour name. Listed until it is renamed `trpc.test.ts`.

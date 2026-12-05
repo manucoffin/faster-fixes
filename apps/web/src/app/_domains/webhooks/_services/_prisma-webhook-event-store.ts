@@ -1,0 +1,70 @@
+import { prisma } from "@workspace/db";
+import type { Prisma } from "@workspace/db/types";
+import type { WebhookEventStore } from "./_webhook-event-store";
+
+/** The production Webhook event store. */
+export function prismaWebhookEventStore(
+  db: typeof prisma = prisma,
+): WebhookEventStore {
+  return {
+    findFeedback(feedbackId) {
+      return db.feedback.findUnique({
+        where: { id: feedbackId },
+        include: {
+          reviewer: { select: { name: true } },
+          project: { select: { id: true, name: true, organizationId: true } },
+          video: { select: { id: true, title: true } },
+          screenshot: { select: { key: true } },
+          transcript: {
+            select: {
+              state: true,
+              language: true,
+              sentences: true,
+              firstSentence: true,
+            },
+          },
+        },
+      });
+    },
+    async hasWebhookEvent({ feedbackId, type }) {
+      const event = await db.webhookEvent.findFirst({
+        where: { feedbackId, type },
+        select: { id: true },
+      });
+      return event !== null;
+    },
+    async listEndpoints(organizationId) {
+      const endpoints = await db.webhookEndpoint.findMany({
+        where: { organizationId },
+        select: {
+          id: true,
+          eventTypes: true,
+          coversAllProjects: true,
+          disabledAt: true,
+          projects: { select: { projectId: true } },
+        },
+      });
+      return endpoints.map(({ projects, ...endpoint }) => ({
+        ...endpoint,
+        projectIds: projects.map(({ projectId }) => projectId),
+      }));
+    },
+    async createWebhookEvent({ endpointIds, payload, ...event }) {
+      // One nested write, so Prisma runs it in a single transaction.
+      const created = await db.webhookEvent.create({
+        data: {
+          ...event,
+          payload: payload as Prisma.InputJsonValue,
+          deliveries: {
+            create: endpointIds.map((endpointId) => ({ endpointId })),
+          },
+        },
+        select: { deliveries: { select: { id: true, endpointId: true } } },
+      });
+      return created.deliveries.map(({ id, endpointId }) => ({
+        deliveryId: id,
+        endpointId,
+      }));
+    },
+  };
+}

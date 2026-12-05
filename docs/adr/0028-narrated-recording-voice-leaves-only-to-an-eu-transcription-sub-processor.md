@@ -28,3 +28,7 @@ The inbox (captions, the "Voice" log source, the first sentence said as a title)
 - A site that refuses transcription turns the narrated Recording off: there is no switch for transcription alone.
 - The privacy policy states the rule and lists the vendor as a sub-processor, in the same release as the feature.
 - Reopen this decision if Mistral's terms on training or retention change, if no EU vendor transcribes well enough, or if an agent able to listen needs the audio.
+
+## Amendment 2026-12-04: the whole transcript leaves in a Webhook event
+
+"Of the transcript, at most the first sentence said leaves, as a title" no longer holds: a **Webhook event** carries the whole transcript, pushed to a URL an `owner` or `admin` registered (ADR-0030, issue #638). Any API token holder could already read it, so withholding it protected nothing. Trackers and Notification channels still get the first sentence only, and the audio rule is unchanged: no audio link leaves Faster Fixes.

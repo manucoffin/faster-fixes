@@ -65,7 +65,12 @@ describe("updateFeedbacksStatus", () => {
       feedback_foreign: "new",
     });
     expect(convergence.events).toEqual([
-      { feedbackId: "feedback_1", newStatus: "resolved", actor: "user" },
+      {
+        feedbackId: "feedback_1",
+        newStatus: "resolved",
+        previousStatus: "new",
+        actor: "user",
+      },
     ]);
   });
 

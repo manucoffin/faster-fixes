@@ -9,6 +9,8 @@ type DashboardUrlOptions = {
   // Opens the Recording player over the Feedback, through the inbox's
   // `player` parameter. A video Feedback has no Recording and ignores it.
   player?: boolean;
+  // The instance URL, for a caller that must read no environment.
+  baseUrl?: string;
 };
 
 /**
@@ -18,9 +20,8 @@ type DashboardUrlOptions = {
  */
 export function buildFeedbackDashboardUrl(
   { id, videoId }: DashboardFeedback,
-  { player = false }: DashboardUrlOptions = {},
+  { player = false, baseUrl = getAuthBaseUrl() }: DashboardUrlOptions = {},
 ) {
-  const baseUrl = getAuthBaseUrl();
   if (videoId !== null) return `${baseUrl}/videos/${videoId}?feedbackId=${id}`;
   if (player) return `${baseUrl}/inbox?feedbackId=${id}&player=true`;
   return `${baseUrl}/inbox?feedbackId=${id}`;

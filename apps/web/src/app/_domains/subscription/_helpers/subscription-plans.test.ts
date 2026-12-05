@@ -33,4 +33,30 @@ describe("PLAN_FEATURES", () => {
 
     expect(labels.filter((label) => /transcri/i.test(label))).toEqual([]);
   });
+
+  it("lists webhooks on Pro only, the one line linking to the docs", () => {
+    const linked = PLANS.flatMap((plan) =>
+      PLAN_FEATURES[plan]
+        .filter(({ href }) => href !== undefined)
+        .map(({ label, href }) => ({ plan, label, href })),
+    );
+
+    expect(linked).toEqual([
+      {
+        plan: SubscriptionPlanName.Pro,
+        label: "Webhooks",
+        href: "/docs/webhooks/overview",
+      },
+    ]);
+  });
+});
+
+describe("PLAN_LIMITS", () => {
+  it.each([
+    [SubscriptionPlanName.Free, false],
+    [SubscriptionPlanName.Pro, true],
+    [SubscriptionPlanName.Agency, true],
+  ])("gates webhooks on the %s Plan to %s", (plan, webhooks) => {
+    expect(PLAN_LIMITS[plan].webhooks).toBe(webhooks);
+  });
 });

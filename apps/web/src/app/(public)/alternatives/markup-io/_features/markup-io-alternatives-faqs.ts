@@ -25,7 +25,7 @@ export const markupIoAlternativesFaqs: VsFaqItem[] = [
       "FasterFixes is open source under AGPL-3.0 and runs on your own server. None of the other tools in this comparison publish their code or offer self-hosting.",
   },
   {
-    question: "How much does Markup.io cost in 2026?",
+    question: "How much does Markup.io cost in 2027?",
     answer: `Markup.io Pro starts at ${markupIoPro} a month for 50 MarkUps, with 75 and 100 MarkUp tiers above it. Business starts at ${markupIoBusiness} a month for 200 MarkUps. Every plan includes unlimited users, and extra MarkUps cost ${markupIoExtraMarkUp} each, in batches of 10. Yearly billing gives two months free, except on the 50 MarkUp tier, which is monthly only. There is no free plan, only a 14-day trial. Prices were checked on Markup.io's pricing page in December 2026.`,
   },
   {

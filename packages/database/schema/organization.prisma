@@ -29,6 +29,9 @@ model Organization {
   testimonialRequest TestimonialRequest?
   testimonials       Testimonial[]
 
+  webhookEndpoints WebhookEndpoint[]
+  webhookEvents    WebhookEvent[]
+
   @@unique([slug])
   @@map("organization")
 }

@@ -8,8 +8,8 @@ type SetupStep = { label: string; body: string; content?: ReactNode };
 
 export const mcpSetupSteps: SetupStep[] = [
   {
-    label: "Create an agent token",
-    body: "On the Integrations page in your Faster Fixes account, create an agent token under MCP Server and grant the scopes the agent needs. Read, update, and create are separate permissions. Leave any unchecked to lock the agent out of that operation.",
+    label: "Create an API token",
+    body: "On the Integrations page in your Faster Fixes account, create an API token under API tokens and grant the scopes the agent needs. Read, update, and create are separate permissions. Leave any unchecked to lock the agent out of that operation.",
     content: (
       <p className="mt-2 leading-relaxed text-muted-foreground">
         On the{" "}
@@ -19,7 +19,7 @@ export const mcpSetupSteps: SetupStep[] = [
         >
           Integrations page
         </Link>{" "}
-        in your Faster Fixes account, create an agent token under MCP Server and
+        in your Faster Fixes account, create an API token under API tokens and
         grant the scopes the agent needs. Read, update, and create are separate
         permissions. Leave any unchecked to lock the agent out of that
         operation.

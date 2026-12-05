@@ -51,6 +51,23 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // ADR-0031: renamed in the docs only, the path and token prefix keep "agent".
+        source: "/docs/api-reference/agent-api",
+        destination: "/docs/api-reference/rest-api",
+        permanent: true,
+      },
+      {
+        source: "/docs/concepts/agent-tokens",
+        destination: "/docs/concepts/api-tokens",
+        permanent: true,
+      },
+      {
+        // Renamed so the docs no longer present the Widget's API as one to integrate with.
+        source: "/docs/api-reference/feedback-api",
+        destination: "/docs/api-reference/widget-api",
+        permanent: true,
+      },
+      {
         // The blog post was rewritten as this alternatives page.
         source: "/blog/bugherd-alternatives",
         destination: "/alternatives/bugherd",

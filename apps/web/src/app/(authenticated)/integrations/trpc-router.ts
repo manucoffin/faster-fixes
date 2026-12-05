@@ -1,4 +1,32 @@
 import { protectedProcedure, router } from "@/server/trpc/trpc";
+import { createWebhookEndpoint } from "@/app/_domains/webhooks/_services/create-webhook-endpoint";
+import { CreateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
+import { deleteWebhookEndpoint } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint";
+import { DeleteWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/delete-webhook-endpoint.schema";
+import { disableWebhookEndpoint } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint";
+import { DisableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/disable-webhook-endpoint.schema";
+import { expireWebhookSigningSecret } from "@/app/_domains/webhooks/_services/expire-webhook-signing-secret";
+import { ExpireWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/expire-webhook-signing-secret.schema";
+import { enableWebhookEndpoint } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint";
+import { EnableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint.schema";
+import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
+import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
+import { getWebhookDelivery } from "@/app/_domains/webhooks/_services/get-webhook-delivery";
+import { GetWebhookDeliverySchema } from "@/app/_domains/webhooks/_services/get-webhook-delivery.schema";
+import { listWebhookDeliveries } from "@/app/_domains/webhooks/_services/list-webhook-deliveries";
+import { ListWebhookDeliveriesSchema } from "@/app/_domains/webhooks/_services/list-webhook-deliveries.schema";
+import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
+import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
+import { getWebhookSigningSecret } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret";
+import { GetWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret.schema";
+import { sendWebhookTestEvent } from "@/app/_domains/webhooks/_services/send-webhook-test-event";
+import { SendWebhookTestEventSchema } from "@/app/_domains/webhooks/_services/send-webhook-test-event.schema";
+import { redeliverWebhookDelivery } from "@/app/_domains/webhooks/_services/redeliver-webhook-delivery";
+import { RedeliverWebhookDeliverySchema } from "@/app/_domains/webhooks/_services/redeliver-webhook-delivery.schema";
+import { rotateWebhookSigningSecret } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret";
+import { RotateWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret.schema";
+import { updateWebhookEndpoint } from "@/app/_domains/webhooks/_services/update-webhook-endpoint";
+import { UpdateWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/update-webhook-endpoint.schema";
 import { headers } from "next/headers";
 import { createAgentToken } from "./_services/create-agent-token";
 import { CreateAgentTokenSchema } from "./_services/create-agent-token.schema";
@@ -61,6 +89,122 @@ export const integrationsRouter = router({
         deleteAgentToken({
           organizationId: input.organizationId,
           tokenId: input.tokenId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  webhookEndpoint: router({
+    list: protectedProcedure
+      .input(ListWebhookEndpointsSchema)
+      .query(({ input, ctx }) =>
+        listWebhookEndpoints({
+          organizationId: input.organizationId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    get: protectedProcedure
+      .input(GetWebhookEndpointSchema)
+      .query(({ input, ctx }) =>
+        getWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    listDeliveries: protectedProcedure
+      .input(ListWebhookDeliveriesSchema)
+      .query(({ input, ctx }) =>
+        listWebhookDeliveries({
+          endpointId: input.endpointId,
+          cursor: input.cursor,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    getDelivery: protectedProcedure
+      .input(GetWebhookDeliverySchema)
+      .query(({ input, ctx }) =>
+        getWebhookDelivery({
+          endpointId: input.endpointId,
+          deliveryId: input.deliveryId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    create: protectedProcedure
+      .input(CreateWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        createWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
+      ),
+    update: protectedProcedure
+      .input(UpdateWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        updateWebhookEndpoint({ ...input, userId: ctx.session.user.id }),
+      ),
+    disable: protectedProcedure
+      .input(DisableWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        disableWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    enable: protectedProcedure
+      .input(EnableWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        enableWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Waits for the one Attempt, at most its 10 second timeout.
+    sendTestEvent: protectedProcedure
+      .input(SendWebhookTestEventSchema)
+      .mutation(({ input, ctx }) =>
+        sendWebhookTestEvent({
+          endpointId: input.endpointId,
+          type: input.type,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Waits for the one manual Attempt, at most its 10 second timeout, outside
+    // the durable Delivery function.
+    redeliverDelivery: protectedProcedure
+      .input(RedeliverWebhookDeliverySchema)
+      .mutation(({ input, ctx }) =>
+        redeliverWebhookDelivery({
+          endpointId: input.endpointId,
+          deliveryId: input.deliveryId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    delete: protectedProcedure
+      .input(DeleteWebhookEndpointSchema)
+      .mutation(({ input, ctx }) =>
+        deleteWebhookEndpoint({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A mutation, so the plain value is fetched on demand and never cached.
+    revealSigningSecret: protectedProcedure
+      .input(GetWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        getWebhookSigningSecret({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    rotateSigningSecret: protectedProcedure
+      .input(RotateWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        rotateWebhookSigningSecret({
+          endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    expireSigningSecret: protectedProcedure
+      .input(ExpireWebhookSigningSecretSchema)
+      .mutation(({ input, ctx }) =>
+        expireWebhookSigningSecret({
+          endpointId: input.endpointId,
           userId: ctx.session.user.id,
         }),
       ),

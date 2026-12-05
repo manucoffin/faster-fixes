@@ -1,0 +1,171 @@
+---
+title: Widget API
+description: The HTTP API the Widget calls on behalf of a Reviewer. A reference for self-hosting and debugging, not for your own integrations.
+---
+
+The Widget API is the HTTP API the [Widget](/docs/widget/overview) calls on behalf of a Reviewer: it submits their Feedback and reads back the Feedback of the page. You do not call it yourself. The Widget, every framework package and the [headless client](/docs/widget/headless-client) send these requests for you.
+
+This page documents what goes over the wire, for when you need to see it: running a [self-hosted instance](/docs/self-hosting), writing a [Content Security Policy](/docs/widget/content-security-policy), or debugging the Widget's requests.
+
+To read Feedback, change its Status or import Feedback from your own tools, a no-code scenario or an AI agent, use the [REST API](/docs/api-reference/rest-api) with an [API token](/docs/concepts/api-tokens).
+
+**Base URL:** `https://www.faster-fixes.com/api/v1`
+
+## Authentication
+
+All requests require two headers:
+
+| Header             | Description                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `x-api-key`        | The Project public ID (`proj_...`). Despite the header name, it is public and carries no secret |
+| `x-reviewer-token` | The Reviewer token of the Reviewer submitting or reading Feedback                               |
+
+Requests are also checked against the Project's allowed origins: the browser's `Origin` header must be the Project's domain, one of its subdomains, or localhost.
+
+---
+
+## Submit feedback
+
+```
+POST /feedback
+Content-Type: multipart/form-data
+```
+
+### Body (multipart form)
+
+| Field        | Type        | Required | Description                             |
+| ------------ | ----------- | -------- | --------------------------------------- |
+| `data`       | JSON string | Yes      | Feedback data (see below)               |
+| `screenshot` | File        | No       | PNG, JPEG, or WebP screenshot (max 5MB) |
+
+### `data` JSON fields
+
+| Field             | Type     | Required | Description                                                                                                 |
+| ----------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `comment`         | `string` | Yes      | Feedback comment                                                                                            |
+| `pageUrl`         | `string` | Yes      | Page URL where feedback was left                                                                            |
+| `selector`        | `string` | No       | DOM selector of the annotated element, or of the container of an area                                       |
+| `clickX`          | `number` | No       | Click X coordinate                                                                                          |
+| `clickY`          | `number` | No       | Click Y coordinate                                                                                          |
+| `browserName`     | `string` | No       | Browser name                                                                                                |
+| `browserVersion`  | `string` | No       | Browser version                                                                                             |
+| `os`              | `string` | No       | Operating system                                                                                            |
+| `viewportWidth`   | `number` | No       | Viewport width                                                                                              |
+| `viewportHeight`  | `number` | No       | Viewport height                                                                                             |
+| `metadata`        | `object` | No       | Element context and pin placement, set by the Widget. Returned to every Reviewer of the project             |
+| `diagnosticTrail` | `object` | No       | Captured console logs and network requests: `{ console: [...], network: [...] }`                            |
+| `customMetadata`  | `object` | No       | Key/value pairs declared by your site. Never returned to Reviewers. See [Custom metadata](#custom-metadata) |
+
+The Widget stores the Selection's geometry under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container, the smallest element holding the whole area. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
+
+### Custom metadata
+
+`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is stored with the Feedback and shown to your team in the dashboard, the REST API and mirrored Issues. It is never included in a response from this API.
+
+| Limit        | Value          |
+| ------------ | -------------- |
+| Keys         | 50             |
+| Key length   | 40 characters  |
+| Value length | 500 characters |
+
+The server normalises the object on ingest and never rejects a Feedback because of it: keys beyond the 50th are dropped, longer keys and string values are truncated, and nested objects, arrays and other non-primitive values are dropped. When no pair remains, nothing is stored. A `customMetadata` that is not an object returns `422`.
+
+### Response
+
+```json
+{
+  "id": "uuid",
+  "status": "new",
+  "comment": "The button color should be blue",
+  "pageUrl": "https://myapp.com/dashboard",
+  "selector": "[data-testid=\"save-btn\"]",
+  "clickX": 450,
+  "clickY": 320,
+  "screenshotUrl": "https://...",
+  "metadata": {},
+  "reviewer": { "id": "uuid", "name": "Sarah" },
+  "createdAt": "2025-01-15T10:30:00Z"
+}
+```
+
+---
+
+## List feedback
+
+```
+GET /feedback
+```
+
+Returns all feedback for the project. Optionally filter by page URL.
+
+### Query parameters
+
+| Parameter | Type     | Required | Description        |
+| --------- | -------- | -------- | ------------------ |
+| `url`     | `string` | No       | Filter by page URL |
+
+### Response
+
+```json
+{
+  "feedback": [
+    {
+      "id": "uuid",
+      "status": "new",
+      "comment": "The button color should be blue",
+      "pageUrl": "https://myapp.com/dashboard",
+      "selector": "[data-testid=\"save-btn\"]",
+      "clickX": 450,
+      "clickY": 320,
+      "screenshotUrl": "https://...",
+      "metadata": {},
+      "reviewer": { "id": "uuid", "name": "Sarah" },
+      "createdAt": "2025-01-15T10:30:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Update feedback
+
+```
+PUT /feedback/:id
+Content-Type: application/json
+```
+
+### Body
+
+| Field     | Type     | Required | Description     |
+| --------- | -------- | -------- | --------------- |
+| `comment` | `string` | Yes      | Updated comment |
+
+### Response
+
+```json
+{
+  "id": "uuid",
+  "comment": "Updated comment text",
+  "updatedAt": "2025-01-15T11:00:00Z"
+}
+```
+
+---
+
+## Delete feedback
+
+```
+DELETE /feedback/:id
+```
+
+Permanently deletes the feedback item. Returns `204 No Content`.
+
+---
+
+## Rate limits
+
+| Action                                    | Limit               |
+| ----------------------------------------- | ------------------- |
+| Write operations (submit, update, delete) | 500 requests/hour   |
+| Read operations                           | 1,000 requests/hour |

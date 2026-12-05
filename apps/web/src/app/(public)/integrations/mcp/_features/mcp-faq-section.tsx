@@ -33,7 +33,7 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Do my clients need an account to use the MCP server?",
     answer:
-      "No. The MCP server uses an agent token scoped to your project. Clients never touch the agent or the token. They only use the Faster Fixes feedback widget on your site.",
+      "No. The MCP server uses an API token scoped to your project. Clients never touch the agent or the token. They only use the Faster Fixes feedback widget on your site.",
   },
   {
     question: "Can I point the MCP server at a self-hosted instance?",
@@ -43,7 +43,7 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Is the MCP server available on the free plan?",
     answer:
-      "Yes. Agent tokens and all three tools are available on every plan, including the free Community edition. The tools are list_feedbacks, update_feedback_status, and create_feedbacks. Bulk create is capped at your plan's feedback limit.",
+      "Yes. API tokens and all three tools are available on every plan, including the free Community edition. The tools are list_feedbacks, update_feedback_status, and create_feedbacks. Bulk create is capped at your plan's feedback limit.",
   },
   {
     question: "How do I migrate existing feedback from another tool?",
@@ -55,7 +55,7 @@ export const mcpFaqs: RichFaqItem[] = [
         <code>create_feedbacks</code> with up to 100 items per call. The batch
         is atomic and skips integration fan-out. Tag the source tool for
         traceability. Full instructions are in the{" "}
-        <DocLink href={"/docs/api-reference/agent-api" as Route}>
+        <DocLink href={"/docs/api-reference/rest-api" as Route}>
           API reference
         </DocLink>
         .

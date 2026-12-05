@@ -1,0 +1,274 @@
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { describe, expect, it } from "vitest";
+import { WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS } from "../_helpers/webhook-limits";
+import {
+  buildStoredWebhookEndpoint,
+  inMemoryWebhookEndpointStore,
+  type StoredSigningSecret,
+} from "./_in-memory-webhook-endpoint-store";
+import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
+import { getWebhookEndpoint } from "./get-webhook-endpoint";
+
+const NOW = new Date("2026-12-04T12:00:00Z");
+const HOUR = 60 * 60 * 1000;
+
+const members = [
+  { organizationId: "org_1", userId: "owner_1", role: "owner" },
+  { organizationId: "org_1", userId: "admin_1", role: "admin" },
+  { organizationId: "org_1", userId: "member_1", role: "member" },
+  { organizationId: "org_2", userId: "owner_2", role: "owner" },
+  // A User of two Organizations: `owner` in org_2, `member` in org_1.
+  { organizationId: "org_2", userId: "both", role: "owner" },
+  { organizationId: "org_1", userId: "both", role: "member" },
+];
+
+function secret(overrides: Partial<StoredSigningSecret>): StoredSigningSecret {
+  return {
+    id: "secret_current",
+    endpointId: "endpoint_read",
+    secretEncrypted: "ciphertext-of-whsec_value",
+    createdAt: new Date(NOW.getTime() - 48 * HOUR),
+    expiresAt: null,
+    ...overrides,
+  };
+}
+
+function read(
+  userId: string,
+  {
+    endpoint = buildStoredWebhookEndpoint({ id: "endpoint_read" }),
+    signingSecrets = [secret({})],
+    endpointId = "endpoint_read",
+    isConfigured = true,
+    webhookOrganizations = ["org_1", "org_2"],
+  }: {
+    endpoint?: StoredWebhookEndpoint;
+    signingSecrets?: StoredSigningSecret[];
+    endpointId?: string;
+    isConfigured?: boolean;
+    webhookOrganizations?: string[];
+  } = {},
+) {
+  const { store } = inMemoryWebhookEndpointStore({
+    members,
+    endpoints: [endpoint],
+    signingSecrets,
+  });
+  return getWebhookEndpoint(
+    { endpointId, userId },
+    {
+      store,
+      now: () => NOW,
+      isConfigured,
+      hasWebhooksFeature: async (organizationId) =>
+        webhookOrganizations.includes(organizationId),
+    },
+  );
+}
+
+describe("getWebhookEndpoint", () => {
+  it.each(["owner_1", "admin_1"])(
+    "lets %s read the endpoint",
+    async (userId) => {
+      await expect(read(userId)).resolves.toMatchObject({
+        id: "endpoint_read",
+      });
+    },
+  );
+
+  it("refuses a member of the endpoint's Organization", async () => {
+    await expect(read("member_1")).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+  });
+
+  it.each([
+    ["a non-member", "stranger"],
+    ["an owner of another Organization", "owner_2"],
+  ])("answers %s as not found", async (_, userId) => {
+    await expect(read(userId)).rejects.toThrow(
+      new NotFoundError("Endpoint not found."),
+    );
+  });
+
+  it("answers an unknown id as not found", async () => {
+    await expect(read("owner_1", { endpointId: "missing" })).rejects.toThrow(
+      new NotFoundError("Endpoint not found."),
+    );
+  });
+
+  it("checks a User of two Organizations against the endpoint's own one", async () => {
+    await expect(read("both")).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+  });
+
+  it("returns what the header shows, and no secret value", async () => {
+    const endpoint = buildStoredWebhookEndpoint({
+      id: "endpoint_read",
+      url: "https://hooks.example.com/ff",
+      description: "Support desk",
+      eventTypes: ["feedback.created"],
+      coversAllProjects: false,
+      projects: [{ id: "project_1", name: "Storefront" }],
+    });
+
+    const result = await read("owner_1", { endpoint });
+
+    expect(result).toEqual({
+      id: "endpoint_read",
+      url: "https://hooks.example.com/ff",
+      description: "Support desk",
+      eventTypes: ["feedback.created"],
+      coverage: {
+        kind: "projects",
+        projects: [{ id: "project_1", name: "Storefront" }],
+      },
+      health: { kind: "active" },
+      disabled: null,
+      signingSecret: { previousExpiresAt: null },
+      isConfigured: true,
+      hasWebhooksFeature: true,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/whsec_|ciphertext/);
+  });
+
+  it("reads an emptied chosen list as covering nothing", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        coversAllProjects: false,
+        projects: [],
+      }),
+    });
+
+    expect(result.coverage).toEqual({ kind: "none" });
+  });
+
+  it("says who disabled the endpoint, and when", async () => {
+    const disabledAt = new Date("2026-12-01T09:00:00Z");
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        disabledAt,
+        disabledCause: "member",
+        disabledBy: { id: "admin_1", name: "Ada" },
+      }),
+    });
+
+    expect(result.health).toEqual({ kind: "disabled" });
+    expect(result.disabled).toEqual({
+      at: disabledAt,
+      cause: "member",
+      byUserName: "Ada",
+    });
+  });
+
+  it("reads a Faster Fixes cause, with no User", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+      }),
+    });
+
+    expect(result.disabled).toMatchObject({
+      cause: "faster_fixes",
+      byUserName: null,
+    });
+  });
+
+  it("reads an endpoint whose Attempts are failing, with its Disabled date", async () => {
+    const failingSince = new Date(NOW.getTime() - 30 * HOUR);
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        failingSince,
+      }),
+    });
+
+    expect(result.health).toEqual({
+      kind: "failing",
+      since: failingSince,
+      disablesAt: new Date(
+        failingSince.getTime() + WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS,
+      ),
+      disablesAtNextFailure: false,
+    });
+    expect(result.disabled).toBeNull();
+  });
+
+  it("says the next failed Attempt disables it once the date has passed", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        failingSince: new Date(
+          NOW.getTime() - WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS - HOUR,
+        ),
+      }),
+    });
+
+    expect(result.health).toMatchObject({
+      kind: "failing",
+      disablesAtNextFailure: true,
+    });
+  });
+
+  it("reads a Disabled endpoint with a streak as Disabled, never Failing", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+        failingSince: new Date(NOW.getTime() - 6 * 24 * HOUR),
+      }),
+    });
+
+    expect(result.health).toEqual({ kind: "disabled" });
+  });
+
+  it("reports an open overlap and when the previous secret expires", async () => {
+    const expiresAt = new Date(NOW.getTime() + 3 * HOUR);
+    const result = await read("owner_1", {
+      signingSecrets: [
+        secret({ id: "secret_previous", expiresAt }),
+        secret({ id: "secret_new", createdAt: NOW }),
+      ],
+    });
+
+    expect(result.signingSecret).toEqual({ previousExpiresAt: expiresAt });
+  });
+
+  it("ignores a previous secret past its expiry", async () => {
+    const result = await read("owner_1", {
+      signingSecrets: [
+        secret({
+          id: "secret_previous",
+          expiresAt: new Date(NOW.getTime() - HOUR),
+        }),
+        secret({ id: "secret_new", createdAt: NOW }),
+      ],
+    });
+
+    expect(result.signingSecret).toEqual({ previousExpiresAt: null });
+  });
+
+  it("reads on a Plan without webhooks, and says so", async () => {
+    const result = await read("owner_1", { webhookOrganizations: [] });
+
+    expect(result.hasWebhooksFeature).toBe(false);
+  });
+
+  it("answers for the endpoint's own Organization's Plan", async () => {
+    const result = await read("owner_1", { webhookOrganizations: ["org_2"] });
+
+    expect(result.hasWebhooksFeature).toBe(false);
+  });
+
+  it("reads while the key is missing, and says so", async () => {
+    const result = await read("owner_1", { isConfigured: false });
+
+    expect(result.isConfigured).toBe(false);
+  });
+});

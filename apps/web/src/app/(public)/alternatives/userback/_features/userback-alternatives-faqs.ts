@@ -41,7 +41,7 @@ export const userbackAlternativesFaqs: VsFaqItem[] = [
       "FasterFixes is open source under AGPL-3.0 and runs on your own server, so client feedback never leaves your infrastructure. Userback is cloud only, and none of the other tools in this comparison publish their code or offer self-hosting.",
   },
   {
-    question: "How much does Userback cost in 2026?",
+    question: "How much does Userback cost in 2027?",
     answer: `Userback has a free plan for 2 seats and 2 sites. ${userbackTeam.name} is ${formatPrice(userbackTeam)} a month for ${userbackTeam.seats} seats, or ${yearly(userbackTeam)} billed yearly. ${userbackBusiness.name} is ${formatPrice(userbackBusiness)} a month for ${userbackBusiness.seats} seats, or ${yearly(userbackBusiness)} billed yearly, and is the first plan with console logs, network requests and session replay. ${userbackBusinessPlus.name} is ${formatPrice(userbackBusinessPlus)} a month for ${userbackBusinessPlus.seats} seats, or ${yearly(userbackBusinessPlus)} billed yearly. Extra seats cost ${formatPrice(userbackExtraSeat)} a month, or ${formatPrice(userbackExtraSeatBilledYearly)} billed yearly. Prices were checked on Userback's pricing page in ${USERBACK_ALTERNATIVES_CHECKED_ON}.`,
   },
   {

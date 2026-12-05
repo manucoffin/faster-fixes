@@ -1,3 +1,4 @@
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAsset } from "@/server/storage/delete-asset";
 import { prisma } from "@workspace/db";
 
@@ -10,9 +11,15 @@ type DeleteFeedbackInput = {
  * so this write applies no access rule of its own.
  */
 export async function deleteFeedback({ feedbackId }: DeleteFeedbackInput) {
-  const feedback = await prisma.feedback.delete({
-    where: { id: feedbackId },
-    include: { audioSegments: { select: { assetId: true } } },
+  const feedback = await prisma.$transaction(async (tx) => {
+    await deleteWebhookEventSnapshots(
+      { feedbackIds: [feedbackId] },
+      { db: tx },
+    );
+    return tx.feedback.delete({
+      where: { id: feedbackId },
+      include: { audioSegments: { select: { assetId: true } } },
+    });
   });
 
   // The relations only null the references or drop the segment rows, so the
