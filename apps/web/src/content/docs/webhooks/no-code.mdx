@@ -3,46 +3,47 @@ title: Zapier, Make and n8n
 description: Send Faster Fixes Webhook events to a Zapier, Make or n8n catch hook, with nothing to install.
 ---
 
-Zapier, Make and n8n can each receive a Webhook event through a catch hook: a URL the tool gives you, that starts a workflow whenever a request reaches it. Faster Fixes has no app to install in these tools. The catch hook URL is all you need.
+Zapier, Make and n8n receive Webhook events through a catch hook URL. There is no app to install.
 
-## Connect a catch hook
+## Setup
 
-1. In your tool, start a workflow with its catch hook trigger:
-   - Zapier: **Webhooks by Zapier**, then **Catch Hook**.
-   - Make: **Webhooks**, then **Custom webhook**.
-   - n8n: the **Webhook** node, with the `POST` method.
-2. Copy the URL the tool gives you.
-3. In Faster Fixes, [add an endpoint](/docs/webhooks/overview#add-an-endpoint) with that URL as the **Endpoint URL**, and choose the Webhook event types and Projects it receives.
-4. Send the test event, as described below, so the tool learns the fields.
-5. Build the rest of the workflow on the fields the tool now knows.
+<Steps>
+<Step>
 
-A self-hosted n8n inside your own network needs an administrator to allow its address. See [Testing locally](/docs/webhooks/overview#testing-locally).
+Start a workflow with the tool's catch hook trigger:
 
-## Send the test event
+- Zapier: **Webhooks by Zapier**, then **Catch Hook**.
+- Make: **Webhooks**, then **Custom webhook**.
+- n8n: the **Webhook** node, with the `POST` method.
 
-A catch hook learns the fields it can map from a request it received. Click **Send test event** at the end of **Add endpoint**, or from the endpoint's page, and pick each Webhook event type you registered. The test event is about a fictitious Feedback on a page, with a value in every field, so the tool shows every key you can map. Then go back to the tool and load the request it caught.
+</Step>
+<Step>
 
-A test event's `id` starts with `evt_test_`, and its Feedback and Project ids are not real. Add a filter on that prefix if a test event should not run the rest of your workflow. See [Test events](/docs/webhooks/events#test-events).
+Copy the URL the tool gives you.
 
-## Read the fields from the body
+</Step>
+<Step>
 
-Everything a workflow needs is in the JSON body, which these tools parse for you:
+In Faster Fixes, [add an endpoint](/docs/webhooks/overview#add-an-endpoint) with that URL, and choose its Webhook event types and Projects.
 
-- `type`: the Webhook event type, `feedback.created` or `feedback.status_changed`.
-- `id`: the Webhook event's id.
-- `createdAt`: when it happened.
-- `data.feedback`: the Feedback itself, such as its `comment`, `pageUrl` and `status`.
+</Step>
+<Step>
 
-You do not need the request headers, which some of these tools hide. [Events](/docs/webhooks/events) documents every key of the body.
+Click **Send test event** and pick each event type you registered. The test event fills every field, so the tool learns all the keys you can map. Back in the tool, load the request it caught.
 
-## Deduplicate on `id`
+</Step>
+<Step>
 
-A Webhook event can arrive more than once, and these tools do not skip a request they already caught: each one starts the workflow again. To avoid a duplicate task, ticket or message, store the `id` of each Webhook event the workflow handled, in a table or a data store of your tool, and stop the workflow when the `id` is already there. The `id` stays the same on every retry. See [Delivery](/docs/webhooks/delivery#guarantees).
+Build the rest of the workflow on those fields.
 
-## Verifying is optional
+</Step>
+</Steps>
 
-Every request is signed with the endpoint's Signing secret, but checking the signature is your choice. A catch hook that cannot compute an HMAC still receives every Webhook event. If your tool can run code, such as an n8n Code node, see [Verify signatures](/docs/webhooks/verify-signatures).
+## Tips
 
-## Answer quickly
-
-A catch hook answers as soon as it receives the request, so the 10 second limit is rarely a concern. If your workflow answers the request itself, as an n8n workflow set to respond at its last node can, answer with a `2xx` before any slow step. See [What counts as received](/docs/webhooks/delivery#what-counts-as-received).
+- **Filter test events.** Their `id` starts with `evt_test_`, and their Feedback and Project ids are not real. See [Test events](/docs/webhooks/events#test-events).
+- **Deduplicate on `id`.** A Webhook event can arrive more than once, and each request runs the workflow again. Store each handled `id` in a data store and stop when it is already there.
+- **Map from the body.** The useful fields are `type`, `id`, `createdAt` and `data.feedback`. You do not need the headers. See [Events](/docs/webhooks/events).
+- **Verifying is optional.** A catch hook that cannot compute an HMAC still receives every event. An n8n Code node can verify it, see [Verify signatures](/docs/webhooks/verify-signatures#verify-by-hand).
+- **Answer quickly.** If your workflow answers the request itself, respond `2xx` before any slow step: Faster Fixes waits 10 seconds.
+- **n8n on a private network.** A self-hosted Faster Fixes instance reaches it once an administrator lists its range in `WEBHOOK_ALLOWED_IP_RANGES`. See [Test locally](/docs/webhooks/overview#test-locally).

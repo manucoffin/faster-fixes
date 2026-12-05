@@ -178,8 +178,8 @@ test.describe("docs", () => {
       "Overview",
       "Events",
       "Verify signatures",
-      "Delivery",
       "Zapier, Make and n8n",
+      "Troubleshooting",
     ]);
   });
 });

@@ -1,54 +1,53 @@
 ---
 title: Events
-description: What your endpoint receives from Faster Fixes webhooks, the envelope, the two Webhook event types and full payload examples.
+description: The JSON body your endpoint receives for each Webhook event type, with full examples and every field.
 ---
 
-Each request Faster Fixes sends to your endpoint carries one Webhook event: a JSON body describing something that happened to a Feedback. This page describes that body so you can model what your receiver gets. Every request is a `POST` with `Content-Type: application/json`.
+Each request is a `POST` with a JSON body carrying one Webhook event.
 
-## The envelope
+## Envelope
 
-Every Webhook event has the same envelope, whatever its type:
+| Field          | Type       | Description                                                                                                        |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`           | `string`   | Starts with `evt_`, otherwise opaque. The same on every retry and redelivery: deduplicate on it                    |
+| `type`         | `string`   | `feedback.created` or `feedback.status_changed`                                                                    |
+| `createdAt`    | `string`   | When it happened, as an ISO 8601 date. Not when the request was sent                                               |
+| `organization` | `object`   | `{ id }` of the Organization                                                                                       |
+| `project`      | `object`   | `{ id, name }` of the Project. `id` works wherever the [REST API](/docs/api-reference/rest-api) takes a Project ID |
+| `data`         | `object`   | `feedback`, plus `previousStatus` and `actor` on `feedback.status_changed`                                         |
+| `omitted`      | `string[]` | Fields removed to fit the [size limit](#size-limit). Almost always empty                                           |
 
-| Field          | Type       | Description                                                                                                                            |
-| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | `string`   | The Webhook event's id. The same on every retry and every redelivery of the event, so it is the key to deduplicate on                  |
-| `type`         | `string`   | The Webhook event type: `feedback.created` or `feedback.status_changed`                                                                |
-| `createdAt`    | `string`   | When the thing happened, as an ISO 8601 date. Not when the request was sent: a retry carries the same value                            |
-| `organization` | `object`   | `{ id }`, the Organization that owns the Project                                                                                       |
-| `project`      | `object`   | `{ id, name }`, the Project of the Feedback. `id` is accepted wherever the [REST API](/docs/api-reference/rest-api) takes a Project ID |
-| `data`         | `object`   | What happened: always `feedback`, plus `previousStatus` and `actor` on `feedback.status_changed`                                       |
-| `omitted`      | `string[]` | The fields removed to keep the event under the size ceiling. Empty on almost every event. See [Size ceiling](#size-ceiling)            |
+## Event types
 
-The event `id` is an opaque string that starts with `evt_`. Do not parse it or rely on its length. The one part that is a contract is the `evt_test_` prefix, carried only by a [test event](#test-events).
+| Type                      | Sent when                               |
+| ------------------------- | --------------------------------------- |
+| `feedback.created`        | A Reviewer submits a Feedback           |
+| `feedback.status_changed` | A Feedback's Status becomes another one |
 
-## Webhook event types
+Both types cover a Feedback left on a page and one left on a Video. An endpoint receives only the types it was registered for.
 
-Your endpoint receives only the Webhook event types it was registered for. The same two types serve a Feedback left on a page and one left on a Video.
+`feedback.created`:
 
-### `feedback.created`
+- Sent once per Feedback.
+- Waits up to 30 seconds for a Recording and up to 2 minutes for a transcript, then is sent as is. It is never completed later: read the rest with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
+- Never sent for a Feedback created through the [REST API](/docs/api-reference/rest-api#create-feedbacks).
 
-A Reviewer submitted a Feedback.
+`feedback.status_changed`:
 
-- It is sent once per Feedback.
-- It waits for what the Feedback is still missing. When the Widget announced a Recording that has not been stored yet, it waits up to 30 seconds for it. When a Feedback with a narrated Recording has no written note, it waits up to 2 minutes for the transcript. Past either wait, it is sent with what exists then.
-- It describes the Feedback as it was when it was sent and is never completed later. A transcript still `pending` at that moment stays `pending` in this event: [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) through the REST API reads it once it is ready.
-- It is never sent for a Feedback created through the [REST API](/docs/api-reference/rest-api#create-feedbacks), which is an import.
+- Sent whoever changed the Status, see [`actor`](#actor). Never sent when the Status does not change.
+- `data.feedback.status` is the new Status, even if the Feedback has changed again since.
+- Can arrive before the `feedback.created` of the same Feedback.
 
-### `feedback.status_changed`
-
-A Feedback's Status became a different one.
-
-- It is sent whoever changed the Status: a member of your team, a caller of the REST API, or a two-way synced tracker. `data.actor` says which.
-- It is never sent when a Status is set to the one the Feedback already has.
-- `data.feedback.status` is the new Status, the one this event reports, even if the Feedback has changed again since.
+Deleting a Feedback sends no Webhook event.
 
 ## Examples
 
-These examples are the exact output of Faster Fixes for three Feedback, with placeholder ids and URLs. Every key is always present: a value that does not apply is `null`, never a missing key.
+Every key is always present: a value that does not apply is `null`.
 
-### A Feedback on a page
+<Tabs items={["Page feedback", "Video feedback", "Status changed"]}>
+<Tab value="Page feedback">
 
-A Reviewer clicked an element and wrote a note. The Feedback has an automatic [Recording](/docs/widget/recording), summarized under `recording`.
+A Reviewer clicked an element and wrote a note. The Feedback has an automatic [Recording](/docs/widget/recording).
 
 ```json
 {
@@ -137,9 +136,10 @@ A Reviewer clicked an element and wrote a note. The Feedback has an automatic [R
 }
 ```
 
-### A Feedback on a Video
+</Tab>
+<Tab value="Video feedback">
 
-A Reviewer marked a point on a frame of a Video. `video` names it and `selection` holds the marked time and position. A Feedback on a Video has no page context and no Recording, so its `pageUrl`, `metadata`, `diagnosticTrail`, `customMetadata` and `recording` are `null`.
+A Reviewer marked a point on a Video frame. There is no page context and no Recording, so `pageUrl`, `metadata`, `diagnosticTrail`, `customMetadata` and `recording` are `null`.
 
 ```json
 {
@@ -195,9 +195,10 @@ A Reviewer marked a point on a frame of a Video. `video` names it and `selection
 }
 ```
 
-### A Status changed
+</Tab>
+<Tab value="Status changed">
 
-A caller of the REST API moved a Feedback from `in_progress` to `resolved`. This Feedback is a [narrated Recording](/docs/widget/narrated-recording): `recording.transcript` carries everything the Reviewer said, sentence by sentence.
+A REST API caller resolved a [narrated Recording](/docs/widget/narrated-recording). It has no Selection or Screenshot, and its `diagnosticTrail` is left out for size: [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) returns it.
 
 ```json
 {
@@ -267,74 +268,60 @@ A caller of the REST API moved a Feedback from `in_progress` to `resolved`. This
 }
 ```
 
-A narrated Recording has no Selection, so `selector`, `clickX` and `clickY` are `null`, and it has no Screenshot. Its `diagnosticTrail` covers the whole Recording and can be large, so it is `null` here: [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) returns it.
+</Tab>
+</Tabs>
 
-## The Feedback
+## Feedback fields
 
-`data.feedback` has the keys of a Feedback in a [REST API listing](/docs/api-reference/rest-api#list-feedbacks), plus `video` and `url`, and its `recording` adds the whole transcript.
+`data.feedback` has the keys of a Feedback in a [REST API listing](/docs/api-reference/rest-api#list-feedbacks), plus `video`, `url` and the whole transcript.
 
-| Field                                 | Type             | Description                                                                                                                                |
-| ------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                  | `string`         | The Feedback ID, the one the REST API takes                                                                                                |
-| `status`                              | `string`         | `new`, `in_progress`, `resolved` or `closed`                                                                                               |
-| `comment`                             | `string`         | The Reviewer's written note. An empty string when they wrote none                                                                          |
-| `videoId`                             | `string \| null` | The Video ID on a Feedback left on a Video, `null` on a page                                                                               |
-| `pageUrl`                             | `string \| null` | The page the Feedback was left on, `null` on a Video                                                                                       |
-| `selection`                           | `object \| null` | On a Video, the marked time and position on the frame. `null` on a page. See [Video feedback](/docs/api-reference/rest-api#video-feedback) |
-| `selector`                            | `string \| null` | The CSS selector of the element, or of the container of an area                                                                            |
-| `clickX`, `clickY`                    | `number \| null` | The click point inside the element, in CSS pixels                                                                                          |
-| `viewportWidth`, `viewportHeight`     | `number \| null` | The Reviewer's viewport, in CSS pixels                                                                                                     |
-| `browserName`, `browserVersion`, `os` | `string \| null` | The Reviewer's browser and operating system                                                                                                |
-| `screenshotUrl`                       | `string \| null` | A signed URL of the Screenshot, or of the captured frame on a Video. `null` when there is none. See [Screenshot URL](#screenshot-url)      |
-| `metadata`                            | `object \| null` | What the Widget captured about the page and the Selection. See [Page Selection](/docs/api-reference/rest-api#page-selection)               |
-| `diagnosticTrail`                     | `object \| null` | The console messages and network requests before the Feedback. `null` for a narrated Recording                                             |
-| `customMetadata`                      | `object \| null` | The key/value pairs your site set with the Widget's [`customMetadata`](/docs/widget/custom-metadata) option                                |
-| `reviewerName`                        | `string`         | The Reviewer's name                                                                                                                        |
-| `createdAt`                           | `string`         | When the Reviewer submitted the Feedback, as an ISO 8601 date                                                                              |
-| `recording`                           | `object \| null` | A summary of the Recording, `null` when there is none                                                                                      |
-| `recording.durationMs`                | `number`         | Duration in milliseconds                                                                                                                   |
-| `recording.stepCount`                 | `number \| null` | Number of steps, or `null` until the Feedback has been read in full                                                                        |
-| `recording.form`                      | `string`         | `automatic` or `narrated`                                                                                                                  |
-| `recording.firstSentence`             | `string \| null` | The first sentence said in a narrated Recording, once its transcript is `ready`                                                            |
-| `recording.transcript`                | `object \| null` | The whole transcript of a narrated Recording. `null` for an automatic one, and on a self-hosted instance that does not transcribe          |
-| `recording.transcript.state`          | `string`         | `pending`, `ready`, `empty` or `unavailable`                                                                                               |
-| `recording.transcript.language`       | `string \| null` | The detected language, or `null`                                                                                                           |
-| `recording.transcript.sentences`      | `array`          | `{ text, startedAt, endedAt }` for each sentence, times in epoch milliseconds. Empty in every state but `ready`                            |
-| `video`                               | `object \| null` | `{ id, title }` of the Video, `null` on a page                                                                                             |
-| `url`                                 | `string`         | The Feedback in the Faster Fixes dashboard                                                                                                 |
+| Field                                 | Type             | Description                                                                                                                   |
+| ------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                  | `string`         | The Feedback ID the REST API takes                                                                                            |
+| `status`                              | `string`         | `new`, `in_progress`, `resolved` or `closed`. The dashboard shows `closed` as **Archived**                                    |
+| `comment`                             | `string`         | The Reviewer's note. An empty string when there is none                                                                       |
+| `videoId`                             | `string \| null` | The Video ID, `null` on a page                                                                                                |
+| `pageUrl`                             | `string \| null` | The page URL, `null` on a Video                                                                                               |
+| `selection`                           | `object \| null` | On a Video, the marked time and position. See [Video feedback](/docs/api-reference/rest-api#video-feedback)                   |
+| `selector`                            | `string \| null` | CSS selector of the element, or of the container of an area                                                                   |
+| `clickX`, `clickY`                    | `number \| null` | Click point inside the element, in CSS pixels                                                                                 |
+| `viewportWidth`, `viewportHeight`     | `number \| null` | Reviewer's viewport, in CSS pixels                                                                                            |
+| `browserName`, `browserVersion`, `os` | `string \| null` | Reviewer's browser and operating system                                                                                       |
+| `screenshotUrl`                       | `string \| null` | Signed URL of the Screenshot or Video frame. Valid 7 days from the event, never signed again: download it when you receive it |
+| `metadata`                            | `object \| null` | Page and Selection context from the Widget. See [Page Selection](/docs/api-reference/rest-api#page-selection)                 |
+| `diagnosticTrail`                     | `object \| null` | Console messages and network requests. `null` for a narrated Recording                                                        |
+| `customMetadata`                      | `object \| null` | Pairs set with the Widget's [`customMetadata`](/docs/widget/custom-metadata) option                                           |
+| `reviewerName`                        | `string`         | The Reviewer's name                                                                                                           |
+| `createdAt`                           | `string`         | When the Feedback was submitted, as an ISO 8601 date                                                                          |
+| `recording`                           | `object \| null` | Recording summary, `null` when there is none                                                                                  |
+| `recording.durationMs`                | `number`         | Duration in milliseconds                                                                                                      |
+| `recording.stepCount`                 | `number \| null` | Number of steps, `null` until the Feedback has been read in full                                                              |
+| `recording.form`                      | `string`         | `automatic` or `narrated`                                                                                                     |
+| `recording.firstSentence`             | `string \| null` | First sentence of a narrated Recording, once its transcript is `ready`                                                        |
+| `recording.transcript`                | `object \| null` | Transcript of a narrated Recording. `null` for an automatic one, or on a self-hosted instance that does not transcribe        |
+| `recording.transcript.state`          | `string`         | `pending`, `ready`, `empty` or `unavailable`                                                                                  |
+| `recording.transcript.language`       | `string \| null` | Detected language                                                                                                             |
+| `recording.transcript.sentences`      | `array`          | `{ text, startedAt, endedAt }`, times in epoch milliseconds. Empty unless `ready`                                             |
+| `video`                               | `object \| null` | `{ id, title }` of the Video, `null` on a page                                                                                |
+| `url`                                 | `string`         | The Feedback in the Faster Fixes dashboard                                                                                    |
 
-`metadata`, `diagnosticTrail` and `customMetadata` are free-form: their keys come from the browser and from your site, and vary from one Feedback to the next.
-
-### Statuses
-
-The dashboard shows the `closed` Status as **Archived**: an archived Feedback is published as `closed`, in `status` and in `previousStatus`.
+`metadata`, `diagnosticTrail` and `customMetadata` are free-form: their keys vary from one Feedback to the next.
 
 ### `actor`
 
-`data.actor`, on `feedback.status_changed` only, says who changed the Status:
+On `feedback.status_changed` only, `data.actor` says who changed the Status:
 
-| Value     | Who changed the Status                                                                                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user`    | A member of your team, in the dashboard                                                                                                                                    |
-| `api`     | A caller of the [REST API](/docs/api-reference/rest-api#update-feedback-status) with an API token, the MCP server included                                                 |
-| `tracker` | A two-way synced tracker: [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) |
+| Value     | Changed by                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`    | A team member, in the dashboard                                                                                                                                   |
+| `api`     | A [REST API](/docs/api-reference/rest-api#update-feedback-status) caller, the MCP server included                                                                 |
+| `tracker` | A two-way synced [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) |
 
-When your receiver sets Statuses through the REST API, ignore the events where `actor` is `api` to avoid reacting to your own changes.
+If your receiver sets Statuses through the REST API, ignore events where `actor` is `api` so it never reacts to its own changes.
 
-## Screenshot URL
+## Size limit
 
-`screenshotUrl` is a signed URL, valid 7 days from when the Webhook event was created. It is never signed again: a redelivery after those 7 days carries a URL that no longer works. Download the Screenshot when you receive the event, or request a fresh URL with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
-
-## Size ceiling
-
-A Webhook event weighs at most 1 MiB of JSON. Above it, Faster Fixes removes whole fields from `data.feedback`, in this order, and stops as soon as the event fits:
-
-1. `diagnosticTrail`, set to `null`
-2. `metadata`, set to `null`
-3. `recording.transcript.sentences`, set to an empty array
-4. Everything but the Feedback's `id`, `status` and `url`
-
-Each removal is named in `omitted`. The last one replaces the earlier names with `feedback`:
+A Webhook event weighs at most 1 MiB. Above that, whole fields of `data.feedback` are removed in this order until it fits: `diagnosticTrail`, `metadata`, `recording.transcript.sentences`, then everything but `id`, `status` and `url`. Each removal is named in `omitted`, the last one as `feedback`. Read the missing fields with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
 
 ```json
 {
@@ -359,19 +346,12 @@ Each removal is named in `omitted`. The last one replaces the earlier names with
 }
 ```
 
-Nothing is ever cut inside a text, and the event is never dropped for its size. When `omitted` is not empty, read the missing fields through [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) with `data.feedback.id`.
-
 ## Test events
 
-The **Send test event** action of a Webhook endpoint sends a Webhook event of the type you pick, about a fictitious Feedback on a page. Its `id` starts with `evt_test_`, its Feedback and Project ids are not real, and the REST API does not know them. Its `organization.id` is your own.
+**Send test event** sends an event about a fictitious Feedback on a page. Its `id` starts with `evt_test_`, and its Feedback and Project ids are unknown to the REST API.
 
-## Changes to this format
+## Versioning
 
-The format changes by additions only:
-
-- A key, once published, is never removed, renamed or given another type.
-- New keys can appear, at any level. Ignore the keys you do not know.
-- New Webhook event types can appear. Your endpoint receives only the types it was registered for, so a new type never reaches it unless you choose it. Still, ignore a `type` you do not know and answer it with a `2xx`.
-- The values of `type`, `actor` and `status` can grow. Treat an unknown value as something to ignore, not as an error.
-
-A change that cannot be made by an addition ships as a new Webhook event type, next to the one it replaces.
+- The format only grows: a published key is never removed, renamed or retyped.
+- Ignore keys, `type`, `actor` and `status` values you do not know.
+- Answer an unknown `type` with a `2xx`.

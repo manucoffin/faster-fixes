@@ -1,73 +1,45 @@
 ---
 title: Overview
-description: Register a Webhook endpoint, receive a signed request when a Feedback is created or its Status changes, and answer back through the REST API.
+description: Add a Webhook endpoint, write a receiver that verifies each request, and send a test event.
 ---
 
-Webhooks notify your own server when something happens to a Feedback: a Reviewer submits one, or its Status changes. Faster Fixes sends a signed `POST` to a URL you register, a Webhook endpoint, for each Webhook event you chose. They work from any stack, and from Zapier, Make and n8n catch hooks.
+Webhooks send a signed `POST` to your server when a Feedback is created or its Status changes. They only notify: to read a Feedback in full or change its Status, call the [REST API](/docs/api-reference/rest-api) with an [API token](/docs/concepts/api-tokens).
 
-Webhooks only notify. To read a Feedback in full or change its Status in return, your server calls the [REST API](/docs/api-reference/rest-api) with an [API token](/docs/concepts/api-tokens).
+Webhooks require a Pro or Agency Plan, and the `owner` or `admin` role in the Organization.
 
 ## Add an endpoint
 
-Webhook endpoints live in the **Webhooks** section of [Integrations](https://faster-fixes.com/integrations). Click **Add endpoint** and fill in:
+<Steps>
+<Step>
 
-- **Endpoint URL**: where Faster Fixes sends its requests. See [URL rules](#url-rules).
-- **Description** (optional): a note to tell your endpoints apart, such as "Support desk".
-- **Events**: the [Webhook event types](/docs/webhooks/events#webhook-event-types) this endpoint receives. None is preselected: choose at least one.
-- **Projects**: **All projects**, which includes the Projects created later, or **Selected projects**, a list you choose.
+Open the **Webhooks** section of [Integrations](https://faster-fixes.com/integrations) and click **Add endpoint**.
 
-Each Webhook endpoint belongs to the Organization, not to the person who added it.
+</Step>
+<Step>
 
-### Who manages endpoints
+Fill in the form:
 
-Only an `owner` or an `admin` of the Organization manages Webhook endpoints. A `member` does not see the Webhooks section, since a Webhook event carries Feedback from every Project it covers.
+- **Endpoint URL**: a public HTTPS URL, with no username or password. Redirects are not followed, so register the final URL.
+- **Events**: the [Webhook event types](/docs/webhooks/events#event-types) this endpoint receives.
+- **Projects**: **All projects**, including future ones, or **Selected projects**.
 
-## Signing secret
+</Step>
+<Step>
 
-Every request is signed with the endpoint's Signing secret, so your server can check it comes from Faster Fixes. The secret, which starts with `whsec_`, is shown at the end of **Add endpoint**. You can read it again at any time from the **Signing secret** section of the endpoint's **Settings** tab, so losing it is no reason to rotate it.
+Copy the Signing secret, which starts with `whsec_`. You can reveal it again later from the endpoint's **Settings** tab.
 
-See [Verify signatures](/docs/webhooks/verify-signatures) for the check itself and for rotation.
+</Step>
+</Steps>
 
-## Send a test event
+### Test locally
 
-The last step of **Add endpoint** offers **Send test event**, and the endpoint's page keeps the same action. It sends a signed Webhook event of the type you pick, about a fictitious Feedback, and shows your server's response in place. Use it to check your receiver without creating a Feedback. A test event's `id` starts with `evt_test_`, see [Test events](/docs/webhooks/events#test-events).
+On the cloud, `localhost` and private addresses are refused. Expose your local receiver through a tunnel, such as [ngrok](https://ngrok.com), and register the public HTTPS URL it gives you.
 
-## URL rules
-
-An endpoint URL is checked when you save it:
-
-- It uses HTTPS on the cloud. A [self-hosted](/docs/self-hosting#webhooks) instance also accepts plain HTTP.
-- Any port is accepted, such as `https://example.com:8443/hooks`.
-- A query string is accepted and kept, such as `?source=faster-fixes`.
-- It carries no username or password. Requests are signed instead.
-- It reaches a public address. Loopback, private and reserved addresses are refused, both when the URL is saved and when each request connects.
-
-A refused URL shows one of these messages under the field:
-
-| Message                                                                         | Cause                                                                |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Enter a valid URL.                                                              | The URL cannot be read, or its scheme is not HTTP or HTTPS           |
-| Use an HTTPS URL.                                                               | An `http://` URL on the cloud                                        |
-| Remove the username and password from the URL. Requests are signed instead.     | The URL carries credentials, as in `https://user:pass@example.com`   |
-| This URL points to a private or reserved address. Use a publicly reachable URL. | The host is, or resolves to, a loopback, private or reserved address |
-
-On a self-hosted instance, the last message adds: "An administrator can allow private ranges with WEBHOOK_ALLOWED_IP_RANGES."
-
-### Testing locally
-
-On the cloud, `localhost` and your local network are private addresses, so they are refused. Expose your local receiver through a tunnel, such as [ngrok](https://ngrok.com), and register the public HTTPS URL it gives you.
-
-On a self-hosted instance, an administrator can let endpoints reach a receiver inside the network by listing its ranges in `WEBHOOK_ALLOWED_IP_RANGES`. See [Webhooks](/docs/self-hosting#webhooks) in the Self-hosting guide.
-
-## Plan and limits
-
-Webhooks come with the Pro and Agency Plans. On the cloud, an Organization holds at most 20 Webhook endpoints, Disabled ones included. A self-hosted instance has no such ceiling.
-
-An Organization that moves to a Plan without webhooks keeps its endpoints, but they receive nothing: no Webhook event is created for them. They resume by themselves when the Organization moves back to Pro or Agency. What happened in between is not sent afterwards: read it through the REST API.
+A self-hosted instance accepts plain HTTP, and can reach private addresses listed in `WEBHOOK_ALLOWED_IP_RANGES`. See [Webhooks](/docs/self-hosting#webhooks) in the Self-hosting guide.
 
 ## Write a receiver
 
-This Node server receives a Webhook event, verifies it, acknowledges it, then sets the new Feedback's Status to `in_progress` through the REST API. It uses the [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) library (`npm install standardwebhooks`) and Node 20 or later.
+This Node server verifies a Webhook event, acknowledges it, then sets the new Feedback's Status to `in_progress` through the REST API. It uses the [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) library (`npm install standardwebhooks`) and Node 20 or later.
 
 ```js title="receiver.mjs"
 import { createServer } from "node:http";
@@ -116,13 +88,37 @@ Run it with the endpoint's Signing secret and an API token that has the `feedbac
 FASTER_FIXES_SIGNING_SECRET="whsec_..." FASTER_FIXES_API_TOKEN="ff_agent_..." node receiver.mjs
 ```
 
-Each step has its own page:
+Every receiver should:
 
-- **Verify**: `webhook.verify` checks the signature and the timestamp, and returns the parsed Webhook event. [Verify signatures](/docs/webhooks/verify-signatures) covers the headers, the check by hand and rotation.
-- **Acknowledge**: any `2xx` answered within 10 seconds counts as received. Answer first, then do the work, so a slow call never makes the request fail.
-- **Read the event**: [Events](/docs/webhooks/events) documents every key of the body.
-- **Answer back**: the request to `/feedbacks/:id/status` is [Update feedback status](/docs/api-reference/rest-api#update-feedback-status) of the REST API. The same API token can [get the full Feedback](/docs/api-reference/rest-api#get-a-feedback) when a Webhook event leaves a field out.
+- **Verify the raw body**, byte for byte, before parsing it. See [Verify signatures](/docs/webhooks/verify-signatures).
+- **Answer `2xx` within 10 seconds**, then do the work.
+- **Deduplicate on `id`**: the same Webhook event can arrive more than once.
+- **Ignore `feedback.status_changed` events with `actor: "api"`** when it sets Statuses itself, so it never reacts to its own changes.
 
-A Webhook event can arrive more than once. Keep the `id` of the events you handled and skip one you have seen before.
+The body of each Webhook event is documented in [Events](/docs/webhooks/events).
 
-Setting a Status sends a `feedback.status_changed` event with `actor` set to `api`. A receiver that reacts to Status changes can ignore those, so it never answers its own changes.
+## Send a test event
+
+Click **Send test event** at the end of **Add endpoint**, or from the endpoint's page, to send a signed Webhook event about a fictitious Feedback and see your server's response. Its `id` starts with `evt_test_`. See [Test events](/docs/webhooks/events#test-events).
+
+## Delivery
+
+- An Attempt succeeds on any `2xx` response within 10 seconds. A `3xx` is a failure.
+- A failed Attempt is retried, up to 8 Attempts over about 27 hours: after 5 s, 5 min, 30 min, 2 h, 5 h, 10 h and 10 h.
+- Delivery is at least once: deduplicate on `id`, which stays the same on every retry.
+- Order is not guaranteed: use `createdAt`, or read the Feedback through the [REST API](/docs/api-reference/rest-api#get-a-feedback).
+- An endpoint whose Attempts fail for 5 days is disabled, and the Organization's owners and admins are emailed.
+- Webhook events that happen while an endpoint is disabled are never sent later.
+
+To debug a failing endpoint, see [Troubleshooting](/docs/webhooks/troubleshooting).
+
+## Limits
+
+- An Organization holds up to 20 Webhook endpoints on the cloud. A self-hosted instance has no limit.
+- On a Plan without webhooks, endpoints receive nothing. They resume when the Organization moves back to Pro or Agency, and the Webhook events in between are not sent.
+
+## Next steps
+
+- Model your receiver on the payload in [Events](/docs/webhooks/events).
+- Verify requests without a library, or rotate a secret, in [Verify signatures](/docs/webhooks/verify-signatures).
+- Connect a catch hook in [Zapier, Make and n8n](/docs/webhooks/no-code).
