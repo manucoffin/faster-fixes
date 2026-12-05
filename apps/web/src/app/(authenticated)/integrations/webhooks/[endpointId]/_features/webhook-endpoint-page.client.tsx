@@ -23,6 +23,8 @@ import {
 } from "@workspace/ui/components/tabs";
 import { AlertCircle, Webhook } from "lucide-react";
 import Link from "next/link";
+import { getWebhookActionUnavailableReason } from "../_helpers/get-webhook-action-unavailable-reason";
+import { WebhookDeliveriesTab } from "./webhook-deliveries-tab.client";
 import { WebhookEndpointHeader } from "./webhook-endpoint-header.client";
 import { WebhookEndpointSettings } from "./webhook-endpoint-settings.client";
 
@@ -87,11 +89,20 @@ export function WebhookEndpointPage({ endpointId }: WebhookEndpointPageProps) {
         Success: ({ data: endpoint }) => (
           <div className="flex flex-col gap-6">
             <WebhookEndpointHeader endpoint={endpoint} />
-            {/* Document 4 adds the Deliveries tab, first and by default. */}
-            <Tabs defaultValue="settings">
+            <Tabs defaultValue="deliveries">
               <TabsList>
+                <TabsTrigger value="deliveries">Deliveries</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
+              <TabsContent value="deliveries">
+                <WebhookDeliveriesTab
+                  endpointId={endpoint.id}
+                  eventTypes={endpoint.eventTypes}
+                  actionUnavailableReason={getWebhookActionUnavailableReason(
+                    endpoint,
+                  )}
+                />
+              </TabsContent>
               <TabsContent value="settings">
                 <WebhookEndpointSettings endpoint={endpoint} />
               </TabsContent>

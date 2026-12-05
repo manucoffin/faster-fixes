@@ -40,7 +40,8 @@ export function WebhookEndpointDisabledNotice({
       <AlertDescription>
         <p>
           Nothing is sent to this endpoint while it is disabled, and events from
-          this period are not sent later.
+          this period are not sent later. You can still send a test event to
+          check a fix before enabling it.
         </p>
         {canEnable && (
           <Button

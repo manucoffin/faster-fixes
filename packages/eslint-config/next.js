@@ -131,6 +131,7 @@ const serviceVerbOptions = {
     "refresh",
     "regenerate",
     "register",
+    "redeliver",
     "reject",
     "request",
     "require",

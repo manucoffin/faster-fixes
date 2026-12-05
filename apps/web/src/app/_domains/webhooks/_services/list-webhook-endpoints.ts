@@ -10,6 +10,7 @@ import { isWebhooksConfigured } from "./signing-secret-crypto";
 
 type ListWebhookEndpointsDependencies = {
   store: WebhookEndpointStore;
+  now: () => Date;
   isCloud: boolean;
   isConfigured: boolean;
   hasWebhooksFeature: (organizationId: string) => Promise<boolean>;
@@ -24,6 +25,7 @@ export async function listWebhookEndpoints(
   { organizationId, userId }: ListWebhookEndpointsInput & { userId: string },
   {
     store = prismaWebhookEndpointStore(),
+    now = () => new Date(),
     isCloud: onCloud = isCloud(),
     isConfigured = isWebhooksConfigured(),
     hasWebhooksFeature = hasWebhooksFeatureInPlan,
@@ -33,7 +35,10 @@ export async function listWebhookEndpoints(
 
   const stored = await store.listEndpoints(organizationId);
 
-  const endpoints = stored.map(toWebhookEndpointRow);
+  const at = now();
+  const endpoints = stored.map((endpoint) =>
+    toWebhookEndpointRow(endpoint, at),
+  );
 
   return {
     endpoints,

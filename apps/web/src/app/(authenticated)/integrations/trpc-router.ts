@@ -11,10 +11,18 @@ import { enableWebhookEndpoint } from "@/app/_domains/webhooks/_services/enable-
 import { EnableWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/enable-webhook-endpoint.schema";
 import { getWebhookEndpoint } from "@/app/_domains/webhooks/_services/get-webhook-endpoint";
 import { GetWebhookEndpointSchema } from "@/app/_domains/webhooks/_services/get-webhook-endpoint.schema";
+import { getWebhookDelivery } from "@/app/_domains/webhooks/_services/get-webhook-delivery";
+import { GetWebhookDeliverySchema } from "@/app/_domains/webhooks/_services/get-webhook-delivery.schema";
+import { listWebhookDeliveries } from "@/app/_domains/webhooks/_services/list-webhook-deliveries";
+import { ListWebhookDeliveriesSchema } from "@/app/_domains/webhooks/_services/list-webhook-deliveries.schema";
 import { listWebhookEndpoints } from "@/app/_domains/webhooks/_services/list-webhook-endpoints";
 import { ListWebhookEndpointsSchema } from "@/app/_domains/webhooks/_services/list-webhook-endpoints.schema";
 import { getWebhookSigningSecret } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret";
 import { GetWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/get-webhook-signing-secret.schema";
+import { sendWebhookTestEvent } from "@/app/_domains/webhooks/_services/send-webhook-test-event";
+import { SendWebhookTestEventSchema } from "@/app/_domains/webhooks/_services/send-webhook-test-event.schema";
+import { redeliverWebhookDelivery } from "@/app/_domains/webhooks/_services/redeliver-webhook-delivery";
+import { RedeliverWebhookDeliverySchema } from "@/app/_domains/webhooks/_services/redeliver-webhook-delivery.schema";
 import { rotateWebhookSigningSecret } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret";
 import { RotateWebhookSigningSecretSchema } from "@/app/_domains/webhooks/_services/rotate-webhook-signing-secret.schema";
 import { updateWebhookEndpoint } from "@/app/_domains/webhooks/_services/update-webhook-endpoint";
@@ -102,6 +110,24 @@ export const integrationsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+    listDeliveries: protectedProcedure
+      .input(ListWebhookDeliveriesSchema)
+      .query(({ input, ctx }) =>
+        listWebhookDeliveries({
+          endpointId: input.endpointId,
+          cursor: input.cursor,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    getDelivery: protectedProcedure
+      .input(GetWebhookDeliverySchema)
+      .query(({ input, ctx }) =>
+        getWebhookDelivery({
+          endpointId: input.endpointId,
+          deliveryId: input.deliveryId,
+          userId: ctx.session.user.id,
+        }),
+      ),
     create: protectedProcedure
       .input(CreateWebhookEndpointSchema)
       .mutation(({ input, ctx }) =>
@@ -125,6 +151,27 @@ export const integrationsRouter = router({
       .mutation(({ input, ctx }) =>
         enableWebhookEndpoint({
           endpointId: input.endpointId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Waits for the one Attempt, at most its 10 second timeout.
+    sendTestEvent: protectedProcedure
+      .input(SendWebhookTestEventSchema)
+      .mutation(({ input, ctx }) =>
+        sendWebhookTestEvent({
+          endpointId: input.endpointId,
+          type: input.type,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Waits for the one manual Attempt, at most its 10 second timeout, outside
+    // the durable Delivery function.
+    redeliverDelivery: protectedProcedure
+      .input(RedeliverWebhookDeliverySchema)
+      .mutation(({ input, ctx }) =>
+        redeliverWebhookDelivery({
+          endpointId: input.endpointId,
+          deliveryId: input.deliveryId,
           userId: ctx.session.user.id,
         }),
       ),

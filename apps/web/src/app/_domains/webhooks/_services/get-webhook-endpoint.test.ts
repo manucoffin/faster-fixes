@@ -1,5 +1,6 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS } from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -123,7 +124,7 @@ describe("getWebhookEndpoint", () => {
         kind: "projects",
         projects: [{ id: "project_1", name: "Storefront" }],
       },
-      isDisabled: false,
+      health: { kind: "active" },
       disabled: null,
       signingSecret: { previousExpiresAt: null },
       isConfigured: true,
@@ -155,7 +156,7 @@ describe("getWebhookEndpoint", () => {
       }),
     });
 
-    expect(result.isDisabled).toBe(true);
+    expect(result.health).toEqual({ kind: "disabled" });
     expect(result.disabled).toEqual({
       at: disabledAt,
       cause: "member",
@@ -176,6 +177,55 @@ describe("getWebhookEndpoint", () => {
       cause: "faster_fixes",
       byUserName: null,
     });
+  });
+
+  it("reads an endpoint whose Attempts are failing, with its Disabled date", async () => {
+    const failingSince = new Date(NOW.getTime() - 30 * HOUR);
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        failingSince,
+      }),
+    });
+
+    expect(result.health).toEqual({
+      kind: "failing",
+      since: failingSince,
+      disablesAt: new Date(
+        failingSince.getTime() + WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS,
+      ),
+      disablesAtNextFailure: false,
+    });
+    expect(result.disabled).toBeNull();
+  });
+
+  it("says the next failed Attempt disables it once the date has passed", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        failingSince: new Date(
+          NOW.getTime() - WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS - HOUR,
+        ),
+      }),
+    });
+
+    expect(result.health).toMatchObject({
+      kind: "failing",
+      disablesAtNextFailure: true,
+    });
+  });
+
+  it("reads a Disabled endpoint with a streak as Disabled, never Failing", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+        failingSince: new Date(NOW.getTime() - 6 * 24 * HOUR),
+      }),
+    });
+
+    expect(result.health).toEqual({ kind: "disabled" });
   });
 
   it("reports an open overlap and when the previous secret expires", async () => {

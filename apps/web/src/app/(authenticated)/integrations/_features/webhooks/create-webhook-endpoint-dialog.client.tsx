@@ -5,6 +5,7 @@ import {
   type CreateWebhookEndpointInput,
 } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
 import type { CreateWebhookEndpointOutput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint";
+import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,6 +28,7 @@ import Link from "next/link";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { SendWebhookTestEventContent } from "./send-webhook-test-event-content.client";
 import { WebhookEndpointFields } from "./webhook-endpoint-fields.client";
 
 const EMPTY_VALUES: CreateWebhookEndpointInput = {
@@ -38,13 +40,20 @@ const EMPTY_VALUES: CreateWebhookEndpointInput = {
   projectIds: [],
 };
 
+type CreatedWebhookEndpoint = CreateWebhookEndpointOutput & {
+  /** The registered types, to preselect the test event's. */
+  eventTypes: WebhookEventType[];
+};
+
 type CreateWebhookEndpointDialogProps = {
   disabled?: boolean;
 };
 
 /**
  * "Add endpoint": step one registers the endpoint, step two shows its Signing
- * secret, revealed and copyable.
+ * secret, revealed and copyable, and sends a test event. Creation already
+ * requires the Plan feature and the encryption key, so a test event is always
+ * available at step two.
  */
 export function CreateWebhookEndpointDialog({
   disabled,
@@ -54,8 +63,9 @@ export function CreateWebhookEndpointDialog({
   const { data: activeOrg } = useActiveOrganization();
 
   const [open, setOpen] = React.useState(false);
-  const [created, setCreated] =
-    React.useState<CreateWebhookEndpointOutput | null>(null);
+  const [created, setCreated] = React.useState<CreatedWebhookEndpoint | null>(
+    null,
+  );
 
   const form = useForm<CreateWebhookEndpointInput>({
     resolver: zodResolver(CreateWebhookEndpointSchema),
@@ -64,8 +74,8 @@ export function CreateWebhookEndpointDialog({
 
   const createEndpoint = useMutation(
     trpc.authenticated.integrations.webhookEndpoint.create.mutationOptions({
-      onSuccess: async (result) => {
-        setCreated(result);
+      onSuccess: async (result, variables) => {
+        setCreated({ ...result, eventTypes: variables.eventTypes });
         await queryClient.invalidateQueries(
           trpc.authenticated.integrations.webhookEndpoint.list.queryFilter(),
         );
@@ -128,6 +138,18 @@ export function CreateWebhookEndpointDialog({
                   aria-label="Copy signing secret"
                 />
               </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-sm font-medium">Test event</span>
+              <p className="text-sm text-muted-foreground">
+                Send a signed sample event to check that your endpoint receives
+                and verifies it.
+              </p>
+              <SendWebhookTestEventContent
+                endpointId={created.endpoint.id}
+                eventTypes={created.eventTypes}
+              />
             </div>
 
             <DialogFooter>
