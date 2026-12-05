@@ -1,9 +1,13 @@
 ---
-title: Agent API
-description: REST API for AI agents to list and read feedback, list videos and update status.
+title: REST API
+description: List and read Feedback, list Videos and update Status from your own tools or an AI agent.
 ---
 
-The Agent API is designed for programmatic access by AI coding agents. It's the same API used by the [MCP server](/docs/mcp/setup).
+The REST API serves your own tools and agents. The [Feedback API](/docs/api-reference/feedback-api) serves the Widget and Reviewers.
+
+Use the REST API to list and read Feedback and update its Status from your own tools (a script, a dashboard, a no-code scenario) or an AI agent. The [MCP server](/docs/mcp/setup) is a caller of this same API.
+
+The path `/api/v1/agent` and the token prefix `ff_agent_` keep a historical name: they belong to this API, and there is no other.
 
 **Base URL:** `https://www.faster-fixes.com/api/v1/agent`
 
@@ -15,7 +19,7 @@ All requests require a Bearer token in the `Authorization` header:
 Authorization: Bearer ff_agent_xxx
 ```
 
-Create agent tokens in [Integrations](https://faster-fixes.com/integrations). See [Agent Tokens](/docs/concepts/agent-tokens) for details.
+Create an API token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). See [API Tokens](/docs/concepts/api-tokens) for details.
 
 ---
 
@@ -263,11 +267,11 @@ When the listing is filtered by `video`, the response starts with a `video` bloc
 
 On a video item, `screenshotUrl` is the frame captured at the marked time. The **Export feedback** button on a Video page in the dashboard downloads the same document, and its `screenshotUrl` values also expire one hour after the download.
 
-Agents never receive the video file itself: no field carries a link to it.
+The API never returns the video file itself: no field carries a link to it.
 
 ### Markdown response
 
-When `format=markdown`, the response is a structured markdown document with sections for each feedback item, ready for AI agent consumption. It works with or without the `video` filter.
+JSON is the default. With `format=markdown`, the response is instead a structured markdown document with sections for each feedback item, an option useful to AI agents, which read it as context. It works with or without the `video` filter.
 
 For an area, the "Where to look" section gives the area's size and position in a line of its own, then the container in an **Inside** line, with no click point:
 
@@ -689,7 +693,7 @@ Each item:
 
 ## Rate limits
 
-Limits are per hour and per Organization, shared by all its agent tokens.
+Limits are per hour and per Organization, shared by all its API tokens.
 
 | Operation                                         | Free  | Pro and Agency |
 | ------------------------------------------------- | ----- | -------------- |

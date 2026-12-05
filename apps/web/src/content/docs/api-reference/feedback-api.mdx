@@ -3,6 +3,8 @@ title: Feedback API
 description: REST API for submitting and managing feedback.
 ---
 
+The Feedback API serves the Widget and Reviewers. The [REST API](/docs/api-reference/rest-api) serves your own tools and agents.
+
 The Feedback API is used by the widget to submit and retrieve feedback. You can also use it directly for custom integrations.
 
 **Base URL:** `https://www.faster-fixes.com/api/v1`
@@ -52,11 +54,11 @@ Content-Type: multipart/form-data
 | `diagnosticTrail` | `object` | No       | Captured console logs and network requests: `{ console: [...], network: [...] }`                            |
 | `customMetadata`  | `object` | No       | Key/value pairs declared by your site. Never returned to Reviewers. See [Custom metadata](#custom-metadata) |
 
-The Widget stores the Selection's geometry under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container, the smallest element holding the whole area. See the [Agent API](/docs/api-reference/agent-api#page-selection) for both shapes.
+The Widget stores the Selection's geometry under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container, the smallest element holding the whole area. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
 
 ### Custom metadata
 
-`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is stored with the Feedback and shown to your team in the dashboard, the agent API and mirrored Issues. It is never included in a response from this API.
+`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is stored with the Feedback and shown to your team in the dashboard, the REST API and mirrored Issues. It is never included in a response from this API.
 
 | Limit        | Value          |
 | ------------ | -------------- |

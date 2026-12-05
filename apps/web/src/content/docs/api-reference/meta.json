@@ -1,4 +1,4 @@
 {
   "title": "API Reference",
-  "pages": ["feedback-api", "agent-api"]
+  "pages": ["feedback-api", "rest-api"]
 }
