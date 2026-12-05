@@ -6,7 +6,7 @@ import Link from "next/link";
 export const slackSetupSteps = [
   {
     label: "Connect your workspace",
-    body: "Install the Faster Fixes bot once via Slack OAuth. No webhooks to maintain, no Zapier in between. The install covers every project in your Faster Fixes organization.",
+    body: "Install the Faster Fixes bot once via Slack OAuth. No incoming webhook to configure, no Zapier in between. The install covers every project in your Faster Fixes organization.",
   },
   {
     label: "Pick a channel per project",

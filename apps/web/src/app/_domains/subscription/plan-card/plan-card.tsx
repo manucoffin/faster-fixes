@@ -2,12 +2,7 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Check, Gift } from "lucide-react";
 import * as React from "react";
-
-type PlanFeature = {
-  id: string;
-  label: string;
-  highlighted?: boolean;
-};
+import type { PlanFeature } from "../_helpers/subscription-plans";
 
 type PlanCardProps = {
   title: string;

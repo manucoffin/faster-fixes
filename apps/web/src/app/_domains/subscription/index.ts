@@ -12,6 +12,7 @@ export {
   SubscriptionPlanName,
   SubscriptionStatus,
 } from "./_helpers/subscription-plans";
+export type { PlanFeature } from "./_helpers/subscription-plans";
 export type {
   FeatureGate,
   LimitableResource,

@@ -1,0 +1,147 @@
+---
+title: Verify signatures
+description: Check that a Webhook event comes from Faster Fixes, with a Standard Webhooks library or by hand, and rotate a Signing secret with no rejected request.
+---
+
+Every request Faster Fixes sends to your endpoint is signed with the endpoint's Signing secret. Checking the signature proves the request comes from Faster Fixes, that its body was not altered on the way, and that it is not an old request sent again.
+
+Requests follow [Standard Webhooks](https://www.standardwebhooks.com), a published format with official libraries in many languages. Any of them verifies a Faster Fixes request as it is.
+
+## Headers
+
+Each request carries three signature headers:
+
+| Header              | Value                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webhook-id`        | The Webhook event's id, the same value as `id` in the body. It does not change between retries                                                                         |
+| `webhook-timestamp` | When this request was sent, in seconds since the Unix epoch. Each Attempt has its own, so each is signed again                                                         |
+| `webhook-signature` | One or more signatures separated by spaces, each written `v1,` followed by a base64 HMAC-SHA256. Two during a [rotation](#rotate-the-signing-secret), the newest first |
+
+Requests also carry `Content-Type: application/json` and `User-Agent: FasterFixes-Webhooks/1.0`.
+
+## Verify with a library
+
+The Standard Webhooks libraries take the endpoint's Signing secret, the raw body and the headers. They check the signature and the timestamp, then return the parsed Webhook event, or throw.
+
+<Tabs groupId="language" items={["Node", "Python"]} persist>
+<Tab value="Node">
+
+```bash
+npm install standardwebhooks
+```
+
+```js title="verify.mjs"
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.FASTER_FIXES_SIGNING_SECRET);
+
+// `body` is the raw request body, `headers` the request headers.
+export function verifyWebhookEvent(body, headers) {
+  // Throws when the signature or the timestamp does not hold.
+  return webhook.verify(body, headers);
+}
+```
+
+</Tab>
+<Tab value="Python">
+
+```bash
+pip install standardwebhooks
+```
+
+```python title="verify.py"
+import os
+
+from standardwebhooks.webhooks import Webhook
+
+webhook = Webhook(os.environ["FASTER_FIXES_SIGNING_SECRET"])
+
+
+# `body` is the raw request body, `headers` the request headers.
+def verify_webhook_event(body: bytes, headers: dict[str, str]):
+    # Raises WebhookVerificationError when the signature or the timestamp does not hold.
+    return webhook.verify(body, headers)
+```
+
+</Tab>
+</Tabs>
+
+Answer a request that fails verification with a `4xx`, such as `401`. Faster Fixes then retries it like any failed Attempt, see [Delivery](/docs/webhooks/delivery).
+
+For another language, use one of the [official Standard Webhooks libraries](https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries). The [receiver example](/docs/webhooks/overview#write-a-receiver) of the Overview shows the Node library inside a complete server.
+
+### Use the raw body
+
+Verify the body exactly as it arrived, byte for byte. A body parsed and serialised again, by a framework's JSON middleware for example, can differ in spacing or key order, and its signature no longer matches. Read the raw body for verification, then parse it.
+
+### Timestamp tolerance
+
+A request whose `webhook-timestamp` is more than 5 minutes away from your server's clock, in either direction, is rejected. This stops a request captured once from being replayed later. The libraries apply it for you. Keep your server's clock synchronised, with NTP for example.
+
+## Verify by hand
+
+To verify with no dependency, compute the signature yourself:
+
+1. Take the Signing secret, remove its `whsec_` prefix and decode the rest from base64. These bytes are the key.
+2. Build the signed content: `webhook-id`, a dot, `webhook-timestamp`, a dot, then the raw body: `id.timestamp.body`.
+3. Compute the HMAC-SHA256 of the signed content with the key, and encode it in base64.
+4. Split `webhook-signature` on spaces. The request is authentic when one of the `v1,` entries equals your signature. Compare in constant time.
+5. Reject the request when `webhook-timestamp` is more than 5 minutes away from your clock.
+
+```js title="verify-by-hand.mjs"
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const TOLERANCE_SECONDS = 5 * 60;
+
+// `body` is the raw request body as a string, `headers` the request headers.
+export function verifyWebhookEvent(secret, body, headers) {
+  const id = headers["webhook-id"];
+  const timestamp = headers["webhook-timestamp"];
+  const signatures = headers["webhook-signature"] ?? "";
+
+  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+  if (!id || !(age <= TOLERANCE_SECONDS)) {
+    throw new Error("Invalid timestamp");
+  }
+
+  const key = Buffer.from(secret.slice("whsec_".length), "base64");
+  const expected = createHmac("sha256", key)
+    .update(`${id}.${timestamp}.${body}`)
+    .digest();
+
+  const isValid = signatures.split(" ").some((entry) => {
+    const [version, signature] = entry.split(",");
+    if (version !== "v1" || !signature) return false;
+    const received = Buffer.from(signature, "base64");
+    return (
+      received.length === expected.length && timingSafeEqual(received, expected)
+    );
+  });
+  if (!isValid) throw new Error("Invalid signature");
+
+  return JSON.parse(body);
+}
+```
+
+## Rotate the Signing secret
+
+Rotate the Signing secret when you think it has leaked. An `owner` or an `admin` rotates it from the **Signing secret** section of the endpoint's **Settings** tab, on a Pro or Agency Plan:
+
+1. Click **Rotate secret**. A new Signing secret replaces the current one and is shown at once.
+2. For the next 24 hours, the replaced secret stays valid: each request carries two signatures, one with each secret. A receiver still holding the replaced secret keeps accepting requests.
+3. Deploy the new secret to your receiver within those 24 hours.
+4. Once it is deployed, click **Expire it now** to stop signing with the replaced secret, or let it expire by itself. The section shows when it expires.
+
+An endpoint holds at most two Signing secrets. Rotating again during the 24 hours ends the replaced secret at once and starts a new overlap for the secret just replaced.
+
+Disabling an endpoint or changing its URL keeps its Signing secret. Deleting the endpoint destroys it.
+
+### Read the secret again
+
+The Signing secret is not shown once only. An `owner` or an `admin` can reveal and copy it at any time from the same section, so losing it is no reason to rotate it. Rotate only when someone who should not have it may have read it.
+
+## Verifying is optional
+
+Every request is signed, the test event included. Checking the signature is your choice: a receiver that ignores the headers still receives every Webhook event. A Zapier, Make or n8n catch hook that cannot compute an HMAC works as it is.
+
+Verify whenever your receiver can. Without it, anyone who learns your endpoint URL can send it a request that looks like a Webhook event.

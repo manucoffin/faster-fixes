@@ -1,0 +1,163 @@
+---
+title: Delivery
+description: How Faster Fixes delivers a Webhook event, retries it when your server is down, disables an endpoint that keeps failing, and how to fix a failing receiver.
+---
+
+Each Webhook event is sent to each endpoint it matches as a Delivery: one or more Attempts, each a signed `POST` request, until one succeeds or the Attempts run out. Every Delivery and its Attempts appear in the **Deliveries** tab of the endpoint's page.
+
+## Guarantees
+
+- **At least once.** A Webhook event can reach your endpoint more than once, for example when your server handled a request but its response was lost. Deduplicate on the Webhook event's `id`, which is also the `webhook-id` header and does not change between Attempts: keep the ids you handled and skip one you have seen before.
+- **No ordering.** Webhook events are not guaranteed to arrive in the order they happened. A retried event can arrive after a later one. Use `createdAt` to order them, or read the Feedback's current state through the [REST API](/docs/api-reference/rest-api#get-a-feedback).
+
+## What counts as received
+
+An Attempt succeeds when your endpoint answers with any `2xx` status within 10 seconds. The 10 seconds cover the connection, the response headers and the response body, up to its first 1 KB.
+
+Anything else fails the Attempt:
+
+- a status outside `2xx`, `3xx` included: redirects are not followed, so register the final URL,
+- no complete response within 10 seconds,
+- a request that never reached your server, such as a DNS, connection or TLS failure, or a [blocked address](#blocked-address).
+
+Acknowledge first, then do the work: answer `2xx` as soon as the request is verified, and process the Webhook event afterwards, in a queue for example.
+
+## Retries
+
+A Delivery makes up to 8 Attempts. The first goes at once. After each failed Attempt, the next one waits:
+
+| Attempt | Waits after the previous failure | About this long after the first Attempt |
+| ------- | -------------------------------- | --------------------------------------- |
+| 1       | None, sent at once               | 0                                       |
+| 2       | 5 seconds                        | 5 seconds                               |
+| 3       | 5 minutes                        | 5 minutes                               |
+| 4       | 30 minutes                       | 35 minutes                              |
+| 5       | 2 hours                          | 2 hours 35 minutes                      |
+| 6       | 5 hours                          | 7 hours 35 minutes                      |
+| 7       | 10 hours                         | 17 hours 35 minutes                     |
+| 8       | 10 hours                         | 27 hours 35 minutes                     |
+
+Your server can be down for about 27 hours without missing a Webhook event. When the eighth Attempt fails, the Delivery is **Failed** and is not retried by itself. You can still [redeliver it](#redeliver-a-delivery).
+
+A Delivery's status is **Pending** before its first Attempt, **Retrying** while it waits for the next one, then **Succeeded** or **Failed**.
+
+### One Delivery at a time
+
+At most one Delivery is in flight to an endpoint at any moment. The others wait their turn: a waiting Delivery is delayed, never dropped. A slow receiver therefore slows down the Deliveries behind it, which is one more reason to acknowledge first.
+
+## Failing and Disabled endpoints
+
+An endpoint's badge says how its Attempts are going:
+
+- **Active**: its last Attempt succeeded, or it has had none.
+- **Failing**: its Attempts have failed since a given day. Webhook events are still sent and retried. The endpoint's page says when it will be disabled if nothing succeeds.
+- **Disabled**: nothing is sent to it.
+
+Any successful Attempt, a redelivery included, brings a Failing endpoint back to Active. A test event does not count either way.
+
+### Disabled after 5 days of failures
+
+When an endpoint's Attempts have all failed for 5 days, counted from the first failure, Faster Fixes disables it at its next failed Attempt.
+
+The owners and admins of the Organization receive two emails along the way:
+
+1. **"A webhook endpoint is failing"**, when a Delivery to the endpoint has failed its eighth Attempt. It gives the day the endpoint will be disabled if nothing succeeds. It is sent once per run of failures.
+2. **"A webhook endpoint was disabled"**, when Faster Fixes disables it.
+
+### Disabled by hand
+
+An `owner` or an `admin` can also disable an endpoint from the menu of its page with **Disable endpoint**, to pause it during maintenance for example. No email is sent.
+
+### While an endpoint is Disabled
+
+- Nothing is sent to it. Deliveries still under way are stopped without another Attempt.
+- No Delivery is created for it: Webhook events that happen meanwhile are not sent later, even once it is enabled again.
+- You can still **Send test event**, to check a fix before enabling it.
+
+To bring it back, click **Enable endpoint** on its page. It starts again as Active, with a fresh 5 days before it can be disabled again.
+
+To catch up on what happened while it was Disabled, read it through the REST API: [List feedbacks](/docs/api-reference/rest-api#list-feedbacks) returns each Feedback with its current Status.
+
+## Redeliver a Delivery
+
+An `owner` or an `admin` can send a Delivery again with **Redeliver**, on the Delivery in the **Deliveries** tab. It makes one Attempt at once and shows your server's response in place. It is marked **Manual** in the list of Attempts.
+
+- A successful redelivery marks the Delivery as Succeeded and ends its remaining automatic Attempts.
+- A failed redelivery leaves the Delivery's status and schedule as they were.
+- The request carries the same Webhook event, with the same `id` and body, signed again with a new timestamp.
+
+**Redeliver** is unavailable, with the reason on the button, when:
+
+| The button says                                                                                         | Cause                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| This delivery has not been attempted yet. Its first attempt is on its way.                              | The Delivery is still Pending                                                            |
+| A test delivery cannot be redelivered. Send another test event instead.                                 | It is a test event                                                                       |
+| The feedback or project of this event was deleted, so it cannot be redelivered.                         | Its content is gone, see [Deleted Feedback and Projects](#deleted-feedback-and-projects) |
+| This endpoint is disabled. Enable it to redeliver, or send a test event to check it first.              | The endpoint is Disabled                                                                 |
+| Webhooks are available on Pro and Agency.                                                               | The Organization's Plan does not include webhooks                                        |
+| Webhooks are not configured on this instance. Set WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY to enable them. | A [self-hosted](/docs/self-hosting#webhooks) instance without its encryption key         |
+
+A redelivery more than 7 days after the Webhook event was created carries a `screenshotUrl` that no longer works, see [Screenshot URL](/docs/webhooks/events#screenshot-url).
+
+## Delivery history
+
+The **Deliveries** tab keeps each Delivery for 30 days from its creation, with its Webhook event and its Attempts. After that, all three are deleted.
+
+For each Attempt, the history keeps the request headers, the request body, the response status and the first 1 KB of the response body. The rest of the response body is not read. When no response was received, the Attempt shows why instead.
+
+## Deleted Feedback and Projects
+
+When a Feedback or a Project is deleted, the content of its Webhook events is deleted with it:
+
+- Deliveries still under way stop without another Attempt and are marked Failed.
+- The Delivery stays in the history until its 30 days are over, with **Payload deleted** in place of the request body.
+- It can no longer be redelivered.
+
+## Known limits
+
+- **A Status change can arrive before the creation event.** `feedback.created` waits for a Recording or a transcript, see [`feedback.created`](/docs/webhooks/events#feedbackcreated), and retries can delay any event. A `feedback.status_changed` about a Feedback your receiver has not seen yet is possible: read the Feedback through the REST API, or wait for its creation event.
+- **A deleted Feedback sends no Webhook event.** Deletion is not a Webhook event type. A receiver that keeps a copy of each Feedback learns of a deletion through the REST API only.
+
+## Troubleshooting
+
+### Read the Delivery history
+
+Open the endpoint from the **Webhooks** section of [Integrations](https://faster-fixes.com/integrations), then its **Deliveries** tab. Each row shows a Delivery's status, its Webhook event type, its last response and its number of Attempts. Click a Delivery to see:
+
+- its Webhook event `id`, the same as in the body, to find it in your server's logs,
+- when its next Attempt is scheduled, or why it stopped early,
+- each Attempt, newest first, with its response status and duration. Select one to see the request headers, the request body, and the response body or the reason no response was received.
+
+### Blocked address
+
+- **Symptom**: the Attempt shows "Blocked: the URL resolved to a private or reserved address."
+- **Cause**: the URL's host resolved to a loopback, private or reserved address when the request connected, even though the URL was accepted when it was saved. Its DNS record may have changed since.
+- **Action**: point the host to a public address. To reach a receiver on your own machine from the cloud, use a tunnel, see [Testing locally](/docs/webhooks/overview#testing-locally). On a self-hosted instance, an administrator can allow the range with `WEBHOOK_ALLOWED_IP_RANGES`, see [Webhooks](/docs/self-hosting#webhooks) in the Self-hosting guide.
+
+### Timeout
+
+- **Symptom**: the Attempt shows "Timed out: no complete response within 10 seconds."
+- **Cause**: your server did not answer in time, usually because it does its work before answering.
+- **Action**: answer `2xx` as soon as the request is verified, then do the work. Your server may have handled the Webhook event anyway: the retry carries the same `id`, so deduplicate on it.
+
+### Redirect
+
+- **Symptom**: the Attempt shows a `301`, `302`, `307` or `308` response.
+- **Cause**: redirects are not followed. Common causes are an `http://` URL redirected to `https://`, a missing or extra trailing slash, or a domain that moved.
+- **Action**: open the URL the redirect points to, and register it as the endpoint URL from the endpoint's **Settings** tab.
+
+### Disabled endpoint
+
+- **Symptom**: the endpoint's badge reads Disabled, and its page says who disabled it and when.
+- **Cause**: its Attempts failed for 5 days, or an `owner` or an `admin` disabled it.
+- **Action**: read the last failed Attempts in the history to find the cause, and fix your receiver. Click **Send test event** to check the fix, then **Enable endpoint**. Read what happened meanwhile through the [REST API](/docs/api-reference/rest-api#list-feedbacks): it is not sent later.
+
+### Other failures
+
+| The Attempt shows                                          | Action                                                                                                               |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| DNS failure: the URL's host name could not be resolved.    | Check the host name of the URL and its DNS record                                                                    |
+| Connection failed: the server could not be reached.        | Check that your server is up and that its firewall accepts requests on the URL's port                                |
+| TLS failure: a secure connection could not be established. | Check that your certificate is valid, not expired, and served with its full chain                                    |
+| A `4xx` or `5xx` response                                  | Read the response body in the history, and your server's logs for the Webhook event `id`                             |
+| A `401` or `403` response from your own signature check    | See [Verify signatures](/docs/webhooks/verify-signatures): check the Signing secret and that you verify the raw body |

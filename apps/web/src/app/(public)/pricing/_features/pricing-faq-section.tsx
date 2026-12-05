@@ -61,13 +61,13 @@ export const pricingFaqs: RichFaqItem[] = [
   },
   {
     question:
-      "Do I need a paid plan for the MCP server or the tracker integrations?",
+      "Do I need a paid plan for the MCP server, the tracker integrations or webhooks?",
     answer:
-      "The MCP server works on all plans, including Free. The GitHub, Linear, Jira and Trello integrations, which automatically create issues or cards from feedback, require a Pro or Agency plan.",
+      "The MCP server and the REST API work on all plans, including Free. The GitHub, Linear, Jira and Trello integrations, which automatically create issues or cards from feedback, and webhooks, which notify your own endpoint when feedback changes, require a Pro or Agency plan.",
     content: (
       <>
-        The MCP server works on all plans, including Free. The GitHub, Linear,
-        Jira and{" "}
+        The MCP server and the REST API work on all plans, including Free. The
+        GitHub, Linear, Jira and{" "}
         <Link
           href={"/integrations/trello" as Route}
           className="text-foreground underline underline-offset-4"
@@ -75,7 +75,15 @@ export const pricingFaqs: RichFaqItem[] = [
           Trello
         </Link>{" "}
         integrations, which automatically create issues or cards from feedback,
-        require a Pro or Agency plan.
+        and{" "}
+        <Link
+          href={"/docs/webhooks/overview" as Route}
+          className="text-foreground underline underline-offset-4"
+        >
+          webhooks
+        </Link>
+        , which notify your own endpoint when feedback changes, require a Pro or
+        Agency plan.
       </>
     ),
   },
