@@ -1,9 +1,10 @@
 import { GithubIcon } from "@workspace/ui/components/icons/github-icon";
 import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
-import { McpIcon } from "@workspace/ui/components/icons/mcp-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
+import { KeyRound } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
@@ -98,22 +99,30 @@ export default async function IntegrationsPage({
         <DashboardSection
           title={
             <span className="flex items-center gap-2.5">
-              <McpIcon className="size-6 shrink-0" />
-              MCP Server
+              <KeyRound className="size-6 shrink-0" />
+              API tokens
             </span>
           }
           description={
             <>
-              API tokens for authenticating the Faster Fixes MCP server.{" "}
+              Tokens that authenticate the Faster Fixes MCP server and the REST
+              API.{" "}
               <Link
                 href="/docs/mcp/setup"
                 className="text-primary underline underline-offset-4 hover:text-primary/80"
               >
-                Setup guide
+                MCP setup guide
+              </Link>
+              {" · "}
+              <Link
+                href={"/docs/api-reference/rest-api" as Route}
+                className="text-primary underline underline-offset-4 hover:text-primary/80"
+              >
+                REST API docs
               </Link>
             </>
           }
-          cardTitle="MCP Server"
+          cardTitle="API tokens"
           cardClassName="lg:max-w-lg"
         >
           <AgentTokensSection />

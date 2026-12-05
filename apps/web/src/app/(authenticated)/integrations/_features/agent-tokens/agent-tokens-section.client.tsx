@@ -44,8 +44,8 @@ export function AgentTokensSection() {
           </EmptyMedia>
           <EmptyTitle>Failed to load tokens</EmptyTitle>
           <EmptyDescription>
-            An error occurred while loading your agent tokens. Try refreshing
-            the page.
+            An error occurred while loading your API tokens. Try refreshing the
+            page.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -56,9 +56,10 @@ export function AgentTokensSection() {
           <EmptyMedia variant="icon">
             <KeyRound />
           </EmptyMedia>
-          <EmptyTitle>No agent tokens</EmptyTitle>
+          <EmptyTitle>No API tokens</EmptyTitle>
           <EmptyDescription>
-            Create a token to authenticate the Faster Fixes MCP server.
+            Create a token to authenticate the Faster Fixes MCP server or the
+            REST API.
           </EmptyDescription>
         </EmptyHeader>
         <CreateAgentTokenDialog />
