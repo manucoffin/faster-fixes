@@ -4,7 +4,7 @@ import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
-import { InstallPanel } from "../../_components/install-panel.client";
+import { InstallPanel } from "@/app/(public)/_components/install-panel.client";
 
 export function WebsiteAnnotationCta() {
   return (

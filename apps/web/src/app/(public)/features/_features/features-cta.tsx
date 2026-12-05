@@ -3,7 +3,7 @@ import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { InstallPanel } from "../_components/install-panel.client";
+import { InstallPanel } from "@/app/(public)/_components/install-panel.client";
 import { SectionBody } from "../_components/section-body";
 import { SectionHeading } from "../_components/section-heading";
 
