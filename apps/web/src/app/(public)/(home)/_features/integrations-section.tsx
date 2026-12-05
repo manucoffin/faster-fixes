@@ -8,10 +8,9 @@ import {
 import { GithubIcon } from "@workspace/ui/components/icons/github-icon";
 import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
-import { McpIcon } from "@workspace/ui/components/icons/mcp-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, Webhook } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -59,11 +58,11 @@ const integrations: Integration[] = [
     icon: <SlackIcon colored className="size-5 shrink-0" />,
   },
   {
-    label: "MCP server",
-    href: "/integrations/mcp" as Route,
+    label: "Webhooks",
+    href: "/docs/webhooks/overview" as Route,
     description:
-      "Connect Claude Code, Cursor, and other coding agents to feedback. Fetch a full repro bundle, fix, and resolve from the terminal.",
-    icon: <McpIcon className="size-5 shrink-0" />,
+      "Get a signed POST on your server when feedback is created or its status changes. Connect Zapier, Make, n8n, or your own code.",
+    icon: <Webhook className="size-5 shrink-0" />,
   },
 ];
 

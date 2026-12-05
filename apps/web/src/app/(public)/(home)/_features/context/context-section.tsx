@@ -1,5 +1,7 @@
+import { Button } from "@workspace/ui/components/button";
 import {
   ArrowLeftRightIcon,
+  ArrowRightIcon,
   CameraIcon,
   ComponentIcon,
   HistoryIcon,
@@ -8,6 +10,8 @@ import {
   ScanSearchIcon,
   TerminalIcon,
 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import {
   AgentContextIllustration,
   ContextIllustrationStyles,
@@ -75,6 +79,7 @@ const rows = [
     points: humanPoints,
     footnote:
       "Your client does not have to start anything. Text they typed is never recorded.",
+    cta: null,
   },
   {
     title: "Your agent gets the data it reads best",
@@ -82,6 +87,10 @@ const rows = [
     Illustration: AgentContextIllustration,
     points: agentPoints,
     footnote: null,
+    cta: {
+      href: "/integrations/mcp" as Route,
+      label: "Explore the MCP server",
+    },
   },
 ];
 
@@ -101,48 +110,61 @@ export function ContextSection() {
         </div>
 
         <div className="mx-auto mt-16 flex max-w-6xl flex-col gap-20 md:mt-20 lg:gap-28">
-          {rows.map(({ title, lead, Illustration, points, footnote }, i) => (
-            <div
-              key={title}
-              className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16"
-            >
-              <div className={i % 2 === 1 ? "lg:order-last" : undefined}>
-                <h3 className="text-2xl font-semibold text-balance md:text-3xl">
-                  {title}
-                </h3>
-                <p className="mt-3 text-lg text-pretty text-muted-foreground">
-                  {lead}
-                </p>
-
-                <ul className="mt-8 flex flex-col border-t">
-                  {points.map(({ Icon, title: pointTitle, description }) => (
-                    <li
-                      key={pointTitle}
-                      className="flex items-start gap-4 border-b py-4"
-                    >
-                      <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-                      <div>
-                        <p className="font-medium">{pointTitle}</p>
-                        <p className="mt-1 leading-relaxed text-pretty text-muted-foreground">
-                          {description}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                {footnote && (
-                  <p className="mt-4 text-sm text-muted-foreground">
-                    {footnote}
+          {rows.map(
+            ({ title, lead, Illustration, points, footnote, cta }, i) => (
+              <div
+                key={title}
+                className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-16"
+              >
+                <div className={i % 2 === 1 ? "lg:order-last" : undefined}>
+                  <h3 className="text-2xl font-semibold text-balance md:text-3xl">
+                    {title}
+                  </h3>
+                  <p className="mt-3 text-lg text-pretty text-muted-foreground">
+                    {lead}
                   </p>
-                )}
-              </div>
 
-              <div className="rounded-2xl bg-muted/50 p-4 sm:p-8">
-                <Illustration />
+                  <ul className="mt-8 flex flex-col border-t">
+                    {points.map(({ Icon, title: pointTitle, description }) => (
+                      <li
+                        key={pointTitle}
+                        className="flex items-start gap-4 border-b py-4"
+                      >
+                        <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium">{pointTitle}</p>
+                          <p className="mt-1 leading-relaxed text-pretty text-muted-foreground">
+                            {description}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {footnote && (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      {footnote}
+                    </p>
+                  )}
+
+                  {cta && (
+                    <div className="mt-8 flex justify-end">
+                      <Button asChild variant="outline">
+                        <Link href={cta.href}>
+                          {cta.label}
+                          <ArrowRightIcon />
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-muted/50 p-4 sm:p-8">
+                  <Illustration />
+                </div>
               </div>
-            </div>
-          ))}
+            ),
+          )}
         </div>
       </div>
     </section>
