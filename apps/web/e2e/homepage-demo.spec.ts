@@ -16,10 +16,10 @@ test.describe("homepage demo", () => {
 
     await expect(page.locator("[data-ff-widget]")).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: /^Feedback: The CTA contrast/ }),
+      page.getByRole("button", { name: /^Feedback: Do these numbers/ }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /^Feedback: Should we say/ }),
+      page.getByRole("button", { name: /^Feedback: Are these real numbers/ }),
     ).toBeVisible();
   });
 
