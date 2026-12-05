@@ -148,7 +148,7 @@ This monorepo publishes seven npm packages:
 
 ## MCP Setup
 
-The MCP server exposes two tools: `list_feedbacks` and `update_feedback_status`. It connects to the Faster Fixes API using an organization-scoped agent token.
+The MCP server exposes two tools: `list_feedbacks` and `update_feedback_status`. It connects to the Faster Fixes API using an organization-scoped API token.
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -278,7 +278,7 @@ Add to `~/.config/zed/settings.json`:
 
 </details>
 
-You can find your agent token and project ID in [Organization Settings](https://faster-fixes.com/docs) on the dashboard.
+Create an API token under Integrations → API tokens on the dashboard, and find your project ID in Project Settings. See [API Tokens](https://faster-fixes.com/docs/concepts/api-tokens).
 
 ## Built With
 
