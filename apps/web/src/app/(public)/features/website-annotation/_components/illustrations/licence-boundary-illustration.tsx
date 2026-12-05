@@ -3,7 +3,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 
 const ARIA_LABEL =
-  "Diagram of where each licence stops. On your infrastructure, the Faster Fixes app, licensed AGPL-3.0, runs the dashboard, the widget API and the agent API. On your clients' sites, client-a.com, client-b.com and client-c.com each load the MIT-licensed @fasterfixes/widget package, which connects to the widget API across the licence boundary.";
+  "Diagram of where each licence stops. On your infrastructure, the Faster Fixes app, licensed AGPL-3.0, runs the dashboard, the widget API and the REST API. On your clients' sites, client-a.com, client-b.com and client-c.com each load the MIT-licensed @fasterfixes/widget package, which connects to the widget API across the licence boundary.";
 
 const SITES = [
   { domain: "client-a.com", bar: "w-[62%]" },
@@ -173,7 +173,7 @@ function LicenceTag({ licence }: LicenceTagProps) {
 const APP_ROWS = [
   { label: "Dashboard", Icon: LayoutDashboardIcon, widget: false },
   { label: "Widget API", Icon: MessageSquareIcon, widget: true },
-  { label: "Agent API", Icon: BotIcon, widget: false },
+  { label: "REST API", Icon: BotIcon, widget: false },
 ] as const;
 
 // Side by side, the header and footer share a height so the Widget API row

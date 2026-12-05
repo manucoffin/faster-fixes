@@ -17,7 +17,7 @@ export function LicenseSection() {
           <div className="rounded-xl border p-6">
             <p className="font-mono text-sm font-semibold">AGPL-3.0</p>
             <p className="mt-3 leading-relaxed text-muted-foreground">
-              The dashboard, the widget API and the agent API. If you deploy a
+              The dashboard, the widget API and the REST API. If you deploy a
               modified version as a service, you publish the source. Good for
               ensuring the project stays open.
             </p>
