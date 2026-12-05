@@ -1,15 +1,16 @@
 {
   "pages": [
     "getting-started",
+    "concepts",
+    "---Product---",
     "widget",
     "mcp",
     "videos",
-    "---",
+    "---Connect---",
     "integrations",
     "webhooks",
-    "concepts",
     "api-reference",
-    "---",
+    "---Deploy---",
     "self-hosting"
   ]
 }
