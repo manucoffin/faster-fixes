@@ -35,6 +35,8 @@ Feedback can be consumed two ways:
 - **Dashboard**: A web interface where developers view, filter, assign, and manage feedback. Supports bulk actions, status management, and markdown export.
 - **MCP Server**: An AI agent interface. The agent calls `list_feedbacks` to get structured feedback and `update_feedback_status` to mark items as resolved. The developer never leaves their terminal.
 
+A [Webhook endpoint](/docs/webhooks/overview) can also be notified when something happens to a Feedback: a signed request reaches your own server when a Feedback is submitted or its Status changes.
+
 ## Data flow
 
 ```

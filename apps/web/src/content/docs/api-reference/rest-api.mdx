@@ -7,6 +7,8 @@ The REST API serves your own tools and agents. The [Feedback API](/docs/api-refe
 
 Use the REST API to list and read Feedback and update its Status from your own tools (a script, a dashboard, a no-code scenario) or an AI agent. The [MCP server](/docs/mcp/setup) is a caller of this same API.
 
+To be notified when a Feedback is submitted or its Status changes, rather than polling this API, register a Webhook endpoint. See [Webhooks](/docs/webhooks/overview).
+
 The path `/api/v1/agent` and the token prefix `ff_agent_` keep a historical name: they belong to this API, and there is no other.
 
 **Base URL:** `https://www.faster-fixes.com/api/v1/agent`
