@@ -150,4 +150,23 @@ test.describe("docs", () => {
       page.getByRole("heading", { level: 1, name: "Svelte" }),
     ).toBeVisible();
   });
+
+  test("the Webhooks Overview loads and its sidebar lists the five Webhooks pages in order", async ({
+    page,
+  }) => {
+    await page.goto("/docs/webhooks/overview");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeVisible();
+    await expect(
+      page.locator('#nd-sidebar a[href^="/docs/webhooks/"]'),
+    ).toHaveText([
+      "Overview",
+      "Events",
+      "Verify signatures",
+      "Delivery",
+      "Zapier, Make and n8n",
+    ]);
+  });
 });
