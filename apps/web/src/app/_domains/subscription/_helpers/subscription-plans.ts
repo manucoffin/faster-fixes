@@ -146,7 +146,15 @@ function narratedRecordingFeature(plan: SubscriptionPlanName) {
   };
 }
 
-export const PLAN_FEATURES = {
+/** One line of a Plan's feature list; `href` links the line to the page that explains it. */
+export type PlanFeature = {
+  id: string;
+  label: string;
+  highlighted: boolean;
+  href?: `/${string}`;
+};
+
+export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
   [SubscriptionPlanName.Free]: [
     {
       id: "projects",
@@ -236,6 +244,12 @@ export const PLAN_FEATURES = {
       id: "slack_integration",
       label: "Slack notifications",
       highlighted: false,
+    },
+    {
+      id: "webhooks",
+      label: "Webhooks",
+      highlighted: false,
+      href: "/docs/webhooks/overview",
     },
     {
       id: "white_label",

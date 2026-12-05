@@ -1,13 +1,10 @@
+import type { PlanFeature } from "@/app/_domains/subscription";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Check, Gift } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import * as React from "react";
-
-type PricingFeature = {
-  id: string;
-  label: string;
-  highlighted?: boolean;
-};
 
 type PricingCardProps = {
   title: string;
@@ -15,7 +12,7 @@ type PricingCardProps = {
   price: number;
   badge?: string;
   freeTrialDays?: number;
-  features: PricingFeature[];
+  features: PlanFeature[];
   children: React.ReactNode;
   variant?: "default" | "highlighted";
 };
@@ -81,7 +78,16 @@ export function PricingCard({
                       : "text-muted-foreground"
                   }`}
                 >
-                  {feature.label}
+                  {feature.href ? (
+                    <Link
+                      href={feature.href as Route}
+                      className="underline underline-offset-4 hover:text-foreground"
+                    >
+                      {feature.label}
+                    </Link>
+                  ) : (
+                    feature.label
+                  )}
                 </span>
               </div>
             ))}
