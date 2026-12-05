@@ -12,8 +12,8 @@ export type OgCardContent = {
 export const OG_CARDS: Record<string, OgCardContent> = {
   "/": {
     eyebrow: "Website feedback",
-    title: "Let your AI coding agent handle client feedback",
-    highlight: "AI coding agent",
+    title: "The website feedback tool built for developers",
+    highlight: "built for developers",
     tags: ["Open source", "MCP server", "Free plan"],
   },
   "/features": {

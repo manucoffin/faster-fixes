@@ -8,7 +8,7 @@ const ONE_DAY_AGO = new Date(
 ).toISOString();
 
 const HERO_CTA_SELECTOR = '[data-demo-pin-target="hero-cta"]';
-const HERO_INSTALL_SELECTOR = '[data-demo-pin-target="hero-install"]';
+const HERO_STATS_SELECTOR = '[data-demo-pin-target="hero-stats"]';
 
 /**
  * Curated demo pins that appear on the homepage so a first-time visitor
@@ -37,11 +37,11 @@ export const SEED_PINS: FeedbackItem[] = [
     id: "seed-han",
     status: "new",
     comment:
-      "Should we say this works on any site, not only React apps? Not all visitors will know what `@fasterfixes/react` is at a glance.",
+      "Do these numbers update on their own, or do we maintain them by hand?",
     pageUrl: "",
     clickX: null,
     clickY: null,
-    selector: HERO_INSTALL_SELECTOR,
+    selector: HERO_STATS_SELECTOR,
     screenshotUrl: null,
     reviewer: { id: "seed-han", name: "H. Solo" },
     createdAt: ONE_DAY_AGO,

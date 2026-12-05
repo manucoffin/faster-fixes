@@ -3,9 +3,9 @@ import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { CopyCommand } from "../copy-command.client";
 import { HeroDotBackground } from "./hero-dot-background.client";
 import { HeroFlowAnimation } from "./hero-flow-animation.client";
+import { HeroStats } from "./hero-stats";
 
 const objectionRemovers = ["2-minute setup", "No credit card required"];
 
@@ -17,18 +17,15 @@ export function HeroSection() {
           {/* Left column: copy */}
           <div className="flex flex-col items-start">
             <h1 className="max-w-xl text-4xl leading-tight font-normal md:text-5xl lg:text-6xl">
-              Let your AI coding agent handle client feedback.
+              The website feedback tool built for developers.
             </h1>
 
             <p className="mt-6 max-w-lg text-lg text-muted-foreground md:text-xl">
-              Open-source client feedback tool for dev teams. Clients annotate
-              your live site and your videos, your AI coding agent ships the
-              fix. No more messy revision rounds.
+              Open-source client feedback for dev teams. Clients click on your
+              live site or your videos and comment. You get the screenshot, the
+              element and the browser context, ready for you or your coding
+              agent to fix.
             </p>
-
-            <div data-demo-pin-target="hero-install">
-              <CopyCommand command="npm install @fasterfixes/react" />
-            </div>
 
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Button asChild size="lg" data-demo-pin-target="hero-cta">
@@ -50,6 +47,8 @@ export function HeroSection() {
                 </li>
               ))}
             </ul>
+
+            <HeroStats />
           </div>
 
           {/* Right column: flow animation */}

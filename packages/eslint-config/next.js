@@ -184,7 +184,7 @@ const rawTailwindColorOptions = {
   // The home page and feature page illustrations only: drawn mock screens keep
   // fixed colours on purpose, independently of the theme.
   ignorePathPatterns: [
-    "/\\(home\\)/_features/hero/hero-flow-animation\\.client\\.tsx$",
+    "/\\(home\\)/_features/hero/hero-flow-[^/]+\\.tsx$",
     "/\\(home\\)/_features/how-it-works/flow-animations\\.tsx$",
     "/\\(home\\)/_features/before-after-section\\.tsx$",
     "/\\(home\\)/_features/problem/problem-chat-animation\\.client\\.tsx$",
