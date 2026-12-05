@@ -141,6 +141,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "Atarim alternatives",
     tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
+  "/alternatives/ruttl": {
+    eyebrow: "Alternatives",
+    title: "The best Ruttl alternatives in 2027",
+    highlight: "Ruttl alternatives",
+    tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",
@@ -149,9 +155,9 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/ruttl": {
     eyebrow: "Comparison",
-    title: "Ruttl alternatives: 8 tools compared",
-    highlight: "8 tools compared",
-    tags: ["Open source", "Self-hosted", "MCP server"],
+    title: "The open-source Ruttl alternative",
+    highlight: "open-source",
+    tags: ["Self-hosted", "No seat fees", "MCP server"],
   },
   "/vs/userback": {
     eyebrow: "Comparison",

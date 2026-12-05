@@ -9,6 +9,7 @@ import { AppLogo } from "@/app/_components/app-logo";
 import { atarimAlternatives } from "../alternatives/atarim/_helpers/atarim-alternatives";
 import { bugherdAlternatives } from "../alternatives/bugherd/_helpers/bugherd-alternatives";
 import { markupIoAlternatives } from "../alternatives/markup-io/_helpers/markup-io-alternatives";
+import { ruttlAlternatives } from "../alternatives/ruttl/_helpers/ruttl-alternatives";
 import { userbackAlternatives } from "../alternatives/userback/_helpers/userback-alternatives";
 
 const productLinks: { text: string; href: string; external?: boolean }[] = [
@@ -57,6 +58,10 @@ const alternativesLinks: { text: string; href: Route }[] = [
   {
     text: `${atarimAlternatives.length} Atarim alternatives`,
     href: "/alternatives/atarim" as Route,
+  },
+  {
+    text: `${ruttlAlternatives.length} Ruttl alternatives`,
+    href: "/alternatives/ruttl" as Route,
   },
 ];
 
