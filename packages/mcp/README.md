@@ -8,7 +8,7 @@ Clients leave feedback on your site via the widget. This MCP server lets your AI
 
 ## Prerequisites
 
-1. **Agent token** — Organization Settings > Agent Tokens > Create token
+1. **API token** — Integrations → API tokens → Create token
 2. **Project ID** — Project Settings > the `proj_...` identifier
 
 ## Installation
@@ -258,13 +258,13 @@ Each feedback item:
 
 | Variable               | Required | Description                                               |
 | ---------------------- | -------- | --------------------------------------------------------- |
-| `FASTER_FIXES_TOKEN`   | Yes      | Agent token from Organization Settings                    |
+| `FASTER_FIXES_TOKEN`   | Yes      | API token from Integrations → API tokens                  |
 | `FASTER_FIXES_PROJECT` | Yes      | Project ID (`proj_...`) from Project Settings             |
 | `FASTER_FIXES_URL`     | No       | API base URL (defaults to `https://www.faster-fixes.com`) |
 
 ## Security
 
-- The agent token is scoped to your organization. Each capability (read, update status, create) is a separate permission you grant when creating the token — leave any unchecked to lock the agent out of that operation.
+- The API token is scoped to your organization. Each capability (read, update status, create) is a separate permission you grant when creating the token — leave any unchecked to lock the agent out of that operation.
 - No delete or admin operations are available.
 - Tokens can be revoked instantly from the dashboard.
 - All API calls are rate-limited, and bulk creates are capped at 100 items per call and stop at your plan's feedback limit.

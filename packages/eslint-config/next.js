@@ -628,6 +628,7 @@ export const nextJsConfig = withBinarySeverity([
             "/src/mdx-no-em-dash\\.test\\.ts$",
             "/src/competitor-price-literals\\.test\\.ts$",
             "/src/plan-facts\\.test\\.ts$",
+            "/src/former-api-names\\.test\\.ts$",
             "/src/widget-labels-documented\\.test\\.ts$",
             "/src/server/server-only-alias\\.test\\.ts$",
             // Not structural: it tests the error formatter of `trpc.ts` under

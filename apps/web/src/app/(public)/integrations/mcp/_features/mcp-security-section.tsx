@@ -10,7 +10,7 @@ import Link from "next/link";
 const guarantees = [
   {
     title: "Scoped per capability",
-    body: "Read, update, and create are separate permissions on the agent token. Grant only what the agent needs; no delete or admin operations are exposed through the MCP server.",
+    body: "Read, update, and create are separate permissions on the API token. Grant only what the agent needs; no delete or admin operations are exposed through the MCP server.",
   },
   {
     title: "Revoke instantly",
@@ -51,10 +51,10 @@ export function McpSecuritySection() {
         <p className="mx-auto mt-8 max-w-2xl text-center text-muted-foreground">
           Full details in the{" "}
           <Link
-            href={"/docs/concepts/agent-tokens" as Route}
+            href={"/docs/concepts/api-tokens" as Route}
             className="text-foreground underline underline-offset-4 hover:no-underline"
           >
-            agent tokens docs
+            API tokens docs
           </Link>
           .
         </p>

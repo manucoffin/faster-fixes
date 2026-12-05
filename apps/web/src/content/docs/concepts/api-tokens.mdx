@@ -1,14 +1,14 @@
 ---
-title: Agent Tokens
-description: Organization-scoped API tokens for AI agent access.
+title: API Tokens
+description: Organization-scoped tokens that authenticate the MCP server and the REST API.
 ---
 
-Agent tokens allow AI coding agents to access your feedback programmatically through the MCP server or REST API.
+An API token authenticates the [MCP server](/docs/mcp/setup) and the [REST API](/docs/api-reference/rest-api) alike: one token serves your AI coding agent and your own tools.
 
 ## Creating a token
 
-1. Go to [Integrations](https://faster-fixes.com/integrations)
-2. Click **Create Token**
+1. Go to the **API tokens** section of [Integrations](https://faster-fixes.com/integrations)
+2. Click **Create token**
 3. Name your token (e.g. "Claude Code - Main Project")
 4. Copy the token immediately, it won't be shown again
 
@@ -24,7 +24,7 @@ Each token has fine-grained permissions:
 | `feedbacks:update_status` | Update feedback status (new, in_progress, resolved, closed) |
 | `feedbacks:create`        | Create feedback items, to import them from another tool     |
 
-`feedbacks:read` covers `GET /feedbacks` and `GET /videos` of the [Agent API](/docs/api-reference/agent-api).
+`feedbacks:read` covers `GET /feedbacks` and `GET /videos` of the [REST API](/docs/api-reference/rest-api).
 
 ## Rate limits
 
@@ -46,4 +46,4 @@ Rate limits are tracked per Organization, shared by all its tokens. Exceeding th
 
 - **Revoke**: Disable a token immediately. The MCP server or API calls using it will fail.
 - **Delete**: Permanently remove the token.
-- Create separate tokens per agent or environment for granular access control.
+- Create separate tokens per agent, tool or environment for granular access control.

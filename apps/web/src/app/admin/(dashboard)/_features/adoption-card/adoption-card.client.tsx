@@ -15,7 +15,7 @@ const ROW_LABELS = {
   jira: "Jira, of paying",
   trello: "Trello, of paying",
   slack: "Slack, of paying",
-  agentToken: "Agent token, of engaged",
+  agentToken: "API token, of engaged",
 } as const;
 
 const ROW_KEYS = [

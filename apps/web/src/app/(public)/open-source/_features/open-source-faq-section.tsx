@@ -18,7 +18,7 @@ export const openSourceFaqs: OpenSourceFaq[] = [
   {
     question: "Is FasterFixes open source?",
     answer:
-      "Yes. The full source is public on GitHub. The app, which includes the dashboard, the widget API and the agent API, is licensed under AGPL-3.0. The widget packages and the MCP server are published to npm under the MIT license.",
+      "Yes. The full source is public on GitHub. The app, which includes the dashboard, the widget API and the REST API, is licensed under AGPL-3.0. The widget packages and the MCP server are published to npm under the MIT license.",
   },
   {
     question:
@@ -42,7 +42,7 @@ export const openSourceFaqs: OpenSourceFaq[] = [
   {
     question: "Does the MCP server work with a self-hosted instance?",
     answer:
-      "Yes. @fasterfixes/mcp runs locally through npx and calls the agent API of the instance you point it at. Set FASTER_FIXES_URL to your domain, along with an agent token and a project public ID. It works with Claude Code, Cursor, Windsurf, VS Code, Codex and Zed. Your coding agent can list feedback with its full technical context, update its status, and import feedback exported from another tool.",
+      "Yes. @fasterfixes/mcp runs locally through npx and calls the REST API of the instance you point it at. Set FASTER_FIXES_URL to your domain, along with an API token and a project public ID. It works with Claude Code, Cursor, Windsurf, VS Code, Codex and Zed. Your coding agent can list feedback with its full technical context, update its status, and import feedback exported from another tool.",
     links: [
       { href: "/docs/mcp/setup" as Route, label: "MCP setup" },
       { href: "/docs/mcp/tools" as Route, label: "MCP tool reference" },
