@@ -13,7 +13,7 @@ const points: VsPoint[] = [
   },
   {
     title: "Project management integrations",
-    body: "Atarim lists Jira, Asana, ClickUp, Monday.com, Trello, Basecamp, Teamwork, Slack, Figma, Zapier, Pabbly and Make. Forms reach Atarim through Zapier, Make or Pabbly, with no native form field. FasterFixes syncs GitHub, Linear, Jira and Trello two-way, with Slack notifications.",
+    body: "Atarim lists Jira, Asana, ClickUp, Monday.com, Trello, Basecamp, Teamwork, Slack, Figma, Zapier, Pabbly and Make. Forms reach Atarim through Zapier, Make or Pabbly, with no native form field. FasterFixes syncs GitHub, Linear, Jira and Trello two-way, with Slack notifications and webhooks for everything else.",
     link: { href: "/integrations/jira" as Route, label: "Jira integration" },
   },
   {
