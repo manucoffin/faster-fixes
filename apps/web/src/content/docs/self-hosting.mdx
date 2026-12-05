@@ -125,6 +125,10 @@ NEXT_PUBLIC_FF_API_ORIGIN="https://your-domain.com"
 
 # Self-hosted flag (keep false to skip marketing pages)
 NEXT_PUBLIC_IS_CLOUD="false"
+
+# Webhooks (optional, see "Webhooks" in step 3)
+# WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
+# WEBHOOK_ALLOWED_IP_RANGES="10.0.0.0/8"
 ```
 
 GitHub App variables are optional. Skip them unless you need the GitHub integration. Leave the Stripe variables unset. Billing is cloud-only and self-hosted installs don't run it.
@@ -206,6 +210,8 @@ Copy existing files to the new bucket or directory with their keys unchanged, up
 Create an app at [inngest.com](https://www.inngest.com). Copy the event key and signing key. After your first deployment, connect Inngest to your instance at `https://your-domain.com/api/inngest`.
 
 With Docker Compose, skip this step: the bundled Inngest server uses the keys from `.env`.
+
+On the Inngest Cloud Free plan, webhooks and Integrations share the account's concurrent slots. See [Inngest Cloud Free](#inngest-cloud-free) under Webhooks.
 
 ### SMTP
 
@@ -291,6 +297,32 @@ TRELLO_TOKEN_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
 The callback URL defaults to `BETTER_AUTH_URL` followed by `/api/trello/callback`. Set `TRELLO_OAUTH_REDIRECT_URI` only when it differs, and keep it identical to the one registered on the **OAuth 2.0** tab.
 
 Trello delivers card changes to `https://your-domain.com/api/webhooks/trello`, so your instance must be reachable from the internet for status sync. `TRELLO_WEBHOOK_BASE_URL` overrides the base URL, for example with a tunnel during local development.
+
+### Webhooks
+
+[Webhooks](/docs/webhooks/events) are optional. Skip this step unless you want Faster Fixes to notify your own endpoints. They are available once a key encrypts the Signing secrets at rest:
+
+```bash
+WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
+# Optional: private ranges your endpoints may reach
+# WEBHOOK_ALLOWED_IP_RANGES="10.0.0.0/8,192.168.1.20/32"
+```
+
+`WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` is 32 bytes written as 64 hexadecimal characters. While it is unset or invalid, the instance still boots, and the Webhooks section of the Integrations page shows a notice naming the variable in place of the "Add endpoint" button. Keep the key once set: stored Signing secrets can only be read with the key that encrypted them.
+
+By default, an endpoint must resolve to a public address. Loopback, private and reserved addresses are refused, both when the URL is saved and when each request connects. To reach a receiver inside your network, list its ranges in `WEBHOOK_ALLOWED_IP_RANGES`:
+
+- CIDR ranges separated by commas, such as `10.0.0.0/8` or `127.0.0.1/32` for a single address. Empty by default.
+- IP ranges only, never hostnames: a hostname is resolved, and the address it resolves to is checked against the ranges.
+- Link-local addresses (`169.254.0.0/16`, `fe80::/10`), which include cloud metadata services, stay blocked even when listed.
+- An entry that is not a CIDR range is ignored, with a warning in the server logs.
+- The variable only applies to a self-hosted instance. The cloud ignores it.
+
+A self-hosted instance also differs from the cloud in two ways: plain `http://` URLs are accepted, and an Organization has no ceiling on its number of Webhook endpoints.
+
+#### Inngest Cloud Free
+
+Each Delivery runs as an Inngest function. On an Inngest Cloud Free account, webhooks and Integrations share the account's concurrent slots, so a slow or unreachable endpoint can delay Integration jobs, and a busy Integration can delay Deliveries. Nothing is dropped: work waits for a free slot. A paid Inngest plan or a self-hosted Inngest server lifts the limit. The bundled Inngest server of the [Docker Compose](#docker-compose) setup is not concerned.
 
 ## 4. Run migrations
 
