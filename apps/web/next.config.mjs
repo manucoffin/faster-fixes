@@ -62,6 +62,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // Renamed so the docs no longer present the Widget's API as one to integrate with.
+        source: "/docs/api-reference/feedback-api",
+        destination: "/docs/api-reference/widget-api",
+        permanent: true,
+      },
+      {
         // The blog post was rewritten as this alternatives page.
         source: "/blog/bugherd-alternatives",
         destination: "/alternatives/bugherd",

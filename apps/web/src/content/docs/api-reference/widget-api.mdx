@@ -1,11 +1,13 @@
 ---
-title: Feedback API
-description: REST API for submitting and managing feedback.
+title: Widget API
+description: The HTTP API the Widget calls on behalf of a Reviewer. A reference for self-hosting and debugging, not for your own integrations.
 ---
 
-The Feedback API serves the Widget and Reviewers. The [REST API](/docs/api-reference/rest-api) serves your own tools and agents.
+The Widget API is the HTTP API the [Widget](/docs/widget/overview) calls on behalf of a Reviewer: it submits their Feedback and reads back the Feedback of the page. You do not call it yourself. The Widget, every framework package and the [headless client](/docs/widget/headless-client) send these requests for you.
 
-The Feedback API is used by the widget to submit and retrieve feedback. You can also use it directly for custom integrations.
+This page documents what goes over the wire, for when you need to see it: running a [self-hosted instance](/docs/self-hosting), writing a [Content Security Policy](/docs/widget/content-security-policy), or debugging the Widget's requests.
+
+To read Feedback, change its Status or import Feedback from your own tools, a no-code scenario or an AI agent, use the [REST API](/docs/api-reference/rest-api) with an [API token](/docs/concepts/api-tokens).
 
 **Base URL:** `https://www.faster-fixes.com/api/v1`
 
@@ -13,12 +15,12 @@ The Feedback API is used by the widget to submit and retrieve feedback. You can 
 
 All requests require two headers:
 
-| Header             | Description            |
-| ------------------ | ---------------------- |
-| `x-api-key`        | Your project API key   |
-| `x-reviewer-token` | A valid reviewer token |
+| Header             | Description                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `x-api-key`        | The Project public ID (`proj_...`). Despite the header name, it is public and carries no secret |
+| `x-reviewer-token` | The Reviewer token of the Reviewer submitting or reading Feedback                               |
 
-Requests are also validated against the project's registered `Origin`. Make sure your requests include an `Origin` header matching your project's configured URL.
+Requests are also checked against the Project's allowed origins: the browser's `Origin` header must be the Project's domain, one of its subdomains, or localhost.
 
 ---
 

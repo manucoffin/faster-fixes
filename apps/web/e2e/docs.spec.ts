@@ -60,6 +60,19 @@ test.describe("docs", () => {
     expect(response.headers()["location"]).toBe("/docs/concepts/api-tokens");
   });
 
+  test("the Feedback API page redirects permanently to the Widget API page", async ({
+    request,
+  }) => {
+    const response = await request.get("/docs/api-reference/feedback-api", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(308);
+    expect(response.headers()["location"]).toBe(
+      "/docs/api-reference/widget-api",
+    );
+  });
+
   test("the REST API page loads with its title and the historical-name sentence", async ({
     page,
   }) => {

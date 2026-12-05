@@ -11,6 +11,9 @@ import { describe, expect, it } from "vitest";
 // their names. This test holds the copy a reader sees to the new names, so the
 // rename does not erode one page at a time.
 //
+// The Widget's own API was likewise presented as the "Feedback API", which read
+// as a second public API; its docs page is now the Widget API.
+//
 // Prose is matched only with a space between the two words, which keeps
 // identifiers (`agentToken`) and import paths (`agent-tokens`) out of reach.
 // The redirects in `next.config.mjs` must name the former URLs and sit outside
@@ -31,7 +34,7 @@ const SCANNED = [
 ] as const;
 
 const FORMER_NAME_RE =
-  /\bagent\s+api\b|\bagent\s+tokens?\b|\/docs\/api-reference\/agent-api\b|\/docs\/concepts\/agent-tokens\b/i;
+  /\bagent\s+api\b|\bagent\s+tokens?\b|\bfeedback\s+api\b|\/docs\/api-reference\/(?:agent|feedback)-api\b|\/docs\/concepts\/agent-tokens\b/i;
 
 type FormerName = { readonly file: string; readonly line: number };
 
@@ -63,6 +66,7 @@ describe("formerApiNamesIn", () => {
     "Create an Agent token first.",
     "Revoke your agent tokens.",
     "AGENT  TOKENS",
+    "Submit Feedback through the Feedback API.",
   ])("finds the former name in %j", (text) => {
     expect(formerApiNamesIn("docs/page.mdx", text)).toEqual([
       { file: "docs/page.mdx", line: 1 },
@@ -74,6 +78,7 @@ describe("formerApiNamesIn", () => {
     'href="/docs/api-reference/agent-api#authentication"',
     "See [the tokens page](/docs/concepts/agent-tokens).",
     "https://fasterfixes.com/docs/concepts/agent-tokens",
+    "[Feedback API](/docs/api-reference/feedback-api)",
   ])("finds the former URL in %j", (text) => {
     expect(formerApiNamesIn("docs/page.mdx", text)).toHaveLength(1);
   });
@@ -97,6 +102,8 @@ describe("formerApiNamesIn", () => {
         'Authorization: Bearer ff_agent_abc123"',
         "console.info(`[agent-api] feedbacks:list`);",
         "Read Feedback with the REST API and an API token.",
+        "curl https://fasterfixes.com/api/v1/feedback",
+        "See [Widget API](/docs/api-reference/widget-api).",
         "The Status was changed by an agent.",
       ].join("\n"),
     );
@@ -115,6 +122,7 @@ describe("the docs, blog and page copy of this app", () => {
     expect(files.map(relative)).toEqual(
       expect.arrayContaining([
         "content/docs/api-reference/rest-api.mdx",
+        "content/docs/api-reference/widget-api.mdx",
         "content/docs/concepts/api-tokens.mdx",
         "content/blog/marker-io-alternatives.mdx",
         "app/(public)/integrations/mcp/_features/mcp-faq-section.tsx",
@@ -124,7 +132,7 @@ describe("the docs, blog and page copy of this app", () => {
     );
   });
 
-  it("names neither the Agent API, an Agent token nor a former docs URL", () => {
+  it("names neither the Agent API, an Agent token, the Feedback API nor a former docs URL", () => {
     const found = files.flatMap((file) =>
       formerApiNamesIn(relative(file), readFileSync(file, "utf8")),
     );
