@@ -7,8 +7,9 @@ const ONE_DAY_AGO = new Date(
   Date.now() - 1 * 24 * 60 * 60 * 1000,
 ).toISOString();
 
-const HERO_CTA_SELECTOR = '[data-demo-pin-target="hero-cta"]';
-const HERO_STATS_SELECTOR = '[data-demo-pin-target="hero-stats"]';
+const HERO_DOWNLOADS_SELECTOR = '[data-demo-pin-target="hero-downloads"]';
+const HERO_FEEDBACK_COUNT_SELECTOR =
+  '[data-demo-pin-target="hero-feedback-count"]';
 
 /**
  * Curated demo pins that appear on the homepage so a first-time visitor
@@ -20,20 +21,6 @@ const HERO_STATS_SELECTOR = '[data-demo-pin-target="hero-stats"]';
  */
 export const SEED_PINS: FeedbackItem[] = [
   {
-    id: "seed-leia",
-    status: "new",
-    comment:
-      "The CTA contrast feels low against the gradient. Does this pass WCAG AA?",
-    pageUrl: "",
-    clickX: null,
-    clickY: null,
-    selector: HERO_CTA_SELECTOR,
-    screenshotUrl: null,
-    reviewer: { id: "seed-leia", name: "L. Organa" },
-    createdAt: TWO_DAYS_AGO,
-    metadata: null,
-  },
-  {
     id: "seed-han",
     status: "new",
     comment:
@@ -41,9 +28,22 @@ export const SEED_PINS: FeedbackItem[] = [
     pageUrl: "",
     clickX: null,
     clickY: null,
-    selector: HERO_STATS_SELECTOR,
+    selector: HERO_DOWNLOADS_SELECTOR,
     screenshotUrl: null,
     reviewer: { id: "seed-han", name: "H. Solo" },
+    createdAt: TWO_DAYS_AGO,
+    metadata: null,
+  },
+  {
+    id: "seed-leia",
+    status: "new",
+    comment: "Are these real numbers? Asking for a competitor.",
+    pageUrl: "",
+    clickX: null,
+    clickY: null,
+    selector: HERO_FEEDBACK_COUNT_SELECTOR,
+    screenshotUrl: null,
+    reviewer: { id: "seed-leia", name: "L. Organa" },
     createdAt: ONE_DAY_AGO,
     metadata: null,
   },

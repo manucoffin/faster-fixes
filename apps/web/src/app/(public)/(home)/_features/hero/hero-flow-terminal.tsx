@@ -38,7 +38,7 @@ export function HeroFlowTerminal({ elapsed }: HeroFlowTerminalProps) {
   return (
     <TerminalFrame
       title="~/yourapp"
-      contentClassName="flex h-[190px] flex-col gap-2 px-2.5 pt-2 pb-2.5 font-mono text-[9px] leading-normal sm:h-[256px] sm:gap-3 sm:px-4 sm:pb-4 sm:text-[11px] sm:leading-relaxed"
+      contentClassName="flex h-[190px] flex-col gap-2 px-2.5 pt-2 pb-2.5 font-mono text-[9px] leading-normal sm:h-[256px] sm:gap-3 lg:h-[220px] sm:px-4 sm:pb-4 sm:text-[11px] sm:leading-relaxed"
     >
       <div className="flex min-h-0 flex-1 flex-col justify-end overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)]">
         {/* At least as tall as the area so lines start at the top, and anchored

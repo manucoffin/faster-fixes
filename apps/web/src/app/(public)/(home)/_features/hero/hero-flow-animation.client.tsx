@@ -57,7 +57,11 @@ type FlowFrameProps = {
 
 function FlowFrame({ elapsed }: FlowFrameProps) {
   return (
-    <div className="flex flex-col gap-4" role="img" aria-label={ARIA_LABEL}>
+    <div
+      className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+      role="img"
+      aria-label={ARIA_LABEL}
+    >
       <HeroFlowPage elapsed={elapsed} />
       <HeroFlowTerminal elapsed={elapsed} />
     </div>
