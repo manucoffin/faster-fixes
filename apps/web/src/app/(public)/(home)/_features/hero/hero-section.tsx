@@ -18,7 +18,8 @@ export function HeroSection() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.25fr_1fr] lg:items-end lg:gap-16">
             <h1 className="text-4xl leading-[1.05] font-normal md:text-6xl lg:text-7xl">
-              The website feedback tool built for developers.
+              The website feedback tool{" "}
+              <span className="whitespace-nowrap">for developers.</span>
             </h1>
 
             <div className="flex flex-col items-start">
