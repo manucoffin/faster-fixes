@@ -1,3 +1,4 @@
+import { Card } from "@workspace/ui/components/card";
 import { AngularIcon } from "@workspace/ui/components/icons/angular-icon";
 import { JavascriptIcon } from "@workspace/ui/components/icons/javascript-icon";
 import { ReactIcon } from "@workspace/ui/components/icons/react-icon";
@@ -51,7 +52,7 @@ const embeds: Embed[] = [
 // The bento's full-width tile: each Embed links to its install guide.
 export function HeroStack() {
   return (
-    <div className="col-span-2 flex flex-col gap-4 rounded-2xl border bg-background/80 p-5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between lg:col-span-4">
+    <Card className="col-span-2 gap-4 p-5 sm:flex-row sm:items-center sm:justify-between lg:col-span-4">
       <div>
         <p className="font-medium">Works with your stack.</p>
         <p className="text-sm text-muted-foreground">
@@ -71,6 +72,6 @@ export function HeroStack() {
           </li>
         ))}
       </ul>
-    </div>
+    </Card>
   );
 }
