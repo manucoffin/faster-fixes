@@ -8,6 +8,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
+import { useWidgetApiOrigin } from "@/app/_hooks/use-widget-api-origin";
 import { ArrowRight } from "lucide-react";
 
 import {
@@ -25,8 +26,9 @@ export function InstallSnippetStep({
   projectId,
   onNext,
 }: InstallSnippetStepProps) {
-  const reactSnippet = buildReactLayoutSnippet(projectId);
-  const scriptSnippet = buildScriptEmbedSnippet(projectId);
+  const apiOrigin = useWidgetApiOrigin();
+  const reactSnippet = buildReactLayoutSnippet(projectId, apiOrigin);
+  const scriptSnippet = buildScriptEmbedSnippet(projectId, apiOrigin);
 
   return (
     <div className="flex flex-col gap-6">
