@@ -44,7 +44,7 @@ export async function HeroStats() {
         <dd className={valueClassName}>5,000+</dd>
       </div>
       <div className={tileClassName}>
-        <dt className="text-sm text-muted-foreground">developers</dt>
+        <dt className="text-sm text-muted-foreground">developers worldwide</dt>
         <dd className={valueClassName}>200+</dd>
       </div>
     </dl>
