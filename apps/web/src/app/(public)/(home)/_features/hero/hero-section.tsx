@@ -1,5 +1,6 @@
 import { signupUrl } from "@/app/_constants/routes";
 import { Button } from "@workspace/ui/components/button";
+import { Card } from "@workspace/ui/components/card";
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -54,9 +55,9 @@ export function HeroSection() {
           {/* Bento: the demo spans three columns and the three figures stack
               beside it; the stack tile closes the grid at full width. */}
           <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="col-span-2 flex flex-col justify-center rounded-2xl border bg-muted/40 p-3 backdrop-blur-sm lg:col-span-3 lg:row-span-3 lg:p-4">
+            <Card className="col-span-2 justify-center p-3 lg:col-span-3 lg:row-span-3 lg:p-4">
               <HeroFlowAnimation />
-            </div>
+            </Card>
             <HeroStats />
             <HeroStack />
           </div>

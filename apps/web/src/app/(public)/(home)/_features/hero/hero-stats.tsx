@@ -1,12 +1,12 @@
 import { getNpmMonthlyDownloads } from "@/app/(public)/_services/get-npm-monthly-downloads";
+import { Card } from "@workspace/ui/components/card";
 import { cn } from "@workspace/ui/lib/utils";
 import { ArrowUpRightIcon } from "lucide-react";
 import { formatDownloadFloor } from "../../_helpers/format-download-floor";
 
 const NPM_PACKAGE_URL = "https://www.npmjs.com/package/@fasterfixes/core";
 
-const tileClassName =
-  "flex flex-col-reverse justify-end gap-2 rounded-2xl border bg-background/80 px-5 py-4 backdrop-blur-sm";
+const tileClassName = "flex-col-reverse justify-end gap-2 px-5 py-4";
 const valueClassName =
   "text-4xl font-medium tracking-tight tabular-nums lg:text-5xl";
 
@@ -17,7 +17,7 @@ export async function HeroStats() {
 
   return (
     <dl className="contents">
-      <div
+      <Card
         className={cn(
           tileClassName,
           "relative col-span-2 transition-colors hover:bg-muted lg:col-span-1",
@@ -29,24 +29,24 @@ export async function HeroStats() {
             href={NPM_PACKAGE_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 after:absolute after:inset-0 after:rounded-2xl"
+            className="inline-flex items-center gap-1 after:absolute after:inset-0 after:rounded-xl"
           >
             monthly npm downloads
             <ArrowUpRightIcon className="size-3.5" />
           </a>
         </dt>
         <dd className={valueClassName}>{formatDownloadFloor(downloads)}</dd>
-      </div>
-      <div className={tileClassName}>
+      </Card>
+      <Card className={tileClassName}>
         <dt className="text-sm text-muted-foreground">
           feedback items collected
         </dt>
         <dd className={valueClassName}>5,000+</dd>
-      </div>
-      <div className={tileClassName}>
+      </Card>
+      <Card className={tileClassName}>
         <dt className="text-sm text-muted-foreground">developers worldwide</dt>
         <dd className={valueClassName}>200+</dd>
-      </div>
+      </Card>
     </dl>
   );
 }
