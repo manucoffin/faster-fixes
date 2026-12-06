@@ -8,11 +8,8 @@ import type {
   UpdateFeedbackResponse,
   WidgetConfig,
 } from "@fasterfixes/core";
-import { SEED_PINS } from "./seed-pins";
 
 const VISITOR_PINS_KEY = "fasterfixes:demo:visitor-pins";
-const DELETED_SEEDS_KEY = "fasterfixes:demo:deleted-seeds";
-const SEED_OVERRIDES_KEY = "fasterfixes:demo:seed-overrides";
 
 const DEMO_CONFIG: WidgetConfig = {
   enabled: true,
@@ -44,12 +41,9 @@ function generateId(): string {
 }
 
 /**
- * `FeedbackClient` implementation backed entirely by `sessionStorage` and
- * an in-memory seed list. No network requests. Used for the homepage demo.
- *
- * Visitor pins live under one storage key. Edits and deletions of seeded
- * pins are tracked in two parallel keys so they survive a mid-session
- * refresh; closing the tab resets everything to the original seeds.
+ * `FeedbackClient` implementation backed entirely by `sessionStorage`. No
+ * network requests. Used for the homepage demo: visitor pins survive a
+ * mid-session refresh, and closing the tab clears them.
  */
 export class LocalStorageFeedbackClient implements FeedbackClient {
   private readVisitorPins(): FeedbackItem[] {
@@ -60,50 +54,12 @@ export class LocalStorageFeedbackClient implements FeedbackClient {
     safeWrite(VISITOR_PINS_KEY, pins);
   }
 
-  private readDeletedSeeds(): string[] {
-    return safeRead<string[]>(DELETED_SEEDS_KEY, []);
-  }
-
-  private writeDeletedSeeds(ids: string[]): void {
-    safeWrite(DELETED_SEEDS_KEY, ids);
-  }
-
-  private readSeedOverrides(): Record<string, Partial<FeedbackItem>> {
-    return safeRead<Record<string, Partial<FeedbackItem>>>(
-      SEED_OVERRIDES_KEY,
-      {},
-    );
-  }
-
-  private writeSeedOverrides(
-    overrides: Record<string, Partial<FeedbackItem>>,
-  ): void {
-    safeWrite(SEED_OVERRIDES_KEY, overrides);
-  }
-
-  private isSeedId(id: string): boolean {
-    return SEED_PINS.some((p) => p.id === id);
-  }
-
   async getConfig(): Promise<WidgetConfig> {
     return DEMO_CONFIG;
   }
 
   async getFeedback(): Promise<FeedbackListResponse> {
-    const deletedSeedIds = new Set(this.readDeletedSeeds());
-    const overrides = this.readSeedOverrides();
-    const seedPageUrl =
-      typeof window !== "undefined" ? window.location.href : "";
-
-    const visibleSeeds = SEED_PINS.filter((p) => !deletedSeedIds.has(p.id)).map(
-      (p) => ({
-        ...p,
-        pageUrl: seedPageUrl,
-        ...(overrides[p.id] ?? {}),
-      }),
-    );
-
-    return { feedback: [...visibleSeeds, ...this.readVisitorPins()] };
+    return { feedback: this.readVisitorPins() };
   }
 
   async createFeedback(
@@ -131,33 +87,14 @@ export class LocalStorageFeedbackClient implements FeedbackClient {
     id: string,
     data: UpdateFeedbackData,
   ): Promise<UpdateFeedbackResponse> {
-    const updatedAt = new Date().toISOString();
-
-    if (this.isSeedId(id)) {
-      const overrides = this.readSeedOverrides();
-      this.writeSeedOverrides({
-        ...overrides,
-        [id]: { ...overrides[id], comment: data.comment },
-      });
-      return { id, comment: data.comment, updatedAt };
-    }
-
     const visitor = this.readVisitorPins();
     this.writeVisitorPins(
       visitor.map((p) => (p.id === id ? { ...p, comment: data.comment } : p)),
     );
-    return { id, comment: data.comment, updatedAt };
+    return { id, comment: data.comment, updatedAt: new Date().toISOString() };
   }
 
   async deleteFeedback(id: string): Promise<void> {
-    if (this.isSeedId(id)) {
-      const deleted = this.readDeletedSeeds();
-      if (!deleted.includes(id)) {
-        this.writeDeletedSeeds([...deleted, id]);
-      }
-      return;
-    }
-
     this.writeVisitorPins(this.readVisitorPins().filter((p) => p.id !== id));
   }
 

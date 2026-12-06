@@ -18,7 +18,6 @@ export async function HeroStats() {
   return (
     <dl className="contents">
       <div
-        data-demo-pin-target="hero-downloads"
         className={cn(
           tileClassName,
           "relative col-span-2 transition-colors hover:bg-muted lg:col-span-1",
@@ -38,7 +37,7 @@ export async function HeroStats() {
         </dt>
         <dd className={valueClassName}>{formatDownloadFloor(downloads)}</dd>
       </div>
-      <div data-demo-pin-target="hero-feedback-count" className={tileClassName}>
+      <div className={tileClassName}>
         <dt className="text-sm text-muted-foreground">
           feedback items collected
         </dt>
