@@ -48,8 +48,8 @@ export function AtarimWhatIsSection() {
       <VsPointGrid points={points} className="mt-16" />
       <SectionBody className="mt-10 max-w-2xl text-base">
         <p>
-          FasterFixes has no whitelabel, no client portal, no WordPress plugin
-          and no browser extension.
+          FasterFixes has no client portal, no WordPress plugin and no browser
+          extension, and its white label covers the widget only.
         </p>
       </SectionBody>
     </VsSection>

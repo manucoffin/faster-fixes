@@ -17,6 +17,7 @@ import {
   NARRATED_RECORDING_ROW_LABEL,
 } from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
+import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
@@ -72,15 +73,12 @@ const rows: VsComparisonRow[] = [
   },
   {
     label: "In-dashboard AI",
-    cells: [
-      { type: "partial", note: "Roadmap" },
-      { type: "yes", note: "InnerCircle · 6 agents" },
-    ],
+    cells: [{ type: "no" }, { type: "yes", note: "InnerCircle · 6 agents" }],
   },
   {
     label: "Stack support",
     cells: [
-      "Any stack · script tag or React package",
+      "Any stack · script tag, or React, Vue, Angular and Svelte packages",
       "JS snippet · Chrome extension · WordPress plugin",
     ],
   },
@@ -123,7 +121,7 @@ const rows: VsComparisonRow[] = [
   {
     label: "Whitelabel / custom branding",
     cells: [
-      { type: "partial", note: "Roadmap" },
+      WHITE_LABEL_CELL,
       { type: "yes", note: "Your brand on the client dashboard · Pro" },
     ],
   },

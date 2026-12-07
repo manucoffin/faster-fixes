@@ -4,7 +4,7 @@ import { VsFitList } from "../../_features/vs-fit-list";
 import { VsSection } from "../../_features/vs-section";
 
 const atarimFitPoints = [
-  "Whitelabel: your brand replaces Atarim's on the client dashboard. FasterFixes has no whitelabel.",
+  "Whitelabel: your brand replaces Atarim's on the client dashboard. FasterFixes white-labels the widget only.",
   "Client portal: clients log in or follow a guest link to their own projects. FasterFixes has no portal.",
   "WordPress: you want the dedicated plugin rather than a script tag you maintain.",
   "AI agents: six agents cover project management, design, content, SEO, accessibility and functionality inside the dashboard.",
