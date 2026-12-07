@@ -1,5 +1,8 @@
 import { mailer } from "@/lib/mailer/client";
-import { COMMERCIAL_SENDER_EMAIL } from "@/lib/mailer/constants";
+import {
+  COMMERCIAL_SENDER_EMAIL,
+  HAS_COMMERCIAL_SENDER,
+} from "@/lib/mailer/constants";
 import {
   WelcomeEmail,
   type WelcomeEmailProps,
@@ -19,6 +22,10 @@ export const sendWelcomeEmail = inngest.createFunction(
     triggers: [{ event: userEmailVerifiedEvent }],
   },
   async ({ event }) => {
+    // The welcome email is the founder writing in person. Self-hosted
+    // instances have no named sender and must not send it on their behalf.
+    if (!HAS_COMMERCIAL_SENDER) return { skipped: "no_commercial_sender" };
+
     const { userId } = event.data;
 
     const user = await prisma.user.findUnique({
