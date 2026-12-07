@@ -10,17 +10,17 @@ function fakeDb() {
 }
 
 describe("listOnboardingInvitations", () => {
-  it("lists only pending, unexpired invitations sent to the user's email, in any case", async () => {
+  it("lists only pending, unexpired invitations sent to the user's exact email, in any case", async () => {
     const db = fakeDb();
     const now = new Date("2026-12-07T10:00:00Z");
 
-    await listOnboardingInvitations({ email: "Dev@Example.com", now }, db);
+    await listOnboardingInvitations({ email: "Dev_One@Example.com", now }, db);
 
     const [args] = vi.mocked(db.invitation.findMany).mock.calls[0]! as [
       { where: Record<string, unknown> },
     ];
     expect(args.where).toEqual({
-      email: { equals: "Dev@Example.com", mode: "insensitive" },
+      email: "dev_one@example.com",
       status: "pending",
       expiresAt: { gt: now },
     });

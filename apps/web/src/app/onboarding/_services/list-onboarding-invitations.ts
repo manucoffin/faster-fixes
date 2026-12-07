@@ -6,7 +6,9 @@ export async function listOnboardingInvitations(
 ) {
   return db.invitation.findMany({
     where: {
-      email: { equals: email, mode: "insensitive" },
+      // Better Auth stores both emails in lowercase. An insensitive match would
+      // compile to ILIKE, where the "_" of an address matches any character.
+      email: email.toLowerCase(),
       status: "pending",
       expiresAt: { gt: now },
     },
