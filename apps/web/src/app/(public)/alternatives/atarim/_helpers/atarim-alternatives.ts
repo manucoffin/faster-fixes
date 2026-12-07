@@ -61,7 +61,7 @@ export const atarimAlternatives: AlternativeTool[] = [
     ],
     cons: [
       "No WordPress plugin and no Chrome extension: installation is one script tag",
-      "No whitelabel and no client portal",
+      "No client portal, and a white label for the widget only",
       `The hosted free plan stops at ${freeFeedbacks} feedback items, tight for a real client review cycle`,
       "Fewer integrations than Atarim: no Asana, ClickUp, Monday.com or Basecamp",
     ],

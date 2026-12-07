@@ -1,5 +1,7 @@
 "use client";
 
+import { useWidgetApiOrigin } from "@/app/_hooks/use-widget-api-origin";
+import { buildProviderSnippet } from "@/app/onboarding/_helpers/install-snippets";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
@@ -18,16 +20,11 @@ type ApiKeyMigrationNoticeProps = {
 
 const INSTALL_COMMAND = "npm install @fasterfixes/react@latest";
 
-function buildSnippet(publicId: string) {
-  return `<FeedbackProvider projectId="${publicId}">
-  {children}
-</FeedbackProvider>`;
-}
-
 export function ApiKeyMigrationNotice({
   projectId,
 }: ApiKeyMigrationNoticeProps) {
   const trpc = useTRPC();
+  const apiOrigin = useWidgetApiOrigin();
   const projectQuery = useQuery(
     trpc.authenticated.projects.get.queryOptions({ projectId }),
   );
@@ -56,7 +53,7 @@ export function ApiKeyMigrationNotice({
       </p>
     ),
     Success: ({ data: project }) => {
-      const snippet = buildSnippet(project.publicId);
+      const snippet = buildProviderSnippet(project.publicId, apiOrigin);
 
       return (
         <div className="flex flex-col gap-4">

@@ -18,6 +18,7 @@ import {
   NARRATED_RECORDING_ROW_LABEL,
 } from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
+import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -183,7 +184,7 @@ const rows: VsComparisonRow[] = [
   {
     label: "Custom branding",
     cells: [
-      "Self-host: full · hosted: planned",
+      WHITE_LABEL_CELL,
       { type: "yes", note: "Custom domain and brand colors on higher plans" },
     ],
   },

@@ -11,6 +11,7 @@ import { bugherdAlternatives } from "../alternatives/bugherd/_helpers/bugherd-al
 import { markupIoAlternatives } from "../alternatives/markup-io/_helpers/markup-io-alternatives";
 import { ruttlAlternatives } from "../alternatives/ruttl/_helpers/ruttl-alternatives";
 import { userbackAlternatives } from "../alternatives/userback/_helpers/userback-alternatives";
+import { usersnapAlternatives } from "../alternatives/usersnap/_helpers/usersnap-alternatives";
 
 const productLinks: { text: string; href: string; external?: boolean }[] = [
   { text: "Features", href: "/features" },
@@ -62,6 +63,10 @@ const alternativesLinks: { text: string; href: Route }[] = [
   {
     text: `${ruttlAlternatives.length} Ruttl alternatives`,
     href: "/alternatives/ruttl" as Route,
+  },
+  {
+    text: `${usersnapAlternatives.length} Usersnap alternatives`,
+    href: "/alternatives/usersnap" as Route,
   },
 ];
 

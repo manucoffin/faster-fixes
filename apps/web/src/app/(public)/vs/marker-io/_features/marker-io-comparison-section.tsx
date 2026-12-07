@@ -18,6 +18,7 @@ import {
   NARRATED_RECORDING_ROW_LABEL,
 } from "../../_features/vs-narrated-recording";
 import { VsSection } from "../../_features/vs-section";
+import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
@@ -96,7 +97,7 @@ const rows: VsComparisonRow[] = [
   {
     label: "Stack support",
     cells: [
-      "Any stack · script tag or React package",
+      "Any stack · script tag, or React, Vue, Angular and Svelte packages",
       "Any stack · JS snippet, browser extension, WordPress",
     ],
   },
@@ -192,17 +193,11 @@ const rows: VsComparisonRow[] = [
   },
   {
     label: "Custom branding",
-    cells: [
-      "Self-host: full · hosted: planned",
-      { type: "yes", note: "Team plan and above" },
-    ],
+    cells: [WHITE_LABEL_CELL, { type: "yes", note: "Team plan and above" }],
   },
   {
     label: "SSO",
-    cells: [
-      "Self-host: bring your own",
-      { type: "yes", note: "Business plan only" },
-    ],
+    cells: [{ type: "no" }, { type: "yes", note: "Business plan only" }],
   },
   {
     label: "Free plan",

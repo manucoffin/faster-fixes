@@ -1,5 +1,5 @@
-import { OnboardingWizard } from "./_features/onboarding-wizard/onboarding-wizard.client";
+import { OnboardingEntry } from "./_features/onboarding-wizard/onboarding-entry.client";
 
 export default function OnboardingPage() {
-  return <OnboardingWizard />;
+  return <OnboardingEntry />;
 }
