@@ -1,3 +1,4 @@
+import { findSignInOrganization } from "@/app/_domains/organization/_services/find-sign-in-organization";
 import { getUniqueOrganizationSlug } from "@/app/_domains/organization/_services/get-unique-organization-slug";
 import { prisma } from "@workspace/db";
 import type { BetterAuthOptions } from "better-auth";
@@ -49,16 +50,8 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
     create: {
       before: async (session) => {
         try {
-          // Retrieve the user's default organization
-          const defaultOrg = await prisma.organization.findFirst({
-            where: {
-              members: {
-                some: {
-                  userId: session.userId,
-                },
-              },
-              isDefault: true,
-            },
+          const organization = await findSignInOrganization({
+            userId: session.userId,
           });
 
           // Return the modified session with activeOrganizationId set
@@ -66,12 +59,12 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
           return {
             data: {
               ...session,
-              activeOrganizationId: defaultOrg?.id ?? null,
+              activeOrganizationId: organization?.id ?? null,
             },
           };
         } catch (error) {
           console.error(
-            "Error setting default organization for user session:",
+            "Error setting the active organization for user session:",
             error,
           );
 
