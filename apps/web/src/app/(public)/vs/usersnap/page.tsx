@@ -1,3 +1,8 @@
+import {
+  PLAN_LIMITS,
+  PLAN_PRICES,
+  SubscriptionPlanName,
+} from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
 import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
 import { FaqSchema } from "@/app/_components/seo/faq-schema";
@@ -5,8 +10,9 @@ import { HowToSchema } from "@/app/_components/seo/how-to-schema";
 import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
 import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
+import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
+import { formatPrice } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
-import { UsersnapAlternativesSection } from "./_features/usersnap-alternatives-section";
 import { UsersnapComparisonSection } from "./_features/usersnap-comparison-section";
 import { UsersnapCtaSection } from "./_features/usersnap-cta-section";
 import { UsersnapWhatIsSection } from "./_features/usersnap-what-is-section";
@@ -21,30 +27,33 @@ import { UsersnapPricingSection } from "./_features/usersnap-pricing-section";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
 
+const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
+const { starter } = COMPETITOR_PRICES.usersnap.plans;
+
 const pageUrl = `${APP_URL}/vs/usersnap`;
-const title = "Usersnap alternatives: 9 tools compared (2026)";
-const description =
-  "Usersnap alternatives: nine tools compared on price, free plan and self-hosting, including an open-source option you can host yourself for $0.";
+const title = "Usersnap Alternative: Open-Source, Flat Price, Self-Hosted";
+const description = `Usersnap starts at ${formatPrice(starter)}/mo for ${starter.seats} seats and ${starter.projects} projects. FasterFixes is open source, $${proPrice}/mo flat for ${proPlan.seats} members, or $0 self-hosted.`;
 const datePublished = "2026-04-27T00:00:00.000Z";
-const dateModified = "2026-11-21T00:00:00.000Z";
+const dateModified = "2026-12-07T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/usersnap.
   keywords: [
-    "Usersnap alternatives",
     "Usersnap alternative",
-    "Usersnap open source alternative",
-    "Usersnap free alternative",
-    "self-hosted Usersnap alternative",
-    "FOSS Usersnap",
     "Usersnap vs FasterFixes",
-    "open source bug reporting tool",
+    "Usersnap pricing",
+    "Usersnap free plan",
+    "Usersnap MCP",
+    "Usersnap open source alternative",
+    "self-hosted Usersnap alternative",
+    "switching from Usersnap",
     "self-hosted feedback widget",
     "feedback widget for developers",
-    "feedback widget for Next.js",
   ],
   alternates: {
     canonical: pageUrl,
@@ -60,11 +69,10 @@ export default function Page() {
   return (
     <div>
       <UsersnapHero />
-      <UsersnapAlternativesSection />
-      <UsersnapFitSection />
-      <UsersnapWhatIsSection />
-      <UsersnapPricingSection />
       <UsersnapComparisonSection />
+      <UsersnapPricingSection />
+      <UsersnapWhatIsSection />
+      <UsersnapFitSection />
       <UsersnapMigrationSection />
       <VsFaqSection faqs={usersnapFaqs} />
       <UsersnapCtaSection />
@@ -83,7 +91,7 @@ export default function Page() {
       <BreadcrumbSchema
         items={[
           { name: "Home", url: APP_URL },
-          { name: "Usersnap alternatives", url: pageUrl },
+          { name: "Usersnap alternative", url: pageUrl },
         ]}
       />
       <HowToSchema

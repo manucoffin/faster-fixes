@@ -147,6 +147,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "Ruttl alternatives",
     tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
+  "/alternatives/usersnap": {
+    eyebrow: "Alternatives",
+    title: "The best Usersnap alternatives in 2027",
+    highlight: "Usersnap alternatives",
+    tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",
@@ -167,8 +173,8 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/usersnap": {
     eyebrow: "Comparison",
-    title: "Usersnap alternatives: 9 tools compared",
-    highlight: "9 tools compared",
-    tags: ["Self-hosted", "No per-seat pricing", "Free to start"],
+    title: "The open-source Usersnap alternative",
+    highlight: "open-source",
+    tags: ["Self-hosted", "Flat pricing", "MCP server"],
   },
 };

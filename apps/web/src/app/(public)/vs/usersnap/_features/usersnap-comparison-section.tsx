@@ -16,15 +16,32 @@ import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
 } from "../../_features/vs-narrated-recording";
+import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import { VsSection } from "../../_features/vs-section";
+import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 
+const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
+const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
-const freeFeedbackLimit = PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
-const freeProjectLimit = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
-
 const { starter, growth, premium } = COMPETITOR_PRICES.usersnap.plans;
+
+const keyDifferences: VsPoint[] = [
+  {
+    title: "Open source and self-hostable",
+    body: "FasterFixes ships as an AGPL-3.0 application with an MIT widget, and runs on infrastructure you control. Usersnap is proprietary and cloud-only.",
+  },
+  {
+    title: "Flat price, not project tiers",
+    body: `FasterFixes is $0 self-hosted, or $${proPrice}/month hosted for ${proPlan.seats} members and ${proPlan.projects} projects. Usersnap sizes its plans by projects: the same team needs ${growth.name}, at ${formatPublishedPrice(growth, "/month")}.`,
+  },
+  {
+    title: "Feedback your coding agent can fix",
+    body: "Claude Code, Cursor or Codex read each report over MCP, with the DOM selector, console and network logs, then set its Status. Usersnap's MCP server is built for product analysis: it searches feedback but cannot edit it.",
+  },
+];
+
 const rows: VsComparisonRow[] = [
   {
     label: "License",
@@ -42,9 +59,19 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
+    label: "Free plan",
+    cells: [
+      {
+        type: "yes",
+        note: `${freePlan.projects} project · ${freePlan.feedbacks} items · forever`,
+      },
+      { type: "no", note: "Free trial, plus a free month of Premium" },
+    ],
+  },
+  {
     label: "Pricing model",
     cells: [
-      `Flat per-workspace · free, $${proPrice}/mo, $${agencyPrice}/mo`,
+      `Flat per workspace · free, $${proPrice}/mo, $${agencyPrice}/mo`,
       `Tiered by project count · ${formatPublishedPrice(starter, "/mo")} ${starter.name} to ${formatPublishedPrice(premium, "/mo")} ${premium.name}`,
     ],
   },
@@ -56,70 +83,36 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
-    label: "Bring your own AI agent (MCP)",
-    cells: [
-      {
-        type: "yes",
-        note: "Selector, Screenshot, Recording, console, network · sets Status",
-      },
-      {
-        type: "yes",
-        note: "Searches feedback, creates and updates opportunities · cannot edit feedback",
-      },
-    ],
-  },
-  {
-    label: "In-dashboard AI",
-    cells: [
-      { type: "partial", note: "Roadmap" },
-      { type: "yes", note: "Topics, sentiment, AI chat · varies by plan" },
-    ],
-  },
-  {
     label: "Stack support",
     cells: [
-      "Any stack · script tag or React package",
+      "Any stack · script tag, or React, Vue, Angular and Svelte packages",
       "Any stack · JS snippet, browser extension",
     ],
   },
   {
     label: "Browser extension",
-    cells: [{ type: "no" }, { type: "yes", note: "All plans" }],
+    cells: [
+      { type: "no", note: "The widget runs on the site" },
+      { type: "yes", note: "All plans" },
+    ],
+  },
+  {
+    label: "Auto context (screenshot, URL, browser)",
+    cells: [{ type: "yes" }, { type: "yes" }],
+  },
+  {
+    label: "DOM selector capture",
+    cells: [{ type: "yes" }, { type: "no" }],
   },
   {
     label: "React component tree capture",
     cells: [{ type: "yes", note: "On React sites" }, { type: "no" }],
   },
   {
-    label: "Auto context (URL, DOM, browser, viewport)",
+    label: "Console logs",
     cells: [
-      { type: "yes" },
-      {
-        type: "yes",
-        note: "URL, browser, device, console · no DOM selector",
-      },
-    ],
-  },
-  {
-    label: "In-app surveys",
-    cells: [
-      { type: "no" },
-      { type: "yes", note: "Targeting and logic · all plans" },
-    ],
-  },
-  {
-    label: "Public roadmap and idea voting",
-    cells: [{ type: "no" }, { type: "yes", note: "Professional and up" }],
-  },
-  {
-    label: "Team kanban board",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
+      { type: "yes", note: "With network requests · all plans" },
+      { type: "yes", note: "Browser errors · all plans" },
     ],
   },
   {
@@ -140,56 +133,67 @@ const rows: VsComparisonRow[] = [
     ],
   },
   {
-    label: "Project management integrations",
+    label: "Video review (uploaded videos)",
     cells: [
-      "GitHub, Linear, Jira, Trello · more coming",
-      "Jira, Linear, Asana, Azure DevOps, GitHub, +",
+      { type: "yes", note: "Timestamped · area on the frame" },
+      { type: "no" },
     ],
   },
   {
-    label: "Slack notifications",
-    cells: [
-      { type: "yes", note: "New feedback + live status, per project" },
-      { type: "yes", note: "New feedback + status events · one-way" },
-    ],
-  },
-  {
-    label: "Trello sync",
-    cells: [
-      { type: "yes", note: "Bidirectional · status follows the mapped lists" },
-      { type: "yes", note: "Pushes items · not in its two-way sync list" },
-    ],
-  },
-  {
-    label: "Linear two-way sync",
-    cells: [
-      { type: "yes", note: "Bidirectional · workflow-state aware" },
-      { type: "yes", note: "Status sync · maps Default and Resolved" },
-    ],
-  },
-  {
-    label: "Custom branding",
-    cells: [
-      { type: "partial", note: "Roadmap" },
-      { type: "yes", note: "Premium and Enterprise" },
-    ],
-  },
-  {
-    label: "SSO",
-    cells: [
-      { type: "partial", note: "Roadmap" },
-      { type: "yes", note: "Enterprise plan only" },
-    ],
-  },
-  {
-    label: "Free plan",
+    label: "Bring your own AI agent (MCP)",
     cells: [
       {
         type: "yes",
-        note: `${freeProjectLimit} project · ${freeFeedbackLimit} items · forever`,
+        note: "Selector, Screenshot, Recording, console, network · sets Status",
       },
-      { type: "partial", note: "Free trial, plus a free month of Premium" },
+      {
+        type: "yes",
+        note: "Searches feedback, creates and updates opportunities · cannot edit feedback",
+      },
     ],
+  },
+  {
+    label: "AI in the dashboard",
+    cells: [
+      { type: "no" },
+      {
+        type: "yes",
+        note: "AI chat on all plans · topics and sentiment from Professional",
+      },
+    ],
+  },
+  {
+    label: "In-app surveys",
+    cells: [
+      { type: "no" },
+      { type: "yes", note: "Targeting and logic · all plans" },
+    ],
+  },
+  {
+    label: "Public roadmap and idea voting",
+    cells: [{ type: "no" }, { type: "yes", note: "Professional and up" }],
+  },
+  {
+    label: "Two-way tracker sync",
+    cells: [
+      { type: "yes", note: "GitHub, Linear, Jira, Trello · Pro and up" },
+      {
+        type: "yes",
+        note: "Jira, Azure DevOps, Asana, Linear · all plans",
+      },
+    ],
+  },
+  {
+    label: "Other integrations",
+    cells: ["Slack, webhooks", "50+, including Slack, Zendesk and Salesforce"],
+  },
+  {
+    label: "Custom branding",
+    cells: [WHITE_LABEL_CELL, { type: "yes", note: "Premium and Enterprise" }],
+  },
+  {
+    label: "SSO",
+    cells: [{ type: "no" }, { type: "yes", note: "Enterprise plan only" }],
   },
 ];
 
@@ -197,15 +201,19 @@ export function UsersnapComparisonSection() {
   return (
     <VsSection
       eyebrow="Compare"
-      title="FasterFixes vs Usersnap: full feature comparison"
-      intro="Side-by-side comparison based on each product's public documentation and pricing page."
+      title="FasterFixes vs Usersnap: feature comparison"
+      intro="Three differences decide most switches. The table covers the rest, based on each product's public documentation and pricing page."
       tone="muted"
+      className="border-t"
     >
-      <VsComparisonTable
-        competitorName="Usersnap"
-        rows={rows}
-        footnote={`Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 19, 2026. ${EXCHANGE_RATE_NOTE}`}
-      />
+      <VsPointGrid points={keyDifferences} className="md:grid-cols-3" />
+      <div className="mt-16">
+        <VsComparisonTable
+          competitorName="Usersnap"
+          rows={rows}
+          footnote={`Pricing and feature availability as publicly listed on each vendor's website. Last updated Dec 7, 2026. ${EXCHANGE_RATE_NOTE}`}
+        />
+      </div>
     </VsSection>
   );
 }
