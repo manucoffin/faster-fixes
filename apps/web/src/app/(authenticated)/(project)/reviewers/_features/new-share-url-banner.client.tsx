@@ -26,7 +26,7 @@ export function NewShareUrlBanner({ shareUrl }: NewShareUrlBannerProps) {
   return (
     <div className="rounded-md border border-success bg-success/10 p-4">
       <p className="mb-2 text-sm font-medium text-success">
-        Reviewer created! Share this link with your client:
+        Share this link with your client. It is shown only once.
       </p>
       <div className="flex items-center gap-2">
         <code className="flex-1 rounded bg-background px-2 py-1 font-mono text-xs break-all">

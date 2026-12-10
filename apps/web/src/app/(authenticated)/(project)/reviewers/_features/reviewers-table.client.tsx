@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge } from "@workspace/ui/components/badge";
-import { Button } from "@workspace/ui/components/button";
 import {
   Table,
   TableBody,
@@ -10,34 +9,24 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table";
-import { Check, Copy } from "lucide-react";
-import * as React from "react";
-import { toast } from "sonner";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
+import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
 import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
 
 type ReviewersTableProps = {
   projectId: string;
   reviewers: ListReviewersOutput;
+  onTokenRegenerated: (shareUrl: string) => void;
 };
 
-export function ReviewersTable({ projectId, reviewers }: ReviewersTableProps) {
-  const [copied, setCopied] = React.useState<string | null>(null);
-
-  const handleCopy = async (text: string, id: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      toast.error("Could not copy the link to the clipboard");
-      return;
-    }
-    setCopied(id);
-    setTimeout(() => setCopied(null), 2000);
-  };
-
+export function ReviewersTable({
+  projectId,
+  reviewers,
+  onTokenRegenerated,
+}: ReviewersTableProps) {
   return (
     <Table>
       <TableHeader>
@@ -45,7 +34,6 @@ export function ReviewersTable({ projectId, reviewers }: ReviewersTableProps) {
           <TableHead>Name</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
-          <TableHead>Share link</TableHead>
           <TableHead />
         </TableRow>
       </TableHeader>
@@ -62,32 +50,20 @@ export function ReviewersTable({ projectId, reviewers }: ReviewersTableProps) {
             </TableCell>
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleCopy(reviewer.shareUrl, reviewer.id)}
-              >
-                {copied === reviewer.id ? (
-                  <>
-                    <Check className="size-3 text-success" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3" />
-                    Copy link
-                  </>
-                )}
-              </Button>
-            </TableCell>
-            <TableCell>
               <div className="flex items-center gap-1">
                 {reviewer.isActive ? (
-                  <RevokeReviewerButton
-                    projectId={projectId}
-                    reviewerId={reviewer.id}
-                    reviewerName={reviewer.name}
-                  />
+                  <>
+                    <RegenerateReviewerTokenButton
+                      reviewerId={reviewer.id}
+                      reviewerName={reviewer.name}
+                      onRegenerated={onTokenRegenerated}
+                    />
+                    <RevokeReviewerButton
+                      projectId={projectId}
+                      reviewerId={reviewer.id}
+                      reviewerName={reviewer.name}
+                    />
+                  </>
                 ) : (
                   <>
                     <RestoreReviewerButton

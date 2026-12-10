@@ -178,8 +178,10 @@ export const COMPETITOR_PRICES = {
     },
   },
   gleap: {
-    verifiedOn: "2026-11-24",
+    verifiedOn: "2026-12-10",
     yearlySavesUpToMonths: 2,
+    // Growth and its per-seat add-on left the price list in December 2026:
+    // Team replaced Growth with unlimited seats.
     plans: {
       hobby: {
         name: "Hobby",
@@ -189,12 +191,12 @@ export const COMPETITOR_PRICES = {
         seats: 1,
         projects: 1,
       },
-      growth: {
-        name: "Growth",
-        amount: 119,
-        billedYearlyAmount: 99,
+      team: {
+        name: "Team",
+        amount: 179,
+        billedYearlyAmount: 149,
         currency: "USD",
-        seats: 4,
+        seats: Infinity,
         projects: Infinity,
       },
       pro: {
@@ -215,9 +217,8 @@ export const COMPETITOR_PRICES = {
       },
     },
     otherPrices: {
-      extraSeat: { amount: 25, currency: "USD" },
-      extraSeatPerYear: { amount: 250, currency: "USD" },
       aiConversation: { amount: 0.05, currency: "USD" },
+      trialAiCredit: { amount: 50, currency: "USD" },
     },
   },
   ruttl: {
@@ -267,6 +268,43 @@ export const COMPETITOR_PRICES = {
       },
     },
     otherPrices: { extraSeat: { amount: 24, currency: "USD" } },
+  },
+  jam: {
+    verifiedOn: "2026-12-10",
+    plans: {
+      free: { name: "Free", amount: 0, currency: "USD" },
+      team: {
+        name: "Team",
+        amount: 14,
+        currency: "USD",
+        perSeat: true,
+        billedYearlyOnly: true,
+      },
+    },
+  },
+  intercom: {
+    verifiedOn: "2026-12-10",
+    plans: {
+      essential: {
+        name: "Essential",
+        amount: 29,
+        currency: "USD",
+        perSeat: true,
+        billedYearlyOnly: true,
+      },
+      advanced: {
+        name: "Advanced",
+        amount: 85,
+        currency: "USD",
+        perSeat: true,
+        billedYearlyOnly: true,
+      },
+    },
+    otherPrices: {
+      // Essential for new customers, shown beside the list price.
+      essentialNewCustomer: { amount: 19, currency: "USD" },
+      finPerOutcome: { amount: 0.99, currency: "USD" },
+    },
   },
 } as const satisfies Readonly<Record<string, CompetitorPricing>>;
 

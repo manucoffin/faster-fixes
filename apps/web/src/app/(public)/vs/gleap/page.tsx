@@ -1,3 +1,8 @@
+import {
+  PLAN_LIMITS,
+  PLAN_PRICES,
+  SubscriptionPlanName,
+} from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
 import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
 import { FaqSchema } from "@/app/_components/seo/faq-schema";
@@ -10,7 +15,6 @@ import { formatAmount } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
-import { GleapAlternativesSection } from "./_features/gleap-alternatives-section";
 import { GleapComparisonSection } from "./_features/gleap-comparison-section";
 import { GleapCtaSection } from "./_features/gleap-cta-section";
 import { gleapFaqs } from "./_features/gleap-faqs";
@@ -24,30 +28,32 @@ import { GleapPlatformSection } from "./_features/gleap-platform-section";
 import { GleapPricingSection } from "./_features/gleap-pricing-section";
 import { GleapWhatIsSection } from "./_features/gleap-what-is-section";
 
-const gleapHobby = COMPETITOR_PRICES.gleap.plans.hobby;
+const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
+const { hobby } = COMPETITOR_PRICES.gleap.plans;
 
 const pageUrl = `${APP_URL}/vs/gleap`;
-const title = "Gleap alternatives: 9 tools compared, one self-hosted for $0";
-const description = `Gleap alternatives: nine tools compared on price, free plan and self-hosting. Gleap starts at ${formatAmount(gleapHobby.billedYearlyAmount, gleapHobby.currency)}/mo, no free plan. FasterFixes self-hosts for $0.`;
+const title = "Gleap vs FasterFixes: pricing, features and fit";
+const description = `Gleap vs FasterFixes on pricing, self-hosting and feedback workflow. Gleap from ${formatAmount(hobby.billedYearlyAmount, hobby.currency)}/mo. FasterFixes $0 self-hosted or $${proPrice}/mo flat for ${proPlan.seats} members.`;
 const datePublished = "2026-05-03T00:00:00.000Z";
-const dateModified = "2026-11-24T00:00:00.000Z";
+const dateModified = "2026-12-10T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/gleap.
   keywords: [
-    "Gleap alternatives",
+    "Gleap vs FasterFixes",
+    "Gleap comparison",
     "Gleap alternative",
-    "Gleap open source alternative",
-    "Gleap free alternative",
-    "self-hosted Gleap alternative",
     "Gleap pricing",
     "Gleap free plan",
+    "Gleap review",
     "Gleap MCP",
-    "Gleap vs FasterFixes",
-    "open source bug reporting tool",
+    "Gleap open source alternative",
+    "switching from Gleap",
     "feedback widget for developers",
   ],
   alternates: {
@@ -64,12 +70,11 @@ export default function Page() {
   return (
     <div>
       <GleapHero />
-      <GleapAlternativesSection />
-      <GleapFitSection />
       <GleapPlatformSection />
-      <GleapWhatIsSection />
-      <GleapPricingSection />
       <GleapComparisonSection />
+      <GleapPricingSection />
+      <GleapWhatIsSection />
+      <GleapFitSection />
       <GleapMigrationSection />
       <VsFaqSection faqs={gleapFaqs} />
       <GleapCtaSection />
@@ -88,7 +93,7 @@ export default function Page() {
       <BreadcrumbSchema
         items={[
           { name: "Home", url: APP_URL },
-          { name: "Gleap alternatives", url: pageUrl },
+          { name: "Gleap vs FasterFixes", url: pageUrl },
         ]}
       />
       <HowToSchema

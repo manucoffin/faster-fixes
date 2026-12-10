@@ -67,8 +67,13 @@ describe("listReviewers", () => {
     const result = await listReviewers(input, db);
 
     expect(result.map((r) => r.id)).toEqual(["widget_reviewer"]);
-    expect(result[0]?.shareUrl).toBe(
-      "https://example.com?ff_token=token_widget_reviewer",
-    );
+  });
+
+  it("never returns the stored token hash, on its own or in a link", async () => {
+    const db = fakeDb({ id: "member_1" }, [reviewer("widget_reviewer", null)]);
+
+    const result = await listReviewers(input, db);
+
+    expect(JSON.stringify(result)).not.toContain("token_widget_reviewer");
   });
 });

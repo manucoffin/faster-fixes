@@ -176,14 +176,14 @@ export const bugherdAlternatives: AlternativeTool[] = [
       "SaaS teams who want live chat, bug reporting, session replay, NPS surveys and a public roadmap on one bill.",
     startingPrice: `${formatPrice(gleap.plans.hobby)}/mo, ${gleap.plans.hobby.seats} seat`,
     freePlan: { type: "no" },
-    trial: "7 days, no card",
+    trial: "7 days, card required",
     selfHosted: false,
     edge: "Live chat, an AI chatbot and mobile SDKs",
-    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${yearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat and ${gleap.plans.hobby.projects} project. Growth is ${formatPrice(gleap.plans.growth)} (${yearly(gleap.plans.growth)} billed yearly) for ${gleap.plans.growth.seats} seats, then ${formatPrice(gleap.otherPrices.extraSeat)} per seat, and Pro is ${formatPrice(gleap.plans.pro)} (${yearly(gleap.plans.pro)} billed yearly) for unlimited seats. AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
+    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${yearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat and ${gleap.plans.hobby.projects} project. Team is ${formatPrice(gleap.plans.team)} (${yearly(gleap.plans.team)} billed yearly) for unlimited seats and adds session replay and every integration, and Pro is ${formatPrice(gleap.plans.pro)} (${yearly(gleap.plans.pro)} billed yearly). AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
     pros: [
-      `Unlimited seats on Pro, at ${yearly(gleap.plans.pro)}/mo billed yearly`,
+      `Unlimited seats from Team, at ${yearly(gleap.plans.team)}/mo billed yearly`,
       "Kai answers user questions from your knowledge base, around the clock",
-      "Session replay and console logs on bug reports, from Growth",
+      "Session replay on bug reports, from Team",
       "iOS, Android, Flutter and React Native SDKs",
       "A public roadmap with feature voting",
     ],
@@ -191,7 +191,7 @@ export const bugherdAlternatives: AlternativeTool[] = [
       `No free plan: Hobby is ${yearly(gleap.plans.hobby)}/mo billed yearly, for 1 seat`,
       "More than you need for website feedback",
       "AI conversations are a variable cost to budget for",
-      `Past ${gleap.plans.growth.seats} seats, Growth adds ${formatPrice(gleap.otherPrices.extraSeat)} a seat each month`,
+      `No integrations on Hobby: Jira, Linear and GitHub start on Team, at ${yearly(gleap.plans.team)}/mo billed yearly`,
     ],
     competitorStillWins:
       "you only need clients to annotate a staging site, without a support desk around it.",
@@ -307,7 +307,7 @@ export const bugherdAlternativePicks: AlternativePick[] = [
   {
     need: "Chat, bug reports and a roadmap on one bill",
     toolId: "gleap",
-    reason: `Pro covers unlimited seats for ${yearly(gleap.plans.pro)}/mo billed yearly.`,
+    reason: `Team covers unlimited seats for ${yearly(gleap.plans.team)}/mo billed yearly.`,
   },
   {
     need: "You build on WordPress and want AI reviews",

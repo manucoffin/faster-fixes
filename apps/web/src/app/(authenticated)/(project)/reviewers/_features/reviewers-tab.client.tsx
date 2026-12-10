@@ -31,7 +31,7 @@ type ReviewersTabProps = {
   projectId: string;
 };
 
-const TABLE_COLUMNS = 5;
+const TABLE_COLUMNS = 4;
 const SKELETON_ROWS = 3;
 
 export function ReviewersTab({ projectId }: ReviewersTabProps) {
@@ -54,7 +54,6 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
                 <TableHead>Name</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Feedback</TableHead>
-                <TableHead>Share link</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -111,7 +110,11 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
                 onCreated={setNewShareUrl}
               />
             </div>
-            <ReviewersTable projectId={projectId} reviewers={reviewers} />
+            <ReviewersTable
+              projectId={projectId}
+              reviewers={reviewers}
+              onTokenRegenerated={setNewShareUrl}
+            />
           </>
         ),
       })}

@@ -200,14 +200,14 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "SaaS teams who want bug reporting, live chat, an AI chatbot and a roadmap on one bill.",
     startingPrice: `${formatPrice(gleap.plans.hobby)}/mo, ${gleap.plans.hobby.seats} seat`,
     freePlan: { type: "no" },
-    trial: "7 days, no card",
+    trial: "7 days, card required",
     selfHosted: false,
     edge: "In-app bug reports with console logs, live chat and mobile SDKs",
-    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${yearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat. Growth is ${formatPrice(gleap.plans.growth)} (${yearly(gleap.plans.growth)} billed yearly) for ${gleap.plans.growth.seats} seats and adds session replay and console logs. AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
+    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${yearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat. Team is ${formatPrice(gleap.plans.team)} (${yearly(gleap.plans.team)} billed yearly) for unlimited seats and adds session replay and every integration. AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
     pros: [
-      "Session replay and console logs on bug reports, from Growth",
+      "Session replay on bug reports, from Team",
       "iOS, Android, Flutter and React Native SDKs",
-      "Jira, Linear and GitHub from Growth",
+      "Jira, Linear and GitHub from Team",
       "EU or US hosting, chosen at signup",
     ],
     cons: [

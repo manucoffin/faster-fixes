@@ -107,8 +107,8 @@ export const OG_CARDS: Record<string, OgCardContent> = {
   },
   "/vs/gleap": {
     eyebrow: "Comparison",
-    title: "Gleap alternatives: 9 tools compared",
-    highlight: "9 tools compared",
+    title: "Gleap vs FasterFixes for client feedback",
+    highlight: "FasterFixes",
     tags: ["Self-hosted", "Flat $20/mo", "MCP server"],
   },
   "/vs/marker-io": {
@@ -152,6 +152,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     title: "The best Usersnap alternatives in 2027",
     highlight: "Usersnap alternatives",
     tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
+  "/alternatives/gleap": {
+    eyebrow: "Alternatives",
+    title: "The best Gleap alternatives in 2027",
+    highlight: "Gleap alternatives",
+    tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
   "/vs/markup-io": {
     eyebrow: "Comparison",
