@@ -31,14 +31,14 @@ export async function listReviewers(
     },
   });
 
+  // The stored token hash stays on the server: only the raw token, shown once
+  // when it is created or regenerated, makes a link.
   return reviewers.map((r) => ({
     id: r.id,
     name: r.name,
-    token: r.token,
     isActive: r.isActive,
     createdAt: r.createdAt,
     feedbackCount: r._count.feedback,
-    shareUrl: `https://${project.domain}?ff_token=${r.token}`,
   }));
 }
 

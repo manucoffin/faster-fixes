@@ -1,27 +1,33 @@
 import { prisma } from "@workspace/db";
 import crypto from "crypto";
 
+function sha256Hex(value: string) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
 /**
  * The active Reviewer the token belongs to in the given Project, or null when
- * the token is absent, unknown or belongs to a deactivated Reviewer. Tokens are
- * stored as SHA-256 hashes, with a plaintext fallback for tokens not yet
- * migrated.
+ * the token is absent, unknown or belongs to a deactivated Reviewer. Only a
+ * hash of the token is stored, and the stored value is never accepted as a
+ * token itself.
  */
 export async function findReviewerByToken(
   token: string | null,
   projectId: string,
+  db: typeof prisma = prisma,
 ) {
   if (!token) return null;
 
-  const hash = crypto.createHash("sha256").update(token).digest("hex");
-  const reviewer = await prisma.reviewer.findFirst({
-    where: { token: hash, projectId, isActive: true },
-  });
-  if (reviewer) return reviewer;
+  const hash = sha256Hex(token);
 
-  // Fallback: plaintext lookup for tokens not yet migrated — remove after data migration
-  return prisma.reviewer.findFirst({
-    where: { token, projectId, isActive: true },
+  // Tokens issued before the 20261210100000 migration are stored hashed twice,
+  // and the links the dashboard handed out for them carry the first hash.
+  return db.reviewer.findFirst({
+    where: {
+      token: { in: [hash, sha256Hex(hash)] },
+      projectId,
+      isActive: true,
+    },
   });
 }
 

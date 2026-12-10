@@ -16,19 +16,22 @@ Reviewers are the people who leave feedback, typically clients or stakeholders. 
 
 In your project dashboard, go to [Reviewers](https://faster-fixes.com/reviewers) → **Create Reviewer**. Give each reviewer a descriptive name (e.g. "Sarah - Product Manager"). Copy the generated review link and share it with your client.
 
+The link is shown only once, when the reviewer is created. If it is lost, use **New link** on the reviewer to generate another one. The previous link stops working.
+
 ## Security
 
-- Tokens are hashed with SHA-256 before storage: the raw token is never saved in the database
+- Tokens are hashed with SHA-256 before storage: the raw token is never saved in the database, and the stored hash cannot be used as a token
 - Origin validation ensures feedback can only be submitted from your project's configured URL
 - Rate limiting prevents abuse (500 submissions per hour per project)
 
 ## Managing reviewers
 
-| Action      | Effect                                                                   |
-| ----------- | ------------------------------------------------------------------------ |
-| **Revoke**  | Temporarily disable a reviewer's access. Existing feedback is preserved. |
-| **Restore** | Re-enable a revoked reviewer.                                            |
-| **Delete**  | Permanently remove a reviewer and disassociate their feedback.           |
+| Action       | Effect                                                                   |
+| ------------ | ------------------------------------------------------------------------ |
+| **New link** | Replace the reviewer's token. The previous link stops working.           |
+| **Revoke**   | Temporarily disable a reviewer's access. Existing feedback is preserved. |
+| **Restore**  | Re-enable a revoked reviewer.                                            |
+| **Delete**   | Permanently remove a reviewer and disassociate their feedback.           |
 
 ## Best practices
 

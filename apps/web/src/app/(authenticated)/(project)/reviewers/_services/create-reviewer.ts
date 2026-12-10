@@ -1,6 +1,6 @@
+import { generateReviewerToken } from "@/app/_domains/project/_helpers/generate-reviewer-token";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
-import crypto from "crypto";
 import type { CreateReviewerInput } from "./create-reviewer.schema";
 
 export async function createReviewer(
@@ -27,14 +27,13 @@ export async function createReviewer(
     throw new ForbiddenError("Access denied.");
   }
 
-  const token = crypto.randomBytes(24).toString("hex");
-  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const token = generateReviewerToken();
 
   const reviewer = await db.reviewer.create({
     data: {
       projectId,
       name,
-      token: tokenHash,
+      token: token.hash,
     },
   });
 
@@ -42,7 +41,7 @@ export async function createReviewer(
   return {
     id: reviewer.id,
     name: reviewer.name,
-    token,
-    shareUrl: `https://${project.domain}?ff_token=${token}`,
+    token: token.raw,
+    shareUrl: `https://${project.domain}?ff_token=${token.raw}`,
   };
 }
