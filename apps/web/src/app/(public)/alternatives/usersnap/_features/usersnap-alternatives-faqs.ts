@@ -45,10 +45,10 @@ export const usersnapAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "Which Usersnap alternative syncs with Jira, Linear and GitHub?",
-    answer: `FasterFixes syncs GitHub, Linear, Jira and Trello both ways from Pro, at $${proPrice} a month. Marker.io also syncs all three both ways, with Jira from Team at ${formatPrice(markerIo.plans.team)}. Feedbucket includes every integration on its first plan. Gleap connects them from Growth, and BugHerd keeps Jira and Linear for ${bugherd.plans.premium.name}, at ${formatPrice(bugherd.plans.premium)}.`,
+    answer: `FasterFixes syncs GitHub, Linear, Jira and Trello both ways from Pro, at $${proPrice} a month. Marker.io also syncs all three both ways, with Jira from Team at ${formatPrice(markerIo.plans.team)}. Feedbucket includes every integration on its first plan. Gleap connects them from Team, at ${formatPrice(gleap.plans.team)}, and BugHerd keeps Jira and Linear for ${bugherd.plans.premium.name}, at ${formatPrice(bugherd.plans.premium)}.`,
   },
   {
     question: "Do Usersnap alternatives include session replay?",
-    answer: `Four of them do. FasterFixes attaches a Recording of the last minute to every report, on every plan. Marker.io includes replay on Team at ${formatPrice(markerIo.plans.team)} a month, Userback on Business at ${formatPrice(userback.plans.business)} and Gleap on Growth at ${formatPrice(gleap.plans.growth)}. Usersnap records the screen when the reporter starts it, which misses what happened before.`,
+    answer: `Four of them do. FasterFixes attaches a Recording of the last minute to every report, on every plan. Marker.io includes replay on Team at ${formatPrice(markerIo.plans.team)} a month, Userback on Business at ${formatPrice(userback.plans.business)} and Gleap on Team at ${formatPrice(gleap.plans.team)}. Usersnap records the screen when the reporter starts it, which misses what happened before.`,
   },
 ];

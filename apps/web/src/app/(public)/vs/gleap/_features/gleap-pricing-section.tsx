@@ -18,57 +18,43 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const { plans, otherPrices } = COMPETITOR_PRICES.gleap;
-const { hobby, growth, pro } = plans;
+const { hobby, team } = plans;
 const usd = (amount: number) => formatAmount(amount, "USD");
 
-// Growth includes a few seats, then bills each extra seat monthly or yearly.
-function growthCell(teamSize: number) {
-  const extraSeats = teamSize - growth.seats;
-  const monthly = growth.amount + extraSeats * otherPrices.extraSeat.amount;
-  const yearly =
-    (growth.billedYearlyAmount * 12 +
-      extraSeats * otherPrices.extraSeatPerYear.amount) /
-    12;
-  const seatNote =
-    extraSeats > 0
-      ? ` + ${extraSeats} extra seat${extraSeats > 1 ? "s" : ""}`
-      : "";
-  return `${growth.name}${seatNote} · ${usd(monthly)}/mo, ${usd(Math.round(yearly))}/mo yearly`;
-}
+const planCell = (plan: {
+  name: string;
+  amount: number;
+  billedYearlyAmount: number;
+}) =>
+  `${plan.name} · ${usd(plan.amount)}/mo, ${usd(plan.billedYearlyAmount)}/mo yearly`;
 
-const hobbyCell = `${hobby.name} · ${usd(hobby.amount)}/mo, ${usd(hobby.billedYearlyAmount)}/mo yearly`;
-const proCell = `${pro.name} · ${usd(pro.amount)}/mo, ${usd(pro.billedYearlyAmount)}/mo yearly`;
-const fasterFixesPro = `Pro · $${proPrice}/mo`;
-const fasterFixesAgency = `Agency · $${agencyPrice}/mo`;
-
-// Each row pairs the cheapest plan of each tool that covers the same team. From
-// 14 seats, Gleap Pro undercuts Growth plus extra seats, monthly or yearly.
+// Each row pairs the cheapest plan of each tool that covers the same team.
+// Gleap's Team has unlimited seats, so it covers every team past one person.
 const planMatchRows: VsComparisonRow[] = [
   {
     label: `${freePlan.seats} person, ${freePlan.projects} project`,
-    cells: [`Free · $0, ${freePlan.feedbacks} Feedback items`, hobbyCell],
-  },
-  {
-    label: `${growth.seats} people`,
-    cells: [fasterFixesPro, growthCell(growth.seats)],
+    cells: [`Free · $0, ${freePlan.feedbacks} Feedback items`, planCell(hobby)],
   },
   {
     label: `${proPlan.seats} people, up to ${proPlan.projects} projects`,
-    cells: [fasterFixesPro, growthCell(proPlan.seats)],
+    cells: [`Pro · $${proPrice}/mo`, planCell(team)],
   },
   {
-    label: "10 people",
-    cells: [fasterFixesAgency, growthCell(10)],
+    label: `More than ${proPlan.seats} people`,
+    cells: [`Agency · $${agencyPrice}/mo`, planCell(team)],
   },
   {
-    label: "20 people or more",
-    cells: [fasterFixesAgency, proCell],
+    label: "AI usage",
+    cells: [
+      "None billed: bring your own coding agent",
+      `About ${usd(otherPrices.aiConversation.amount)} per Kai conversation`,
+    ],
   },
   {
     label: "On your own server",
     cells: [
       { type: "yes", note: "$0 self-hosted" },
-      { type: "no", note: "Cloud-only" },
+      { type: "no", note: "Cloud only" },
     ],
   },
 ];
@@ -77,15 +63,15 @@ export function GleapPricingSection() {
   return (
     <VsSection
       eyebrow="Pricing"
-      title="FasterFixes vs Gleap: what each plan costs"
-      intro={`Gleap pricing starts at ${usd(hobby.billedYearlyAmount)}/mo billed yearly for ${hobby.seats} seat, then Growth includes ${growth.seats} seats and bills ${usd(otherPrices.extraSeat.amount)} for each extra one. There is no free plan, only a 7-day trial, and the AI agent is billed on top. FasterFixes is flat: $${proPrice}/mo for Pro, $${agencyPrice}/mo for Agency, or $0 self-hosted.`}
+      title="FasterFixes vs Gleap: what you actually pay"
+      intro={`Gleap ${hobby.name} is ${usd(hobby.billedYearlyAmount)}/mo billed yearly for ${hobby.seats} seat, ${hobby.projects} project and no integrations. ${team.name}, at ${usd(team.billedYearlyAmount)}/mo billed yearly, adds unlimited seats, integrations and session replay. There is no free plan, only a 7-day trial, and Kai is billed on top. FasterFixes is flat: $${proPrice}/mo for Pro, $${agencyPrice}/mo for Agency, or $0 self-hosted.`}
       tone="muted"
     >
       <VsComparisonTable
         competitorName="Gleap"
         labelHeader="Your team"
         rows={planMatchRows}
-        footnote={`Each row is the cheapest plan of each tool that covers the team. Gleap lists extra seats at ${usd(otherPrices.extraSeat.amount)}/mo, or ${usd(otherPrices.extraSeatPerYear.amount)}/year on yearly billing. Kai, Gleap's AI agent, is not in any plan: it draws on a prepaid balance at about ${formatAmount(otherPrices.aiConversation.amount, "USD")} per conversation. Checked on gleap.ai/pricing on November 24, 2026.`}
+        footnote={`Each row is the cheapest plan of each tool that covers the team. Gleap's yearly prices are per month, billed yearly. Kai, Gleap's AI agent, is not in any plan: it draws on a prepaid balance, and the 7-day trial includes ${usd(otherPrices.trialAiCredit.amount)} of AI credit. Checked on gleap.ai/pricing on December 10, 2026.`}
       />
 
       <div className="mt-10">

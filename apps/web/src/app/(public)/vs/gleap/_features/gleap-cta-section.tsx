@@ -1,19 +1,14 @@
-import {
-  PLAN_LIMITS,
-  PLAN_PRICES,
-  SubscriptionPlanName,
-} from "@/app/_domains/subscription";
+import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { VsActions } from "../../_features/vs-actions";
 import { VsCtaSection } from "../../_features/vs-cta-section";
 
-const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
-const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
+const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
 
 export function GleapCtaSection() {
   return (
     <VsCtaSection
       title="Ready to switch from Gleap?"
-      body={`Self-host for $0, or run hosted Pro at $${proPrice}/mo for up to ${proPlan.seats} members and ${proPlan.projects} projects. No support desk on the bill.`}
+      body={`Try the hosted plan free: ${freePlan.projects} project, ${freePlan.feedbacks} feedback items, no card. Or clone the repository and self-host it for $0. No support desk on the bill.`}
       actions={
         <VsActions
           signupLabel="Try FasterFixes free"

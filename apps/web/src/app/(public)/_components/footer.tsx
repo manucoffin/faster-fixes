@@ -8,6 +8,7 @@ import Link from "next/link";
 import { AppLogo } from "@/app/_components/app-logo";
 import { atarimAlternatives } from "../alternatives/atarim/_helpers/atarim-alternatives";
 import { bugherdAlternatives } from "../alternatives/bugherd/_helpers/bugherd-alternatives";
+import { gleapAlternatives } from "../alternatives/gleap/_helpers/gleap-alternatives";
 import { markupIoAlternatives } from "../alternatives/markup-io/_helpers/markup-io-alternatives";
 import { ruttlAlternatives } from "../alternatives/ruttl/_helpers/ruttl-alternatives";
 import { userbackAlternatives } from "../alternatives/userback/_helpers/userback-alternatives";
@@ -67,6 +68,10 @@ const alternativesLinks: { text: string; href: Route }[] = [
   {
     text: `${usersnapAlternatives.length} Usersnap alternatives`,
     href: "/alternatives/usersnap" as Route,
+  },
+  {
+    text: `${gleapAlternatives.length} Gleap alternatives`,
+    href: "/alternatives/gleap" as Route,
   },
 ];
 

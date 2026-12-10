@@ -18,39 +18,36 @@ import { VsSection } from "../../_features/vs-section";
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
+const proSeats = PLAN_LIMITS[SubscriptionPlanName.Pro].seats;
 
 const { plans, otherPrices } = COMPETITOR_PRICES.gleap;
-const { hobby, growth } = plans;
+const { hobby, team } = plans;
 const usd = (amount: number) => formatAmount(amount, "USD");
-
-const fiveSeatYearly =
-  growth.billedYearlyAmount * 12 +
-  (5 - growth.seats) * otherPrices.extraSeatPerYear.amount;
 
 const rows: VsComparisonRow[] = [
   {
     label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary · MIT SDKs"],
+    cells: ["AGPL-3.0 app · MIT widget", "Proprietary · open-source SDKs"],
   },
   {
     label: "Self-hostable",
     cells: [
       { type: "yes", note: "Next.js, Postgres, Inngest, R2/S3" },
-      { type: "no", note: "Cloud-only, EU or US hosting" },
+      { type: "no", note: "Cloud only, EU or US hosting" },
     ],
   },
   {
     label: "Pricing model",
     cells: [
       `Flat per workspace · free, $${proPrice}/mo, $${agencyPrice}/mo`,
-      `Seats included per plan · ${hobby.name} ${usd(hobby.billedYearlyAmount)}/mo to ${growth.name} ${usd(growth.billedYearlyAmount)}/mo billed yearly, then ${usd(otherPrices.extraSeat.amount)}/seat · AI on top`,
+      `By plan · ${hobby.name} ${usd(hobby.billedYearlyAmount)}/mo, ${team.name} ${usd(team.billedYearlyAmount)}/mo billed yearly · AI on top`,
     ],
   },
   {
-    label: "Cost for a 5-person team",
+    label: `Cost for a ${proSeats}-person team`,
     cells: [
-      `$0 self-host · $${proPrice}/mo hosted Pro`,
-      `${usd(growth.amount + (5 - growth.seats) * otherPrices.extraSeat.amount)}/mo ${growth.name} · ${usd(fiveSeatYearly)}/year billed yearly`,
+      `$0 self-hosted · $${proPrice}/mo hosted Pro`,
+      `${team.name} · ${usd(team.amount)}/mo, ${usd(team.billedYearlyAmount)}/mo billed yearly`,
     ],
   },
   {
@@ -60,33 +57,51 @@ const rows: VsComparisonRow[] = [
         type: "yes",
         note: `${freePlan.projects} project · ${freePlan.feedbacks} items · forever`,
       },
-      { type: "no", note: "7-day trial" },
+      {
+        type: "no",
+        note: `7-day trial · card required · ${usd(otherPrices.trialAiCredit.amount)} AI credit`,
+      },
+    ],
+  },
+  {
+    label: "Client account needed",
+    cells: [
+      { type: "no", note: "Clients comment with no account or extension" },
+      { type: "partial", note: "Built for your product's own users" },
+    ],
+  },
+  {
+    label: "Live chat and inbox",
+    cells: [{ type: "no" }, { type: "yes", note: "Every plan" }],
+  },
+  {
+    label: "AI support agent",
+    cells: [{ type: "no" }, { type: "yes", note: "Kai · prepaid AI balance" }],
+  },
+  {
+    label: "AI coding agent",
+    cells: [
+      { type: "yes", note: "Your own: Claude Code, Cursor, Codex" },
+      { type: "yes", note: `Kai Code, hosted · ${team.name} and up` },
     ],
   },
   {
     label: "MCP server",
     cells: [
       { type: "yes", note: "Feedback with its context · every plan" },
-      { type: "yes", note: "Support tickets · Growth and up" },
+      { type: "yes", note: "Higher limits on Pro and Enterprise" },
     ],
-  },
-  {
-    label: "AI coding agent",
-    cells: [
-      { type: "yes", note: "Your own: Claude Code, Cursor, Codex" },
-      { type: "yes", note: "Kai Code, hosted · Growth and up, usage-billed" },
-    ],
-  },
-  {
-    label: "AI support chatbot",
-    cells: [{ type: "no" }, { type: "yes", note: "Kai · prepaid balance" }],
-  },
-  {
-    label: "Live chat and ticketing",
-    cells: [{ type: "no" }, { type: "yes" }],
   },
   {
     label: "Help center",
+    cells: [{ type: "no" }, { type: "yes", note: `${team.name} and up` }],
+  },
+  {
+    label: "Surveys and product tours",
+    cells: [{ type: "no" }, { type: "yes", note: `${team.name} and up` }],
+  },
+  {
+    label: "Public roadmap",
     cells: [{ type: "no" }, { type: "yes" }],
   },
   {
@@ -100,7 +115,10 @@ const rows: VsComparisonRow[] = [
     label: "Mobile SDKs",
     cells: [
       { type: "no", note: "Web only" },
-      { type: "yes", note: "iOS, Android, React Native, Flutter, Ionic" },
+      {
+        type: "yes",
+        note: "iOS, Android · React Native, Flutter, Capacitor",
+      },
     ],
   },
   {
@@ -118,7 +136,7 @@ const rows: VsComparisonRow[] = [
     label: "Session replay",
     cells: [
       { type: "yes", note: "Last minute before each Feedback · every plan" },
-      { type: "yes", note: "Last 10 to 15 minutes · Growth and up" },
+      { type: "yes", note: `${team.name} and up` },
     ],
   },
   {
@@ -144,7 +162,7 @@ const rows: VsComparisonRow[] = [
       },
       {
         type: "yes",
-        note: `Jira, Linear, GitHub, Asana, ClickUp, + · none on ${hobby.name}`,
+        note: `Jira, Linear, GitHub and more · ${team.name} and up, none on ${hobby.name}`,
       },
     ],
   },
@@ -152,8 +170,12 @@ const rows: VsComparisonRow[] = [
     label: "Slack notifications",
     cells: [
       { type: "yes", note: "New feedback + live status, per project" },
-      { type: "yes", note: "Notifications" },
+      { type: "yes", note: `${team.name} and up` },
     ],
+  },
+  {
+    label: "SSO",
+    cells: [{ type: "no" }, { type: "yes", note: "Enterprise only" }],
   },
 ];
 
@@ -161,13 +183,13 @@ export function GleapComparisonSection() {
   return (
     <VsSection
       eyebrow="Compare"
-      title="Feature comparison: FasterFixes vs Gleap"
-      intro="Side by side, from each product's public documentation. Gleap wins every support row, FasterFixes wins on self-hosting, price and the code context attached to a report."
+      title="Feature by feature: FasterFixes vs Gleap"
+      intro="Side by side, from each product's public documentation. Gleap wins every support row. FasterFixes wins on self-hosting, a flat price, and the code context a client report carries to your coding agent."
     >
       <VsComparisonTable
         competitorName="Gleap"
         rows={rows}
-        footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 24, 2026."
+        footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated December 10, 2026."
       />
     </VsSection>
   );

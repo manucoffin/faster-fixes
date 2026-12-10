@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { SectionBody } from "../../../features/_components/section-body";
+import Link from "next/link";
 import { ReportFlowIllustration } from "../../_components/illustrations/report-flow-illustration";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import { VsSection } from "../../_features/vs-section";
@@ -7,10 +7,19 @@ import { VsSection } from "../../_features/vs-section";
 const points: VsPoint[] = [
   {
     title: "One widget, any stack",
-    body: "A script tag covers any site, with packages for React, Vue, Angular and Svelte.",
+    body: (
+      <>
+        A script tag on any site, or a package for React, Vue, Angular and
+        Svelte. A{" "}
+        <Link href={"/features/website-annotation" as Route}>
+          website annotation tool
+        </Link>{" "}
+        clients use without an account or an extension.
+      </>
+    ),
     link: {
-      href: "/docs/widget/install/script-embed" as Route,
-      label: "Script embed guide",
+      href: "/docs/widget/overview" as Route,
+      label: "Widget setup guide",
     },
   },
   {
@@ -22,16 +31,16 @@ const points: VsPoint[] = [
     },
   },
   {
-    title: "Two-way sync with your tracker",
-    body: "Each Feedback becomes a GitHub, Linear, Jira or Trello item, and closing one side resolves the other.",
+    title: "Two-way sync with your issue tracker",
+    body: "Each report becomes a GitHub, Linear, Jira or Trello issue, and closing one side resolves the other.",
     link: {
-      href: "/integrations/github" as Route,
-      label: "GitHub integration",
+      href: "/docs/integrations/github" as Route,
+      label: "Integrations",
     },
   },
   {
-    title: "Your agent fixes it",
-    body: "@fasterfixes/mcp lets Claude Code, Cursor and Codex read a Feedback, find the code, propose a fix and set the Status.",
+    title: "MCP server for AI coding agents",
+    body: "Claude Code, Cursor and Codex read a Feedback, find the code, propose the fix and set the Status.",
     link: { href: "/docs/mcp/setup" as Route, label: "MCP setup" },
   },
 ];
@@ -40,19 +49,12 @@ export function GleapWhatIsSection() {
   return (
     <VsSection
       eyebrow="The open-source alternative"
-      title="If Gleap is not the right fit, FasterFixes might be"
-      intro="FasterFixes is an open-source feedback widget for teams that fix their own client sites. A client clicks what looks wrong and writes one sentence, with no account and no extension. What arrives is a markdown report your tracker and your coding agent can both read."
+      title="What is FasterFixes?"
+      intro="FasterFixes is an open-source feedback widget for agencies and developers fixing client sites. A client clicks what looks wrong and writes one sentence, with no account. The report reaches your tracker and your coding agent with the context needed to fix it. There is no live chat, help center or hosted support agent to pay for."
     >
       <ReportFlowIllustration />
       {/* Points follow the diagram from left to right. */}
       <VsPointGrid points={points} className="mt-16" />
-      <SectionBody className="mt-10 max-w-2xl text-base">
-        <p>
-          FasterFixes has no live chat, no AI chatbot, no ticketing inbox and no
-          mobile SDKs. It reports bugs on websites and web apps, and nothing
-          else.
-        </p>
-      </SectionBody>
     </VsSection>
   );
 }
