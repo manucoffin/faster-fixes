@@ -21,6 +21,7 @@ import { getSelectionFrame } from "../../_helpers/selection-frame";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import { ElementContextCard } from "./element-context-card.client";
+import { FeedbackPanelPrototype } from "../feedback-panel-prototype/feedback-panel-prototype.client";
 import { FeedbackPropertiesRail } from "./feedback-properties-rail.client";
 import { FeedbackTitleText } from "../../_components/feedback-title-text";
 import { RecordingPlayer } from "./recording-player.client";
@@ -82,6 +83,18 @@ export function FeedbackDetailPanel({
   );
 
   if (!feedback) return null;
+
+  // PROTOTYPE, throwaway: outside production the panel is the conversation and
+  // triage prototype, switchable with `?variant=A|B|C`.
+  if (process.env.NODE_ENV !== "production") {
+    return (
+      <FeedbackPanelPrototype
+        feedback={feedback}
+        open={open}
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
 
   const element = getElementContext(feedback);
   const sections = getFeedbackDetailSections(feedback);
