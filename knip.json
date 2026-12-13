@@ -12,7 +12,7 @@
       "ignoreDependencies": ["prettier-plugin-tailwindcss", "tsx"]
     },
     "apps/web": {
-      "entry": ["src/app/**/page.mdx", "mdx-components.tsx"],
+      "entry": ["src/app/**/page.mdx", "mdx-components.tsx", "mcp-probe/*.mjs"],
       "ignoreFiles": ["src/app/_domains/*/index.ts"],
       "ignoreBinaries": ["portless", "stripe"],
       "ignoreDependencies": ["@tailwindcss/postcss"]
