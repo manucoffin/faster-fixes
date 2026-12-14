@@ -714,6 +714,7 @@ describe("the layer import table", () => {
       "a service is transport-agnostic",
       "the root buckets are domain-agnostic",
       "the shared infrastructure folders do not reach into the app tree",
+      "the API v2 app stays movable",
       "`TRPCError` is transport, not domain",
       "database access lives in a services folder or the server folder",
       "the database package has public entry points",
@@ -984,6 +985,56 @@ describe("the layer import table", () => {
           importing("@/app/_domains/subscription"),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe("the API v2 app stays movable", () => {
+    it("rejects a Next.js import in the app's routes, middlewares and schemas", async () => {
+      for (const [file, specifier] of [
+        ["src/server/api-v2/app.ts", "next/server"],
+        ["src/server/api-v2/routes/get-token-route.ts", "next/headers"],
+        ["src/server/api-v2/authenticate.ts", "next"],
+      ]) {
+        const messages = await layerMessagesFor(file, importing(specifier));
+
+        expect([file, messages.map((m) => m.severity)]).toEqual([file, [2]]);
+        expect(messages[0].message).toContain("movable");
+      }
+    });
+
+    // A type is erased, but the folder is meant to compile without Next.js.
+    it("rejects a type-only Next.js import too", async () => {
+      const messages = await layerMessagesFor(
+        "src/server/api-v2/app.ts",
+        `import type { NextRequest } from "next/server";\nexport type R = NextRequest;\n`,
+      );
+
+      expect(messages.map((m) => m.severity)).toEqual([2]);
+    });
+
+    it("leaves the services the app calls and the route file alone", async () => {
+      for (const file of [
+        "src/app/api/v1/agent/_services/find-agent-token.ts",
+        "src/app/api/v2/[[...route]]/route.ts",
+        "src/server/trpc/context.ts",
+      ]) {
+        expect([
+          file,
+          await layerMessagesFor(file, importing("next/cache")),
+        ]).toEqual([file, []]);
+      }
+    });
+
+    it("accepts Hono and Zod in the app", async () => {
+      for (const specifier of ["hono", "@hono/zod-openapi"]) {
+        expect([
+          specifier,
+          await layerMessagesFor(
+            "src/server/api-v2/app.ts",
+            importing(specifier),
+          ),
+        ]).toEqual([specifier, []]);
+      }
     });
   });
 
