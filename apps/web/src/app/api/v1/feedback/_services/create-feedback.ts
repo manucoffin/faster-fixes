@@ -34,7 +34,7 @@ export async function createFeedback({
     data: {
       projectId,
       reviewerId,
-      comment: data.comment,
+      description: data.comment,
       pageUrl: data.pageUrl,
       clickX: data.clickX,
       clickY: data.clickY,
@@ -75,7 +75,7 @@ export async function createFeedback({
   return {
     id: feedback.id,
     status: toLegacyFeedbackStatus(feedback.status),
-    comment: feedback.comment,
+    comment: feedback.description,
     pageUrl: feedback.pageUrl,
     clickX: feedback.clickX,
     clickY: feedback.clickY,

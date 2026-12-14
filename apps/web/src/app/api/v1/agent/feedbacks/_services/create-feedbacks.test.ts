@@ -16,13 +16,13 @@ const FREE_PLAN_FEEDBACK_LIMIT =
 const createdRow = {
   id: "feedback_2",
   status: "new",
-  comment: "Typo in the footer",
+  description: "Typo in the footer",
   pageUrl: "https://client.test/",
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
 };
 
 const feedbackItem = {
-  comment: "Typo in the footer",
+  description: "Typo in the footer",
   pageUrl: "https://client.test/",
 };
 

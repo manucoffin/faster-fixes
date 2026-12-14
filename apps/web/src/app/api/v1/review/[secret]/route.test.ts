@@ -122,7 +122,7 @@ describe("GET /api/v1/review/:secret", () => {
         reviewerId: OTHER_REVIEWER_ID,
         reviewer: { id: OTHER_REVIEWER_ID, name: OTHER_REVIEWER_NAME },
         status: "resolved",
-        comment: "Transition too slow",
+        description: "Transition too slow",
         startMs: 10_000,
         endMs: 12_500,
         frameX: 0.1,
@@ -133,7 +133,7 @@ describe("GET /api/v1/review/:secret", () => {
       feedbackRow({
         id: "feedback_3",
         status: "archived",
-        comment: "Music is too loud",
+        description: "Music is too loud",
         startMs: 0,
         frameX: null,
         frameY: null,

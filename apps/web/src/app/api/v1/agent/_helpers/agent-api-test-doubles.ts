@@ -118,7 +118,7 @@ export const videoRow = {
 export const videoFeedbackRow = {
   id: "feedback_video_1",
   status: "new",
-  comment: "The logo jumps when the menu opens",
+  description: "The logo jumps when the menu opens",
   videoId: VIDEO_ID,
   pageUrl: null,
   startMs: 12340,

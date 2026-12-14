@@ -45,22 +45,25 @@ export type UpdateFeedbackStatusInput = z.infer<
 
 export const FeedbackIdSchema = z.uuid();
 
-const FeedbackItemSchema = z.object({
-  comment: z.string().trim().min(1),
-  pageUrl: z.url(),
-  status: V1FeedbackStatusSchema.optional(),
-  selector: z.string().optional(),
-  clickX: z.number().optional(),
-  clickY: z.number().optional(),
-  browserName: z.string().optional(),
-  browserVersion: z.string().optional(),
-  os: z.string().optional(),
-  viewportWidth: z.number().int().optional(),
-  viewportHeight: z.number().int().optional(),
-  // Preserve original timestamp from the source tool — useful for migrations.
-  createdAt: z.iso.datetime().optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
-});
+const FeedbackItemSchema = z
+  .object({
+    comment: z.string().trim().min(1),
+    pageUrl: z.url(),
+    status: V1FeedbackStatusSchema.optional(),
+    selector: z.string().optional(),
+    clickX: z.number().optional(),
+    clickY: z.number().optional(),
+    browserName: z.string().optional(),
+    browserVersion: z.string().optional(),
+    os: z.string().optional(),
+    viewportWidth: z.number().int().optional(),
+    viewportHeight: z.number().int().optional(),
+    // Preserve original timestamp from the source tool — useful for migrations.
+    createdAt: z.iso.datetime().optional(),
+    metadata: z.record(z.string(), z.any()).optional(),
+  })
+  // v1 takes the Description as `comment`.
+  .transform(({ comment, ...item }) => ({ description: comment, ...item }));
 
 export type CreateFeedbackItemInput = z.infer<typeof FeedbackItemSchema>;
 

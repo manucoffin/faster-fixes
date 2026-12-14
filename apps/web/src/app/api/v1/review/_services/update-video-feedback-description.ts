@@ -5,22 +5,22 @@ import {
   toReviewFeedbackItem,
 } from "../_helpers/to-review-feedback-item";
 
-type UpdateVideoFeedbackCommentInput = {
+type UpdateVideoFeedbackDescriptionInput = {
   feedbackId: string;
-  comment: string;
+  description: string;
 };
 
 /**
- * Rewrites the comment of a Feedback the route already resolved through
+ * Rewrites the Description of a Feedback the route already resolved through
  * `findOwnNewVideoFeedback`, so this write applies no access rule of its own.
  */
-export async function updateVideoFeedbackComment({
+export async function updateVideoFeedbackDescription({
   feedbackId,
-  comment,
-}: UpdateVideoFeedbackCommentInput) {
+  description,
+}: UpdateVideoFeedbackDescriptionInput) {
   const { screenshot, ...row } = await prisma.feedback.update({
     where: { id: feedbackId },
-    data: { comment },
+    data: { description },
     select: reviewFeedbackSelect,
   });
 
@@ -30,6 +30,6 @@ export async function updateVideoFeedbackComment({
   );
 }
 
-export type UpdateVideoFeedbackCommentOutput = Awaited<
-  ReturnType<typeof updateVideoFeedbackComment>
+export type UpdateVideoFeedbackDescriptionOutput = Awaited<
+  ReturnType<typeof updateVideoFeedbackDescription>
 >;

@@ -57,7 +57,7 @@ export async function createNarratedRecordingFeedback({
       data: {
         projectId,
         reviewerId,
-        comment: data.comment,
+        description: data.comment,
         pageUrl: data.pageUrl,
         browserName: data.browserName,
         browserVersion: data.browserVersion,

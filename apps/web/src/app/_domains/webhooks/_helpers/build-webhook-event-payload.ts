@@ -2,6 +2,7 @@ import {
   type FeedbackStatus,
   readAgentTranscript,
   toAgentFeedbackListItem,
+  toLegacyFeedbackDescription,
   toLegacyFeedbackStatus,
 } from "@/app/_domains/feedback";
 import { buildFeedbackDashboardUrl } from "@/app/_domains/integration";
@@ -72,8 +73,9 @@ export function buildWebhookEventPayload({
         ? readAgentTranscript(feedback.transcript)
         : null,
   };
+  // Payload version 1 publishes the Description as `comment`.
   const publishedFeedback = {
-    ...item,
+    ...toLegacyFeedbackDescription(item),
     // The Status this event reports, not a later one the row may hold, in
     // the words of Payload version 1.
     status: toLegacyFeedbackStatus(

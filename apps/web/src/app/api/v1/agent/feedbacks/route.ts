@@ -4,7 +4,10 @@
  * `_services/` functions below stay transport-agnostic.
  */
 
-import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
+import {
+  toLegacyFeedbackDescription,
+  toLegacyFeedbackStatus,
+} from "@/app/_domains/feedback";
 import { formatFeedbackListAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
@@ -84,7 +87,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...(video ? { video } : {}),
       feedbacks: items.map(
-        ({ videoTitle, narratedRecordingRemoved, ...item }) => item,
+        ({ videoTitle, narratedRecordingRemoved, ...item }) =>
+          toLegacyFeedbackDescription(item),
       ),
       count: items.length,
     });
@@ -153,7 +157,7 @@ export async function POST(req: NextRequest) {
       {
         created: result.feedbacks.length,
         feedbacks: result.feedbacks.map((feedback) => ({
-          ...feedback,
+          ...toLegacyFeedbackDescription(feedback),
           status: toLegacyFeedbackStatus(feedback.status),
         })),
         reviewer: result.reviewer,

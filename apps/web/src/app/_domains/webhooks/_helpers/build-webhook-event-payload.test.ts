@@ -23,7 +23,7 @@ const noRecording = {
 const pageFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   startMs: null,
   endMs: null,
@@ -53,7 +53,7 @@ const pageFeedback = {
 const videoFeedback = {
   ...pageFeedback,
   id: "feedback_2",
-  comment: "The logo jumps when the menu opens",
+  description: "The logo jumps when the menu opens",
   videoId: "video_1",
   startMs: 12_340,
   endMs: null,
@@ -81,7 +81,7 @@ const sentences = [
 const narratedFeedback = {
   ...pageFeedback,
   id: "feedback_3",
-  comment: "",
+  description: "",
   recordingId: "recording_1",
   recordingDurationMs: 4_000,
   recordingFormatVersion: 1,

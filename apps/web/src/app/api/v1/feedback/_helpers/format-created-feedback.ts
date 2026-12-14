@@ -4,7 +4,7 @@ import { formatNarratedRecording } from "./format-narrated-recording";
 type CreatedFeedbackRow = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   pageUrl: string | null;
   clickX: number | null;
   clickY: number | null;
@@ -27,7 +27,7 @@ export function formatCreatedFeedback<Row extends CreatedFeedbackRow>(
   return {
     id: feedback.id,
     status: toLegacyFeedbackStatus(feedback.status),
-    comment: feedback.comment,
+    comment: feedback.description,
     pageUrl: feedback.pageUrl,
     clickX: feedback.clickX,
     clickY: feedback.clickY,

@@ -15,7 +15,10 @@ function withoutRecording(f: InboxFeedbackItem): InboxFeedbackItem {
     recording: null,
     narratedRecordingRemoved: isNarrated,
     ...(isNarrated && f.titleSource !== "note"
-      ? { comment: formatNarratedRecordingLabel(null), titleSource: "label" }
+      ? {
+          description: formatNarratedRecordingLabel(null),
+          titleSource: "label",
+        }
       : {}),
   };
 }

@@ -15,7 +15,7 @@ import { z } from "zod";
 import { widgetErrorResponse } from "../_helpers/widget-error-response";
 import { deleteFeedback } from "../_services/delete-feedback";
 import { getProjectFeedback } from "../_services/get-project-feedback";
-import { updateFeedbackComment } from "../_services/update-feedback-comment";
+import { updateFeedbackDescription } from "../_services/update-feedback-description";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -85,9 +85,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updated = await updateFeedbackComment({
+    const updated = await updateFeedbackDescription({
       feedbackId: id,
-      comment: parsed.data.comment,
+      description: parsed.data.comment,
     });
 
     return NextResponse.json(updated);

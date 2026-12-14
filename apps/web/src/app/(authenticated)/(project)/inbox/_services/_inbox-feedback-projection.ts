@@ -81,16 +81,16 @@ export function summarizeInboxRecording(f: InboxRecordingColumns) {
 
 /** The title of an inbox item and where it came from (note, first sentence, label). */
 export function readInboxFeedbackTitle(f: {
-  comment: string;
+  description: string;
   recordingDurationMs: number | null;
   transcript: { firstSentence: string } | null;
 }) {
   const title = readFeedbackTitle({
-    comment: f.comment,
+    description: f.description,
     recordingDurationMs: f.recordingDurationMs,
     firstSentence: f.transcript?.firstSentence ?? null,
   });
-  return { comment: title.text, titleSource: title.source };
+  return { description: title.text, titleSource: title.source };
 }
 
 export async function toInboxFeedbackItem(f: InboxFeedbackRow) {

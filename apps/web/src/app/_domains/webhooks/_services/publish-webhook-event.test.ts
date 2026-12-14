@@ -23,7 +23,7 @@ function buildFeedback(
   return {
     id: "feedback_1",
     status: "new",
-    comment: "The submit button does nothing",
+    description: "The submit button does nothing",
     videoId: null,
     startMs: null,
     endMs: null,

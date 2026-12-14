@@ -13,7 +13,7 @@ type FakeDb = NonNullable<Parameters<typeof deleteFeedbackRecording>[1]>;
 type FakeFeedback = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   screenshotId: string | null;
   diagnosticTrail: unknown;
   recordingId: string | null;
@@ -111,7 +111,7 @@ function fakeDb({
 const withRecording: FakeFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The menu closes too early",
+  description: "The menu closes too early",
   screenshotId: "screenshot_1",
   diagnosticTrail: { console: [], network: [] },
   recordingId: "recording_1",
@@ -136,7 +136,7 @@ const assets: FakeAsset[] = [
 
 const withNarratedRecording: FakeFeedback = {
   ...withRecording,
-  comment: "",
+  description: "",
   recordingForm: "narrated",
   recordingClientId: "client_1",
   languageHint: { languages: ["en-US"], documentLang: "en" },

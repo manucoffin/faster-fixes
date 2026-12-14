@@ -172,7 +172,7 @@ const SCREENSHOT_URL = "https://assets.example.test/shot.png";
 const pageFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The Subscribe button does nothing when clicked.",
+  description: "The Subscribe button does nothing when clicked.",
   videoId: null,
   startMs: null,
   endMs: null,
@@ -233,7 +233,7 @@ const videoFeedback = {
 const narratedFeedback = {
   ...pageFeedback,
   id: "feedback_3",
-  comment: "",
+  description: "",
   selector: null,
   clickX: null,
   clickY: null,
@@ -305,7 +305,7 @@ function omittedNamesTheFallbackProduces(): Set<string> {
       },
       createdEvent,
     ],
-    [{ ...pageFeedback, comment: LARGE }, createdEvent],
+    [{ ...pageFeedback, description: LARGE }, createdEvent],
   ];
   return new Set(
     oversized.flatMap(

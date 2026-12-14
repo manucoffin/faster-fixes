@@ -46,7 +46,7 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     createdAt: new Date("2026-10-02T10:00:00Z"),
     updatedAt: new Date("2026-10-02T10:00:00Z"),
     status: "new",
-    comment: "The logo is cut off",
+    description: "The logo is cut off",
     pageUrl: null,
     startMs: 4_000 as number | null,
     endMs: null as number | null,

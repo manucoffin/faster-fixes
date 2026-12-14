@@ -88,7 +88,7 @@ export async function createFeedbacks(
         data: {
           projectId,
           reviewerId: reviewer.id,
-          comment: f.comment,
+          description: f.description,
           pageUrl: f.pageUrl,
           status: f.status ?? "new",
           selector: f.selector,
@@ -105,7 +105,7 @@ export async function createFeedbacks(
         select: {
           id: true,
           status: true,
-          comment: true,
+          description: true,
           pageUrl: true,
           createdAt: true,
         },

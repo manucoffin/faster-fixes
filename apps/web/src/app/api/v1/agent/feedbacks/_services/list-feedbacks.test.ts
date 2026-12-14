@@ -19,7 +19,7 @@ const SIGNED_ASSET_URL = "https://assets.example.test/signed";
 const feedbackRow = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   pageUrl: "https://client.test/checkout",
   startMs: null,
@@ -100,7 +100,7 @@ describe("listFeedbacks", () => {
       {
         id: "feedback_1",
         status: "new",
-        comment: "The submit button does nothing",
+        description: "The submit button does nothing",
         videoId: null,
         pageUrl: "https://client.test/checkout",
         selection: null,
@@ -125,11 +125,11 @@ describe("listFeedbacks", () => {
     ]);
   });
 
-  it("answers an empty comment for a narrated Feedback with no note", async () => {
+  it("answers an empty description for a narrated Feedback with no note", async () => {
     const db = fakeDb([
       {
         ...feedbackRow,
-        comment: "",
+        description: "",
         selector: null,
         recordingId: "asset_1",
         recordingDurationMs: 108_000,
@@ -145,7 +145,7 @@ describe("listFeedbacks", () => {
       db,
     );
 
-    expect(items[0]?.comment).toBe("");
+    expect(items[0]?.description).toBe("");
   });
 
   it("carries the Video title with a video item", async () => {

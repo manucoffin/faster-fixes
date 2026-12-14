@@ -42,7 +42,7 @@ export function statusBadge(
 
 type BuildFeedbackBlocksFeedback = {
   reviewerName: string | null;
-  comment: string;
+  description: string;
   recordingDurationMs?: number | null;
   // "narrated" or "automatic"; null when the Feedback never had a Recording.
   recordingForm?: string | null;
@@ -91,7 +91,7 @@ export function buildFeedbackBlocks({
   screenshotUrl,
 }: BuildFeedbackBlocksParams): BuildFeedbackBlocksResult {
   const reviewerName = feedback.reviewerName ?? "Anonymous";
-  const comment = formatSlackTitle(feedback);
+  const description = formatSlackTitle(feedback);
   const narrated = feedback.recordingForm === "narrated";
 
   const blocks: SlackBlock[] = [
@@ -99,7 +99,7 @@ export function buildFeedbackBlocks({
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*${reviewerName}*\n${comment}`,
+        text: `*${reviewerName}*\n${description}`,
       },
     },
   ];
@@ -190,7 +190,7 @@ export function buildFeedbackBlocks({
     });
   }
 
-  const text = `New feedback from ${reviewerName}: ${comment}`;
+  const text = `New feedback from ${reviewerName}: ${description}`;
 
   return { blocks, text };
 }

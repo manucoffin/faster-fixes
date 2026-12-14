@@ -62,7 +62,7 @@ const CREATE_URL = "https://app.test/api/v1/agent/feedbacks";
 const feedbackRow = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   pageUrl: "https://client.test/checkout",
   startMs: null,
@@ -95,7 +95,7 @@ const feedbackRow = {
 const createdRow = {
   id: "feedback_2",
   status: "new",
-  comment: "Typo in the footer",
+  description: "Typo in the footer",
   pageUrl: "https://client.test/",
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
 };
@@ -411,7 +411,7 @@ describe("GET /api/v1/agent/feedbacks with a Recording", () => {
     const narratedRow = {
       ...withCachedSteps,
       id: "feedback_narrated",
-      comment: "",
+      description: "",
       selector: null,
       recordingDurationMs: 108_000,
       recordingForm: "narrated",

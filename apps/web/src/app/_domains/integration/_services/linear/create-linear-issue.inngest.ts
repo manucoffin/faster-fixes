@@ -104,13 +104,13 @@ export const createLinearIssue = inngest.createFunction(
     const recording = await refreshIssueRecording(feedback);
 
     const title = formatIssueTitle({
-      comment: feedback.comment,
+      description: feedback.description,
       recordingDurationMs: feedback.recordingDurationMs,
       firstSentence: readTitleFirstSentence(feedback.transcript),
     });
     const description = formatIssueBody({
       id: feedback.id,
-      comment: feedback.comment,
+      description: feedback.description,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,

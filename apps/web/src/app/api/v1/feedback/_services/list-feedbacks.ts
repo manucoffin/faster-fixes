@@ -39,7 +39,7 @@ export async function listFeedbacks({
       id: f.id,
       // The Widget reads the legacy Status words (`@fasterfixes/core`).
       status: toLegacyFeedbackStatus(f.status),
-      comment: f.comment,
+      comment: f.description,
       pageUrl: f.pageUrl,
       clickX: f.clickX,
       clickY: f.clickY,

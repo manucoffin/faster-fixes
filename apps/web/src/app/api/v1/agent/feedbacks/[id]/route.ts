@@ -4,7 +4,10 @@
  * `_services/` function below stays transport-agnostic.
  */
 
-import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
+import {
+  toLegacyFeedbackDescription,
+  toLegacyFeedbackStatus,
+} from "@/app/_domains/feedback";
 import { formatFeedbackAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
 import { getFeedback } from "@/app/_domains/feedback/_services/get-feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
@@ -76,7 +79,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
-    return NextResponse.json(item);
+    return NextResponse.json(toLegacyFeedbackDescription(item));
   } catch (error) {
     const response = domainErrorResponse(error);
     if (!response) throw error;

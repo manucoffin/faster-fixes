@@ -2,6 +2,7 @@ import realRecording from "@/app/_domains/feedback/_helpers/read-recording-steps
 import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 import { gzipSync } from "node:zlib";
 import type { GetFeedbackOutput } from "@/app/_domains/feedback/_services/get-feedback";
+import type { toLegacyFeedbackDescription } from "@/app/_domains/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   agentApiPrisma,
@@ -38,7 +39,9 @@ const { GET } = await import("./route");
 
 /** The JSON item, timestamps as strings aside. */
 async function readItem(response: Response) {
-  return (await response.json()) as GetFeedbackOutput["item"];
+  return (await response.json()) as ReturnType<
+    typeof toLegacyFeedbackDescription<GetFeedbackOutput["item"]>
+  >;
 }
 
 const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
@@ -47,7 +50,7 @@ const FEEDBACK_URL = `https://app.test/api/v1/agent/feedbacks/${FEEDBACK_ID}`;
 const feedbackRow = {
   id: FEEDBACK_ID,
   status: "new",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   videoId: null,
   pageUrl: "https://client.test/settings",
   startMs: null,
@@ -558,7 +561,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
 
   const narratedRow = {
     ...feedbackRow,
-    comment: "",
+    description: "",
     selector: null,
     clickX: null,
     clickY: null,
@@ -670,7 +673,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
 
     const body = await readNarrated({
       ...narratedRow,
-      comment: "The save button does nothing",
+      description: "The save button does nothing",
       recordingForm: "automatic",
       recordingFormatVersion: 1,
     });

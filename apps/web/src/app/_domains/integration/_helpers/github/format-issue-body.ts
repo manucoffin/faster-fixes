@@ -75,7 +75,7 @@ export type IssueRecording = {
 export type FeedbackForIssue = {
   id: string;
   // The written note, empty when there is none.
-  comment: string;
+  description: string;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -111,10 +111,10 @@ export function formatIssueTitle(feedback: FeedbackTitleSource): string {
   return truncateTitle(getFeedbackTitle(feedback));
 }
 
-function truncateTitle(comment: string): string {
-  if (comment.length <= 80) return comment;
+function truncateTitle(description: string): string {
+  if (description.length <= 80) return description;
 
-  const truncated = comment.slice(0, 80);
+  const truncated = description.slice(0, 80);
   const lastSpace = truncated.lastIndexOf(" ");
   if (lastSpace > 40) {
     return `${truncated.slice(0, lastSpace)}...`;
@@ -142,8 +142,8 @@ export function formatIssueBodyContent(
   if (feedback.videoId) return formatVideoIssueContent(feedback);
 
   // Only a note is quoted: a first sentence or a label is a title (ADR-0028).
-  const lines: string[] = hasNote(feedback.comment)
-    ? [quoteComment(feedback.comment), ""]
+  const lines: string[] = hasNote(feedback.description)
+    ? [quoteDescription(feedback.description), ""]
     : [];
 
   // Page URL
@@ -453,7 +453,7 @@ export function measureIssueTimelineLines(feedback: FeedbackForIssue): number {
 // Video line says where to look and the captured frame is the Screenshot.
 function formatVideoIssueContent(feedback: FeedbackForIssue): string {
   const lines = [
-    quoteComment(feedback.comment),
+    quoteDescription(feedback.description),
     "",
     `**Video:** ${describeVideoLocation(feedback).join(" \u00b7 ")}`,
   ];
@@ -506,12 +506,12 @@ export function describeVideoLocation(
   return videoParts;
 }
 
-export function hasNote(comment: string) {
-  return comment.trim() !== "";
+export function hasNote(description: string) {
+  return description.trim() !== "";
 }
 
-function quoteComment(comment: string) {
-  return comment
+function quoteDescription(description: string) {
+  return description
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");

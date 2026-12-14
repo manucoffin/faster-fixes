@@ -39,7 +39,7 @@ export async function listArchivedFeedback(
     projectId,
     status: "archived",
     ...(search
-      ? { comment: { contains: search, mode: "insensitive" as const } }
+      ? { description: { contains: search, mode: "insensitive" as const } }
       : {}),
   };
 

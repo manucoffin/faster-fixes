@@ -12,7 +12,7 @@ const baseRow = {
   createdAt: new Date("2026-11-01T00:00:00Z"),
   updatedAt: new Date("2026-11-01T00:00:00Z"),
   status: "new",
-  comment: "Fix this",
+  description: "Fix this",
   clickX: null,
   clickY: null,
   selector: null,
@@ -136,19 +136,19 @@ describe("listFeedback", () => {
     const [empty, noted] = await listFeedback(
       input,
       fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
-        { ...narrated, id: "empty", comment: "" },
-        { ...narrated, id: "noted", comment: "Checkout is slow" },
+        { ...narrated, id: "empty", description: "" },
+        { ...narrated, id: "noted", description: "Checkout is slow" },
       ]),
     );
 
-    expect(empty?.comment).toBe("Narrated recording, 1 min 48 s");
-    expect(noted?.comment).toBe("Checkout is slow");
+    expect(empty?.description).toBe("Narrated recording, 1 min 48 s");
+    expect(noted?.description).toBe("Checkout is slow");
   });
 
   it("titles each Feedback from its note, its first sentence or the fallback label, and says which", async () => {
     const narrated = {
       ...pageRow,
-      comment: "",
+      description: "",
       recordingForm: "narrated",
       recordingDurationMs: 108_000,
     };
@@ -158,7 +158,7 @@ describe("listFeedback", () => {
         {
           ...narrated,
           id: "noted",
-          comment: "Checkout is slow",
+          description: "Checkout is slow",
           transcript: { firstSentence: "Look at this header." },
         },
         {
@@ -171,15 +171,15 @@ describe("listFeedback", () => {
     );
 
     expect(noted).toMatchObject({
-      comment: "Checkout is slow",
+      description: "Checkout is slow",
       titleSource: "note",
     });
     expect(spoken).toMatchObject({
-      comment: "Look at this header.",
+      description: "Look at this header.",
       titleSource: "firstSentence",
     });
     expect(pending).toMatchObject({
-      comment: "Narrated recording, 1 min 48 s",
+      description: "Narrated recording, 1 min 48 s",
       titleSource: "label",
     });
   });
@@ -227,7 +227,7 @@ describe("listFeedback", () => {
           {
             ...pageRow,
             id: "removed",
-            comment: "",
+            description: "",
             ...removedColumns,
             recordingForm: "narrated",
             transcript: null,
@@ -253,7 +253,7 @@ describe("listFeedback", () => {
     expect(removed).toMatchObject({
       recording: null,
       narratedRecordingRemoved: true,
-      comment: "Narrated recording",
+      description: "Narrated recording",
       titleSource: "label",
     });
     expect(removedAutomatic).toMatchObject({

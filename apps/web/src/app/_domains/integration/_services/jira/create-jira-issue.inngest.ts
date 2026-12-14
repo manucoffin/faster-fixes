@@ -92,7 +92,7 @@ export const createJiraIssue = inngest.createFunction(
     const recording = await refreshIssueRecording(feedback);
 
     const description = formatIssueAdf({
-      comment: feedback.comment,
+      description: feedback.description,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -126,7 +126,7 @@ export const createJiraIssue = inngest.createFunction(
         jiraProjectId: link.jiraProjectId,
         issueTypeId: link.issueTypeId,
         summary: formatJiraSummary({
-          comment: feedback.comment,
+          description: feedback.description,
           recordingDurationMs: feedback.recordingDurationMs,
           firstSentence: readTitleFirstSentence(feedback.transcript),
         }),

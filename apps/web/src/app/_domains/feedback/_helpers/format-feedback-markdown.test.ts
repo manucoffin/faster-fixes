@@ -9,7 +9,7 @@ import {
 const feedback: FeedbackForMarkdown = {
   id: "fb_1",
   status: "new",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   pageUrl: "https://example.com/settings",
   selector: "#save",
   clickX: null,
@@ -61,7 +61,7 @@ describe("formatFeedbackAsMarkdown", () => {
   it("quotes the narrated Recording label when the note is empty", () => {
     const markdown = formatFeedbackAsMarkdown({
       ...feedback,
-      comment: "",
+      description: "",
       selector: null,
       recordingDurationMs: 42_000,
     });
@@ -371,7 +371,7 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
   describe("a narrated item", () => {
     const narratedItem = {
       ...feedback,
-      comment: "",
+      description: "",
       selector: null,
       recording: {
         durationMs: 108_000,
@@ -421,7 +421,7 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
     it("quotes the note when there is one", () => {
       const markdown = formatFeedbackListItemAsMarkdown({
         ...narratedItem,
-        comment: "Coupon breaks the total",
+        description: "Coupon breaks the total",
       });
 
       expect(markdown).toContain(
@@ -433,7 +433,7 @@ describe("formatFeedbackAsMarkdown with a Recording", () => {
     it("says a removed Recording was removed, with no Recording line and no Diagnostics", () => {
       const markdown = formatFeedbackListItemAsMarkdown({
         ...feedback,
-        comment: "",
+        description: "",
         recording: null,
         narratedRecordingRemoved: true,
       });
@@ -491,7 +491,7 @@ describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
   };
   const narratedFeedback: FeedbackForMarkdown = {
     ...feedback,
-    comment: "",
+    description: "",
     selector: "#pay",
     metadata: { elementDescription: 'button "Pay"' },
     diagnosticTrail: {
@@ -516,11 +516,11 @@ describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
   type Transcript = NonNullable<FeedbackForMarkdown["recording"]>["transcript"];
   const withTranscript = (
     transcript: Transcript,
-    { comment = "", instanceTranscribes = true } = {},
+    { description = "", instanceTranscribes = true } = {},
   ) =>
     formatFeedbackAsMarkdown({
       ...narratedFeedback,
-      comment,
+      description,
       recording: { ...narrated, transcript },
       instanceTranscribes,
     });
@@ -582,7 +582,7 @@ describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
     "quotes the note before the line of a transcript %s",
     (_, transcript, instanceTranscribes, expected) => {
       const markdown = withTranscript(transcript, {
-        comment: "Checkout is broken",
+        description: "Checkout is broken",
         instanceTranscribes,
       });
       expect(whatsWrong(markdown)).toBe(`> Checkout is broken\n\n${expected}`);
@@ -797,7 +797,7 @@ describe("formatFeedbackAsMarkdown with a narrated Recording", () => {
         whatsWrong(
           formatFeedbackAsMarkdown({
             ...removed,
-            comment: "Checkout is broken",
+            description: "Checkout is broken",
           }),
         ),
       ).toBe("> Checkout is broken");
@@ -1003,7 +1003,7 @@ describe("formatFeedbackListAsMarkdown", () => {
   describe("a narrated item", () => {
     const narratedItem = {
       ...feedback,
-      comment: "",
+      description: "",
       selector: null,
       recording: {
         durationMs: 108_000,
@@ -1053,7 +1053,7 @@ describe("formatFeedbackListAsMarkdown", () => {
     it("quotes the note when there is one", () => {
       const markdown = formatFeedbackListItemAsMarkdown({
         ...narratedItem,
-        comment: "Coupon breaks the total",
+        description: "Coupon breaks the total",
       });
 
       expect(markdown).toContain(
@@ -1065,7 +1065,7 @@ describe("formatFeedbackListAsMarkdown", () => {
     it("says a removed Recording was removed, with no Recording line and no Diagnostics", () => {
       const markdown = formatFeedbackListItemAsMarkdown({
         ...feedback,
-        comment: "",
+        description: "",
         recording: null,
         narratedRecordingRemoved: true,
       });

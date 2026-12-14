@@ -35,7 +35,7 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     videoId: "video_1",
     createdAt: new Date("2026-10-02T10:00:00Z"),
     status: "new",
-    comment: "The logo is cut off",
+    description: "The logo is cut off",
     pageUrl: null,
     startMs: 4_000,
     endMs: null,
@@ -151,6 +151,7 @@ describe("getVideoFeedbackExport", () => {
 
     expect(feedbacks[0]).toMatchObject({
       id: "feedback_1",
+      comment: "The logo is cut off",
       videoId: "video_1",
       pageUrl: null,
       selection: {

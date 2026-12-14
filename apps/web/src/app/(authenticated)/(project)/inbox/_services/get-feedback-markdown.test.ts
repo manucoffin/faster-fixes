@@ -46,7 +46,7 @@ const endedAt = Math.max(...timestamps);
 const feedbackRow = {
   id: FEEDBACK_ID,
   status: "new",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   videoId: null,
   pageUrl: "https://client.test/settings",
   startMs: null,
@@ -162,7 +162,7 @@ describe("getFeedbackMarkdown", () => {
     vi.stubEnv("TRANSCRIPTION_MODEL", "whisper");
     seedFeedback({
       ...recordingRow,
-      comment: "",
+      description: "",
       recordingForm: "narrated",
       recordingFormatVersion: 2,
       transcript: {
