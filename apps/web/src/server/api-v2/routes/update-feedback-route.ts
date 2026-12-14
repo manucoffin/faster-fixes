@@ -1,0 +1,147 @@
+import { z } from "@hono/zod-openapi";
+
+import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
+
+import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import {
+  type ApiTokenScope,
+  hasApiTokenScope,
+} from "../../api-tokens/has-api-token-scope";
+import { createApiV2Route } from "../create-api-v2-route";
+import { ProblemSchema } from "../problem";
+import { ProblemError } from "../problem-error";
+import { FEEDBACK_EXAMPLE } from "./feedback-example";
+import { FeedbackSchema } from "./feedback-schema";
+import { readFeedback } from "./get-feedback-route";
+
+const problemContent = {
+  "application/problem+json": { schema: ProblemSchema },
+};
+
+const FeedbackUpdateSchema = z
+  .object({
+    // Rebuilt on this zod: the domain's enum lacks the `openapi` extension.
+    status: z.enum(FeedbackStatusEnum.options).optional().openapi({
+      description:
+        "The Status to set. Absent leaves it unchanged; it cannot be cleared.",
+      example: "resolved",
+    }),
+  })
+  .strict()
+  .openapi("FeedbackUpdate");
+
+type FeedbackUpdate = z.infer<typeof FeedbackUpdateSchema>;
+
+/**
+ * The fields a legacy scope may change on this operation (ADR-0038). Any field
+ * missing here, including one added to the operation later, needs
+ * `feedbacks:write`.
+ */
+const FIELDS_BY_LEGACY_SCOPE: Partial<
+  Record<ApiTokenScope, readonly (keyof FeedbackUpdate)[]>
+> = {
+  "feedbacks:update_status": ["status"],
+};
+
+export const updateFeedbackRoute = createApiV2Route({
+  method: "patch",
+  path: "/feedbacks/{id}",
+  operationId: "updateFeedback",
+  tags: ["Feedback"],
+  summary: "Update a Feedback.",
+  description:
+    "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
+  scopes: ["feedbacks:write", "feedbacks:update_status"],
+  request: {
+    params: z.object({
+      id: z.string().openapi({
+        param: { name: "id", in: "path" },
+        description: "The id of the Feedback.",
+        example: "11111111-1111-4111-8111-111111111111",
+      }),
+    }),
+    body: {
+      required: true,
+      content: {
+        "application/merge-patch+json": {
+          schema: FeedbackUpdateSchema,
+          example: { status: "resolved" },
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "The Feedback, after the change.",
+      content: {
+        "application/json": {
+          schema: FeedbackSchema,
+          example: { ...FEEDBACK_EXAMPLE, status: "resolved" },
+        },
+      },
+    },
+    400: {
+      description:
+        "The body is invalid: an unknown field, or a `status` that is not a v2 Status.",
+      content: problemContent,
+    },
+    401: {
+      description: "The token is missing, unknown, revoked or expired.",
+      content: problemContent,
+    },
+    403: {
+      description:
+        "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`.",
+      content: problemContent,
+    },
+    404: {
+      description: "No Feedback with this id in a Project the token covers.",
+      content: problemContent,
+    },
+  },
+});
+
+/** Refuses a field the token may change only through `feedbacks:write`. */
+function assertFieldsWithinScope(
+  update: FeedbackUpdate,
+  apiToken: AuthenticatedApiToken,
+) {
+  if (hasApiTokenScope(apiToken.scopes, "feedbacks:write")) return;
+
+  const allowed = new Set<string>(
+    Object.entries(FIELDS_BY_LEGACY_SCOPE).flatMap(([scope, fields]) =>
+      apiToken.scopes.includes(scope) ? fields : [],
+    ),
+  );
+  // A JSON body cannot carry `undefined`: every key present is a change.
+  const refused = Object.keys(update)
+    .filter((field) => !allowed.has(field))
+    .map((field) => `\`${field}\``);
+  if (refused.length === 0) return;
+
+  throw new ProblemError({
+    status: 403,
+    code: "insufficient_scope",
+    detail: `Changing ${refused.join(", ")} requires the \`feedbacks:write\` scope, which the API token does not hold.`,
+  });
+}
+
+/** Applies the patch to the covered Feedback `id` and reads it back whole. */
+export async function patchFeedback(
+  id: string,
+  update: FeedbackUpdate,
+  apiToken: AuthenticatedApiToken,
+) {
+  assertFieldsWithinScope(update, apiToken);
+
+  if (update.status !== undefined) {
+    await updateFeedbackStatusAsAgent({
+      feedbackId: id,
+      status: update.status,
+      coveredProjects: apiToken.projects,
+    });
+  }
+
+  return readFeedback(id, apiToken);
+}

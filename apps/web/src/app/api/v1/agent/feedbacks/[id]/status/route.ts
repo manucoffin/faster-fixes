@@ -15,7 +15,7 @@ import {
 } from "../../../_services/agent.schema";
 import { isAuthFailure } from "../../../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../../../_services/require-agent-auth";
-import { updateFeedbackStatus } from "./_services/update-feedback-status";
+import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const updated = await updateFeedbackStatus({
+    const updated = await updateFeedbackStatusAsAgent({
       feedbackId: idParsed.data,
       status: parsed.data.status,
       coveredProjects: agentToken.projects,

@@ -1,13 +1,10 @@
 import type { FeedbackStatus } from "@/app/_domains/feedback";
-import { prismaStatusConvergence } from "@/app/_domains/integration/_services/_prisma-status-convergence";
-import {
-  updateStatus,
-  type StatusConvergence,
-} from "@/app/_domains/integration/_services/update-status";
+import { prismaStatusConvergence } from "./_prisma-status-convergence";
+import { updateStatus, type StatusConvergence } from "./update-status";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
-type UpdateFeedbackStatusInput = {
+type UpdateFeedbackStatusAsAgentInput = {
   feedbackId: string;
   status: FeedbackStatus;
   /** The Projects the API token's coverage reaches: the write's whole scope. */
@@ -16,12 +13,12 @@ type UpdateFeedbackStatusInput = {
 
 /**
  * Sets a Feedback's Status on behalf of an Agent token. The dashboard has its
- * own `updateFeedbackStatus`: that one authorizes on Membership of the
+ * own `updateFeedbackStatusAsAgent`: that one authorizes on Membership of the
  * Feedback's Organization and records a `user` Status actor, this one on the
  * Project belonging to the token's Organization and records an `agent` actor.
  */
-export async function updateFeedbackStatus(
-  { feedbackId, status, coveredProjects }: UpdateFeedbackStatusInput,
+export async function updateFeedbackStatusAsAgent(
+  { feedbackId, status, coveredProjects }: UpdateFeedbackStatusAsAgentInput,
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
 ) {
@@ -62,6 +59,6 @@ export async function updateFeedbackStatus(
   };
 }
 
-export type UpdateFeedbackStatusOutput = Awaited<
-  ReturnType<typeof updateFeedbackStatus>
+export type UpdateFeedbackStatusAsAgentOutput = Awaited<
+  ReturnType<typeof updateFeedbackStatusAsAgent>
 >;

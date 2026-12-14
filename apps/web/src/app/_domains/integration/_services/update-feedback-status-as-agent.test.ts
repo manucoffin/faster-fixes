@@ -1,10 +1,10 @@
 import type { FeedbackStatus } from "@/app/_domains/feedback";
-import { inMemoryStatusConvergence } from "@/app/_domains/integration/_services/_in-memory-status-convergence";
+import { inMemoryStatusConvergence } from "./_in-memory-status-convergence";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
-import { updateFeedbackStatus } from "./update-feedback-status";
+import { updateFeedbackStatusAsAgent } from "./update-feedback-status-as-agent";
 
-type FakeDb = NonNullable<Parameters<typeof updateFeedbackStatus>[1]>;
+type FakeDb = NonNullable<Parameters<typeof updateFeedbackStatusAsAgent>[1]>;
 
 const FEEDBACK_ID = "feedback_1";
 const ORGANIZATION_PROJECTS = [{ id: "project_1" }];
@@ -40,12 +40,12 @@ function setup({
   return { db, convergence };
 }
 
-describe("updateFeedbackStatus", () => {
+describe("updateFeedbackStatusAsAgent", () => {
   it("reports a feedback outside the token's organization as not found", async () => {
     const { db, convergence } = setup({ projectId: "someone-elses-project" });
 
     await expect(
-      updateFeedbackStatus(
+      updateFeedbackStatusAsAgent(
         {
           feedbackId: FEEDBACK_ID,
           status: "resolved",
@@ -63,7 +63,7 @@ describe("updateFeedbackStatus", () => {
   it("stores the new status and reports the transition", async () => {
     const { db, convergence } = setup({ status: "new" });
 
-    const result = await updateFeedbackStatus(
+    const result = await updateFeedbackStatusAsAgent(
       {
         feedbackId: FEEDBACK_ID,
         status: "resolved",
@@ -85,7 +85,7 @@ describe("updateFeedbackStatus", () => {
   it("fans a real change out to the integrations as the agent actor", async () => {
     const { db, convergence } = setup({ status: "new" });
 
-    await updateFeedbackStatus(
+    await updateFeedbackStatusAsAgent(
       {
         feedbackId: FEEDBACK_ID,
         status: "in_progress",
@@ -113,7 +113,7 @@ describe("updateFeedbackStatus", () => {
   it("answers a no-op status set with the row and sends no event", async () => {
     const { db, convergence } = setup({ status: "resolved" });
 
-    const result = await updateFeedbackStatus(
+    const result = await updateFeedbackStatusAsAgent(
       {
         feedbackId: FEEDBACK_ID,
         status: "resolved",

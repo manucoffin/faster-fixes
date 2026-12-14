@@ -65,7 +65,9 @@ export const apiV2Prisma = {
   feedback: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
+    updateManyAndReturn: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
   },
@@ -139,8 +141,15 @@ export function resetApiV2Doubles() {
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   allowRequestBudget();
+  // Both forms: a list of queries, or an interactive callback run on the
+  // same fake client.
   apiV2Prisma.$transaction.mockImplementation(
-    async (operations: Promise<unknown>[]) => Promise.all(operations),
+    async (
+      operations: Promise<unknown>[] | ((tx: typeof apiV2Prisma) => unknown),
+    ) =>
+      typeof operations === "function"
+        ? operations(apiV2Prisma)
+        : Promise.all(operations),
   );
 }
 

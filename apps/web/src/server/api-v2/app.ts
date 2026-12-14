@@ -21,6 +21,10 @@ import {
   readFeedbackPage,
 } from "./routes/list-feedbacks-route";
 import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
+import {
+  patchFeedback,
+  updateFeedbackRoute,
+} from "./routes/update-feedback-route";
 import { serializeVideo } from "./routes/video-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -61,6 +65,15 @@ apiV2App.openapi(getFeedbackRoute, async (c) => {
       "Content-Type": MARKDOWN_CONTENT_TYPE,
     });
   }
+  return c.json(serializeFeedback(feedback), 200);
+});
+
+apiV2App.openapi(updateFeedbackRoute, async (c) => {
+  const feedback = await patchFeedback(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
   return c.json(serializeFeedback(feedback), 200);
 });
 

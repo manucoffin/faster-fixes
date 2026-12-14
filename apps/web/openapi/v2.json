@@ -893,6 +893,23 @@
         "type": "string",
         "description": "The Feedback as Markdown. Its layout is not part of the contract and may change without notice."
       },
+      "FeedbackUpdate": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status to set. Absent leaves it unchanged; it cannot be cleared.",
+            "example": "resolved"
+          }
+        },
+        "additionalProperties": false
+      },
       "FeedbackBatch": {
         "type": "object",
         "properties": {
@@ -1787,6 +1804,230 @@
           },
           "403": {
             "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Update a Feedback.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:update_status"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "example": {
+                "status": "resolved"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Feedback, after the change.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "status": "resolved",
+                  "description": "The save button does nothing.",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "reviewer": {
+                    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                    "name": "Dana"
+                  },
+                  "video_id": null,
+                  "page_url": "https://client.example/settings",
+                  "selection": null,
+                  "selector": "#save",
+                  "click_x": 412,
+                  "click_y": 230,
+                  "viewport_width": 1280,
+                  "viewport_height": 800,
+                  "browser_name": "Chrome",
+                  "browser_version": "142",
+                  "os": "macOS",
+                  "screenshot_url": "https://assets.example/screenshots/abc.png",
+                  "metadata": {
+                    "elementDescription": "button \"Save\""
+                  },
+                  "diagnostic_trail": {
+                    "console": [
+                      {
+                        "level": "error",
+                        "message": "Save failed",
+                        "occurred_at": "2026-11-04T09:12:30.000Z",
+                        "count": 1
+                      }
+                    ],
+                    "network": [
+                      {
+                        "method": "POST",
+                        "url": "https://client.example/api/settings",
+                        "status": 500,
+                        "duration_ms": 120,
+                        "occurred_at": "2026-11-04T09:12:29.880Z"
+                      }
+                    ],
+                    "left_out": null
+                  },
+                  "custom_metadata": {
+                    "plan": "pro"
+                  },
+                  "recording": null,
+                  "created_at": "2026-11-04T09:12:33.000Z",
+                  "updated_at": "2026-11-05T14:02:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, or a `status` that is not a v2 Status.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

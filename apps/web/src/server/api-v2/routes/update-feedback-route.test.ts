@@ -1,0 +1,296 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  apiTokenRow,
+  apiV2Prisma,
+  apiV2Request,
+  LEGACY_API_TOKEN,
+  OTHER_PROJECT_ID,
+  PROJECT_ID,
+  resetApiV2Doubles,
+  seedApiToken,
+  seedApiTokenScopes,
+} from "../api-v2-test-doubles";
+
+vi.mock("@workspace/db", async () => {
+  const { apiV2Prisma } = await import("../api-v2-test-doubles");
+  return { prisma: apiV2Prisma };
+});
+
+vi.mock("@/server/storage/get-signed-asset-url", () => ({
+  getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
+}));
+
+// Tracker syncs, Notification channels and Webhook Deliveries fan out from
+// the `feedback/status-changed` event.
+const inngestSend = vi.fn();
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
+const { apiV2App } = await import("../app");
+
+const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
+
+/** The one Feedback the fake database holds; the guarded write changes it. */
+let stored: Record<string, unknown> & { id: string; status: string };
+
+function storedRow(status: string) {
+  return {
+    id: FEEDBACK_ID,
+    projectId: PROJECT_ID,
+    project: { id: PROJECT_ID, name: "Marketing site" },
+    status,
+    description: "The save button does nothing",
+    videoId: null,
+    pageUrl: "https://client.test/settings",
+    startMs: null,
+    endMs: null,
+    frameX: null,
+    frameY: null,
+    frameWidth: null,
+    frameHeight: null,
+    selector: "#save",
+    clickX: null,
+    clickY: null,
+    viewportWidth: null,
+    viewportHeight: null,
+    browserName: null,
+    browserVersion: null,
+    os: null,
+    screenshot: null,
+    metadata: null,
+    diagnosticTrail: null,
+    customMetadata: null,
+    reviewer: { id: "reviewer_1", name: "Dana" },
+    video: null,
+    recording: null,
+    recordingId: null,
+    recordingDurationMs: null,
+    recordingFormatVersion: null,
+    recordingForm: null,
+    recordingSteps: null,
+    recordingStepsVersion: null,
+    transcript: null,
+    createdAt: new Date("2026-12-01T09:00:00.000Z"),
+    updatedAt: new Date("2026-12-14T10:00:00.000Z"),
+  };
+}
+
+type Where = {
+  id: string | { in: string[] };
+  projectId?: { in: string[] };
+  status?: { in: string[] };
+};
+
+/** Filtered the way Postgres would: id, covered Projects, guarded Status. */
+function matchesStored(where: Where) {
+  const ids = typeof where.id === "string" ? [where.id] : where.id.in;
+  return (
+    ids.includes(stored.id) &&
+    (!where.projectId || where.projectId.in.includes(PROJECT_ID)) &&
+    (!where.status || where.status.in.includes(stored.status))
+  );
+}
+
+function patchRequest(
+  body: unknown,
+  { token, contentType }: { token?: string | null; contentType?: string } = {},
+) {
+  return apiV2App.request(
+    apiV2Request(`/feedbacks/${FEEDBACK_ID}`, {
+      method: "PATCH",
+      body,
+      token,
+      contentType: contentType ?? "application/merge-patch+json",
+    }),
+  );
+}
+
+type ResponseBody = Record<string, unknown> & {
+  code: string;
+  detail: string;
+  errors: unknown[];
+};
+
+async function readBody(response: Response) {
+  return (await response.json()) as ResponseBody;
+}
+
+beforeEach(() => {
+  resetApiV2Doubles();
+  stored = storedRow("new");
+
+  apiV2Prisma.feedback.findFirst.mockImplementation(
+    async ({ where }: { where: Where }) =>
+      matchesStored(where) ? { ...stored } : null,
+  );
+  apiV2Prisma.feedback.findMany.mockImplementation(
+    async ({ where }: { where: Where }) =>
+      matchesStored(where) ? [{ id: stored.id, status: stored.status }] : [],
+  );
+  apiV2Prisma.feedback.updateManyAndReturn.mockImplementation(
+    async ({ where, data }: { where: Where; data: { status: string } }) => {
+      if (!matchesStored(where)) return [];
+      stored = { ...stored, status: data.status };
+      return [{ id: stored.id }];
+    },
+  );
+  apiV2Prisma.feedback.findUniqueOrThrow.mockImplementation(async () => ({
+    id: stored.id,
+    status: stored.status,
+    updatedAt: stored.updatedAt,
+  }));
+  inngestSend.mockResolvedValue(undefined);
+});
+
+describe("PATCH /api/v2/feedbacks/{id}", () => {
+  it("sets the Status and answers 200 with the full Feedback", async () => {
+    const response = await patchRequest({ status: "resolved" });
+
+    expect(response.status).toBe(200);
+    expect(await readBody(response)).toMatchObject({
+      id: FEEDBACK_ID,
+      status: "resolved",
+      description: "The save button does nothing",
+      project: { id: PROJECT_ID, name: "Marketing site" },
+      reviewer: { id: "reviewer_1", name: "Dana" },
+      page_url: "https://client.test/settings",
+    });
+    expect(stored.status).toBe("resolved");
+  });
+
+  it("fans a real change out as one status-changed event attributed to the Agent", async () => {
+    await patchRequest({ status: "archived" });
+
+    expect(inngestSend).toHaveBeenCalledOnce();
+    expect(inngestSend.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({
+        name: "feedback/status-changed",
+        data: {
+          feedbackId: FEEDBACK_ID,
+          newStatus: "archived",
+          previousStatus: "new",
+          actor: "agent",
+        },
+      }),
+    ]);
+  });
+
+  it("succeeds without fan-out when the Feedback already has the Status", async () => {
+    stored = storedRow("resolved");
+
+    const response = await patchRequest({ status: "resolved" });
+
+    expect(response.status).toBe(200);
+    expect((await readBody(response)).status).toBe("resolved");
+    expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when status is absent", async () => {
+    const response = await patchRequest({});
+
+    expect(response.status).toBe(200);
+    expect((await readBody(response)).status).toBe("new");
+    expect(apiV2Prisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("accepts a plain application/json body", async () => {
+    const response = await patchRequest(
+      { status: "resolved" },
+      { contentType: "application/json" },
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses an unknown field with a 400 pointing at it", async () => {
+    const response = await patchRequest({
+      status: "resolved",
+      description: "Rewritten",
+    });
+
+    expect(response.status).toBe(400);
+    expect((await readBody(response)).errors).toEqual([
+      expect.objectContaining({
+        pointer: "#/description",
+        code: "unknown_field",
+      }),
+    ]);
+    expect(stored.status).toBe("new");
+  });
+
+  it("refuses `closed`, a Status v2 does not know", async () => {
+    const response = await patchRequest({ status: "closed" });
+
+    expect(response.status).toBe(400);
+    expect((await readBody(response)).errors).toEqual([
+      expect.objectContaining({ pointer: "#/status" }),
+    ]);
+  });
+
+  it("refuses `null`: a Status cannot be cleared", async () => {
+    const response = await patchRequest({ status: null });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("answers 404 for a Feedback outside the token's coverage", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+    );
+
+    const response = await patchRequest({ status: "resolved" });
+
+    expect(response.status).toBe(404);
+    expect((await readBody(response)).code).toBe("not_found");
+    expect(stored.status).toBe("new");
+    expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for an empty patch outside the token's coverage", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+    );
+
+    const response = await patchRequest({});
+
+    expect(response.status).toBe(404);
+  });
+
+  it("lets a token holding only the legacy feedbacks:update_status set the Status", async () => {
+    seedApiTokenScopes(["feedbacks:update_status"]);
+
+    const response = await patchRequest({ status: "resolved" });
+
+    expect(response.status).toBe(200);
+    expect(stored.status).toBe("resolved");
+  });
+
+  it("lets a legacy ff_agent_ token set the Status", async () => {
+    const response = await patchRequest(
+      { status: "resolved" },
+      { token: LEGACY_API_TOKEN },
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses a token holding neither scope with 403 insufficient_scope", async () => {
+    seedApiTokenScopes(["feedbacks:read", "feedbacks:create"]);
+
+    const response = await patchRequest({ status: "resolved" });
+
+    expect(response.status).toBe(403);
+    expect((await readBody(response)).code).toBe("insufficient_scope");
+    expect(stored.status).toBe("new");
+  });
+
+  it("answers 401 without a token", async () => {
+    const response = await patchRequest(
+      { status: "resolved" },
+      { token: null },
+    );
+
+    expect(response.status).toBe(401);
+  });
+});
