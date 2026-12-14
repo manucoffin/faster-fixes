@@ -7,6 +7,10 @@
   },
   "tags": [
     {
+      "name": "Feedback",
+      "description": "What a Reviewer reported on a page or a Video, and its Status."
+    },
+    {
       "name": "Token",
       "description": "The API token a request authenticates with."
     }
@@ -148,6 +152,552 @@
           "code",
           "detail"
         ]
+      },
+      "Feedback": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status. Ignore a value you do not know: more may be added.",
+            "example": "new"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the Reviewer wrote.",
+            "example": "The save button does nothing."
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ReviewerSummary"
+          },
+          "video_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Video of a video Feedback; `null` on a page Feedback."
+          },
+          "page_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page of a page Feedback; `null` on a video Feedback."
+          },
+          "selection": {
+            "$ref": "#/components/schemas/FeedbackSelection"
+          },
+          "selector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The CSS selector of the element the Reviewer pointed at."
+          },
+          "click_x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "click_y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "viewport_width": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "viewport_height": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "browser_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "browser_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screenshot_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A signed, short-lived link to the Screenshot."
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {},
+            "description": "The page context the Widget captured, as it sent it. `null` on a video Feedback."
+          },
+          "diagnostic_trail": {
+            "$ref": "#/components/schemas/DiagnosticTrail"
+          },
+          "custom_metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The key/value pairs the host site declared, keys as declared. `null` on a video Feedback."
+          },
+          "recording": {
+            "$ref": "#/components/schemas/FeedbackRecording"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-04T09:12:33.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "description",
+          "project",
+          "reviewer",
+          "video_id",
+          "page_url",
+          "selection",
+          "selector",
+          "click_x",
+          "click_y",
+          "viewport_width",
+          "viewport_height",
+          "browser_name",
+          "browser_version",
+          "os",
+          "screenshot_url",
+          "metadata",
+          "diagnostic_trail",
+          "custom_metadata",
+          "recording",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "name": {
+            "type": "string",
+            "example": "Marketing site"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ReviewerSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dana"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "FeedbackSelection": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "start_ms": {
+            "type": "integer",
+            "description": "Where the Selection starts in the Video, in milliseconds."
+          },
+          "end_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Where it ends; `null` for an instant."
+          },
+          "point": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "description": "A point on the frame, normalized 0 to 1."
+          },
+          "area": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "description": "An area on the frame, normalized 0 to 1."
+          }
+        },
+        "required": [
+          "start_ms",
+          "end_ms",
+          "point",
+          "area"
+        ],
+        "description": "Where a video Feedback points: a time range or an instant, and optionally a point or an area of the frame."
+      },
+      "DiagnosticTrail": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "console": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "example": "error"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                },
+                "count": {
+                  "type": "integer",
+                  "description": "How many consecutive identical messages this entry stands for."
+                }
+              },
+              "required": [
+                "level",
+                "message",
+                "occurred_at",
+                "count"
+              ]
+            }
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "example": "POST"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "duration_ms": {
+                  "type": "number"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                }
+              },
+              "required": [
+                "method",
+                "url",
+                "status",
+                "duration_ms",
+                "occurred_at"
+              ]
+            }
+          },
+          "left_out": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "console": {
+                "type": "integer"
+              },
+              "network": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "console",
+              "network"
+            ],
+            "description": "Entries left out of each stream to keep the trail within its budget."
+          }
+        },
+        "required": [
+          "console",
+          "network",
+          "left_out"
+        ],
+        "description": "The console messages and network requests the Widget captured on the page."
+      },
+      "FeedbackRecording": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "narrated"
+            ],
+            "description": "`automatic`: the page's last moments before the Selection. `narrated`: a Recording the Reviewer narrated, the subject of the Feedback."
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "readable": {
+            "type": "boolean",
+            "description": "`false` when the file could not be read; `steps` is then empty."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC."
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "`load`, `click`, `input`, `select`, `submit`, `navigation`, `scroll`, `resize` or `selection`. Ignore a value you do not know.",
+                  "example": "click"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                },
+                "offset_ms": {
+                  "type": "number",
+                  "description": "Zero or negative, relative to the end of the Recording."
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "selector": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gap_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "On a narrated Recording's load after the first: the milliseconds not recorded before it. `null` otherwise."
+                }
+              },
+              "required": [
+                "type",
+                "occurred_at",
+                "offset_ms",
+                "label",
+                "selector",
+                "detail",
+                "gap_ms"
+              ]
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "A signed, short-lived link to the Recording's events file."
+          },
+          "transcript": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "description": "`pending`, `ready`, `empty` or `unavailable`. Ignore a value you do not know."
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sentences": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ISO 8601, UTC."
+                    },
+                    "ended_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ISO 8601, UTC."
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "started_at",
+                    "ended_at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "state",
+              "language",
+              "sentences"
+            ],
+            "description": "The transcript of a narrated Recording; `null` on an automatic one or when the instance does not transcribe."
+          }
+        },
+        "required": [
+          "form",
+          "duration_ms",
+          "readable",
+          "started_at",
+          "ended_at",
+          "steps",
+          "url",
+          "transcript"
+        ],
+        "description": "The Recording of the Feedback, with its steps."
       }
     },
     "parameters": {}
@@ -192,6 +742,132 @@
           },
           "401": {
             "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/{id}": {
+      "get": {
+        "operationId": "getFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Read a Feedback.",
+        "description": "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail and the Recording with its steps. A Feedback of a Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Feedback.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "status": "new",
+                  "description": "The save button does nothing.",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "reviewer": {
+                    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                    "name": "Dana"
+                  },
+                  "video_id": null,
+                  "page_url": "https://client.example/settings",
+                  "selection": null,
+                  "selector": "#save",
+                  "click_x": 412,
+                  "click_y": 230,
+                  "viewport_width": 1280,
+                  "viewport_height": 800,
+                  "browser_name": "Chrome",
+                  "browser_version": "142",
+                  "os": "macOS",
+                  "screenshot_url": "https://assets.example/screenshots/abc.png",
+                  "metadata": {
+                    "elementDescription": "button \"Save\""
+                  },
+                  "diagnostic_trail": {
+                    "console": [
+                      {
+                        "level": "error",
+                        "message": "Save failed",
+                        "occurred_at": "2026-11-04T09:12:30.000Z",
+                        "count": 1
+                      }
+                    ],
+                    "network": [
+                      {
+                        "method": "POST",
+                        "url": "https://client.example/api/settings",
+                        "status": 500,
+                        "duration_ms": 120,
+                        "occurred_at": "2026-11-04T09:12:29.880Z"
+                      }
+                    ],
+                    "left_out": null
+                  },
+                  "custom_metadata": {
+                    "plan": "pro"
+                  },
+                  "recording": null,
+                  "created_at": "2026-11-04T09:12:33.000Z",
+                  "updated_at": "2026-11-05T14:02:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
             "content": {
               "application/problem+json": {
                 "schema": {

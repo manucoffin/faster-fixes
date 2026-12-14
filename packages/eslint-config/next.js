@@ -370,6 +370,9 @@ const serverDeepImportExemptions = [
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted.
   "**/src/server/auth/plugins/organization.tsx",
+  // Composition: an API v2 route calls the domain service it publishes, which
+  // a barrel never exports (ADR-0036: thin handlers over shared services).
+  "**/src/server/api-v2/routes/get-feedback-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

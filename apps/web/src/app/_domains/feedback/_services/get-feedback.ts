@@ -27,7 +27,8 @@ export async function getFeedback(
       projectId: { in: projectIds },
     },
     include: {
-      reviewer: { select: { name: true } },
+      project: { select: { id: true, name: true } },
+      reviewer: { select: { id: true, name: true } },
       video: { select: { title: true } },
       screenshot: { select: { key: true, provider: true, bucket: true } },
       recording: { select: { key: true } },
@@ -51,6 +52,11 @@ export async function getFeedback(
       ...toAgentFeedbackItem(feedback, screenshotUrl),
       recording,
     },
+    // Not part of the v1 item, which publishes neither: API v2 summarises the
+    // Project and the Reviewer and carries the last change.
+    project: feedback.project,
+    reviewer: feedback.reviewer,
+    updatedAt: feedback.updatedAt,
     // Not part of the JSON item: the Markdown rendering names the Video.
     videoTitle: feedback.video?.title ?? null,
     // Not part of the JSON item either: the Markdown rendering tells an

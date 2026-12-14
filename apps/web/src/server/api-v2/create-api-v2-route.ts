@@ -1,9 +1,15 @@
 import { createRoute, type RouteConfig } from "@hono/zod-openapi";
 
 import type { ApiTokenScope } from "../api-tokens/has-api-token-scope";
+import { requireApiTokenScope } from "./require-api-token-scope";
 
 /** One tag per resource: the group of the operation in the reference. */
 export const API_V2_TAGS = [
+  {
+    name: "Feedback",
+    description:
+      "What a Reviewer reported on a page or a Video, and its Status.",
+  },
   {
     name: "Token",
     description: "The API token a request authenticates with.",
@@ -16,7 +22,7 @@ export const BEARER_AUTH_SCHEME = "bearerAuth";
 
 type ApiV2RouteConfig = Omit<
   RouteConfig,
-  "security" | "tags" | "operationId" | "summary" | "description"
+  "security" | "middleware" | "tags" | "operationId" | "summary" | "description"
 > & {
   operationId: string;
   summary: string;
@@ -40,13 +46,16 @@ export function createApiV2Route<
   P extends string,
   R extends ApiV2RouteConfig & { path: P },
 >({ scopes, ...route }: R) {
+  // OpenAPI 3.1 lets a non-OAuth scheme list the roles it requires, and
+  // alternative requirement objects mean "any one of".
+  const security =
+    scopes.length === 0
+      ? [{ [BEARER_AUTH_SCHEME]: [] }]
+      : scopes.map((scope) => ({ [BEARER_AUTH_SCHEME]: [scope] }));
+
   return createRoute({
     ...route,
-    // OpenAPI 3.1 lets a non-OAuth scheme list the roles it requires, and
-    // alternative requirement objects mean "any one of".
-    security:
-      scopes.length === 0
-        ? [{ [BEARER_AUTH_SCHEME]: [] }]
-        : scopes.map((scope) => ({ [BEARER_AUTH_SCHEME]: [scope] })),
+    security,
+    middleware: [requireApiTokenScope(security)] as const,
   });
 }

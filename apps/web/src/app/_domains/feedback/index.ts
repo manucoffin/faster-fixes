@@ -9,6 +9,7 @@ export {
   LegacyFeedbackStatusEnum,
   toLegacyFeedbackStatus,
 } from "./_helpers/legacy-feedback-status";
+export type { GetFeedbackOutput } from "./_services/get-feedback";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
   formatCustomMetadataLines,
