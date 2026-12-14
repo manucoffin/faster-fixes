@@ -78,7 +78,7 @@ describe("createFeedbacks", () => {
         {
           project: "someone-elses",
           organizationId: ORGANIZATION_ID,
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
           feedbacks: [feedbackItem],
         },
         db,
@@ -94,7 +94,7 @@ describe("createFeedbacks", () => {
       {
         project: "proj_public_1",
         organizationId: ORGANIZATION_ID,
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         feedbacks: [feedbackItem],
       },
       db,
@@ -116,7 +116,7 @@ describe("createFeedbacks", () => {
       {
         project: "proj_public_1",
         organizationId: ORGANIZATION_ID,
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         feedbacks: [feedbackItem, feedbackItem],
       },
       db,
@@ -138,7 +138,7 @@ describe("createFeedbacks", () => {
       {
         project: "proj_public_1",
         organizationId: ORGANIZATION_ID,
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         source: "bugherd",
         feedbacks: [feedbackItem],
       },
@@ -176,7 +176,7 @@ describe("createFeedbacks", () => {
       {
         project: "proj_public_1",
         organizationId: ORGANIZATION_ID,
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         feedbacks: [
           {
             ...feedbackItem,
@@ -222,7 +222,7 @@ describe("createFeedbacks", () => {
       {
         project: "proj_public_1",
         organizationId: ORGANIZATION_ID,
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         feedbacks: [feedbackItem],
       },
       db,

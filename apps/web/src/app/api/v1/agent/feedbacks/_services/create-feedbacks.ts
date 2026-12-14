@@ -18,8 +18,8 @@ type CreateFeedbacksInput = {
   project: string;
   /** The Agent token's Organization: the plan the batch is measured against. */
   organizationId: string;
-  /** The projects that Organization owns: the write's whole scope. */
-  organizationProjects: Array<{ id: string; publicId: string }>;
+  /** The Projects of that Organization the API token's coverage reaches: the write's whole scope. */
+  coveredProjects: Array<{ id: string; publicId: string }>;
   reviewerName?: string;
   source?: string;
   feedbacks: CreateFeedbackItemInput[];
@@ -38,14 +38,14 @@ export async function createFeedbacks(
   {
     project,
     organizationId,
-    organizationProjects,
+    coveredProjects,
     reviewerName,
     source,
     feedbacks,
   }: CreateFeedbacksInput,
   db: typeof prisma = prisma,
 ) {
-  const projectId = resolveProjectId(project, organizationProjects);
+  const projectId = resolveProjectId(project, coveredProjects);
 
   if (!projectId) {
     // No period: this copy is the published agent API contract.

@@ -73,7 +73,7 @@ describe("listFeedbacks", () => {
       listFeedbacks(
         {
           project: "someone-elses",
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
         },
         db,
       ),
@@ -85,7 +85,7 @@ describe("listFeedbacks", () => {
     const result = await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
       },
       fakeDb(),
     );
@@ -141,7 +141,7 @@ describe("listFeedbacks", () => {
     ]);
 
     const { items } = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       db,
     );
 
@@ -150,7 +150,7 @@ describe("listFeedbacks", () => {
 
   it("carries the Video title with a video item", async () => {
     const result = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       fakeDb([
         {
           ...feedbackRow,
@@ -170,7 +170,7 @@ describe("listFeedbacks", () => {
 
   it("accepts the project's internal id as well as its public one", async () => {
     const result = await listFeedbacks(
-      { project: "project_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "project_1", coveredProjects: ORGANIZATION_PROJECTS },
       fakeDb([]),
     );
 
@@ -183,7 +183,7 @@ describe("listFeedbacks", () => {
     await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         status: "resolved",
         pageUrl: "https://client.test/checkout",
       },
@@ -207,7 +207,7 @@ describe("listFeedbacks", () => {
     const result = await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         videoId: "video_1",
       },
       db,
@@ -230,7 +230,7 @@ describe("listFeedbacks", () => {
     const db = fakeDb([]);
 
     const result = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       db,
     );
 
@@ -245,7 +245,7 @@ describe("listFeedbacks", () => {
       listFeedbacks(
         {
           project: "proj_public_1",
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
           videoId: "video_1",
         },
         db,

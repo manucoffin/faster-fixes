@@ -4,19 +4,23 @@ import { resolveOrganizationPlan } from "@/server/auth/subscription";
 import { isCloud } from "@/utils/environment/env";
 import { prisma } from "@workspace/db";
 import type { NextResponse } from "next/server";
-import { agentError } from "../_helpers/agent-error";
-import { type AgentScope, hasAgentScope } from "../_helpers/has-agent-scope";
 import {
-  type AuthenticatedAgentToken,
-  findAgentToken,
-} from "./find-agent-token";
-import { updateAgentTokenLastUsed } from "./update-agent-token-last-used";
+  type AuthenticatedApiToken,
+  findApiToken,
+} from "@/server/api-tokens/find-api-token";
+import {
+  type ApiTokenScope,
+  hasApiTokenScope,
+} from "@/server/api-tokens/has-api-token-scope";
+import { agentError } from "../_helpers/agent-error";
+import { updateAgentTokenLastV1Call } from "./update-agent-token-last-v1-call";
 
 type AgentRateLimitKey = "agent:read" | "agent:write";
 
 /**
  * Authenticates an agent request, checks scope, and applies rate limiting.
- * Returns the resolved token on success, or a `NextResponse` to short-circuit
+ * Returns the resolved token on success, its `projects` being the Projects its
+ * coverage reaches, which every v1 service filters by, or a `NextResponse` to short-circuit
  * the handler with the appropriate error.
  *
  * The one agent API service allowed to return a response: its 401, 403 and 429
@@ -29,32 +33,33 @@ type AgentRateLimitKey = "agent:read" | "agent:write";
  */
 export async function requireAgentAuth(
   authHeader: string | null,
-  scope: AgentScope,
+  scope: ApiTokenScope,
   rateLimitKey: AgentRateLimitKey,
-): Promise<AuthenticatedAgentToken | NextResponse> {
-  const agentToken = await findAgentToken(authHeader);
+): Promise<AuthenticatedApiToken | NextResponse> {
+  const agentToken = await findApiToken(authHeader);
   if (!agentToken) {
     return agentError("Unauthorized", "UNAUTHORIZED", 401);
   }
 
   // Not awaited: the stamp is usage telemetry, and a slow or failing write on
-  // it must not slow down or fail the request it describes.
-  updateAgentTokenLastUsed(agentToken.id).catch(() => {});
+  // it must not slow down or fail the request it describes. Recorded before
+  // the scope and budget checks, so a 403 or a 429 counts as a v1 call too.
+  updateAgentTokenLastV1Call(agentToken.id).catch(() => {});
 
-  if (!hasAgentScope(agentToken.scopes, scope)) {
+  if (!hasApiTokenScope(agentToken.scopes, scope)) {
     return agentError("Insufficient permissions", "FORBIDDEN", 403);
   }
 
   if (isCloud()) {
     const plan = await resolveOrganizationPlan(
-      agentToken.organization.id,
+      agentToken.organizationId,
       prisma,
     );
     const kind = rateLimitKey === "agent:write" ? "write" : "read";
     const max = AGENT_API_RATE_LIMITS[plan.planName][kind];
 
     const result = await checkRateLimit(
-      agentToken.organization.id,
+      agentToken.organizationId,
       rateLimitKey,
       max,
     );

@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   try {
     const { projectId, videos } = await listVideos({
       project: parsed.data.project,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
     });
 
     console.info(

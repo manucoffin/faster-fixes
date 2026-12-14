@@ -13,6 +13,8 @@ export const API_TOKEN = "ff_api_v2characterization";
 export const LEGACY_API_TOKEN = "ff_agent_v2characterization";
 export const API_TOKEN_ID = "token_1";
 export const ORGANIZATION_ID = "organization_1";
+export const PROJECT_ID = "project_1";
+export const OTHER_PROJECT_ID = "project_2";
 
 const BASE_URL = "https://app.test/api/v2";
 
@@ -20,8 +22,17 @@ export function tokenHashOf(rawToken: string) {
   return createHash("sha256").update(rawToken).digest("hex");
 }
 
+type ApiTokenRowOverrides = {
+  expiresAt?: Date | null;
+  /** Omitted → the token covers every Project. */
+  chosenProjectIds?: string[];
+};
+
 /** The stored token, as the authentication lookup selects it. */
-export function apiTokenRow(rawToken: string = API_TOKEN) {
+export function apiTokenRow(
+  rawToken: string = API_TOKEN,
+  { expiresAt = null, chosenProjectIds }: ApiTokenRowOverrides = {},
+) {
   return {
     id: API_TOKEN_ID,
     name: "Release bot",
@@ -29,7 +40,24 @@ export function apiTokenRow(rawToken: string = API_TOKEN) {
     tokenHash: tokenHashOf(rawToken),
     organizationId: ORGANIZATION_ID,
     createdAt: new Date("2026-12-01T09:30:00.000Z"),
+    expiresAt,
+    coversAllProjects: chosenProjectIds === undefined,
+    projects: (chosenProjectIds ?? []).map((projectId) => ({ projectId })),
+    organization: {
+      projects: [
+        { id: PROJECT_ID, publicId: "proj_public_1" },
+        { id: OTHER_PROJECT_ID, publicId: "proj_public_2" },
+      ],
+    },
   };
+}
+
+/** Makes the database return `row` for the default token's hash. */
+export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
+  apiV2Prisma.agentToken.findFirst.mockImplementation(
+    async ({ where }: { where: { tokenHash: string } }) =>
+      where.tokenHash === row.tokenHash ? row : null,
+  );
 }
 
 export const apiV2Prisma = {

@@ -10,8 +10,8 @@ import { prisma } from "@workspace/db";
 type UpdateFeedbackStatusInput = {
   feedbackId: string;
   status: FeedbackStatus;
-  /** The projects the Agent token's Organization owns: the write's whole scope. */
-  organizationProjects: Array<{ id: string }>;
+  /** The Projects the API token's coverage reaches: the write's whole scope. */
+  coveredProjects: Array<{ id: string }>;
 };
 
 /**
@@ -21,14 +21,14 @@ type UpdateFeedbackStatusInput = {
  * Project belonging to the token's Organization and records an `agent` actor.
  */
 export async function updateFeedbackStatus(
-  { feedbackId, status, organizationProjects }: UpdateFeedbackStatusInput,
+  { feedbackId, status, coveredProjects }: UpdateFeedbackStatusInput,
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
 ) {
   const feedback = await db.feedback.findFirst({
     where: {
       id: feedbackId,
-      projectId: { in: organizationProjects.map((p) => p.id) },
+      projectId: { in: coveredProjects.map((p) => p.id) },
     },
     select: { id: true, status: true },
   });

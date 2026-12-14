@@ -9,6 +9,8 @@ import {
   agentRequest,
   agentTokenRow,
   blockRateLimit,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   PROJECT_ID,
   PROJECT_PUBLIC_ID,
   resetAgentApiDoubles,
@@ -191,6 +193,31 @@ describe("GET /api/v1/agent/videos", () => {
       error: "Validation failed",
       code: "VALIDATION_ERROR",
     });
+  });
+
+  it("reports a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.video.findMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 to an expired token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(401);
   });
 
   it("reports a project outside the token's organization as not found", async () => {

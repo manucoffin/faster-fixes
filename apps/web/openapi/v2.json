@@ -42,6 +42,27 @@
               "feedbacks:write"
             ]
           },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Projects the token reaches, or `null` when it reaches every Project of the Organization, future ones included.",
+            "example": [
+              "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. `null` when the token never expires. Past this date the token answers `401`.",
+            "example": "2027-03-01T09:30:00.000Z"
+          },
           "created_at": {
             "type": "string",
             "description": "ISO 8601, UTC.",
@@ -52,6 +73,8 @@
           "id",
           "name",
           "scopes",
+          "projects",
+          "expires_at",
           "created_at"
         ]
       },
@@ -72,7 +95,7 @@
           },
           "detail": {
             "type": "string",
-            "example": "The API token is missing, unknown or revoked."
+            "example": "The API token is missing, unknown, revoked or expired."
           },
           "code": {
             "type": "string",
@@ -137,7 +160,7 @@
           "Token"
         ],
         "summary": "Read the calling token.",
-        "description": "Returns the API token the request authenticates with: its name and scopes. Any token may call it. The secret is never returned.",
+        "description": "Returns the API token the request authenticates with: its name, its scopes, the Projects it reaches and its expiry. Any token may call it. The secret is never returned.",
         "security": [
           {
             "bearerAuth": []
@@ -155,6 +178,10 @@
                     "feedbacks:read",
                     "feedbacks:write"
                   ],
+                  "projects": [
+                    "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+                  ],
+                  "expires_at": "2027-03-01T09:30:00.000Z",
                   "created_at": "2026-12-01T09:30:00.000Z"
                 },
                 "schema": {
@@ -164,7 +191,7 @@
             }
           },
           "401": {
-            "description": "The token is missing, unknown or revoked.",
+            "description": "The token is missing, unknown, revoked or expired.",
             "content": {
               "application/problem+json": {
                 "schema": {

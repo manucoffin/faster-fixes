@@ -29,7 +29,7 @@ export const ProblemSchema = z
     title: z.string().openapi({ example: "Unauthorized" }),
     status: z.number().int().openapi({ example: 401 }),
     detail: z.string().openapi({
-      example: "The API token is missing, unknown or revoked.",
+      example: "The API token is missing, unknown, revoked or expired.",
     }),
     code: z.string().openapi({
       description: "Stable, `snake_case` value to test in client code.",

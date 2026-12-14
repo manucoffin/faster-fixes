@@ -7,7 +7,10 @@ import { matchedRoutes } from "hono/route";
 
 import { errorProblem } from "./error-problem";
 import { BEARER_AUTH_SCHEME } from "./create-api-v2-route";
-import { type AuthenticatedApiToken, findApiToken } from "./find-api-token";
+import {
+  type AuthenticatedApiToken,
+  findApiToken,
+} from "../api-tokens/find-api-token";
 import {
   OPENAPI_DOCUMENT_CONFIG,
   OPENAPI_DOCUMENT_PATH,
@@ -56,7 +59,7 @@ const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
       status: 401,
       code: "unauthorized",
       detail:
-        "The API token is missing, unknown or revoked. Send it as `Authorization: Bearer <token>`.",
+        "The API token is missing, unknown, revoked or expired. Send it as `Authorization: Bearer <token>`.",
       requestId: c.get("requestId"),
       headers: { "WWW-Authenticate": "Bearer" },
     });

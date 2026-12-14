@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     const { item, videoTitle, instanceTranscribes, narratedRecordingRemoved } =
       await getFeedback({
         feedbackId: idParsed.data,
-        projectIds: agentToken.organization.projects.map(({ id }) => id),
+        projectIds: agentToken.projects.map(({ id }) => id),
       });
 
     console.info(

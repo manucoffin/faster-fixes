@@ -7,6 +7,8 @@ import {
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   getSignedAssetUrlDouble,
   PROJECT_ID,
   resetAgentApiDoubles,
@@ -213,6 +215,34 @@ describe("GET /api/v1/agent/feedbacks/[id]", () => {
     await expect(response.json()).resolves.toEqual({
       error: "Feedback not found",
       code: "NOT_FOUND",
+    });
+  });
+
+  it("answers a Feedback outside the token's Project coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("answers 401 to an expired token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
     });
   });
 

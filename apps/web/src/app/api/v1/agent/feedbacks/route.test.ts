@@ -10,14 +10,18 @@ import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-r
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   agentApiPrisma,
+  AGENT_TOKEN_ID,
   agentRequest,
   agentTokenRow,
+  API_TOKEN,
   blockRateLimit,
+  expiredAgentTokenRow,
   getSignedAssetUrlDouble,
   inngestSendDouble,
   PROJECT_ID,
   PROJECT_PUBLIC_ID,
   resetAgentApiDoubles,
+  restrictedAgentTokenRow,
   REVIEWER_ID,
   SIGNED_ASSET_URL,
   VIDEO_ID,
@@ -815,5 +819,147 @@ describe("POST /api/v1/agent/feedbacks", () => {
     );
 
     expect(inngestSendDouble).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/v1/agent/feedbacks under the token rules", () => {
+  const lastV1Call = {
+    where: { id: AGENT_TOKEN_ID },
+    data: { lastUsedAt: expect.any(Date), lastV1CallAt: expect.any(Date) },
+  };
+
+  beforeEach(() => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+    agentApiPrisma.feedback.count.mockResolvedValue(0);
+    agentApiPrisma.feedback.create.mockResolvedValue(createdRow);
+    agentApiPrisma.reviewer.findFirst.mockResolvedValue({
+      id: REVIEWER_ID,
+      name: "Imported feedback",
+      isActive: true,
+    });
+  });
+
+  it("accepts an `ff_api_` token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:read"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await GET(agentRequest(LIST_URL, { token: API_TOKEN }));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("still resolves the Project by its internal id", async () => {
+    const response = await GET(
+      agentRequest(
+        `https://app.test/api/v1/agent/feedbacks?project=${PROJECT_ID}`,
+      ),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("lets `feedbacks:write` create a batch", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:write"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        token: API_TOKEN,
+        body: validCreateBody,
+      }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("answers 401 to an expired token and records no v1 call", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
+    });
+    expect(agentApiPrisma.agentToken.update).not.toHaveBeenCalled();
+  });
+
+  it("lists a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.findMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses an import into a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await POST(
+      agentRequest(CREATE_URL, { method: "POST", body: validCreateBody }),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
+  it("records the last v1 call on a 200", async () => {
+    await GET(agentRequest(LIST_URL));
+
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records the last v1 call on a 403", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:create"]),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(403);
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records the last v1 call on a 429", async () => {
+    blockRateLimit();
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(429);
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records nothing on a 401", async () => {
+    const response = await GET(agentRequest(LIST_URL, { token: null }));
+
+    expect(response.status).toBe(401);
+    expect(agentApiPrisma.agentToken.update).not.toHaveBeenCalled();
+  });
+
+  it("answers even when recording the last v1 call fails", async () => {
+    agentApiPrisma.agentToken.update.mockRejectedValue(new Error("db down"));
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
   });
 });

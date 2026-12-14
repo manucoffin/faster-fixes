@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const updated = await updateFeedbackStatus({
       feedbackId: idParsed.data,
       status: parsed.data.status,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
     });
 
     console.info(

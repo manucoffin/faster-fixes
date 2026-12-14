@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   try {
     const { projectId, video, items } = await listFeedbacks({
       project,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
       status,
       pageUrl: page_url,
       videoId,
@@ -111,8 +111,8 @@ export async function POST(req: NextRequest) {
   try {
     const result = await createFeedbacks({
       project,
-      organizationId: agentToken.organization.id,
-      organizationProjects: agentToken.organization.projects,
+      organizationId: agentToken.organizationId,
+      coveredProjects: agentToken.projects,
       reviewerName: reviewer_name,
       source,
       feedbacks,

@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   API_TOKEN,
   API_TOKEN_ID,
+  apiTokenRow,
   apiV2Request,
+  OTHER_PROJECT_ID,
+  seedApiToken,
   resetApiV2Doubles,
 } from "./api-v2-test-doubles";
 
@@ -19,7 +22,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v2/token", () => {
-  it("returns the calling token's id, name, scopes and creation date", async () => {
+  it("returns the calling token's id, name, scopes, coverage, expiry and creation date", async () => {
     const response = await apiV2App.fetch(apiV2Request("/token"));
 
     expect(response.status).toBe(200);
@@ -29,8 +32,36 @@ describe("GET /api/v2/token", () => {
       id: API_TOKEN_ID,
       name: "Release bot",
       scopes: ["feedbacks:read", "feedbacks:write"],
+      projects: null,
+      expires_at: null,
       created_at: "2026-12-01T09:30:00.000Z",
     });
+  });
+
+  it("lists the chosen Projects and the expiry of a restricted token", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, {
+        chosenProjectIds: [OTHER_PROJECT_ID],
+        expiresAt: new Date("2099-03-01T09:30:00.000Z"),
+      }),
+    );
+
+    const response = await apiV2App.fetch(apiV2Request("/token"));
+
+    expect(await response.json()).toMatchObject({
+      projects: [OTHER_PROJECT_ID],
+      expires_at: "2099-03-01T09:30:00.000Z",
+    });
+  });
+
+  it("answers 401 to an expired token", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, { expiresAt: new Date(Date.now() - 1000) }),
+    );
+
+    const response = await apiV2App.fetch(apiV2Request("/token"));
+
+    expect(response.status).toBe(401);
   });
 
   it("never returns the secret, its hash or its last four characters", async () => {

@@ -6,6 +6,8 @@ import {
   apiV2Prisma,
   apiV2Request,
   LEGACY_API_TOKEN,
+  apiTokenRow,
+  seedApiToken,
   resetApiV2Doubles,
 } from "./api-v2-test-doubles";
 
@@ -244,6 +246,34 @@ describe("authentication", () => {
     const { response } = await send(apiV2Request("/notes/abc"));
 
     expect(response.status).toBe(401);
+  });
+
+  it("answers 401 for an expired token, and records no use", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, {
+        expiresAt: new Date(Date.now() - 1000),
+      }),
+    );
+
+    const { response, body } = await send(apiV2Request("/notes/abc"));
+
+    expect(response.status).toBe(401);
+    expect(body).toMatchObject(unauthorized);
+    expect(apiV2Prisma.agentToken.update).not.toHaveBeenCalled();
+  });
+
+  it("accepts a token whose expiry is still ahead", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, {
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    );
+
+    const { response } = await send(
+      apiV2Request("/notes", { method: "POST", body: { title: "Hello" } }),
+    );
+
+    expect(response.status).toBe(201);
   });
 
   it("refuses a token outside the Bearer scheme", async () => {

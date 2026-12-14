@@ -49,7 +49,7 @@ describe("updateFeedbackStatus", () => {
         {
           feedbackId: FEEDBACK_ID,
           status: "resolved",
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
         },
         db,
         convergence,
@@ -67,7 +67,7 @@ describe("updateFeedbackStatus", () => {
       {
         feedbackId: FEEDBACK_ID,
         status: "resolved",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
       },
       db,
       convergence,
@@ -89,7 +89,7 @@ describe("updateFeedbackStatus", () => {
       {
         feedbackId: FEEDBACK_ID,
         status: "in_progress",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
       },
       db,
       convergence,
@@ -117,7 +117,7 @@ describe("updateFeedbackStatus", () => {
       {
         feedbackId: FEEDBACK_ID,
         status: "resolved",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
       },
       db,
       convergence,

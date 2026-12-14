@@ -1,24 +1,6 @@
 import { createRoute, type RouteConfig } from "@hono/zod-openapi";
 
-/**
- * The API token scopes a v2 route may require: one `read` / `write` pair per
- * resource, `comments:reply`, and the two legacy scopes kept on the tokens
- * that hold them (ADR-0038).
- */
-export type ApiV2Scope =
-  | "feedbacks:read"
-  | "feedbacks:write"
-  | "projects:read"
-  | "projects:write"
-  | "reviewers:read"
-  | "reviewers:write"
-  | "webhooks:read"
-  | "webhooks:write"
-  | "comments:read"
-  | "comments:write"
-  | "comments:reply"
-  | "feedbacks:update_status"
-  | "feedbacks:create";
+import type { ApiTokenScope } from "../api-tokens/has-api-token-scope";
 
 /** One tag per resource: the group of the operation in the reference. */
 export const API_V2_TAGS = [
@@ -46,7 +28,7 @@ type ApiV2RouteConfig = Omit<
    * operation's `security` in the OpenAPI document, which the scope check
    * reads back from the route.
    */
-  scopes: readonly ApiV2Scope[];
+  scopes: readonly ApiTokenScope[];
 };
 
 /**

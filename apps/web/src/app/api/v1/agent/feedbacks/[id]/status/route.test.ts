@@ -10,6 +10,9 @@ import {
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
+  API_TOKEN,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   blockRateLimit,
   inngestSendDouble,
   PROJECT_ID,
@@ -219,6 +222,55 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
       error: "Feedback not found",
       code: "NOT_FOUND",
     });
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("reports a feedback outside the token's Project coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("lets an `ff_api_` token holding `feedbacks:write` set the status", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:write"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await POST(
+      agentRequest(STATUS_URL, {
+        method: "POST",
+        token: API_TOKEN,
+        body: { status: "resolved" },
+      }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("answers 401 to an expired token and changes nothing", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(401);
     expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
   });
 

@@ -1014,7 +1014,7 @@ describe("the layer import table", () => {
 
     it("leaves the services the app calls and the route file alone", async () => {
       for (const file of [
-        "src/app/api/v1/agent/_services/find-agent-token.ts",
+        "src/server/api-tokens/find-api-token.ts",
         "src/app/api/v2/[[...route]]/route.ts",
         "src/server/trpc/context.ts",
       ]) {
