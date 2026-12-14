@@ -1,8 +1,17 @@
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  fromLegacyFeedbackStatus,
+  LegacyFeedbackStatusEnum,
+} from "@/app/_domains/feedback";
 import { z } from "zod";
 
+// v1 keeps the legacy Status words: it accepts `closed` and reads it as the
+// Archived Status. Its routes publish with `toLegacyFeedbackStatus`.
+const V1FeedbackStatusSchema = LegacyFeedbackStatusEnum.transform(
+  fromLegacyFeedbackStatus,
+);
+
 export const ListFeedbacksQuerySchema = z.object({
-  status: FeedbackStatusEnum.optional(),
+  status: V1FeedbackStatusSchema.optional(),
   page_url: z.url().optional(),
   video: z.uuid().optional(),
   project: z.string().min(1),
@@ -27,7 +36,7 @@ export const ListVideosQuerySchema = z.object({
 export type ListVideosQueryInput = z.infer<typeof ListVideosQuerySchema>;
 
 export const UpdateFeedbackStatusSchema = z.object({
-  status: FeedbackStatusEnum,
+  status: V1FeedbackStatusSchema,
 });
 
 export type UpdateFeedbackStatusInput = z.infer<
@@ -39,7 +48,7 @@ export const FeedbackIdSchema = z.uuid();
 const FeedbackItemSchema = z.object({
   comment: z.string().trim().min(1),
   pageUrl: z.url(),
-  status: FeedbackStatusEnum.optional(),
+  status: V1FeedbackStatusSchema.optional(),
   selector: z.string().optional(),
   clickX: z.number().optional(),
   clickY: z.number().optional(),

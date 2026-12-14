@@ -1,3 +1,4 @@
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { formatNarratedRecording } from "./format-narrated-recording";
 
 type CreatedFeedbackRow = {
@@ -25,7 +26,7 @@ export function formatCreatedFeedback<Row extends CreatedFeedbackRow>(
 ) {
   return {
     id: feedback.id,
-    status: feedback.status,
+    status: toLegacyFeedbackStatus(feedback.status),
     comment: feedback.comment,
     pageUrl: feedback.pageUrl,
     clickX: feedback.clickX,

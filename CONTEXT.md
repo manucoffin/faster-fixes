@@ -215,7 +215,7 @@ A Feedback's place within its Status column of its Project's board, set by a Use
 _Avoid_: Priority (how urgent the team judges a Feedback, independent of its Rank), Position, Order.
 
 **Archived**:
-A Feedback the team has decided not to act on (won't fix, duplicate, out of scope). Stored in the database as `status = "closed"` for legacy reasons; the literal will be renamed in a future migration. UI label is **Archived** everywhere (status dropdown, kanban action, archive view).
+A Feedback the team has decided not to act on (won't fix, duplicate, out of scope). Stored in the database as `status = "archived"`. API v1, the Widget routes and Webhook Payload version 1 still publish and accept `closed` (ADR-0035). UI label is **Archived** everywhere (status dropdown, kanban action, archive view).
 _Avoid_: Closed, Dismissed, Rejected.
 
 **Restore**:
@@ -392,7 +392,7 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 
 ## Flagged ambiguities
 
-- **"Closed" vs "Archived"** — historically used interchangeably. Resolved: the canonical user-facing term is **Archived**. The DB literal `"closed"` is retained for now to avoid a migration; rename is deferred.
+- **"Closed" vs "Archived"** — historically used interchangeably. Resolved: the canonical user-facing term is **Archived**. The stored literal is `"archived"`; `"closed"` survives only at the three legacy edges (API v1, the Widget routes, Webhook Payload version 1).
 - **"Issue"** — refers exclusively to a tracker-side artifact (GitHub Issue, Linear Issue). Internal app records are **Feedback**, never "issues".
 - **"logs"** — used loosely for the captured browser data. Resolved: the canonical term is **Diagnostic Trail** (console + network), distinct from server-side logs.
 - **"Integration" vs "external system"**: the glossary said "external system" while the UI and the team said "integration". Resolved: **Integration** is the canonical umbrella term; **Tracker** and **Notification channel** are its two categories, and **Installation** and **Project link** apply to both.

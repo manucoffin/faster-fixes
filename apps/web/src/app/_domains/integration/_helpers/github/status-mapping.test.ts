@@ -17,7 +17,7 @@ describe("resolveGitHubStateToWrite", () => {
       write: { state: "closed", stateReason: "completed" },
     },
     {
-      status: "closed",
+      status: "archived",
       write: { state: "closed", stateReason: "not_planned" },
     },
   ];
@@ -39,11 +39,11 @@ describe("isGitHubIssueStateMirroring", () => {
     { issueState: "open", status: "new", mirrors: true },
     { issueState: "open", status: "in_progress", mirrors: true },
     { issueState: "open", status: "resolved", mirrors: false },
-    { issueState: "open", status: "closed", mirrors: false },
+    { issueState: "open", status: "archived", mirrors: false },
     { issueState: "closed", status: "new", mirrors: false },
     { issueState: "closed", status: "in_progress", mirrors: false },
     { issueState: "closed", status: "resolved", mirrors: true },
-    { issueState: "closed", status: "closed", mirrors: true },
+    { issueState: "closed", status: "archived", mirrors: true },
   ];
 
   it.each(rows)(

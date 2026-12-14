@@ -2,6 +2,7 @@ import {
   type FeedbackStatus,
   readAgentTranscript,
   toAgentFeedbackListItem,
+  toLegacyFeedbackStatus,
 } from "@/app/_domains/feedback";
 import { buildFeedbackDashboardUrl } from "@/app/_domains/integration";
 
@@ -73,9 +74,11 @@ export function buildWebhookEventPayload({
   };
   const publishedFeedback = {
     ...item,
-    // The Status this event reports, not a later one the row may hold.
-    status:
+    // The Status this event reports, not a later one the row may hold, in
+    // the words of Payload version 1.
+    status: toLegacyFeedbackStatus(
       event.type === "feedback.status_changed" ? event.status : item.status,
+    ),
     createdAt: item.createdAt.toISOString(),
     recording,
     video: feedback.video && {
@@ -96,7 +99,7 @@ export function buildWebhookEventPayload({
       event.type === "feedback.status_changed"
         ? {
             feedback: publishedFeedback,
-            previousStatus: event.previousStatus,
+            previousStatus: toLegacyFeedbackStatus(event.previousStatus),
             actor: PUBLIC_STATUS_ACTOR[event.actor],
           }
         : { feedback: publishedFeedback },

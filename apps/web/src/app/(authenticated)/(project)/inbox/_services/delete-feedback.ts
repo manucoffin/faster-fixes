@@ -25,7 +25,7 @@ export async function deleteFeedback(
     throw new NotFoundError("Feedback not found.");
   }
 
-  if (feedback.status !== "closed") {
+  if (feedback.status !== "archived") {
     throw new BadRequestError(
       "Only archived feedback can be permanently deleted.",
     );

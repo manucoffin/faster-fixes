@@ -37,7 +37,7 @@ export function resolveTrelloCardWrites(
       };
     // Archived: the list it was archived from is what inbound sync reads, so
     // it stays put.
-    case "closed":
+    case "archived":
       return { closed: true };
   }
 }
@@ -57,11 +57,11 @@ export function isTrelloCardMirroring(
   if (card.archived) {
     // Archiving a resolved card tidies the board, so it still mirrors resolved.
     return (
-      status === "closed" ||
+      status === "archived" ||
       (status === "resolved" && card.listId === mapping.resolvedListId)
     );
   }
-  if (status === "closed") return false;
+  if (status === "archived") return false;
 
   // An unmapped list ("QA", "Blocked") says nothing, so it contradicts no open
   // Status.
@@ -95,7 +95,7 @@ function archivedCardStatus(
   listId: string,
   mapping: TrelloListMapping,
 ): FeedbackStatus | null {
-  return listId === mapping.resolvedListId ? null : "closed";
+  return listId === mapping.resolvedListId ? null : "archived";
 }
 
 function mappedListStatus(

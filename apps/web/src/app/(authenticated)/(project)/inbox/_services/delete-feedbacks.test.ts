@@ -69,7 +69,7 @@ const input = {
 const scopedWhere = {
   id: { in: input.feedbackIds },
   projectId: "project_1",
-  status: "closed",
+  status: "archived",
 };
 
 describe("deleteFeedbacks", () => {

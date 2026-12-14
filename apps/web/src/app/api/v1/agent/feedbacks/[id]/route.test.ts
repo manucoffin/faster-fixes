@@ -186,6 +186,19 @@ describe("GET /api/v1/agent/feedbacks/[id]", () => {
     expect(markdown).not.toContain("---");
   });
 
+  it("publishes an Archived Feedback as closed, in JSON and in markdown", async () => {
+    seedFeedback({ ...feedbackRow, status: "archived" });
+
+    const json = await GET(agentRequest(FEEDBACK_URL), routeContext());
+    const markdown = await GET(
+      agentRequest(`${FEEDBACK_URL}?format=markdown`),
+      routeContext(),
+    );
+
+    await expect(json.json()).resolves.toMatchObject({ status: "closed" });
+    await expect(markdown.text()).resolves.toContain("**Status:** closed");
+  });
+
   it("serves a Feedback on a Video, naming the Video in markdown", async () => {
     seedFeedback({ ...videoFeedbackRow, id: FEEDBACK_ID });
 

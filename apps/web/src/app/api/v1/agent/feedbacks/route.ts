@@ -4,6 +4,7 @@
  * `_services/` functions below stay transport-agnostic.
  */
 
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { formatFeedbackListAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
@@ -52,13 +53,22 @@ export async function GET(req: NextRequest) {
   const { status, page_url, video: videoId, project, format } = parsed.data;
 
   try {
-    const { projectId, video, items } = await listFeedbacks({
+    const {
+      projectId,
+      video,
+      items: domainItems,
+    } = await listFeedbacks({
       project,
       coveredProjects: agentToken.projects,
       status,
       pageUrl: page_url,
       videoId,
     });
+
+    const items = domainItems.map((item) => ({
+      ...item,
+      status: toLegacyFeedbackStatus(item.status),
+    }));
 
     console.info(
       `[agent-api] feedbacks:list tokenId=${agentToken.id} project=${projectId} count=${items.length}`,
@@ -142,7 +152,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         created: result.feedbacks.length,
-        feedbacks: result.feedbacks,
+        feedbacks: result.feedbacks.map((feedback) => ({
+          ...feedback,
+          status: toLegacyFeedbackStatus(feedback.status),
+        })),
         reviewer: result.reviewer,
         atLimit: result.atLimit,
       },

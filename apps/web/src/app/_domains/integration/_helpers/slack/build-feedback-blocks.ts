@@ -17,8 +17,7 @@ export type FeedbackActor = "agent" | "human";
 
 /**
  * Renders a short status badge with an emoji prefix. The resolved state varies
- * by actor so the workspace can tell automated fixes from manual ones. The
- * "closed" status is surfaced as "Archived" per the project glossary.
+ * by actor so the workspace can tell automated fixes from manual ones.
  */
 export function statusBadge(
   status: FeedbackStatus,
@@ -31,7 +30,7 @@ export function statusBadge(
       return "⏳ In progress";
     case "resolved":
       return actor === "agent" ? "🤖 Resolved by agent" : "✅ Resolved";
-    case "closed":
+    case "archived":
       return "🗄️ Archived";
     default: {
       // Exhaustiveness guard: a new FeedbackStatus must update this badge.

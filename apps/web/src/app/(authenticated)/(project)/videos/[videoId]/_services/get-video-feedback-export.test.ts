@@ -130,7 +130,7 @@ describe("getVideoFeedbackExport", () => {
   });
 
   it("includes the Video's Feedback of every Status", async () => {
-    const statuses = ["new", "in_progress", "resolved", "closed"];
+    const statuses = ["new", "in_progress", "resolved", "archived"];
     const db = fakeDb({
       feedback: [
         ...statuses.map((status) => feedbackRow({ id: status, status })),

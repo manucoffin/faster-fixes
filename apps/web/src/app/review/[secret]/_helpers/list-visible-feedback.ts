@@ -9,7 +9,7 @@ type ListedFeedback = {
 // Resolved and archived Feedback stays out of the way until asked for.
 const HIDDEN_BY_DEFAULT: ReadonlySet<FeedbackStatus> = new Set([
   "resolved",
-  "closed",
+  "archived",
 ]);
 
 export function isHiddenByDefault(status: FeedbackStatus) {

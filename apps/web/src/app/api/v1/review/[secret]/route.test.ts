@@ -132,7 +132,7 @@ describe("GET /api/v1/review/:secret", () => {
       }),
       feedbackRow({
         id: "feedback_3",
-        status: "closed",
+        status: "archived",
         comment: "Music is too loud",
         startMs: 0,
         frameX: null,
@@ -180,7 +180,7 @@ describe("GET /api/v1/review/:secret", () => {
       },
       {
         id: "feedback_3",
-        status: "closed",
+        status: "archived",
         comment: "Music is too loud",
         pageUrl: null,
         clickX: null,

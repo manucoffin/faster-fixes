@@ -14,7 +14,7 @@ describe("resolveJiraStateToWrite", () => {
     { status: "new", state: "not_done" },
     { status: "in_progress", state: "not_done" },
     { status: "resolved", state: "done" },
-    { status: "closed", state: "done" },
+    { status: "archived", state: "done" },
   ];
 
   it.each(rows)("writes $state for a $status Feedback", ({ status, state }) => {
@@ -31,15 +31,15 @@ describe("isJiraStatusCategoryMirroring", () => {
     { category: "new", status: "new", mirrors: true },
     { category: "new", status: "in_progress", mirrors: true },
     { category: "new", status: "resolved", mirrors: false },
-    { category: "new", status: "closed", mirrors: false },
+    { category: "new", status: "archived", mirrors: false },
     { category: "indeterminate", status: "new", mirrors: true },
     { category: "indeterminate", status: "in_progress", mirrors: true },
     { category: "indeterminate", status: "resolved", mirrors: false },
-    { category: "indeterminate", status: "closed", mirrors: false },
+    { category: "indeterminate", status: "archived", mirrors: false },
     { category: "done", status: "new", mirrors: false },
     { category: "done", status: "in_progress", mirrors: false },
     { category: "done", status: "resolved", mirrors: true },
-    { category: "done", status: "closed", mirrors: true },
+    { category: "done", status: "archived", mirrors: true },
   ];
 
   it.each(rows)(

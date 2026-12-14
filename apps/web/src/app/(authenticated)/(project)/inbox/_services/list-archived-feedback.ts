@@ -37,7 +37,7 @@ export async function listArchivedFeedback(
 
   const where = {
     projectId,
-    status: "closed",
+    status: "archived",
     ...(search
       ? { comment: { contains: search, mode: "insensitive" as const } }
       : {}),

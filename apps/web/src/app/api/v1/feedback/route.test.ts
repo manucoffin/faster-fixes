@@ -744,6 +744,18 @@ describe("GET /api/v1/feedback", () => {
     });
   });
 
+  it("publishes an Archived Feedback as closed, the word the Widget hides", async () => {
+    widgetApiPrisma.feedback.findMany.mockResolvedValue([
+      { ...listedFeedbackRow, status: "archived" },
+    ]);
+
+    const response = await GET(widgetRequest(ROUTE_URL));
+
+    await expect(response.json()).resolves.toMatchObject({
+      feedback: [{ id: "feedback_1", status: "closed" }],
+    });
+  });
+
   it("gives a Feedback about a narrated Recording its duration, and no other Feedback one", async () => {
     widgetApiPrisma.feedback.findMany.mockResolvedValue([
       {

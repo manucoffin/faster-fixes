@@ -4,6 +4,7 @@
  * `_services/` function below stays transport-agnostic.
  */
 
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     return NextResponse.json({
       id: updated.id,
-      status: updated.status,
+      status: toLegacyFeedbackStatus(updated.status),
       updatedAt: updated.updatedAt,
     });
   } catch (error) {

@@ -212,9 +212,9 @@ describe("deleteFeedbackRecording", () => {
     });
   });
 
-  it("works on a closed Feedback", async () => {
+  it("works on an archived Feedback", async () => {
     const { db, rows } = fakeDb({
-      feedback: { ...withRecording, status: "closed" },
+      feedback: { ...withRecording, status: "archived" },
       assets,
       membership: member,
     });
@@ -222,7 +222,7 @@ describe("deleteFeedbackRecording", () => {
     await deleteFeedbackRecording(input, db);
 
     expect(rows.feedback?.recordingId).toBeNull();
-    expect(rows.feedback?.status).toBe("closed");
+    expect(rows.feedback?.status).toBe("archived");
   });
 
   it("still removes the Recording when storage fails", async () => {
@@ -389,16 +389,16 @@ describe("deleteFeedbackRecording", () => {
       ]);
     });
 
-    it("works on a closed Feedback", async () => {
+    it("works on an archived Feedback", async () => {
       const { db, rows } = setUpNarrated({
         ...withNarratedRecording,
-        status: "closed",
+        status: "archived",
       });
 
       await deleteFeedbackRecording(input, db);
 
       expect(rows.feedback?.recordingId).toBeNull();
-      expect(rows.feedback?.status).toBe("closed");
+      expect(rows.feedback?.status).toBe("archived");
     });
 
     it("refuses a caller who is not a Member and touches nothing", async () => {

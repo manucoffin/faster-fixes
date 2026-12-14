@@ -42,7 +42,7 @@ export async function restoreFeedbacks(
   // refused: a teammate or a Tracker sync may have moved part of a stale
   // selection on already, and Restore must not drag it back to `new`.
   const targets = await db.feedback.findMany({
-    where: { id: { in: feedbackIds }, projectId, status: "closed" },
+    where: { id: { in: feedbackIds }, projectId, status: "archived" },
     select: { id: true },
   });
   const targetIds = targets.map((f) => f.id);
@@ -58,7 +58,7 @@ export async function restoreFeedbacks(
     {
       feedbackIds: targetIds,
       status: "new",
-      onlyFrom: "closed",
+      onlyFrom: "archived",
       actor: "user",
     },
     convergence,

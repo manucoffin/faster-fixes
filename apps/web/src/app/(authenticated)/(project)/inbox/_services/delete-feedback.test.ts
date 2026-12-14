@@ -46,7 +46,7 @@ function fakeDb(
 }
 
 const archived: FakeFeedback = {
-  status: "closed",
+  status: "archived",
   screenshotId: null,
   recordingId: null,
   audioSegments: [],

@@ -249,6 +249,41 @@ describe("GET /api/v1/agent/feedbacks", () => {
     await expect(response.text()).resolves.toContain("# Feedback feedback_1");
   });
 
+  it("publishes an Archived Feedback as closed, in JSON and in markdown", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([
+      { ...feedbackRow, status: "archived" },
+    ]);
+
+    const json = await GET(agentRequest(LIST_URL));
+    const markdown = await GET(agentRequest(`${LIST_URL}&format=markdown`));
+
+    await expect(json.json()).resolves.toMatchObject({
+      feedbacks: [{ status: "closed" }],
+    });
+    const text = await markdown.text();
+    expect(text).toContain("**Status:** closed");
+    expect(text).not.toContain("archived");
+  });
+
+  it("reads the closed filter as the Archived Status", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([]);
+
+    const response = await GET(agentRequest(`${LIST_URL}&status=closed`));
+
+    expect(response.status).toBe(200);
+    expect(agentApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+  });
+
+  it("refuses the archived filter, outside v1's vocabulary", async () => {
+    const response = await GET(agentRequest(`${LIST_URL}&status=archived`));
+
+    expect(response.status).toBe(422);
+  });
+
   it("carries the Custom metadata section in the markdown format", async () => {
     agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
 
@@ -798,6 +833,33 @@ describe("POST /api/v1/agent/feedbacks", () => {
         }),
       }),
     );
+  });
+
+  it("imports a closed item as Archived and answers closed", async () => {
+    agentApiPrisma.feedback.create.mockResolvedValue({
+      ...createdRow,
+      status: "archived",
+    });
+
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        body: {
+          ...validCreateBody,
+          feedbacks: [{ ...validCreateBody.feedbacks[0], status: "closed" }],
+        },
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(agentApiPrisma.feedback.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      feedbacks: [{ status: "closed" }],
+    });
   });
 
   it("reports the caller as at the cap once the batch fills the plan", async () => {

@@ -290,7 +290,7 @@ describe("publishWebhookEvent", () => {
     await publish(statusChanged);
     await publish({
       ...statusChanged,
-      status: "closed",
+      status: "archived",
       previousStatus: "resolved",
     });
 

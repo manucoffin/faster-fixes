@@ -1,3 +1,4 @@
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { inngest } from "@/server/inngest";
 import { buildEvent, feedbackCreatedEvent } from "@/server/inngest/events";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
@@ -73,7 +74,7 @@ export async function createFeedback({
 
   return {
     id: feedback.id,
-    status: feedback.status,
+    status: toLegacyFeedbackStatus(feedback.status),
     comment: feedback.comment,
     pageUrl: feedback.pageUrl,
     clickX: feedback.clickX,

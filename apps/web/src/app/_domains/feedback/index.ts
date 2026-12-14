@@ -5,6 +5,11 @@ export {
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
 export {
+  fromLegacyFeedbackStatus,
+  LegacyFeedbackStatusEnum,
+  toLegacyFeedbackStatus,
+} from "./_helpers/legacy-feedback-status";
+export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
 } from "./_helpers/format-feedback-markdown";

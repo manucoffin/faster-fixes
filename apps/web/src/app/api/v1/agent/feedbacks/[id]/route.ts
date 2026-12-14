@@ -4,6 +4,7 @@
  * `_services/` function below stays transport-agnostic.
  */
 
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { formatFeedbackAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
 import { getFeedback } from "@/app/_domains/feedback/_services/get-feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
@@ -42,11 +43,19 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const { item, videoTitle, instanceTranscribes, narratedRecordingRemoved } =
-      await getFeedback({
-        feedbackId: idParsed.data,
-        projectIds: agentToken.projects.map(({ id }) => id),
-      });
+    const {
+      item: domainItem,
+      videoTitle,
+      instanceTranscribes,
+      narratedRecordingRemoved,
+    } = await getFeedback({
+      feedbackId: idParsed.data,
+      projectIds: agentToken.projects.map(({ id }) => id),
+    });
+    const item = {
+      ...domainItem,
+      status: toLegacyFeedbackStatus(domainItem.status),
+    };
 
     console.info(
       `[agent-api] feedbacks:get tokenId=${agentToken.id} feedbackId=${item.id}`,

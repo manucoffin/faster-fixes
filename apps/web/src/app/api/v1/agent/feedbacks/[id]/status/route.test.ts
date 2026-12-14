@@ -288,6 +288,23 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     });
   });
 
+  it("accepts closed, stores the Archived Status and answers closed", async () => {
+    const response = await POST(
+      statusRequest({ status: "closed" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(agentApiPrisma.feedback.updateManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      status: "closed",
+    });
+  });
+
   it("fans the change out to the integrations as the agent actor", async () => {
     await POST(statusRequest({ status: "in_progress" }), routeContext());
 
