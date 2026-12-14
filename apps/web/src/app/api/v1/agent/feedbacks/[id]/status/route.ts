@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:update_status",
-    "agent:write",
+    "write",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;

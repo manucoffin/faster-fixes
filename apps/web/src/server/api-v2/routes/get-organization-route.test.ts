@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  apiV2Prisma,
+  apiV2Request,
+  ORGANIZATION_ID,
+  resetApiV2Doubles,
+  seedApiTokenScopes,
+} from "../api-v2-test-doubles";
+
+vi.mock("@workspace/db", async () => {
+  const { apiV2Prisma } = await import("../api-v2-test-doubles");
+  return { prisma: apiV2Prisma };
+});
+
+const { apiV2App } = await import("../app");
+
+const NOW = new Date("2026-12-14T10:00:00.000Z");
+
+/** A stored counter whose window opened `minutesAgo` minutes ago. */
+function counterRow(kind: "read" | "write", count: number, minutesAgo: number) {
+  return {
+    key: `v1:api:${kind}:${ORGANIZATION_ID}`,
+    count,
+    lastRequest: BigInt(NOW.getTime() - minutesAgo * 60_000),
+  };
+}
+
+beforeEach(() => {
+  resetApiV2Doubles();
+  vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  apiV2Prisma.project.count.mockResolvedValue(1);
+  apiV2Prisma.member.count.mockResolvedValue(1);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
+describe("GET /api/v2/organization", () => {
+  it("returns the Plan, its ceilings with what is used and the request budget", async () => {
+    apiV2Prisma.rateLimit.findMany.mockResolvedValue([
+      counterRow("read", 128, 30),
+    ]);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: ORGANIZATION_ID,
+      name: "Acme Studio",
+      plan: "free",
+      projects: { limit: 1, used: 1 },
+      members: { limit: 1, used: 1 },
+      request_budget: {
+        reads: {
+          limit: 1000,
+          used: 128,
+          resets_at: "2026-12-14T10:30:00.000Z",
+        },
+        writes: { limit: 300, used: 0, resets_at: null },
+      },
+    });
+  });
+
+  it("publishes null where the Plan has no ceiling", async () => {
+    apiV2Prisma.subscription.findFirst.mockResolvedValue({
+      plan: "agency",
+      status: "active",
+    });
+    apiV2Prisma.project.count.mockResolvedValue(42);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+
+    expect(await response.json()).toMatchObject({
+      plan: "agency",
+      projects: { limit: null, used: 42 },
+      members: { limit: null, used: 1 },
+      request_budget: {
+        reads: { limit: 30000 },
+        writes: { limit: 10000 },
+      },
+    });
+  });
+
+  it("reads a counter whose window has ended as unused, and never past its ceiling", async () => {
+    apiV2Prisma.rateLimit.findMany.mockResolvedValue([
+      counterRow("read", 500, 90),
+      counterRow("write", 5000, 10),
+    ]);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+    const { request_budget } = await response.json();
+
+    expect(request_budget).toEqual({
+      reads: { limit: 1000, used: 0, resets_at: null },
+      writes: {
+        limit: 300,
+        used: 300,
+        resets_at: "2026-12-14T10:50:00.000Z",
+      },
+    });
+  });
+
+  it("answers any token, whatever its scopes", async () => {
+    seedApiTokenScopes([]);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("publishes no ceiling and no budget off the cloud", async () => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+
+    expect(await response.json()).toMatchObject({
+      projects: { limit: null, used: 1 },
+      members: { limit: null, used: 1 },
+      request_budget: {
+        reads: { limit: null, used: 0, resets_at: null },
+        writes: { limit: null, used: 0, resets_at: null },
+      },
+    });
+    expect(apiV2Prisma.rateLimit.findMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 without a token", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request("/organization", { token: null }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+});

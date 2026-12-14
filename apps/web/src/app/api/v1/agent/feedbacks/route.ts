@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:create",
-    "agent:write",
+    "write",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;

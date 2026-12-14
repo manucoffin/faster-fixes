@@ -1,6 +1,8 @@
 import { createRoute, type RouteConfig } from "@hono/zod-openapi";
 
 import type { ApiTokenScope } from "../api-tokens/has-api-token-scope";
+import { RATE_LIMIT_HEADERS } from "./charge-request-budget";
+import { RateLimitProblemSchema } from "./problem";
 import { requireApiTokenScope } from "./require-api-token-scope";
 
 /** One tag per resource: the group of the operation in the reference. */
@@ -11,6 +13,11 @@ export const API_V2_TAGS = [
       "What a Reviewer reported on a page or a Video, and its Status.",
   },
   {
+    name: "Organization",
+    description:
+      "The Organization a token belongs to, its Plan, its ceilings and its request budget.",
+  },
+  {
     name: "Token",
     description: "The API token a request authenticates with.",
   },
@@ -19,6 +26,66 @@ export const API_V2_TAGS = [
 type ApiV2Tag = (typeof API_V2_TAGS)[number]["name"];
 
 export const BEARER_AUTH_SCHEME = "bearerAuth";
+
+/**
+ * The `X-RateLimit-*` headers, registered once as components by the app: on
+ * the cloud every authenticated response carries them.
+ */
+export const RATE_LIMIT_HEADER_COMPONENTS = {
+  [RATE_LIMIT_HEADERS.limit]: {
+    description:
+      "The hourly ceiling of the counter the request was charged to: reads for a `GET`, writes otherwise. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 10000 },
+  },
+  [RATE_LIMIT_HEADERS.remaining]: {
+    description:
+      "Requests left on that counter in the current window. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 9873 },
+  },
+  [RATE_LIMIT_HEADERS.reset]: {
+    description:
+      "When the current window ends, in seconds since the Unix epoch. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 1797238800 },
+  },
+};
+
+const rateLimitHeaderRefs = Object.fromEntries(
+  Object.keys(RATE_LIMIT_HEADER_COMPONENTS).map((name) => [
+    name,
+    { $ref: `#/components/headers/${name}` },
+  ]),
+);
+
+/** The `429` every authenticated operation may answer. */
+const rateLimitedResponse = {
+  description:
+    "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+  headers: {
+    "Retry-After": {
+      description: "Seconds to wait before retrying.",
+      schema: { type: "integer" as const, example: 1800 },
+    },
+    ...rateLimitHeaderRefs,
+  },
+  content: {
+    "application/problem+json": { schema: RateLimitProblemSchema },
+  },
+};
+
+/** Adds the rate-limit headers to every response but the `401`, which is never charged. */
+function withRateLimitHeaders(responses: RouteConfig["responses"]) {
+  return Object.fromEntries(
+    Object.entries(responses).map(([status, response]) => [
+      status,
+      status === "401" || "$ref" in response
+        ? response
+        : {
+            ...response,
+            headers: { ...rateLimitHeaderRefs, ...response.headers },
+          },
+    ]),
+  );
+}
 
 type ApiV2RouteConfig = Omit<
   RouteConfig,
@@ -55,6 +122,11 @@ export function createApiV2Route<
 
   return createRoute({
     ...route,
+    // Typed as declared: the documentation-only additions change no body.
+    responses: {
+      ...withRateLimitHeaders(route.responses),
+      429: rateLimitedResponse,
+    } as R["responses"],
     security,
     middleware: [requireApiTokenScope(security)] as const,
   });

@@ -695,12 +695,12 @@ Each item:
 
 ## Rate limits
 
-Limits are per hour and per Organization, shared by all its API tokens.
+Limits are per hour and per Organization, shared by all its API tokens and by API v1 and v2.
 
-| Operation                                         | Free  | Pro and Agency |
-| ------------------------------------------------- | ----- | -------------- |
-| Read: list feedbacks, get a feedback, list videos | 1,000 | 5,000          |
-| Write: update feedback status, create feedbacks   | 120   | 1,000          |
+| Operation                                         | Free  | Pro    | Agency |
+| ------------------------------------------------- | ----- | ------ | ------ |
+| Read: list feedbacks, get a feedback, list videos | 1,000 | 10,000 | 30,000 |
+| Write: update feedback status, create feedbacks   | 300   | 3,000  | 10,000 |
 
 Over the limit, the API returns `429` with a `Retry-After` header. A self-hosted instance has no rate limit.
 

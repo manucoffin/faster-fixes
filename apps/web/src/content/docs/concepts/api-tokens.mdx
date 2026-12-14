@@ -28,12 +28,12 @@ Each token has fine-grained permissions:
 
 ## Rate limits
 
-| Operation | Free           | Pro and Agency |
-| --------- | -------------- | -------------- |
-| Read      | 1,000 per hour | 5,000 per hour |
-| Write     | 120 per hour   | 1,000 per hour |
+| Operation | Free           | Pro             | Agency          |
+| --------- | -------------- | --------------- | --------------- |
+| Read      | 1,000 per hour | 10,000 per hour | 30,000 per hour |
+| Write     | 300 per hour   | 3,000 per hour  | 10,000 per hour |
 
-Rate limits are tracked per Organization, shared by all its tokens. Exceeding the limit returns a `429 Too Many Requests` response. A self-hosted instance has no rate limit.
+Rate limits are tracked per Organization, shared by all its tokens and by API v1 and v2. Exceeding the limit returns a `429 Too Many Requests` response. A self-hosted instance has no rate limit.
 
 ## Security
 

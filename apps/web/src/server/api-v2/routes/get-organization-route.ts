@@ -1,0 +1,144 @@
+import { z } from "@hono/zod-openapi";
+
+import { getOrganizationCeilings } from "@/app/_domains/organization/_services/get-organization-ceilings";
+import { SubscriptionPlanName } from "@/app/_domains/subscription";
+
+import { getApiRequestBudget } from "../../rate-limit/api-request-budget";
+import { createApiV2Route } from "../create-api-v2-route";
+import { ProblemSchema } from "../problem";
+
+const CeilingSchema = z
+  .object({
+    limit: z.number().int().nullable().openapi({
+      description:
+        "The Plan's ceiling, or `null` where there is none, so always on a self-hosted instance.",
+      example: 5,
+    }),
+    used: z.number().int().openapi({
+      description: "How much of it is used.",
+      example: 3,
+    }),
+  })
+  .openapi("Ceiling");
+
+const RequestCounterSchema = z
+  .object({
+    limit: z.number().int().nullable().openapi({
+      description:
+        "Requests allowed per hour, or `null` on a self-hosted instance, which has no request budget.",
+      example: 10000,
+    }),
+    used: z.number().int().openapi({
+      description: "Requests counted in the current window.",
+      example: 127,
+    }),
+    resets_at: z.string().nullable().openapi({
+      description:
+        "ISO 8601, UTC. When the current window ends, or `null` when no request opened one.",
+      example: "2026-12-14T10:30:00.000Z",
+    }),
+  })
+  .openapi("RequestCounter");
+
+export const OrganizationSchema = z
+  .object({
+    id: z.string().openapi({ example: "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c" }),
+    name: z.string().openapi({ example: "Acme Studio" }),
+    plan: z.enum(Object.values(SubscriptionPlanName)).openapi({
+      description:
+        "The Plan the Organization is on. A self-hosted instance reports `agency`.",
+      example: "pro",
+    }),
+    projects: CeilingSchema.openapi({
+      description: "The Projects ceiling.",
+    }),
+    members: CeilingSchema.openapi({
+      description: "The Members ceiling.",
+    }),
+    request_budget: z
+      .object({
+        reads: RequestCounterSchema,
+        writes: RequestCounterSchema,
+      })
+      .openapi("RequestBudget", {
+        description:
+          "The two hourly counters every API token of the Organization shares, on v1 and v2: a `GET` is a read, any other method a write.",
+      }),
+  })
+  .openapi("Organization");
+
+const ORGANIZATION_EXAMPLE = {
+  id: "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+  name: "Acme Studio",
+  plan: "pro",
+  projects: { limit: 5, used: 3 },
+  members: { limit: 5, used: 2 },
+  request_budget: {
+    reads: {
+      limit: 10000,
+      used: 127,
+      resets_at: "2026-12-14T10:30:00.000Z",
+    },
+    writes: {
+      limit: 3000,
+      used: 0,
+      resets_at: null,
+    },
+  },
+} satisfies z.infer<typeof OrganizationSchema>;
+
+export const getOrganizationRoute = createApiV2Route({
+  method: "get",
+  path: "/organization",
+  operationId: "getOrganization",
+  tags: ["Organization"],
+  summary: "Read the Organization, its Plan and its budget.",
+  description:
+    "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+  scopes: [],
+  responses: {
+    200: {
+      description: "The Organization.",
+      content: {
+        "application/json": {
+          schema: OrganizationSchema,
+          example: ORGANIZATION_EXAMPLE,
+        },
+      },
+    },
+    401: {
+      description: "The token is missing, unknown, revoked or expired.",
+      content: { "application/problem+json": { schema: ProblemSchema } },
+    },
+  },
+});
+
+/** The token's Organization in the `Organization` shape. */
+export async function readOrganization(
+  organizationId: string,
+): Promise<z.infer<typeof OrganizationSchema>> {
+  const organization = await getOrganizationCeilings(organizationId);
+  const budget = await getApiRequestBudget(
+    organizationId,
+    organization.planName,
+  );
+  const counter = (
+    figures: Awaited<ReturnType<typeof getApiRequestBudget>>["reads"],
+  ) => ({
+    limit: figures.limit,
+    used: figures.used,
+    resets_at: figures.resetsAt?.toISOString() ?? null,
+  });
+
+  return {
+    id: organization.id,
+    name: organization.name,
+    plan: organization.planName,
+    projects: organization.projects,
+    members: organization.members,
+    request_budget: {
+      reads: counter(budget.reads),
+      writes: counter(budget.writes),
+    },
+  };
+}

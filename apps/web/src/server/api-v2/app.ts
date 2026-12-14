@@ -10,6 +10,10 @@ import {
 } from "./routes/feedback-markdown";
 import { serializeFeedback } from "./routes/feedback-schema";
 import { getFeedbackRoute, readFeedback } from "./routes/get-feedback-route";
+import {
+  getOrganizationRoute,
+  readOrganization,
+} from "./routes/get-organization-route";
 import { getTokenRoute, serializeToken } from "./routes/get-token-route";
 import {
   listFeedbacksRoute,
@@ -21,6 +25,10 @@ export const apiV2App = createApiV2App();
 
 apiV2App.openapi(getTokenRoute, (c) =>
   c.json(serializeToken(c.get("apiToken")), 200),
+);
+
+apiV2App.openapi(getOrganizationRoute, async (c) =>
+  c.json(await readOrganization(c.get("apiToken").organizationId), 200),
 );
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

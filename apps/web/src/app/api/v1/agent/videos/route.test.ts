@@ -10,6 +10,7 @@ import {
   agentTokenRow,
   blockRateLimit,
   expiredAgentTokenRow,
+  ORGANIZATION_ID,
   restrictedAgentTokenRow,
   PROJECT_ID,
   PROJECT_PUBLIC_ID,
@@ -157,6 +158,13 @@ describe("GET /api/v1/agent/videos", () => {
       error: "Insufficient permissions",
       code: "FORBIDDEN",
     });
+  });
+
+  it("charges the Organization's read counter, the one API v2 shares", async () => {
+    await GET(agentRequest(LIST_URL));
+
+    const [call] = agentApiPrisma.$queryRaw.mock.calls;
+    expect(call).toContain(`v1:api:read:${ORGANIZATION_ID}`);
   });
 
   it("answers a rate limited caller with its retry headers and counters", async () => {

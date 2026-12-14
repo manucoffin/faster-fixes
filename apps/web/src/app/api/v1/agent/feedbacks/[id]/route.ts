@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;

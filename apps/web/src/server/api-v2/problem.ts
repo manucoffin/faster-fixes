@@ -63,6 +63,15 @@ export const PlanLimitProblemSchema = ProblemSchema.extend({
   }),
 }).openapi("PlanLimitProblem");
 
+/** The `429` past the Organization's request budget. */
+export const RateLimitProblemSchema = ProblemSchema.extend({
+  retry_after: z.number().int().openapi({
+    description:
+      "Seconds to wait before retrying, the value of the `Retry-After` header.",
+    example: 1800,
+  }),
+}).openapi("RateLimitProblem");
+
 export type ProblemFieldError = z.infer<typeof ProblemFieldErrorSchema>;
 
 /** RFC 9457 extension members a refusal adds beside `code` and `errors`. */

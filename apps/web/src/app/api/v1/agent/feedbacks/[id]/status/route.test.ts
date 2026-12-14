@@ -150,7 +150,7 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(response.status).toBe(429);
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "retry-after": "1800",
-      "x-ratelimit-limit": "120",
+      "x-ratelimit-limit": "300",
       "x-ratelimit-remaining": "0",
       "x-ratelimit-reset": String(
         Math.floor(new Date("2026-01-01T00:30:00.000Z").getTime() / 1000),
@@ -158,9 +158,9 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     });
     await expect(response.json()).resolves.toEqual({
       error:
-        "Rate limit exceeded. 0 of 120 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
+        "Rate limit exceeded. 0 of 300 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
       code: "RATE_LIMITED",
-      limit: 120,
+      limit: 300,
       remaining: 0,
       retryAfterSeconds: 1800,
       resetAt: "2026-01-01T00:30:00.000Z",

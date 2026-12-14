@@ -11,6 +11,10 @@
       "description": "What a Reviewer reported on a page or a Video, and its Status."
     },
     {
+      "name": "Organization",
+      "description": "The Organization a token belongs to, its Plan, its ceilings and its request budget."
+    },
+    {
       "name": "Token",
       "description": "The API token a request authenticates with."
     }
@@ -21,6 +25,29 @@
         "type": "http",
         "scheme": "bearer",
         "description": "An API token, created in the dashboard."
+      }
+    },
+    "headers": {
+      "X-RateLimit-Limit": {
+        "description": "The hourly ceiling of the counter the request was charged to: reads for a `GET`, writes otherwise. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 10000
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Requests left on that counter in the current window. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 9873
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "When the current window ends, in seconds since the Unix epoch. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 1797238800
+        }
       }
     },
     "schemas": {
@@ -151,6 +178,143 @@
           "pointer",
           "code",
           "detail"
+        ]
+      },
+      "RateLimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "retry_after": {
+                "type": "integer",
+                "description": "Seconds to wait before retrying, the value of the `Retry-After` header.",
+                "example": 1800
+              }
+            },
+            "required": [
+              "retry_after"
+            ]
+          }
+        ]
+      },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Studio"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro",
+              "agency"
+            ],
+            "description": "The Plan the Organization is on. A self-hosted instance reports `agency`.",
+            "example": "pro"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/Ceiling"
+          },
+          "members": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ceiling"
+              },
+              {
+                "description": "The Members ceiling."
+              }
+            ]
+          },
+          "request_budget": {
+            "$ref": "#/components/schemas/RequestBudget"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "plan",
+          "projects",
+          "members",
+          "request_budget"
+        ]
+      },
+      "Ceiling": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The Plan's ceiling, or `null` where there is none, so always on a self-hosted instance.",
+            "example": 5
+          },
+          "used": {
+            "type": "integer",
+            "description": "How much of it is used.",
+            "example": 3
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "description": "The Projects ceiling."
+      },
+      "RequestBudget": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "$ref": "#/components/schemas/RequestCounter"
+          },
+          "writes": {
+            "$ref": "#/components/schemas/RequestCounter"
+          }
+        },
+        "required": [
+          "reads",
+          "writes"
+        ],
+        "description": "The two hourly counters every API token of the Organization shares, on v1 and v2: a `GET` is a read, any other method a write."
+      },
+      "RequestCounter": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Requests allowed per hour, or `null` on a self-hosted instance, which has no request budget.",
+            "example": 10000
+          },
+          "used": {
+            "type": "integer",
+            "description": "Requests counted in the current window.",
+            "example": 127
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. When the current window ends, or `null` when no request opened one.",
+            "example": "2026-12-14T10:30:00.000Z"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "resets_at"
         ]
       },
       "FeedbackList": {
@@ -895,6 +1059,17 @@
         "responses": {
           "200": {
             "description": "The calling token.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/json": {
                 "example": {
@@ -922,6 +1097,135 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/organization": {
+      "get": {
+        "operationId": "getOrganization",
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Read the Organization, its Plan and its budget.",
+        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Organization.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+                  "name": "Acme Studio",
+                  "plan": "pro",
+                  "projects": {
+                    "limit": 5,
+                    "used": 3
+                  },
+                  "members": {
+                    "limit": 5,
+                    "used": 2
+                  },
+                  "request_budget": {
+                    "reads": {
+                      "limit": 10000,
+                      "used": 127,
+                      "resets_at": "2026-12-14T10:30:00.000Z"
+                    },
+                    "writes": {
+                      "limit": 3000,
+                      "used": 0,
+                      "resets_at": null
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
                 }
               }
             }
@@ -1052,6 +1356,17 @@
         "responses": {
           "200": {
             "description": "A page of Feedback.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/json": {
                 "example": {
@@ -1127,6 +1442,17 @@
           },
           "400": {
             "description": "A query parameter is unknown or invalid, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1147,10 +1473,49 @@
           },
           "403": {
             "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
                 }
               }
             }
@@ -1205,6 +1570,17 @@
         "responses": {
           "200": {
             "description": "The Feedback.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/json": {
                 "example": {
@@ -1275,6 +1651,17 @@
           },
           "400": {
             "description": "A query parameter is unknown or invalid.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1295,6 +1682,17 @@
           },
           "403": {
             "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1305,10 +1703,49 @@
           },
           "404": {
             "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
                 }
               }
             }
@@ -1361,6 +1798,17 @@
         "responses": {
           "201": {
             "description": "The batch is imported.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/json": {
                 "example": {
@@ -1429,6 +1877,17 @@
           },
           "400": {
             "description": "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1449,6 +1908,17 @@
           },
           "403": {
             "description": "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1459,10 +1929,49 @@
           },
           "404": {
             "description": "No Project with this id among those the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
                 }
               }
             }

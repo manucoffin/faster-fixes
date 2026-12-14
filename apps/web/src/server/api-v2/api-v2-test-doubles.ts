@@ -72,8 +72,31 @@ export const apiV2Prisma = {
   reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
+  organization: { findUnique: vi.fn() },
+  project: { count: vi.fn() },
+  member: { count: vi.fn() },
+  rateLimit: { findMany: vi.fn() },
+  // The limiter's atomic upsert, the one raw query of the app.
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
+
+/** A request budget counter, as the limiter's raw upsert returns it. */
+function rateLimitRow(count: number, windowStartOffsetMs: number) {
+  return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
+}
+
+/** The request about to be charged is the counter's `count`th of the window. */
+export function allowRequestBudget(count = 1, windowStartOffsetMs = 0) {
+  apiV2Prisma.$queryRaw.mockResolvedValue(
+    rateLimitRow(count, windowStartOffsetMs),
+  );
+}
+
+/** Pushes the counter past any Plan's budget, 30 minutes into the window. */
+export function blockRequestBudget() {
+  apiV2Prisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
+}
 
 /** Replaces `seedApiToken`'s row with one holding only `scopes`. */
 export function seedApiTokenScopes(scopes: string[]) {
@@ -105,6 +128,14 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
   apiV2Prisma.feedback.count.mockResolvedValue(0);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
+  apiV2Prisma.organization.findUnique.mockResolvedValue({
+    id: ORGANIZATION_ID,
+    name: "Acme Studio",
+  });
+  apiV2Prisma.project.count.mockResolvedValue(0);
+  apiV2Prisma.member.count.mockResolvedValue(0);
+  apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
+  allowRequestBudget();
   apiV2Prisma.$transaction.mockImplementation(
     async (operations: Promise<unknown>[]) => Promise.all(operations),
   );
