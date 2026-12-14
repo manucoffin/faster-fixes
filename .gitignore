@@ -64,3 +64,6 @@ _internal/
 # Skill eval workspaces
 packages/skills/*-workspace/
 .claude/worktrees/
+
+# Sandcastle run worktrees. Knip and Prettier do not read .sandcastle/.gitignore.
+.sandcastle/worktrees/
