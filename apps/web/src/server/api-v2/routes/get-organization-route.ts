@@ -92,7 +92,7 @@ export const getOrganizationRoute = createApiV2Route({
   path: "/organization",
   operationId: "getOrganization",
   tags: ["Organization"],
-  summary: "Read the Organization, its Plan and its budget.",
+  summary: "Read the Organization",
   description:
     "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
   scopes: [],

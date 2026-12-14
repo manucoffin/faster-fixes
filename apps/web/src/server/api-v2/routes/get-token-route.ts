@@ -38,7 +38,7 @@ export const getTokenRoute = createApiV2Route({
   path: "/token",
   operationId: "getToken",
   tags: ["Token"],
-  summary: "Read the calling token.",
+  summary: "Read the calling token",
   description:
     "Returns the API token the request authenticates with: its name, its scopes, the Projects it reaches and its expiry. Any token may call it. The secret is never returned.",
   scopes: [],

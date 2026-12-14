@@ -51,7 +51,7 @@ export const listVideosRoute = createApiV2Route({
   path: "/videos",
   operationId: "listVideos",
   tags: ["Video"],
-  summary: "List Videos.",
+  summary: "List Videos",
   description:
     "Returns a page of the Videos of every Project the token covers, newest first by default, narrowed by Project. A Video still uploading is not listed. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
   scopes: ["feedbacks:read"],

@@ -64,6 +64,9 @@ function auditMetadata(operation: Operation, document: AuditedDocument) {
       "the operationId is missing or not of the form listX, getX, createX, updateX or deleteX.",
     (!operation.summary || operation.summary.includes("\n")) &&
       "the summary is missing or longer than one line.",
+    // The summary is the title of the operation's reference page.
+    operation.summary?.endsWith(".") &&
+      "the summary ends with a period: it is a title, not a sentence.",
     !operation.description && "the description is missing.",
     operation.tags?.length !== 1 && "the operation needs exactly one tag.",
     operation.tags?.length === 1 &&

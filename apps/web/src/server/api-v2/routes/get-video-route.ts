@@ -16,7 +16,7 @@ export const getVideoRoute = createApiV2Route({
   path: "/videos/{id}",
   operationId: "getVideo",
   tags: ["Video"],
-  summary: "Read a Video.",
+  summary: "Read a Video",
   description:
     "Returns one Video with its Project and the count of its open Feedback. List its Feedback with `GET /feedbacks?video={id}`. A Video of a Project the token does not cover, or still uploading, answers `404`.",
   scopes: ["feedbacks:read"],

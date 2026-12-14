@@ -49,7 +49,7 @@ export const updateFeedbackRoute = createApiV2Route({
   path: "/feedbacks/{id}",
   operationId: "updateFeedback",
   tags: ["Feedback"],
-  summary: "Update a Feedback.",
+  summary: "Update a Feedback",
   description:
     "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
   scopes: ["feedbacks:write", "feedbacks:update_status"],

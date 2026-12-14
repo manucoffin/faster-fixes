@@ -1,0 +1,73 @@
+---
+title: Errors
+description: Every error answers with a problem body, a stable code and the request id.
+metaTitle: Errors in the Faster Fixes API
+---
+
+Every error answers with an HTTP status of `400` or above and a body of type `application/problem+json`, following [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is invalid. See `errors` for each faulty field.",
+  "code": "validation_failed",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "errors": [
+    {
+      "pointer": "#/items/0/title",
+      "code": "required",
+      "detail": "This field is required."
+    }
+  ]
+}
+```
+
+| Field        | Description                                                                |
+| ------------ | -------------------------------------------------------------------------- |
+| `type`       | Always `about:blank`.                                                      |
+| `title`      | The phrase of the HTTP status.                                             |
+| `status`     | The HTTP status.                                                           |
+| `detail`     | A sentence explaining this occurrence. It may be reworded: do not test it. |
+| `code`       | A stable `snake_case` value. Test this one in your code.                   |
+| `request_id` | The `X-Request-Id` of the response.                                        |
+| `errors`     | On validation failures only: one entry per faulty field.                   |
+
+Some codes add fields of their own, such as `retry_after` on `rate_limited` or `limit` on `plan_limit_reached`.
+
+## Field errors
+
+When a request fails validation, `errors` lists each faulty field with:
+
+- `pointer`: where the faulty value is. A JSON Pointer into the body (`#/items/0/title`), `?name` for a query parameter, `param:name` for a path parameter, `header:Name` for a header.
+- `code`: why, in `snake_case`, such as `required`, `unknown_field` or `invalid_type`.
+- `detail`: a sentence for a human.
+
+## Codes
+
+New codes may be added. Handle an unknown `code` by its HTTP status.
+
+| Status | `code`                            | When                                                                                                                         |
+| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `validation_failed`               | A parameter, a header or the body is invalid. See `errors`.                                                                  |
+| `400`  | `invalid_json`                    | The body could not be read as JSON.                                                                                          |
+| `400`  | `invalid_cursor`                  | The cursor is unreadable, or was issued for other filters or another sort. See [Pagination](/docs/api-reference/pagination). |
+| `400`  | `bad_request`                     | The request cannot be carried out as sent.                                                                                   |
+| `401`  | `unauthorized`                    | The token is missing, unknown, revoked or expired.                                                                           |
+| `403`  | `insufficient_scope`              | The token lacks the scope the operation requires. `detail` names it.                                                         |
+| `403`  | `plan_limit_reached`              | The Plan's ceiling is reached. `resource`, `limit` and `current` give the figures.                                           |
+| `403`  | `forbidden`                       | The operation is not allowed.                                                                                                |
+| `404`  | `not_found`                       | The route or the resource does not exist, or is outside the token's Project coverage.                                        |
+| `405`  | `method_not_allowed`              | The route does not serve this method. The `Allow` header lists those it serves.                                              |
+| `409`  | `idempotency_request_in_progress` | A request with the same `Idempotency-Key` is still running. See [Idempotency](/docs/api-reference/idempotency).              |
+| `409`  | `conflict`                        | The request conflicts with the current state of the resource.                                                                |
+| `412`  | `precondition_failed`             | A condition the operation requires is not met.                                                                               |
+| `415`  | `unsupported_media_type`          | The body is not sent as `application/json`.                                                                                  |
+| `422`  | `idempotency_key_reused`          | The `Idempotency-Key` was sent with another request in the last 24 hours.                                                    |
+| `429`  | `rate_limited`                    | The Organization's request budget is used up. See [Rate limits](/docs/api-reference/rate-limits).                            |
+| `500`  | `internal_error`                  | Something went wrong on our side.                                                                                            |
+
+## Request id
+
+Every response, success or error, carries an `X-Request-Id` header. Error bodies repeat it as `request_id`. Log it with your errors, and quote it when you contact support: it identifies the request in our logs.

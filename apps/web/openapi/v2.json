@@ -1171,7 +1171,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Read the calling token.",
+        "summary": "Read the calling token",
         "description": "Returns the API token the request authenticates with: its name, its scopes, the Projects it reaches and its expiry. Any token may call it. The secret is never returned.",
         "security": [
           {
@@ -1260,7 +1260,7 @@
         "tags": [
           "Organization"
         ],
-        "summary": "Read the Organization, its Plan and its budget.",
+        "summary": "Read the Organization",
         "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
         "security": [
           {
@@ -1361,7 +1361,7 @@
         "tags": [
           "Feedback"
         ],
-        "summary": "List Feedback.",
+        "summary": "List Feedback",
         "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL or Video. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
         "security": [
           {
@@ -1651,7 +1651,7 @@
         "tags": [
           "Feedback"
         ],
-        "summary": "Read a Feedback.",
+        "summary": "Read a Feedback",
         "description": "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail and the Recording with its steps. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
@@ -1879,7 +1879,7 @@
         "tags": [
           "Feedback"
         ],
-        "summary": "Update a Feedback.",
+        "summary": "Update a Feedback",
         "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
         "security": [
           {
@@ -2105,7 +2105,7 @@
         "tags": [
           "Feedback"
         ],
-        "summary": "Import Feedback.",
+        "summary": "Import Feedback",
         "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
         "security": [
           {
@@ -2397,7 +2397,7 @@
         "tags": [
           "Video"
         ],
-        "summary": "List Videos.",
+        "summary": "List Videos",
         "description": "Returns a page of the Videos of every Project the token covers, newest first by default, narrowed by Project. A Video still uploading is not listed. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
         "security": [
           {
@@ -2594,7 +2594,7 @@
         "tags": [
           "Video"
         ],
-        "summary": "Read a Video.",
+        "summary": "Read a Video",
         "description": "Returns one Video with its Project and the count of its open Feedback. List its Feedback with `GET /feedbacks?video={id}`. A Video of a Project the token does not cover, or still uploading, answers `404`.",
         "security": [
           {

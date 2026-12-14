@@ -5,7 +5,7 @@ import { auditOpenApiDocument } from "./audit-openapi-document";
 function completeOperation() {
   return {
     operationId: "updateFeedback",
-    summary: "Update a Feedback.",
+    summary: "Update a Feedback",
     description: "Changes the fields sent and returns the Feedback.",
     tags: ["Feedback"],
     security: [{ bearerAuth: ["feedbacks:write"] }],
@@ -60,7 +60,8 @@ describe("auditOpenApiDocument", () => {
       "operationId",
     ],
     ["a missing summary", { summary: undefined }, "summary"],
-    ["a summary over two lines", { summary: "Update.\nThen more." }, "summary"],
+    ["a summary over two lines", { summary: "Update\nThen more" }, "summary"],
+    ["a summary ending with a period", { summary: "Update." }, "period"],
     ["a missing description", { description: "" }, "description"],
     ["no tag", { tags: [] }, "exactly one tag"],
     ["two tags", { tags: ["Feedback", "Video"] }, "exactly one tag"],

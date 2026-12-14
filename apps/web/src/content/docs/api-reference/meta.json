@@ -1,4 +1,17 @@
 {
   "title": "API Reference",
-  "pages": ["rest-api", "widget-api"]
+  "pages": [
+    "overview",
+    "authentication",
+    "pagination",
+    "errors",
+    "idempotency",
+    "rate-limits",
+    "v2/feedback",
+    "v2/video",
+    "v2/token",
+    "v2/organization",
+    "rest-api",
+    "widget-api"
+  ]
 }

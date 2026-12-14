@@ -33,7 +33,7 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Do my clients need an account to use the MCP server?",
     answer:
-      "No. The MCP server uses an API token scoped to your project. Clients never touch the agent or the token. They only use the Faster Fixes feedback widget on your site.",
+      "No. The MCP server uses an API token of your organization, which you can restrict to the projects the agent works on. Clients never touch the agent or the token. They only use the Faster Fixes feedback widget on your site.",
   },
   {
     question: "Can I point the MCP server at a self-hosted instance?",

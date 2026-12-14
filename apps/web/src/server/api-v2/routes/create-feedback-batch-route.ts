@@ -98,7 +98,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
   path: "/feedbacks/batch",
   operationId: "createFeedbackBatch",
   tags: ["Feedback"],
-  summary: "Import Feedback.",
+  summary: "Import Feedback",
   description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
   scopes: ["feedbacks:write", "feedbacks:create"],
   request: {

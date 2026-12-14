@@ -82,7 +82,7 @@ export const listFeedbacksRoute = createApiV2Route({
   path: "/feedbacks",
   operationId: "listFeedbacks",
   tags: ["Feedback"],
-  summary: "List Feedback.",
+  summary: "List Feedback",
   description:
     "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL or Video. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
   scopes: ["feedbacks:read"],

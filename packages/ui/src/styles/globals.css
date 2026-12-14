@@ -6,6 +6,7 @@
 @import "tw-animate-css";
 @import "fumadocs-ui/css/shadcn.css";
 @import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
 
 /* renamed to avoid conflict with fumadocs' built-in prose plugin */
 @plugin "@tailwindcss/typography" {

@@ -21,7 +21,7 @@ export const getFeedbackRoute = createApiV2Route({
   path: "/feedbacks/{id}",
   operationId: "getFeedback",
   tags: ["Feedback"],
-  summary: "Read a Feedback.",
+  summary: "Read a Feedback",
   description:
     "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail and the Recording with its steps. A Feedback of a Project the token does not cover answers `404`.",
   scopes: ["feedbacks:read"],

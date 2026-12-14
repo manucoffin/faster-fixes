@@ -1,0 +1,71 @@
+---
+title: Pagination
+description: Read a list page by page with limit and cursor, order it with sort, and narrow it with filters.
+metaTitle: Paginate lists in the Faster Fixes API
+---
+
+Every list operation returns one page at a time, in the same envelope:
+
+```json
+{
+  "data": [{ "id": "f3a9c2d1-...", "created_at": "2026-11-04T09:12:33.000Z" }],
+  "next_cursor": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+}
+```
+
+`data` holds the items of the page. `next_cursor` reads the next page, and is `null` on the last page. A list carries no total count.
+
+## Page size: `limit`
+
+`limit` sets how many items a page holds: 50 by default, 100 at most. A `limit` above 100 is not refused: it is read as 100.
+
+## Next page: `cursor`
+
+To read the next page, send the `next_cursor` of the previous page as `cursor`, with the same filters and the same `sort`:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?status=new&cursor=eyJ2IjoiMjAy..." \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+A cursor is opaque: do not build or edit one. It does not expire, so you can resume paging later.
+
+A cursor is valid only for the filters and the sort of the request that returned it. Sent with other filters, another `sort`, or altered, it answers `400` `invalid_cursor`. To start over, omit `cursor`.
+
+```js
+let cursor = null;
+do {
+  const url = new URL("https://www.faster-fixes.com/api/v2/feedbacks");
+  url.searchParams.set("status", "new");
+  if (cursor) url.searchParams.set("cursor", cursor);
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${process.env.FASTER_FIXES_TOKEN}` },
+  });
+  const page = await response.json();
+  for (const feedback of page.data) {
+    // Handle each Feedback.
+  }
+  cursor = page.next_cursor;
+} while (cursor);
+```
+
+## Order: `sort`
+
+`sort` names the field a list is ordered by. Prefix it with `-` for descending order. Lists accept `created_at` and `updated_at`, and default to `-created_at`, newest first.
+
+Items sharing a value are ordered by `id`, so the order is stable and paging never skips or repeats an item.
+
+## Filters
+
+Each filter is one query parameter, named after the field it narrows. A filter takes one value, or several separated by commas:
+
+```
+GET /feedbacks?status=new,in_progress&project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f
+```
+
+Several values of one filter match any of them. Several filters must all match. The reference page of each list names its filters.
+
+A Project is filtered by its `id`. The public ID of a Project, `proj_...`, is not accepted.
+
+Query parameters are checked strictly: an unknown parameter answers `400` `validation_failed`, with an `unknown_field` entry in `errors`. A misspelled filter never returns an unfiltered list.

@@ -13,12 +13,25 @@ import { getDocsMDXComponents } from "mdx-components";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { OpenAPIPage } from "./_components/openapi-page.client";
 import { docsHowToSchemas } from "./_features/docs-how-to-schemas";
 
 export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
   const { slug } = await params;
   const page = source.getPage(slug);
   if (!page) notFound();
+
+  if (page.type === "openapi") {
+    return (
+      <DocsPage full>
+        <DocsTitle>{page.data.title}</DocsTitle>
+        {/* The operation's description opens the generated page itself. */}
+        <DocsBody className="pb-12">
+          <OpenAPIPage {...page.data.getOpenAPIPageProps()} />
+        </DocsBody>
+      </DocsPage>
+    );
+  }
 
   const MDX = page.data.body;
   const slugKey = page.slugs.join("/");
@@ -72,13 +85,23 @@ export async function generateMetadata(
 
   // Sidebar labels ("Introduction") make weak SERP snippets, so metaTitle /
   // metaDescription override the snippet without changing the navigation.
-  const title = page.data.metaTitle ?? page.data.title;
-  const description = page.data.metaDescription ?? page.data.description;
+  const { title, description, noindex } =
+    page.type === "docs"
+      ? {
+          title: page.data.metaTitle ?? page.data.title,
+          description: page.data.metaDescription ?? page.data.description,
+          noindex: page.data.noindex,
+        }
+      : {
+          title: page.data.title,
+          description: page.data.description,
+          noindex: false,
+        };
 
   return {
     title,
     description,
-    ...(page.data.noindex && { robots: { index: false, follow: true } }),
+    ...(noindex && { robots: { index: false, follow: true } }),
     alternates: {
       canonical: `${APP_URL}${canonicalPath}`,
     },
