@@ -4,6 +4,7 @@ import {
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  fakeKeysetFindMany,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -89,62 +90,8 @@ function feedbackRow(
   };
 }
 
-type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
-type Where = Record<string, unknown> & { OR?: Where[] };
-
-function compare(a: unknown, b: unknown) {
-  const left = a instanceof Date ? a.getTime() : String(a);
-  const right = b instanceof Date ? b.getTime() : String(b);
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
-function matches(row: Row, where: Where): boolean {
-  return Object.entries(where).every(([key, condition]) => {
-    if (key === "OR") {
-      return (condition as Where[]).some((branch) => matches(row, branch));
-    }
-    const value = row[key as keyof Row];
-    if (condition instanceof Date || typeof condition !== "object") {
-      return compare(value, condition) === 0;
-    }
-    const { lt, gt, in: among } = condition as Comparison;
-    if (among) return among.includes(value);
-    if (lt !== undefined) return compare(value, lt) < 0;
-    if (gt !== undefined) return compare(value, gt) > 0;
-    return true;
-  });
-}
-
-/**
- * Stands in for Postgres: applies the `where`, the `orderBy` and the `take`
- * the service sends, so the keyset condition itself is exercised.
- */
 function seedFeedbacks(rows: Row[]) {
-  apiV2Prisma.feedback.findMany.mockImplementation(
-    async ({
-      where,
-      orderBy,
-      take,
-    }: {
-      where: Where;
-      orderBy: Record<string, "asc" | "desc">[];
-      take: number;
-    }) =>
-      rows
-        .filter((row) => matches(row, where))
-        .sort((a, b) => {
-          for (const order of orderBy) {
-            const [[key, direction]] = Object.entries(order) as [
-              [keyof Row, "asc" | "desc"],
-            ];
-            const result = compare(a[key], b[key]);
-            if (result !== 0) return direction === "asc" ? result : -result;
-          }
-          return 0;
-        })
-        .slice(0, take),
-  );
+  apiV2Prisma.feedback.findMany.mockImplementation(fakeKeysetFindMany(rows));
 }
 
 type ListBody = {

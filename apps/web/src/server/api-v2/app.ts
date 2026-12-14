@@ -15,10 +15,13 @@ import {
   readOrganization,
 } from "./routes/get-organization-route";
 import { getTokenRoute, serializeToken } from "./routes/get-token-route";
+import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
   listFeedbacksRoute,
   readFeedbackPage,
 } from "./routes/list-feedbacks-route";
+import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
+import { serializeVideo } from "./routes/video-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
 export const apiV2App = createApiV2App();
@@ -67,4 +70,20 @@ apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
     c.get("apiToken"),
   );
   return c.json({ data: feedbacks.map(serializeFeedback) }, 201);
+});
+
+apiV2App.openapi(listVideosRoute, async (c) => {
+  const { videos, nextCursor } = await readVideoPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: videos.map(serializeVideo), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getVideoRoute, async (c) => {
+  const video = await readVideo(c.req.valid("param").id, c.get("apiToken"));
+  return c.json(serializeVideo(video), 200);
 });

@@ -70,6 +70,7 @@ export const apiV2Prisma = {
     create: vi.fn(),
   },
   reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  video: { findFirst: vi.fn(), findMany: vi.fn() },
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
   organization: { findUnique: vi.fn() },
@@ -127,6 +128,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.findMany.mockResolvedValue([]);
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
   apiV2Prisma.feedback.count.mockResolvedValue(0);
+  apiV2Prisma.video.findFirst.mockResolvedValue(null);
+  apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
   apiV2Prisma.organization.findUnique.mockResolvedValue({
     id: ORGANIZATION_ID,
@@ -164,4 +167,57 @@ export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
   }
 
   return new Request(`${BASE_URL}${path}`, { method, headers, body: payload });
+}
+
+type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
+type Where = Record<string, unknown> & { OR?: Where[] };
+type FindManyArgs = {
+  where: Where;
+  orderBy: Record<string, "asc" | "desc">[];
+  take: number;
+};
+
+function compare(a: unknown, b: unknown) {
+  const left = a instanceof Date ? a.getTime() : String(a);
+  const right = b instanceof Date ? b.getTime() : String(b);
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+function matches(row: Record<string, unknown>, where: Where): boolean {
+  return Object.entries(where).every(([key, condition]) => {
+    if (key === "OR") {
+      return (condition as Where[]).some((branch) => matches(row, branch));
+    }
+    const value = row[key];
+    if (condition instanceof Date || typeof condition !== "object") {
+      return compare(value, condition) === 0;
+    }
+    const { lt, gt, in: among } = condition as Comparison;
+    if (among) return among.includes(value);
+    if (lt !== undefined) return compare(value, lt) < 0;
+    if (gt !== undefined) return compare(value, gt) > 0;
+    return true;
+  });
+}
+
+/**
+ * Stands in for Postgres on a list: applies the `where`, the `orderBy` and the
+ * `take` the service sends, so the keyset condition itself is exercised.
+ */
+export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
+  return async ({ where, orderBy, take }: FindManyArgs) =>
+    rows
+      .filter((row) => matches(row, where))
+      .sort((a, b) => {
+        for (const order of orderBy) {
+          const [[key, direction]] = Object.entries(order) as [
+            [string, "asc" | "desc"],
+          ];
+          const result = compare(a[key], b[key]);
+          if (result !== 0) return direction === "asc" ? result : -result;
+        }
+        return 0;
+      })
+      .slice(0, take);
 }

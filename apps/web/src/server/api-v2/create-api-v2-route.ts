@@ -21,6 +21,11 @@ export const API_V2_TAGS = [
     name: "Token",
     description: "The API token a request authenticates with.",
   },
+  {
+    name: "Video",
+    description:
+      "A file uploaded into a Project for Reviewers to give Feedback on.",
+  },
 ] as const;
 
 type ApiV2Tag = (typeof API_V2_TAGS)[number]["name"];

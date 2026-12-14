@@ -550,6 +550,8 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/list-feedbacks-route.ts",
       "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
       "**/src/server/api-v2/routes/get-organization-route.ts",
+      "**/src/server/api-v2/routes/list-videos-route.ts",
+      "**/src/server/api-v2/routes/get-video-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
@@ -620,6 +622,8 @@ describe("the server folder import lock", () => {
       "src/server/api-v2/routes/list-feedbacks-route.ts",
       "src/server/api-v2/routes/create-feedback-batch-route.ts",
       "src/server/api-v2/routes/get-organization-route.ts",
+      "src/server/api-v2/routes/list-videos-route.ts",
+      "src/server/api-v2/routes/get-video-route.ts",
       "src/server/trpc/domain-error-mapping.test.ts",
     ]) {
       expect([file, await restrictedImportsFor(file, DEEP)]).toEqual([
