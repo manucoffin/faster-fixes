@@ -74,6 +74,8 @@ export const integrationsRouter = router({
           name: input.name,
           scopes: input.scopes,
           expiry: input.expiry,
+          coversAllProjects: input.coversAllProjects,
+          projectIds: input.projectIds,
           userId: ctx.session.user.id,
         }),
       ),

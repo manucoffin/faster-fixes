@@ -6,6 +6,8 @@ const valid = {
   name: "Claude Code",
   scopes: ["feedbacks:read"],
   expiry: "never",
+  coversAllProjects: true,
+  projectIds: [],
 };
 
 describe("CreateAgentTokenSchema", () => {
@@ -52,5 +54,36 @@ describe("CreateAgentTokenSchema", () => {
     expect(
       CreateAgentTokenSchema.safeParse({ ...valid, expiry: "7" }).success,
     ).toBe(false);
+  });
+
+  it("refuses a chosen list with no Project, on the projectIds field", () => {
+    const result = CreateAgentTokenSchema.safeParse({
+      ...valid,
+      coversAllProjects: false,
+      projectIds: [],
+    });
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["projectIds"],
+        message: "Choose at least one project.",
+      }),
+    ]);
+  });
+
+  it("refuses the webhook scopes with a chosen list, on the scopes field", () => {
+    const result = CreateAgentTokenSchema.safeParse({
+      ...valid,
+      scopes: ["webhooks:read"],
+      coversAllProjects: false,
+      projectIds: ["project_1"],
+    });
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["scopes"],
+        message: "Webhook access requires a token covering every project.",
+      }),
+    ]);
   });
 });

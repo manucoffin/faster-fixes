@@ -20,6 +20,15 @@ export const API_TOKEN_SCOPES = [
   "comments:reply",
 ] as const;
 
+/**
+ * Scopes whose operations reach the whole Organization, so they need a token
+ * covering every Project and cannot be selected once a list is chosen.
+ */
+export const FullCoverageScopeSchema = z.enum([
+  "webhooks:read",
+  "webhooks:write",
+] satisfies (typeof API_TOKEN_SCOPES)[number][]);
+
 export const API_TOKEN_EXPIRIES = ["never", "30", "90", "365"] as const;
 
 export const CreateAgentTokenSchema = z
@@ -31,6 +40,9 @@ export const CreateAgentTokenSchema = z
       .min(1, "Select at least one permission."),
     // Days until the token expires, or `never`.
     expiry: z.enum(API_TOKEN_EXPIRIES),
+    // Project coverage: every Project, future ones included, or the list.
+    coversAllProjects: z.boolean(),
+    projectIds: z.array(z.string()),
   })
   .refine(
     ({ scopes }) =>
@@ -38,6 +50,20 @@ export const CreateAgentTokenSchema = z
     {
       path: ["scopes"],
       message: "Replying to comments requires write access to comments.",
+    },
+  )
+  .refine(
+    ({ coversAllProjects, projectIds }) =>
+      coversAllProjects || projectIds.length > 0,
+    { path: ["projectIds"], message: "Choose at least one project." },
+  )
+  .refine(
+    ({ coversAllProjects, scopes }) =>
+      coversAllProjects ||
+      !scopes.some((scope) => FullCoverageScopeSchema.safeParse(scope).success),
+    {
+      path: ["scopes"],
+      message: "Webhook access requires a token covering every project.",
     },
   );
 

@@ -35,10 +35,12 @@ import { Plus } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { isFullCoverageScope } from "../../_helpers/is-full-coverage-scope";
 import {
   CreateAgentTokenSchema,
   type CreateAgentTokenInput,
 } from "../../_services/create-agent-token.schema";
+import { ProjectCoverageFields } from "../project-coverage/project-coverage-fields.client";
 import { AGENT_TOKEN_EXPIRY_OPTIONS } from "./agent-token-scope-options";
 import { AgentTokenScopeFields } from "./agent-token-scope-fields.client";
 
@@ -47,6 +49,8 @@ const EMPTY_VALUES: CreateAgentTokenInput = {
   name: "",
   scopes: ["feedbacks:read"],
   expiry: "never",
+  coversAllProjects: true,
+  projectIds: [],
 };
 
 export function CreateAgentTokenDialog() {
@@ -131,8 +135,8 @@ export function CreateAgentTokenDialog() {
               <DialogTitle>Create API token</DialogTitle>
               <DialogDescription>
                 This token authenticates the Faster Fixes MCP server and the
-                REST API for this organization. Its permissions and expiration
-                cannot be changed later.
+                REST API for this organization. Its projects, permissions and
+                expiration cannot be changed later.
               </DialogDescription>
             </DialogHeader>
 
@@ -158,6 +162,22 @@ export function CreateAgentTokenDialog() {
                       <FormMessage />
                     </FormItem>
                   )}
+                />
+
+                <ProjectCoverageFields
+                  idPrefix="agent-token"
+                  disabled={createToken.isPending}
+                  onCoversAllProjectsChange={(coversAllProjects) => {
+                    // The webhook scopes need every Project, so choosing a
+                    // list drops them rather than leaving them refused.
+                    if (coversAllProjects) return;
+                    form.setValue(
+                      "scopes",
+                      form
+                        .getValues("scopes")
+                        .filter((scope) => !isFullCoverageScope(scope)),
+                    );
+                  }}
                 />
 
                 <AgentTokenScopeFields disabled={createToken.isPending} />

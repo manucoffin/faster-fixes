@@ -24,6 +24,7 @@ model Project {
 
   webhookEndpoints WebhookEndpointProject[]
   webhookEvents    WebhookEvent[]
+  agentTokens      AgentTokenProject[]
 
   @@index([organizationId])
   @@index([publicId])

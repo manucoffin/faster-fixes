@@ -1,5 +1,6 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
+import { getAgentTokenCoverage } from "../_helpers/get-agent-token-coverage";
 import { getAgentTokenState } from "../_helpers/get-agent-token-state";
 import type { ListAgentTokensInput } from "./list-agent-tokens.schema";
 
@@ -37,16 +38,27 @@ export async function listAgentTokens(
       createdAt: true,
       revokedAt: true,
       createdBy: { select: { user: { select: { name: true } } } },
+      coversAllProjects: true,
+      projects: {
+        select: { project: { select: { id: true, name: true } } },
+        orderBy: { project: { name: "asc" } },
+      },
     },
   });
 
-  return tokens.map(({ createdBy, isActive, ...token }) => ({
-    ...token,
-    // Null for a token issued before the creator was recorded, and once the
-    // creator has left the Organization.
-    creatorName: createdBy?.user.name ?? null,
-    state: getAgentTokenState({ ...token, isActive }, now),
-  }));
+  return tokens.map(
+    ({ createdBy, isActive, coversAllProjects, projects, ...token }) => ({
+      ...token,
+      coverage: getAgentTokenCoverage({
+        coversAllProjects,
+        projects: projects.map(({ project }) => project),
+      }),
+      // Null for a token issued before the creator was recorded, and once the
+      // creator has left the Organization.
+      creatorName: createdBy?.user.name ?? null,
+      state: getAgentTokenState({ ...token, isActive }, now),
+    }),
+  );
 }
 
 export type ListAgentTokensOutput = Awaited<ReturnType<typeof listAgentTokens>>;

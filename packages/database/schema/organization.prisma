@@ -103,7 +103,26 @@ model AgentToken {
   expiresAt    DateTime?
   lastV1CallAt DateTime?
 
+  // Project coverage (ADR-0030 is the prior art): every Project of the
+  // Organization, future ones included, or the Projects of the join. A chosen
+  // list left empty reaches nothing and never falls back to every Project.
+  coversAllProjects Boolean             @default(false)
+  projects          AgentTokenProject[]
+
   @@index([organizationId])
   @@index([tokenHash])
   @@map("agent_token")
+}
+
+// A Project of a token's chosen list. Deleting the Project removes the row,
+// which is how a deleted Project leaves the list without widening it.
+model AgentTokenProject {
+  tokenId   String
+  token     AgentToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([tokenId, projectId])
+  @@index([projectId])
+  @@map("agent_token_project")
 }
