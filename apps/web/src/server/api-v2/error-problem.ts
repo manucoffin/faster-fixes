@@ -6,6 +6,7 @@ import {
 } from "@/server/errors/domain-errors";
 
 import { problemResponse } from "./problem";
+import { ProblemError } from "./problem-error";
 
 /**
  * The v2 half of the domain error mapping (ADR-0012): the one place a
@@ -23,12 +24,22 @@ const PROBLEM_BY_DOMAIN_CODE: Record<
 };
 
 /**
- * Turns anything thrown below the app into a problem response: a domain
- * error at its mapped status, the request-shape errors Hono raises (`400`
- * unreadable JSON, `415` body not JSON), and everything else as a `500` that
- * says nothing of its cause.
+ * Turns anything thrown below the app into a problem response: a
+ * `ProblemError` as it states, a domain error at its mapped status, the
+ * request-shape errors Hono raises (`400` unreadable JSON, `415` body not
+ * JSON), and everything else as a `500` that says nothing of its cause.
  */
 export function errorProblem(error: unknown, requestId: string): Response {
+  if (error instanceof ProblemError) {
+    return problemResponse({
+      status: error.status,
+      code: error.code,
+      detail: error.message,
+      errors: error.errors,
+      requestId,
+    });
+  }
+
   if (error instanceof DomainError) {
     const { status, code } = PROBLEM_BY_DOMAIN_CODE[error.code];
     return problemResponse({ status, code, detail: error.message, requestId });

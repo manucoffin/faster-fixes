@@ -14,6 +14,7 @@ export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-descript
 export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
+  formatFeedbackAsMarkdown,
 } from "./_helpers/format-feedback-markdown";
 export { fitTimeline, isShortTimelineEntry } from "./_helpers/cut-timeline";
 export { toAgentFeedbackListItem } from "./_helpers/agent-feedback-serializer";

@@ -300,4 +300,31 @@ describe("GET /api/v2/feedbacks/{id}", () => {
 
     expect(response.status).toBe(401);
   });
+
+  it("returns the Feedback as Markdown with ?format=markdown", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/markdown; charset=utf-8",
+    );
+    const markdown = await response.text();
+    expect(markdown).toContain("The save button does nothing");
+    expect(markdown).toContain("archived");
+    expect(markdown).not.toContain("closed");
+  });
+
+  it("answers 400 naming an unknown query parameter", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?fromat=markdown`),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "validation_failed",
+      errors: [{ pointer: "?fromat", code: "unknown_field" }],
+    });
+  });
 });

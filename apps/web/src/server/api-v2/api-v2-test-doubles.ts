@@ -62,7 +62,7 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 
 export const apiV2Prisma = {
   agentToken: { findFirst: vi.fn(), update: vi.fn() },
-  feedback: { findFirst: vi.fn(), update: vi.fn() },
+  feedback: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
 };
 
 /** Replaces `seedApiToken`'s row with one holding only `scopes`. */
@@ -91,6 +91,7 @@ export function resetApiV2Doubles() {
   // Fire-and-forget write: the middleware only calls `.catch` on it.
   apiV2Prisma.agentToken.update.mockResolvedValue(undefined);
   apiV2Prisma.feedback.findFirst.mockResolvedValue(null);
+  apiV2Prisma.feedback.findMany.mockResolvedValue([]);
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
 }
 

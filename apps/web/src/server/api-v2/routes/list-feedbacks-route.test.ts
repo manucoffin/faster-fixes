@@ -1,0 +1,423 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  apiTokenRow,
+  apiV2Prisma,
+  apiV2Request,
+  OTHER_PROJECT_ID,
+  PROJECT_ID,
+  resetApiV2Doubles,
+  seedApiToken,
+  seedApiTokenScopes,
+} from "../api-v2-test-doubles";
+
+vi.mock("@workspace/db", async () => {
+  const { apiV2Prisma } = await import("../api-v2-test-doubles");
+  return { prisma: apiV2Prisma };
+});
+
+vi.mock("@/server/storage/get-signed-asset-url", () => ({
+  getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
+}));
+
+const { apiV2App } = await import("../app");
+
+type Row = ReturnType<typeof feedbackRow>;
+
+type FeedbackRowOverrides = {
+  projectId?: string;
+  status?: string;
+  pageUrl?: string | null;
+  videoId?: string | null;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+};
+
+function feedbackRow(
+  id: string,
+  {
+    projectId = PROJECT_ID,
+    status = "new",
+    pageUrl = "https://client.test/settings",
+    videoId = null,
+    createdAt = "2026-11-04T09:00:00.000Z",
+    updatedAt,
+  }: FeedbackRowOverrides = {},
+) {
+  return {
+    id,
+    projectId,
+    project: {
+      id: projectId,
+      name: projectId === PROJECT_ID ? "Marketing site" : "Shop",
+    },
+    status,
+    description: `Feedback ${id}`,
+    videoId,
+    pageUrl,
+    startMs: null,
+    endMs: null,
+    frameX: null,
+    frameY: null,
+    frameWidth: null,
+    frameHeight: null,
+    selector: null,
+    clickX: null,
+    clickY: null,
+    viewportWidth: null,
+    viewportHeight: null,
+    browserName: null,
+    browserVersion: null,
+    os: null,
+    screenshot: null,
+    metadata: null,
+    diagnosticTrail: null,
+    customMetadata: null,
+    reviewer: { id: "reviewer_1", name: "Dana" },
+    video: null,
+    recording: null,
+    recordingId: null,
+    recordingDurationMs: null,
+    recordingFormatVersion: null,
+    recordingForm: null,
+    recordingSteps: null,
+    recordingStepsVersion: null,
+    transcript: null,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+  };
+}
+
+type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
+type Where = Record<string, unknown> & { OR?: Where[] };
+
+function compare(a: unknown, b: unknown) {
+  const left = a instanceof Date ? a.getTime() : String(a);
+  const right = b instanceof Date ? b.getTime() : String(b);
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+function matches(row: Row, where: Where): boolean {
+  return Object.entries(where).every(([key, condition]) => {
+    if (key === "OR") {
+      return (condition as Where[]).some((branch) => matches(row, branch));
+    }
+    const value = row[key as keyof Row];
+    if (condition instanceof Date || typeof condition !== "object") {
+      return compare(value, condition) === 0;
+    }
+    const { lt, gt, in: among } = condition as Comparison;
+    if (among) return among.includes(value);
+    if (lt !== undefined) return compare(value, lt) < 0;
+    if (gt !== undefined) return compare(value, gt) > 0;
+    return true;
+  });
+}
+
+/**
+ * Stands in for Postgres: applies the `where`, the `orderBy` and the `take`
+ * the service sends, so the keyset condition itself is exercised.
+ */
+function seedFeedbacks(rows: Row[]) {
+  apiV2Prisma.feedback.findMany.mockImplementation(
+    async ({
+      where,
+      orderBy,
+      take,
+    }: {
+      where: Where;
+      orderBy: Record<string, "asc" | "desc">[];
+      take: number;
+    }) =>
+      rows
+        .filter((row) => matches(row, where))
+        .sort((a, b) => {
+          for (const order of orderBy) {
+            const [[key, direction]] = Object.entries(order) as [
+              [keyof Row, "asc" | "desc"],
+            ];
+            const result = compare(a[key], b[key]);
+            if (result !== 0) return direction === "asc" ? result : -result;
+          }
+          return 0;
+        })
+        .slice(0, take),
+  );
+}
+
+type ListBody = {
+  data: { id: string; status: string; project: { id: string } }[];
+  next_cursor: string | null;
+};
+
+async function list(query = "") {
+  const response = await apiV2App.fetch(apiV2Request(`/feedbacks${query}`));
+  return { response, body: (await response.json()) as ListBody };
+}
+
+async function problemCode(query: string) {
+  const response = await apiV2App.fetch(apiV2Request(`/feedbacks${query}`));
+  const body = (await response.json()) as {
+    code: string;
+    errors?: { pointer: string }[];
+  };
+  return { status: response.status, ...body };
+}
+
+const ids = (body: ListBody) => body.data.map(({ id }) => id);
+
+beforeEach(() => {
+  resetApiV2Doubles();
+});
+
+describe("GET /api/v2/feedbacks", () => {
+  it("answers { data, next_cursor } newest first, with no total count", async () => {
+    seedFeedbacks([
+      feedbackRow("a", { createdAt: "2026-11-01T00:00:00.000Z" }),
+      feedbackRow("b", { createdAt: "2026-11-03T00:00:00.000Z" }),
+      feedbackRow("c", { createdAt: "2026-11-02T00:00:00.000Z" }),
+    ]);
+
+    const { response, body } = await list();
+
+    expect(response.status).toBe(200);
+    expect(Object.keys(body)).toEqual(["data", "next_cursor"]);
+    expect(ids(body)).toEqual(["b", "c", "a"]);
+    expect(body.next_cursor).toBeNull();
+    expect(body.data[0]).toMatchObject({
+      description: "Feedback b",
+      project: { id: PROJECT_ID, name: "Marketing site" },
+    });
+  });
+
+  it("asks for 50 by default and coerces a limit above 100 down to 100", async () => {
+    await list();
+    expect(apiV2Prisma.feedback.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 51 }),
+    );
+
+    const { response } = await list("?limit=500");
+    expect(response.status).toBe(200);
+    expect(apiV2Prisma.feedback.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 101 }),
+    );
+  });
+
+  it("refuses a limit below 1 or not a number", async () => {
+    expect((await problemCode("?limit=0")).status).toBe(400);
+    expect(await problemCode("?limit=many")).toMatchObject({
+      status: 400,
+      code: "validation_failed",
+      errors: [expect.objectContaining({ pointer: "?limit" })],
+    });
+  });
+
+  it("pages through rows sharing a timestamp without skipping or repeating one", async () => {
+    const at = "2026-11-04T09:00:00.000Z";
+    seedFeedbacks(
+      ["e", "b", "d", "a", "c"].map((id) => feedbackRow(id, { createdAt: at })),
+    );
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const { body }: { body: ListBody } = await list(
+        `?limit=2${cursor ? `&cursor=${cursor}` : ""}`,
+      );
+      seen.push(...ids(body));
+      cursor = body.next_cursor;
+    } while (cursor);
+
+    expect(seen).toEqual(["e", "d", "c", "b", "a"]);
+  });
+
+  it("sorts by updated_at ascending and tie-breaks by id in the same direction", async () => {
+    seedFeedbacks([
+      feedbackRow("b", { updatedAt: "2026-11-02T00:00:00.000Z" }),
+      feedbackRow("a", { updatedAt: "2026-11-02T00:00:00.000Z" }),
+      feedbackRow("c", { updatedAt: "2026-11-01T00:00:00.000Z" }),
+    ]);
+
+    const first = await list("?sort=updated_at&limit=2");
+    expect(ids(first.body)).toEqual(["c", "a"]);
+
+    const second = await list(
+      `?sort=updated_at&limit=2&cursor=${first.body.next_cursor}`,
+    );
+    expect(ids(second.body)).toEqual(["b"]);
+    expect(second.body.next_cursor).toBeNull();
+  });
+
+  it("refuses an unknown sort", async () => {
+    expect((await problemCode("?sort=title")).status).toBe(400);
+  });
+
+  describe("invalid_cursor", () => {
+    async function firstCursor(query = "") {
+      seedFeedbacks([
+        feedbackRow("a", { createdAt: "2026-11-01T00:00:00.000Z" }),
+        feedbackRow("b", { createdAt: "2026-11-02T00:00:00.000Z" }),
+      ]);
+      const { body } = await list(`?limit=1${query}`);
+      return body.next_cursor ?? "";
+    }
+
+    it("answers 400 to a cursor reused with other filters", async () => {
+      const cursor = await firstCursor("&status=new");
+
+      expect(
+        await problemCode(`?limit=1&status=resolved&cursor=${cursor}`),
+      ).toMatchObject({ status: 400, code: "invalid_cursor" });
+    });
+
+    it("answers 400 to a cursor reused with another sort", async () => {
+      const cursor = await firstCursor();
+
+      expect(
+        await problemCode(`?sort=created_at&cursor=${cursor}`),
+      ).toMatchObject({ status: 400, code: "invalid_cursor" });
+    });
+
+    it("answers 400 to an unreadable cursor", async () => {
+      expect(await problemCode("?cursor=not-a-cursor")).toMatchObject({
+        status: 400,
+        code: "invalid_cursor",
+      });
+    });
+
+    it("accepts the cursor with the same filters in another order and another limit", async () => {
+      const cursor = await firstCursor("&status=new,resolved");
+
+      const { response } = await list(
+        `?status=resolved,new&limit=10&cursor=${cursor}`,
+      );
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe("filters", () => {
+    beforeEach(() => {
+      seedFeedbacks([
+        feedbackRow("new_1", { status: "new" }),
+        feedbackRow("progress_1", { status: "in_progress" }),
+        feedbackRow("resolved_1", { status: "resolved" }),
+        feedbackRow("other_project", { projectId: OTHER_PROJECT_ID }),
+        feedbackRow("on_video", { pageUrl: null, videoId: "video_1" }),
+        feedbackRow("on_home", { pageUrl: "https://client.test/" }),
+      ]);
+    });
+
+    it("takes several Statuses separated by commas", async () => {
+      const { body } = await list("?status=new,in_progress&sort=created_at");
+
+      expect(ids(body).sort()).toEqual(
+        ["new_1", "on_home", "on_video", "other_project", "progress_1"].sort(),
+      );
+      expect(body.data.every(({ status }) => status !== "resolved")).toBe(true);
+    });
+
+    it("refuses a Status that does not exist, `closed` included", async () => {
+      expect(await problemCode("?status=new,closed")).toMatchObject({
+        status: 400,
+        code: "validation_failed",
+      });
+    });
+
+    it("narrows to the Projects named by internal id", async () => {
+      const { body } = await list(`?project=${OTHER_PROJECT_ID}`);
+
+      expect(ids(body)).toEqual(["other_project"]);
+    });
+
+    it("does not accept a Project's public id", async () => {
+      const { body } = await list("?project=proj_public_2");
+
+      expect(ids(body)).toEqual([]);
+    });
+
+    it("narrows to page URLs and to Videos", async () => {
+      expect(ids((await list("?page_url=https://client.test/")).body)).toEqual([
+        "on_home",
+      ]);
+      expect(ids((await list("?video=video_1")).body)).toEqual(["on_video"]);
+    });
+
+    it("answers 400 to video together with page_url", async () => {
+      expect(
+        await problemCode("?video=video_1&page_url=https://client.test/"),
+      ).toMatchObject({
+        status: 400,
+        errors: [expect.objectContaining({ pointer: "?video" })],
+      });
+    });
+
+    it("answers 400 naming an unknown query parameter", async () => {
+      expect(await problemCode("?stauts=new")).toMatchObject({
+        status: 400,
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "?stauts",
+            code: "unknown_field",
+          }),
+        ],
+      });
+    });
+  });
+
+  describe("Project coverage", () => {
+    beforeEach(() => {
+      seedFeedbacks([
+        feedbackRow("covered"),
+        feedbackRow("uncovered", { projectId: OTHER_PROJECT_ID }),
+        feedbackRow("another_org", { projectId: "project_of_another_org" }),
+      ]);
+      seedApiToken(apiTokenRow(undefined, { chosenProjectIds: [PROJECT_ID] }));
+    });
+
+    it("lists the covered Projects only without a project filter", async () => {
+      expect(ids((await list()).body)).toEqual(["covered"]);
+    });
+
+    it("never widens to a Project outside the coverage asked for by id", async () => {
+      expect(ids((await list(`?project=${OTHER_PROJECT_ID}`)).body)).toEqual(
+        [],
+      );
+      expect(ids((await list("?project=project_of_another_org")).body)).toEqual(
+        [],
+      );
+    });
+  });
+
+  it("returns the page as Markdown, still paginated", async () => {
+    seedFeedbacks([
+      feedbackRow("a", { createdAt: "2026-11-01T00:00:00.000Z" }),
+      feedbackRow("b", { createdAt: "2026-11-02T00:00:00.000Z" }),
+    ]);
+
+    const response = await apiV2App.fetch(
+      apiV2Request("/feedbacks?format=markdown&limit=1"),
+    );
+    const markdown = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/markdown; charset=utf-8",
+    );
+    expect(markdown).toContain("Feedback b");
+    expect(markdown).not.toContain("Feedback a");
+    expect(markdown).toMatch(/cursor=\S+/);
+  });
+
+  it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
+    seedApiTokenScopes(["feedbacks:write"]);
+
+    expect(await problemCode("")).toMatchObject({
+      status: 403,
+      code: "insufficient_scope",
+    });
+    expect(apiV2Prisma.feedback.findMany).not.toHaveBeenCalled();
+  });
+});

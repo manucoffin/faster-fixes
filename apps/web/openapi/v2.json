@@ -153,6 +153,28 @@
           "detail"
         ]
       },
+      "FeedbackList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
       "Feedback": {
         "type": "object",
         "properties": {
@@ -698,6 +720,10 @@
           "transcript"
         ],
         "description": "The Recording of the Feedback, with its steps."
+      },
+      "FeedbackMarkdown": {
+        "type": "string",
+        "description": "The Feedback as Markdown. Its layout is not part of the contract and may change without notice."
       }
     },
     "parameters": {}
@@ -753,6 +779,235 @@
         }
       }
     },
+    "/api/v2/feedbacks": {
+      "get": {
+        "operationId": "listFeedbacks",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "List Feedback.",
+        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL or Video. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+              "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            },
+            "required": false,
+            "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+            "name": "project",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Statuses, comma-separated: `new`, `in_progress`, `resolved`, `archived`.",
+              "example": "new,in_progress"
+            },
+            "required": false,
+            "description": "One or several Statuses, comma-separated: `new`, `in_progress`, `resolved`, `archived`.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several page URLs, comma-separated, matched exactly. Cannot be combined with `video`.",
+              "example": "https://client.example/settings"
+            },
+            "required": false,
+            "description": "One or several page URLs, comma-separated, matched exactly. Cannot be combined with `video`.",
+            "name": "page_url",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Video ids, comma-separated. Cannot be combined with `page_url`.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+            },
+            "required": false,
+            "description": "One or several Video ids, comma-separated. Cannot be combined with `page_url`.",
+            "name": "video",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json",
+              "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+              "example": "json"
+            },
+            "required": false,
+            "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Feedback.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "status": "new",
+                      "description": "The save button does nothing.",
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "reviewer": {
+                        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                        "name": "Dana"
+                      },
+                      "video_id": null,
+                      "page_url": "https://client.example/settings",
+                      "selection": null,
+                      "selector": "#save",
+                      "click_x": 412,
+                      "click_y": 230,
+                      "viewport_width": 1280,
+                      "viewport_height": 800,
+                      "browser_name": "Chrome",
+                      "browser_version": "142",
+                      "os": "macOS",
+                      "screenshot_url": "https://assets.example/screenshots/abc.png",
+                      "metadata": {
+                        "elementDescription": "button \"Save\""
+                      },
+                      "diagnostic_trail": {
+                        "console": [
+                          {
+                            "level": "error",
+                            "message": "Save failed",
+                            "occurred_at": "2026-11-04T09:12:30.000Z",
+                            "count": 1
+                          }
+                        ],
+                        "network": [
+                          {
+                            "method": "POST",
+                            "url": "https://client.example/api/settings",
+                            "status": 500,
+                            "duration_ms": 120,
+                            "occurred_at": "2026-11-04T09:12:29.880Z"
+                          }
+                        ],
+                        "left_out": null
+                      },
+                      "custom_metadata": {
+                        "plan": "pro"
+                      },
+                      "recording": null,
+                      "created_at": "2026-11-04T09:12:33.000Z",
+                      "updated_at": "2026-11-05T14:02:10.000Z"
+                    }
+                  ],
+                  "next_cursor": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIiwiaWQiOiIxMTExIn0"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackList"
+                }
+              },
+              "text/markdown": {
+                "example": "## Feedback 11111111-1111-4111-8111-111111111111\n\n> The save button does nothing.",
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackMarkdown"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/feedbacks/{id}": {
       "get": {
         "operationId": "getFeedback",
@@ -779,6 +1034,22 @@
             "description": "The id of the Feedback.",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json",
+              "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+              "example": "json"
+            },
+            "required": false,
+            "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+            "name": "format",
+            "in": "query"
           }
         ],
         "responses": {
@@ -842,6 +1113,22 @@
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Feedback"
+                }
+              },
+              "text/markdown": {
+                "example": "## Feedback 11111111-1111-4111-8111-111111111111\n\n> The save button does nothing.",
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackMarkdown"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
