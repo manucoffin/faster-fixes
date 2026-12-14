@@ -374,6 +374,7 @@ const serverDeepImportExemptions = [
   // a barrel never exports (ADR-0036: thin handlers over shared services).
   "**/src/server/api-v2/routes/get-feedback-route.ts",
   "**/src/server/api-v2/routes/list-feedbacks-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

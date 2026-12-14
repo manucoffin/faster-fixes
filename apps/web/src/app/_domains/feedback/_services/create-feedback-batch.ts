@@ -1,4 +1,3 @@
-import { readPageSelection } from "@/app/_domains/feedback";
 import {
   checkResourceLimit,
   resolveOrganizationPlan,
@@ -6,48 +5,65 @@ import {
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
-import { resolveProjectId } from "../../_helpers/resolve-project-id";
-import type { CreateFeedbackItemInput } from "../../_services/agent.schema";
+
+import { readPageSelection } from "../_helpers/read-page-selection";
+import type { FeedbackStatus } from "../_types/feedback-status";
 import {
   DEFAULT_IMPORT_REVIEWER_NAME,
   upsertImportReviewer,
 } from "./upsert-import-reviewer";
 
-type CreateFeedbacksInput = {
-  /** Public ID or internal ID, as the caller sent it. */
-  project: string;
-  /** The Agent token's Organization: the plan the batch is measured against. */
+/** One imported Feedback, as v1 and v2 both hand it over once parsed. */
+export type FeedbackBatchItem = {
+  description: string;
+  pageUrl: string;
+  status?: FeedbackStatus;
+  selector?: string;
+  clickX?: number;
+  clickY?: number;
+  browserName?: string;
+  browserVersion?: string;
+  os?: string;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  /** ISO 8601: the date the source tool recorded, kept on migration. */
+  createdAt?: string;
+  metadata?: Record<string, unknown>;
+};
+
+type CreateFeedbackBatchInput = {
+  /** The internal id of the Project the batch goes into. */
+  projectId: string;
+  /** The Projects the API token's coverage reaches: the write's whole scope. */
+  projectIds: string[];
+  /** The token's Organization: the Plan the batch is measured against. */
   organizationId: string;
-  /** The Projects of that Organization the API token's coverage reaches: the write's whole scope. */
-  coveredProjects: Array<{ id: string; publicId: string }>;
   reviewerName?: string;
   source?: string;
-  feedbacks: CreateFeedbackItemInput[];
+  items: FeedbackBatchItem[];
 };
 
 /**
- * Bulk-create feedback (used for migrating from other tools like BugHerd,
- * Marker.io, Userback, Usersnap). Skips the `feedback/created` Inngest event
- * so imports don't fan out into integrations (e.g. opening hundreds of GitHub
- * issues).
+ * Imports a batch of Feedback into one Project, all or nothing (used for
+ * migrating from other tools like BugHerd, Marker.io, Userback, Usersnap).
+ * Skips the `feedback/created` Inngest event so imports don't fan out into
+ * integrations (e.g. opening hundreds of GitHub issues) or Webhooks.
  *
- * A plan limit is not a domain error: it comes back as data, so the HTTP
- * boundary can answer with its own `RESOURCE_LIMIT_EXCEEDED` contract.
+ * A Plan limit is not a domain error: it comes back as data, so each API
+ * version answers with its own contract and the counters it publishes.
  */
-export async function createFeedbacks(
+export async function createFeedbackBatch(
   {
-    project,
+    projectId,
+    projectIds,
     organizationId,
-    coveredProjects,
     reviewerName,
     source,
-    feedbacks,
-  }: CreateFeedbacksInput,
+    items,
+  }: CreateFeedbackBatchInput,
   db: typeof prisma = prisma,
 ) {
-  const projectId = resolveProjectId(project, coveredProjects);
-
-  if (!projectId) {
+  if (!projectIds.includes(projectId)) {
     // No period: this copy is the published agent API contract.
     throw new NotFoundError("Project not found");
   }
@@ -60,12 +76,12 @@ export async function createFeedbacks(
     const current = await db.feedback.count({
       where: { project: { organizationId } },
     });
-    if (current + feedbacks.length > limit) {
+    if (current + items.length > limit) {
       return {
         limitExceeded: true as const,
         current,
         limit,
-        requested: feedbacks.length,
+        requested: items.length,
       };
     }
   }
@@ -77,8 +93,8 @@ export async function createFeedbacks(
   );
 
   const created = await db.$transaction(
-    feedbacks.map((f) => {
-      const baseMetadata = withoutAreaSelection(f);
+    items.map((item) => {
+      const baseMetadata = withoutAreaSelection(item);
       const metadata: Prisma.InputJsonObject = source
         ? { ...baseMetadata, source }
         : baseMetadata;
@@ -88,19 +104,19 @@ export async function createFeedbacks(
         data: {
           projectId,
           reviewerId: reviewer.id,
-          description: f.description,
-          pageUrl: f.pageUrl,
-          status: f.status ?? "new",
-          selector: f.selector,
-          clickX: f.clickX,
-          clickY: f.clickY,
-          browserName: f.browserName,
-          browserVersion: f.browserVersion,
-          os: f.os,
-          viewportWidth: f.viewportWidth,
-          viewportHeight: f.viewportHeight,
+          description: item.description,
+          pageUrl: item.pageUrl,
+          status: item.status ?? "new",
+          selector: item.selector,
+          clickX: item.clickX,
+          clickY: item.clickY,
+          browserName: item.browserName,
+          browserVersion: item.browserVersion,
+          os: item.os,
+          viewportWidth: item.viewportWidth,
+          viewportHeight: item.viewportHeight,
           metadata: hasMetadata ? metadata : undefined,
-          createdAt: f.createdAt ? new Date(f.createdAt) : undefined,
+          createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
         },
         select: {
           id: true,
@@ -128,20 +144,22 @@ export async function createFeedbacks(
   };
 }
 
-export type CreateFeedbacksOutput = Awaited<ReturnType<typeof createFeedbacks>>;
+export type CreateFeedbackBatchOutput = Awaited<
+  ReturnType<typeof createFeedbackBatch>
+>;
 
 // Agents cannot create an area Feedback: an area geometry would make the
 // selector read as a container (ADR-0026), so it is dropped.
 function withoutAreaSelection({
   selector,
   metadata,
-}: CreateFeedbackItemInput): NonNullable<CreateFeedbackItemInput["metadata"]> {
+}: FeedbackBatchItem): Prisma.InputJsonObject {
   if (!metadata) return {};
   if (
     readPageSelection({ selector: selector ?? null, metadata }).form !== "area"
   ) {
-    return metadata;
+    return metadata as Prisma.InputJsonObject;
   }
   const { selection: _area, ...rest } = metadata;
-  return rest;
+  return rest as Prisma.InputJsonObject;
 }

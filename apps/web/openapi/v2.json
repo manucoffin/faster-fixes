@@ -724,6 +724,156 @@
       "FeedbackMarkdown": {
         "type": "string",
         "description": "The Feedback as Markdown. Its layout is not part of the contract and may change without notice."
+      },
+      "FeedbackBatch": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "description": "The created Feedback, in the order of `items`."
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PlanLimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "On `plan_limit_reached`: the ceiling reached, such as `feedbacks`.",
+                "example": "feedbacks"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: the Plan's ceiling.",
+                "example": 5000
+              },
+              "current": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: how much of it is used.",
+                "example": 4990
+              }
+            }
+          }
+        ]
+      },
+      "FeedbackBatchCreate": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the Project every item goes into.",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The Reviewer the items are attributed to, created when the Project has none of that name. Defaults to `Imported feedback`.",
+            "example": "Imported from BugHerd"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "The tool the items come from, stored in each item's `metadata.source`.",
+            "example": "bugherd"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackBatchItem"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "1 to 100 Feedback, imported together or not at all."
+          }
+        },
+        "required": [
+          "project",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "FeedbackBatchItem": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the Reviewer reported.",
+            "example": "The save button does nothing."
+          },
+          "page_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The page the Feedback is about.",
+            "example": "https://client.example/settings"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status to import it with. Defaults to `new`.",
+            "example": "new"
+          },
+          "selector": {
+            "type": "string",
+            "description": "The CSS selector of the element the Feedback points at."
+          },
+          "click_x": {
+            "type": "number"
+          },
+          "click_y": {
+            "type": "number"
+          },
+          "browser_name": {
+            "type": "string"
+          },
+          "browser_version": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "viewport_width": {
+            "type": "integer"
+          },
+          "viewport_height": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601. The date the source tool recorded, kept on migration. Defaults to now.",
+            "example": "2026-10-02T08:15:00.000Z"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only."
+          }
+        },
+        "required": [
+          "description",
+          "page_url"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -1155,6 +1305,160 @@
           },
           "404": {
             "description": "No Feedback with this id in a Project the token covers.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/batch": {
+      "post": {
+        "operationId": "createFeedbackBatch",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Import Feedback.",
+        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:create"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                "source": "bugherd",
+                "items": [
+                  {
+                    "description": "The save button does nothing.",
+                    "page_url": "https://client.example/settings",
+                    "selector": "#save",
+                    "created_at": "2026-10-02T08:15:00.000Z"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackBatchCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The batch is imported.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "status": "new",
+                      "description": "The save button does nothing.",
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "reviewer": {
+                        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                        "name": "Dana"
+                      },
+                      "video_id": null,
+                      "page_url": "https://client.example/settings",
+                      "selection": null,
+                      "selector": "#save",
+                      "click_x": 412,
+                      "click_y": 230,
+                      "viewport_width": 1280,
+                      "viewport_height": 800,
+                      "browser_name": "Chrome",
+                      "browser_version": "142",
+                      "os": "macOS",
+                      "screenshot_url": "https://assets.example/screenshots/abc.png",
+                      "metadata": {
+                        "elementDescription": "button \"Save\""
+                      },
+                      "diagnostic_trail": {
+                        "console": [
+                          {
+                            "level": "error",
+                            "message": "Save failed",
+                            "occurred_at": "2026-11-04T09:12:30.000Z",
+                            "count": 1
+                          }
+                        ],
+                        "network": [
+                          {
+                            "method": "POST",
+                            "url": "https://client.example/api/settings",
+                            "status": 500,
+                            "duration_ms": 120,
+                            "occurred_at": "2026-11-04T09:12:29.880Z"
+                          }
+                        ],
+                        "left_out": null
+                      },
+                      "custom_metadata": {
+                        "plan": "pro"
+                      },
+                      "recording": null,
+                      "created_at": "2026-11-04T09:12:33.000Z",
+                      "updated_at": "2026-11-05T14:02:10.000Z"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackBatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project with this id among those the token covers.",
             "content": {
               "application/problem+json": {
                 "schema": {

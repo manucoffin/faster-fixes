@@ -36,6 +36,7 @@ export function errorProblem(error: unknown, requestId: string): Response {
       code: error.code,
       detail: error.message,
       errors: error.errors,
+      extensions: error.extensions,
       requestId,
     });
   }

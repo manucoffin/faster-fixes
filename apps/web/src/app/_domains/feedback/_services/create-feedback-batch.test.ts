@@ -1,12 +1,12 @@
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFeedbacks } from "./create-feedbacks";
+import { createFeedbackBatch } from "./create-feedback-batch";
 
-type FakeDb = NonNullable<Parameters<typeof createFeedbacks>[1]>;
+type FakeDb = NonNullable<Parameters<typeof createFeedbackBatch>[1]>;
 
 const ORGANIZATION_ID = "organization_1";
-const ORGANIZATION_PROJECTS = [{ id: "project_1", publicId: "proj_public_1" }];
+const COVERED_PROJECT_IDS = ["project_1"];
 const REVIEWER_ID = "reviewer_1";
 
 /** The Free plan's feedback ceiling, which the fake subscription row resolves to. */
@@ -69,17 +69,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("createFeedbacks", () => {
-  it("reports a project outside the token's organization as not found", async () => {
+describe("createFeedbackBatch", () => {
+  it("reports a Project outside the token's coverage as not found", async () => {
     const db = fakeDb();
 
     await expect(
-      createFeedbacks(
+      createFeedbackBatch(
         {
-          project: "someone-elses",
+          projectId: "someone-elses",
           organizationId: ORGANIZATION_ID,
-          coveredProjects: ORGANIZATION_PROJECTS,
-          feedbacks: [feedbackItem],
+          projectIds: COVERED_PROJECT_IDS,
+          items: [feedbackItem],
         },
         db,
       ),
@@ -90,12 +90,12 @@ describe("createFeedbacks", () => {
   it("returns the plan limit counters instead of importing a batch that would cross it", async () => {
     const db = fakeDb({ feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT] });
 
-    const result = await createFeedbacks(
+    const result = await createFeedbackBatch(
       {
-        project: "proj_public_1",
+        projectId: "project_1",
         organizationId: ORGANIZATION_ID,
-        coveredProjects: ORGANIZATION_PROJECTS,
-        feedbacks: [feedbackItem],
+        projectIds: COVERED_PROJECT_IDS,
+        items: [feedbackItem],
       },
       db,
     );
@@ -112,12 +112,12 @@ describe("createFeedbacks", () => {
   it("refuses a whole batch that would cross the plan limit even with room for part of it", async () => {
     const db = fakeDb({ feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT - 1] });
 
-    const result = await createFeedbacks(
+    const result = await createFeedbackBatch(
       {
-        project: "proj_public_1",
+        projectId: "project_1",
         organizationId: ORGANIZATION_ID,
-        coveredProjects: ORGANIZATION_PROJECTS,
-        feedbacks: [feedbackItem, feedbackItem],
+        projectIds: COVERED_PROJECT_IDS,
+        items: [feedbackItem, feedbackItem],
       },
       db,
     );
@@ -134,13 +134,13 @@ describe("createFeedbacks", () => {
   it("creates the batch and returns the resolved project and reviewer", async () => {
     const db = fakeDb();
 
-    const result = await createFeedbacks(
+    const result = await createFeedbackBatch(
       {
-        project: "proj_public_1",
+        projectId: "project_1",
         organizationId: ORGANIZATION_ID,
-        coveredProjects: ORGANIZATION_PROJECTS,
+        projectIds: COVERED_PROJECT_IDS,
         source: "bugherd",
-        feedbacks: [feedbackItem],
+        items: [feedbackItem],
       },
       db,
     );
@@ -172,12 +172,12 @@ describe("createFeedbacks", () => {
       click: { x: 12, y: 24 },
     };
 
-    await createFeedbacks(
+    await createFeedbackBatch(
       {
-        project: "proj_public_1",
+        projectId: "project_1",
         organizationId: ORGANIZATION_ID,
-        coveredProjects: ORGANIZATION_PROJECTS,
-        feedbacks: [
+        projectIds: COVERED_PROJECT_IDS,
+        items: [
           {
             ...feedbackItem,
             selector: "main",
@@ -218,12 +218,12 @@ describe("createFeedbacks", () => {
       feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT - 1, FREE_PLAN_FEEDBACK_LIMIT],
     });
 
-    const result = await createFeedbacks(
+    const result = await createFeedbackBatch(
       {
-        project: "proj_public_1",
+        projectId: "project_1",
         organizationId: ORGANIZATION_ID,
-        coveredProjects: ORGANIZATION_PROJECTS,
-        feedbacks: [feedbackItem],
+        projectIds: COVERED_PROJECT_IDS,
+        items: [feedbackItem],
       },
       db,
     );

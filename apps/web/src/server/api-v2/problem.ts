@@ -46,7 +46,27 @@ export const ProblemSchema = z
   })
   .openapi("Problem");
 
+/** The `403` an operation answers when the Plan has no room left for it. */
+export const PlanLimitProblemSchema = ProblemSchema.extend({
+  resource: z.string().optional().openapi({
+    description:
+      "On `plan_limit_reached`: the ceiling reached, such as `feedbacks`.",
+    example: "feedbacks",
+  }),
+  limit: z.number().int().optional().openapi({
+    description: "On `plan_limit_reached`: the Plan's ceiling.",
+    example: 5000,
+  }),
+  current: z.number().int().optional().openapi({
+    description: "On `plan_limit_reached`: how much of it is used.",
+    example: 4990,
+  }),
+}).openapi("PlanLimitProblem");
+
 export type ProblemFieldError = z.infer<typeof ProblemFieldErrorSchema>;
+
+/** RFC 9457 extension members a refusal adds beside `code` and `errors`. */
+export type ProblemExtensions = Record<string, string | number | boolean>;
 
 const TITLE_BY_STATUS: Record<number, string> = {
   400: "Bad Request",
@@ -68,6 +88,7 @@ type ProblemInit = {
   detail: string;
   requestId: string;
   errors?: ProblemFieldError[];
+  extensions?: ProblemExtensions;
   headers?: Record<string, string>;
 };
 
@@ -78,9 +99,11 @@ export function problemResponse({
   detail,
   requestId,
   errors,
+  extensions,
   headers,
 }: ProblemInit): Response {
   const body = {
+    ...extensions,
     type: "about:blank",
     title: TITLE_BY_STATUS[status] ?? "Error",
     status,

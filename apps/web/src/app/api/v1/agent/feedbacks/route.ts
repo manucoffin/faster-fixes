@@ -9,6 +9,8 @@ import {
   toLegacyFeedbackStatus,
 } from "@/app/_domains/feedback";
 import { formatFeedbackListAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
+import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
+import { NotFoundError } from "@/server/errors/domain-errors";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -19,7 +21,7 @@ import {
 } from "../_services/agent.schema";
 import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../_services/require-agent-auth";
-import { createFeedbacks } from "./_services/create-feedbacks";
+import { resolveProjectId } from "../_helpers/resolve-project-id";
 import { listFeedbacks } from "./_services/list-feedbacks";
 
 export async function GET(req: NextRequest) {
@@ -123,13 +125,20 @@ export async function POST(req: NextRequest) {
   const { project, reviewer_name, source, feedbacks } = parsed.data;
 
   try {
-    const result = await createFeedbacks({
-      project,
+    // v1 accepts a Project's public id as well as its internal id.
+    const projectId = resolveProjectId(project, agentToken.projects);
+    if (!projectId) {
+      // No period: this copy is the published agent API contract.
+      throw new NotFoundError("Project not found");
+    }
+
+    const result = await createFeedbackBatch({
+      projectId,
+      projectIds: agentToken.projects.map((covered) => covered.id),
       organizationId: agentToken.organizationId,
-      coveredProjects: agentToken.projects,
       reviewerName: reviewer_name,
       source,
-      feedbacks,
+      items: feedbacks,
     });
 
     // A plan limit is a transport concern here, not a domain error: the body

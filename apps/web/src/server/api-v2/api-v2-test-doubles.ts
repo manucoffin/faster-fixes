@@ -62,7 +62,17 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 
 export const apiV2Prisma = {
   agentToken: { findFirst: vi.fn(), update: vi.fn() },
-  feedback: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  feedback: {
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+  },
+  reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  // No row: the Organization is on the Free Plan.
+  subscription: { findFirst: vi.fn() },
+  $transaction: vi.fn(),
 };
 
 /** Replaces `seedApiToken`'s row with one holding only `scopes`. */
@@ -93,6 +103,11 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.findFirst.mockResolvedValue(null);
   apiV2Prisma.feedback.findMany.mockResolvedValue([]);
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
+  apiV2Prisma.feedback.count.mockResolvedValue(0);
+  apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
+  apiV2Prisma.$transaction.mockImplementation(
+    async (operations: Promise<unknown>[]) => Promise.all(operations),
+  );
 }
 
 type ApiV2RequestInit = {

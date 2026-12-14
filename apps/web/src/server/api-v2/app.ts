@@ -1,5 +1,9 @@
 import { createApiV2App } from "./create-api-v2-app";
 import {
+  createFeedbackBatchRoute,
+  importFeedbackBatch,
+} from "./routes/create-feedback-batch-route";
+import {
   formatFeedbackMarkdown,
   formatFeedbackPageMarkdown,
   MARKDOWN_CONTENT_TYPE,
@@ -47,4 +51,12 @@ apiV2App.openapi(getFeedbackRoute, async (c) => {
     });
   }
   return c.json(serializeFeedback(feedback), 200);
+});
+
+apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
+  const feedbacks = await importFeedbackBatch(
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json({ data: feedbacks.map(serializeFeedback) }, 201);
 });

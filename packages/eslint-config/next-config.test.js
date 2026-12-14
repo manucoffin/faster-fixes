@@ -548,6 +548,7 @@ describe("the server folder import lock", () => {
       "**/src/server/auth/plugins/organization.tsx",
       "**/src/server/api-v2/routes/get-feedback-route.ts",
       "**/src/server/api-v2/routes/list-feedbacks-route.ts",
+      "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
@@ -616,6 +617,7 @@ describe("the server folder import lock", () => {
       "src/server/auth/plugins/organization.tsx",
       "src/server/api-v2/routes/get-feedback-route.ts",
       "src/server/api-v2/routes/list-feedbacks-route.ts",
+      "src/server/api-v2/routes/create-feedback-batch-route.ts",
       "src/server/trpc/domain-error-mapping.test.ts",
     ]) {
       expect([file, await restrictedImportsFor(file, DEEP)]).toEqual([

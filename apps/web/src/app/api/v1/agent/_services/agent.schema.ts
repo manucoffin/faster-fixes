@@ -65,8 +65,6 @@ const FeedbackItemSchema = z
   // v1 takes the Description as `comment`.
   .transform(({ comment, ...item }) => ({ description: comment, ...item }));
 
-export type CreateFeedbackItemInput = z.infer<typeof FeedbackItemSchema>;
-
 export const CreateFeedbacksSchema = z.object({
   project: z.string().min(1),
   reviewer_name: z.string().trim().min(1).max(100).optional(),
