@@ -53,6 +53,7 @@ model Member {
   jiraInstallationsInstalled   JiraInstallation[]
   slackInstallations           SlackInstallation[]
   trelloInstallationsInstalled TrelloInstallation[]
+  createdAgentTokens           AgentToken[]
 
   @@index([organizationId])
   @@index([userId])
@@ -94,6 +95,13 @@ model AgentToken {
   isActive   Boolean   @default(true)
   lastUsedAt DateTime?
   revokedAt  DateTime?
+
+  // Display only: null for tokens issued before it was recorded and once the
+  // Member leaves the Organization.
+  createdById  String?
+  createdBy    Member?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt    DateTime?
+  lastV1CallAt DateTime?
 
   @@index([organizationId])
   @@index([tokenHash])

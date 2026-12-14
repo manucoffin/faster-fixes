@@ -1,10 +1,12 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
+import { getAgentTokenState } from "../_helpers/get-agent-token-state";
 import type { ListAgentTokensInput } from "./list-agent-tokens.schema";
 
 export async function listAgentTokens(
   { organizationId, userId }: ListAgentTokensInput & { userId: string },
   db: typeof prisma = prisma,
+  now: Date = new Date(),
 ) {
   // The denial needs the loaded membership, so it belongs here rather than at
   // the transport edge. Any member may read the tokens; only owners and admins
@@ -20,7 +22,7 @@ export async function listAgentTokens(
     throw new ForbiddenError("Access denied.");
   }
 
-  return db.agentToken.findMany({
+  const tokens = await db.agentToken.findMany({
     where: { organizationId },
     orderBy: { createdAt: "desc" },
     select: {
@@ -30,10 +32,21 @@ export async function listAgentTokens(
       scopes: true,
       isActive: true,
       lastUsedAt: true,
+      lastV1CallAt: true,
+      expiresAt: true,
       createdAt: true,
       revokedAt: true,
+      createdBy: { select: { user: { select: { name: true } } } },
     },
   });
+
+  return tokens.map(({ createdBy, isActive, ...token }) => ({
+    ...token,
+    // Null for a token issued before the creator was recorded, and once the
+    // creator has left the Organization.
+    creatorName: createdBy?.user.name ?? null,
+    state: getAgentTokenState({ ...token, isActive }, now),
+  }));
 }
 
 export type ListAgentTokensOutput = Awaited<ReturnType<typeof listAgentTokens>>;

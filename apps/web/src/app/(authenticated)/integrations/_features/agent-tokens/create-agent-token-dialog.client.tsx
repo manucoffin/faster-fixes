@@ -2,9 +2,10 @@
 
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
-import { Checkbox } from "@workspace/ui/components/checkbox";
+import { CopyButton } from "@workspace/ui/components/copy-button";
 import {
   Dialog,
   DialogContent,
@@ -14,17 +15,39 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@workspace/ui/components/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
-import { Label } from "@workspace/ui/components/label";
-import { Check, Copy, Plus } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select";
+import { Plus } from "lucide-react";
 import * as React from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import {
+  CreateAgentTokenSchema,
+  type CreateAgentTokenInput,
+} from "../../_services/create-agent-token.schema";
+import { AGENT_TOKEN_EXPIRY_OPTIONS } from "./agent-token-scope-options";
+import { AgentTokenScopeFields } from "./agent-token-scope-fields.client";
 
-const AVAILABLE_SCOPES = [
-  { value: "feedbacks:read", label: "Read feedbacks" },
-  { value: "feedbacks:update_status", label: "Update feedback status" },
-  { value: "feedbacks:create", label: "Create feedbacks" },
-] as const;
+const EMPTY_VALUES: CreateAgentTokenInput = {
+  organizationId: "",
+  name: "",
+  scopes: ["feedbacks:read"],
+  expiry: "never",
+};
 
 export function CreateAgentTokenDialog() {
   const trpc = useTRPC();
@@ -32,53 +55,23 @@ export function CreateAgentTokenDialog() {
   const { data: activeOrg } = useActiveOrganization();
 
   const [open, setOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [scopes, setScopes] = React.useState<string[]>([
-    "feedbacks:read",
-    "feedbacks:update_status",
-  ]);
   const [rawToken, setRawToken] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
+
+  const form = useForm<CreateAgentTokenInput>({
+    resolver: zodResolver(CreateAgentTokenSchema),
+    defaultValues: EMPTY_VALUES,
+  });
 
   const createToken = useMutation(
     trpc.authenticated.integrations.agentToken.create.mutationOptions({
-      onSuccess: (result) => {
-        setRawToken(result.rawToken);
-      },
-      onError: (error) => {
-        toast.error(error.message);
-      },
+      onSuccess: (result) => setRawToken(result.rawToken),
+      onError: (error) => toast.error(error.message),
     }),
   );
 
-  const handleCreate = () => {
-    if (!activeOrg?.id || !name.trim() || scopes.length === 0) return;
-    createToken.mutate({
-      organizationId: activeOrg.id,
-      name: name.trim(),
-      scopes: scopes as (
-        | "feedbacks:read"
-        | "feedbacks:update_status"
-        | "feedbacks:create"
-      )[],
-    });
-  };
-
-  const handleCopy = async () => {
-    if (!rawToken) return;
-    try {
-      await navigator.clipboard.writeText(rawToken);
-    } catch {
-      toast.error("Could not copy the token. Copy it manually.");
-      return;
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      // Invalidate on close so the list refreshes only after the user has copied the token
+      // Refresh the list on close only, once the token has been copied.
       if (rawToken) {
         void queryClient.invalidateQueries({
           queryKey: trpc.authenticated.integrations.agentToken.list.queryKey({
@@ -86,18 +79,16 @@ export function CreateAgentTokenDialog() {
           }),
         });
       }
-      setName("");
-      setScopes(["feedbacks:read", "feedbacks:update_status"]);
+      form.reset(EMPTY_VALUES);
       setRawToken(null);
-      setCopied(false);
+      createToken.reset();
     }
     setOpen(next);
   };
 
-  const toggleScope = (scope: string) => {
-    setScopes((prev) =>
-      prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
-    );
+  const onSubmit = (values: CreateAgentTokenInput) => {
+    if (!activeOrg?.id) return;
+    createToken.mutate({ ...values, organizationId: activeOrg.id });
   };
 
   return (
@@ -108,7 +99,7 @@ export function CreateAgentTokenDialog() {
           Create token
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         {rawToken ? (
           <>
             <DialogHeader>
@@ -118,19 +109,16 @@ export function CreateAgentTokenDialog() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
-              <div className="flex items-center gap-2">
-                <code className="flex-1 font-mono text-sm break-all">
-                  {rawToken}
-                </code>
-                <Button variant="ghost" size="icon" onClick={handleCopy}>
-                  {copied ? (
-                    <Check className="size-4 text-success" />
-                  ) : (
-                    <Copy className="size-4" />
-                  )}
-                </Button>
-              </div>
+            <div className="flex items-center gap-2 rounded-md border bg-muted/50 py-1.5 pr-1.5 pl-3">
+              <code className="min-w-0 flex-1 font-mono text-sm break-all">
+                {rawToken}
+              </code>
+              <CopyButton
+                content={rawToken}
+                variant="ghost"
+                size="icon"
+                aria-label="Copy token"
+              />
             </div>
 
             <DialogFooter>
@@ -143,55 +131,81 @@ export function CreateAgentTokenDialog() {
               <DialogTitle>Create API token</DialogTitle>
               <DialogDescription>
                 This token authenticates the Faster Fixes MCP server and the
-                REST API, giving your AI coding agent or your own tools access
-                to feedback across all projects in this organization.
+                REST API for this organization. Its permissions and expiration
+                cannot be changed later.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="token-name">Name</Label>
-                <Input
-                  id="token-name"
-                  placeholder="e.g. Claude Code"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Label>Permissions</Label>
-                {AVAILABLE_SCOPES.map((scope) => (
-                  <div key={scope.value} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`integrations-${scope.value}`}
-                      checked={scopes.includes(scope.value)}
-                      onCheckedChange={() => toggleScope(scope.value)}
-                    />
-                    <Label
-                      htmlFor={`integrations-${scope.value}`}
-                      className="font-normal"
-                    >
-                      {scope.label}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button variant="outline" onClick={() => handleOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button
-                disabled={
-                  createToken.isPending || !name.trim() || scopes.length === 0
-                }
-                onClick={handleCreate}
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="flex min-w-0 flex-col gap-6"
               >
-                {createToken.isPending ? "Creating..." : "Create token"}
-              </Button>
-            </DialogFooter>
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="e.g. Claude Code"
+                          autoComplete="off"
+                          disabled={createToken.isPending}
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <AgentTokenScopeFields disabled={createToken.isPending} />
+
+                <FormField
+                  control={form.control}
+                  name="expiry"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Expiration</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={createToken.isPending}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {AGENT_TOKEN_EXPIRY_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleOpenChange(false)}
+                    disabled={createToken.isPending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={createToken.isPending}>
+                    {createToken.isPending ? "Creating..." : "Create token"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
           </>
         )}
       </DialogContent>

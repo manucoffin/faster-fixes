@@ -4,10 +4,32 @@ import { listAgentTokens } from "./list-agent-tokens";
 
 type FakeDb = NonNullable<Parameters<typeof listAgentTokens>[1]>;
 
-function fakeDb(membership: { id: string } | null) {
+const now = new Date("2026-12-14T12:00:00Z");
+
+function tokenRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "token_1",
+    name: "Claude Code",
+    tokenLastFour: "ab12",
+    scopes: ["feedbacks:read", "feedbacks:write"],
+    isActive: true,
+    lastUsedAt: new Date("2026-12-13T09:00:00Z"),
+    lastV1CallAt: new Date("2026-12-12T09:00:00Z"),
+    expiresAt: null,
+    createdAt: new Date("2026-12-01T09:00:00Z"),
+    revokedAt: null,
+    createdBy: { user: { name: "Ada Lovelace" } },
+    ...overrides,
+  };
+}
+
+function fakeDb(
+  membership: { id: string } | null,
+  tokens: ReturnType<typeof tokenRow>[] = [tokenRow()],
+) {
   return {
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    agentToken: { findMany: vi.fn().mockResolvedValue([{ id: "token_1" }]) },
+    agentToken: { findMany: vi.fn().mockResolvedValue(tokens) },
   } as unknown as FakeDb;
 }
 
@@ -15,7 +37,7 @@ const input = { organizationId: "org_1", userId: "user_1" };
 
 describe("listAgentTokens", () => {
   it("refuses a caller who is not a member of the organization", async () => {
-    await expect(listAgentTokens(input, fakeDb(null))).rejects.toThrow(
+    await expect(listAgentTokens(input, fakeDb(null), now)).rejects.toThrow(
       new ForbiddenError("Access denied."),
     );
   });
@@ -23,11 +45,71 @@ describe("listAgentTokens", () => {
   it("lists the tokens for a plain member, without requiring a role", async () => {
     const db = fakeDb({ id: "member_1" });
 
-    await expect(listAgentTokens(input, db)).resolves.toEqual([
-      { id: "token_1" },
-    ]);
+    await listAgentTokens(input, db, now);
+
     expect(db.member.findFirst).toHaveBeenCalledWith({
       where: { organizationId: "org_1", userId: "user_1" },
     });
+  });
+
+  it("shows the name, last four characters, scopes, creator, last use, last v1 call, expiry and state", async () => {
+    const tokens = await listAgentTokens(
+      input,
+      fakeDb({ id: "member_1" }, [
+        tokenRow({ expiresAt: new Date("2027-01-13T12:00:00Z") }),
+      ]),
+      now,
+    );
+
+    expect(tokens).toEqual([
+      {
+        id: "token_1",
+        name: "Claude Code",
+        tokenLastFour: "ab12",
+        scopes: ["feedbacks:read", "feedbacks:write"],
+        creatorName: "Ada Lovelace",
+        lastUsedAt: new Date("2026-12-13T09:00:00Z"),
+        lastV1CallAt: new Date("2026-12-12T09:00:00Z"),
+        expiresAt: new Date("2027-01-13T12:00:00Z"),
+        createdAt: new Date("2026-12-01T09:00:00Z"),
+        revokedAt: null,
+        state: "active",
+      },
+    ]);
+  });
+
+  it("has no creator for a token issued before it was recorded or whose creator left", async () => {
+    const [token] = await listAgentTokens(
+      input,
+      fakeDb({ id: "member_1" }, [tokenRow({ createdBy: null })]),
+      now,
+    );
+
+    expect(token?.creatorName).toBeNull();
+  });
+
+  it("tells active, expired and revoked tokens apart", async () => {
+    const tokens = await listAgentTokens(
+      input,
+      fakeDb({ id: "member_1" }, [
+        tokenRow({ id: "active" }),
+        tokenRow({
+          id: "expired",
+          expiresAt: new Date("2026-12-14T11:00:00Z"),
+        }),
+        tokenRow({
+          id: "revoked",
+          isActive: false,
+          revokedAt: new Date("2026-12-10T09:00:00Z"),
+        }),
+      ]),
+      now,
+    );
+
+    expect(tokens.map(({ id, state }) => [id, state])).toEqual([
+      ["active", "active"],
+      ["expired", "expired"],
+      ["revoked", "revoked"],
+    ]);
   });
 });
