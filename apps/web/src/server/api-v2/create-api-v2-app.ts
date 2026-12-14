@@ -6,7 +6,12 @@ import { defineMiddleware } from "hono/handler";
 import { matchedRoutes } from "hono/route";
 
 import { errorProblem } from "./error-problem";
+import { BEARER_AUTH_SCHEME } from "./create-api-v2-route";
 import { type AuthenticatedApiToken, findApiToken } from "./find-api-token";
+import {
+  OPENAPI_DOCUMENT_CONFIG,
+  OPENAPI_DOCUMENT_PATH,
+} from "./openapi-document";
 import { problemResponse } from "./problem";
 import { updateApiTokenLastUsed } from "./update-api-token-last-used";
 import { validationProblem } from "./validation-problem";
@@ -40,6 +45,10 @@ function hasRouteHandler(c: Context) {
 
 const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
   if (!hasRouteHandler(c)) return next();
+  // The document is public: a client reads it before it holds a token.
+  if (c.req.path === `${API_V2_BASE_PATH}${OPENAPI_DOCUMENT_PATH}`) {
+    return next();
+  }
 
   const apiToken = await findApiToken(c.req.header("Authorization"));
   if (!apiToken) {
@@ -81,8 +90,9 @@ function allowedMethodsFor(app: OpenAPIHono<ApiV2Env>, path: string) {
 
 /**
  * The v2 app without its routes: request id, problem responses for every
- * error, and Bearer authentication, in the order a request meets them. Routes
- * are registered on the returned app.
+ * error, and Bearer authentication, in the order a request meets them, plus
+ * the OpenAPI document at `/openapi.json`, generated from whatever routes are
+ * registered on the returned app.
  */
 export function createApiV2App() {
   const app = new OpenAPIHono<ApiV2Env>({
@@ -98,13 +108,15 @@ export function createApiV2App() {
     },
   }).basePath(API_V2_BASE_PATH);
 
-  app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
+  app.openAPIRegistry.registerComponent("securitySchemes", BEARER_AUTH_SCHEME, {
     type: "http",
     scheme: "bearer",
     description: "An API token, created in the dashboard.",
   });
 
   app.use("*", requestId, authenticate);
+
+  app.doc31(OPENAPI_DOCUMENT_PATH, OPENAPI_DOCUMENT_CONFIG);
 
   app.notFound((c) => {
     const allowed = allowedMethodsFor(app, c.req.path);

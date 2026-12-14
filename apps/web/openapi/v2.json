@@ -1,0 +1,181 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Faster Fixes API",
+    "version": "2",
+    "description": "The public API of Faster Fixes, version 2. Every request authenticates with an API token created in the dashboard."
+  },
+  "tags": [
+    {
+      "name": "Token",
+      "description": "The API token a request authenticates with."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API token, created in the dashboard."
+      }
+    },
+    "schemas": {
+      "Token": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00"
+          },
+          "name": {
+            "type": "string",
+            "example": "Release bot"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the token may do.",
+            "example": [
+              "feedbacks:read",
+              "feedbacks:write"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-01T09:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "created_at"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Unauthorized"
+          },
+          "status": {
+            "type": "integer",
+            "example": 401
+          },
+          "detail": {
+            "type": "string",
+            "example": "The API token is missing, unknown or revoked."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable, `snake_case` value to test in client code.",
+            "example": "unauthorized"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "The `X-Request-Id` of the response. Quote it when contacting support.",
+            "example": "0f8fad5b-d9cb-469f-a165-70867728950e"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemFieldError"
+            },
+            "description": "One entry per faulty field, on validation failures only."
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "request_id"
+        ]
+      },
+      "ProblemFieldError": {
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "type": "string",
+            "description": "Where the faulty value is: a JSON Pointer into the body (`#/items/0/title`), `?name` for a query parameter, `param:name` for a path parameter.",
+            "example": "#/title"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable, `snake_case` reason for this field.",
+            "example": "required"
+          },
+          "detail": {
+            "type": "string",
+            "description": "A sentence explaining the problem with this field.",
+            "example": "This field is required."
+          }
+        },
+        "required": [
+          "pointer",
+          "code",
+          "detail"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v2/token": {
+      "get": {
+        "operationId": "getToken",
+        "tags": [
+          "Token"
+        ],
+        "summary": "Read the calling token.",
+        "description": "Returns the API token the request authenticates with: its name and scopes. Any token may call it. The secret is never returned.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The calling token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00",
+                  "name": "Release bot",
+                  "scopes": [
+                    "feedbacks:read",
+                    "feedbacks:write"
+                  ],
+                  "created_at": "2026-12-01T09:30:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

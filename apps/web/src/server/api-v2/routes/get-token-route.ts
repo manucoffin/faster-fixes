@@ -1,4 +1,6 @@
-import { createRoute, z } from "@hono/zod-openapi";
+import { z } from "@hono/zod-openapi";
+
+import { createApiV2Route } from "../create-api-v2-route";
 
 import type { AuthenticatedApiToken } from "../find-api-token";
 import { ProblemSchema } from "../problem";
@@ -18,7 +20,7 @@ export const TokenSchema = z
   })
   .openapi("Token");
 
-export const getTokenRoute = createRoute({
+export const getTokenRoute = createApiV2Route({
   method: "get",
   path: "/token",
   operationId: "getToken",
@@ -26,11 +28,21 @@ export const getTokenRoute = createRoute({
   summary: "Read the calling token.",
   description:
     "Returns the API token the request authenticates with: its name and scopes. Any token may call it. The secret is never returned.",
-  security: [{ bearerAuth: [] }],
+  scopes: [],
   responses: {
     200: {
       description: "The calling token.",
-      content: { "application/json": { schema: TokenSchema } },
+      content: {
+        "application/json": {
+          schema: TokenSchema,
+          example: {
+            id: "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00",
+            name: "Release bot",
+            scopes: ["feedbacks:read", "feedbacks:write"],
+            created_at: "2026-12-01T09:30:00.000Z",
+          },
+        },
+      },
     },
     401: {
       description: "The token is missing, unknown or revoked.",
