@@ -20,7 +20,8 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
  * agent pick freely from every open `ready-for-agent` issue.
  */
 const ISSUES: number[] = [
-  796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 810,
+  782, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809,
+  810,
 ];
 
 /**
