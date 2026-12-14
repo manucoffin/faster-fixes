@@ -7,6 +7,7 @@ import { matchedRoutes } from "hono/route";
 
 import { chargeRequestBudget } from "./charge-request-budget";
 import { errorProblem } from "./error-problem";
+import { honourIdempotencyKey } from "./honour-idempotency-key";
 import {
   BEARER_AUTH_SCHEME,
   RATE_LIMIT_HEADER_COMPONENTS,
@@ -97,8 +98,8 @@ function allowedMethodsFor(app: OpenAPIHono<ApiV2Env>, path: string) {
 
 /**
  * The v2 app without its routes: request id, problem responses for every
- * error, Bearer authentication and the request budget, in the order a request
- * meets them, plus
+ * error, Bearer authentication, the request budget and `Idempotency-Key`, in
+ * the order a request meets them, plus
  * the OpenAPI document at `/openapi.json`, generated from whatever routes are
  * registered on the returned app.
  */
@@ -126,7 +127,13 @@ export function createApiV2App() {
     app.openAPIRegistry.registerComponent("headers", name, header);
   }
 
-  app.use("*", requestId, authenticate, chargeRequestBudget);
+  app.use(
+    "*",
+    requestId,
+    authenticate,
+    chargeRequestBudget,
+    honourIdempotencyKey,
+  );
 
   app.doc31(OPENAPI_DOCUMENT_PATH, OPENAPI_DOCUMENT_CONFIG);
 

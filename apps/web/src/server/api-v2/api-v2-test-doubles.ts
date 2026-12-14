@@ -79,10 +79,100 @@ export const apiV2Prisma = {
   project: { count: vi.fn() },
   member: { count: vi.fn() },
   rateLimit: { findMany: vi.fn() },
+  apiIdempotencyKey: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
+
+type IdempotencyKeyRow = Record<string, unknown> & {
+  tokenId: string;
+  key: string;
+  state: string;
+  expiresAt: Date;
+};
+
+/**
+ * The `Idempotency-Key` records the fake database holds. Seeded by the
+ * store's own writes; a test may push or edit a row to stage a state.
+ */
+export const idempotencyKeyRows: IdempotencyKeyRow[] = [];
+
+function whereMatches(row: IdempotencyKeyRow, where: Record<string, unknown>) {
+  return Object.entries(where).every(([field, condition]) => {
+    if (condition && typeof condition === "object" && "lte" in condition) {
+      return (
+        (row[field] as Date).getTime() <= (condition.lte as Date).getTime()
+      );
+    }
+    return row[field] === condition;
+  });
+}
+
+function findIdempotencyKeyRow(tokenId: string, key: string) {
+  return idempotencyKeyRows.find(
+    (row) => row.tokenId === tokenId && row.key === key,
+  );
+}
+
+/** Stands in for the table with its unique (token, key). */
+function fakeIdempotencyKeyTable() {
+  idempotencyKeyRows.length = 0;
+  const table = apiV2Prisma.apiIdempotencyKey;
+  table.deleteMany.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => {
+      const before = idempotencyKeyRows.length;
+      const kept = idempotencyKeyRows.filter(
+        (row) => !whereMatches(row, where),
+      );
+      idempotencyKeyRows.splice(0, before, ...kept);
+      return { count: before - kept.length };
+    },
+  );
+  table.createMany.mockImplementation(
+    async ({ data }: { data: IdempotencyKeyRow }) => {
+      if (findIdempotencyKeyRow(data.tokenId, data.key)) return { count: 0 };
+      idempotencyKeyRows.push({
+        responseStatus: null,
+        responseHeaders: null,
+        responseBody: null,
+        ...data,
+      });
+      return { count: 1 };
+    },
+  );
+  table.findUnique.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { tokenId_key: { tokenId: string; key: string } };
+    }) =>
+      findIdempotencyKeyRow(where.tokenId_key.tokenId, where.tokenId_key.key) ??
+      null,
+  );
+  table.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { tokenId_key: { tokenId: string; key: string } };
+      data: Record<string, unknown>;
+    }) => {
+      const row = findIdempotencyKeyRow(
+        where.tokenId_key.tokenId,
+        where.tokenId_key.key,
+      );
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data);
+      return row;
+    },
+  );
+}
 
 /** A request budget counter, as the limiter's raw upsert returns it. */
 function rateLimitRow(count: number, windowStartOffsetMs: number) {
@@ -141,6 +231,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   allowRequestBudget();
+  fakeIdempotencyKeyTable();
   // Both forms: a list of queries, or an interactive callback run on the
   // same fake client.
   apiV2Prisma.$transaction.mockImplementation(
@@ -161,12 +252,13 @@ type ApiV2RequestInit = {
   /** Sent as-is, so a test can send unreadable JSON. */
   rawBody?: string;
   contentType?: string;
+  headers?: Record<string, string>;
 };
 
 /** A request to `path` under `/api/v2`, authenticated by default. */
 export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
   const { method = "GET", token = API_TOKEN, body, rawBody } = init;
-  const headers = new Headers();
+  const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const payload =

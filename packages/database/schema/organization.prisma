@@ -108,6 +108,7 @@ model AgentToken {
   // list left empty reaches nothing and never falls back to every Project.
   coversAllProjects Boolean             @default(false)
   projects          AgentTokenProject[]
+  idempotencyKeys   ApiIdempotencyKey[]
 
   @@index([organizationId])
   @@index([tokenHash])
@@ -125,4 +126,29 @@ model AgentTokenProject {
   @@id([tokenId, projectId])
   @@index([projectId])
   @@map("agent_token_project")
+}
+
+// One `Idempotency-Key` an API token sent on a v2 `POST`, kept 24 hours so a
+// retry replays the first response instead of acting twice. `state` is
+// `running` until the first request answers, then `completed`.
+model ApiIdempotencyKey {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  tokenId String
+  token   AgentToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  key     String
+
+  // sha256 of the method, the path and the raw body.
+  fingerprint String
+  state       String
+
+  responseStatus  Int?
+  responseHeaders Json?
+  responseBody    String?
+
+  @@unique([tokenId, key])
+  @@index([expiresAt])
+  @@map("api_idempotency_key")
 }

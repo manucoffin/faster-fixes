@@ -6,6 +6,7 @@ import { getFeedbackBatch } from "@/app/_domains/feedback/_services/get-feedback
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
+import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
 import { ProblemError } from "../problem-error";
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
@@ -101,6 +102,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
   description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
   scopes: ["feedbacks:write", "feedbacks:create"],
   request: {
+    headers: IdempotencyKeyHeaderSchema,
     body: {
       required: true,
       content: {
@@ -124,7 +126,15 @@ export const createFeedbackBatchRoute = createApiV2Route({
   },
   responses: {
     201: {
-      description: "The batch is imported.",
+      description:
+        "The batch is imported. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+      headers: {
+        "Idempotent-Replayed": {
+          description:
+            "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+          schema: { type: "string", enum: ["true"] },
+        },
+      },
       content: {
         "application/json": {
           schema: FeedbackBatchSchema,
@@ -150,6 +160,16 @@ export const createFeedbackBatchRoute = createApiV2Route({
     },
     404: {
       description: "No Project with this id among those the token covers.",
+      content: problemContent,
+    },
+    409: {
+      description:
+        "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+      content: problemContent,
+    },
+    422: {
+      description:
+        "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
       content: problemContent,
     },
   },
