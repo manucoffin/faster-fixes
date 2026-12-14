@@ -37,14 +37,14 @@ Break the work into **tracer bullet** tickets.
 
 #### Session budget
 
-One ticket = one Claude Code session of **80k–120k tokens**, **150k max**. Estimate:
+One ticket = one Claude Code session of **80k–150k tokens**, **200k max**. Estimate:
 
 - ~25k fixed overhead
 - ~8k per file created or substantially modified
 - ~15k per heavy unit: schema migration, tRPC router, page or route, form
 - +20% if first ticket to touch its area
 
-Over 120k: split thinner, still vertical (one user action, happy path before edge cases, read before write, prefactor first). When in doubt, split.
+Over 150k: split thinner, still vertical (one user action, happy path before edge cases, read before write, prefactor first). When in doubt, split.
 
 Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
@@ -57,7 +57,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Session estimate**: e.g. `~90k (25k + 6 files + migration)`, avoid above 120k
+- **Session estimate**: e.g. `~90k (25k + 6 files + migration)`, avoid above 150k
 
 Ask the user:
 
