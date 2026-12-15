@@ -23,6 +23,10 @@
       "description": "The Organization a token belongs to, its Plan, its ceilings and its request budget."
     },
     {
+      "name": "Project",
+      "description": "One client's scope: at most one website with its Widget, its Videos, its Reviewers and their Feedback."
+    },
+    {
       "name": "Token",
       "description": "The API token a request authenticates with."
     },
@@ -402,6 +406,94 @@
           "used"
         ],
         "description": "Attachment storage: the bytes of Attachments the Plan allows the Organization to keep, apart from Video storage. Deleting an Attachment gives its bytes back at once. Once reached, new uploads are refused and nothing stored is touched."
+      },
+      "ProjectList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id every v2 operation takes, as `project` in a filter or `{id}` in a path.",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "public_id": {
+            "type": "string",
+            "description": "The public ID the Embed is configured with, and the one v1 takes. Never accepted as `id`.",
+            "example": "proj_7Kq2mXa9"
+          },
+          "name": {
+            "type": "string",
+            "example": "Marketing site"
+          },
+          "domain": {
+            "type": "string",
+            "description": "The site the Widget is installed on, normalised.",
+            "example": "https://www.acme.com"
+          },
+          "widget_enabled": {
+            "type": "boolean",
+            "description": "Whether the Widget collects Feedback on the site.",
+            "example": true
+          },
+          "shared_review": {
+            "type": "boolean",
+            "description": "Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget. Off, each sees only their own.",
+            "example": true
+          },
+          "notify_reviewer_on_reply": {
+            "type": "boolean",
+            "description": "Whether a Reply of the team emails the Feedback's Reviewer.",
+            "example": true
+          },
+          "notify_reviewer_on_resolved": {
+            "type": "boolean",
+            "description": "Whether a Feedback becoming resolved emails its Reviewer.",
+            "example": false
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-09-14T08:00:00.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-02T16:45:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "name",
+          "domain",
+          "widget_enabled",
+          "shared_review",
+          "notify_reviewer_on_reply",
+          "notify_reviewer_on_resolved",
+          "created_at",
+          "updated_at"
+        ]
       },
       "FeedbackList": {
         "type": "object",
@@ -1983,6 +2075,354 @@
           },
           "401": {
             "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "tags": [
+          "Project"
+        ],
+        "summary": "List Projects",
+        "description": "Returns a page of the Projects the token covers, newest first by default. Each carries its `id`, which v2 takes, and its `public_id`, which the Embed and v1 take. Read the next page by sending `next_cursor` as `cursor` with the same `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "projects:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Projects.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                      "public_id": "proj_7Kq2mXa9",
+                      "name": "Marketing site",
+                      "domain": "https://www.acme.com",
+                      "widget_enabled": true,
+                      "shared_review": true,
+                      "notify_reviewer_on_reply": true,
+                      "notify_reviewer_on_resolved": false,
+                      "created_at": "2026-09-14T08:00:00.000Z",
+                      "updated_at": "2026-11-02T16:45:10.000Z"
+                    }
+                  ],
+                  "next_cursor": "eyJ2IjoiMjAyNi0wOS0xNFQwODowMDowMC4wMDBaIiwiaWQiOiI5YzFkIn0"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `projects:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/projects/{id}": {
+      "get": {
+        "operationId": "getProject",
+        "tags": [
+          "Project"
+        ],
+        "summary": "Read a Project",
+        "description": "Returns one Project with its settings. The `id` is the one v2 returns, never the `public_id`: to find the `id` of a public ID, list the Projects and match `public_id`. A Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "projects:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Project.",
+              "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            },
+            "required": true,
+            "description": "The id of the Project.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Project.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                  "public_id": "proj_7Kq2mXa9",
+                  "name": "Marketing site",
+                  "domain": "https://www.acme.com",
+                  "widget_enabled": true,
+                  "shared_review": true,
+                  "notify_reviewer_on_reply": true,
+                  "notify_reviewer_on_resolved": false,
+                  "created_at": "2026-09-14T08:00:00.000Z",
+                  "updated_at": "2026-11-02T16:45:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `projects:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project with this id among those the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {

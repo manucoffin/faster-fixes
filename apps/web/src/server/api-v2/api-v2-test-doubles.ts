@@ -98,7 +98,7 @@ export const apiV2Prisma = {
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
   organization: { findUnique: vi.fn() },
-  project: { count: vi.fn() },
+  project: { count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
   member: { count: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn() },
@@ -253,6 +253,8 @@ export function resetApiV2Doubles() {
     name: "Acme Studio",
   });
   apiV2Prisma.project.count.mockResolvedValue(0);
+  apiV2Prisma.project.findMany.mockResolvedValue([]);
+  apiV2Prisma.project.findUnique.mockResolvedValue(null);
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);
@@ -269,6 +271,55 @@ export function resetApiV2Doubles() {
       typeof operations === "function"
         ? operations(apiV2Prisma)
         : Promise.all(operations),
+  );
+}
+
+type ProjectRowOverrides = {
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+  /** `null` → no stored Widget setting. */
+  widgetEnabled?: boolean | null;
+};
+
+/**
+ * A stored Project, legacy key included, so a test proves the read leaves it
+ * out.
+ */
+export function projectRow(
+  id: string,
+  {
+    createdAt = "2026-09-14T08:00:00.000Z",
+    updatedAt,
+    widgetEnabled = true,
+  }: ProjectRowOverrides = {},
+) {
+  return {
+    id,
+    publicId: `proj_public_${id}`,
+    name: `Project ${id}`,
+    domain: `https://${id}.example.com`,
+    apiKeyHash: "legacy_key_hash",
+    apiKeyLastFour: "a1b2",
+    organizationId: ORGANIZATION_ID,
+    sharedReview: true,
+    notifyReviewerOnReply: true,
+    notifyReviewerOnResolved: false,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    widgetConfig: widgetEnabled === null ? null : { enabled: widgetEnabled },
+  };
+}
+
+/**
+ * Stands in for the Project table: the list through the keyset fake, the
+ * single read by id.
+ */
+export function seedProjects(rows: ReturnType<typeof projectRow>[]) {
+  apiV2Prisma.project.findMany.mockImplementation(fakeKeysetFindMany(rows));
+  apiV2Prisma.project.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      rows.find((row) => row.id === where.id) ?? null,
   );
 }
 

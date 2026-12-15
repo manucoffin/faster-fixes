@@ -28,6 +28,11 @@ export const API_V2_TAGS = [
       "The Organization a token belongs to, its Plan, its ceilings and its request budget.",
   },
   {
+    name: "Project",
+    description:
+      "One client's scope: at most one website with its Widget, its Videos, its Reviewers and their Feedback.",
+  },
+  {
     name: "Token",
     description: "The API token a request authenticates with.",
   },

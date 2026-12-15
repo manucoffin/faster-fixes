@@ -46,6 +46,7 @@ import {
   readOrganization,
 } from "./routes/get-organization-route";
 import { getTokenRoute, serializeToken } from "./routes/get-token-route";
+import { getProjectRoute, readProject } from "./routes/get-project-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
   listCommentsRoute,
@@ -55,7 +56,12 @@ import {
   listFeedbacksRoute,
   readFeedbackPage,
 } from "./routes/list-feedbacks-route";
+import {
+  listProjectsRoute,
+  readProjectPage,
+} from "./routes/list-projects-route";
 import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
+import { serializeProject } from "./routes/project-schema";
 import {
   patchFeedback,
   updateFeedbackRoute,
@@ -76,6 +82,22 @@ apiV2App.openapi(getTokenRoute, (c) =>
 apiV2App.openapi(getOrganizationRoute, async (c) =>
   c.json(await readOrganization(c.get("apiToken").organizationId), 200),
 );
+
+apiV2App.openapi(listProjectsRoute, async (c) => {
+  const { projects, nextCursor } = await readProjectPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: projects.map(serializeProject), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getProjectRoute, async (c) => {
+  const project = await readProject(c.req.valid("param").id, c.get("apiToken"));
+  return c.json(serializeProject(project), 200);
+});
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {
   const query = c.req.valid("query");
