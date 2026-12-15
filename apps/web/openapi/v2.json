@@ -1721,10 +1721,23 @@
         "properties": {
           "body": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 10000,
-            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "description": "Markdown, stored as written, 10,000 characters at most. `@name` is plain text: no one is notified. May be empty only when the Comment keeps at least one Attachment.",
             "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "attachments": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "description": "The whole list of the Comment's Attachments after the edit, 5 at most. Ids already on the Comment stay, ids of Attachments the calling token uploaded and completed are attached, and the Attachments left out are deleted for good, each recorded in the Feedback's Activity. `null` or `[]` removes them all. A new id that cannot be attached answers `attachment_not_found`, `attachment_not_ready` or `attachment_already_attached` on its pointer, and nothing changes.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
           }
         },
         "additionalProperties": false
@@ -4103,7 +4116,7 @@
           "Comments"
         ],
         "summary": "Update a Comment",
-        "description": "Replaces the body of a Comment with a JSON Merge Patch and returns it whole. `body` is the only field that can be changed: the visibility is fixed at creation. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
+        "description": "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -4189,7 +4202,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: a field other than `body`, `visibility` included, or a blank `body` or one over 10,000 characters.",
+            "description": "The body is invalid: a field other than `body` and `attachments`, `visibility` included, a `body` over 10,000 characters, an edit leaving neither a body nor an Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5014,6 +5027,156 @@
           },
           "404": {
             "description": "No Attachment with this id that the token may read: its parent is outside the Projects it covers or needs a read scope it does not hold, or it is not attached and another caller uploaded it.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Delete an Attachment",
+        "description": "Removes one Attachment for good and frees its file, giving its space back to Attachment storage. It follows its parent: one of a Comment needs `comments:write`, one of a Feedback `feedbacks:write`, and the Feedback must be in a Project the token covers. An Attachment not attached yet is deleted by the token that uploaded it and by no other. Removing an attached one is recorded in the Feedback's Activity with the token as Actor, naming the file. The last Attachment of a Comment whose body is empty cannot be removed alone: delete the Comment instead. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Attachment.",
+              "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Attachment.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Attachment is deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Attachment with this id that the token may delete: its parent is outside the Projects it covers or needs a write scope it does not hold, or it is not attached and another caller uploaded it.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Attachment is the last of a Comment whose body is empty (`comment_would_be_empty`): delete the Comment instead. Nothing is deleted.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

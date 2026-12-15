@@ -45,6 +45,12 @@ export type ActivityEntryDataByType = {
   "feedback.issue_link_created": ActivityCitedIssue;
   "feedback.issue_link_removed": ActivityCitedIssue;
   "feedback.recording_removed": Record<string, never>;
+  // An Attachment removed alone, never one deleted with its parent: the copy
+  // of its file name, and whether it was on the Feedback or on a Comment.
+  "feedback.attachment_removed": {
+    filename: string;
+    parent: "feedback" | "comment";
+  };
   // The fact only: who said the Reviewer's Reply needed no answer.
   "feedback.reply_not_needed": Record<string, never>;
 };

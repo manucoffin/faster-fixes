@@ -26,7 +26,8 @@ export type CommentEditor =
 /** The name a token is copied under when it is gone before the write lands. */
 const DELETED_TOKEN_NAME = "Deleted token";
 
-async function readTokenName(db: typeof prisma, apiTokenId: string) {
+/** The name a token is copied under, as an author or an Actor. */
+export async function readTokenName(db: typeof prisma, apiTokenId: string) {
   const token = await db.agentToken.findUnique({
     where: { id: apiTokenId },
     select: { name: true },
@@ -103,6 +104,7 @@ export async function authorizeFeedbackWrite(
 
 const writableCommentSelect = {
   feedbackId: true,
+  body: true,
   visibility: true,
   authorKind: true,
   authorUserId: true,

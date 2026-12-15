@@ -1,4 +1,4 @@
-import { BadRequestError } from "@/server/errors/domain-errors";
+import { BadRequestError, ConflictError } from "@/server/errors/domain-errors";
 
 // Why an id of a list cannot be attached, told apart by every transport.
 
@@ -25,5 +25,18 @@ export class AttachmentNotAttachableError extends BadRequestError {
     this.name = "AttachmentNotAttachableError";
     this.reason = reason;
     this.index = index;
+  }
+}
+
+/**
+ * Removing this Attachment alone would leave its Comment with neither a body
+ * nor an Attachment: the caller deletes the Comment instead.
+ */
+export class CommentWouldBeEmptyError extends ConflictError {
+  constructor() {
+    super(
+      "This is the last Attachment of a Comment with no body. Delete the Comment instead.",
+    );
+    this.name = "CommentWouldBeEmptyError";
   }
 }

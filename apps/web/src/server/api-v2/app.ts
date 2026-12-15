@@ -24,6 +24,10 @@ import {
 } from "./routes/feedback-markdown";
 import { feedbackSerializerFor } from "./routes/feedback-schema";
 import {
+  deleteAttachmentRoute,
+  removeAttachment,
+} from "./routes/delete-attachment-route";
+import {
   deleteCommentRoute,
   removeComment,
 } from "./routes/delete-comment-route";
@@ -196,3 +200,8 @@ apiV2App.openapi(completeAttachmentRoute, async (c) => {
 apiV2App.openapi(getAttachmentRoute, async (c) =>
   c.json(await readAttachment(c.req.valid("param").id, c.get("apiToken")), 200),
 );
+
+apiV2App.openapi(deleteAttachmentRoute, async (c) => {
+  await removeAttachment(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
+});

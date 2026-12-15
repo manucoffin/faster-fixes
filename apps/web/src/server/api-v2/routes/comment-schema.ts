@@ -204,10 +204,3 @@ export const CommentPathSchema = z.object({
     example: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
   }),
 });
-
-/** The body of a Comment as a caller sends it: Markdown, 10,000 characters at most. */
-export const CommentBodySchema = z.string().min(1).max(10_000).openapi({
-  description:
-    "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
-  example: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
-});

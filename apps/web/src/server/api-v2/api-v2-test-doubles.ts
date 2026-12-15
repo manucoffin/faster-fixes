@@ -70,8 +70,11 @@ export const apiV2Prisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
+    count: vi.fn(),
     groupBy: vi.fn(),
   },
+  asset: { deleteMany: vi.fn() },
   comment: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -513,7 +516,11 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
           ...attachment,
           comment: { feedbackId: row.feedbackId },
         }));
-      return { ...row, attachments: [...row.attachments, ...attached] };
+      return {
+        ...row,
+        attachments: [...row.attachments, ...attached],
+        feedback: { project: { organizationId: ORGANIZATION_ID } },
+      };
     },
   );
   table.create.mockImplementation(
@@ -660,6 +667,22 @@ function fakeAttachmentTable() {
       return [...sums].map(([state, size]) => ({ state, _sum: { size } }));
     },
   );
+  apiV2Prisma.attachment.deleteMany.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => {
+      const gone = attachmentRows.filter((row) =>
+        matchesAttachment(row, where),
+      );
+      for (const row of gone) {
+        attachmentRows.splice(attachmentRows.indexOf(row), 1);
+      }
+      return { count: gone.length };
+    },
+  );
+  apiV2Prisma.attachment.count.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) =>
+      attachmentRows.filter((row) => matchesAttachment(row, where)).length,
+  );
+  apiV2Prisma.asset.deleteMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.attachment.delete.mockImplementation(
     async ({ where }: { where: { id: string } }) => {
       const index = attachmentRows.findIndex((row) => row.id === where.id);
