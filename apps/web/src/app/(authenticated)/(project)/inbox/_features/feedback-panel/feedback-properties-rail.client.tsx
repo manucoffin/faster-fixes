@@ -42,7 +42,7 @@ export function FeedbackPropertiesRail({
   const environment = formatEnvironment(feedback);
 
   return (
-    <aside className="flex flex-col gap-5 border-t bg-muted/30 p-5 md:border-t-0 md:border-l md:pt-12">
+    <>
       <Property label="Status">
         <StatusSelect feedbackId={feedback.id} value={feedback.status} />
       </Property>
@@ -65,7 +65,7 @@ export function FeedbackPropertiesRail({
         trelloIssueLink={feedback.trelloIssueLink}
       />
 
-      <div className="h-px bg-border" />
+      <div className="h-px shrink-0 bg-border" />
 
       {sections.video && feedback.videoId && (
         <Property label="Video">
@@ -135,7 +135,7 @@ export function FeedbackPropertiesRail({
         )}
         <CopyFeedbackMarkdown projectId={projectId} feedbackId={feedback.id} />
       </div>
-    </aside>
+    </>
   );
 }
 
