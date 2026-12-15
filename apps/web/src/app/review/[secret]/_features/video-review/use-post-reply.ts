@@ -16,6 +16,8 @@ const STALE_PAGE_CODES = new Set([
   "link_not_found",
 ]);
 
+type ReviewReplyInput = { body: string; attachmentIds: string[] };
+
 type UsePostReplyOptions = {
   secret: string;
   videoId: string;
@@ -38,7 +40,7 @@ export function usePostReply({
   const queryKey = getReviewPageQueryKey(secret);
 
   return useMutation({
-    mutationFn: (body: string) => {
+    mutationFn: (input: ReviewReplyInput) => {
       const identity = readReviewerIdentity(window.localStorage, videoId);
       return sendReviewRequest<ReviewReply>(
         secret,
@@ -49,7 +51,7 @@ export function usePostReply({
             "content-type": "application/json",
             ...(identity ? { "x-reviewer-token": identity.secret } : {}),
           },
-          body: JSON.stringify({ body }),
+          body: JSON.stringify(input),
         },
       );
     },

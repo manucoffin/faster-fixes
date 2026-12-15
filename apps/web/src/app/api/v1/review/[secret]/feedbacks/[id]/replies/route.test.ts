@@ -12,8 +12,10 @@ import {
   feedbackRow,
   OTHER_REVIEWER_ID,
   OTHER_REVIEWER_NAME,
+  ORGANIZATION_ID,
   OTHER_REVIEWER_SECRET,
   otherReviewerRow,
+  readAttachmentRow,
   resetReviewApiDoubles,
   REVIEWER_ID,
   REVIEWER_NAME,
@@ -29,6 +31,10 @@ vi.mock("@workspace/db", async () => {
     await import("../../../../_helpers/review-api-test-doubles");
   return { prisma: reviewApiPrisma };
 });
+vi.mock("@/server/storage/objects", () => ({
+  getStorageObjectUrl: ({ key }: { key: string }) =>
+    Promise.resolve(`https://storage.test/${key}?signed`),
+}));
 
 const { POST } = await import("./route");
 
@@ -183,6 +189,113 @@ describe("POST /api/v1/review/:secret/feedbacks/:id/replies", () => {
       code: "invalid_request",
     });
     expect(reviewApiTables.comments).toEqual([]);
+  });
+
+  describe("with Attachments", () => {
+    // A `ready` upload of the known Reviewer, not attached yet.
+    function upload(id: string, overrides: Record<string, unknown> = {}) {
+      return readAttachmentRow(id, {
+        uploaderKind: "reviewer",
+        uploaderUserId: null,
+        uploaderReviewerId: REVIEWER_ID,
+        uploaderTokenId: null,
+        ...overrides,
+      });
+    }
+
+    beforeEach(() => {
+      reviewApiTables.attachments = [
+        upload("attachment_1"),
+        upload("attachment_2", {
+          filename: "logo.png",
+          contentType: "image/png",
+          size: 40_000,
+        }),
+      ];
+    });
+
+    it("attaches the Reviewer's uploads and answers them signed", async () => {
+      const response = await postReply({
+        body: "Here they are.",
+        attachmentIds: ["attachment_1", "attachment_2"],
+      });
+
+      expect(response.status).toBe(201);
+      const reply = (await response.json()) as { attachments: unknown[] };
+      expect(reply.attachments).toEqual([
+        {
+          id: "attachment_1",
+          filename: "brief.pdf",
+          contentType: "application/pdf",
+          size: 120_000,
+          url: `https://storage.test/attachments/${ORGANIZATION_ID}/attachment_1/file?signed`,
+        },
+        expect.objectContaining({ id: "attachment_2", filename: "logo.png" }),
+      ]);
+      expect(reviewApiTables.attachments).toEqual([
+        expect.objectContaining({ commentId: "comment_1" }),
+        expect.objectContaining({ commentId: "comment_1" }),
+      ]);
+    });
+
+    it("accepts a Reply made of files alone", async () => {
+      const response = await postReply({ attachmentIds: ["attachment_1"] });
+
+      expect(response.status).toBe(201);
+      expect(reviewApiTables.comments).toEqual([
+        expect.objectContaining({ body: "" }),
+      ]);
+      expect(reviewApiTables.attachments[0]?.commentId).toBe("comment_1");
+    });
+
+    it("accepts a Reply with files while annotations are closed", async () => {
+      reviewApiTables.videos = [videoRow({ annotationsOpen: false })];
+
+      const response = await postReply({ attachmentIds: ["attachment_1"] });
+
+      expect(response.status).toBe(201);
+    });
+
+    it("refuses an upload of another Reviewer and stores nothing", async () => {
+      reviewApiTables.attachments = [
+        upload("attachment_1", { uploaderReviewerId: OTHER_REVIEWER_ID }),
+      ];
+
+      const response = await postReply({
+        body: "Mine now.",
+        attachmentIds: ["attachment_1"],
+      });
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        code: "invalid_request",
+      });
+      expect(reviewApiTables.comments).toEqual([]);
+      expect(reviewApiTables.attachments[0]?.commentId).toBeNull();
+    });
+
+    it("refuses an Attachment already attached", async () => {
+      reviewApiTables.attachments = [
+        upload("attachment_1", { commentId: "comment_0" }),
+      ];
+
+      const response = await postReply({ attachmentIds: ["attachment_1"] });
+
+      expect(response.status).toBe(400);
+      expect(reviewApiTables.comments).toEqual([]);
+    });
+
+    it("refuses six files", async () => {
+      const response = await postReply({
+        attachmentIds: ["a", "b", "c", "d", "e", "f"],
+      });
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: "You can attach up to 5 files.",
+        code: "invalid_request",
+      });
+    });
   });
 
   it("answers 429 once the Video's submit limit is spent", async () => {

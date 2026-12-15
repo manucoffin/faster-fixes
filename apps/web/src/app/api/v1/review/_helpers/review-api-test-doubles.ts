@@ -352,28 +352,87 @@ export function attachmentRow(
   };
 }
 
-type AttachmentWhere = {
-  id?: { in: string[] };
+type AttachmentWhere = Row & {
+  id?: string | { in: string[] };
   OR?: [{ feedback: { id: string } }, ...unknown[]];
 };
 
-// The two reads of freeing Attachment files: those under one Feedback,
-// directly or through its Comments, and those of a list of ids.
+// The reads of the Attachment table: those under one Feedback, directly or
+// through its Comments, as freeing files asks; otherwise by the scalar fields
+// of `where`, an `id: { in }` list included.
+function matchesAttachment(row: Row, where: AttachmentWhere = {}) {
+  const { id, OR, ...scalars } = where;
+  if (OR) {
+    const feedbackId = OR[0].feedback.id;
+    const comment = reviewApiTables.comments.find(
+      (candidate) => candidate.id === row.commentId,
+    );
+    return row.feedbackId === feedbackId || comment?.feedbackId === feedbackId;
+  }
+  if (id !== undefined) {
+    const ids = typeof id === "string" ? [id] : id.in;
+    if (!ids.includes(row.id as string)) return false;
+  }
+  return Object.entries(scalars).every(
+    ([field, condition]) =>
+      (row[field] ?? null) === condition ||
+      (condition !== null && typeof condition === "object"),
+  );
+}
+
 const findAttachments = vi.fn(
-  async ({ where, select }: { where: AttachmentWhere; select?: Row }) =>
+  async ({ where, select }: { where?: AttachmentWhere; select?: Row } = {}) =>
     reviewApiTables.attachments
-      .filter((row) => {
-        if (where.id) return where.id.in.includes(row.id as string);
-        const feedbackId = where.OR?.[0].feedback.id;
-        const comment = reviewApiTables.comments.find(
-          (candidate) => candidate.id === row.commentId,
-        );
-        return (
-          row.feedbackId === feedbackId || comment?.feedbackId === feedbackId
-        );
-      })
+      .filter((row) => matchesAttachment(row, where))
       .map((row) => applySelect(row, select)),
 );
+
+/** The bytes of the Organization's `ready` Attachments, as the storage check sums them. */
+export const attachmentStorage = { readyBytes: 0 };
+
+const attachmentTable = {
+  findMany: findAttachments,
+  findFirst: vi.fn(
+    async ({ where, select }: { where?: AttachmentWhere; select?: Row }) => {
+      const row = reviewApiTables.attachments.find((candidate) =>
+        matchesAttachment(candidate, where),
+      );
+      return row ? applySelect(row, select) : null;
+    },
+  ),
+  create: vi.fn(async ({ data, select }: CreateArgs) => {
+    const row: Row = {
+      id: `attachment_${reviewApiTables.attachments.length + 1}`,
+      feedbackId: null,
+      commentId: null,
+      comment: null,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      ...data,
+    };
+    reviewApiTables.attachments.push(row);
+    return applySelect(row, select);
+  }),
+  // The asset a completion creates is not kept: only the state is read back.
+  update: vi.fn(async ({ where, data, select }: WriteArgs) => {
+    const row = findRowOrThrow(reviewApiTables.attachments, where);
+    row.state = data?.state ?? row.state;
+    return applySelect(row, select);
+  }),
+  updateMany: vi.fn(
+    async ({ where, data }: { where: AttachmentWhere; data: Row }) => {
+      const rows = reviewApiTables.attachments.filter((row) =>
+        matchesAttachment(row, where),
+      );
+      for (const row of rows) Object.assign(row, data);
+      return { count: rows.length };
+    },
+  ),
+  delete: deleteIn(() => reviewApiTables.attachments),
+  groupBy: vi.fn(async () => [
+    { state: "ready", _sum: { size: attachmentStorage.readyBytes } },
+  ]),
+};
 
 // Deleting a Feedback cascades its Comments and their Attachments, as the
 // database does.
@@ -409,7 +468,7 @@ export const reviewApiPrisma = {
     updateMany: updateManyIn(() => reviewApiTables.feedbacks),
     delete: deleteFeedbackRow,
   },
-  attachment: { findMany: findAttachments },
+  attachment: attachmentTable,
   comment: { create: createComment },
   asset: {
     findUnique: findFirstIn(() => reviewApiTables.assets),
@@ -464,6 +523,7 @@ export function resetReviewApiDoubles() {
   reviewApiTables.activityEntries = [];
   reviewApiTables.comments = [];
   reviewApiTables.attachments = [];
+  attachmentStorage.readyBytes = 0;
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);

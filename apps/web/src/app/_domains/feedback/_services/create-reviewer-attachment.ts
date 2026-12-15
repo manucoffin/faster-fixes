@@ -13,6 +13,13 @@ import { createAttachment } from "./create-attachment";
 import type { CreateReviewerAttachmentInput } from "./create-reviewer-attachment.schema";
 
 /**
+ * A full Attachment storage, refused to a Reviewer. Still a `ForbiddenError`;
+ * told apart from the refusal of another Reviewer's Feedback only where a
+ * page answers with its own codes.
+ */
+export class ReviewerAttachmentStorageFullError extends ForbiddenError {}
+
+/**
  * Reserves an Attachment a Reviewer is about to add to a Reply under their
  * own Feedback, uploaded by that Reviewer, and returns the URL that takes the
  * file. Only the Feedback's own Reviewer uploads there, as only they reply.
@@ -57,7 +64,9 @@ export async function createReviewerAttachment(
     db,
   );
   if (result.storageFull) {
-    throw new ForbiddenError(`${filename} could not be added.`);
+    throw new ReviewerAttachmentStorageFullError(
+      `${filename} could not be added.`,
+    );
   }
   return { attachmentId: result.attachment.id, uploadUrl: result.uploadUrl };
 }
