@@ -209,10 +209,22 @@ describe("POST /api/v1/feedback/attachments", () => {
   });
 
   it("stops reading a body past its cap", async () => {
+    const formData = new FormData();
+    formData.set(
+      "file",
+      new File([pngOf(5_000_000)], "photo.png", { type: "image/png" }),
+    );
+    // Sent as bytes, like a socket: undici's FormData stream throws an
+    // unhandled rejection when the route cancels it mid-read.
+    const multipart = new Response(formData);
     const response = await POST(
-      uploadRequest(
-        new File([pngOf(5_000_000)], "photo.png", { type: "image/png" }),
-      ),
+      widgetRequest(ROUTE_URL, {
+        method: "POST",
+        body: new Uint8Array(await multipart.arrayBuffer()),
+        headers: {
+          "content-type": multipart.headers.get("content-type") ?? "",
+        },
+      }),
     );
 
     expect(response.status).toBe(413);
