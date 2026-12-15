@@ -17,6 +17,7 @@ import { ActivityRun } from "../../_components/activity-run";
 import { CommentBubble } from "../../_components/comment-bubble";
 import { buildConversationTimeline } from "../../_helpers/conversation-timeline";
 import { CommentComposer } from "./comment-composer.client";
+import { CopyFeedbackLink } from "./copy-feedback-link.client";
 
 type FeedbackConversationColumnProps = {
   feedbackId: string;
@@ -36,6 +37,10 @@ export function FeedbackConversationColumn({
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
         <h3 className="text-sm font-semibold">Conversation</h3>
+        {/* A Video's Feedback has its Share link; an imported one no link. */}
+        {conversationQuery.data?.feedback.origin === "widget" && (
+          <CopyFeedbackLink feedbackId={feedbackId} />
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">

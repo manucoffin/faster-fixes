@@ -11,6 +11,8 @@ import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-vi
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
 import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
+import { getFeedbackLink } from "@/app/_domains/feedback/_services/get-feedback-link";
+import { GetFeedbackLinkSchema } from "@/app/_domains/feedback/_services/get-feedback-link.schema";
 import { GetFeedbackConversationSchema } from "@/app/_domains/feedback/_services/get-feedback-conversation.schema";
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
@@ -383,6 +385,15 @@ export const projectsRouter = router({
       .input(GetFeedbackConversationSchema)
       .query(({ input, ctx }) =>
         getFeedbackConversation({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Open to every Role: every Member already reads and answers the Feedback.
+    getFeedbackLink: protectedProcedure
+      .input(GetFeedbackLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackLink({
           feedbackId: input.feedbackId,
           userId: ctx.session.user.id,
         }),

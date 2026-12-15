@@ -29,6 +29,7 @@ const PRIVATE_ROUTES = [
   "/videos",
   "/settings",
   "/review/",
+  "/feedback/",
   "/testimonial/",
   "/login",
   "/signup",

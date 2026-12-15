@@ -57,9 +57,12 @@ model Reviewer {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  name     String
-  token    String  @unique
-  isActive Boolean @default(true)
+  name           String
+  token          String  @unique
+  isActive       Boolean @default(true)
+  // The random value every Feedback link of this Reviewer is derived from
+  // (ADR-0039). "New link" replaces it with the token, killing those links.
+  linkGeneration String  @default(uuid())
 
   feedback        Feedback[]
   comments        Comment[]

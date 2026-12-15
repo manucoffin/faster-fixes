@@ -15,6 +15,12 @@ const RATE_LIMITS = {
   // Feedback limit is the real ceiling. Sized for a live review session.
   submit: { max: 500, windowMs: 3_600_000 } satisfies RateLimitConfig,
   read: { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // Per Feedback, on every instance: a leaked Feedback link cannot be
+  // hammered, whatever the caller's address.
+  "feedback-page:read": {
+    max: 1000,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
   // The request budget of an Organization, shared by API v1 and v2. Its
   // ceilings are plan-tiered (see API_REQUEST_BUDGETS); the `max` here is only
   // a fallback and is overridden per request via `overrideMax`.

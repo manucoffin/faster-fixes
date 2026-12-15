@@ -1,0 +1,140 @@
+"use client";
+
+import { AppLogo } from "@/app/_components/app-logo";
+import { PublicMessage } from "@/app/_components/public-message";
+import { FeedbackStatusPill } from "@/app/_domains/feedback/_components/feedback-status-pill";
+import { getErrorMessage } from "@/utils/error/get-error-message";
+import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
+import { Button } from "@workspace/ui/components/button";
+import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
+import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
+import type { FeedbackPageData } from "../../_types/feedback-page-data";
+import {
+  FeedbackPageRequestError,
+  useFeedbackPageQuery,
+} from "./use-feedback-page-query";
+
+type FeedbackPageProps = {
+  feedbackId: string;
+  secret: string;
+};
+
+export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
+  const feedbackPageQuery = useFeedbackPageQuery(feedbackId, secret);
+
+  return matchQueryStatus(feedbackPageQuery, {
+    Loading: (
+      <FeedbackPageShell organizationName={null}>
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="aspect-video w-full rounded-lg" />
+      </FeedbackPageShell>
+    ),
+    Errored: (error) =>
+      error instanceof FeedbackPageRequestError &&
+      error.code === "rate_limited" ? (
+        <FeedbackPageShell organizationName={null}>
+          <PublicMessage
+            title="Too many requests"
+            description="This link has been opened too many times in the last hour. Try again later."
+          />
+        </FeedbackPageShell>
+      ) : (
+        <FeedbackPageShell organizationName={null}>
+          <PublicMessage
+            title="Failed to load the Feedback"
+            description={getErrorMessage(error)}
+          />
+        </FeedbackPageShell>
+      ),
+    Empty: <FeedbackLinkNotFound />,
+    Success: ({ data }) => <FeedbackPageContent data={data} />,
+  });
+}
+
+type FeedbackPageContentProps = {
+  data: FeedbackPageData;
+};
+
+function FeedbackPageContent({ data }: FeedbackPageContentProps) {
+  const { feedback } = data;
+
+  return (
+    <FeedbackPageShell organizationName={data.organization.name}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-semibold">Your Feedback</h1>
+        <FeedbackStatusPill status={feedback.status} className="text-xs" />
+      </div>
+
+      <p className="text-sm leading-relaxed whitespace-pre-wrap">
+        {feedback.description}
+      </p>
+
+      {feedback.screenshotUrl ? (
+        <a
+          href={feedback.screenshotUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="block overflow-hidden rounded-lg border bg-muted"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- Screenshots come from the deployment's own storage host, which is not in the static remotePatterns allowlist */}
+          <img
+            src={feedback.screenshotUrl}
+            alt="Screenshot of the page"
+            className="w-full object-contain"
+          />
+        </a>
+      ) : null}
+
+      {feedback.pageUrl ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
+            {feedback.pageUrl}
+          </span>
+          <Button asChild variant="outline" size="sm">
+            {/* The page may have moved since: the link is not checked. */}
+            <a
+              href={feedback.pageUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              <ExternalLink className="size-3.5" />
+              Open on the site
+            </a>
+          </Button>
+        </div>
+      ) : null}
+    </FeedbackPageShell>
+  );
+}
+
+type FeedbackPageShellProps = {
+  organizationName: string | null;
+  children: ReactNode;
+};
+
+function FeedbackPageShell({
+  organizationName,
+  children,
+}: FeedbackPageShellProps) {
+  return (
+    <>
+      <header className="mx-auto flex w-full max-w-2xl items-center gap-3 border-b py-4">
+        <AppLogo className="text-base" />
+        {organizationName ? (
+          <>
+            <span className="text-muted-foreground">/</span>
+            <span className="truncate text-sm font-medium">
+              {organizationName}
+            </span>
+          </>
+        ) : null}
+      </header>
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-8">
+        {children}
+      </main>
+    </>
+  );
+}

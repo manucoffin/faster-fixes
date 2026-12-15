@@ -1,0 +1,43 @@
+import type { RateLimitResult } from "@/server/rate-limit/check-rate-limit";
+import { NextResponse } from "next/server";
+
+// The Feedback page is opened from an email: it is never cached, indexed or
+// named as a referrer.
+export const FEEDBACK_PAGE_HEADERS = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow",
+};
+
+function feedbackLinkError(
+  message: string,
+  code: string,
+  status: number,
+  headers: Record<string, string> = {},
+): NextResponse {
+  return NextResponse.json(
+    { error: message, code },
+    { status, headers: { ...FEEDBACK_PAGE_HEADERS, ...headers } },
+  );
+}
+
+/** Every dead link gets this answer, so a link reveals nothing. */
+export function feedbackLinkNotFound(): NextResponse {
+  return feedbackLinkError("This link no longer works.", "link_not_found", 404);
+}
+
+export function feedbackLinkRateLimitResponse(
+  result: RateLimitResult,
+): NextResponse {
+  return feedbackLinkError(
+    `Rate limit exceeded. Retry after ${result.retryAfterSeconds} seconds.`,
+    "rate_limited",
+    429,
+    {
+      "Retry-After": String(result.retryAfterSeconds),
+      "X-RateLimit-Limit": String(result.limit),
+      "X-RateLimit-Remaining": String(result.remaining),
+      "X-RateLimit-Reset": String(Math.floor(result.resetAt / 1000)),
+    },
+  );
+}
