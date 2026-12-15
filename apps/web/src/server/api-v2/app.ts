@@ -46,6 +46,11 @@ import {
   readOrganization,
 } from "./routes/get-organization-route";
 import { getTokenRoute, serializeToken } from "./routes/get-token-route";
+import {
+  createProjectRoute,
+  postProject,
+  projectLocation,
+} from "./routes/create-project-route";
 import { getProjectRoute, readProject } from "./routes/get-project-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
@@ -97,6 +102,13 @@ apiV2App.openapi(listProjectsRoute, async (c) => {
 apiV2App.openapi(getProjectRoute, async (c) => {
   const project = await readProject(c.req.valid("param").id, c.get("apiToken"));
   return c.json(serializeProject(project), 200);
+});
+
+apiV2App.openapi(createProjectRoute, async (c) => {
+  const project = await postProject(c.req.valid("json"), c.get("apiToken"));
+  return c.json(serializeProject(project), 201, {
+    Location: projectLocation(project.id),
+  });
 });
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

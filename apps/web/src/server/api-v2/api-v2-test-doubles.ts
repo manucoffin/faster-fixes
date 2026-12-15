@@ -98,7 +98,12 @@ export const apiV2Prisma = {
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
   organization: { findUnique: vi.fn() },
-  project: { count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
+  project: {
+    count: vi.fn(),
+    create: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+  },
   member: { count: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn() },
@@ -257,6 +262,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.count.mockResolvedValue(0);
   apiV2Prisma.project.findMany.mockResolvedValue([]);
   apiV2Prisma.project.findUnique.mockResolvedValue(null);
+  apiV2Prisma.project.create.mockReset();
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);

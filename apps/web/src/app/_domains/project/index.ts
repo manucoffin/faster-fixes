@@ -6,3 +6,7 @@ export {
   fingerprintReviewerEmail,
 } from "./_helpers/stop-link";
 export type { ProjectRead } from "./_services/_project-read";
+export {
+  FullProjectCoverageRequiredError,
+  ProjectsCeilingReachedError,
+} from "./_helpers/project-creation-refused-error";

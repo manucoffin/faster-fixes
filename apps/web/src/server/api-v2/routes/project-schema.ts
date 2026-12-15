@@ -55,7 +55,7 @@ export const PROJECT_EXAMPLE: ApiV2Project = {
   id: "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
   public_id: "proj_7Kq2mXa9",
   name: "Marketing site",
-  domain: "https://www.acme.com",
+  domain: "acme.com",
   widget_enabled: true,
   shared_review: true,
   notify_reviewer_on_reply: true,

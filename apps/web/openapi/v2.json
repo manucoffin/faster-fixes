@@ -495,6 +495,74 @@
           "updated_at"
         ]
       },
+      "PlanLimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "On `plan_limit_reached`: the ceiling reached, such as `feedbacks`.",
+                "example": "feedbacks"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: the Plan's ceiling.",
+                "example": 5000
+              },
+              "current": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: how much of it is used.",
+                "example": 4990
+              }
+            }
+          }
+        ]
+      },
+      "ProjectCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name the dashboard and the emails show. Not blank.",
+            "example": "Marketing site"
+          },
+          "domain": {
+            "type": "string",
+            "description": "The site the Widget is installed on, as a URL or a hostname. It is stored normalised, as the dashboard stores it: lower case, without scheme, `www.`, port or path. Two Projects may share a domain.",
+            "example": "https://www.acme.com/pricing"
+          },
+          "widget_enabled": {
+            "type": "boolean",
+            "description": "Whether the Widget collects Feedback on the site. Defaults to `true`.",
+            "example": true
+          },
+          "shared_review": {
+            "type": "boolean",
+            "description": "Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget. Defaults to `true`.",
+            "example": true
+          },
+          "notify_reviewer_on_reply": {
+            "type": "boolean",
+            "description": "Whether a Reply of the team emails the Feedback's Reviewer. Defaults to `true`.",
+            "example": true
+          },
+          "notify_reviewer_on_resolved": {
+            "type": "boolean",
+            "description": "Whether a Feedback becoming resolved emails its Reviewer. Defaults to `false`.",
+            "example": false
+          }
+        },
+        "required": [
+          "name",
+          "domain"
+        ],
+        "additionalProperties": false
+      },
       "FeedbackList": {
         "type": "object",
         "properties": {
@@ -1246,33 +1314,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "PlanLimitProblem": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Problem"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "resource": {
-                "type": "string",
-                "description": "On `plan_limit_reached`: the ceiling reached, such as `feedbacks`.",
-                "example": "feedbacks"
-              },
-              "limit": {
-                "type": "integer",
-                "description": "On `plan_limit_reached`: the Plan's ceiling.",
-                "example": 5000
-              },
-              "current": {
-                "type": "integer",
-                "description": "On `plan_limit_reached`: how much of it is used.",
-                "example": 4990
-              }
-            }
-          }
         ]
       },
       "FeedbackBatchCreate": {
@@ -2196,7 +2237,7 @@
                       "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
                       "public_id": "proj_7Kq2mXa9",
                       "name": "Marketing site",
-                      "domain": "https://www.acme.com",
+                      "domain": "acme.com",
                       "widget_enabled": true,
                       "shared_review": true,
                       "notify_reviewer_on_reply": true,
@@ -2246,6 +2287,223 @@
           },
           "403": {
             "description": "The token does not hold `projects:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "tags": [
+          "Project"
+        ],
+        "summary": "Create a Project",
+        "description": "Creates a Project in the token's Organization and returns it whole, with the `public_id` its Embed is configured with. Only `name` and `domain` are required; each setting left out takes the dashboard's default. The token must cover every Project of the Organization: a token restricted to some Projects answers `403` `full_project_coverage_required`. On the cloud, an Organization that holds as many Projects as its Plan allows answers `403` `plan_limit_reached`; a self-hosted instance has no ceiling.",
+        "security": [
+          {
+            "bearerAuth": [
+              "projects:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Marketing site",
+                "domain": "https://www.acme.com"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Project is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Project.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                  "public_id": "proj_7Kq2mXa9",
+                  "name": "Marketing site",
+                  "domain": "acme.com",
+                  "widget_enabled": true,
+                  "shared_review": true,
+                  "notify_reviewer_on_reply": true,
+                  "notify_reviewer_on_resolved": false,
+                  "created_at": "2026-09-14T08:00:00.000Z",
+                  "updated_at": "2026-11-02T16:45:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, a missing or blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), or the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -2344,7 +2602,7 @@
                   "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
                   "public_id": "proj_7Kq2mXa9",
                   "name": "Marketing site",
-                  "domain": "https://www.acme.com",
+                  "domain": "acme.com",
                   "widget_enabled": true,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
