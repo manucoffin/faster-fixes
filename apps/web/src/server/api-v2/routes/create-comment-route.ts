@@ -30,6 +30,11 @@ const CommentCreateSchema = z
         "`internal` (the default) for an Internal note, `reviewer` for a Reply, which also needs `comments:reply`.",
       example: "internal",
     }),
+    notify: z.boolean().default(true).openapi({
+      description:
+        "`false` keeps a Reply silent: no Reviewer notification ever carries it, and its `notified_at` stays `null`. `true` (the default) lets it reach the Reviewer when the Project emails them. Accepted on an Internal note, where it changes nothing.",
+      example: true,
+    }),
   })
   .strict()
   .openapi("CommentCreate");
@@ -43,7 +48,7 @@ export const createCommentRoute = createApiV2Route({
   tags: ["Comments"],
   summary: "Create a Comment",
   description:
-    'Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback\'s Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: "api"`. A Reply ends Awaiting reply. A Feedback of a Project the token does not cover answers `404`.',
+    'Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback\'s Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: "api"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.',
   scopes: ["comments:write"],
   request: {
     headers: IdempotencyKeyHeaderSchema,
@@ -124,7 +129,7 @@ export const createCommentRoute = createApiV2Route({
  */
 export async function postComment(
   feedbackId: string,
-  { body, visibility }: CommentCreate,
+  { body, visibility, notify }: CommentCreate,
   apiToken: AuthenticatedApiToken,
 ) {
   // The one scope that lets a token write to someone outside the Organization.
@@ -144,6 +149,7 @@ export async function postComment(
     feedbackId,
     body,
     visibility,
+    notify,
     actor: { kind: "api", apiTokenId: apiToken.id },
     projectIds: apiToken.projects.map((project) => project.id),
   });

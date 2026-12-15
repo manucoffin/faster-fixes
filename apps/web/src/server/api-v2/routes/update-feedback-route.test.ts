@@ -134,8 +134,8 @@ beforeEach(() => {
   apiV2Prisma.feedback.updateManyAndReturn.mockImplementation(
     async ({ where, data }: { where: Where; data: { status: string } }) => {
       if (!matchesStored(where)) return [];
-      stored = { ...stored, status: data.status };
-      return [{ id: stored.id }];
+      stored = { ...stored, ...data };
+      return [{ id: stored.id, reviewerId: "reviewer_1" }];
     },
   );
   apiV2Prisma.feedback.findUniqueOrThrow.mockImplementation(async () => ({
@@ -333,6 +333,62 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  describe("notify, with status", () => {
+    /** The events sent, by name, across every `inngest.send`. */
+    function sentEventNames() {
+      return inngestSend.mock.calls.flatMap(([events]) =>
+        (Array.isArray(events) ? events : [events]).map(
+          (event: { name: string }) => event.name,
+        ),
+      );
+    }
+
+    it("announces a resolution to the Reviewer by default", async () => {
+      const response = await patchRequest({ status: "resolved" });
+
+      expect(response.status).toBe(200);
+      expect(stored.resolutionNoticePending).toBe(true);
+      expect(sentEventNames()).toContain("reviewer/notification.requested");
+    });
+
+    it("resolves without announcing anything with notify: false, and does not return it", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        notify: false,
+      });
+
+      expect(response.status).toBe(200);
+      const body = await readBody(response);
+      expect(body.status).toBe("resolved");
+      expect(body).not.toHaveProperty("notify");
+      expect(stored.resolutionNoticePending).toBe(false);
+      expect(sentEventNames()).toEqual(["feedback/status-changed"]);
+    });
+
+    it("refuses notify without status with a 400 pointing at it", async () => {
+      const response = await patchRequest({ notify: false });
+
+      expect(response.status).toBe(400);
+      expect((await readBody(response)).errors).toEqual([
+        expect.objectContaining({ pointer: "#/notify" }),
+      ]);
+      expect(apiV2Prisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+    });
+
+    it("lets a token holding only the legacy feedbacks:update_status send it with status", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        notify: false,
+      });
+
+      expect(response.status).toBe(200);
+      expect(stored.status).toBe("resolved");
+      expect(stored.resolutionNoticePending).toBe(false);
+    });
   });
 
   describe("awaiting_reply: false, No reply needed", () => {

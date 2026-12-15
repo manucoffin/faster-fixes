@@ -49,7 +49,7 @@ When the email goes with a creation or a **New link**, the reviewer is created o
 
 ## When the team replies
 
-When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a feedback, its reviewer is emailed. An Internal note and the reviewer's own Reply start nothing.
+When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a feedback, its reviewer is emailed. An Internal note and the reviewer's own Reply start nothing. An integration can keep a Reply silent with `notify: false`, and reads whether it was emailed in `notified_at`: see [Comments](/docs/api-reference/comments#emails-to-the-reviewer).
 
 The email holds the full text of each Reply, with the author's name (the organization's name for a Reply written through an API token), a short reminder of what the reviewer reported, and a button to the feedback page where they can answer. It comes from "&lt;Your organization&gt; via Faster Fixes", has no reply address and says answers to it are not read. It never holds the review link.
 
@@ -71,7 +71,7 @@ In the project settings, the **Reviewers** section holds **Email the Reviewer wh
 
 When a feedback becomes `resolved`, its reviewer can be emailed that it was. This is off by default: turn on **Email the Reviewer when their feedback is resolved.** in the **Reviewers** section of the project settings. Only an `owner` or `admin` can change it, and it does not affect the Invite email.
 
-Any change to `resolved` counts, whoever makes it: a Member, an integration through an API token, or a sync from GitHub, Linear, Jira or Trello that closes the linked issue. Resolving a feedback that is already resolved, moving it to `in_progress`, archiving it or reopening it sends nothing.
+Any change to `resolved` counts, whoever makes it: a Member, an integration through an API token, or a sync from GitHub, Linear, Jira or Trello that closes the linked issue. Resolving a feedback that is already resolved, moving it to `in_progress`, archiving it or reopening it sends nothing. An integration that sends `notify: false` with the Status change announces nothing either.
 
 The resolution waits for the same [window](#the-window) as a Reply, and is announced only if the feedback is still `resolved` when the window closes: a feedback reopened in the meantime announces nothing. Resolving it again later starts a new window.
 

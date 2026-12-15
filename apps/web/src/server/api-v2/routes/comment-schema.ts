@@ -114,6 +114,13 @@ export const CommentSchema = z
         description: `When the body was last edited, ${ISO_TIMESTAMP_DESCRIPTION} \`null\` when never.`,
         example: null,
       }),
+    notified_at: z
+      .string()
+      .nullable()
+      .openapi({
+        description: `When the Reviewer notification carrying this Reply was handed to the mailer, ${ISO_TIMESTAMP_DESCRIPTION} \`null\` otherwise: always on an Internal note and on a Reply of the Reviewer, and on a Reply whose email is pending, was not sent or was asked to be silent with \`notify: false\`. No delivery is tracked beyond the mailer.`,
+        example: null,
+      }),
     created_at: z.string().openapi({
       description: ISO_TIMESTAMP_DESCRIPTION,
       example: "2026-11-04T10:02:11.000Z",
@@ -138,6 +145,7 @@ export const COMMENT_EXAMPLE: ApiV2Comment = {
     token: { id: "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c", name: "Release bot" },
   },
   edited_at: null,
+  notified_at: null,
   created_at: "2026-11-04T10:02:11.000Z",
   updated_at: "2026-11-04T10:02:11.000Z",
 };
@@ -163,6 +171,7 @@ export function serializeComment(comment: CommentRead): ApiV2Comment {
     body: comment.body,
     author: serializeCommentAuthor(comment.author),
     edited_at: comment.editedAt?.toISOString() ?? null,
+    notified_at: comment.notifiedAt?.toISOString() ?? null,
     created_at: comment.createdAt.toISOString(),
     updated_at: comment.updatedAt.toISOString(),
   };

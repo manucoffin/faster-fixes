@@ -82,10 +82,41 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
         body: "Comment comment_1",
         author: { type: "user", user: { id: "user_1", name: "Alex Martin" } },
         edited_at: "2026-11-04T11:00:00.000Z",
+        notified_at: null,
         created_at: "2026-11-04T10:00:00.000Z",
         updated_at: "2026-11-04T10:00:00.000Z",
       },
     });
+  });
+
+  it("publishes notified_at once the Reviewer notification carrying a Reply left", async () => {
+    seedComment(
+      stored({
+        visibility: "reviewer",
+        notifiedAt: "2026-11-04T10:12:30.000Z",
+      }),
+    );
+
+    expect((await read()).body).toMatchObject({
+      visibility: "reviewer",
+      notified_at: "2026-11-04T10:12:30.000Z",
+    });
+  });
+
+  it.each([
+    ["an Internal note", { visibility: "internal" as const }],
+    [
+      "a Reply of the Reviewer",
+      {
+        visibility: "reviewer" as const,
+        author: { kind: "reviewer" as const, id: "reviewer_1", name: "Dana" },
+      },
+    ],
+    ["a Reply not emailed", { visibility: "reviewer" as const }],
+  ])("publishes notified_at: null on %s", async (_case, overrides) => {
+    seedComment(stored(overrides));
+
+    expect((await read()).body).toMatchObject({ notified_at: null });
   });
 
   it("publishes a Comment written through a token with author.type api", async () => {

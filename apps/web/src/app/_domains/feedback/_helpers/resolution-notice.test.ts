@@ -24,4 +24,13 @@ describe("toResolutionNoticeOnStatusChange", () => {
       "resolutionNoticePending" in expected && expected.resolutionNoticePending,
     );
   });
+
+  it("leaves the mark unset on a resolution that is not announced", () => {
+    expect(toResolutionNoticeOnStatusChange("new", "resolved", false)).toEqual({
+      resolutionNoticePending: false,
+    });
+    expect(toResolutionNoticeOnStatusChange("resolved", "new", false)).toEqual({
+      resolutionNoticePending: false,
+    });
+  });
 });

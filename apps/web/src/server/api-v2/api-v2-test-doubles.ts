@@ -266,6 +266,8 @@ type CommentRowOverrides = {
   /** Omitted → the creation instant. */
   updatedAt?: string;
   editedAt?: string | null;
+  /** When the Reviewer notification carrying this Reply left. */
+  notifiedAt?: string | null;
   author?: CommentRowAuthor;
 };
 
@@ -284,6 +286,7 @@ export function commentRow(
     createdAt = "2026-11-04T10:00:00.000Z",
     updatedAt,
     editedAt = null,
+    notifiedAt = null,
     author = {
       kind: "user",
       id: "user_1",
@@ -298,6 +301,8 @@ export function commentRow(
     visibility,
     body: `Comment ${id}`,
     editedAt: editedAt === null ? null : new Date(editedAt),
+    notifiedAt: notifiedAt === null ? null : new Date(notifiedAt),
+    notificationPending: false,
     createdAt: new Date(createdAt),
     updatedAt: new Date(updatedAt ?? createdAt),
     authorKind: author.kind,
@@ -483,7 +488,7 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
       ) ?? null,
   );
   table.create.mockImplementation(
-    async ({ data }: { data: Record<string, string | null> }) => {
+    async ({ data }: { data: Record<string, string | boolean | null> }) => {
       created += 1;
       const now = new Date().toISOString();
       const id = `comment_new_${created}`;
@@ -495,12 +500,13 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
           createdAt: now,
           author: {
             kind: "api",
-            id: data.authorTokenId ?? null,
+            id: (data.authorTokenId as string | null) ?? null,
             name: data.authorName as string,
           },
         }),
         body: data.body as string,
         authorName: data.authorName as string,
+        notificationPending: data.notificationPending === true,
         projectId: feedbackProjects[feedbackId] ?? "",
       };
       commentRows.push(row);

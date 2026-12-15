@@ -16,6 +16,7 @@ export function commentReadSelect(organizationId: string) {
     visibility: true,
     body: true,
     editedAt: true,
+    notifiedAt: true,
     createdAt: true,
     updatedAt: true,
     authorKind: true,
@@ -52,6 +53,7 @@ export function toCommentRead(row: CommentReadRow) {
     body: row.body,
     author: toCommentAuthor(row),
     editedAt: row.editedAt,
+    notifiedAt: row.notifiedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

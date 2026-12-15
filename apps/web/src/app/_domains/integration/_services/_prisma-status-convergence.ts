@@ -37,7 +37,14 @@ export function prismaStatusConvergence(
 ): StatusConvergence {
   return {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink, actor }) {
+      writeStatuses({
+        feedbackIds,
+        status,
+        from,
+        issueLink,
+        actor,
+        announceResolution,
+      }) {
         return db.$transaction(async (tx) => {
           const current = await tx.feedback.findMany({
             where: {
@@ -73,7 +80,11 @@ export function prismaStatusConvergence(
               data: {
                 status,
                 ...toAwaitingReplyOnStatusChange(previousStatus, status, now),
-                ...toResolutionNoticeOnStatusChange(previousStatus, status),
+                ...toResolutionNoticeOnStatusChange(
+                  previousStatus,
+                  status,
+                  announceResolution,
+                ),
               },
               select: { id: true, reviewerId: true },
             });

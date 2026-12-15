@@ -386,5 +386,33 @@ describe("updateStatus", () => {
         { reviewerId: "reviewer_1", feedbackId: "a" },
       ]);
     });
+
+    it("marks nothing and opens no window on a resolution with notify: false", async () => {
+      const convergence = inMemoryStatusConvergence({ a: "new" });
+
+      const written = await updateStatus(
+        { feedbackIds: ["a"], status: "resolved", actor: API, notify: false },
+        convergence,
+      );
+
+      expect(written).toEqual(["a"]);
+      expect(convergence.resolutionNotices.size).toBe(0);
+      expect(convergence.notificationRequests).toEqual([]);
+    });
+
+    it("still clears a pending notice when a Feedback leaves resolved with notify: false", async () => {
+      const convergence = inMemoryStatusConvergence({ a: "new" });
+      await updateStatus(
+        { feedbackIds: ["a"], status: "resolved", actor: USER },
+        convergence,
+      );
+
+      await updateStatus(
+        { feedbackIds: ["a"], status: "new", actor: API, notify: false },
+        convergence,
+      );
+
+      expect(convergence.resolutionNotices.size).toBe(0);
+    });
   });
 });

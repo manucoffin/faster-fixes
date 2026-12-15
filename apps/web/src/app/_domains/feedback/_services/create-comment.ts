@@ -19,16 +19,21 @@ import type { CreateCommentInput } from "./create-comment.schema";
  * of its name keeps the Comment readable once it is gone. A Reply answers the
  * Reviewer and ends Awaiting reply in the same transaction; an Internal note
  * never touches it. A Reply is marked as having a Reviewer notification
- * pending and opens or extends that notification's window; whether an email
- * leaves is judged when the window closes.
+ * pending and opens or extends that notification's window, unless `notify`
+ * is `false`; whether an email leaves is judged when the window closes.
  */
 export async function createComment(
   {
     feedbackId,
     body,
     visibility,
+    notify = true,
     ...writer
-  }: CreateCommentInput & CommentWriter,
+  }: CreateCommentInput &
+    CommentWriter & {
+      /** `false` keeps a Reply silent: no Reviewer notification ever carries it. */
+      notify?: boolean;
+    },
   db: typeof prisma = prisma,
   requestNotification: (data: {
     reviewerId: string;
@@ -46,6 +51,7 @@ export async function createComment(
   );
   const { actor } = writer;
   const isReply = visibility === "reviewer";
+  const notifiesReviewer = isReply && notify;
 
   const created = await db.$transaction(async (tx) => {
     const comment = await tx.comment.create({
@@ -57,7 +63,7 @@ export async function createComment(
         authorUserId: actor.kind === "user" ? actor.userId : null,
         authorTokenId: actor.kind === "api" ? actor.apiTokenId : null,
         authorName: name,
-        notificationPending: isReply,
+        notificationPending: notifiesReviewer,
       },
       select: { id: true, createdAt: true },
     });
@@ -69,7 +75,7 @@ export async function createComment(
     return { id: comment.id };
   });
 
-  if (isReply) {
+  if (notifiesReviewer) {
     // A Reply stays posted when the event is lost: its mark stays pending and
     // the next window of this Feedback claims it.
     await requestNotification({ reviewerId, feedbackId }).catch(() => {});

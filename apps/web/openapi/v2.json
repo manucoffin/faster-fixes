@@ -989,6 +989,11 @@
             ],
             "description": "`false` says no reply is needed: it ends Awaiting reply and records the token in the Activity. On a Feedback that is not Awaiting reply it changes nothing. `true` is refused: only a Reply of the Reviewer starts it.",
             "example": false
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Only with `status`. `false` keeps this change silent: a Feedback it resolves is not announced to its Reviewer. `true` (the default) lets a resolution reach the Reviewer when the Project emails them. A directive for this request, never returned.",
+            "example": false
           }
         },
         "additionalProperties": false
@@ -1296,6 +1301,14 @@
             "description": "When the body was last edited, ISO 8601, UTC. `null` when never.",
             "example": null
           },
+          "notified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the Reviewer notification carrying this Reply was handed to the mailer, ISO 8601, UTC. `null` otherwise: always on an Internal note and on a Reply of the Reviewer, and on a Reply whose email is pending, was not sent or was asked to be silent with `notify: false`. No delivery is tracked beyond the mailer.",
+            "example": null
+          },
           "created_at": {
             "type": "string",
             "description": "ISO 8601, UTC.",
@@ -1314,6 +1327,7 @@
           "body",
           "author",
           "edited_at",
+          "notified_at",
           "created_at",
           "updated_at"
         ]
@@ -1538,6 +1552,12 @@
                 "description": "`internal` (the default) for an Internal note, `reviewer` for a Reply, which also needs `comments:reply`."
               }
             ]
+          },
+          "notify": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` keeps a Reply silent: no Reviewer notification ever carries it, and its `notified_at` stays `null`. `true` (the default) lets it reach the Reviewer when the Project emails them. Accepted on an Internal note, where it changes nothing.",
+            "example": true
           }
         },
         "required": [
@@ -2310,7 +2330,7 @@
           "Feedback"
         ],
         "summary": "Update a Feedback",
-        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -2429,7 +2449,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, or `awaiting_reply` other than `false`.",
+            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, or `notify` without `status`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -3313,6 +3333,7 @@
                         }
                       },
                       "edited_at": null,
+                      "notified_at": null,
                       "created_at": "2026-11-04T10:02:11.000Z",
                       "updated_at": "2026-11-04T10:02:11.000Z"
                     }
@@ -3434,7 +3455,7 @@
           "Comments"
         ],
         "summary": "Create a Comment",
-        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply. A Feedback of a Project the token does not cover answers `404`.",
+        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -3527,6 +3548,7 @@
                     }
                   },
                   "edited_at": null,
+                  "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
                   "updated_at": "2026-11-04T10:02:11.000Z"
                 },
@@ -3750,6 +3772,7 @@
                     }
                   },
                   "edited_at": null,
+                  "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
                   "updated_at": "2026-11-04T10:02:11.000Z"
                 },
@@ -3942,6 +3965,7 @@
                     }
                   },
                   "edited_at": "2026-11-04T10:15:40.000Z",
+                  "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
                   "updated_at": "2026-11-04T10:15:40.000Z"
                 },

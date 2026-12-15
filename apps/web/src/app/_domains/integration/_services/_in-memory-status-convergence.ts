@@ -64,7 +64,14 @@ export function inMemoryStatusConvergence(
 
   const convergence: StatusConvergence = {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink, actor }) {
+      writeStatuses({
+        feedbackIds,
+        status,
+        from,
+        issueLink,
+        actor,
+        announceResolution,
+      }) {
         actors.push(actor);
         const written = [...new Set(feedbackIds)].flatMap((id) => {
           const previousStatus = statuses.get(id);
@@ -77,7 +84,11 @@ export function inMemoryStatusConvergence(
         });
         for (const { id, previousStatus } of written) {
           statuses.set(id, status);
-          const mark = toResolutionNoticeOnStatusChange(previousStatus, status);
+          const mark = toResolutionNoticeOnStatusChange(
+            previousStatus,
+            status,
+            announceResolution,
+          );
           if (mark.resolutionNoticePending === true) resolutionNotices.add(id);
           if (mark.resolutionNoticePending === false) {
             resolutionNotices.delete(id);
