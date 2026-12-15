@@ -11,6 +11,8 @@ const FILENAME_MAX_LENGTH = 255;
 export type PickedAttachment<T> = {
   file: T;
   contentType: AttachmentContentType;
+  /** An image above 4 MB, downscaled before it uploads. */
+  resize: boolean;
 };
 
 type PickLabels = Pick<
@@ -19,6 +21,7 @@ type PickLabels = Pick<
   | "attachmentTypeRefused"
   | "attachmentTooLarge"
   | "attachmentFailed"
+  | "attachmentGifTooLarge"
 >;
 
 /**
@@ -35,23 +38,64 @@ export function pickAttachments<T extends { name: string; size: number }>(
 
   for (const file of files) {
     const contentType = getAttachmentContentType(file.name);
+    const oversized = file.size > WIDGET_ATTACHMENT_MAX_SIZE;
     if (!contentType) {
       refusal = labels.attachmentTypeRefused(file.name);
-    } else if (file.size > WIDGET_ATTACHMENT_MAX_SIZE) {
-      // An image is resized to fit rather than refused, once the Widget can.
-      refusal = contentType.startsWith("image/")
-        ? labels.attachmentFailed(file.name)
-        : labels.attachmentTooLarge(file.name);
+    } else if (oversized && !isResizable(contentType)) {
+      refusal =
+        contentType === "image/gif"
+          ? labels.attachmentGifTooLarge(file.name)
+          : labels.attachmentTooLarge(file.name);
     } else if (file.size < 1 || file.name.length > FILENAME_MAX_LENGTH) {
       refusal = labels.attachmentFailed(file.name);
     } else if (taken + accepted.length >= ATTACHMENTS_PER_PARENT) {
       refusal = labels.attachmentLimitReached;
     } else {
-      accepted.push({ file, contentType });
+      accepted.push({ file, contentType, resize: oversized });
     }
   }
 
   return { accepted, refusal };
+}
+
+// A GIF is never resized: redrawing it would drop its animation.
+function isResizable(contentType: AttachmentContentType) {
+  return contentType.startsWith("image/") && contentType !== "image/gif";
+}
+
+// Bytes follow the area, so each side shrinks by the square root of the
+// excess, with a margin since a JPEG's size is not exact; each attempt that
+// still does not fit shrinks further. The longest side stays within what
+// every browser's canvas can draw.
+const RESIZE_MARGIN = 0.9;
+const RESIZE_STEP = 0.75;
+const RESIZE_ATTEMPTS = 5;
+const RESIZE_MAX_SIDE = 4096;
+
+/**
+ * The dimensions to redraw an image at, for the given attempt from 0, or
+ * `null` once there is no attempt left or nothing left to draw.
+ */
+export function getResizeTarget(
+  image: { width: number; height: number; size: number },
+  attempt: number,
+) {
+  if (attempt >= RESIZE_ATTEMPTS) return null;
+  const scale =
+    Math.min(
+      RESIZE_MAX_SIDE / Math.max(image.width, image.height),
+      Math.sqrt(WIDGET_ATTACHMENT_MAX_SIZE / image.size) * RESIZE_MARGIN,
+    ) *
+    RESIZE_STEP ** attempt;
+  const width = Math.round(image.width * scale);
+  const height = Math.round(image.height * scale);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/** The name of a resized image, re-encoded as JPEG: `photo.png` becomes `photo.jpg`. */
+export function toJpegName(filename: string) {
+  const dot = filename.lastIndexOf(".");
+  return `${dot === -1 ? filename : filename.slice(0, dot)}.jpg`;
 }
 
 /** A size in decimal units, as the caps are written: "512 B", "84 KB", "3.2 MB". */

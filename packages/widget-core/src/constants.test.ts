@@ -107,7 +107,25 @@ describe("DEFAULT_LABELS for Attachments", () => {
       "brief.pdf",
     ],
     [DEFAULT_LABELS.removeAttachment, "Remove brief.pdf", "brief.pdf"],
+    [
+      DEFAULT_LABELS.attachmentGifTooLarge,
+      "loop.gif was not added. GIF files must be 4 MB or less.",
+      "loop.gif",
+    ],
+    [
+      DEFAULT_LABELS.attachmentResizeFailed,
+      "photo.png was not added. This image could not be resized.",
+      "photo.png",
+    ],
   ])("names the file in its sentence", (label, sentence, name) => {
     expect(label(name)).toBe(sentence);
+  });
+});
+
+describe("DEFAULT_LABELS.attachmentResized", () => {
+  it("gives the new name and the original size", () => {
+    expect(DEFAULT_LABELS.attachmentResized("photo.jpg", "9.2 MB")).toBe(
+      "photo.jpg was resized from 9.2 MB to fit the 4 MB limit.",
+    );
   });
 });

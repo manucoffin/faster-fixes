@@ -120,6 +120,15 @@ export type Labels = {
   attachmentTypeRefused: (name: string) => string;
   attachmentTooLarge: (name: string) => string;
   attachmentFailed: (name: string) => string;
+  // An image above 4 MB, downscaled before it uploads. Stands in place of the
+  // size while it is resized.
+  attachmentResizing: string;
+  // Muted line once resized. Receives the file's new name and its original
+  // size, formatted ("9.2 MB").
+  attachmentResized: (name: string, originalSize: string) => string;
+  // Refusals of an image above 4 MB, each receiving the file name.
+  attachmentGifTooLarge: (name: string) => string;
+  attachmentResizeFailed: (name: string) => string;
 };
 
 function formatNarratedDuration(seconds: number) {
@@ -211,6 +220,13 @@ export const DEFAULT_LABELS: Labels = {
   attachmentTooLarge: (name) =>
     `${name} was not added. Files other than images must be 4 MB or less.`,
   attachmentFailed: (name) => `${name} could not be added.`,
+  attachmentResizing: "Resizing…",
+  attachmentResized: (name, originalSize) =>
+    `${name} was resized from ${originalSize} to fit the 4 MB limit.`,
+  attachmentGifTooLarge: (name) =>
+    `${name} was not added. GIF files must be 4 MB or less.`,
+  attachmentResizeFailed: (name) =>
+    `${name} was not added. This image could not be resized.`,
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

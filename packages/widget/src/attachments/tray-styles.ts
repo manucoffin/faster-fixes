@@ -76,8 +76,15 @@ export const TRAY_CSS = `
     font-size: 12px;
   }
 
+  .attachment-resized {
+    margin: 6px 0 0;
+    color: #71717a;
+    font-size: 12px;
+  }
+
   .attachment-chips:empty,
-  .attachment-refusal:empty {
+  .attachment-refusal:empty,
+  .attachment-resized:empty {
     display: none;
   }
 `;

@@ -14,6 +14,11 @@ export type AttachmentTrayInput = {
   labels: Labels;
   /** Sends one file; rejects when the server refused or could not store it. */
   upload: (upload: AttachmentUpload) => Promise<FeedbackAttachment>;
+  /**
+   * Draws a chip's remove icon. Lent by the script, which holds the icons, so
+   * this file does not carry them all a second time.
+   */
+  createRemoveIcon: () => SVGSVGElement;
   /** Called whenever the count, the uploads or the line under the chips change. */
   onChange: () => void;
 };
@@ -26,7 +31,7 @@ export type AttachmentTray = {
   add: (files: File[]) => void;
   /** Chips shown, uploading or uploaded. */
   readonly count: number;
-  /** Whether a chip is still uploading. */
+  /** Whether a chip is still being resized or uploading. */
   readonly busy: boolean;
   /** The ids of the uploaded chips, in their order. */
   readonly ids: string[];

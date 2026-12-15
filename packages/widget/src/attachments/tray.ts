@@ -1,10 +1,10 @@
-import { createIcon } from "../icons.js";
 import type { AttachmentTray, AttachmentTrayInput } from "./contract.js";
 import {
   formatExtensionBadge,
   formatFileSize,
   pickAttachments,
 } from "./pick.js";
+import { resizeImage } from "./resize.js";
 import { TRAY_CSS } from "./tray-styles.js";
 
 type Chip = {
@@ -12,6 +12,8 @@ type Chip = {
   size: number;
   /** Set once the server answered with the stored Attachment. */
   id: string | null;
+  /** An image above 4 MB being downscaled, before it uploads. */
+  resizing: boolean;
   /** An object URL of the picked image, revoked when the chip goes. */
   previewUrl: string | null;
 };
@@ -28,14 +30,16 @@ function adoptStyles(container: ShadowRoot) {
 
 /**
  * The comment form's chips: each accepted file uploads as soon as it is
- * picked, and one line under the chips gives the last refusal, cleared at the
- * next add or remove.
+ * picked, an image above 4 MB once downscaled. One line under the chips gives
+ * the last refusal and a muted one the last resize, both cleared at the next
+ * add or remove.
  */
 export function createAttachmentTray({
   document,
   container,
   labels,
   upload,
+  createRemoveIcon,
   onChange,
 }: AttachmentTrayInput): AttachmentTray {
   adoptStyles(container);
@@ -47,13 +51,21 @@ export function createAttachmentTray({
   const refusalLine = document.createElement("p");
   refusalLine.className = "attachment-refusal";
   refusalLine.setAttribute("aria-live", "polite");
-  element.append(list, refusalLine);
+  const resizedLine = document.createElement("p");
+  resizedLine.className = "attachment-resized";
+  resizedLine.setAttribute("aria-live", "polite");
+  element.append(list, refusalLine, resizedLine);
 
   let chips: Chip[] = [];
 
   function render() {
     list.replaceChildren(...chips.map(renderChip));
     onChange();
+  }
+
+  function describeSize(chip: Chip) {
+    if (chip.resizing) return labels.attachmentResizing;
+    return chip.id ? formatFileSize(chip.size) : labels.attachmentUploading;
   }
 
   function renderChip(chip: Chip) {
@@ -68,18 +80,16 @@ export function createAttachmentTray({
 
     const size = document.createElement("span");
     size.className = "attachment-size";
-    size.textContent = chip.id
-      ? formatFileSize(chip.size)
-      : labels.attachmentUploading;
+    size.textContent = describeSize(chip);
 
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "attachment-remove";
     remove.setAttribute("aria-label", labels.removeAttachment(chip.name));
-    remove.append(createIcon(document, "close", 12));
+    remove.append(createRemoveIcon());
     remove.addEventListener("click", () => {
       drop(chip);
-      refusalLine.textContent = "";
+      clearLines();
       render();
     });
 
@@ -105,9 +115,35 @@ export function createAttachmentTray({
     return image;
   }
 
+  function clearLines() {
+    refusalLine.textContent = "";
+    resizedLine.textContent = "";
+  }
+
   function drop(chip: Chip) {
     chips = chips.filter((other) => other !== chip);
     if (chip.previewUrl) URL.revokeObjectURL(chip.previewUrl);
+  }
+
+  async function resizeThenSend(chip: Chip, file: File) {
+    const resized = await resizeImage(document, file);
+    // Removed, or the form cleared, while it was resized.
+    if (!chips.includes(chip)) return;
+    if (!resized) {
+      drop(chip);
+      refusalLine.textContent = labels.attachmentResizeFailed(chip.name);
+      render();
+      return;
+    }
+    chip.resizing = false;
+    chip.name = resized.name;
+    chip.size = resized.size;
+    resizedLine.textContent = labels.attachmentResized(
+      resized.name,
+      formatFileSize(file.size),
+    );
+    render();
+    await send(chip, resized, resized.type);
   }
 
   async function send(chip: Chip, file: File, contentType: string) {
@@ -131,18 +167,22 @@ export function createAttachmentTray({
         taken: chips.length,
         labels,
       });
+      clearLines();
       refusalLine.textContent = refusal ?? "";
-      for (const { file, contentType } of accepted) {
+      for (const { file, contentType, resize } of accepted) {
         const chip: Chip = {
           name: file.name,
           size: file.size,
           id: null,
+          resizing: resize,
           previewUrl: contentType.startsWith("image/")
             ? URL.createObjectURL(file)
             : null,
         };
         chips.push(chip);
-        void send(chip, file, contentType);
+        void (resize
+          ? resizeThenSend(chip, file)
+          : send(chip, file, contentType));
       }
       render();
     },
@@ -157,7 +197,7 @@ export function createAttachmentTray({
     },
     clear() {
       for (const chip of chips) drop(chip);
-      refusalLine.textContent = "";
+      clearLines();
       render();
     },
   };

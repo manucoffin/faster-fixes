@@ -71,6 +71,7 @@ export const LABEL_OVERRIDES: TextLabels = {
   attachFiles: "Joindre des fichiers",
   attachmentUploading: "Envoi du fichier…",
   attachmentLimitReached: "Vous pouvez joindre jusqu'à 5 fichiers.",
+  attachmentResizing: "Redimensionnement…",
 };
 
 /**
@@ -89,6 +90,9 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   attachmentTypeRefused: "Type refusé : ",
   attachmentTooLarge: "Trop lourd : ",
   attachmentFailed: "Non ajouté : ",
+  attachmentResized: "Redimensionné : ",
+  attachmentGifTooLarge: "GIF trop lourd : ",
+  attachmentResizeFailed: "Non redimensionné : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 

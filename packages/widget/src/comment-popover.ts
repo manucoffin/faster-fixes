@@ -98,6 +98,7 @@ export function createCommentPopover(
           container,
           labels,
           upload: attachments.upload,
+          createRemoveIcon: () => createIcon(document, "close", 12),
           onChange: render,
         }) ?? null;
       return tray;

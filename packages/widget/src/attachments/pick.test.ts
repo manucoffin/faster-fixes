@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   formatExtensionBadge,
   formatFileSize,
+  getResizeTarget,
   pickAttachments,
+  toJpegName,
 } from "./pick.js";
 
 const MB = 1_000_000;
@@ -61,14 +63,50 @@ describe("pickAttachments", () => {
     expect(accepted).toHaveLength(1);
   });
 
-  it("cannot add an image above 4 MB yet", () => {
-    const { accepted, refusal } = pickAttachments([file("photo.jpg", 9 * MB)], {
+  it.each(["photo.jpg", "screenshot.png", "photo.webp"])(
+    "adds %s above 4 MB, to be resized",
+    (name) => {
+      const { accepted, refusal } = pickAttachments([file(name, 9 * MB)], {
+        taken: 0,
+        labels,
+      });
+
+      expect(accepted.map(({ file, resize }) => [file.name, resize])).toEqual([
+        [name, true],
+      ]);
+      expect(refusal).toBeNull();
+    },
+  );
+
+  it("does not resize an image of 4 MB or less", () => {
+    const { accepted } = pickAttachments([file("photo.jpg", 4 * MB)], {
+      taken: 0,
+      labels,
+    });
+
+    expect(accepted.map(({ resize }) => resize)).toEqual([false]);
+  });
+
+  it("refuses a GIF above 4 MB, which is never resized", () => {
+    const { accepted, refusal } = pickAttachments([file("loop.gif", 5 * MB)], {
       taken: 0,
       labels,
     });
 
     expect(accepted).toEqual([]);
-    expect(refusal).toBe("photo.jpg could not be added.");
+    expect(refusal).toBe(
+      "loop.gif was not added. GIF files must be 4 MB or less.",
+    );
+  });
+
+  it("counts an image to be resized against the five", () => {
+    const { accepted, refusal } = pickAttachments(
+      [file("photo.jpg", 9 * MB), file("a.png")],
+      { taken: 4, labels },
+    );
+
+    expect(accepted.map(({ file }) => file.name)).toEqual(["photo.jpg"]);
+    expect(refusal).toBe("You can attach up to 5 files.");
   });
 
   it("cannot add an empty file", () => {
@@ -140,5 +178,49 @@ describe("formatExtensionBadge", () => {
     ["export.v2.json", "JSON"],
   ])("shows %s as %s", (name, badge) => {
     expect(formatExtensionBadge(name)).toBe(badge);
+  });
+});
+
+describe("getResizeTarget", () => {
+  const photo = { width: 4000, height: 3000, size: 9 * MB };
+
+  it("shrinks each side by the square root of the excess, with a margin", () => {
+    // sqrt(4 / 9) * 0.9 = 0.6
+    expect(getResizeTarget(photo, 0)).toEqual({ width: 2400, height: 1800 });
+  });
+
+  it("shrinks further at each attempt that did not fit", () => {
+    expect(getResizeTarget(photo, 1)).toEqual({ width: 1800, height: 1350 });
+  });
+
+  it("gives up after five attempts", () => {
+    expect(getResizeTarget(photo, 4)).not.toBeNull();
+    expect(getResizeTarget(photo, 5)).toBeNull();
+  });
+
+  it("keeps the longest side within 4096 pixels", () => {
+    expect(
+      getResizeTarget({ width: 12_000, height: 6_000, size: 5 * MB }, 0),
+    ).toEqual({ width: 4096, height: 2048 });
+  });
+
+  it("gives up on an image with nothing to draw", () => {
+    expect(
+      getResizeTarget({ width: 0, height: 0, size: 9 * MB }, 0),
+    ).toBeNull();
+    expect(
+      getResizeTarget({ width: 10_000, height: 1, size: 9 * MB }, 0),
+    ).toBeNull();
+  });
+});
+
+describe("toJpegName", () => {
+  it.each([
+    ["screenshot.png", "screenshot.jpg"],
+    ["photo.JPEG", "photo.jpg"],
+    ["photo.jpg", "photo.jpg"],
+    ["scan.v2.webp", "scan.v2.jpg"],
+  ])("renames %s to %s", (name, renamed) => {
+    expect(toJpegName(name)).toBe(renamed);
   });
 });
