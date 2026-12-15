@@ -98,6 +98,7 @@ describe("GET /api/v1/widget/config", () => {
       branding: true,
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
+      attachmentsOffered: true,
     });
     expect(widgetApiPrisma.subscription.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { referenceId: ORGANIZATION_ID } }),
@@ -115,6 +116,7 @@ describe("GET /api/v1/widget/config", () => {
       branding: true,
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
+      attachmentsOffered: true,
     });
     expect(widgetApiPrisma.reviewer.findFirst).not.toHaveBeenCalled();
   });
@@ -130,6 +132,7 @@ describe("GET /api/v1/widget/config", () => {
       branding: false,
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 180,
+      attachmentsOffered: true,
     });
   });
 
@@ -146,6 +149,7 @@ describe("GET /api/v1/widget/config", () => {
       branding: true,
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
+      attachmentsOffered: true,
     });
   });
 
@@ -173,8 +177,25 @@ describe("GET /api/v1/widget/config", () => {
       branding: false,
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 300,
+      attachmentsOffered: true,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
+  });
+
+  // A recent Widget shows the paperclip only when the config announces it, so
+  // a server older than Attachments never offers them.
+  it("announces Attachments on every Plan and off cloud", async () => {
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+    const paid = await GET(configRequest());
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+    const selfHosted = await GET(configRequest());
+
+    await expect(paid.json()).resolves.toMatchObject({
+      attachmentsOffered: true,
+    });
+    await expect(selfHosted.json()).resolves.toMatchObject({
+      attachmentsOffered: true,
+    });
   });
 
   describe("narrated Recording", () => {

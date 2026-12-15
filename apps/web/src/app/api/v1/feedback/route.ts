@@ -2,6 +2,7 @@ import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-orig
 import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
 import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
 import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { deleteAssets } from "@/server/storage/delete-assets";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { CreateFeedbackSchema } from "./_services/create-feedback.schema";
 import { createFeedbackScreenshot } from "@/app/_domains/feedback/_services/create-feedback-screenshot";
 import { getFeedbackCapacity } from "@/app/_domains/feedback/_services/get-feedback-capacity";
 import { listFeedbacks } from "./_services/list-feedbacks";
+import { widgetErrorResponse } from "./_helpers/widget-error-response";
 
 const ALLOWED_SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
@@ -130,15 +132,28 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const feedback = await createFeedback({
-    projectId: project.id,
-    reviewerId: reviewer.id,
-    reviewerName: reviewer.name,
-    screenshotId,
-    data,
-  });
-
-  return NextResponse.json(feedback, { status: 201 });
+  try {
+    const feedback = await createFeedback({
+      projectId: project.id,
+      organizationId: project.organizationId,
+      reviewerId: reviewer.id,
+      reviewerName: reviewer.name,
+      screenshotId,
+      data,
+    });
+    return NextResponse.json(feedback, { status: 201 });
+  } catch (error) {
+    // An Attachment id that cannot be attached: no Feedback points at the
+    // Screenshot just stored, so it goes too.
+    if (screenshotId) {
+      await deleteAssets([screenshotId]).catch((cleanupError: unknown) => {
+        console.error("[feedback] screenshot cleanup failed:", cleanupError);
+      });
+    }
+    const response = widgetErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
 }
 
 // GET /api/v1/feedback — fetch feedback for a page
