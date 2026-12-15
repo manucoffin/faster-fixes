@@ -88,3 +88,26 @@ describe("DEFAULT_LABELS", () => {
     }
   });
 });
+
+describe("DEFAULT_LABELS for Attachments", () => {
+  it.each([
+    [
+      DEFAULT_LABELS.attachmentTypeRefused,
+      "setup.exe was not added. This file type is not supported.",
+      "setup.exe",
+    ],
+    [
+      DEFAULT_LABELS.attachmentTooLarge,
+      "brief.pdf was not added. Files other than images must be 4 MB or less.",
+      "brief.pdf",
+    ],
+    [
+      DEFAULT_LABELS.attachmentFailed,
+      "brief.pdf could not be added.",
+      "brief.pdf",
+    ],
+    [DEFAULT_LABELS.removeAttachment, "Remove brief.pdf", "brief.pdf"],
+  ])("names the file in its sentence", (label, sentence, name) => {
+    expect(label(name)).toBe(sentence);
+  });
+});

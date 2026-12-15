@@ -398,6 +398,33 @@ export const WIDGET_CSS = `
     margin-top: 8px;
   }
 
+  .attach {
+    all: initial;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: auto;
+    padding: 4px 6px;
+    border-radius: calc(var(--ff-radius) - 2px);
+    color: #a1a1aa;
+    font: 12px/1 var(--ff-font-family);
+    cursor: pointer;
+  }
+
+  .attach:hover {
+    color: var(--ff-foreground);
+  }
+
+  .attach:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 2px;
+  }
+
+  .attach:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
   .actions-start {
     justify-content: flex-start;
   }

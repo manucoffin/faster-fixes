@@ -1,3 +1,4 @@
+import { importAttachments } from "./attachments/import-loader.js";
 import { startWidget } from "./init.js";
 import type { Widget } from "./instance.js";
 import type { WidgetOptions } from "./options.js";
@@ -12,7 +13,10 @@ export type { WidgetOptions } from "./options.js";
  * destroys the previous instance first.
  */
 export function init(options: WidgetOptions): Widget {
-  return startWidget(options, importRecorder);
+  return startWidget(options, {
+    loadRecorder: importRecorder,
+    loadAttachments: importAttachments,
+  });
 }
 
 export type {

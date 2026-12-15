@@ -108,6 +108,18 @@ export type Labels = {
   narratedUnavailableTitle: string;
   narratedUnavailable: string;
   narratedCommentInstead: string;
+
+  // Attachments in the comment form. Names the paperclip and the picker.
+  attachFiles: string;
+  // Receives the file name.
+  removeAttachment: (name: string) => string;
+  // Stands in place of the size while the file uploads.
+  attachmentUploading: string;
+  attachmentLimitReached: string;
+  // Refusals, each receiving the file name.
+  attachmentTypeRefused: (name: string) => string;
+  attachmentTooLarge: (name: string) => string;
+  attachmentFailed: (name: string) => string;
 };
 
 function formatNarratedDuration(seconds: number) {
@@ -190,6 +202,15 @@ export const DEFAULT_LABELS: Labels = {
   narratedUnavailable:
     "This site does not allow the microphone. You can leave a written comment.",
   narratedCommentInstead: "Comment on an element",
+  attachFiles: "Attach files",
+  removeAttachment: (name) => `Remove ${name}`,
+  attachmentUploading: "Uploading…",
+  attachmentLimitReached: "You can attach up to 5 files.",
+  attachmentTypeRefused: (name) =>
+    `${name} was not added. This file type is not supported.`,
+  attachmentTooLarge: (name) =>
+    `${name} was not added. Files other than images must be 4 MB or less.`,
+  attachmentFailed: (name) => `${name} could not be added.`,
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

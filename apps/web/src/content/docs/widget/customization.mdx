@@ -158,6 +158,20 @@ The [narrated Recording](/docs/widget/narrated-recording) has labels of its own,
 | `narratedUnavailable`            | `"This site does not allow the microphone. You can leave a written comment."`                                          | Line of the card when the site does not allow the microphone                                                                              |
 | `narratedCommentInstead`         | `"Comment on an element"`                                                                                              | Button of the microphone cards that returns to feedback mode                                                                              |
 
+### Attachment labels
+
+The paperclip of the comment form and the files it adds have labels of their own. A label written as a function receives the file's name, and must return a string.
+
+| Key                      | Default                                                                                | Used for                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `attachFiles`            | `"Attach files"`                                                                       | Accessible name and tooltip of the paperclip                           |
+| `removeAttachment`       | `` (name) => `Remove ${name}` ``                                                       | Accessible name of a file's remove control                             |
+| `attachmentUploading`    | `"Uploading…"`                                                                         | Shown in place of a file's size while it uploads                       |
+| `attachmentLimitReached` | `"You can attach up to 5 files."`                                                      | Line under the files when a sixth one is picked                        |
+| `attachmentTypeRefused`  | `` (name) => `${name} was not added. This file type is not supported.` ``              | Line under the files for a type outside the accepted list              |
+| `attachmentTooLarge`     | `` (name) => `${name} was not added. Files other than images must be 4 MB or less.` `` | Line under the files for a file other than an image above 4 MB         |
+| `attachmentFailed`       | `` (name) => `${name} could not be added.` ``                                          | Line under the files when the server refused or could not store a file |
+
 ## Color
 
 `color` sets the accent color of the widget: the floating button, the submit, save and retry buttons, the highlight around the selected element and the focus rings. It accepts any CSS color value, including CSS variables. Default: `#02527E`.

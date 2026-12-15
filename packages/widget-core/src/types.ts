@@ -18,6 +18,30 @@ export type WidgetConfig = {
   narratedRecordingOffered?: boolean;
   /** The longest narrated Recording the server takes, in seconds. */
   narratedRecordingMaxDurationSeconds?: number;
+  /**
+   * Whether the server takes Attachments from the Widget. Absent from a
+   * server older than the feature, which means not offered.
+   */
+  attachmentsOffered?: boolean;
+};
+
+/** A file a Reviewer attached to a Feedback, as the Widget API returns it. */
+export type FeedbackAttachment = {
+  id: string;
+  filename: string;
+  contentType: string;
+  /** In bytes. */
+  size: number;
+  /** A signed download URL. */
+  url: string;
+};
+
+/** One file the Widget uploads before the Feedback it is attached to exists. */
+export type AttachmentUpload = {
+  file: Blob;
+  filename: string;
+  /** A type of the closed list, read from the file name's extension. */
+  contentType: string;
 };
 
 export type FeedbackReviewer = {
@@ -42,6 +66,8 @@ export type FeedbackItem = {
    * `null` or absent for any other Feedback, and from a server older than it.
    */
   narratedRecording?: { durationMs: number } | null;
+  /** Absent when the Feedback has none, and from a server older than them. */
+  attachments?: FeedbackAttachment[];
 };
 
 export type FeedbackListResponse = {
@@ -125,6 +151,8 @@ export type CreateFeedbackData = {
   customMetadata?: CustomMetadata;
   /** Declares that a Recording upload follows the creation. */
   recordingFollows?: boolean;
+  /** The ids of the Attachments the Widget uploaded for this Feedback. */
+  attachments?: string[];
 };
 
 /** What travels with a Recording file, beside the gzip body itself. */
@@ -260,4 +288,13 @@ export type FeedbackClient = {
     reviewerToken: string,
     options?: NarratedRecordingUploadOptions,
   ): Promise<NarratedRecordingUploadResult>;
+  /**
+   * Optional so a client injected before Attachments existed keeps compiling:
+   * the Widget does not offer Attachments when it is absent. Rejects when the
+   * server refused or could not store the file.
+   */
+  uploadAttachment?(
+    upload: AttachmentUpload,
+    reviewerToken: string,
+  ): Promise<FeedbackAttachment>;
 };

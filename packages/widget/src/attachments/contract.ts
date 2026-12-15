@@ -1,0 +1,45 @@
+// What the Widget knows of the Attachments file. Types only, so importing them
+// never pulls the picker's rules and the chips into the script every visitor
+// downloads.
+import type {
+  AttachmentUpload,
+  FeedbackAttachment,
+  Labels,
+} from "@fasterfixes/core";
+
+export type AttachmentTrayInput = {
+  document: Document;
+  /** Receives the tray's own stylesheet. */
+  container: ShadowRoot;
+  labels: Labels;
+  /** Sends one file; rejects when the server refused or could not store it. */
+  upload: (upload: AttachmentUpload) => Promise<FeedbackAttachment>;
+  /** Called whenever the count, the uploads or the line under the chips change. */
+  onChange: () => void;
+};
+
+/** The chips of the comment form and the uploads behind them. */
+export type AttachmentTray = {
+  /** The chips and the line under them, placed under the text by the form. */
+  element: HTMLElement;
+  /** Adds a pick: each accepted file is uploaded at once. */
+  add: (files: File[]) => void;
+  /** Chips shown, uploading or uploaded. */
+  readonly count: number;
+  /** Whether a chip is still uploading. */
+  readonly busy: boolean;
+  /** The ids of the uploaded chips, in their order. */
+  readonly ids: string[];
+  /** Drops every chip and the line; an upload still running is ignored. */
+  clear: () => void;
+};
+
+export type AttachmentsModule = {
+  createAttachmentTray: (input: AttachmentTrayInput) => AttachmentTray;
+};
+
+/**
+ * Fetches the Attachments file once per page session. Never rejects: a
+ * blocked or failed file resolves to `null`.
+ */
+export type LoadAttachments = () => Promise<AttachmentsModule | null>;

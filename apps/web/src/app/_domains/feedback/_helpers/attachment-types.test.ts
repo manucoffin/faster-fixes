@@ -1,7 +1,14 @@
+import {
+  ATTACHMENT_EXTENSIONS_BY_TYPE as WIDGET_EXTENSIONS_BY_TYPE,
+  ATTACHMENTS_PER_PARENT as WIDGET_ATTACHMENTS_PER_PARENT,
+  WIDGET_ATTACHMENT_MAX_SIZE as WIDGET_MAX_SIZE,
+} from "@fasterfixes/core";
 import { describe, expect, it } from "vitest";
 
 import {
   ATTACHMENT_CONTENT_TYPES,
+  ATTACHMENT_EXTENSIONS_BY_TYPE,
+  ATTACHMENTS_PER_PARENT,
   attachmentFileErrors,
   WIDGET_ATTACHMENT_MAX_SIZE,
 } from "./attachment-types";
@@ -110,5 +117,19 @@ describe("attachmentFileErrors", () => {
 
   it("lists eleven types", () => {
     expect(ATTACHMENT_CONTENT_TYPES).toHaveLength(11);
+  });
+});
+
+// The Widget cannot import from the web app, so `@fasterfixes/core` holds a
+// copy of the closed list. A Widget offering a file the server refuses, or
+// refusing one it takes, fails here.
+describe("the Widget's copy of the closed list", () => {
+  it("names the same types with the same extensions as the server", () => {
+    expect(WIDGET_EXTENSIONS_BY_TYPE).toEqual(ATTACHMENT_EXTENSIONS_BY_TYPE);
+  });
+
+  it("has the server's caps", () => {
+    expect(WIDGET_MAX_SIZE).toBe(WIDGET_ATTACHMENT_MAX_SIZE);
+    expect(WIDGET_ATTACHMENTS_PER_PARENT).toBe(ATTACHMENTS_PER_PARENT);
   });
 });

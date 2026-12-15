@@ -43,6 +43,11 @@ const IIFE_MAX_BYTES = 126_000;
 // Trail across page loads.
 const RECORDER_MAX_BYTES = 98_000;
 
+// The same rule for the Attachments file the script loads the first time the
+// paperclip is used: the picker's rules, the chips and the upload queue.
+// Set from its first measured build, 6,684 bytes, plus a margin of about 10%.
+const ATTACHMENTS_MAX_BYTES = 7_400;
+
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
   console.log(
@@ -99,6 +104,21 @@ export default defineConfig([
     deps: { alwaysBundle: ["@rrweb/record"] },
     onSuccess(config) {
       checkCeiling(config.outDir, "recorder.iife.js", RECORDER_MAX_BYTES);
+    },
+  },
+  {
+    // The Attachments file, `dist/attachments.iife.js`, which the script
+    // inserts the first time the paperclip is used. A framework Embed reaches
+    // the same code through the ESM build's dynamic `import()` instead.
+    entry: { attachments: "./src/attachments/script.ts" },
+    format: "iife",
+    dts: false,
+    clean: false,
+    minify: true,
+    platform: "browser",
+    deps: { alwaysBundle: ["@fasterfixes/core"] },
+    onSuccess(config) {
+      checkCeiling(config.outDir, "attachments.iife.js", ATTACHMENTS_MAX_BYTES);
     },
   },
 ]);

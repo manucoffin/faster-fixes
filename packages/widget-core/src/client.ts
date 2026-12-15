@@ -1,6 +1,8 @@
 import type {
+  AttachmentUpload,
   CreateFeedbackData,
   CreateFeedbackResponse,
+  FeedbackAttachment,
   FeedbackClient,
   FeedbackListResponse,
   NarratedRecordingUpload,
@@ -140,6 +142,22 @@ export class FasterFixesClient implements FeedbackClient {
 
     await this.request<void>(`/api/v1/feedback/${feedbackId}/recording`, {
       method: "PUT",
+      headers: this.headers(reviewerToken),
+      body: formData,
+    });
+  }
+
+  /** Sends one file, which the server stores as a `ready` Attachment. */
+  async uploadAttachment(
+    { file, filename, contentType }: AttachmentUpload,
+    reviewerToken: string,
+  ): Promise<FeedbackAttachment> {
+    const formData = new FormData();
+    // The server reads the part's own type, which must be the declared one.
+    formData.append("file", file.slice(0, file.size, contentType), filename);
+
+    return this.request<FeedbackAttachment>("/api/v1/feedback/attachments", {
+      method: "POST",
       headers: this.headers(reviewerToken),
       body: formData,
     });
