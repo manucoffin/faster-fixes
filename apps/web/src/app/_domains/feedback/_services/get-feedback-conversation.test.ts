@@ -1,0 +1,190 @@
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { describe, expect, it, vi } from "vitest";
+
+import { getFeedbackConversation } from "./get-feedback-conversation";
+
+type FakeDb = NonNullable<Parameters<typeof getFeedbackConversation>[1]>;
+
+const FEEDBACK_CREATED_AT = new Date("2026-12-14T09:00:00Z");
+
+const storedFeedback = {
+  createdAt: FEEDBACK_CREATED_AT,
+  origin: "widget",
+  reviewer: { name: "Jane Client" },
+  project: { organizationId: "org_1" },
+};
+
+const storedNote = {
+  id: "comment_1",
+  visibility: "internal",
+  body: "Reproduced on Safari.",
+  editedAt: null,
+  createdAt: new Date("2026-12-14T10:00:00Z"),
+  authorKind: "user",
+  authorName: "Alex Martin",
+  authorUser: { name: "Alex Martin", image: "avatars/alex.png" },
+};
+
+const storedStatusChange = {
+  id: "entry_1",
+  type: "feedback.status_changed",
+  data: { previousStatus: "new", newStatus: "in_progress" },
+  createdAt: new Date("2026-12-14T11:00:00Z"),
+  actorKind: "api",
+  actorName: "CI bot",
+  actorUser: null,
+  actorReviewer: null,
+  actorToken: { name: "CI bot" },
+};
+
+function fakeDb({
+  feedback = storedFeedback as typeof storedFeedback | null,
+  membership = { id: "member_1" } as { id: string } | null,
+  comments = [storedNote] as unknown[],
+  activityEntries = [storedStatusChange] as unknown[],
+} = {}) {
+  return {
+    feedback: { findUnique: vi.fn().mockResolvedValue(feedback) },
+    member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    comment: { findMany: vi.fn().mockResolvedValue(comments) },
+    activityEntry: { findMany: vi.fn().mockResolvedValue(activityEntries) },
+  } as unknown as FakeDb & {
+    comment: { findMany: ReturnType<typeof vi.fn> };
+    activityEntry: { findMany: ReturnType<typeof vi.fn> };
+  };
+}
+
+const input = { feedbackId: "feedback_1", userId: "user_1" };
+
+describe("getFeedbackConversation", () => {
+  it("returns the Comments and the Activity entries oldest first, with the Feedback's creation", async () => {
+    const db = fakeDb();
+
+    await expect(getFeedbackConversation(input, db)).resolves.toEqual({
+      feedback: {
+        createdAt: FEEDBACK_CREATED_AT,
+        origin: "widget",
+        reviewerName: "Jane Client",
+      },
+      comments: [
+        {
+          id: "comment_1",
+          visibility: "internal",
+          body: "Reproduced on Safari.",
+          editedAt: null,
+          createdAt: new Date("2026-12-14T10:00:00Z"),
+          author: {
+            kind: "user",
+            name: "Alex Martin",
+            image: "avatars/alex.png",
+          },
+        },
+      ],
+      activityEntries: [
+        {
+          id: "entry_1",
+          type: "feedback.status_changed",
+          data: { previousStatus: "new", newStatus: "in_progress" },
+          createdAt: new Date("2026-12-14T11:00:00Z"),
+          actor: { kind: "api", name: "CI bot" },
+        },
+      ],
+    });
+    const order = [{ createdAt: "asc" }, { id: "asc" }];
+    expect(db.comment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { feedbackId: "feedback_1" },
+        orderBy: order,
+      }),
+    );
+    expect(db.activityEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { feedbackId: "feedback_1" },
+        orderBy: order,
+      }),
+    );
+  });
+
+  it("shows the kept name of a Comment's author once the User is gone", async () => {
+    const db = fakeDb({ comments: [{ ...storedNote, authorUser: null }] });
+
+    const { comments } = await getFeedbackConversation(input, db);
+
+    expect(comments[0]?.author).toEqual({
+      kind: "user",
+      name: "Alex Martin",
+      image: null,
+    });
+  });
+
+  it("names an Actor by its current name, and by the kept copy once its record is gone", async () => {
+    const db = fakeDb({
+      activityEntries: [
+        { ...storedStatusChange, actorToken: { name: "Renamed bot" } },
+        { ...storedStatusChange, id: "entry_2", actorToken: null },
+      ],
+    });
+
+    const { activityEntries } = await getFeedbackConversation(input, db);
+
+    expect(activityEntries.map(({ actor }) => actor.name)).toEqual([
+      "Renamed bot",
+      "CI bot",
+    ]);
+  });
+
+  it("returns the creation entry with its origin", async () => {
+    const db = fakeDb({
+      activityEntries: [
+        {
+          ...storedStatusChange,
+          type: "feedback.created",
+          data: { origin: "video" },
+          actorKind: "reviewer",
+          actorName: "Jane Client",
+          actorToken: null,
+          actorReviewer: { name: "Jane Client" },
+        },
+      ],
+    });
+
+    const { activityEntries } = await getFeedbackConversation(input, db);
+
+    expect(activityEntries).toEqual([
+      expect.objectContaining({
+        type: "feedback.created",
+        data: { origin: "video" },
+        actor: { kind: "reviewer", name: "Jane Client" },
+      }),
+    ]);
+  });
+
+  it("leaves out an entry it cannot read", async () => {
+    const db = fakeDb({
+      activityEntries: [
+        { ...storedStatusChange, type: "feedback.unknown" },
+        { ...storedStatusChange, id: "entry_2", data: {} },
+      ],
+    });
+
+    await expect(getFeedbackConversation(input, db)).resolves.toMatchObject({
+      activityEntries: [],
+    });
+  });
+
+  it("reports an unknown Feedback as not found", async () => {
+    await expect(
+      getFeedbackConversation(input, fakeDb({ feedback: null })),
+    ).rejects.toThrow(new NotFoundError("Feedback not found."));
+  });
+
+  it("refuses a User who is not a Member of the Feedback's Organization", async () => {
+    const db = fakeDb({ membership: null });
+
+    await expect(getFeedbackConversation(input, db)).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+    expect(db.comment.findMany).not.toHaveBeenCalled();
+    expect(db.activityEntry.findMany).not.toHaveBeenCalled();
+  });
+});

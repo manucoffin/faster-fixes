@@ -330,6 +330,15 @@ describe("POST /api/v1/feedback", () => {
           description: validFeedbackPayload.comment,
           pageUrl: validFeedbackPayload.pageUrl,
           screenshotId: undefined,
+          activityEntries: {
+            create: expect.objectContaining({
+              type: "feedback.created",
+              data: { origin: "widget" },
+              actorKind: "reviewer",
+              actorReviewerId: REVIEWER_ID,
+              actorName: REVIEWER_NAME,
+            }),
+          },
         }),
       }),
     );

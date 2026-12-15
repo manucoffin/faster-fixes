@@ -7,6 +7,7 @@ import type {
   StatusActor,
   StatusConvergence,
 } from "./update-status";
+import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
 
 /** A stored Issue link: its Feedback's Status is read from the Feedback. */
 export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
@@ -17,7 +18,8 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
  * Status convergence over a map of Feedback Statuses, for tests: `statuses`
  * holds what was written, `issueLinks` the Issue link updates recorded with
  * it, `links` the stored Issue links, `actors` the Actor each write received,
- * and `events` what was emitted.
+ * `activityEntries` the Activity entries recorded with each write, and
+ * `events` what was emitted.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
@@ -28,6 +30,9 @@ export function inMemoryStatusConvergence(
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
   const actors: StatusActor[] = [];
+  const activityEntries: (ReturnType<typeof toStatusChangedEntries>[number] & {
+    actor: StatusActor;
+  })[] = [];
 
   function recordIssueLink({ tracker, id, data }: IssueLinkUpdate) {
     const stored = links.get(id);
@@ -58,6 +63,12 @@ export function inMemoryStatusConvergence(
           return [{ id, previousStatus }];
         });
         for (const { id } of written) statuses.set(id, status);
+        activityEntries.push(
+          ...toStatusChangedEntries(written, status).map((entry) => ({
+            ...entry,
+            actor,
+          })),
+        );
         if (issueLink) {
           issueLinks.push(issueLink);
           recordIssueLink(issueLink);
@@ -104,5 +115,13 @@ export function inMemoryStatusConvergence(
     },
   };
 
-  return { ...convergence, statuses, issueLinks, links, events, actors };
+  return {
+    ...convergence,
+    statuses,
+    issueLinks,
+    links,
+    events,
+    actors,
+    activityEntries,
+  };
 }

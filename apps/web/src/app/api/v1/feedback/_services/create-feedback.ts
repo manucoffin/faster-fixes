@@ -1,4 +1,7 @@
-import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
+import {
+  toActivityEntryRow,
+  toLegacyFeedbackStatus,
+} from "@/app/_domains/feedback";
 import { inngest } from "@/server/inngest";
 import { buildEvent, feedbackCreatedEvent } from "@/server/inngest/events";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
@@ -9,6 +12,8 @@ import type { CreateFeedbackInput } from "./create-feedback.schema";
 type CreateFeedbackServiceInput = {
   projectId: string;
   reviewerId: string;
+  /** Kept on the `feedback.created` Activity entry as its Actor's name. */
+  reviewerName: string;
   /** Set only when the widget sent a screenshot and its upload succeeded. */
   screenshotId?: string;
   data: CreateFeedbackInput;
@@ -23,6 +28,7 @@ type CreateFeedbackServiceInput = {
 export async function createFeedback({
   projectId,
   reviewerId,
+  reviewerName,
   screenshotId,
   data,
 }: CreateFeedbackServiceInput) {
@@ -51,6 +57,14 @@ export async function createFeedback({
       customMetadata:
         Object.keys(customMetadata).length > 0 ? customMetadata : undefined,
       screenshotId,
+      activityEntries: {
+        create: toActivityEntryRow(
+          "feedback.created",
+          { origin: "widget" },
+          { kind: "reviewer", reviewerId },
+          reviewerName,
+        ),
+      },
     },
     include: {
       reviewer: { select: { id: true, name: true } },

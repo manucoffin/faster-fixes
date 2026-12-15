@@ -61,8 +61,9 @@ model Reviewer {
   token    String  @unique
   isActive Boolean @default(true)
 
-  feedback Feedback[]
-  comments Comment[]
+  feedback        Feedback[]
+  comments        Comment[]
+  activityEntries ActivityEntry[]
 
   @@unique([videoId, name])
   @@index([projectId])
@@ -179,6 +180,7 @@ model Feedback {
   rank            FeedbackRank?
   webhookEvents   WebhookEvent[]
   comments        Comment[]
+  activityEntries ActivityEntry[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])

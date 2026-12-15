@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  API_TOKEN_ID,
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
@@ -175,6 +176,25 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     ]);
   });
 
+  it("records the change in the Activity with the calling API token as Actor", async () => {
+    apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+
+    await patchRequest({ status: "archived" });
+
+    expect(apiV2Prisma.activityEntry.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.status_changed",
+          data: { previousStatus: "new", newStatus: "archived" },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }),
+      ],
+    });
+  });
+
   it("succeeds without fan-out when the Feedback already has the Status", async () => {
     stored = storedRow("resolved");
 
@@ -183,6 +203,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     expect(response.status).toBe(200);
     expect((await readBody(response)).status).toBe("resolved");
     expect(inngestSend).not.toHaveBeenCalled();
+    expect(apiV2Prisma.activityEntry.createMany).not.toHaveBeenCalled();
   });
 
   it("changes nothing when status is absent", async () => {

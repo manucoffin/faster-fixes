@@ -19,9 +19,10 @@ export function useCreateComment({
       onSuccess: async () => {
         onCreated();
         await queryClient.invalidateQueries({
-          queryKey: trpc.authenticated.projects.feedback.listComments.queryKey({
-            feedbackId,
-          }),
+          queryKey:
+            trpc.authenticated.projects.feedback.getConversation.queryKey({
+              feedbackId,
+            }),
         });
       },
       onError: (error) => {

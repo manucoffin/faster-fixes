@@ -34,6 +34,10 @@ export function useRestoreArchivedFeedback({
           projectId,
         }),
       }),
+      queryClient.invalidateQueries({
+        queryKey:
+          trpc.authenticated.projects.feedback.getConversation.pathKey(),
+      }),
     ]);
 
   const restoreMany = useMutation(

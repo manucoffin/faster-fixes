@@ -189,6 +189,7 @@ export async function importFeedbackBatch(
     projectId: project,
     projectIds,
     organizationId: apiToken.organizationId,
+    apiToken: { id: apiToken.id, name: apiToken.name },
     reviewerName: reviewer_name,
     source,
     items: items.map((item) => ({

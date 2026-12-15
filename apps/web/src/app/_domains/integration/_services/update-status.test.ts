@@ -235,4 +235,81 @@ describe("updateStatus", () => {
       { kind: "tracker", tracker: "linear" },
     ]);
   });
+
+  it("records one Activity entry per Feedback changed, with its Actor and both Statuses", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "new", b: "archived" });
+
+    await updateStatus(
+      { feedbackIds: ["a", "b"], status: "resolved", actor: USER },
+      convergence,
+    );
+
+    expect(convergence.activityEntries).toEqual([
+      {
+        feedbackId: "a",
+        type: "feedback.status_changed",
+        data: { previousStatus: "new", newStatus: "resolved" },
+        actor: USER,
+      },
+      {
+        feedbackId: "b",
+        type: "feedback.status_changed",
+        data: { previousStatus: "archived", newStatus: "resolved" },
+        actor: USER,
+      },
+    ]);
+  });
+
+  it("records no Activity entry when a User re-sets the Status a Feedback already has", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "resolved", b: "new" });
+
+    await updateStatus(
+      { feedbackIds: ["a", "b"], status: "resolved", actor: USER },
+      convergence,
+    );
+
+    expect(
+      convergence.activityEntries.map(({ feedbackId }) => feedbackId),
+    ).toEqual(["b"]);
+  });
+
+  it("records the API token and the Tracker as the Actor of their changes", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "new", b: "new" });
+    const tracker: StatusActor = { kind: "tracker", tracker: "linear" };
+
+    await updateStatus(
+      { feedbackIds: ["a"], status: "in_progress", actor: API },
+      convergence,
+    );
+    await updateStatus(
+      { feedbackIds: ["b"], status: "resolved", actor: tracker },
+      convergence,
+    );
+
+    expect(
+      convergence.activityEntries.map(({ feedbackId, actor }) => ({
+        feedbackId,
+        actor,
+      })),
+    ).toEqual([
+      { feedbackId: "a", actor: API },
+      { feedbackId: "b", actor: tracker },
+    ]);
+  });
+
+  it("records no Activity entry for a Feedback the guarded write skipped", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "new" });
+
+    await updateStatus(
+      {
+        feedbackIds: ["a"],
+        status: "new",
+        onlyFrom: "archived",
+        actor: USER,
+      },
+      convergence,
+    );
+
+    expect(convergence.activityEntries).toEqual([]);
+  });
 });

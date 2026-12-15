@@ -4,14 +4,20 @@ import {
   feedbackStatusChangedEvent,
 } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FeedbackStatusEnum,
+  readFixedActorName,
+  toActivityEntryRow,
+} from "@/app/_domains/feedback";
 import type { Prisma } from "@workspace/db/types";
 import type {
   IssueLinkUpdate,
   MirroredIssueLink,
+  StatusActor,
   StatusConvergence,
   WrittenStatus,
 } from "./update-status";
+import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
 
 /**
  * The production dependencies of Status convergence: Prisma and Inngest.
@@ -24,7 +30,7 @@ export function prismaStatusConvergence(
 ): StatusConvergence {
   return {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink }) {
+      writeStatuses({ feedbackIds, status, from, issueLink, actor }) {
         return db.$transaction(async (tx) => {
           const current = await tx.feedback.findMany({
             where: {
@@ -57,6 +63,17 @@ export function prismaStatusConvergence(
               select: { id: true },
             });
             written.push(...ids.map(({ id }) => ({ id, previousStatus })));
+          }
+
+          const entries = toStatusChangedEntries(written, status);
+          if (entries.length > 0) {
+            const actorName = await readStatusActorName(tx, actor);
+            await tx.activityEntry.createMany({
+              data: entries.map(({ feedbackId, type, data }) => ({
+                feedbackId,
+                ...toActivityEntryRow(type, data, actor, actorName),
+              })),
+            });
           }
 
           if (issueLink) await updateIssueLink(tx, issueLink);
@@ -172,6 +189,31 @@ export function prismaStatusConvergence(
       sent.catch(() => {});
     },
   };
+}
+
+/** The display name an Activity entry keeps a copy of. */
+async function readStatusActorName(
+  tx: Prisma.TransactionClient,
+  actor: StatusActor,
+) {
+  switch (actor.kind) {
+    case "user": {
+      const user = await tx.user.findUnique({
+        where: { id: actor.userId },
+        select: { name: true },
+      });
+      return user?.name ?? "Deleted user";
+    }
+    case "api": {
+      const token = await tx.agentToken.findUnique({
+        where: { id: actor.apiTokenId },
+        select: { name: true },
+      });
+      return token?.name ?? "Deleted token";
+    }
+    case "tracker":
+      return readFixedActorName(actor);
+  }
 }
 
 const parseMirroredStatus = FeedbackStatusEnum.nullable().catch(null).parse;

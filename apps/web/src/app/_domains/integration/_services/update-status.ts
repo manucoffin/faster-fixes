@@ -85,8 +85,10 @@ export type StatusConvergenceStore = {
   /**
    * Writes `status` to each Feedback whose Status is in `from` (any Status
    * when omitted), in one guarded write, and returns those it wrote with the
-   * Status each had before, read in the same transaction. An `issueLink` is
-   * updated in the same transaction, whether or not the Feedback was written.
+   * Status each had before, read in the same transaction. In that transaction
+   * it records, with the Actor, the Activity entries `toStatusChangedEntries`
+   * derives from what it wrote, and updates an `issueLink` whether or not the
+   * Feedback was written.
    */
   writeStatuses(input: {
     feedbackIds: string[];

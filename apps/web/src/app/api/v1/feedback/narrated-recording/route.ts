@@ -230,6 +230,7 @@ export async function POST(req: NextRequest) {
       projectId: project.id,
       organizationId: project.organizationId,
       reviewerId: reviewer.id,
+      reviewerName: reviewer.name,
       recordingClientId: recordingId.data,
       eventsId: assets.eventsId,
       audioSegments: data.audioSegments.map((segment, position) => ({

@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
   const feedback = await createFeedback({
     projectId: project.id,
     reviewerId: reviewer.id,
+    reviewerName: reviewer.name,
     screenshotId,
     data,
   });

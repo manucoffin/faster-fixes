@@ -1,5 +1,5 @@
 import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
-import type { ListCommentsOutput } from "@/app/_domains/feedback/_services/list-comments";
+import type { GetFeedbackConversationOutput } from "@/app/_domains/feedback/_services/get-feedback-conversation";
 import { resolveS3Url } from "@/utils/url/resolve-s3-url";
 import {
   Avatar,
@@ -11,7 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Lock } from "lucide-react";
 
 type CommentBubbleProps = {
-  comment: ListCommentsOutput[number];
+  comment: GetFeedbackConversationOutput["comments"][number];
 };
 
 // The team writes on the right. An Internal note is amber, the one colour that

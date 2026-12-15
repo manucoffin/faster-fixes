@@ -13,7 +13,9 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
+import { ActivityRun } from "../../_components/activity-run";
 import { CommentBubble } from "../../_components/comment-bubble";
+import { buildConversationTimeline } from "../../_helpers/conversation-timeline";
 import { CommentComposer } from "./comment-composer.client";
 
 type FeedbackConversationColumnProps = {
@@ -24,8 +26,8 @@ export function FeedbackConversationColumn({
   feedbackId,
 }: FeedbackConversationColumnProps) {
   const trpc = useTRPC();
-  const commentsQuery = useQuery(
-    trpc.authenticated.projects.feedback.listComments.queryOptions({
+  const conversationQuery = useQuery(
+    trpc.authenticated.projects.feedback.getConversation.queryOptions({
       feedbackId,
     }),
   );
@@ -37,9 +39,10 @@ export function FeedbackConversationColumn({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-        {matchQueryStatus(commentsQuery, {
+        {matchQueryStatus(conversationQuery, {
           Loading: (
             <div className="flex flex-col gap-4">
+              <Skeleton className="mx-auto h-4 w-1/2" />
               <Skeleton className="ml-auto h-16 w-3/4" />
               <Skeleton className="ml-auto h-12 w-2/3" />
             </div>
@@ -69,11 +72,17 @@ export function FeedbackConversationColumn({
           ),
           Success: ({ data }) => (
             <ol className="flex flex-col gap-4">
-              {data.map((comment) => (
-                <li key={comment.id}>
-                  <CommentBubble comment={comment} />
-                </li>
-              ))}
+              {buildConversationTimeline(data).map((item) =>
+                item.kind === "comment" ? (
+                  <li key={item.comment.id}>
+                    <CommentBubble comment={item.comment} />
+                  </li>
+                ) : (
+                  <li key={item.entries[0]?.id}>
+                    <ActivityRun entries={item.entries} />
+                  </li>
+                ),
+              )}
             </ol>
           ),
         })}

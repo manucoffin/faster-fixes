@@ -6,6 +6,10 @@ export {
 export type { FeedbackStatus } from "./_types/feedback-status";
 export type { ActorOf } from "./_types/actor";
 export {
+  readFixedActorName,
+  toActivityEntryRow,
+} from "./_helpers/activity-actor";
+export {
   fromLegacyFeedbackStatus,
   LegacyFeedbackStatusEnum,
   toLegacyFeedbackStatus,

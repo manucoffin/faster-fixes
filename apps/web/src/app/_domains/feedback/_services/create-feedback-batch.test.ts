@@ -69,6 +69,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const API_TOKEN = { id: "token_1", name: "Migration script" };
+
 describe("createFeedbackBatch", () => {
   it("reports a Project outside the token's coverage as not found", async () => {
     const db = fakeDb();
@@ -78,6 +80,7 @@ describe("createFeedbackBatch", () => {
         {
           projectId: "someone-elses",
           organizationId: ORGANIZATION_ID,
+          apiToken: API_TOKEN,
           projectIds: COVERED_PROJECT_IDS,
           items: [feedbackItem],
         },
@@ -94,6 +97,7 @@ describe("createFeedbackBatch", () => {
       {
         projectId: "project_1",
         organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
         projectIds: COVERED_PROJECT_IDS,
         items: [feedbackItem],
       },
@@ -116,6 +120,7 @@ describe("createFeedbackBatch", () => {
       {
         projectId: "project_1",
         organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
         projectIds: COVERED_PROJECT_IDS,
         items: [feedbackItem, feedbackItem],
       },
@@ -138,6 +143,7 @@ describe("createFeedbackBatch", () => {
       {
         projectId: "project_1",
         organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
         projectIds: COVERED_PROJECT_IDS,
         source: "bugherd",
         items: [feedbackItem],
@@ -160,6 +166,49 @@ describe("createFeedbackBatch", () => {
           origin: "import",
           status: "new",
           metadata: { source: "bugherd" },
+          activityEntries: {
+            create: {
+              type: "feedback.created",
+              data: { origin: "import" },
+              actorKind: "api",
+              actorUserId: null,
+              actorReviewerId: null,
+              actorTokenId: "token_1",
+              actorTracker: null,
+              actorName: "Migration script",
+              createdAt: undefined,
+            },
+          },
+        }),
+      }),
+    );
+  });
+
+  it("dates the creation entry of a migrated Feedback like the Feedback", async () => {
+    const db = fakeDb();
+
+    await createFeedbackBatch(
+      {
+        projectId: "project_1",
+        organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
+        projectIds: COVERED_PROJECT_IDS,
+        items: [{ ...feedbackItem, createdAt: "2025-03-04T05:06:07.000Z" }],
+      },
+      db,
+    );
+
+    const createdAt = new Date("2025-03-04T05:06:07.000Z");
+    expect(db.feedback.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          createdAt,
+          activityEntries: {
+            create: expect.objectContaining({
+              type: "feedback.created",
+              createdAt,
+            }),
+          },
         }),
       }),
     );
@@ -177,6 +226,7 @@ describe("createFeedbackBatch", () => {
       {
         projectId: "project_1",
         organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
         projectIds: COVERED_PROJECT_IDS,
         items: [
           {
@@ -223,6 +273,7 @@ describe("createFeedbackBatch", () => {
       {
         projectId: "project_1",
         organizationId: ORGANIZATION_ID,
+        apiToken: API_TOKEN,
         projectIds: COVERED_PROJECT_IDS,
         items: [feedbackItem],
       },

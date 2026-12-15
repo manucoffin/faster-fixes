@@ -83,7 +83,8 @@ export function expiredAgentTokenRow() {
 }
 
 export const agentApiPrisma = {
-  agentToken: { findFirst: vi.fn(), update: vi.fn() },
+  agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  activityEntry: { createMany: vi.fn() },
   subscription: { findFirst: vi.fn() },
   feedback: {
     findFirst: vi.fn(),

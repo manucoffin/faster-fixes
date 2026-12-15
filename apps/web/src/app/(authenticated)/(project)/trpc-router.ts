@@ -10,8 +10,8 @@ import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-ti
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
-import { listComments } from "@/app/_domains/feedback/_services/list-comments";
-import { ListCommentsSchema } from "@/app/_domains/feedback/_services/list-comments.schema";
+import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
+import { GetFeedbackConversationSchema } from "@/app/_domains/feedback/_services/get-feedback-conversation.schema";
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
@@ -379,10 +379,10 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
-    listComments: protectedProcedure
-      .input(ListCommentsSchema)
+    getConversation: protectedProcedure
+      .input(GetFeedbackConversationSchema)
       .query(({ input, ctx }) =>
-        listComments({
+        getFeedbackConversation({
           feedbackId: input.feedbackId,
           userId: ctx.session.user.id,
         }),

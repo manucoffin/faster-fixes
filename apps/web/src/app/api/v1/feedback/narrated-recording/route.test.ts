@@ -303,6 +303,15 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       projectId: PROJECT_ID,
       reviewerId: REVIEWER_ID,
       origin: "widget",
+      activityEntries: {
+        create: {
+          type: "feedback.created",
+          data: { origin: "widget" },
+          actorKind: "reviewer",
+          actorReviewerId: REVIEWER_ID,
+          actorName: REVIEWER_NAME,
+        },
+      },
       description: "",
       pageUrl: validPayload.pageUrl,
       browserName: "Chrome",

@@ -31,6 +31,9 @@ export function useFeedbackMutations() {
     trpc.authenticated.projects.feedback.listArchived.queryKey({ projectId });
   // The Video page reads the same Feedback through its own query.
   const videoQueryKey = trpc.authenticated.projects.video.get.pathKey();
+  // A Status change adds an Activity entry to the open conversation.
+  const conversationQueryKey =
+    trpc.authenticated.projects.feedback.getConversation.pathKey();
 
   // The sidebar badge counts New Feedback, and a status change can move
   // Feedback into the Archive, so every status change refreshes both.
@@ -40,6 +43,7 @@ export function useFeedbackMutations() {
       queryClient.invalidateQueries({ queryKey: newCountQueryKey }),
       queryClient.invalidateQueries({ queryKey: archivedQueryKey }),
       queryClient.invalidateQueries({ queryKey: videoQueryKey }),
+      queryClient.invalidateQueries({ queryKey: conversationQueryKey }),
     ]);
 
   const updateStatus = useMutation(

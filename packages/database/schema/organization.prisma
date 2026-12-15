@@ -110,6 +110,7 @@ model AgentToken {
   projects          AgentTokenProject[]
   idempotencyKeys   ApiIdempotencyKey[]
   comments          Comment[]
+  activityEntries   ActivityEntry[]
 
   @@index([organizationId])
   @@index([tokenHash])

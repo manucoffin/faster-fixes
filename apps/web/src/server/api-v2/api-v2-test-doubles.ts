@@ -61,7 +61,8 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 }
 
 export const apiV2Prisma = {
-  agentToken: { findFirst: vi.fn(), update: vi.fn() },
+  agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  activityEntry: { createMany: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
