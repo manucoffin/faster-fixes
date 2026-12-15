@@ -104,6 +104,10 @@ import { UnlinkRepoSchema } from "./settings/_services/unlink-repo.schema";
 import { updateProjectGitHubLink } from "./settings/_services/update-project-github-link";
 import { UpdateProjectGitHubLinkSchema } from "./settings/_services/update-project-github-link.schema";
 import { updateProjectSlackLink } from "./settings/_services/update-project-slack-link";
+import { getProjectReviewerSettings } from "./settings/_services/get-project-reviewer-settings";
+import { GetProjectReviewerSettingsSchema } from "./settings/_services/get-project-reviewer-settings.schema";
+import { updateProjectReviewerSettings } from "./settings/_services/update-project-reviewer-settings";
+import { UpdateProjectReviewerSettingsSchema } from "./settings/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
@@ -853,6 +857,26 @@ export const projectsRouter = router({
         updateProjectSlackLink({
           projectId: input.projectId,
           enabled: input.enabled,
+          userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  // Read by any Member; the service lets an owner or admin change them.
+  reviewerSettings: router({
+    get: protectedProcedure
+      .input(GetProjectReviewerSettingsSchema)
+      .query(({ input, ctx }) =>
+        getProjectReviewerSettings({
+          projectId: input.projectId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    update: protectedProcedure
+      .input(UpdateProjectReviewerSettingsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProjectReviewerSettings({
+          projectId: input.projectId,
+          notifyReviewerOnReply: input.notifyReviewerOnReply,
           userId: ctx.session.user.id,
         }),
       ),

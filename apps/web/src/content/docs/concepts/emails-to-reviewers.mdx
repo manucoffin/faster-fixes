@@ -1,9 +1,9 @@
 ---
 title: Emails to Reviewers
-description: Give a reviewer an email address and send them their review link by email.
+description: Give a reviewer an email address, send them their review link and tell them when the team replies.
 ---
 
-A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries.
+A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, and the email a reviewer receives when the team replies.
 
 ## The email address
 
@@ -38,6 +38,26 @@ Every Invite email carries a [Stop link](#stopping-the-emails) and a link to a p
 | The organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers) | Not refused, but nothing is sent until the period resets, and the dashboard says so. |
 
 A resend always carries the same link as the first email, so both work. The link only changes with **New link**.
+
+## When the team replies
+
+When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a feedback, its reviewer is emailed. An Internal note and the reviewer's own Reply start nothing.
+
+The email holds the full text of each Reply, with the author's name (the organization's name for a Reply written through an API token), a short reminder of what the reviewer reported, and a button to the feedback page where they can answer. It comes from "&lt;Your organization&gt; via Faster Fixes", has no reply address and says answers to it are not read. It never holds the review link.
+
+### The window
+
+The email does not leave at once. It waits 10 minutes after the last Reply on the feedback, and 30 minutes at most after the first one, so several Replies written close together arrive as one email, oldest first. A Reply edited before the email leaves goes out as last edited, and a Reply deleted before it leaves does not go out.
+
+### When nothing is sent
+
+When the window closes, nothing is sent if the reviewer is revoked, has no email address or stopped the emails; if the feedback was deleted, imported, or is about a video; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
+
+Each email counts once against the Email ceiling, however many Replies it holds.
+
+### Turning Reply emails off
+
+In the project settings, the **Reviewers** section holds **Email the Reviewer when the team replies.** It is on by default, and only an `owner` or `admin` can change it. It does not affect the Invite email.
 
 ## Stopping the emails
 

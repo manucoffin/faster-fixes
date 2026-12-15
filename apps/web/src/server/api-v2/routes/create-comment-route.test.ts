@@ -18,6 +18,9 @@ vi.mock("@workspace/db", async () => {
   return { prisma: apiV2Prisma };
 });
 
+const inngestSend = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
 const { apiV2App } = await import("../app");
 
 const FEEDBACK_ID = "feedback_1";
@@ -48,6 +51,7 @@ type ResponseBody = Record<string, unknown> & { code: string; detail: string };
 
 beforeEach(() => {
   resetApiV2Doubles();
+  inngestSend.mockClear();
   fakeCommentTable({
     [FEEDBACK_ID]: PROJECT_ID,
     [OTHER_PROJECT_FEEDBACK_ID]: OTHER_PROJECT_ID,
@@ -85,6 +89,10 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ visibility: "reviewer" });
+    expect(inngestSend).toHaveBeenCalledWith({
+      name: "reviewer/notification.requested",
+      data: { reviewerId: "reviewer_1", feedbackId: FEEDBACK_ID },
+    });
   });
 
   it("refuses a Reply without `comments:reply` and stores nothing, not even an Internal note", async () => {

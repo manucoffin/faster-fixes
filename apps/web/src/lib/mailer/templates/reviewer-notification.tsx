@@ -1,0 +1,125 @@
+import {
+  Body,
+  Button,
+  Container,
+  Head,
+  Hr,
+  Html,
+  Link,
+  Section,
+  Tailwind,
+  Text,
+} from "@react-email/components";
+import type { ReactNode } from "react";
+
+import { emailTailwindConfig } from "./tailwind.config";
+
+export type ReviewerNotificationReply = {
+  id: string;
+  /** The author as a Reviewer is shown them. */
+  authorName: string;
+  /** The body, already rendered through the safe subset of Markdown. */
+  body: ReactNode;
+};
+
+export type ReviewerNotificationEmailProps = {
+  organizationName: string;
+  projectName: string;
+  /** A short reminder of what the Reviewer reported. */
+  feedbackReminder: string;
+  /** Oldest first. */
+  replies: ReviewerNotificationReply[];
+  feedbackLink: string;
+  stopLink: string;
+  privacyNoticeUrl: string;
+};
+
+/**
+ * The Reviewer notification for Replies of the team: their full text, a
+ * reminder of the Feedback and a button to the Feedback page. Never holds the
+ * Reviewer token.
+ */
+export function ReviewerNotificationEmail({
+  organizationName,
+  projectName,
+  feedbackReminder,
+  replies,
+  feedbackLink,
+  stopLink,
+  privacyNoticeUrl,
+}: ReviewerNotificationEmailProps) {
+  const heading =
+    replies.length === 1
+      ? `${organizationName} replied to your feedback`
+      : `${organizationName} sent ${replies.length} replies to your feedback`;
+
+  return (
+    <Html lang="en" dir="ltr">
+      <Tailwind config={emailTailwindConfig}>
+        <Head />
+        <Body className="bg-secondary py-[40px] font-sans">
+          <Container className="mx-auto max-w-[600px] bg-card px-[40px] py-[40px]">
+            <Section>
+              <Text className="mt-0 mb-[24px] text-[24px] font-bold text-foreground">
+                {heading}
+              </Text>
+
+              <Text className="mt-0 mb-[8px] text-[14px] text-muted-foreground">
+                Your feedback on {projectName}:
+              </Text>
+              <Text className="mt-0 mb-[32px] border-l-[3px] border-border pl-[12px] text-[14px] leading-[20px] text-muted-foreground">
+                {feedbackReminder}
+              </Text>
+
+              {replies.map((reply) => (
+                <Section key={reply.id} className="mb-[24px]">
+                  <Text className="mt-0 mb-[4px] text-[14px] font-bold text-foreground">
+                    {reply.authorName}
+                  </Text>
+                  <Section className="text-[16px] leading-[24px] text-foreground">
+                    {reply.body}
+                  </Section>
+                </Section>
+              ))}
+
+              <Section className="mt-[8px] mb-[32px] text-center">
+                <Button
+                  href={feedbackLink}
+                  className="box-border bg-primary px-[32px] py-[12px] text-[16px] font-medium text-primary-foreground no-underline"
+                >
+                  Open your feedback
+                </Button>
+              </Section>
+
+              <Text className="mt-0 mb-[24px] text-[14px] leading-[20px] text-muted-foreground">
+                Answers to this email are not read. To answer, open your
+                feedback and reply there.
+              </Text>
+
+              <Hr className="my-[32px] border-border" />
+
+              <Text className="mt-0 mb-[8px] text-[12px] text-muted-foreground">
+                You receive this email because {organizationName} added your
+                address to review {projectName}.{" "}
+                <Link
+                  href={stopLink}
+                  className="text-muted-foreground underline"
+                >
+                  Stop these emails
+                </Link>
+                .{" "}
+                <Link
+                  href={privacyNoticeUrl}
+                  className="text-muted-foreground underline"
+                >
+                  Privacy notice
+                </Link>
+                .
+              </Text>
+            </Section>
+          </Container>
+        </Body>
+      </Tailwind>
+    </Html>
+  );
+}

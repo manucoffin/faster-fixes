@@ -89,6 +89,14 @@ export const reviewerInviteEmailRequestedEvent = eventType(
   },
 );
 
+// Emitted when something the Reviewer of a Feedback may be emailed about
+// happens: a Reply of the team. The handler waits for the window to close,
+// keyed by the pair, then judges every condition once.
+export const reviewerNotificationRequestedEvent = eventType(
+  "reviewer/notification.requested",
+  { schema: z.object({ reviewerId: z.string(), feedbackId: z.string() }) },
+);
+
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),
 });

@@ -3,16 +3,24 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createComment } from "./create-comment";
+const inngestSend = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
+const { createComment } = await import("./create-comment");
+
+beforeEach(() => {
+  inngestSend.mockClear();
+});
 
 type FakeDb = NonNullable<Parameters<typeof createComment>[1]>;
 
 function fakeDb({
-  feedback = { project: { organizationId: "org_1" } } as {
-    project: { organizationId: string };
-  } | null,
+  feedback = {
+    reviewerId: "reviewer_1",
+    project: { organizationId: "org_1" },
+  } as { reviewerId: string; project: { organizationId: string } } | null,
   membership = { user: { name: "Alex Martin", email: "alex@example.com" } } as {
     user: { name: string; email: string };
   } | null,
@@ -20,7 +28,9 @@ function fakeDb({
   const db = {
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
-      findFirst: vi.fn().mockResolvedValue(feedback && { id: "feedback_1" }),
+      findFirst: vi
+        .fn()
+        .mockResolvedValue(feedback && { reviewerId: feedback.reviewerId }),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -70,6 +80,7 @@ describe("createComment", () => {
         authorUserId: "user_1",
         authorName: "Alex Martin",
         authorTokenId: null,
+        notificationPending: false,
       },
       select: { id: true, createdAt: true },
     });
@@ -100,6 +111,50 @@ describe("createComment", () => {
       where: { id: "feedback_1" },
       data: { awaitingReplySince: null, replyAnsweredAt: CREATED_AT },
     });
+  });
+
+  it("marks a Reply as having a Reviewer notification pending and opens its window", async () => {
+    const db = fakeDb();
+
+    await createComment({ ...input, visibility: "reviewer" }, db);
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ notificationPending: true }) as unknown,
+      }),
+    );
+    expect(inngestSend).toHaveBeenCalledWith({
+      name: "reviewer/notification.requested",
+      data: { reviewerId: "reviewer_1", feedbackId: "feedback_1" },
+    });
+  });
+
+  it("starts no Reviewer notification with an Internal note", async () => {
+    const db = fakeDb();
+
+    await createComment(input, db);
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          notificationPending: false,
+        }) as unknown,
+      }),
+    );
+    expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Reply posted when its notification cannot be requested", async () => {
+    const db = fakeDb();
+    const requestNotification = vi.fn().mockRejectedValue(new Error("down"));
+
+    await expect(
+      createComment(
+        { ...input, visibility: "reviewer" },
+        db,
+        requestNotification,
+      ),
+    ).resolves.toEqual({ id: "comment_1" });
   });
 
   it("never touches Awaiting reply with an Internal note", async () => {
@@ -221,12 +276,16 @@ describe("createComment", () => {
       expect(db.member.findFirst).not.toHaveBeenCalled();
     });
 
-    it("ends Awaiting reply with a Reply", async () => {
+    it("ends Awaiting reply with a Reply and opens its notification window", async () => {
       const db = fakeDb();
 
       await createComment({ ...asToken, visibility: "reviewer" }, db);
 
       expect(db.feedback.updateMany).toHaveBeenCalled();
+      expect(inngestSend).toHaveBeenCalledWith({
+        name: "reviewer/notification.requested",
+        data: { reviewerId: "reviewer_1", feedbackId: "feedback_1" },
+      });
     });
 
     it("reports a Feedback outside the covered Projects as not found", async () => {

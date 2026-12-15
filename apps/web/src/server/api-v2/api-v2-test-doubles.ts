@@ -457,7 +457,7 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
     }) => {
       const projectId = feedbackProjects[where.id];
       return projectId && where.projectId.in.includes(projectId)
-        ? { id: where.id }
+        ? { id: where.id, reviewerId: "reviewer_1" }
         : null;
     },
   );
