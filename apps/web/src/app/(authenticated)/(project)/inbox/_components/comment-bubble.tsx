@@ -10,7 +10,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { Lock } from "lucide-react";
 import type * as React from "react";
-import { AttachmentList } from "./attachment-list.client";
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 
 type CommentBubbleProps = {
   comment: GetFeedbackConversationOutput["comments"][number];

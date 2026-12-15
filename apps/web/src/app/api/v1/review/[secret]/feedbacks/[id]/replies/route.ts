@@ -65,6 +65,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         body: parsed.data.body,
         createdAt: reply.createdAt,
         author: { kind: "reviewer", name: reviewer.name },
+        // A Reply posted here carries no Attachment yet.
+        attachments: [],
       },
       { status: 201 },
     );

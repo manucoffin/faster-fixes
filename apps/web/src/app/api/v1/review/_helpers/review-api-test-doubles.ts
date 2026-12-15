@@ -159,6 +159,28 @@ export function commentRow(overrides: Row = {}): Row {
     authorReviewerId: REVIEWER_ID,
     authorUser: null,
     authorReviewer: { name: REVIEWER_NAME },
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/**
+ * A `ready` Attachment as a read selects it under its parent, nested on the
+ * parent's row as the nested read returns it.
+ */
+export function readAttachmentRow(id: string, overrides: Row = {}): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 120_000,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
     ...overrides,
   };
 }

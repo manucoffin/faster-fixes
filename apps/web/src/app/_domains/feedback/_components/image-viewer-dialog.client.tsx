@@ -22,8 +22,8 @@ type ImageViewerDialogProps = {
   overlay?: ReactNode;
 };
 
-// The full-size view of an image in the inbox: the Screenshot and the image
-// Attachments open in it.
+// The full-size view of an image: the inbox's Screenshot and the image
+// Attachments of every surface open in it.
 export function ImageViewerDialog({
   trigger,
   src,

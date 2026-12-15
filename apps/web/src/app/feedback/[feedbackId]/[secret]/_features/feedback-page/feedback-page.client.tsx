@@ -2,6 +2,7 @@
 
 import { AppLogo } from "@/app/_components/app-logo";
 import { PublicMessage } from "@/app/_components/public-message";
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
 import { FeedbackStatusPill } from "@/app/_domains/feedback/_components/feedback-status-pill";
 import { getErrorMessage } from "@/utils/error/get-error-message";
@@ -84,9 +85,13 @@ function FeedbackPageContent({
         <FeedbackStatusPill status={feedback.status} className="text-xs" />
       </div>
 
-      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-        {feedback.description}
-      </p>
+      {feedback.description ? (
+        <p className="text-sm leading-relaxed whitespace-pre-wrap">
+          {feedback.description}
+        </p>
+      ) : null}
+
+      <AttachmentList attachments={feedback.attachments} />
 
       {feedback.screenshotUrl ? (
         <a
@@ -165,7 +170,8 @@ function FeedbackPageReply({ reply }: FeedbackPageReplyProps) {
           {format(createdAt, "PP, p")}
         </time>
       </header>
-      <CommentMarkdown body={reply.body} />
+      {reply.body ? <CommentMarkdown body={reply.body} /> : null}
+      <AttachmentList attachments={reply.attachments} className="pt-0.5" />
     </article>
   );
 }

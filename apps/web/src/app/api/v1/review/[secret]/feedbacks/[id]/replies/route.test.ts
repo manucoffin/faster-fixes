@@ -75,6 +75,7 @@ describe("POST /api/v1/review/:secret/feedbacks/:id/replies", () => {
       body: "Yes, at **0:42**.",
       createdAt: COMMENT_CREATED_AT.toISOString(),
       author: { kind: "reviewer", name: REVIEWER_NAME },
+      attachments: [],
     });
     expect(reviewApiTables.comments).toEqual([
       expect.objectContaining({

@@ -1,5 +1,8 @@
 import type { Prisma } from "@workspace/db/types";
 
+import type { AttachmentLink } from "../_types/attachment-link";
+import { parentAttachmentsSelect, toAttachmentLinks } from "./_attachment-read";
+
 // The one shaping of a Comment for a Reviewer, shared by every Reviewer
 // surface, so none of them can publish an Internal note or a token's name.
 
@@ -14,15 +17,25 @@ export const reviewerReplySelect = {
   authorReviewer: { select: { name: true } },
 } satisfies Prisma.CommentSelect;
 
-/** The Replies of a Feedback as a nested read selects them, oldest first. */
+/**
+ * The Replies of a Feedback as a nested read selects them for a page, oldest
+ * first, each with its `ready` Attachments.
+ */
 export const reviewerRepliesQuery = {
   where: { visibility: "reviewer" },
   orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  select: reviewerReplySelect,
+  select: { ...reviewerReplySelect, attachments: parentAttachmentsSelect },
 } satisfies Prisma.Feedback$commentsArgs;
+
+// Signed like the Screenshot: the pages read their data again as they are used.
+export const REVIEWER_ATTACHMENT_URL_EXPIRES_IN = 3600;
 
 type ReviewerReplyRow = Prisma.CommentGetPayload<{
   select: typeof reviewerReplySelect;
+}>;
+
+type ReviewerReplyWithAttachmentsRow = Prisma.CommentGetPayload<{
+  select: (typeof reviewerRepliesQuery)["select"];
 }>;
 
 export type ReviewerReply = {
@@ -53,6 +66,34 @@ export function toReviewerReplies(
       },
     ];
   });
+}
+
+export type ReviewerReplyWithAttachments = ReviewerReply & {
+  attachments: AttachmentLink[];
+};
+
+/**
+ * The Replies a page shows a Reviewer, shaped as `toReviewerReplies` does,
+ * each with its Attachments signed as a download. An Internal note is dropped
+ * before anything of it is signed, so none of its files can reach a Reviewer.
+ */
+export async function toReviewerRepliesWithAttachments(
+  comments: ReviewerReplyWithAttachmentsRow[],
+  organizationName: string,
+): Promise<ReviewerReplyWithAttachments[]> {
+  const replies = comments.filter(
+    (comment) => comment.visibility === "reviewer",
+  );
+  const shaped = toReviewerReplies(replies, organizationName);
+  return Promise.all(
+    shaped.map(async (reply, index) => ({
+      ...reply,
+      attachments: await toAttachmentLinks(
+        replies[index]?.attachments ?? [],
+        REVIEWER_ATTACHMENT_URL_EXPIRES_IN,
+      ),
+    })),
+  );
 }
 
 function toReviewerFacingAuthor(

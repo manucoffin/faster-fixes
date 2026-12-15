@@ -2,7 +2,7 @@
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useQuery } from "@tanstack/react-query";
-import { AttachmentList } from "../../_components/attachment-list.client";
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 
 type FeedbackAttachmentsProps = {
   feedbackId: string;

@@ -36,6 +36,7 @@ function storedFeedback(overrides: Row = {}): Row {
     description: "The button is hidden on mobile.",
     pageUrl: "https://client.example/pricing",
     screenshot: null,
+    attachments: [],
     reviewer: {
       id: REVIEWER_ID,
       name: "Jane Client",

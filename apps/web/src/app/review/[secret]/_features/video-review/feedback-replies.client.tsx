@@ -1,5 +1,6 @@
 "use client";
 
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
 import { COMMENT_BODY_MAX_LENGTH } from "@/app/_domains/feedback/_helpers/comment-visibility";
 import { Button } from "@workspace/ui/components/button";
@@ -99,7 +100,8 @@ function ReplyItem({ reply, isOwnFeedback }: ReplyItemProps) {
           {format(createdAt, "PP, p")}
         </time>
       </header>
-      <CommentMarkdown body={reply.body} />
+      {reply.body ? <CommentMarkdown body={reply.body} /> : null}
+      <AttachmentList attachments={reply.attachments} className="pt-0.5" />
     </article>
   );
 }

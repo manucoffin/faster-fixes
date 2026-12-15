@@ -47,6 +47,7 @@ function storedFeedback(overrides: Row = {}): Row {
       linkGeneration: LINK_GENERATION,
     },
     project: { organization: { name: "Acme Studio" } },
+    attachments: [],
     comments: [],
     ...overrides,
   };
@@ -63,6 +64,25 @@ function storedComment(overrides: Row = {}): Row {
     authorUser: null,
     authorReviewer: null,
     authorToken: null,
+    attachments: [],
+    ...overrides,
+  };
+}
+
+// An Attachment row as the read selects it, `ready` unless overridden.
+function storedAttachment(id: string, overrides: Row = {}): Row {
+  return {
+    id,
+    organizationId: "organization_1",
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 120_000,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    createdAt: new Date("2026-12-14T09:00:00Z"),
+    updatedAt: new Date("2026-12-14T09:00:00Z"),
     ...overrides,
   };
 }
@@ -110,7 +130,14 @@ beforeEach(() => {
   );
   prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
   storageDouble.getSignedUrl.mockImplementation(
-    async ({ key }: { key: string }) => `https://storage.example.test/${key}`,
+    async (
+      { key }: { key: string },
+      _expiresIn: number,
+      options?: { download?: { filename: string; contentType: string } },
+    ) =>
+      options?.download
+        ? `https://storage.example.test/${key}?download=${options.download.filename}&type=${options.download.contentType}`
+        : `https://storage.example.test/${key}`,
   );
 });
 
@@ -134,6 +161,7 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
         description: "The **button** is hidden on mobile.",
         pageUrl: "https://client.example/pricing",
         screenshotUrl: `https://storage.example.test/${SCREENSHOT_KEY}`,
+        attachments: [],
       },
       replies: [],
     });
@@ -191,28 +219,145 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
         body: "Which browser was it?",
         createdAt: "2026-12-14T10:00:00.000Z",
         author: { kind: "team", name: "Alex M." },
+        attachments: [],
       },
       {
         id: "comment_3",
         body: "Fixed in the last deploy.",
         createdAt: "2026-12-14T10:00:00.000Z",
         author: { kind: "team", name: "Acme Studio" },
+        attachments: [],
       },
       {
         id: "comment_4",
         body: "Thanks, I'll check.",
         createdAt: "2026-12-14T10:00:00.000Z",
         author: { kind: "team", name: "Sam Lee" },
+        attachments: [],
       },
       {
         id: "comment_5",
         body: "Chrome on Android.",
         createdAt: "2026-12-14T10:00:00.000Z",
         author: { kind: "reviewer", name: "Jane Client" },
+        attachments: [],
       },
     ]);
     expect(JSON.stringify(body)).not.toContain("CI bot");
     expect(JSON.stringify(body)).not.toContain("Safari");
+  });
+
+  it("shows the Attachments of the Feedback and of each Reply, each a forced download", async () => {
+    stored = storedFeedback({
+      attachments: [
+        storedAttachment("attachment_1", {
+          feedbackId: FEEDBACK_ID,
+          filename: "logo.png",
+          contentType: "image/png",
+          size: 48_000,
+        }),
+      ],
+      comments: [
+        storedComment({
+          id: "comment_1",
+          body: "Here is the export.",
+          authorKind: "user",
+          authorName: "Alex Martin",
+          authorUser: { name: "Alex M." },
+          attachments: [
+            storedAttachment("attachment_2", {
+              commentId: "comment_1",
+              filename: "export.csv",
+              contentType: "text/csv",
+              size: 2_400,
+            }),
+          ],
+        }),
+      ],
+    });
+
+    const body = (await (await readFeedbackPage()).json()) as {
+      feedback: { attachments: unknown[] };
+      replies: { attachments: unknown[] }[];
+    };
+
+    expect(body.feedback.attachments).toEqual([
+      {
+        id: "attachment_1",
+        filename: "logo.png",
+        contentType: "image/png",
+        size: 48_000,
+        url: "https://storage.example.test/attachments/organization_1/attachment_1/file?download=logo.png&type=image/png",
+      },
+    ]);
+    expect(body.replies[0]?.attachments).toEqual([
+      {
+        id: "attachment_2",
+        filename: "export.csv",
+        contentType: "text/csv",
+        size: 2_400,
+        url: "https://storage.example.test/attachments/organization_1/attachment_2/file?download=export.csv&type=text/csv",
+      },
+    ]);
+  });
+
+  it("never carries the Attachments of an Internal note", async () => {
+    stored = storedFeedback({
+      comments: [
+        storedComment({
+          id: "comment_note",
+          visibility: "internal",
+          body: "Log for the team.",
+          authorKind: "user",
+          authorUser: { name: "Alex M." },
+          attachments: [
+            storedAttachment("attachment_internal", {
+              commentId: "comment_note",
+              filename: "server-trace.log",
+              contentType: "text/plain",
+            }),
+          ],
+        }),
+      ],
+    });
+
+    const response = await readFeedbackPage();
+
+    const text = await response.text();
+    expect(text).not.toContain("attachment_internal");
+    expect(text).not.toContain("server-trace.log");
+    expect(storageDouble.getSignedUrl).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: "attachments/organization_1/attachment_internal/file",
+      }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("shows a Reply made of Attachments alone with its empty body", async () => {
+    stored = storedFeedback({
+      comments: [
+        storedComment({
+          id: "comment_1",
+          body: "",
+          authorKind: "user",
+          authorUser: { name: "Alex M." },
+          attachments: [storedAttachment("attachment_1")],
+        }),
+      ],
+    });
+
+    const body = (await (await readFeedbackPage()).json()) as {
+      replies: { body: string; attachments: { id: string }[] }[];
+    };
+
+    expect(body.replies).toEqual([
+      expect.objectContaining({
+        body: "",
+        attachments: [expect.objectContaining({ id: "attachment_1" })],
+      }),
+    ]);
   });
 
   it("answers a Feedback with no Screenshot with a null URL", async () => {

@@ -4,24 +4,22 @@ import {
   getAttachmentTypeLabel,
   splitAttachmentsForDisplay,
 } from "@/app/_domains/feedback/_helpers/attachment-display";
-import type { GetFeedbackConversationOutput } from "@/app/_domains/feedback/_services/get-feedback-conversation";
 import { formatBytes } from "@/app/_domains/video";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Download, FileText } from "lucide-react";
+import type { AttachmentLink } from "../_types/attachment-link";
 import { ImageViewerDialog } from "./image-viewer-dialog.client";
 
-type Attachment =
-  GetFeedbackConversationOutput["feedback"]["attachments"][number];
-
 type AttachmentListProps = {
-  attachments: Attachment[];
+  attachments: AttachmentLink[];
   className?: string;
 };
 
 // The Attachments of a Feedback or a Comment: images as previews that open
 // full size, any other file as a row. Every link is a signed read the storage
-// serves as a download, so no file ever opens in the dashboard.
+// serves as a download, so no file ever opens in the page. Shared by the
+// inbox, the Feedback page and the Share link page.
 export function AttachmentList({
   attachments,
   className,
@@ -54,7 +52,7 @@ export function AttachmentList({
 }
 
 type AttachmentImageProps = {
-  image: Attachment;
+  image: AttachmentLink;
 };
 
 function AttachmentImage({ image }: AttachmentImageProps) {
@@ -100,7 +98,7 @@ function AttachmentImage({ image }: AttachmentImageProps) {
 }
 
 type AttachmentFileRowProps = {
-  file: Attachment;
+  file: AttachmentLink;
 };
 
 function AttachmentFileRow({ file }: AttachmentFileRowProps) {

@@ -14,10 +14,7 @@ import {
 } from "../_helpers/comment-permissions";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
-import {
-  parentAttachmentsSelect,
-  toSignedAttachmentRead,
-} from "./_attachment-read";
+import { parentAttachmentsSelect, toAttachmentLinks } from "./_attachment-read";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
 
 // Signed like the Screenshot: the inbox reads the conversation again as it is used.
@@ -190,9 +187,11 @@ export async function getFeedbackConversation(
   ]);
 
   const [feedbackAttachments, commentAttachments] = await Promise.all([
-    toInboxAttachments(feedback.attachments),
+    toAttachmentLinks(feedback.attachments, INBOX_ATTACHMENT_URL_EXPIRES_IN),
     Promise.all(
-      comments.map((comment) => toInboxAttachments(comment.attachments)),
+      comments.map((comment) =>
+        toAttachmentLinks(comment.attachments, INBOX_ATTACHMENT_URL_EXPIRES_IN),
+      ),
     ),
   ]);
 
@@ -283,21 +282,6 @@ async function readReplyEmailCase(
   if (!project.notifyReviewerOnReply) return "replies_off";
   const ceiling = await readEmailCeiling(project.organizationId);
   return ceiling.allowed ? "will_email" : "email_ceiling_reached";
-}
-
-/** What the inbox draws of an Attachment: its file and a signed download. */
-async function toInboxAttachments(
-  rows: Parameters<typeof toSignedAttachmentRead>[0][],
-) {
-  const reads = await Promise.all(
-    rows.map((row) =>
-      toSignedAttachmentRead(row, INBOX_ATTACHMENT_URL_EXPIRES_IN),
-    ),
-  );
-  return reads.flatMap(({ id, filename, contentType, size, url }) =>
-    // Only `ready` rows are selected, so every one is signed.
-    url === null ? [] : [{ id, filename, contentType, size, url }],
-  );
 }
 
 function readCurrentMember<T extends { members: unknown[] }>(

@@ -1,6 +1,7 @@
 import { getStorageObjectUrl } from "@/server/storage/objects";
 
 import type { ActorOf } from "../_types/actor";
+import type { AttachmentLink } from "../_types/attachment-link";
 
 // What the Attachment services share: who may upload, how an uploader is
 // stored and matched, where the file is kept, and the shape they read back.
@@ -170,3 +171,20 @@ export const parentAttachmentNamesSelect = {
   orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
   select: { filename: true },
 };
+
+/**
+ * The `ready` Attachments of a parent as a product surface draws them, each
+ * signed for `expiresIn` seconds. An `uploading` row has no file and is left
+ * out.
+ */
+export async function toAttachmentLinks(
+  rows: AttachmentRow[],
+  expiresIn: number,
+): Promise<AttachmentLink[]> {
+  const reads = await Promise.all(
+    rows.map((row) => toSignedAttachmentRead(row, expiresIn)),
+  );
+  return reads.flatMap(({ id, filename, contentType, size, url }) =>
+    url === null ? [] : [{ id, filename, contentType, size, url }],
+  );
+}

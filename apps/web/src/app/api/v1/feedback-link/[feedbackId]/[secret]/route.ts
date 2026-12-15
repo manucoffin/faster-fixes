@@ -42,6 +42,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
         description: feedback.description,
         pageUrl: feedback.pageUrl,
         screenshotUrl,
+        attachments: feedback.attachments,
       },
       replies: feedback.replies,
     },

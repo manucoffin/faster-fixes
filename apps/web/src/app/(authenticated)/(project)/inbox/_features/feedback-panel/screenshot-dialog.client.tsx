@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { ImageViewerDialog } from "../../_components/image-viewer-dialog.client";
+import { ImageViewerDialog } from "@/app/_domains/feedback/_components/image-viewer-dialog.client";
 import { SelectionFrameSwitch } from "./selection-frame-switch.client";
 
 type ScreenshotDialogProps = {
