@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const prismaDouble = {
   feedback: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   comment: { create: vi.fn() },
+  attachment: { findMany: vi.fn(), updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prismaDouble),
 };
@@ -43,7 +44,10 @@ function storedFeedback(overrides: Row = {}): Row {
       isActive: true,
       linkGeneration: LINK_GENERATION,
     },
-    project: { organization: { name: "Acme Studio" } },
+    project: {
+      organizationId: "organization_1",
+      organization: { name: "Acme Studio" },
+    },
     comments: [],
     awaitingReplySince: null,
     ...overrides,
@@ -51,6 +55,9 @@ function storedFeedback(overrides: Row = {}): Row {
 }
 
 let stored: Row | null = null;
+
+// The uploads of the link's Reviewer, ready and not attached yet.
+let uploads: Row[] = [];
 
 function validSecret(overrides: Partial<Record<string, string>> = {}) {
   return signFeedbackLink({
@@ -110,6 +117,34 @@ beforeEach(() => {
     createdAt: REPLY_AT,
   });
   prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
+  uploads = [
+    {
+      id: "attachment_1",
+      organizationId: "organization_1",
+      uploaderKind: "reviewer",
+      uploaderReviewerId: REVIEWER_ID,
+      state: "ready",
+      feedbackId: null,
+      commentId: null,
+    },
+  ];
+  const matches = (row: Row, where: Row) =>
+    Object.entries(where).every(([key, value]) =>
+      key === "id"
+        ? (value as { in: string[] }).in.includes(row.id as string)
+        : row[key] === value,
+    );
+  prismaDouble.attachment.findMany.mockImplementation(
+    async ({ where }: { where: Row }) =>
+      uploads.filter((row) => matches(row, where)),
+  );
+  prismaDouble.attachment.updateMany.mockImplementation(
+    async ({ where, data }: { where: Row; data: Row }) => {
+      const taken = uploads.filter((row) => matches(row, where));
+      for (const row of taken) Object.assign(row, data);
+      return { count: taken.length };
+    },
+  );
 });
 
 afterEach(() => {
@@ -153,6 +188,73 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/replies", () => {
     await postReply({ body: "Any news?" });
 
     expect(feedback.awaitingReplySince).toEqual(earlier);
+  });
+
+  it("attaches the Reviewer's uploads to the Reply", async () => {
+    const response = await postReply({
+      body: "Here is the export.",
+      attachmentIds: ["attachment_1"],
+    });
+
+    expect(response.status).toBe(201);
+    expect(uploads[0]).toMatchObject({ commentId: "comment_9" });
+  });
+
+  it("accepts a Reply made of files alone, which puts the Feedback in Awaiting reply", async () => {
+    const response = await postReply({ attachmentIds: ["attachment_1"] });
+
+    expect(response.status).toBe(201);
+    expect(prismaDouble.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ body: "" }) as unknown,
+      }),
+    );
+    expect(uploads[0]).toMatchObject({ commentId: "comment_9" });
+    expect(stored?.awaitingReplySince).toEqual(REPLY_AT);
+  });
+
+  it.each([
+    [
+      "an upload of another uploader",
+      () => {
+        uploads[0]!.uploaderReviewerId = "reviewer_2";
+      },
+    ],
+    [
+      "an upload already attached",
+      () => {
+        uploads[0]!.commentId = "comment_1";
+      },
+    ],
+    [
+      "an upload still in progress",
+      () => {
+        uploads[0]!.state = "uploading";
+      },
+    ],
+  ])("refuses %s and stores nothing", async (_case, arrange) => {
+    arrange();
+
+    const response = await postReply({
+      body: "Here.",
+      attachmentIds: ["attachment_1"],
+    });
+
+    expect(response.status).toBe(400);
+    expect(prismaDouble.comment.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses more than 5 files", async () => {
+    const response = await postReply({
+      body: "Here.",
+      attachmentIds: ["a", "b", "c", "d", "e", "f"],
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "You can attach up to 5 files.",
+      code: "invalid_request",
+    });
   });
 
   it("ignores a visibility sent with the body: a Reviewer only writes Replies", async () => {

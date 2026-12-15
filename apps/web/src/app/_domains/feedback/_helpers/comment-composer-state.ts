@@ -1,4 +1,4 @@
-// When the inbox composer may post: a text or at least one `ready`
+// When a composer may post: a text or at least one `ready`
 // Attachment, and no file still uploading, so a Comment never leaves without
 // a file its writer saw in it.
 

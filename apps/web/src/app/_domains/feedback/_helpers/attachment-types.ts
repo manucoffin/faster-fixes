@@ -127,3 +127,20 @@ export function attachmentFileErrors(
 
   return errors;
 }
+
+/**
+ * A declared file's first refusal as a product surface words it for a person,
+ * not for an API caller.
+ */
+export function toAttachmentFileSentence(error: AttachmentFileError) {
+  if (
+    error.code === "unsupported_type" ||
+    error.code === "extension_mismatch"
+  ) {
+    return "This file type is not supported.";
+  }
+  if (error.field === "size" && error.code === "too_large") {
+    return "Files must be 25 MB or less.";
+  }
+  return error.detail;
+}

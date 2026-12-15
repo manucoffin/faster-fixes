@@ -1,19 +1,20 @@
 "use client";
 
-import { ATTACHMENT_PICKER_ACCEPT } from "@/app/_domains/feedback/_helpers/attachment-pick";
 import { COMMENT_BODY_MAX_LENGTH } from "@/app/_domains/feedback/_helpers/comment-visibility";
 import type { ReplyEmailCase } from "@/app/_domains/feedback/_helpers/reply-email";
 import type { CommentVisibility } from "@/app/_domains/feedback/_types/comment-visibility";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
-import { Lock, Paperclip, Reply } from "lucide-react";
+import { Lock, Reply } from "lucide-react";
 import * as React from "react";
 import {
   canSubmitComment,
   getComposerAttachmentIds,
-} from "../../_helpers/comment-composer-state";
-import { ComposerAttachmentChips } from "./composer-attachment-chips.client";
+} from "@/app/_domains/feedback/_helpers/comment-composer-state";
+import { AttachFilesButton } from "@/app/_domains/feedback/attachment-upload/attach-files-button.client";
+import { AttachmentUploadChips } from "@/app/_domains/feedback/attachment-upload/attachment-upload-chips.client";
+import { useAttachmentDrop } from "@/app/_domains/feedback/attachment-upload/use-attachment-drop";
 import { useComposerAttachments } from "./use-composer-attachments";
 import { useCreateComment } from "./use-create-comment";
 
@@ -53,9 +54,10 @@ export function CommentComposer({
   replyEmail,
 }: CommentComposerProps) {
   const [body, setBody] = React.useState("");
-  const [isDragging, setIsDragging] = React.useState(false);
-  const fileInput = React.useRef<HTMLInputElement>(null);
   const attachments = useComposerAttachments(feedbackId);
+  const { isDragging, dropTarget, onPaste } = useAttachmentDrop(
+    attachments.add,
+  );
   const { mutate, isPending } = useCreateComment({
     feedbackId,
     onCreated: () => {
@@ -76,10 +78,6 @@ export function CommentComposer({
     });
   }
 
-  function hasFiles(event: React.DragEvent) {
-    return event.dataTransfer.types.includes("Files");
-  }
-
   return (
     <form
       className={cn(
@@ -87,23 +85,7 @@ export function CommentComposer({
         isDragging && "bg-muted/60",
       )}
       onSubmit={(event) => event.preventDefault()}
-      onDragOver={(event) => {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          return;
-        }
-        setIsDragging(false);
-      }}
-      onDrop={(event) => {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setIsDragging(false);
-        attachments.add([...event.dataTransfer.files]);
-      }}
+      {...dropTarget}
     >
       <Textarea
         aria-label="Comment"
@@ -112,14 +94,9 @@ export function CommentComposer({
         value={body}
         maxLength={COMMENT_BODY_MAX_LENGTH}
         onChange={(event) => setBody(event.target.value)}
-        onPaste={(event) => {
-          const files = [...event.clipboardData.files];
-          if (files.length === 0) return;
-          event.preventDefault();
-          attachments.add(files);
-        }}
+        onPaste={onPaste}
       />
-      <ComposerAttachmentChips
+      <AttachmentUploadChips
         chips={attachments.chips}
         refusal={attachments.refusal}
         onRemove={attachments.remove}
@@ -128,29 +105,11 @@ export function CommentComposer({
         {describeReplyEmail(reviewerName, replyEmail)}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          accept={ATTACHMENT_PICKER_ACCEPT}
-          className="hidden"
-          tabIndex={-1}
-          onChange={(event) => {
-            attachments.add([...(event.target.files ?? [])]);
-            event.target.value = "";
-          }}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mr-auto text-muted-foreground"
+        <AttachFilesButton
+          className="mr-auto"
           disabled={isPending}
-          onClick={() => fileInput.current?.click()}
-        >
-          <Paperclip className="size-3.5" />
-          Attach files
-        </Button>
+          onFiles={attachments.add}
+        />
         <Button
           type="button"
           variant="secondary"

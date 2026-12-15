@@ -2,8 +2,8 @@ import { BadRequestError, ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 import {
-  type AttachmentFileError,
   attachmentFileErrors,
+  toAttachmentFileSentence,
 } from "../_helpers/attachment-types";
 import { authorizeFeedbackWrite } from "./_comment-writer";
 import { createAttachment } from "./create-attachment";
@@ -11,20 +11,6 @@ import type { CreateMemberAttachmentInput } from "./create-member-attachment.sch
 
 const ATTACHMENT_STORAGE_FULL_SENTENCE =
   "Your Organization has used all of its Attachment storage. Remove Attachments or change Plan to add more.";
-
-// The inbox words a refusal for a Member, not for an API caller.
-function toMemberSentence(error: AttachmentFileError) {
-  if (
-    error.code === "unsupported_type" ||
-    error.code === "extension_mismatch"
-  ) {
-    return "This file type is not supported.";
-  }
-  if (error.field === "size" && error.code === "too_large") {
-    return "Files must be 25 MB or less.";
-  }
-  return error.detail;
-}
 
 /**
  * Reserves an Attachment a Member is about to add to a Comment under this
@@ -48,7 +34,7 @@ export async function createMemberAttachment(
   });
 
   const [error] = attachmentFileErrors({ filename, contentType, size });
-  if (error) throw new BadRequestError(toMemberSentence(error));
+  if (error) throw new BadRequestError(toAttachmentFileSentence(error));
 
   const result = await createAttachment(
     { organizationId, filename, contentType, size, uploader: actor },

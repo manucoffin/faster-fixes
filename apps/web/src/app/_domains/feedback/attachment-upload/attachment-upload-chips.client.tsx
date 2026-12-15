@@ -4,21 +4,21 @@ import { formatBytes } from "@/app/_domains/video";
 import { Button } from "@workspace/ui/components/button";
 import { Progress } from "@workspace/ui/components/progress";
 import { X } from "lucide-react";
-import type { ComposerChip } from "./use-composer-attachments";
+import type { AttachmentChip } from "./use-attachment-uploads";
 
-type ComposerAttachmentChipsProps = {
-  chips: ComposerChip[];
+type AttachmentUploadChipsProps = {
+  chips: AttachmentChip[];
   refusal: string | null;
   onRemove: (key: string) => void;
 };
 
 // The files a Comment will carry, each removable until it is posted, and the
 // last refusal under them.
-export function ComposerAttachmentChips({
+export function AttachmentUploadChips({
   chips,
   refusal,
   onRemove,
-}: ComposerAttachmentChipsProps) {
+}: AttachmentUploadChipsProps) {
   if (chips.length === 0 && !refusal) return null;
 
   return (
@@ -71,7 +71,7 @@ export function ComposerAttachmentChips({
 }
 
 type ChipThumbnailProps = {
-  chip: ComposerChip;
+  chip: AttachmentChip;
 };
 
 function ChipThumbnail({ chip }: ChipThumbnailProps) {

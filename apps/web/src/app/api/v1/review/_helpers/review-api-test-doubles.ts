@@ -120,6 +120,7 @@ export function feedbackRow(overrides: Row = {}): Row {
     screenshotId: null,
     screenshot: null,
     reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+    project: { organizationId: ORGANIZATION_ID },
     ...overrides,
   };
 }
