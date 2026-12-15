@@ -7,7 +7,7 @@ Reviewers are the people who leave feedback, typically clients or stakeholders. 
 
 ## How tokens work
 
-1. Each reviewer gets a unique token when created in the dashboard
+1. Each reviewer gets a unique token when created, in the dashboard or through the [API](/docs/api-reference/reviewers)
 2. The token is appended to your website URL: `https://yoursite.com?ff_token=<token>`
 3. When the reviewer opens this link, the widget activates and attributes feedback to them
 4. The token is persisted in the reviewer's browser (`localStorage`), so subsequent visits don't require the URL parameter
@@ -40,23 +40,41 @@ Shared review applies to the widget only. A video review stays shared between it
 ## Security
 
 - A request is matched against a SHA-256 hash of the token, and the stored hash cannot be used as a token
-- So that the link can be copied again, the token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin`
+- So that the link can be copied again, the token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin` and to an API token holding `reviewers:write`
 - Origin validation ensures feedback can only be submitted from your project's configured URL
 - Rate limiting prevents abuse (500 submissions per hour per project)
 
 ## Managing reviewers
 
-| Action        | Effect                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Copy link** | Copy the reviewer's current link. Changes nothing.                                                                                                     |
-| **New link**  | Replace the reviewer's token. The previous link and every [Feedback link](/docs/concepts/conversation#the-feedback-page) of the reviewer stop working. |
-| **Revoke**    | Temporarily disable a reviewer's access. Existing feedback is preserved.                                                                               |
-| **Restore**   | Re-enable a revoked reviewer.                                                                                                                          |
-| **Delete**    | Permanently remove a reviewer and disassociate their feedback.                                                                                         |
+An `owner` or `admin` manages reviewers from the [Reviewers](https://faster-fixes.com/reviewers) list:
+
+| Action         | Effect                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Copy link**  | Copy the reviewer's current link. Changes nothing.                                                                                                     |
+| **New link**   | Replace the reviewer's token. The previous link and every [Feedback link](/docs/concepts/conversation#the-feedback-page) of the reviewer stop working. |
+| **Rename**     | Change the reviewer's name, to correct it or to remove it on request. The link stays the same and nothing is sent.                                     |
+| **Edit email** | Add, change or remove the reviewer's address. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers#the-email-address).                         |
+| **Deactivate** | Close the reviewer's access. Their link and Feedback links stop working, and their feedback is kept.                                                   |
+| **Restore**    | Reopen a deactivated reviewer's access. The same link works again.                                                                                     |
+| **Delete**     | Permanently remove a deactivated reviewer with all their feedback, its comments and its files. This cannot be undone.                                  |
+
+Deleting a reviewer deletes their feedback too: Screenshots, Recordings and Attachments included. The confirmation says how many feedback go with them. To end a reviewer's access and keep what they reported, deactivate them instead. The dashboard offers **Delete** only on a deactivated reviewer.
+
+## Where a reviewer came from
+
+The **Source** column of the Reviewers list says who created each reviewer:
+
+| Source          | Created by                            |
+| --------------- | ------------------------------------- |
+| **Dashboard**   | A Member, in the dashboard.           |
+| **API**         | An integration, through an API token. |
+| **Open origin** | A visit to an Open origin.            |
+
+The list holds people only. The reviewers of a Video stay on that Video's page, and the reviewer an import of feedback attaches to is not shown. The API returns them all, with the same information in `created_via`: see [Reviewers](/docs/api-reference/reviewers#where-a-reviewer-came-from).
 
 ## Best practices
 
 - **One token per person**: create a separate reviewer for each person so feedback is clearly attributed.
 - **Use descriptive names**: names like "Sarah - Product Manager" make it easy to identify who left each piece of feedback.
-- **Revoke after review**: disable tokens after the review phase ends to prevent stale feedback.
+- **Deactivate after review**: deactivate reviewers once the review phase ends to prevent stale feedback. Their feedback stays.
 - **Never share a single token across multiple reviewers.**

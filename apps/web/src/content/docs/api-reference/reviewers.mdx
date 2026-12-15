@@ -1,0 +1,252 @@
+---
+title: Reviewers
+description: Create Reviewers, give them their Reviewer link, send the Invite email, and deactivate or delete them.
+metaTitle: Reviewers in the Faster Fixes API
+---
+
+A Reviewer is a person at your client who gives Feedback through the Widget. They have no account: they reach the Widget through their Reviewer link. See [Reviewer tokens](/docs/concepts/reviewer-tokens).
+
+## From a new client site to an invited Reviewer
+
+Three requests take a new client site from nothing to a Reviewer with the link in their inbox. The token needs `projects:write` on every Project and `reviewers:write`.
+
+```bash
+API=https://www.faster-fixes.com/api/v2
+TOKEN=ff_api_xxx
+
+# 1. Create the Project, and keep its id and public_id.
+PROJECT=$(curl -s "$API/projects" \
+  -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{ "name": "Acme marketing site", "domain": "https://www.acme.com" }')
+PROJECT_ID=$(echo "$PROJECT" | jq -r .id)
+echo "Embed the Widget with $(echo "$PROJECT" | jq -r .public_id)"
+
+# 2. Find the Reviewer by address.
+REVIEWER_ID=$(curl -s "$API/reviewers?project=$PROJECT_ID&email=dana@client.com" \
+  -H "Authorization: Bearer $TOKEN" | jq -r '.data[0].id // empty')
+
+# 3. Or create them, and send the Invite email in the same request.
+if [ -z "$REVIEWER_ID" ]; then
+  curl -s "$API/reviewers" \
+    -X POST \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(uuidgen)" \
+    -d "{ \"project\": \"$PROJECT_ID\", \"name\": \"Dana Whitfield\", \"email\": \"dana@client.com\", \"send_invite\": true }" \
+    | jq '{ id, link, invite }'
+fi
+```
+
+Install the Widget on the site with the `public_id`: see [Projects](/docs/api-reference/projects#install-the-widget). The rest of this page explains each step.
+
+## Scopes
+
+| Scope             | What it allows                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `reviewers:read`  | List and read the Reviewers of the Projects the token covers, without their link.                          |
+| `reviewers:write` | Create, update, issue a new link and send the Invite email. Adds `link` to every Reviewer the token reads. |
+
+Deleting a Reviewer needs `reviewers:write` and `feedbacks:write` together: see [Delete a Reviewer](#delete-a-reviewer).
+
+## Find or create by address
+
+One address belongs to one Reviewer per Project, whatever its letter case. To avoid a duplicate, look the address up first:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/reviewers?project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f&email=dana@client.com" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+The `email` filter takes one address, compared in lower case. It puts the address in the URL, which the access logs of a host or a proxy may keep. To keep it out of URLs, skip the lookup and create the Reviewer: an address already taken answers `409` `reviewer_email_taken` and names the Reviewer who holds it.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Another Reviewer of this Project uses this email address and is deactivated. Restore that Reviewer, named in `reviewer`, with `updateReviewer`.",
+  "code": "reviewer_email_taken",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "reviewer": {
+    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+    "name": "Dana Whitfield",
+    "active": false
+  }
+}
+```
+
+When `active` is `false`, restore that Reviewer with `PATCH /reviewers/{id}` and `{ "active": true }` instead of failing.
+
+The list also filters by `project` and `created_via`, each one or several comma-separated values, and by `active`, `true` or `false`. Without `project` it covers every Project the token covers.
+
+## Create a Reviewer
+
+`project` and `name` are required. `email` is optional, and `send_invite: true` sends the Invite email with the creation. `send_invite` without `email` answers `400` on `#/email`. A `project` the token does not cover answers `404`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 9a3c5e7b-1d2f-4b6a-8c0e-2f4a6b8c0d1e" \
+  -d '{ "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f", "name": "Dana Whitfield", "email": "dana@client.com", "send_invite": true }'
+```
+
+The response is `201` with the Reviewer, a `Location` header and the `invite` field:
+
+```json
+{
+  "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+  "project": {
+    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Marketing site"
+  },
+  "name": "Dana Whitfield",
+  "email": "dana@client.com",
+  "active": true,
+  "receives_emails": true,
+  "created_via": "api",
+  "video": null,
+  "link": "https://acme.com?ff_token=4f1c0b7e9a2d6c3e8b5a1f0d7c4e9b2a6d3f8c1e5b7a0d9c",
+  "invited_at": "2026-12-15T09:00:00.000Z",
+  "created_at": "2026-12-15T09:00:00.000Z",
+  "updated_at": "2026-12-15T09:00:00.000Z",
+  "invite": { "sent": true, "reason": null, "resets_at": null }
+}
+```
+
+`receives_emails` is `true` when an email can reach the Reviewer: active, with an address that did not use the Stop link.
+
+## Where a Reviewer came from
+
+Every Reviewer of the Projects the token covers is listed, whatever brought them. `created_via` says what did:
+
+| `created_via` | The Reviewer was created by                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `member`      | A Member, in the dashboard.                                                                                |
+| `api`         | An API token.                                                                                              |
+| `open_origin` | A visit to an Open origin.                                                                                 |
+| `video`       | A name claimed on a Video's Share link. `video` names that Video, `{ id, title }`.                         |
+| `import`      | An import of Feedback. Each Project has at most one such Reviewer, which every import of the Project uses. |
+
+A `video` or `import` Reviewer is not a person you invited: their `name` and `email` cannot be changed through the API, and they have no Reviewer link.
+
+## The Reviewer link
+
+`link` is the URL a Reviewer opens to give Feedback: your Project's domain with their token. Anyone who holds it gives Feedback as that Reviewer, so it is returned only to a token holding `reviewers:write`. Hand it over through your own channel, or let Faster Fixes send it by [Invite email](#the-invite-email). The bare Reviewer token is never returned on its own.
+
+`link` is `null`:
+
+- for a token without `reviewers:write`;
+- for a `video` Reviewer, who reviews through the Video's Share link;
+- for the `import` Reviewer, who gives no Feedback through the Widget;
+- for a Reviewer created before links could be shown again. Their link still works. [Issue a new link](#issue-a-new-link) to get one you can read.
+
+The link is built on the Project's current domain each time it is read, so it follows a domain change. A deactivated Reviewer keeps their link, which works again once they are restored.
+
+## The Invite email
+
+The Invite email sends the Reviewer their link, from "&lt;Your organization&gt; via Faster Fixes". Three operations can send it, and each answers with the Reviewer and an `invite` field:
+
+| Operation                     | Sends the Invite email                                  |
+| ----------------------------- | ------------------------------------------------------- |
+| `POST /reviewers`             | With `send_invite: true`, once the Reviewer is created. |
+| `POST /reviewers/{id}/link`   | With `send_invite: true`, carrying the new link.        |
+| `POST /reviewers/{id}/invite` | Always: the current link, a first time or again.        |
+
+`invite` is `null` when no email was asked, and otherwise:
+
+| Field       | Description                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| `sent`      | Whether the email was handed to the mailer.                                                          |
+| `reason`    | Why it did not leave, `null` when it did: `invite_email_ceiling_reached` or `email_ceiling_reached`. |
+| `resets_at` | When the ceiling that stopped it resets, ISO 8601, UTC. `null` when the email left.                  |
+
+Send an [`Idempotency-Key`](/docs/api-reference/idempotency): a retry gets the first answer back and sends no second email.
+
+### What is refused and what is reported
+
+What you can know and fix refuses the request before anything happens:
+
+| Status | `code`                         | When                                                                                |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------- |
+| `400`  | `reviewer_has_no_link`         | The Reviewer is a `video` or `import` one.                                          |
+| `400`  | `reviewer_inactive`            | The Reviewer is deactivated. Restore them first.                                    |
+| `400`  | `reviewer_has_no_email`        | The Reviewer has no address. Set `email` first.                                     |
+| `400`  | `reviewer_emails_stopped`      | The address used the Stop link. Share the link another way.                         |
+| `400`  | `reviewer_link_unavailable`    | The link cannot be rebuilt. Issue a new link with `send_invite: true`. Invite only. |
+| `429`  | `invite_recently_sent`         | The same link went to this Reviewer less than 24 hours ago. Invite only.            |
+| `429`  | `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling. Invite only.                     |
+
+Both `429` carry `retry_after`, in seconds, and the `Retry-After` header. They are not the request budget: see [Rate limits](/docs/api-reference/rate-limits#the-invite-email-through-the-api).
+
+The ceilings never undo a creation or a new link. When the Invite email ceiling or the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers) stops the email of `POST /reviewers` or `POST /reviewers/{id}/link`, the action is done and `invite` reports `sent: false` with the ceiling and when it resets. On `POST /reviewers/{id}/invite`, the Email ceiling answers `200` with `sent: false` too: it never refuses a request.
+
+## Issue a new link
+
+`POST /reviewers/{id}/link` replaces a link that leaked. The previous link and every Feedback link of the Reviewer stop working at once. Their Feedback stays.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e/link \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "send_invite": true }'
+```
+
+It answers `200` with the Reviewer and the new `link`. Nothing is sent unless `send_invite` is `true`. With it, the new link goes by Invite email even within 24 hours of the previous one. If that email could never leave, because the Reviewer is deactivated, has no address or used the Stop link, the request is refused with `400` and the previous link keeps working, so a Reviewer is never cut off by mistake.
+
+## Update a Reviewer
+
+`PATCH /reviewers/{id}` takes `name`, `email` and `active` as a JSON Merge Patch:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "name": "Dana W.", "email": "dana.w@client.com" }'
+```
+
+- `name` renames the Reviewer, to correct it or to remove a person's name on request.
+- `email` sets or changes the address, and `null` removes it. An address held by another Reviewer of the Project answers `409` `reviewer_email_taken`.
+- `active: false` deactivates the Reviewer and `active: true` restores them.
+
+The patch applies as a whole or not at all: a refused address leaves the name unchanged too. Nothing is sent, and neither the link nor the Feedback links change. `name` or `email` on a `video` or `import` Reviewer answers `400` `reviewer_not_editable` on the field; `active` is accepted on every Reviewer. A Reviewer cannot move to another Project: `project` is refused as an unknown field.
+
+## Deactivate or delete
+
+| Action     | Request                                        | Feedback | Can be undone       |
+| ---------- | ---------------------------------------------- | -------- | ------------------- |
+| Deactivate | `PATCH /reviewers/{id}`, `{ "active": false }` | Kept     | Yes, `active: true` |
+| Delete     | `DELETE /reviewers/{id}`                       | Deleted  | No                  |
+
+Deactivating closes the Reviewer's access: their link and Feedback links stop working, no email reaches them, and their Feedback stays. Restoring them brings everything back, the same link included.
+
+### Delete a Reviewer
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e \
+  -X DELETE \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+The deletion is for good. It removes the Reviewer with all their Feedback, the Comments on it and every stored file: Screenshots, Recordings and Attachments. It answers `204`, and a second call answers `404`. Use it to clean up after spam, or to erase a person on request.
+
+Since Feedback goes with the Reviewer, the token needs both `reviewers:write` and `feedbacks:write`. With only one, the request answers `403` `insufficient_scope`, naming both, and nothing is deleted. A token meant to manage people therefore cannot destroy reports.
+
+The API does not ask you to deactivate first, as the dashboard does. No Webhook event is published for the deleted Feedback, and issues already mirrored to a Tracker stay as they are.
+
+## Filter Feedback by Reviewer
+
+`GET /feedbacks?reviewer=<id>` lists the Feedback of one or several Reviewers, comma-separated. Use it to answer a person who asks what is kept about them, or to see what a deletion would remove:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?reviewer=3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+A Reviewer outside the token's coverage adds nothing to the list.

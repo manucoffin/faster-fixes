@@ -68,6 +68,19 @@ A self-hosted instance has neither ceiling.
 
 The same Reviewer link can be sent to a Reviewer once per 24 hours. A resend within that time is refused, and the dashboard says when it becomes possible again. This rule holds on every instance, self-hosted included.
 
+### The Invite email through the API
+
+`POST /reviewers/{id}/invite` answers `429` when one of these rules refuses the Invite email:
+
+| `code`                         | When                                                            |
+| ------------------------------ | --------------------------------------------------------------- |
+| `invite_recently_sent`         | The same link was sent to this Reviewer less than 24 hours ago. |
+| `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling for 24 hours. |
+
+These are not the request budget. They carry `retry_after` and the `Retry-After` header, the `X-RateLimit-*` headers still describe the budget, and the refused request counts as a write. Wait `retry_after` seconds before sending the same Invite email again, or issue a new link, which the 24-hour rule does not apply to.
+
+The Email ceiling never refuses a request: the Invite email operation answers `200` with `invite.sent: false`. When a ceiling stops the email sent with a creation or a new link, the Reviewer is created or the link replaced, and `invite` reports it. See [Reviewers](/docs/api-reference/reviewers#the-invite-email).
+
 ## Stop link
 
 The Stop link in every email to a Reviewer accepts 10 requests per hour per link, on every instance, self-hosted included. Opening its page and confirming both count. Past that, the page asks the Reviewer to try again later.

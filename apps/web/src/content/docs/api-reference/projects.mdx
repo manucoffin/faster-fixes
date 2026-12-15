@@ -1,0 +1,163 @@
+---
+title: Projects
+description: Create a Project for a new client site, install the Widget with its public ID, change its settings and delete it.
+metaTitle: Projects in the Faster Fixes API
+---
+
+A Project is one website your Organization collects Feedback on. Through the API you can list, read, create, update and delete Projects, so a new client site can be set up by a script. To invite the people who review it, continue with [Reviewers](/docs/api-reference/reviewers).
+
+## Scopes
+
+| Scope            | What it allows                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `projects:read`  | List and read the Projects the token covers.                                                  |
+| `projects:write` | Update and delete the Projects the token covers, and create one when it covers every Project. |
+
+## Create a Project
+
+A Project needs a `name` and a `domain`:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2b6e0c4a-8d1f-4e7b-9a3c-5f0d2e8b1c7a" \
+  -d '{ "name": "Marketing site", "domain": "https://www.acme.com" }'
+```
+
+The response is `201` with the whole Project and a `Location` header:
+
+```json
+{
+  "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+  "public_id": "proj_7Kq2mXa9",
+  "name": "Marketing site",
+  "domain": "acme.com",
+  "widget_enabled": true,
+  "shared_review": true,
+  "notify_reviewer_on_reply": true,
+  "notify_reviewer_on_resolved": false,
+  "created_at": "2026-12-15T09:00:00.000Z",
+  "updated_at": "2026-12-15T09:00:00.000Z"
+}
+```
+
+Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry after a timeout does not create a second Project.
+
+`domain` is accepted as a URL or a hostname and stored normalised, exactly as the dashboard stores it: lower case, without scheme, `www.`, port or path. A value that is not a valid hostname answers `400` `validation_failed` on `#/domain`. Two Projects of the Organization may share a domain.
+
+## Install the Widget
+
+A Project carries two identifiers:
+
+| Field       | Used by                                                           |
+| ----------- | ----------------------------------------------------------------- |
+| `id`        | Every v2 operation, as `project` in a filter or `{id}` in a path. |
+| `public_id` | The Widget's Embed, and [v1](/docs/api-reference/rest-api).       |
+
+Put the `public_id` of the created Project in the site's Embed, so the Widget answers on that site:
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_7Kq2mXa9"
+  defer
+></script>
+```
+
+See [Install the Widget](/docs/widget/install/script-embed) for every framework.
+
+### Find the `id` from a `public_id`
+
+A script written for v1 holds the `public_id`. v2 never accepts it as an `id`: a path or a filter given a `public_id` answers `404` or matches nothing. List the Projects and match it:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/projects?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq -r '.data[] | select(.public_id == "proj_7Kq2mXa9") | .id'
+```
+
+With more than 100 Projects, follow `next_cursor`: see [Pagination](/docs/api-reference/pagination).
+
+## Settings
+
+Four settings are plain fields. Each can be sent when the Project is created, and takes the dashboard's default otherwise:
+
+| Field                         | Default | Effect                                                                                                                                                  |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `widget_enabled`              | `true`  | Whether the Widget collects Feedback on the site. Turn it off to end a review phase.                                                                    |
+| `shared_review`               | `true`  | Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget. See [Shared review](/docs/concepts/reviewer-tokens#shared-review). |
+| `notify_reviewer_on_reply`    | `true`  | Whether a Reply of the team emails the Feedback's Reviewer. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers).                              |
+| `notify_reviewer_on_resolved` | `false` | Whether a Feedback becoming `resolved` emails its Reviewer.                                                                                             |
+
+`PATCH /projects/{id}` changes them with a JSON Merge Patch: a field left out is left unchanged, so you never overwrite a setting you did not read. An empty body answers `200` and changes nothing. No field can be cleared: `null` answers `400` on it.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "widget_enabled": false }'
+```
+
+`name` and `domain` are changed the same way. `id`, `public_id` and the two timestamps are read-only, and any other field answers `400`.
+
+## Change the domain
+
+A site that moves keeps its Project. Send the new `domain`: the Feedback, the Reviewers and their Feedback links stay as they are, and no Reviewer token is invalidated. A Reviewer link is built on the Project's current domain each time it is read, so the next link you read or send points at the new site. A Reviewer who already opened the Widget on the old site opens their new link once on the new one.
+
+Update the Embed on the new site with the same `public_id`: it does not change.
+
+## Delete a Project
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f \
+  -X DELETE \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+The answer is `204`, and a second call answers `404`. The deletion is for good and asks for no confirmation: the `projects:write` scope and the token's Project coverage are the protection. It removes:
+
+- every Feedback of the Project, with its Comments and Attachments;
+- its Videos;
+- its Reviewers, whose links stop working;
+- every stored file: Screenshots, Recordings and Attachments.
+
+No Webhook event is published for what goes with the Project, and deliveries under way about it stop. Issues already mirrored to a Tracker stay as they are.
+
+The Project also leaves the chosen list of every API token and Webhook endpoint restricted to it. A list never widens: a token whose last Project is deleted stays valid and reaches nothing, and the dashboard flags it.
+
+## The Plan's ceiling
+
+On the cloud, each Plan allows a number of Projects. `GET /organization` returns it as `projects`, `{ limit, used }`. Once the Organization holds that many, creating one answers `403` `plan_limit_reached`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "The Organization holds 5 Projects, its Plan's ceiling of 5. Delete a Project or upgrade the Plan.",
+  "code": "plan_limit_reached",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "resource": "projects",
+  "limit": 5,
+  "current": 5
+}
+```
+
+The same ceiling applies in the dashboard, during onboarding and through the API. A [self-hosted instance](/docs/self-hosting) has none.
+
+## What a restricted token can do
+
+A token restricted to a chosen list of Projects:
+
+- lists and reads only those Projects. Any other answers `404`, as if it did not exist;
+- updates and deletes them, the last Project of its list included;
+- cannot create a Project: `POST /projects` answers `403` `full_project_coverage_required`, before the Plan is looked at. A token made for one client cannot add to your account.
+
+See [Project coverage](/docs/api-reference/authentication#project-coverage).
+
+## Members
+
+`GET /members`, with `feedbacks:read`, lists the Members of the Organization with their `id`, `user_id`, `name` and `role`, so a script knows who a Feedback can be assigned to. It holds no email address, and is the same whatever Projects the token covers.

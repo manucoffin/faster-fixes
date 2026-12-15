@@ -9,6 +9,8 @@
     "rate-limits",
     "comments",
     "attachments",
+    "projects",
+    "reviewers",
     "v2/feedback",
     "v2/comments",
     "v2/attachments",

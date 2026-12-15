@@ -32,6 +32,8 @@ Three answers are not kept, so the same key can be retried: `401`, `429` and any
 
 Keys belong to the API token that sent them. Two tokens can use the same key without meeting.
 
+A kept response can hold a Reviewer link or an email address, so every kept response is stored encrypted, whatever the operation. The replay is still identical to the first response. If the instance's authentication secret changes, a response kept before can no longer be read: until its 24 hours are over, its key answers `409` `idempotency_request_in_progress`, so the request never runs twice.
+
 After 24 hours, a key is forgotten: a request reusing it runs as a new request.
 
 ## When to send one
