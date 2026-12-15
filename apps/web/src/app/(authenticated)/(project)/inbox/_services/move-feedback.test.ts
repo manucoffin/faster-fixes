@@ -82,7 +82,7 @@ const input = {
   status: "new" as const,
   beforeId: null,
   afterId: null,
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("moveFeedback", () => {

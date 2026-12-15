@@ -381,7 +381,7 @@ export const projectsRouter = router({
         updateFeedbackStatus({
           feedbackId: input.feedbackId,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     updateAssignee: protectedProcedure
@@ -390,7 +390,7 @@ export const projectsRouter = router({
         updateFeedbackAssignee({
           feedbackId: input.feedbackId,
           assigneeId: input.assigneeId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     move: protectedProcedure
@@ -402,7 +402,7 @@ export const projectsRouter = router({
           status: input.status,
           beforeId: input.beforeId,
           afterId: input.afterId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     // The plural services drop the entity the router already carries, so the
@@ -414,7 +414,7 @@ export const projectsRouter = router({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     restoreMany: protectedProcedure
@@ -423,7 +423,7 @@ export const projectsRouter = router({
         restoreFeedbacks({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     delete: protectedProcedure

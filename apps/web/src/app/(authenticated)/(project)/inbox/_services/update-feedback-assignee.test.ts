@@ -25,7 +25,7 @@ const caller = { id: "member_1" };
 const input = {
   feedbackId: "feedback_1",
   assigneeId: "member_2" as string | null,
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("updateFeedbackAssignee", () => {

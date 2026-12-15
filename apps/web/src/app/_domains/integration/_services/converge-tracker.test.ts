@@ -112,7 +112,11 @@ describe("convergeTracker", () => {
 
     for (const status of ["resolved", "archived"] as const) {
       await updateStatus(
-        { feedbackIds: ["feedback_1"], status, actor: "user" },
+        {
+          feedbackIds: ["feedback_1"],
+          status,
+          actor: { kind: "user", userId: "user_1" },
+        },
         convergence,
       );
     }
@@ -268,7 +272,11 @@ describe("convergeTracker", () => {
     const { writer, writes } = fakeJiraWriter();
 
     await updateStatus(
-      { feedbackIds: ["feedback_1"], status: "resolved", actor: "user" },
+      {
+        feedbackIds: ["feedback_1"],
+        status: "resolved",
+        actor: { kind: "user", userId: "user_1" },
+      },
       convergence,
     );
     for (const event of convergence.events) {
@@ -696,7 +704,11 @@ describe("convergeTracker across Trackers", () => {
 
     // GitHub closed its Issue.
     await updateStatus(
-      { feedbackIds: ["feedback_1"], status: "resolved", actor: "github" },
+      {
+        feedbackIds: ["feedback_1"],
+        status: "resolved",
+        actor: { kind: "tracker", tracker: "github" },
+      },
       convergence,
     );
     for (const event of convergence.events) {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { inMemoryStatusConvergence } from "./_in-memory-status-convergence";
-import { updateStatus } from "./update-status";
+import { updateStatus, type StatusActor } from "./update-status";
+
+const USER: StatusActor = { kind: "user", userId: "user_1" };
+const API: StatusActor = { kind: "api", apiTokenId: "token_1" };
 
 describe("updateStatus", () => {
   it("writes the Status and announces each Feedback changed by a User", async () => {
@@ -8,7 +11,7 @@ describe("updateStatus", () => {
 
     await expect(
       updateStatus(
-        { feedbackIds: ["a", "b"], status: "in_progress", actor: "user" },
+        { feedbackIds: ["a", "b"], status: "in_progress", actor: USER },
         convergence,
       ),
     ).resolves.toEqual(["a", "b"]);
@@ -41,7 +44,7 @@ describe("updateStatus", () => {
     });
 
     await updateStatus(
-      { feedbackIds: ["a", "b", "c"], status: "resolved", actor: "user" },
+      { feedbackIds: ["a", "b", "c"], status: "resolved", actor: USER },
       convergence,
     );
 
@@ -62,7 +65,7 @@ describe("updateStatus", () => {
 
     await expect(
       updateStatus(
-        { feedbackIds: ["a"], status: "resolved", actor: "user" },
+        { feedbackIds: ["a"], status: "resolved", actor: USER },
         convergence,
       ),
     ).resolves.toEqual(["a"]);
@@ -77,12 +80,12 @@ describe("updateStatus", () => {
     ]);
   });
 
-  it("writes nothing and announces nothing when the Agent sets the Status a Feedback already has", async () => {
+  it("writes nothing and announces nothing when an API token sets the Status a Feedback already has", async () => {
     const convergence = inMemoryStatusConvergence({ a: "resolved", b: "new" });
 
     await expect(
       updateStatus(
-        { feedbackIds: ["a", "b"], status: "resolved", actor: "agent" },
+        { feedbackIds: ["a", "b"], status: "resolved", actor: API },
         convergence,
       ),
     ).resolves.toEqual(["b"]);
@@ -101,7 +104,11 @@ describe("updateStatus", () => {
     const convergence = inMemoryStatusConvergence({ a: "new", b: "resolved" });
 
     await updateStatus(
-      { feedbackIds: ["a", "b"], status: "resolved", actor: "jira" },
+      {
+        feedbackIds: ["a", "b"],
+        status: "resolved",
+        actor: { kind: "tracker", tracker: "jira" },
+      },
       convergence,
     );
 
@@ -126,7 +133,12 @@ describe("updateStatus", () => {
     } as const;
 
     await updateStatus(
-      { feedbackIds: ["a"], status: "resolved", actor: "github", issueLink },
+      {
+        feedbackIds: ["a"],
+        status: "resolved",
+        actor: { kind: "tracker", tracker: "github" },
+        issueLink,
+      },
       convergence,
     );
 
@@ -144,7 +156,12 @@ describe("updateStatus", () => {
 
     await expect(
       updateStatus(
-        { feedbackIds: ["a"], status: "resolved", actor: "github", issueLink },
+        {
+          feedbackIds: ["a"],
+          status: "resolved",
+          actor: { kind: "tracker", tracker: "github" },
+          issueLink,
+        },
         convergence,
       ),
     ).resolves.toEqual([]);
@@ -165,7 +182,7 @@ describe("updateStatus", () => {
           feedbackIds: ["archived", "movedOn"],
           status: "new",
           onlyFrom: "archived",
-          actor: "user",
+          actor: USER,
         },
         convergence,
       ),
@@ -190,10 +207,32 @@ describe("updateStatus", () => {
 
     await expect(
       updateStatus(
-        { feedbackIds: ["missing"], status: "new", actor: "user" },
+        { feedbackIds: ["missing"], status: "new", actor: USER },
         convergence,
       ),
     ).resolves.toEqual([]);
     expect(convergence.events).toEqual([]);
+  });
+
+  it("hands the Actor to the store with the write", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "new" });
+
+    await updateStatus(
+      { feedbackIds: ["a"], status: "resolved", actor: API },
+      convergence,
+    );
+    await updateStatus(
+      {
+        feedbackIds: ["a"],
+        status: "new",
+        actor: { kind: "tracker", tracker: "linear" },
+      },
+      convergence,
+    );
+
+    expect(convergence.actors).toEqual([
+      API,
+      { kind: "tracker", tracker: "linear" },
+    ]);
   });
 });

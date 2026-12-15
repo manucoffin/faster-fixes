@@ -1,6 +1,7 @@
 import { prismaStatusConvergence } from "@/app/_domains/integration/_services/_prisma-status-convergence";
 import type { StatusConvergence } from "@/app/_domains/integration/_services/update-status";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import type { ActorOf } from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import { planRankPlacement } from "../_helpers/feedback-rank-placement";
 import type { MoveFeedbackInput } from "./move-feedback.schema";
@@ -16,8 +17,8 @@ export async function moveFeedback(
     status,
     beforeId,
     afterId,
-    userId,
-  }: MoveFeedbackInput & { userId: string },
+    actor,
+  }: MoveFeedbackInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
 ) {
@@ -33,7 +34,7 @@ export async function moveFeedback(
   // Membership in the Project's Organization needs the loaded Project, so the
   // denial lives here rather than at the transport edge.
   const membership = await db.member.findFirst({
-    where: { organizationId: project.organizationId, userId },
+    where: { organizationId: project.organizationId, userId: actor.userId },
   });
 
   if (!membership) {
@@ -55,7 +56,7 @@ export async function moveFeedback(
   // so a same-column move must never reach it. It runs before the Rank write
   // because the trigger clears the Rank on a Status change.
   if (feedback.status !== status) {
-    await updateFeedbackStatus({ feedbackId, status, userId }, db, convergence);
+    await updateFeedbackStatus({ feedbackId, status, actor }, db, convergence);
   }
 
   // The server reads the column itself: the board's copy can be stale, so the

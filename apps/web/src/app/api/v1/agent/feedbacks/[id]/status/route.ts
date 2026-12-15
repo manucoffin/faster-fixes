@@ -51,6 +51,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       feedbackId: idParsed.data,
       status: parsed.data.status,
       coveredProjects: agentToken.projects,
+      actor: { kind: "api", apiTokenId: agentToken.id },
     });
 
     console.info(

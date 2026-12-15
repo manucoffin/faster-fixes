@@ -4,6 +4,7 @@ import type {
   IssueReference,
   MirroredIssueLink,
   StatusChangedEventData,
+  StatusActor,
   StatusConvergence,
 } from "./update-status";
 
@@ -15,7 +16,8 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
 /**
  * Status convergence over a map of Feedback Statuses, for tests: `statuses`
  * holds what was written, `issueLinks` the Issue link updates recorded with
- * it, `links` the stored Issue links, and `events` what was emitted.
+ * it, `links` the stored Issue links, `actors` the Actor each write received,
+ * and `events` what was emitted.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
@@ -25,6 +27,7 @@ export function inMemoryStatusConvergence(
   const links = new Map(initialLinks.map((link) => [link.id, { ...link }]));
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
+  const actors: StatusActor[] = [];
 
   function recordIssueLink({ tracker, id, data }: IssueLinkUpdate) {
     const stored = links.get(id);
@@ -45,7 +48,8 @@ export function inMemoryStatusConvergence(
 
   const convergence: StatusConvergence = {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink }) {
+      writeStatuses({ feedbackIds, status, from, issueLink, actor }) {
+        actors.push(actor);
         const written = [...new Set(feedbackIds)].flatMap((id) => {
           const previousStatus = statuses.get(id);
           if (!previousStatus || (from && !from.includes(previousStatus))) {
@@ -100,5 +104,5 @@ export function inMemoryStatusConvergence(
     },
   };
 
-  return { ...convergence, statuses, issueLinks, links, events };
+  return { ...convergence, statuses, issueLinks, links, events, actors };
 }

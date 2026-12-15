@@ -158,7 +158,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     expect(stored.status).toBe("resolved");
   });
 
-  it("fans a real change out as one status-changed event attributed to the Agent", async () => {
+  it("fans a real change out as one status-changed event attributed to the calling API token", async () => {
     await patchRequest({ status: "archived" });
 
     expect(inngestSend).toHaveBeenCalledOnce();

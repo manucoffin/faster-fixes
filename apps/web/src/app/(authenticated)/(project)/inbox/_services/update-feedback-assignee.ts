@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import type { ActorOf } from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import type { UpdateFeedbackAssigneeInput } from "./update-feedback-assignee.schema";
 
@@ -6,8 +7,8 @@ export async function updateFeedbackAssignee(
   {
     feedbackId,
     assigneeId,
-    userId,
-  }: UpdateFeedbackAssigneeInput & { userId: string },
+    actor,
+  }: UpdateFeedbackAssigneeInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
 ) {
   const feedback = await db.feedback.findUnique({
@@ -22,7 +23,10 @@ export async function updateFeedbackAssignee(
   // Membership in the Feedback's Organization needs the loaded row, so the
   // denial lives here rather than at the transport edge.
   const membership = await db.member.findFirst({
-    where: { organizationId: feedback.project.organizationId, userId },
+    where: {
+      organizationId: feedback.project.organizationId,
+      userId: actor.userId,
+    },
   });
 
   if (!membership) {

@@ -40,6 +40,8 @@ function setup({
   return { db, convergence };
 }
 
+const API_TOKEN = { kind: "api", apiTokenId: "token_1" } as const;
+
 describe("updateFeedbackStatusAsAgent", () => {
   it("reports a feedback outside the token's organization as not found", async () => {
     const { db, convergence } = setup({ projectId: "someone-elses-project" });
@@ -50,6 +52,7 @@ describe("updateFeedbackStatusAsAgent", () => {
           feedbackId: FEEDBACK_ID,
           status: "resolved",
           coveredProjects: ORGANIZATION_PROJECTS,
+          actor: API_TOKEN,
         },
         db,
         convergence,
@@ -68,6 +71,7 @@ describe("updateFeedbackStatusAsAgent", () => {
         feedbackId: FEEDBACK_ID,
         status: "resolved",
         coveredProjects: ORGANIZATION_PROJECTS,
+        actor: API_TOKEN,
       },
       db,
       convergence,
@@ -82,7 +86,7 @@ describe("updateFeedbackStatusAsAgent", () => {
     expect(convergence.statuses.get(FEEDBACK_ID)).toBe("resolved");
   });
 
-  it("fans a real change out to the integrations as the agent actor", async () => {
+  it("fans a real change out to the integrations as the calling API token", async () => {
     const { db, convergence } = setup({ status: "new" });
 
     await updateFeedbackStatusAsAgent(
@@ -90,11 +94,13 @@ describe("updateFeedbackStatusAsAgent", () => {
         feedbackId: FEEDBACK_ID,
         status: "in_progress",
         coveredProjects: ORGANIZATION_PROJECTS,
+        actor: API_TOKEN,
       },
       db,
       convergence,
     );
 
+    expect(convergence.actors).toEqual([API_TOKEN]);
     expect(convergence.events).toEqual([
       {
         feedbackId: FEEDBACK_ID,
@@ -118,6 +124,7 @@ describe("updateFeedbackStatusAsAgent", () => {
         feedbackId: FEEDBACK_ID,
         status: "resolved",
         coveredProjects: ORGANIZATION_PROJECTS,
+        actor: API_TOKEN,
       },
       db,
       convergence,

@@ -4,6 +4,7 @@ export {
   OPEN_FEEDBACK_STATUSES,
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
+export type { ActorOf } from "./_types/actor";
 export {
   fromLegacyFeedbackStatus,
   LegacyFeedbackStatusEnum,
