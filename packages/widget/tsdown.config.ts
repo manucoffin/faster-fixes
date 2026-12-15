@@ -27,7 +27,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 126,000 for Attachments, at 125,616 bytes with the paperclip of
 // the comment form, its labels, the picker's accepted list and the loader of
 // the Attachments file, whose chips and uploads live in that file.
-const IIFE_MAX_BYTES = 126_000;
+// Raised to 130,000 for the Pin popover's Attachments, at 128,937 bytes with
+// the read-only and removable chips, their rules (moved from the Attachments
+// file) and the size formatting, with room for small fixes.
+const IIFE_MAX_BYTES = 130_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
