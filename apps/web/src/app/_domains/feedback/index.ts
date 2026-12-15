@@ -72,3 +72,5 @@ export {
   readFeedbackTitle,
   readTitleFirstSentence,
 } from "./_helpers/get-feedback-title";
+export { formatConversationMarkdown } from "./_helpers/format-conversation-markdown";
+export { buildFeedbackLinkUrl } from "./_helpers/feedback-link";

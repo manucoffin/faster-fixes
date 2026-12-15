@@ -13,10 +13,15 @@ function fakeDb({
     user: { name: string; email: string };
   } | null,
   isAwaitingReply = true,
+  coveredFeedback = { id: "feedback_1" } as { id: string } | null,
 } = {}) {
   const db = {
+    agentToken: {
+      findUnique: vi.fn().mockResolvedValue({ name: "Release bot" }),
+    },
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
+      findFirst: vi.fn().mockResolvedValue(coveredFeedback),
       updateMany: vi.fn().mockResolvedValue({ count: isAwaitingReply ? 1 : 0 }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
@@ -24,7 +29,10 @@ function fakeDb({
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return db as unknown as FakeDb & {
-    feedback: { updateMany: ReturnType<typeof vi.fn> };
+    feedback: {
+      updateMany: ReturnType<typeof vi.fn>;
+      findFirst: ReturnType<typeof vi.fn>;
+    };
     activityEntry: { create: ReturnType<typeof vi.fn> };
   };
 }
@@ -97,5 +105,48 @@ describe("dismissAwaitingReply", () => {
     await expect(
       dismissAwaitingReply(input, fakeDb({ feedback: null })),
     ).rejects.toThrow(new NotFoundError("Feedback not found."));
+  });
+
+  it("records an API token as the Actor, under the token's name", async () => {
+    const db = fakeDb();
+
+    await dismissAwaitingReply(
+      {
+        feedbackId: "feedback_1",
+        actor: { kind: "api", apiTokenId: "token_1" },
+        projectIds: ["project_1"],
+      },
+      db,
+    );
+
+    expect(db.feedback.findFirst).toHaveBeenCalledWith({
+      where: { id: "feedback_1", projectId: { in: ["project_1"] } },
+      select: { id: true },
+    });
+    expect(db.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "feedback.reply_not_needed",
+        actorKind: "api",
+        actorTokenId: "token_1",
+        actorUserId: null,
+        actorName: "Release bot",
+      }) as unknown,
+    });
+  });
+
+  it("reports a Feedback outside the token's Projects as not found", async () => {
+    const db = fakeDb({ coveredFeedback: null });
+
+    await expect(
+      dismissAwaitingReply(
+        {
+          feedbackId: "feedback_1",
+          actor: { kind: "api", apiTokenId: "token_1" },
+          projectIds: ["project_2"],
+        },
+        db,
+      ),
+    ).rejects.toThrow(NotFoundError);
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
   });
 });

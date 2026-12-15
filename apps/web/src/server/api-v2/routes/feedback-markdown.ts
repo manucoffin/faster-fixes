@@ -39,8 +39,9 @@ export function formatFeedbackMarkdown({
 }
 
 /**
- * A page of Feedback as Markdown: each Feedback in full, then how to read the
- * next page, since the Markdown list stays paginated.
+ * A page of Feedback as Markdown: each Feedback in full, without its
+ * conversation, then how to read the next page, since the Markdown list stays
+ * paginated.
  */
 export function formatFeedbackPageMarkdown(
   feedbacks: GetFeedbackOutput[],
@@ -49,7 +50,9 @@ export function formatFeedbackPageMarkdown(
   const body =
     feedbacks.length === 0
       ? "No Feedback found."
-      : feedbacks.map(formatFeedbackMarkdown).join("\n\n---\n\n");
+      : feedbacks
+          .map((feedback) => formatFeedbackMarkdown(feedback))
+          .join("\n\n---\n\n");
   if (!nextCursor) return body;
   return `${body}\n\n---\n\nMore Feedback follows. Send \`cursor=${nextCursor}\` with the same filters to read the next page.`;
 }

@@ -1,9 +1,13 @@
-import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback";
+import {
+  buildFeedbackLinkUrl,
+  RECORDING_STEPS_VERSION,
+} from "@/app/_domains/feedback";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
   apiV2Prisma,
+  commentRow,
   apiV2Request,
   OTHER_PROJECT_ID,
   PROJECT_ID,
@@ -66,7 +70,9 @@ const pageFeedbackRow = {
     leftOut: { console: 2, network: 0 },
   },
   customMetadata: { plan: "pro" },
-  reviewer: { id: "reviewer_1", name: "Dana" },
+  reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
+  origin: "widget",
+  awaitingReplySince: null,
   video: null,
   recording: { key: "recording.json.gz" },
   recordingId: "asset_recording",
@@ -113,6 +119,7 @@ function seedFeedback(row: Record<string, unknown> = pageFeedbackRow) {
 beforeEach(() => {
   resetApiV2Doubles();
   seedFeedback();
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-of-the-instance");
 });
 
 describe("GET /api/v2/feedbacks/{id}", () => {
@@ -183,6 +190,9 @@ describe("GET /api/v2/feedbacks/{id}", () => {
         url: SIGNED_URL,
         transcript: null,
       },
+      awaiting_reply: false,
+      awaiting_reply_since: null,
+      feedback_link: null,
       created_at: "2026-11-04T09:12:33.000Z",
       updated_at: "2026-11-05T14:02:10.000Z",
     });
@@ -325,6 +335,116 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     expect(await response.json()).toMatchObject({
       code: "validation_failed",
       errors: [{ pointer: "?fromat", code: "unknown_field" }],
+    });
+  });
+
+  it("publishes Awaiting reply and since when the Reviewer waits", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      awaitingReplySince: new Date("2026-11-06T08:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({
+      awaiting_reply: true,
+      awaiting_reply_since: "2026-11-06T08:00:00.000Z",
+    });
+  });
+
+  describe("feedback_link", () => {
+    async function readFeedbackLink() {
+      const response = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+      );
+      return ((await response.json()) as { feedback_link: string | null })
+        .feedback_link;
+    }
+
+    it("is the Feedback link as a full URL for a token holding comments:reply", async () => {
+      seedApiTokenScopes(["feedbacks:read", "comments:reply"]);
+
+      const link = await readFeedbackLink();
+
+      // The link the Feedback page accepts: bound to this Reviewer.
+      expect(link).toBe(
+        buildFeedbackLinkUrl({
+          feedbackId: FEEDBACK_ID,
+          reviewerId: "reviewer_1",
+          linkGeneration: "gen_1",
+        }),
+      );
+      expect(link).toMatch(
+        new RegExp(`/feedback/${FEEDBACK_ID}/[A-Za-z0-9_-]{43}$`),
+      );
+    });
+
+    it("is null for a token without comments:reply", async () => {
+      seedApiTokenScopes(["feedbacks:read", "comments:read", "comments:write"]);
+
+      expect(await readFeedbackLink()).toBeNull();
+    });
+
+    it("is null for a video Feedback, which has its Share link", async () => {
+      seedApiTokenScopes(["feedbacks:read", "comments:reply"]);
+      seedFeedback({ ...pageFeedbackRow, videoId: "video_1", pageUrl: null });
+
+      expect(await readFeedbackLink()).toBeNull();
+    });
+
+    it("is null for an imported Feedback, whose Reviewer has no page", async () => {
+      seedApiTokenScopes(["feedbacks:read", "comments:reply"]);
+      seedFeedback({ ...pageFeedbackRow, origin: "import" });
+
+      expect(await readFeedbackLink()).toBeNull();
+    });
+  });
+
+  describe("the conversation in Markdown", () => {
+    beforeEach(() => {
+      apiV2Prisma.comment.findMany.mockResolvedValue([
+        commentRow("comment_1", {
+          feedbackId: FEEDBACK_ID,
+          visibility: "reviewer",
+          author: { kind: "reviewer", id: "reviewer_1", name: "Dana" },
+        }),
+        commentRow("comment_2", {
+          feedbackId: FEEDBACK_ID,
+          createdAt: "2026-11-04T11:00:00.000Z",
+        }),
+      ]);
+    });
+
+    it("carries both visibilities, labelled, for a token holding comments:read", async () => {
+      seedApiTokenScopes(["feedbacks:read", "comments:read"]);
+
+      const response = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+      );
+      const markdown = await response.text();
+
+      expect(markdown).toContain("## Conversation");
+      expect(markdown).toContain(
+        "**Dana** (Reviewer) · Reply, shown to the Reviewer",
+      );
+      expect(markdown).toContain("> Comment comment_1");
+      expect(markdown).toContain(
+        "**Alex Martin** (Member) · Internal note, not shown to the Reviewer",
+      );
+      expect(markdown).toContain("> Comment comment_2");
+    });
+
+    it("is left out for a token without comments:read", async () => {
+      seedApiTokenScopes(["feedbacks:read"]);
+
+      const response = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+      );
+
+      expect(await response.text()).not.toContain("## Conversation");
+      expect(apiV2Prisma.comment.findMany).not.toHaveBeenCalled();
     });
   });
 });

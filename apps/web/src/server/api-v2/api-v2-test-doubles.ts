@@ -342,11 +342,18 @@ export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
   return new Request(`${BASE_URL}${path}`, { method, headers, body: payload });
 }
 
-type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
+type Comparison = {
+  lt?: unknown;
+  gt?: unknown;
+  in?: unknown[];
+  not?: unknown;
+};
 type Where = Record<string, unknown> & { OR?: Where[] };
+type Direction = "asc" | "desc";
+type Order = Direction | { sort: Direction; nulls: "first" | "last" };
 type FindManyArgs = {
   where: Where;
-  orderBy: Record<string, "asc" | "desc">[];
+  orderBy: Record<string, Order>[];
   take: number;
 };
 
@@ -362,16 +369,36 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     if (key === "OR") {
       return (condition as Where[]).some((branch) => matches(row, branch));
     }
-    const value = row[key];
+    const value = row[key] ?? null;
+    if (condition === null) return value === null;
     if (condition instanceof Date || typeof condition !== "object") {
       return compare(value, condition) === 0;
     }
-    const { lt, gt, in: among } = condition as Comparison;
+    const { lt, gt, in: among, not } = condition as Comparison;
+    if (not === null) return value !== null;
     if (among) return among.includes(value);
+    // A comparison never matches a null, as in SQL.
+    if (value === null) return false;
     if (lt !== undefined) return compare(value, lt) < 0;
     if (gt !== undefined) return compare(value, gt) > 0;
     return true;
   });
+}
+
+/** Two sort values in `order`, a null placed as `nulls` says. */
+function compareInOrder(a: unknown, b: unknown, order: Order) {
+  const { sort, nulls } =
+    typeof order === "string"
+      ? { sort: order, nulls: order === "asc" ? "last" : "first" }
+      : order;
+  const aNull = a === null || a === undefined;
+  const bNull = b === null || b === undefined;
+  if (aNull || bNull) {
+    if (aNull && bNull) return 0;
+    return aNull === (nulls === "last") ? 1 : -1;
+  }
+  const result = compare(a, b);
+  return sort === "asc" ? result : -result;
 }
 
 /**
@@ -384,11 +411,9 @@ export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
       .filter((row) => matches(row, where))
       .sort((a, b) => {
         for (const order of orderBy) {
-          const [[key, direction]] = Object.entries(order) as [
-            [string, "asc" | "desc"],
-          ];
-          const result = compare(a[key], b[key]);
-          if (result !== 0) return direction === "asc" ? result : -result;
+          const [[key, direction]] = Object.entries(order) as [[string, Order]];
+          const result = compareInOrder(a[key], b[key], direction);
+          if (result !== 0) return result;
         }
         return 0;
       })

@@ -1,9 +1,13 @@
 import { z } from "@hono/zod-openapi";
 
 import {
+  buildFeedbackLinkUrl,
   FeedbackStatusEnum,
   type GetFeedbackOutput,
 } from "@/app/_domains/feedback";
+
+import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 
 const ISO_TIMESTAMP_DESCRIPTION = "ISO 8601, UTC.";
 
@@ -211,6 +215,23 @@ export const FeedbackSchema = z
           "The key/value pairs the host site declared, keys as declared. `null` on a video Feedback.",
       }),
     recording: RecordingSchema.nullable(),
+    awaiting_reply: z.boolean().openapi({
+      description:
+        "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
+      example: false,
+    }),
+    awaiting_reply_since: z
+      .string()
+      .nullable()
+      .openapi({
+        description: `When the oldest unanswered Reply of the Reviewer was written; \`null\` when the Feedback is not Awaiting reply. ${ISO_TIMESTAMP_DESCRIPTION}`,
+        example: null,
+      }),
+    feedback_link: z.string().nullable().openapi({
+      description:
+        "The Feedback link: a secret URL where the Reviewer reads the Replies and answers, with no account. Returned only to a token holding `comments:reply`; `null` for any other token, for a video Feedback and for an imported Feedback.",
+      example: null,
+    }),
     created_at: z.string().openapi({
       description: ISO_TIMESTAMP_DESCRIPTION,
       example: "2026-11-04T09:12:33.000Z",
@@ -289,19 +310,35 @@ function serializeRecording(
   };
 }
 
+type SerializeFeedbackOptions = {
+  /** The token holds `comments:reply`: it may write as the Reviewer's peer. */
+  withFeedbackLink: boolean;
+};
+
 /**
  * One Feedback in the v2 `Feedback` shape: every field the v1 serializer
- * publishes, in `snake_case`, with the Project and Reviewer summaries.
+ * publishes, in `snake_case`, with the Project and Reviewer summaries,
+ * Awaiting reply and, for a token that may reply, the Feedback link.
  */
-export function serializeFeedback({
-  item,
-  project,
-  reviewer,
-  updatedAt,
-}: Pick<
-  GetFeedbackOutput,
-  "item" | "project" | "reviewer" | "updatedAt"
->): ApiV2Feedback {
+export function serializeFeedback(
+  {
+    item,
+    project,
+    reviewer,
+    updatedAt,
+    awaitingReplySince,
+    feedbackLinkParts,
+  }: Pick<
+    GetFeedbackOutput,
+    | "item"
+    | "project"
+    | "reviewer"
+    | "updatedAt"
+    | "awaitingReplySince"
+    | "feedbackLinkParts"
+  >,
+  { withFeedbackLink }: SerializeFeedbackOptions,
+): ApiV2Feedback {
   return {
     id: item.id,
     status: FeedbackStatusEnum.parse(item.status),
@@ -331,7 +368,22 @@ export function serializeFeedback({
     diagnostic_trail: serializeDiagnosticTrail(item.diagnosticTrail),
     custom_metadata: item.customMetadata,
     recording: serializeRecording(item.recording),
+    awaiting_reply: awaitingReplySince != null,
+    awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
+    feedback_link:
+      withFeedbackLink && feedbackLinkParts
+        ? buildFeedbackLinkUrl(feedbackLinkParts)
+        : null,
     created_at: item.createdAt.toISOString(),
     updated_at: updatedAt.toISOString(),
   };
+}
+
+/** `serializeFeedback` for what `apiToken` may read. */
+export function feedbackSerializerFor(apiToken: AuthenticatedApiToken) {
+  const options = {
+    withFeedbackLink: hasApiTokenScope(apiToken.scopes, "comments:reply"),
+  };
+  return (feedback: Parameters<typeof serializeFeedback>[0]) =>
+    serializeFeedback(feedback, options);
 }

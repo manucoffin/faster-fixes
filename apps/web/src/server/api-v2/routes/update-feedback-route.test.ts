@@ -61,7 +61,10 @@ function storedRow(status: string) {
     metadata: null,
     diagnosticTrail: null,
     customMetadata: null,
-    reviewer: { id: "reviewer_1", name: "Dana" },
+    reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
+    origin: "widget",
+    awaitingReplySince: null as Date | null,
+    replyAnsweredAt: null as Date | null,
     video: null,
     recording: null,
     recordingId: null,
@@ -140,6 +143,23 @@ beforeEach(() => {
     status: stored.status,
     updatedAt: stored.updatedAt,
   }));
+  // Awaiting reply's own writes: "No reply needed" ends it.
+  apiV2Prisma.feedback.updateMany.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string; awaitingReplySince?: { not: null } };
+      data: Record<string, unknown>;
+    }) => {
+      if (where.id !== stored.id) return { count: 0 };
+      if (where.awaitingReplySince && stored.awaitingReplySince === null) {
+        return { count: 0 };
+      }
+      stored = { ...stored, ...data };
+      return { count: 1 };
+    },
+  );
   inngestSend.mockResolvedValue(undefined);
 });
 
@@ -313,5 +333,93 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  describe("awaiting_reply: false, No reply needed", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+    });
+
+    it("ends Awaiting reply and answers the Feedback without it", async () => {
+      const response = await patchRequest({ awaiting_reply: false });
+
+      expect(response.status).toBe(200);
+      expect(await readBody(response)).toMatchObject({
+        awaiting_reply: false,
+        awaiting_reply_since: null,
+        status: "new",
+      });
+      expect(stored.awaitingReplySince).toBeNull();
+      expect(stored.replyAnsweredAt).toBeInstanceOf(Date);
+    });
+
+    it("records it in the Activity with the calling API token as Actor", async () => {
+      await patchRequest({ awaiting_reply: false });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.reply_not_needed",
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("succeeds, changes nothing and records nothing on a Feedback not Awaiting reply", async () => {
+      stored = storedRow("new");
+
+      const response = await patchRequest({ awaiting_reply: false });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).awaiting_reply).toBe(false);
+      expect(stored.replyAnsweredAt).toBeNull();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses awaiting_reply: true with a 400 pointing at it", async () => {
+      const response = await patchRequest({ awaiting_reply: true });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/awaiting_reply",
+            detail:
+              "Only `false` is accepted: a Reply of the Reviewer starts Awaiting reply.",
+          }),
+        ],
+      });
+      expect(stored.awaitingReplySince).not.toBeNull();
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({ awaiting_reply: false });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`awaiting_reply`");
+      expect(stored.awaitingReplySince).not.toBeNull();
+    });
+
+    it("answers 404 for a Feedback outside the token's coverage", async () => {
+      seedApiToken(
+        apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+      );
+
+      const response = await patchRequest({ awaiting_reply: false });
+
+      expect(response.status).toBe(404);
+      expect(stored.awaitingReplySince).not.toBeNull();
+    });
   });
 });
