@@ -62,13 +62,21 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 
 export const apiV2Prisma = {
   agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-  activityEntry: { createMany: vi.fn() },
-  comment: { findFirst: vi.fn(), findMany: vi.fn() },
+  activityEntry: { create: vi.fn(), createMany: vi.fn() },
+  comment: {
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   feedback: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     updateManyAndReturn: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
@@ -385,4 +393,112 @@ export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
         return 0;
       })
       .slice(0, take);
+}
+
+/** A stored Comment and the Project of its Feedback. */
+type StoredCommentRow = ReturnType<typeof commentRow> & {
+  projectId: string;
+};
+
+/**
+ * The Comments the fake database holds, written by the Comment services.
+ * A test seeds rows to stage a conversation.
+ */
+export const commentRows: StoredCommentRow[] = [];
+
+type CommentWhere = {
+  id?: string;
+  feedbackId?: string;
+  feedback?: { projectId: { in: string[] } };
+};
+
+/**
+ * Stands in for the Comment table and for the Feedback a write is covered by:
+ * `feedbackProjects` maps each stored Feedback to its Project, filtered by the
+ * covered Projects the way Postgres would.
+ */
+export function fakeCommentTable(feedbackProjects: Record<string, string>) {
+  commentRows.length = 0;
+  let created = 0;
+
+  apiV2Prisma.feedback.findFirst.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { id: string; projectId: { in: string[] } };
+    }) => {
+      const projectId = feedbackProjects[where.id];
+      return projectId && where.projectId.in.includes(projectId)
+        ? { id: where.id }
+        : null;
+    },
+  );
+  // Read by Awaiting reply when a Reviewer's Reply is deleted.
+  apiV2Prisma.feedback.findUnique.mockResolvedValue({
+    awaitingReplySince: null,
+    replyAnsweredAt: null,
+  });
+  apiV2Prisma.feedback.updateMany.mockResolvedValue({ count: 1 });
+
+  const table = apiV2Prisma.comment;
+  table.findFirst.mockImplementation(
+    async ({ where }: { where: CommentWhere }) =>
+      // A query with no id is the Awaiting reply recheck: no Reply left.
+      commentRows.find(
+        (row) =>
+          where.id !== undefined &&
+          row.id === where.id &&
+          (where.feedbackId === undefined ||
+            row.feedbackId === where.feedbackId) &&
+          (where.feedback === undefined ||
+            where.feedback.projectId.in.includes(row.projectId)),
+      ) ?? null,
+  );
+  table.create.mockImplementation(
+    async ({ data }: { data: Record<string, string | null> }) => {
+      created += 1;
+      const now = new Date().toISOString();
+      const id = `comment_new_${created}`;
+      const feedbackId = data.feedbackId as string;
+      const row: StoredCommentRow = {
+        ...commentRow(id, {
+          feedbackId,
+          visibility: data.visibility as "internal" | "reviewer",
+          createdAt: now,
+          author: {
+            kind: "api",
+            id: data.authorTokenId ?? null,
+            name: data.authorName as string,
+          },
+        }),
+        body: data.body as string,
+        authorName: data.authorName as string,
+        projectId: feedbackProjects[feedbackId] ?? "",
+      };
+      commentRows.push(row);
+      return { id, createdAt: row.createdAt };
+    },
+  );
+  table.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: { body: string; editedAt: Date };
+    }) => {
+      const row = commentRows.find((comment) => comment.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data, { updatedAt: data.editedAt });
+      return { id: row.id };
+    },
+  );
+  table.deleteMany.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = commentRows.findIndex((row) => row.id === where.id);
+      if (index === -1) return { count: 0 };
+      commentRows.splice(index, 1);
+      return { count: 1 };
+    },
+  );
 }

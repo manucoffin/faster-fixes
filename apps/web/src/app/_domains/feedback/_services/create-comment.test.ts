@@ -20,10 +20,14 @@ function fakeDb({
   const db = {
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
+      findFirst: vi.fn().mockResolvedValue(feedback && { id: "feedback_1" }),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    agentToken: {
+      findUnique: vi.fn().mockResolvedValue({ name: "Release bot" }),
+    },
     comment: {
       create: vi
         .fn()
@@ -33,6 +37,7 @@ function fakeDb({
   };
   return db as unknown as FakeDb & {
     feedback: {
+      findFirst: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
     };
@@ -64,6 +69,7 @@ describe("createComment", () => {
         authorKind: "user",
         authorUserId: "user_1",
         authorName: "Alex Martin",
+        authorTokenId: null,
       },
       select: { id: true, createdAt: true },
     });
@@ -186,5 +192,55 @@ describe("createComment", () => {
       }),
     );
     expect(db.comment.create).not.toHaveBeenCalled();
+  });
+
+  describe("through an API token", () => {
+    const asToken = {
+      feedbackId: "feedback_1",
+      body: "Fixed in `checkout/save.ts`.",
+      visibility: "internal" as const,
+      actor: { kind: "api" as const, apiTokenId: "token_1" },
+      projectIds: ["project_1"],
+    };
+
+    it("stores the Comment with the token as author, never a Member", async () => {
+      const db = fakeDb();
+
+      await createComment(asToken, db);
+
+      expect(db.comment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            authorKind: "api",
+            authorUserId: null,
+            authorTokenId: "token_1",
+            authorName: "Release bot",
+          }) as unknown,
+        }),
+      );
+      expect(db.member.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("ends Awaiting reply with a Reply", async () => {
+      const db = fakeDb();
+
+      await createComment({ ...asToken, visibility: "reviewer" }, db);
+
+      expect(db.feedback.updateMany).toHaveBeenCalled();
+    });
+
+    it("reports a Feedback outside the covered Projects as not found", async () => {
+      const db = fakeDb({ feedback: null });
+
+      await expect(createComment(asToken, db)).rejects.toThrow(
+        new NotFoundError("Feedback not found."),
+      );
+      expect(db.feedback.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "feedback_1", projectId: { in: ["project_1"] } },
+        }),
+      );
+      expect(db.comment.create).not.toHaveBeenCalled();
+    });
   });
 });

@@ -7,58 +7,25 @@ import {
   CommentAuthorKindEnum,
   CommentVisibilityEnum,
 } from "../_helpers/comment-visibility";
-import type { ActorOf } from "../_types/actor";
 import { recheckAwaitingReplyAfterDeletion } from "./_awaiting-reply";
+import { type CommentEditor, findCommentForEditor } from "./_comment-writer";
 import type { DeleteCommentInput } from "./delete-comment.schema";
 
 /**
- * Removes a Comment for good, with no tombstone, for its author or an `owner`
- * or `admin` of the Organization. The `feedback.comment_deleted` entry is
+ * Removes a Comment for good, with no tombstone, for its author, an `owner`
+ * or `admin` of the Organization, or an API token covering its Project. The `feedback.comment_deleted` entry is
  * written in the same transaction and carries the Comment's visibility and
  * author, never its text. Removing a Reply of the Reviewer moves or ends
  * Awaiting reply in that transaction; removing one of the team restarts
  * nothing.
  */
 export async function deleteComment(
-  { commentId, actor }: DeleteCommentInput & { actor: ActorOf<"user"> },
+  { commentId, ...target }: DeleteCommentInput & CommentEditor,
   db: typeof prisma = prisma,
 ) {
-  const comment = await db.comment.findUnique({
-    where: { id: commentId },
-    select: {
-      feedbackId: true,
-      visibility: true,
-      authorKind: true,
-      authorUserId: true,
-      authorReviewerId: true,
-      authorTokenId: true,
-      authorName: true,
-      feedback: { select: { project: { select: { organizationId: true } } } },
-    },
-  });
+  const { comment, editor } = await findCommentForEditor(db, commentId, target);
 
-  if (!comment) {
-    throw new NotFoundError("Comment not found.");
-  }
-
-  const membership = await db.member.findFirst({
-    where: {
-      organizationId: comment.feedback.project.organizationId,
-      userId: actor.userId,
-    },
-    select: { role: true, user: { select: { name: true, email: true } } },
-  });
-
-  if (!membership) {
-    throw new ForbiddenError("Access denied.");
-  }
-
-  if (
-    !canDeleteComment(comment, {
-      userId: actor.userId,
-      role: membership.role,
-    })
-  ) {
+  if (!canDeleteComment(comment, editor)) {
     throw new ForbiddenError(
       "Only the author, an owner or an admin can delete this comment.",
     );
@@ -77,8 +44,8 @@ export async function deleteComment(
         name: comment.authorName,
       },
     },
-    actor,
-    membership.user.name || membership.user.email,
+    editor.actor,
+    editor.name,
   );
 
   await db.$transaction(async (tx) => {

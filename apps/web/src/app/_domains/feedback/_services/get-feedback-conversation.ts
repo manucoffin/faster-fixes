@@ -111,6 +111,7 @@ export async function getFeedbackConversation(
   if (!membership) {
     throw new ForbiddenError("Access denied.");
   }
+  const actor = { kind: "user" as const, userId };
 
   // Selected on a User so that one who left the Organization reads as gone.
   const currentMembership = {
@@ -132,6 +133,7 @@ export async function getFeedbackConversation(
         createdAt: true,
         authorKind: true,
         authorUserId: true,
+        authorTokenId: true,
         authorName: true,
         authorUser: {
           select: { name: true, image: true, members: currentMembership },
@@ -181,8 +183,8 @@ export async function getFeedbackConversation(
           image: authorUser?.image ?? null,
         },
         permissions: {
-          edit: canEditComment(comment, userId),
-          delete: canDeleteComment(comment, { userId, role: membership.role }),
+          edit: canEditComment(comment, actor),
+          delete: canDeleteComment(comment, { actor, role: membership.role }),
         },
       };
     }),

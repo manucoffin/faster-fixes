@@ -1,6 +1,11 @@
 import { createApiV2App } from "./create-api-v2-app";
 import { serializeComment } from "./routes/comment-schema";
 import {
+  commentLocation,
+  createCommentRoute,
+  postComment,
+} from "./routes/create-comment-route";
+import {
   createFeedbackBatchRoute,
   importFeedbackBatch,
 } from "./routes/create-feedback-batch-route";
@@ -10,6 +15,10 @@ import {
   MARKDOWN_CONTENT_TYPE,
 } from "./routes/feedback-markdown";
 import { serializeFeedback } from "./routes/feedback-schema";
+import {
+  deleteCommentRoute,
+  removeComment,
+} from "./routes/delete-comment-route";
 import { getCommentRoute, readComment } from "./routes/get-comment-route";
 import { getFeedbackRoute, readFeedback } from "./routes/get-feedback-route";
 import {
@@ -31,6 +40,10 @@ import {
   patchFeedback,
   updateFeedbackRoute,
 } from "./routes/update-feedback-route";
+import {
+  patchComment,
+  updateCommentRoute,
+} from "./routes/update-comment-route";
 import { serializeVideo } from "./routes/video-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -123,4 +136,29 @@ apiV2App.openapi(getCommentRoute, async (c) => {
   const { id, comment_id } = c.req.valid("param");
   const comment = await readComment(id, comment_id, c.get("apiToken"));
   return c.json(serializeComment(comment), 200);
+});
+
+apiV2App.openapi(createCommentRoute, async (c) => {
+  const { id } = c.req.valid("param");
+  const comment = await postComment(id, c.req.valid("json"), c.get("apiToken"));
+  return c.json(serializeComment(comment), 201, {
+    Location: commentLocation(id, comment.id),
+  });
+});
+
+apiV2App.openapi(updateCommentRoute, async (c) => {
+  const { id, comment_id } = c.req.valid("param");
+  const comment = await patchComment(
+    id,
+    comment_id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeComment(comment), 200);
+});
+
+apiV2App.openapi(deleteCommentRoute, async (c) => {
+  const { id, comment_id } = c.req.valid("param");
+  await removeComment(id, comment_id, c.get("apiToken"));
+  return c.body(null, 204);
 });

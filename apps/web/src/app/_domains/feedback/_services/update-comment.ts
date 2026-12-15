@@ -1,52 +1,26 @@
-import {
-  BadRequestError,
-  ForbiddenError,
-  NotFoundError,
-} from "@/server/errors/domain-errors";
+import { BadRequestError, ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 import { canEditComment } from "../_helpers/comment-permissions";
 import { commentBodyError } from "../_helpers/comment-visibility";
-import type { ActorOf } from "../_types/actor";
+import { type CommentEditor, findCommentForEditor } from "./_comment-writer";
 import type { UpdateCommentInput } from "./update-comment.schema";
 
 /**
- * Replaces the body of a Comment, for its author only. The edit is marked by
+ * Replaces the body of a Comment, for its author only: the Member who wrote
+ * it, or the exact API token it was written through. The edit is marked by
  * `editedAt` and keeps no history; the visibility never changes.
  */
 export async function updateComment(
-  { commentId, body, actor }: UpdateCommentInput & { actor: ActorOf<"user"> },
+  { commentId, body, ...editor }: UpdateCommentInput & CommentEditor,
   db: typeof prisma = prisma,
 ) {
   const bodyError = commentBodyError(body);
   if (bodyError) throw new BadRequestError(bodyError);
 
-  const comment = await db.comment.findUnique({
-    where: { id: commentId },
-    select: {
-      authorKind: true,
-      authorUserId: true,
-      feedback: { select: { project: { select: { organizationId: true } } } },
-    },
-  });
+  const { comment } = await findCommentForEditor(db, commentId, editor);
 
-  if (!comment) {
-    throw new NotFoundError("Comment not found.");
-  }
-
-  const membership = await db.member.findFirst({
-    where: {
-      organizationId: comment.feedback.project.organizationId,
-      userId: actor.userId,
-    },
-    select: { id: true },
-  });
-
-  if (!membership) {
-    throw new ForbiddenError("Access denied.");
-  }
-
-  if (!canEditComment(comment, actor.userId)) {
+  if (!canEditComment(comment, editor.actor)) {
     throw new ForbiddenError("Only the author can edit this comment.");
   }
 

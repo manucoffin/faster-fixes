@@ -56,10 +56,16 @@ function fakeDb({
         ),
     },
     activityEntry: { create: vi.fn() },
+    agentToken: {
+      findUnique: vi.fn().mockResolvedValue({ name: "Moderation bot" }),
+    },
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return db as unknown as FakeDb & {
-    comment: { deleteMany: ReturnType<typeof vi.fn> };
+    comment: {
+      deleteMany: ReturnType<typeof vi.fn>;
+      findFirst: ReturnType<typeof vi.fn>;
+    };
     feedback: { updateMany: ReturnType<typeof vi.fn> };
     activityEntry: { create: ReturnType<typeof vi.fn> };
   };
@@ -211,5 +217,64 @@ describe("deleteComment", () => {
         fakeDb({ comment: null }),
       ),
     ).rejects.toThrow(new NotFoundError("Comment not found."));
+  });
+
+  describe("through an API token", () => {
+    const asToken = {
+      commentId: "comment_1",
+      actor: { kind: "api" as const, apiTokenId: "token_9" },
+      projectIds: ["project_1"],
+      feedbackId: "feedback_1",
+    };
+
+    /** The token's lookup reads `comment`; the Awaiting reply recheck reads none left. */
+    function fakeTokenDb(comment: Record<string, unknown> | null) {
+      const db = fakeDb({ role: null });
+      db.comment.findFirst.mockReset();
+      db.comment.findFirst.mockResolvedValueOnce(comment);
+      db.comment.findFirst.mockResolvedValue(null);
+      return db;
+    }
+
+    it("deletes a Comment it did not write, a Reviewer's Reply included, and records the token as Actor", async () => {
+      const db = fakeTokenDb(storedReply);
+
+      await expect(deleteComment(asToken, db)).resolves.toEqual({
+        id: "comment_1",
+      });
+
+      expect(db.comment.findFirst).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: {
+            id: "comment_1",
+            feedbackId: "feedback_1",
+            feedback: { projectId: { in: ["project_1"] } },
+          },
+        }),
+      );
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: "feedback.comment_deleted",
+          data: {
+            visibility: "reviewer",
+            author: { kind: "reviewer", id: "reviewer_1", name: "Jane Client" },
+          },
+          actorKind: "api",
+          actorTokenId: "token_9",
+          actorName: "Moderation bot",
+        }) as unknown,
+      });
+    });
+
+    it("reports a Comment outside the token's reach as not found and records nothing", async () => {
+      const db = fakeTokenDb(null);
+
+      await expect(deleteComment(asToken, db)).rejects.toThrow(
+        new NotFoundError("Comment not found."),
+      );
+      expect(db.comment.deleteMany).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
   });
 });

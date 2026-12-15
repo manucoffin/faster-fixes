@@ -5,7 +5,11 @@ import { getComment } from "@/app/_domains/feedback/_services/get-comment";
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema } from "../problem";
-import { COMMENT_EXAMPLE, CommentSchema } from "./comment-schema";
+import {
+  COMMENT_EXAMPLE,
+  CommentPathSchema,
+  CommentSchema,
+} from "./comment-schema";
 
 const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
@@ -21,18 +25,7 @@ export const getCommentRoute = createApiV2Route({
     "Returns one Comment of a Feedback, an Internal note or a Reply. A Feedback of a Project the token does not cover, or a Comment of another Feedback, answers `404`.",
   scopes: ["comments:read"],
   request: {
-    params: z.object({
-      id: z.string().openapi({
-        param: { name: "id", in: "path" },
-        description: "The id of the Feedback.",
-        example: "11111111-1111-4111-8111-111111111111",
-      }),
-      comment_id: z.string().openapi({
-        param: { name: "comment_id", in: "path" },
-        description: "The id of the Comment.",
-        example: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
-      }),
-    }),
+    params: CommentPathSchema,
     query: z.object({}).strict(),
   },
   responses: {

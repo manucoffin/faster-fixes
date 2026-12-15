@@ -12,20 +12,32 @@ type FakeDb = NonNullable<Parameters<typeof updateComment>[1]>;
 const storedComment = {
   authorKind: "user",
   authorUserId: "user_1",
+  authorTokenId: null,
   feedback: { project: { organizationId: "org_1" } },
 };
 
 function fakeDb({
   comment = storedComment as Record<string, unknown> | null,
-  membership = { id: "member_1" } as { id: string } | null,
+  membership = {
+    role: "member",
+    user: { name: "Alex Martin", email: "alex@example.com" },
+  } as Record<string, unknown> | null,
+  token = { name: "Release bot" } as { name: string } | null,
 } = {}) {
   return {
     comment: {
       findUnique: vi.fn().mockResolvedValue(comment),
+      findFirst: vi.fn().mockResolvedValue(comment),
       update: vi.fn().mockResolvedValue({ id: "comment_1" }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-  } as unknown as FakeDb & { comment: { update: ReturnType<typeof vi.fn> } };
+    agentToken: { findUnique: vi.fn().mockResolvedValue(token) },
+  } as unknown as FakeDb & {
+    comment: {
+      update: ReturnType<typeof vi.fn>;
+      findFirst: ReturnType<typeof vi.fn>;
+    };
+  };
 }
 
 const input = {
@@ -66,7 +78,7 @@ describe("updateComment", () => {
     ["a Reviewer's Reply", { authorKind: "reviewer", authorUserId: null }],
     [
       "a Comment written through an API token",
-      { authorKind: "api", authorUserId: null },
+      { authorKind: "api", authorUserId: null, authorTokenId: "token_1" },
     ],
   ])("refuses to edit %s", async (_case, author) => {
     const db = fakeDb({ comment: { ...storedComment, ...author } });
@@ -96,5 +108,59 @@ describe("updateComment", () => {
     await expect(
       updateComment(input, fakeDb({ comment: null })),
     ).rejects.toThrow(new NotFoundError("Comment not found."));
+  });
+
+  describe("through an API token", () => {
+    const asToken = {
+      commentId: "comment_1",
+      body: "Deployed in 2.4.1.",
+      actor: { kind: "api" as const, apiTokenId: "token_1" },
+      projectIds: ["project_1"],
+      feedbackId: "feedback_1",
+    };
+    const tokenComment = {
+      ...storedComment,
+      authorKind: "api",
+      authorUserId: null,
+      authorTokenId: "token_1",
+    };
+
+    it("edits a Comment written through that exact token", async () => {
+      const db = fakeDb({ comment: tokenComment });
+
+      await expect(updateComment(asToken, db)).resolves.toEqual({
+        id: "comment_1",
+      });
+      expect(db.comment.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: "comment_1",
+            feedbackId: "feedback_1",
+            feedback: { projectId: { in: ["project_1"] } },
+          },
+        }),
+      );
+    });
+
+    it.each([
+      ["another token", { authorTokenId: "token_2" }],
+      [
+        "a Member",
+        { authorKind: "user", authorUserId: "user_1", authorTokenId: null },
+      ],
+    ])("refuses a Comment written by %s", async (_case, author) => {
+      const db = fakeDb({ comment: { ...tokenComment, ...author } });
+
+      await expect(updateComment(asToken, db)).rejects.toThrow(
+        new ForbiddenError("Only the author can edit this comment."),
+      );
+      expect(db.comment.update).not.toHaveBeenCalled();
+    });
+
+    it("reports a Comment outside the token's reach as not found", async () => {
+      await expect(
+        updateComment(asToken, fakeDb({ comment: null })),
+      ).rejects.toThrow(new NotFoundError("Comment not found."));
+    });
   });
 });
