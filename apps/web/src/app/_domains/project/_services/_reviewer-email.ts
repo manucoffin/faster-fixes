@@ -9,7 +9,7 @@ export function normalizeReviewerEmail(email: string | null | undefined) {
 }
 
 /**
- * Refuses an address another Widget Reviewer of the Project holds, revoked
+ * Refuses an address another Widget Reviewer of the Project holds, deactivated
  * ones included. The database index holds the same rule.
  */
 export async function requireFreeReviewerEmail(

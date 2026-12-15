@@ -4,7 +4,7 @@ type ExistingReviewer = { id: string; name: string; isActive: boolean };
 
 /**
  * `reviewer_email_taken`: the address belongs to another Widget Reviewer of
- * the Project. Names that Reviewer, and says when it is revoked, so the
+ * the Project. Names that Reviewer, and says when it is deactivated, so the
  * Member restores it rather than creating a duplicate.
  */
 export class ReviewerEmailTakenError extends ConflictError {
@@ -16,7 +16,7 @@ export class ReviewerEmailTakenError extends ConflictError {
     super(
       isActive
         ? `${name} already uses this email address.`
-        : `${name} already uses this email address and is revoked. Restore them instead.`,
+        : `${name} already uses this email address and is deactivated. Restore them instead.`,
     );
     this.existingReviewer = { id, name, isActive };
   }

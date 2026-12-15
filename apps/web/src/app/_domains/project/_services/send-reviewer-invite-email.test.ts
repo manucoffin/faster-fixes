@@ -135,7 +135,7 @@ describe("sendReviewerInviteEmail", () => {
   it.each([
     ["a deleted Reviewer", null, "no_recipient"],
     ["a removed address", { email: null }, "no_recipient"],
-    ["a revoked Reviewer", { isActive: false }, "reviewer_unreachable"],
+    ["a deactivated Reviewer", { isActive: false }, "reviewer_unreachable"],
     [
       "a link that no longer rebuilds",
       { tokenEncrypted: "garbage" },

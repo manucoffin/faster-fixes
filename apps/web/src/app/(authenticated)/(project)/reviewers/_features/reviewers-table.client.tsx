@@ -14,10 +14,11 @@ import type { ListReviewersOutput } from "../_services/list-reviewers";
 import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
 import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
 import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
+import { DeactivateReviewerButton } from "./deactivate/deactivate-reviewer-button.client";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
+import { RenameReviewerDialog } from "./rename/rename-reviewer-dialog.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
-import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
 import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
 
 const SOURCE_LABELS: Record<ListReviewersOutput[number]["createdVia"], string> =
@@ -74,12 +75,17 @@ export function ReviewersTable({
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
               ) : (
-                <Badge variant="secondary">Revoked</Badge>
+                <Badge variant="secondary">Deactivated</Badge>
               )}
             </TableCell>
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
               <div className="flex items-center gap-1">
+                <RenameReviewerDialog
+                  projectId={projectId}
+                  reviewerId={reviewer.id}
+                  reviewerName={reviewer.name}
+                />
                 <EditReviewerEmailDialog
                   projectId={projectId}
                   reviewerId={reviewer.id}
@@ -108,7 +114,7 @@ export function ReviewersTable({
                       reviewerName={reviewer.name}
                       onRegenerated={onTokenRegenerated}
                     />
-                    <RevokeReviewerButton
+                    <DeactivateReviewerButton
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       reviewerName={reviewer.name}

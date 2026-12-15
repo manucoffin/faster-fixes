@@ -6,12 +6,14 @@ import {
 // The refusals of an Invite email, each with its stable code. The Admin API
 // maps the first three to 400 and the two time-based ones to 429.
 
-/** `reviewer_inactive`: the Reviewer is revoked. */
+/** `reviewer_inactive`: the Reviewer is deactivated. */
 export class ReviewerInactiveError extends BadRequestError {
   readonly reason = "reviewer_inactive" as const;
 
   constructor() {
-    super("This reviewer is revoked. Restore them before sending an invite.");
+    super(
+      "This reviewer is deactivated. Restore them before sending an invite.",
+    );
   }
 }
 

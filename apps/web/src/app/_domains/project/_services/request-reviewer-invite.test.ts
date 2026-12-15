@@ -216,7 +216,7 @@ describe("requestReviewerInvite", () => {
   // Each state is built inside its test: the fingerprint needs the stubbed secret.
   it.each([
     [
-      "a revoked Reviewer",
+      "a deactivated Reviewer",
       () => ({ isActive: false, email: null }),
       ReviewerInactiveError,
       "reviewer_inactive",

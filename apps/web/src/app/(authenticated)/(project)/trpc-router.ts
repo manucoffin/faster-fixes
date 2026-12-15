@@ -35,16 +35,12 @@ import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.s
 import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
-import { restoreReviewer } from "./reviewers/_services/restore-reviewer";
-import { RestoreReviewerSchema } from "./reviewers/_services/restore-reviewer.schema";
 import { requestReviewerInvite } from "@/app/_domains/project/_services/request-reviewer-invite";
 import { RequestReviewerInviteSchema } from "@/app/_domains/project/_services/request-reviewer-invite.schema";
-import { revokeReviewer } from "./reviewers/_services/revoke-reviewer";
 import { regenerateReviewerToken } from "./reviewers/_services/regenerate-reviewer-token";
 import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-reviewer-token.schema";
-import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
-import { updateReviewerEmail } from "./reviewers/_services/update-reviewer-email";
-import { UpdateReviewerEmailSchema } from "./reviewers/_services/update-reviewer-email.schema";
+import { updateReviewer } from "@/app/_domains/project/_services/update-reviewer";
+import { UpdateReviewerSchema } from "@/app/_domains/project/_services/update-reviewer.schema";
 import { deleteProject } from "@/app/_domains/project/_services/delete-project";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
@@ -246,12 +242,14 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    updateEmail: protectedProcedure
-      .input(UpdateReviewerEmailSchema)
+    update: protectedProcedure
+      .input(UpdateReviewerSchema)
       .mutation(({ input, ctx }) =>
-        updateReviewerEmail({
+        updateReviewer({
           reviewerId: input.reviewerId,
+          name: input.name,
           email: input.email,
+          active: input.active,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
@@ -263,14 +261,6 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    revoke: protectedProcedure
-      .input(RevokeReviewerSchema)
-      .mutation(({ input, ctx }) =>
-        revokeReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
-      ),
     regenerateToken: protectedProcedure
       .input(RegenerateReviewerTokenSchema)
       .mutation(({ input, ctx }) =>
@@ -278,14 +268,6 @@ export const projectsRouter = router({
           reviewerId: input.reviewerId,
           sendInvite: input.sendInvite,
           actor: { kind: "user", userId: ctx.session.user.id },
-        }),
-      ),
-    restore: protectedProcedure
-      .input(RestoreReviewerSchema)
-      .mutation(({ input, ctx }) =>
-        restoreReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
         }),
       ),
     delete: protectedProcedure

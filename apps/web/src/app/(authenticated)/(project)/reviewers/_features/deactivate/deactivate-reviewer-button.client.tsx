@@ -17,27 +17,27 @@ import { Button } from "@workspace/ui/components/button";
 import { UserX } from "lucide-react";
 import { toast } from "sonner";
 
-type RevokeReviewerButtonProps = {
+type DeactivateReviewerButtonProps = {
   projectId: string;
   reviewerId: string;
   reviewerName: string;
 };
 
-export function RevokeReviewerButton({
+export function DeactivateReviewerButton({
   projectId,
   reviewerId,
   reviewerName,
-}: RevokeReviewerButtonProps) {
+}: DeactivateReviewerButtonProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
-  const revokeReviewer = useMutation(
-    trpc.authenticated.projects.reviewer.revoke.mutationOptions({
+  const deactivateReviewer = useMutation(
+    trpc.authenticated.projects.reviewer.update.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries(
           trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
         );
-        toast.success("Reviewer revoked");
+        toast.success("Reviewer deactivated.");
       },
       onError: (error) => {
         toast.error(error.message);
@@ -54,25 +54,27 @@ export function RevokeReviewerButton({
           className="text-destructive hover:text-destructive"
         >
           <UserX className="size-4" />
-          Revoke
+          Deactivate
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Revoke reviewer</AlertDialogTitle>
+          <AlertDialogTitle>Deactivate reviewer</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to revoke access for{" "}
-            <span className="font-medium">{reviewerName}</span>? They will no
-            longer be able to submit feedback.
+            <span className="font-medium">{reviewerName}</span> will no longer
+            be able to submit feedback. Their feedback is kept, and restoring
+            them makes their link work again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={() => revokeReviewer.mutate({ reviewerId })}
+            onClick={() =>
+              deactivateReviewer.mutate({ reviewerId, active: false })
+            }
             variant="destructive"
           >
-            Revoke
+            Deactivate
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

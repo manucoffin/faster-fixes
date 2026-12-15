@@ -1,7 +1,7 @@
 "use client";
 
-import type { UpdateReviewerEmailInput } from "@/app/(authenticated)/(project)/reviewers/_services/update-reviewer-email.schema";
-import { UpdateReviewerEmailSchema } from "@/app/(authenticated)/(project)/reviewers/_services/update-reviewer-email.schema";
+import type { UpdateReviewerInput } from "@/app/_domains/project/_services/update-reviewer.schema";
+import { UpdateReviewerSchema } from "@/app/_domains/project/_services/update-reviewer.schema";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -45,13 +45,13 @@ export function EditReviewerEmailDialog({
   const queryClient = useQueryClient();
   const [open, setOpen] = React.useState(false);
 
-  const form = useForm<UpdateReviewerEmailInput>({
-    resolver: zodResolver(UpdateReviewerEmailSchema),
+  const form = useForm<UpdateReviewerInput>({
+    resolver: zodResolver(UpdateReviewerSchema),
     defaultValues: { reviewerId, email: email ?? "" },
   });
 
   const updateEmail = useMutation(
-    trpc.authenticated.projects.reviewer.updateEmail.mutationOptions({
+    trpc.authenticated.projects.reviewer.update.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries(
           trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
@@ -111,6 +111,7 @@ export function EditReviewerEmailDialog({
                       placeholder="marie@example.com"
                       disabled={updateEmail.isPending}
                       {...field}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                   <FormDescription>

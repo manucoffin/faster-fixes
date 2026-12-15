@@ -201,7 +201,7 @@ describe("createReviewer", () => {
     expect(db.reviewer.create).not.toHaveBeenCalled();
   });
 
-  it("says when the Reviewer holding the address is revoked, so it is restored", async () => {
+  it("says when the Reviewer holding the address is deactivated, so it is restored", async () => {
     const db = fakeDb(project, { id: "member_1" }, [
       existing({ isActive: false }),
     ]);
@@ -209,7 +209,7 @@ describe("createReviewer", () => {
     await expect(
       createReviewer({ ...input, email: "marie@example.com" }, db),
     ).rejects.toThrow(
-      "Paul already uses this email address and is revoked. Restore them instead.",
+      "Paul already uses this email address and is deactivated. Restore them instead.",
     );
   });
 
