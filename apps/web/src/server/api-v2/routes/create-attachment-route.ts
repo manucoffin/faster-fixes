@@ -5,7 +5,8 @@ import { createAttachment } from "@/app/_domains/feedback/_services/create-attac
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
-import { ProblemSchema } from "../problem";
+import { ProblemError } from "../problem-error";
+import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
 import {
   ATTACHMENT_EXAMPLE,
   AttachmentCreateSchema,
@@ -87,8 +88,10 @@ export const createAttachmentRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`).",
-      content: problemContent,
+        'The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`), or the Organization\'s Attachment storage has no room for the declared size (`plan_limit_reached`, with `resource: "attachment_storage"`, and `limit` and `current` in bytes, `current` counting the uploads still in progress). Nothing is reserved, and nothing already stored is touched.',
+      content: {
+        "application/problem+json": { schema: PlanLimitProblemSchema },
+      },
     },
     409: {
       description:
@@ -108,13 +111,26 @@ export async function reserveAttachment(
   { filename, content_type, size }: z.infer<typeof AttachmentCreateSchema>,
   apiToken: AuthenticatedApiToken,
 ) {
-  const { attachment, uploadUrl, uploadUrlExpiresAt } = await createAttachment({
+  const result = await createAttachment({
     organizationId: apiToken.organizationId,
     filename,
     contentType: content_type,
     size,
     uploader: { kind: "api", apiTokenId: apiToken.id },
   });
+  if (result.storageFull) {
+    throw new ProblemError({
+      status: 403,
+      code: "plan_limit_reached",
+      detail: `The Organization's Attachment storage has no room for this file: ${result.current} of its ${result.limit} bytes are taken. Delete Attachments or upgrade the Plan.`,
+      extensions: {
+        resource: "attachment_storage",
+        limit: result.limit,
+        current: result.current,
+      },
+    });
+  }
+  const { attachment, uploadUrl, uploadUrlExpiresAt } = result;
   return {
     ...serializeAttachment(attachment),
     upload_url: uploadUrl,

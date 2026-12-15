@@ -6,8 +6,9 @@ import type {
 export type PlanLimits = (typeof PLAN_LIMITS)[SubscriptionPlanName];
 
 // Byte-valued limits are compared against a sum of sizes by the video quota
-// check, never counted, so they are kept out of the countable resources.
-export type VideoByteLimit = "videoFileSize" | "videoStorage";
+// and Attachment storage checks, never counted, so they are kept out of the
+// countable resources.
+type ByteLimit = "videoFileSize" | "videoStorage" | "attachmentStorage";
 
 // The narrated Recording count is a total on one Plan and a monthly window on
 // the others, so only the narrated Recording allowance reads these two.
@@ -19,7 +20,7 @@ export type LimitableResource = Exclude<
   {
     [K in keyof PlanLimits]: PlanLimits[K] extends number ? K : never;
   }[keyof PlanLimits],
-  VideoByteLimit | NarratedRecordingLimit
+  ByteLimit | NarratedRecordingLimit
 >;
 
 export type FeatureGate = {

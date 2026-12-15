@@ -261,6 +261,9 @@
                 "description": "The Invite email ceiling: Invite emails the Organization may send per 24 hours, counted from the first one of the window."
               }
             ]
+          },
+          "attachment_storage": {
+            "$ref": "#/components/schemas/AttachmentStorage"
           }
         },
         "required": [
@@ -271,7 +274,8 @@
           "members",
           "request_budget",
           "email_ceiling",
-          "invite_email_ceiling"
+          "invite_email_ceiling",
+          "attachment_storage"
         ]
       },
       "Ceiling": {
@@ -375,6 +379,29 @@
           "resets_at"
         ],
         "description": "The Email ceiling: emails to Reviewers, Invite emails and Reviewer notifications, the Organization may send per period. The period is the current month of the billing period on a paid Plan, the calendar month in UTC on the free Plan. Once reached, emails to Reviewers stop and nothing else does."
+      },
+      "AttachmentStorage": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The Plan's Attachment storage in bytes, or `null` on a self-hosted instance, which has no limit.",
+            "example": 5000000000
+          },
+          "used": {
+            "type": "integer",
+            "description": "The bytes of the Organization's Attachments, those still uploading excepted.",
+            "example": 182044000
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "description": "Attachment storage: the bytes of Attachments the Plan allows the Organization to keep, apart from Video storage. Deleting an Attachment gives its bytes back at once. Once reached, new uploads are refused and nothing stored is touched."
       },
       "FeedbackList": {
         "type": "object",
@@ -1856,7 +1883,7 @@
           "Organization"
         ],
         "summary": "Read the Organization",
-        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, and the two ceilings on emails to Reviewers. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, the two ceilings on emails to Reviewers, and Attachment storage. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
         "security": [
           {
             "bearerAuth": []
@@ -1911,6 +1938,10 @@
                     "limit": 200,
                     "used": 3,
                     "resets_at": "2026-12-15T09:12:00.000Z"
+                  },
+                  "attachment_storage": {
+                    "limit": 5000000000,
+                    "used": 182044000
                   }
                 },
                 "schema": {
@@ -4531,7 +4562,7 @@
             }
           },
           "403": {
-            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`).",
+            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`), or the Organization's Attachment storage has no room for the declared size (`plan_limit_reached`, with `resource: \"attachment_storage\"`, and `limit` and `current` in bytes, `current` counting the uploads still in progress). Nothing is reserved, and nothing already stored is touched.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -4546,7 +4577,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/PlanLimitProblem"
                 }
               }
             }

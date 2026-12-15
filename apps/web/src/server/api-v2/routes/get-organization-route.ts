@@ -3,7 +3,10 @@ import { z } from "@hono/zod-openapi";
 import { getOrganizationCeilings } from "@/app/_domains/organization/_services/get-organization-ceilings";
 import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
-import { getEmailCeiling } from "@/server/auth/subscription";
+import {
+  getAttachmentStorage,
+  getEmailCeiling,
+} from "@/server/auth/subscription";
 import { prisma } from "@workspace/db";
 
 import { getApiRequestBudget } from "../../rate-limit/api-request-budget";
@@ -63,6 +66,21 @@ const EmailCeilingSchema = z
   })
   .openapi("EmailCeiling");
 
+const AttachmentStorageSchema = z
+  .object({
+    limit: z.number().int().nullable().openapi({
+      description:
+        "The Plan's Attachment storage in bytes, or `null` on a self-hosted instance, which has no limit.",
+      example: 5000000000,
+    }),
+    used: z.number().int().openapi({
+      description:
+        "The bytes of the Organization's Attachments, those still uploading excepted.",
+      example: 182044000,
+    }),
+  })
+  .openapi("AttachmentStorage");
+
 export const OrganizationSchema = z
   .object({
     id: z.string().openapi({ example: "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c" }),
@@ -95,6 +113,10 @@ export const OrganizationSchema = z
       description:
         "The Invite email ceiling: Invite emails the Organization may send per 24 hours, counted from the first one of the window.",
     }),
+    attachment_storage: AttachmentStorageSchema.openapi({
+      description:
+        "Attachment storage: the bytes of Attachments the Plan allows the Organization to keep, apart from Video storage. Deleting an Attachment gives its bytes back at once. Once reached, new uploads are refused and nothing stored is touched.",
+    }),
   })
   .openapi("Organization");
 
@@ -126,6 +148,7 @@ const ORGANIZATION_EXAMPLE = {
     used: 3,
     resets_at: "2026-12-15T09:12:00.000Z",
   },
+  attachment_storage: { limit: 5000000000, used: 182044000 },
 } satisfies z.infer<typeof OrganizationSchema>;
 
 export const getOrganizationRoute = createApiV2Route({
@@ -135,7 +158,7 @@ export const getOrganizationRoute = createApiV2Route({
   tags: ["Organization"],
   summary: "Read the Organization",
   description:
-    "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, and the two ceilings on emails to Reviewers. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+    "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, the two ceilings on emails to Reviewers, and Attachment storage. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
   scopes: [],
   responses: {
     200: {
@@ -159,11 +182,13 @@ export async function readOrganization(
   organizationId: string,
 ): Promise<z.infer<typeof OrganizationSchema>> {
   const organization = await getOrganizationCeilings(organizationId);
-  const [budget, emailCeiling, inviteEmailCeiling] = await Promise.all([
-    getApiRequestBudget(organizationId, organization.planName),
-    getEmailCeiling(organizationId, prisma),
-    getInviteEmailCeiling(organizationId, organization.planName),
-  ]);
+  const [budget, emailCeiling, inviteEmailCeiling, attachmentStorage] =
+    await Promise.all([
+      getApiRequestBudget(organizationId, organization.planName),
+      getEmailCeiling(organizationId, prisma),
+      getInviteEmailCeiling(organizationId, organization.planName),
+      getAttachmentStorage(organizationId, prisma),
+    ]);
   const counter = (figures: {
     limit: number | null;
     used: number;
@@ -186,5 +211,9 @@ export async function readOrganization(
     },
     email_ceiling: counter(emailCeiling),
     invite_email_ceiling: counter(inviteEmailCeiling),
+    attachment_storage: {
+      limit: attachmentStorage.limit,
+      used: attachmentStorage.used,
+    },
   };
 }

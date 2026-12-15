@@ -33,8 +33,14 @@ function fakeDb() {
         rows.push(row);
         return Promise.resolve(row);
       }),
+      groupBy: vi.fn().mockResolvedValue([]),
     },
+    subscription: { findFirst: vi.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
+  Object.assign(db, {
+    $transaction: (run: (tx: typeof db) => unknown) => run(db),
+  });
   return db as unknown as FakeDb & { rows: Record<string, unknown>[] };
 }
 
@@ -112,6 +118,25 @@ describe("createAttachment", () => {
         uploaderReviewerId: "reviewer_1",
       }),
     ]);
+  });
+
+  it("reserves nothing and signs no URL when Attachment storage has no room", async () => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+    const db = fakeDb();
+    vi.mocked(db.attachment.groupBy).mockResolvedValue([
+      { state: "ready", _sum: { size: 99_950_000 } },
+    ] as never);
+
+    const created = await createAttachment(declared, db);
+
+    expect(created).toEqual({
+      storageFull: true,
+      limit: 100_000_000,
+      current: 99_950_000,
+    });
+    expect(db.rows).toEqual([]);
+    expect(getStorageObjectUploadUrl).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 
   it.each([

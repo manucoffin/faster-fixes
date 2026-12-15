@@ -41,11 +41,12 @@ function post(body: unknown, headers?: Record<string, string>) {
   );
 }
 
+// The limiter's counters among the raw queries, the storage lock excepted.
 function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
+  return apiV2Prisma.$queryRaw.mock.calls.flatMap((call: unknown[]) =>
     call
       .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
+      .filter((value) => typeof value === "string" && value.startsWith("v1:")),
   );
 }
 
@@ -193,5 +194,75 @@ describe("POST /api/v2/attachments", () => {
     expect(second.headers.get("Idempotent-Replayed")).toBe("true");
     expect(await second.json()).toEqual(await first.json());
     expect(attachmentRows).toHaveLength(1);
+  });
+
+  describe("Attachment storage", () => {
+    // The Free Plan allows 100,000,000 bytes.
+    function storeAttachment(size: number, state: "ready" | "uploading") {
+      attachmentRows.push({
+        id: `stored_${attachmentRows.length + 1}`,
+        organizationId: ORGANIZATION_ID,
+        size,
+        state,
+      });
+    }
+
+    it("refuses an upload that would pass the limit with plan_limit_reached, and reserves nothing", async () => {
+      storeAttachment(99_900_000, "ready");
+
+      const response = await post(BRIEF);
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: "plan_limit_reached",
+        resource: "attachment_storage",
+        limit: 100_000_000,
+        current: 99_900_000,
+      });
+      expect(attachmentRows).toHaveLength(1);
+    });
+
+    it("lets an upload take the limit exactly", async () => {
+      storeAttachment(100_000_000 - BRIEF.size, "ready");
+
+      const response = await post(BRIEF);
+
+      expect(response.status).toBe(201);
+    });
+
+    it("counts the uploads in progress, so two cannot pass the limit together", async () => {
+      const half = { ...BRIEF, size: 20_000_000 };
+      storeAttachment(70_000_000, "ready");
+
+      const first = await post(half);
+      const second = await post(half);
+
+      expect(first.status).toBe(201);
+      expect(second.status).toBe(403);
+      expect(await second.json()).toMatchObject({
+        limit: 100_000_000,
+        current: 90_000_000,
+      });
+    });
+
+    it("refuses an Organization above its limit after a downgrade and touches nothing stored", async () => {
+      storeAttachment(4_000_000_000, "ready");
+
+      const response = await post(BRIEF);
+
+      expect(response.status).toBe(403);
+      expect(attachmentRows).toEqual([
+        expect.objectContaining({ id: "stored_1", state: "ready" }),
+      ]);
+    });
+
+    it("refuses nothing on a self-hosted instance", async () => {
+      vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+      storeAttachment(4_000_000_000, "ready");
+
+      const response = await post(BRIEF);
+
+      expect(response.status).toBe(201);
+    });
   });
 });

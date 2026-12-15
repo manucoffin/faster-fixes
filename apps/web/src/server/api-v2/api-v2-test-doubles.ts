@@ -70,6 +70,7 @@ export const apiV2Prisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    groupBy: vi.fn(),
   },
   comment: {
     findFirst: vi.fn(),
@@ -645,6 +646,18 @@ function fakeAttachmentTable() {
       if (asset) attachmentAssetRows.push(asset.create);
       Object.assign(row, fields, { updatedAt: new Date() });
       return row;
+    },
+  );
+  // The sizes per state, as Attachment storage sums them.
+  apiV2Prisma.attachment.groupBy.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => {
+      const sums = new Map<unknown, number>();
+      for (const row of attachmentRows.filter((stored) =>
+        matchesAttachment(stored, where),
+      )) {
+        sums.set(row.state, (sums.get(row.state) ?? 0) + Number(row.size));
+      }
+      return [...sums].map(([state, size]) => ({ state, _sum: { size } }));
     },
   );
   apiV2Prisma.attachment.delete.mockImplementation(
