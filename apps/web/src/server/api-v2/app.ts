@@ -68,6 +68,11 @@ import {
   readFeedbackPage,
 } from "./routes/list-feedbacks-route";
 import {
+  listMembersRoute,
+  readMemberPage,
+  serializeMember,
+} from "./routes/list-members-route";
+import {
   listProjectsRoute,
   readProjectPage,
 } from "./routes/list-projects-route";
@@ -204,6 +209,17 @@ apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
   const apiToken = c.get("apiToken");
   const feedbacks = await importFeedbackBatch(c.req.valid("json"), apiToken);
   return c.json({ data: feedbacks.map(feedbackSerializerFor(apiToken)) }, 201);
+});
+
+apiV2App.openapi(listMembersRoute, async (c) => {
+  const { members, nextCursor } = await readMemberPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: members.map(serializeMember), next_cursor: nextCursor },
+    200,
+  );
 });
 
 apiV2App.openapi(listVideosRoute, async (c) => {

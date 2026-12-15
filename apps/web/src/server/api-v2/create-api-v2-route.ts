@@ -23,6 +23,11 @@ export const API_V2_TAGS = [
       "What a Reviewer reported on a page or a Video, and its Status.",
   },
   {
+    name: "Member",
+    description:
+      "A person of the Organization, with their Role: who a Feedback can be assigned to, and who wrote a Comment.",
+  },
+  {
     name: "Organization",
     description:
       "The Organization a token belongs to, its Plan, its ceilings and its request budget.",

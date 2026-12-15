@@ -23,6 +23,7 @@ type ListFeedbacksInput = {
   statuses?: FeedbackStatus[];
   pageUrls?: string[];
   videoIds?: string[];
+  reviewerIds?: string[];
   /** Omitted: Awaiting reply or not. */
   awaitingReply?: boolean;
   sort: { field: FeedbackSortField; direction: SortDirection };
@@ -75,6 +76,7 @@ export async function listFeedbacks(
     statuses,
     pageUrls,
     videoIds,
+    reviewerIds,
     awaitingReply,
     sort,
     after,
@@ -89,6 +91,7 @@ export async function listFeedbacks(
       ...(statuses ? { status: { in: statuses } } : {}),
       ...(pageUrls ? { pageUrl: { in: pageUrls } } : {}),
       ...(videoIds ? { videoId: { in: videoIds } } : {}),
+      ...(reviewerIds ? { reviewerId: { in: reviewerIds } } : {}),
       ...(awaitingReply === undefined
         ? {}
         : { awaitingReplySince: awaitingReply ? { not: null } : null }),

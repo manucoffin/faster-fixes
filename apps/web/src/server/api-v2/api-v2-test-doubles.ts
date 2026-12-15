@@ -115,7 +115,7 @@ export const apiV2Prisma = {
     findUnique: vi.fn(),
     update: vi.fn(),
   },
-  member: { count: vi.fn() },
+  member: { count: vi.fn(), findMany: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
@@ -277,6 +277,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.create.mockReset();
   apiV2Prisma.project.update.mockReset();
   apiV2Prisma.member.count.mockResolvedValue(0);
+  apiV2Prisma.member.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);
   apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(0);

@@ -30,6 +30,7 @@ type FeedbackRowOverrides = {
   status?: string;
   pageUrl?: string | null;
   videoId?: string | null;
+  reviewerId?: string;
   createdAt?: string;
   /** Omitted → the creation instant. */
   updatedAt?: string;
@@ -44,6 +45,7 @@ function feedbackRow(
     status = "new",
     pageUrl = "https://client.test/settings",
     videoId = null,
+    reviewerId = "reviewer_1",
     createdAt = "2026-11-04T09:00:00.000Z",
     updatedAt,
     awaitingReplySince,
@@ -78,7 +80,8 @@ function feedbackRow(
     metadata: null,
     diagnosticTrail: null,
     customMetadata: null,
-    reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
+    reviewerId,
+    reviewer: { id: reviewerId, name: "Dana", linkGeneration: "gen_1" },
     origin: videoId ? "video" : "widget",
     awaitingReplySince: awaitingReplySince
       ? new Date(awaitingReplySince)
@@ -227,6 +230,14 @@ describe("GET /api/v2/feedbacks", () => {
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
     });
 
+    it("answers 400 to a cursor reused with another reviewer filter", async () => {
+      const cursor = await firstCursor("&reviewer=reviewer_1");
+
+      expect(
+        await problemCode(`?limit=1&reviewer=reviewer_2&cursor=${cursor}`),
+      ).toMatchObject({ status: 400, code: "invalid_cursor" });
+    });
+
     it("answers 400 to a cursor reused with another sort", async () => {
       const cursor = await firstCursor();
 
@@ -299,6 +310,33 @@ describe("GET /api/v2/feedbacks", () => {
       expect(ids((await list("?video=video_1")).body)).toEqual(["on_video"]);
     });
 
+    it("narrows to the Feedback of one or several Reviewers", async () => {
+      seedFeedbacks([
+        feedbackRow("by_dana"),
+        feedbackRow("by_sam", { reviewerId: "reviewer_2" }),
+        feedbackRow("by_lee", { reviewerId: "reviewer_3" }),
+      ]);
+
+      expect(ids((await list("?reviewer=reviewer_2")).body)).toEqual([
+        "by_sam",
+      ]);
+      expect(
+        ids((await list("?reviewer=reviewer_1,reviewer_3")).body).sort(),
+      ).toEqual(["by_dana", "by_lee"]);
+    });
+
+    it("combines reviewer with the other filters", async () => {
+      seedFeedbacks([
+        feedbackRow("dana_new"),
+        feedbackRow("dana_resolved", { status: "resolved" }),
+        feedbackRow("sam_new", { reviewerId: "reviewer_2" }),
+      ]);
+
+      expect(ids((await list("?reviewer=reviewer_1&status=new")).body)).toEqual(
+        ["dana_new"],
+      );
+    });
+
     it("answers 400 to video together with page_url", async () => {
       expect(
         await problemCode("?video=video_1&page_url=https://client.test/"),
@@ -334,6 +372,23 @@ describe("GET /api/v2/feedbacks", () => {
 
     it("lists the covered Projects only without a project filter", async () => {
       expect(ids((await list()).body)).toEqual(["covered"]);
+    });
+
+    it("adds nothing for a Reviewer outside the coverage", async () => {
+      seedFeedbacks([
+        feedbackRow("covered"),
+        feedbackRow("uncovered", {
+          projectId: OTHER_PROJECT_ID,
+          reviewerId: "reviewer_elsewhere",
+        }),
+      ]);
+
+      expect(
+        ids((await list("?reviewer=reviewer_1,reviewer_elsewhere")).body),
+      ).toEqual(["covered"]);
+      expect(ids((await list("?reviewer=reviewer_elsewhere")).body)).toEqual(
+        [],
+      );
     });
 
     it("never widens to a Project outside the coverage asked for by id", async () => {
