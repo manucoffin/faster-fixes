@@ -1,4 +1,7 @@
-import { generateReviewerToken } from "@/app/_domains/project/_helpers/generate-reviewer-token";
+import {
+  formatReviewerLink,
+  generateReviewerToken,
+} from "@/app/_domains/project/_helpers/reviewer-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { randomUUID } from "node:crypto";
@@ -6,7 +9,7 @@ import type { RegenerateReviewerTokenInput } from "./regenerate-reviewer-token.s
 
 /**
  * "New link": replaces a Widget Reviewer's token and link generation value in
- * one write and returns the new link once. The previous token, every link
+ * one write and returns the new link. The previous token, every link
  * carrying it and every Feedback link of the Reviewer stop working.
  */
 export async function regenerateReviewerToken(
@@ -41,11 +44,15 @@ export async function regenerateReviewerToken(
 
   await db.reviewer.update({
     where: { id: reviewerId },
-    data: { token: token.hash, linkGeneration: randomUUID() },
+    data: {
+      token: token.hash,
+      tokenEncrypted: token.encrypted,
+      linkGeneration: randomUUID(),
+    },
   });
 
   return {
     id: reviewerId,
-    shareUrl: `https://${reviewer.project.domain}?ff_token=${token.raw}`,
+    shareUrl: formatReviewerLink(reviewer.project.domain, token.raw),
   };
 }

@@ -1,4 +1,7 @@
-import { generateReviewerToken } from "@/app/_domains/project/_helpers/generate-reviewer-token";
+import {
+  formatReviewerLink,
+  generateReviewerToken,
+} from "@/app/_domains/project/_helpers/reviewer-link";
 import { prisma } from "@workspace/db";
 
 import {
@@ -13,7 +16,7 @@ import type { CreateReviewerInput } from "./create-reviewer.schema";
 
 /**
  * Creates a Widget Reviewer, with an email address when one is given, and
- * returns its link once. Giving an address sends nothing.
+ * returns its link. Giving an address sends nothing.
  */
 export async function createReviewer(
   { projectId, name, email, ...writer }: CreateReviewerInput & ReviewerWriter,
@@ -34,15 +37,14 @@ export async function createReviewer(
       name,
       email: address,
       token: token.hash,
+      tokenEncrypted: token.encrypted,
     },
   });
 
-  // Return raw token once — only the hash is persisted
   return {
     id: reviewer.id,
     name: reviewer.name,
     email: reviewer.email,
-    token: token.raw,
-    shareUrl: `https://${project.domain}?ff_token=${token.raw}`,
+    shareUrl: formatReviewerLink(project.domain, token.raw),
   };
 }

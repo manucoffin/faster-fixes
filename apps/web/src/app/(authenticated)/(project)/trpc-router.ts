@@ -26,6 +26,8 @@ import { headers } from "next/headers";
 import { createReviewer } from "./reviewers/_services/create-reviewer";
 import { CreateReviewerSchema } from "./reviewers/_services/create-reviewer.schema";
 import { deleteReviewer } from "./reviewers/_services/delete-reviewer";
+import { getReviewerLink } from "./reviewers/_services/get-reviewer-link";
+import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.schema";
 import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
@@ -208,6 +210,14 @@ export const projectsRouter = router({
         listReviewers({
           projectId: input.projectId,
           userId: ctx.session.user.id,
+        }),
+      ),
+    getLink: protectedProcedure
+      .input(GetReviewerLinkSchema)
+      .query(({ input, ctx }) =>
+        getReviewerLink({
+          reviewerId: input.reviewerId,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     create: protectedProcedure

@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { Link2 } from "lucide-react";
 import { toast } from "sonner";
-import { writeToClipboard } from "../../_helpers/write-to-clipboard";
+import { writeToClipboard } from "@/utils/clipboard/write-to-clipboard";
 
 type CopyFeedbackLinkProps = {
   feedbackId: string;

@@ -1,6 +1,7 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import crypto from "crypto";
-import { describe, expect, it, vi } from "vitest";
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { regenerateReviewerToken } from "./regenerate-reviewer-token";
 
 type FakeDb = NonNullable<Parameters<typeof regenerateReviewerToken>[1]>;
@@ -33,6 +34,14 @@ const widgetReviewer = {
 };
 
 describe("regenerateReviewerToken", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("reports an unknown reviewer as not found", async () => {
     await expect(
       regenerateReviewerToken(input, fakeDb(null, { id: "member_1" })),
@@ -78,6 +87,22 @@ describe("regenerateReviewerToken", () => {
         token: crypto.createHash("sha256").update(token).digest("hex"),
       }),
     });
+  });
+
+  it("stores the new token encrypted, so the link it returns is the one rebuilt later", async () => {
+    const db = fakeDb(widgetReviewer, { id: "member_1" });
+
+    const result = await regenerateReviewerToken(input, db);
+
+    const [{ data }] = vi.mocked(db.reviewer.update).mock.calls[0] as [
+      { data: { tokenEncrypted: string } },
+    ];
+    expect(
+      buildReviewerLink({
+        domain: "example.com",
+        tokenEncrypted: data.tokenEncrypted,
+      }),
+    ).toBe(result.shareUrl);
   });
 
   it("replaces the link generation value in the same write, killing every Feedback link", async () => {

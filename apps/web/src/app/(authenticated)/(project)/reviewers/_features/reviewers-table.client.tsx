@@ -11,6 +11,8 @@ import {
 } from "@workspace/ui/components/table";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
+import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
+import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
 import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
@@ -66,6 +68,11 @@ export function ReviewersTable({
                 )}
                 {reviewer.isActive ? (
                   <>
+                    {reviewer.hasLink ? (
+                      <CopyReviewerLinkButton reviewerId={reviewer.id} />
+                    ) : (
+                      <ReviewerLinkUnavailableNote />
+                    )}
                     <RegenerateReviewerTokenButton
                       reviewerId={reviewer.id}
                       reviewerName={reviewer.name}

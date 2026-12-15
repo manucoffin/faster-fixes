@@ -58,7 +58,12 @@ model Reviewer {
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   name           String
+  // The SHA-256 of the Reviewer token: what a request is matched against.
   token          String  @unique
+  // The same token encrypted under a key derived from the auth secret
+  // (ADR-0040), so the Reviewer link can be rebuilt. Null for a Reviewer
+  // created before it was stored, whose link cannot be shown again.
+  tokenEncrypted String?
   isActive       Boolean @default(true)
   // The random value every Feedback link of this Reviewer is derived from
   // (ADR-0039). "New link" replaces it with the token, killing those links.

@@ -1,5 +1,6 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { generateReviewerToken } from "@/app/_domains/project/_helpers/reviewer-link";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listReviewers } from "./list-reviewers";
 
 type FakeDb = NonNullable<Parameters<typeof listReviewers>[1]>;
@@ -8,6 +9,7 @@ type FakeReviewer = {
   id: string;
   name: string;
   token: string;
+  tokenEncrypted: string | null;
   isActive: boolean;
   createdAt: Date;
   videoId: string | null;
@@ -27,6 +29,7 @@ function reviewer(
     email: null,
     feedback: [],
     token: `token_${id}`,
+    tokenEncrypted: null,
     isActive: true,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     videoId,
@@ -61,6 +64,14 @@ function fakeDb(membership: { id: string } | null, reviewers: FakeReviewer[]) {
 const input = { projectId: "project_1", userId: "user_1" };
 
 describe("listReviewers", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("refuses a caller who is not a member of the project's organization", async () => {
     await expect(listReviewers(input, fakeDb(null, []))).rejects.toThrow(
       new ForbiddenError("Access denied."),
@@ -106,5 +117,23 @@ describe("listReviewers", () => {
         canHoldEmail: false,
       }),
     ]);
+  });
+
+  it("says whether each link can be copied, without returning it", async () => {
+    const { raw, encrypted } = generateReviewerToken();
+    const db = fakeDb({ id: "member_1" }, [
+      reviewer("rebuildable", null, { tokenEncrypted: encrypted }),
+      reviewer("hash_only", null),
+      reviewer("undecryptable", null, { tokenEncrypted: "garbage" }),
+    ]);
+
+    const result = await listReviewers(input, db);
+
+    expect(result.map((r) => [r.id, r.hasLink])).toEqual([
+      ["rebuildable", true],
+      ["hash_only", false],
+      ["undecryptable", false],
+    ]);
+    expect(JSON.stringify(result)).not.toContain(raw);
   });
 });

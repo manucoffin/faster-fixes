@@ -1,3 +1,4 @@
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { ListReviewersInput } from "./list-reviewers.schema";
@@ -33,13 +34,18 @@ export async function listReviewers(
     },
   });
 
-  // The stored token hash stays on the server: only the raw token, shown once
-  // when it is created or regenerated, makes a link.
+  // The link itself is read on demand by an `owner` or `admin` through
+  // `getReviewerLink`: the list only says whether it can be rebuilt.
   return reviewers.map((r) => ({
     id: r.id,
     name: r.name,
     email: r.email,
     canHoldEmail: r.feedback.length === 0,
+    hasLink:
+      buildReviewerLink({
+        domain: project.domain,
+        tokenEncrypted: r.tokenEncrypted,
+      }) !== null,
     isActive: r.isActive,
     createdAt: r.createdAt,
     feedbackCount: r._count.feedback,

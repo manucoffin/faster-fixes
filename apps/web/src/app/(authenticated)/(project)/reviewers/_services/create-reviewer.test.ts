@@ -1,6 +1,7 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import crypto from "crypto";
-import { describe, expect, it, vi } from "vitest";
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createReviewer } from "./create-reviewer";
 import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
 
@@ -74,7 +75,19 @@ function existing(overrides: Partial<FakeReviewer> = {}): FakeReviewer {
   };
 }
 
+function tokenOf(shareUrl: string) {
+  return new URL(shareUrl).searchParams.get("ff_token")!;
+}
+
 describe("createReviewer", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("reports an unknown project as not found", async () => {
     await expect(
       createReviewer(input, fakeDb(null, { id: "member_1" })),
@@ -96,28 +109,36 @@ describe("createReviewer", () => {
     });
   });
 
-  it("persists only the hash of the token it returns", async () => {
+  it("stores the hash and the encrypted token, never the token in clear", async () => {
     const db = fakeDb(project, { id: "member_1" });
 
     const result = await createReviewer(input, db);
 
-    const persisted = vi.mocked(db.reviewer.create).mock.calls[0]![0].data
-      .token;
-    expect(persisted).toBe(
-      crypto.createHash("sha256").update(result.token).digest("hex"),
+    const token = tokenOf(result.shareUrl);
+    const { data } = vi.mocked(db.reviewer.create).mock.calls[0]![0];
+    expect(data.token).toBe(
+      crypto.createHash("sha256").update(token).digest("hex"),
     );
-    expect(persisted).not.toBe(result.token);
+    expect(data.tokenEncrypted).toEqual(expect.any(String));
+    expect(JSON.stringify(data)).not.toContain(token);
   });
 
-  it("returns a share URL carrying the raw token on the project domain", async () => {
+  it("returns the Reviewer link on the project domain, the one rebuilt later", async () => {
     const db = fakeDb(project, { id: "member_1" });
 
     const result = await createReviewer(input, db);
 
     expect(result).toMatchObject({ id: "reviewer_1", name: "Marie" });
-    expect(result.shareUrl).toBe(
-      `https://example.com?ff_token=${result.token}`,
+    expect(result.shareUrl.startsWith("https://example.com?ff_token=")).toBe(
+      true,
     );
+    const { data } = vi.mocked(db.reviewer.create).mock.calls[0]![0];
+    expect(
+      buildReviewerLink({
+        domain: "example.com",
+        tokenEncrypted: data.tokenEncrypted ?? null,
+      }),
+    ).toBe(result.shareUrl);
   });
 
   it("creates a Reviewer with no address when none is given", async () => {

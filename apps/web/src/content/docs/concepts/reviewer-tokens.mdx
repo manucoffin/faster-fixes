@@ -16,22 +16,28 @@ Reviewers are the people who leave feedback, typically clients or stakeholders. 
 
 In your project dashboard, go to [Reviewers](https://faster-fixes.com/reviewers) → **Create Reviewer**. Give each reviewer a descriptive name (e.g. "Sarah - Product Manager"). Copy the generated review link and share it with your client.
 
-The link is shown only once, when the reviewer is created. If it is lost, use **New link** on the reviewer to generate another one. The previous link stops working.
+The link is always built on your project's domain. An `owner` or `admin` can copy it again at any time with **Copy link** in the Reviewers list: it is the same link every time, so a client who lost it gets back the one they already had. It changes only when you use **New link**.
+
+### Reviewers created before links could be copied
+
+A reviewer created before **Copy link** existed has a link that cannot be shown again. Their link keeps working, and the Reviewers list shows **Link unavailable** in place of **Copy link**. Use **New link** to replace it with one you can copy at any time; the previous link stops working.
 
 ## Security
 
-- Tokens are hashed with SHA-256 before storage: the raw token is never saved in the database, and the stored hash cannot be used as a token
+- A request is matched against a SHA-256 hash of the token, and the stored hash cannot be used as a token
+- So that the link can be copied again, the token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin`
 - Origin validation ensures feedback can only be submitted from your project's configured URL
 - Rate limiting prevents abuse (500 submissions per hour per project)
 
 ## Managing reviewers
 
-| Action       | Effect                                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **New link** | Replace the reviewer's token. The previous link and every [Feedback link](/docs/concepts/conversation#the-feedback-page) of the reviewer stop working. |
-| **Revoke**   | Temporarily disable a reviewer's access. Existing feedback is preserved.                                                                               |
-| **Restore**  | Re-enable a revoked reviewer.                                                                                                                          |
-| **Delete**   | Permanently remove a reviewer and disassociate their feedback.                                                                                         |
+| Action        | Effect                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Copy link** | Copy the reviewer's current link. Changes nothing.                                                                                                     |
+| **New link**  | Replace the reviewer's token. The previous link and every [Feedback link](/docs/concepts/conversation#the-feedback-page) of the reviewer stop working. |
+| **Revoke**    | Temporarily disable a reviewer's access. Existing feedback is preserved.                                                                               |
+| **Restore**   | Re-enable a revoked reviewer.                                                                                                                          |
+| **Delete**    | Permanently remove a reviewer and disassociate their feedback.                                                                                         |
 
 ## Best practices
 
