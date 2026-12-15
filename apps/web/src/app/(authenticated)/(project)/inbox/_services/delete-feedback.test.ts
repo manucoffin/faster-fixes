@@ -10,6 +10,23 @@ import { deleteFeedback } from "./delete-feedback";
 vi.mock("@/server/storage/delete-asset", () => ({
   deleteAsset: vi.fn().mockResolvedValue(undefined),
 }));
+const { deleteStorageObjects } = vi.hoisted(() => ({
+  deleteStorageObjects: vi.fn(async () => ({ errors: [] })),
+}));
+vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
+
+const attachmentFiles = [
+  {
+    id: "attachment_1",
+    organizationId: "org_1",
+    assetId: "asset_attachment_1",
+  },
+  {
+    id: "attachment_2",
+    organizationId: "org_1",
+    assetId: "asset_attachment_2",
+  },
+];
 
 type FakeDb = NonNullable<Parameters<typeof deleteFeedback>[1]>;
 
@@ -29,6 +46,7 @@ type FakeFeedback = {
 function fakeDb(
   feedback: FakeFeedback | null,
   membership: { id: string } | null,
+  attachments: typeof attachmentFiles = [],
 ) {
   const feedbackTable = {
     findUnique: vi.fn().mockResolvedValue(feedback),
@@ -39,6 +57,13 @@ function fakeDb(
   return {
     feedback: feedbackTable,
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    attachment: {
+      // The files as read before the deletion; gone once it ran.
+      findMany: vi.fn(({ where }: { where: { id?: unknown } }) =>
+        Promise.resolve(where.id ? [] : attachments),
+      ),
+    },
+    asset: { deleteMany: vi.fn() },
     $transaction: vi.fn(async (run: (client: typeof tx) => Promise<unknown>) =>
       run(tx),
     ),
@@ -60,6 +85,7 @@ describe("deleteFeedback", () => {
   beforeEach(() => {
     vi.mocked(deleteAsset).mockClear();
     deleteSnapshots.mockClear();
+    deleteStorageObjects.mockClear();
   });
 
   it("reports an unknown feedback as not found", async () => {
@@ -131,6 +157,40 @@ describe("deleteFeedback", () => {
 
     expect(deleteAsset).toHaveBeenCalledWith("asset_1");
     expect(deleteAsset).toHaveBeenCalledWith("recording_1");
+  });
+
+  it("frees the files of the Attachments of the feedback and of its Comments", async () => {
+    const db = fakeDb(archived, { id: "member_1" }, attachmentFiles);
+
+    await deleteFeedback(input, db, deleteSnapshots);
+
+    expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        OR: [
+          { feedback: { id: "feedback_1" } },
+          { comment: { feedback: { id: "feedback_1" } } },
+        ],
+      },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+      "attachments/org_1/attachment_2/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
+    });
+  });
+
+  it("frees no Attachment file when the feedback is refused", async () => {
+    const db = fakeDb(
+      { ...archived, status: "new" },
+      { id: "member_1" },
+      attachmentFiles,
+    );
+
+    await expect(deleteFeedback(input, db, deleteSnapshots)).rejects.toThrow();
+    expect(deleteStorageObjects).not.toHaveBeenCalled();
   });
 
   it("frees the events and every audio segment of a narrated Recording", async () => {

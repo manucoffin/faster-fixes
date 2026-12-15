@@ -4,6 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const deleteAssets = vi.fn();
 
 vi.mock("@/server/storage/delete-assets", () => ({ deleteAssets }));
+const deleteStorageObjects = vi.fn(async () => ({ errors: [] }));
+vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
+
+const attachmentFilesOfProject = [
+  {
+    id: "attachment_1",
+    organizationId: "org_1",
+    assetId: "asset_attachment_1",
+  },
+  {
+    id: "attachment_2",
+    organizationId: "org_1",
+    assetId: "asset_attachment_2",
+  },
+];
 
 const { deleteProject } = await import("./delete-project");
 
@@ -26,11 +41,13 @@ function fakeDb({
   membership = { id: "member_1" },
   screenshots = [] as FeedbackAssets[],
   videos = [] as VideoAssets[],
+  attachmentFiles = [] as typeof attachmentFilesOfProject,
 }: {
   project?: { id: string; organizationId: string } | null;
   membership?: { id: string } | null;
   screenshots?: FeedbackAssets[];
   videos?: VideoAssets[];
+  attachmentFiles?: typeof attachmentFilesOfProject;
 } = {}) {
   const projectTable = {
     findUnique: vi.fn().mockResolvedValue(project),
@@ -52,6 +69,13 @@ function fakeDb({
         ),
     },
     video: { findMany: vi.fn().mockResolvedValue(videos) },
+    attachment: {
+      // The files as read before the deletion; gone once it ran.
+      findMany: vi.fn(({ where }: { where: { id?: unknown } }) =>
+        Promise.resolve(where.id ? [] : attachmentFiles),
+      ),
+    },
+    asset: { deleteMany: vi.fn() },
   } as unknown as FakeDb;
 }
 
@@ -70,6 +94,29 @@ describe("deleteProject", () => {
       new NotFoundError("Project not found."),
     );
     expect(db.project.delete).not.toHaveBeenCalled();
+  });
+
+  it("frees the files of the Attachments of its Feedback and their Comments once the project is deleted", async () => {
+    const db = fakeDb({ attachmentFiles: attachmentFilesOfProject });
+
+    await deleteProject(input, db, deleteSnapshots);
+
+    expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        OR: [
+          { feedback: { projectId: "project_1" } },
+          { comment: { feedback: { projectId: "project_1" } } },
+        ],
+      },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+      "attachments/org_1/attachment_2/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
+    });
   });
 
   it("refuses a caller who is neither owner nor admin of the organization", async () => {

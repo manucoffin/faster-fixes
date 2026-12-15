@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAssets } from "@/server/storage/delete-assets";
@@ -49,6 +54,13 @@ export async function deleteFeedbacks(
     return { deleted: 0, requested };
   }
 
+  const attachmentFiles = await findAttachmentFiles(
+    db,
+    attachmentsUnderFeedback({
+      id: { in: candidates.map((feedback) => feedback.id) },
+    }),
+  );
+
   const { count: deleted } = await db.$transaction(async (tx) => {
     await deleteSnapshots(
       { feedbackIds: candidates.map((feedback) => feedback.id) },
@@ -82,6 +94,10 @@ export async function deleteFeedbacks(
     });
     await deleteAssets(orphaned.map((asset) => asset.id));
   }
+
+  // A Feedback restored since the read keeps its Attachments, and
+  // `freeAttachmentFiles` keeps their files with them.
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { deleted, requested };
 }

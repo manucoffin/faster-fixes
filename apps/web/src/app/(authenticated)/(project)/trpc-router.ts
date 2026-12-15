@@ -1,7 +1,5 @@
 import { completeVideoUpload } from "@/app/_domains/video/_services/complete-video-upload";
 import { CompleteVideoUploadSchema } from "@/app/_domains/video/_services/complete-video-upload.schema";
-import { deleteVideo } from "@/app/_domains/video/_services/delete-video";
-import { DeleteVideoSchema } from "@/app/_domains/video/_services/delete-video.schema";
 import { replaceVideoShareLink } from "@/app/_domains/video/_services/replace-video-share-link";
 import { ReplaceVideoShareLinkSchema } from "@/app/_domains/video/_services/replace-video-share-link.schema";
 import { updateVideoAnnotationsOpen } from "@/app/_domains/video/_services/update-video-annotations-open";
@@ -159,6 +157,8 @@ import { getVideo } from "./videos/[videoId]/_services/get-video";
 import { GetVideoSchema } from "./videos/[videoId]/_services/get-video.schema";
 import { getVideoFeedbackExport } from "./videos/[videoId]/_services/get-video-feedback-export";
 import { GetVideoFeedbackExportSchema } from "./videos/[videoId]/_services/get-video-feedback-export.schema";
+import { deleteVideo } from "./videos/_services/delete-video";
+import { DeleteVideoSchema } from "./videos/_services/delete-video.schema";
 import { getVideoUsage } from "./videos/_services/get-video-usage";
 import { GetVideoUsageSchema } from "./videos/_services/get-video-usage.schema";
 import { listVideos } from "./videos/_services/list-videos";

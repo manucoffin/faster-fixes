@@ -132,6 +132,7 @@ export const reviewApiTables: {
   assets: Row[];
   activityEntries: Row[];
   comments: Row[];
+  attachments: Row[];
 } = {
   videos: [],
   reviewers: [],
@@ -139,6 +140,7 @@ export const reviewApiTables: {
   assets: [],
   activityEntries: [],
   comments: [],
+  attachments: [],
 };
 
 /**
@@ -310,6 +312,64 @@ const createComment = vi.fn(async ({ data, select }: CreateArgs) => {
   return applySelect(row, select);
 });
 
+/** A `ready` Attachment of the Organization, its parent set by `overrides`. */
+export function attachmentRow(
+  id: string,
+  assetId: string,
+  overrides: Row = {},
+): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    assetId,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    ...overrides,
+  };
+}
+
+type AttachmentWhere = {
+  id?: { in: string[] };
+  OR?: [{ feedback: { id: string } }, ...unknown[]];
+};
+
+// The two reads of freeing Attachment files: those under one Feedback,
+// directly or through its Comments, and those of a list of ids.
+const findAttachments = vi.fn(
+  async ({ where, select }: { where: AttachmentWhere; select?: Row }) =>
+    reviewApiTables.attachments
+      .filter((row) => {
+        if (where.id) return where.id.in.includes(row.id as string);
+        const feedbackId = where.OR?.[0].feedback.id;
+        const comment = reviewApiTables.comments.find(
+          (candidate) => candidate.id === row.commentId,
+        );
+        return (
+          row.feedbackId === feedbackId || comment?.feedbackId === feedbackId
+        );
+      })
+      .map((row) => applySelect(row, select)),
+);
+
+// Deleting a Feedback cascades its Comments and their Attachments, as the
+// database does.
+const deleteFeedbackRow = vi.fn(async ({ select, ...args }: WriteArgs) => {
+  const row = await deleteIn(() => reviewApiTables.feedbacks)(args);
+  const commentIds = reviewApiTables.comments
+    .filter((comment) => comment.feedbackId === row.id)
+    .map((comment) => comment.id);
+  reviewApiTables.comments = reviewApiTables.comments.filter(
+    (comment) => comment.feedbackId !== row.id,
+  );
+  reviewApiTables.attachments = reviewApiTables.attachments.filter(
+    (attachment) =>
+      attachment.feedbackId !== row.id &&
+      !commentIds.includes(attachment.commentId),
+  );
+  return applySelect(row, select);
+});
+
 export const reviewApiPrisma = {
   video: { findFirst: findFirstIn(() => reviewApiTables.videos) },
   reviewer: {
@@ -324,13 +384,23 @@ export const reviewApiPrisma = {
     create: createFeedback,
     update: updateIn(() => reviewApiTables.feedbacks),
     updateMany: updateManyIn(() => reviewApiTables.feedbacks),
-    delete: deleteIn(() => reviewApiTables.feedbacks),
+    delete: deleteFeedbackRow,
   },
+  attachment: { findMany: findAttachments },
   comment: { create: createComment },
   asset: {
     findUnique: findFirstIn(() => reviewApiTables.assets),
     create: createIn(() => reviewApiTables.assets, "asset"),
     delete: deleteIn(() => reviewApiTables.assets),
+    deleteMany: vi.fn(
+      async ({ where }: { where: { id: { in: string[] } } }) => {
+        const before = reviewApiTables.assets.length;
+        reviewApiTables.assets = reviewApiTables.assets.filter(
+          (row) => !where.id.in.includes(row.id as string),
+        );
+        return { count: before - reviewApiTables.assets.length };
+      },
+    ),
   },
   activityEntry: {
     create: createIn(() => reviewApiTables.activityEntries, "activity_entry"),
@@ -370,6 +440,7 @@ export function resetReviewApiDoubles() {
   reviewApiTables.assets = [];
   reviewApiTables.activityEntries = [];
   reviewApiTables.comments = [];
+  reviewApiTables.attachments = [];
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);
@@ -387,6 +458,7 @@ export function resetReviewApiDoubles() {
   );
   storageDouble.put.mockResolvedValue(undefined);
   storageDouble.delete.mockResolvedValue(undefined);
+  storageDouble.deleteMany.mockResolvedValue({ errors: [] });
   inngestSendDouble.mockResolvedValue(undefined);
 
   vi.spyOn(console, "info").mockImplementation(() => {});

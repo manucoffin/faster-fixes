@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { deleteAssets } from "@/server/storage/delete-assets";
 import { prisma } from "@workspace/db";
@@ -42,6 +47,11 @@ export async function deleteVideo(
     select: { screenshotId: true },
   });
 
+  const attachmentFiles = await findAttachmentFiles(
+    db,
+    attachmentsUnderFeedback({ videoId }),
+  );
+
   await db.video.delete({ where: { id: videoId } });
 
   await deleteAssets(
@@ -51,6 +61,8 @@ export async function deleteVideo(
       ...screenshots.map(({ screenshotId }) => screenshotId),
     ].filter((id): id is string => id !== null),
   );
+
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { id: videoId };
 }

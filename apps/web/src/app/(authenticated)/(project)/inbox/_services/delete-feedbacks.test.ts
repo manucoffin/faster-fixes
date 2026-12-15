@@ -6,6 +6,23 @@ import { deleteFeedbacks } from "./delete-feedbacks";
 vi.mock("@/server/storage/delete-assets", () => ({
   deleteAssets: vi.fn().mockResolvedValue(undefined),
 }));
+const { deleteStorageObjects } = vi.hoisted(() => ({
+  deleteStorageObjects: vi.fn(async () => ({ errors: [] })),
+}));
+vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
+
+const attachmentFiles = [
+  {
+    id: "attachment_1",
+    organizationId: "org_1",
+    assetId: "asset_attachment_1",
+  },
+  {
+    id: "attachment_2",
+    organizationId: "org_1",
+    assetId: "asset_attachment_2",
+  },
+];
 
 type FakeDb = NonNullable<Parameters<typeof deleteFeedbacks>[1]>;
 
@@ -25,6 +42,9 @@ type FakeState = {
   }>;
   deletedCount?: number;
   orphanedAssets?: Array<{ id: string }>;
+  attachments?: typeof attachmentFiles;
+  // Attachments whose Feedback was restored between the read and the delete.
+  keptAttachmentIds?: string[];
 };
 
 function fakeDb({
@@ -33,6 +53,8 @@ function fakeDb({
   candidates = [],
   deletedCount = candidates.length,
   orphanedAssets = [],
+  attachments = [],
+  keptAttachmentIds = [],
 }: FakeState) {
   const feedbackTable = {
     findMany: vi.fn().mockResolvedValue(
@@ -50,7 +72,17 @@ function fakeDb({
     project: { findUnique: vi.fn().mockResolvedValue(project) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     feedback: feedbackTable,
-    asset: { findMany: vi.fn().mockResolvedValue(orphanedAssets) },
+    asset: {
+      findMany: vi.fn().mockResolvedValue(orphanedAssets),
+      deleteMany: vi.fn(),
+    },
+    attachment: {
+      findMany: vi.fn(({ where }: { where: { id?: unknown } }) =>
+        Promise.resolve(
+          where.id ? keptAttachmentIds.map((id) => ({ id })) : attachments,
+        ),
+      ),
+    },
     $transaction: vi.fn(async (run: (client: typeof tx) => Promise<unknown>) =>
       run(tx),
     ),
@@ -76,6 +108,7 @@ describe("deleteFeedbacks", () => {
   beforeEach(() => {
     vi.mocked(deleteAssets).mockClear();
     deleteSnapshots.mockClear();
+    deleteStorageObjects.mockClear();
   });
 
   it("reports an unknown project as not found", async () => {
@@ -297,5 +330,63 @@ describe("deleteFeedbacks", () => {
       "events_2",
       "audio_1",
     ]);
+  });
+
+  it("frees the files of the Attachments of the deleted feedback and of their Comments", async () => {
+    const db = fakeDb({
+      project,
+      membership: member,
+      candidates: [
+        { screenshotId: null, recordingId: null, audioSegments: [] },
+        { screenshotId: null, recordingId: null, audioSegments: [] },
+      ],
+      attachments: attachmentFiles,
+    });
+
+    await deleteFeedbacks(input, db, deleteSnapshots);
+
+    expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        OR: [
+          { feedback: { id: { in: ["feedback_1", "feedback_2"] } } },
+          {
+            comment: {
+              feedback: { id: { in: ["feedback_1", "feedback_2"] } },
+            },
+          },
+        ],
+      },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+      "attachments/org_1/attachment_2/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
+    });
+  });
+
+  it("keeps the Attachment files of a feedback restored while the deletion ran", async () => {
+    const db = fakeDb({
+      project,
+      membership: member,
+      candidates: [
+        { screenshotId: null, recordingId: null, audioSegments: [] },
+        { screenshotId: null, recordingId: null, audioSegments: [] },
+      ],
+      deletedCount: 1,
+      attachments: attachmentFiles,
+      keptAttachmentIds: ["attachment_2"],
+    });
+
+    await deleteFeedbacks(input, db, deleteSnapshots);
+
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1"] } },
+    });
   });
 });

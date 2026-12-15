@@ -1,7 +1,25 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteComment } from "./delete-comment";
+
+const { deleteStorageObjects } = vi.hoisted(() => ({
+  deleteStorageObjects: vi.fn(async () => ({ errors: [] })),
+}));
+vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
+
+const attachmentFilesOfComment = [
+  {
+    id: "attachment_1",
+    organizationId: "org_1",
+    assetId: "asset_attachment_1",
+  },
+  {
+    id: "attachment_2",
+    organizationId: "org_1",
+    assetId: "asset_attachment_2",
+  },
+];
 
 type FakeDb = NonNullable<Parameters<typeof deleteComment>[1]>;
 
@@ -35,6 +53,7 @@ function fakeDb({
     replyAnsweredAt: Date | null;
   },
   remainingReply = null as { createdAt: Date } | null,
+  attachmentFiles = [] as typeof attachmentFilesOfComment,
 } = {}) {
   const db = {
     comment: {
@@ -55,6 +74,13 @@ function fakeDb({
             : null,
         ),
     },
+    attachment: {
+      // The files as read before the deletion; gone once it ran.
+      findMany: vi.fn(({ where }: { where: { id?: unknown } }) =>
+        Promise.resolve(where.id ? [] : attachmentFiles),
+      ),
+    },
+    asset: { deleteMany: vi.fn() },
     activityEntry: { create: vi.fn() },
     agentToken: {
       findUnique: vi.fn().mockResolvedValue({ name: "Moderation bot" }),
@@ -68,6 +94,8 @@ function fakeDb({
     };
     feedback: { updateMany: ReturnType<typeof vi.fn> };
     activityEntry: { create: ReturnType<typeof vi.fn> };
+    attachment: { findMany: ReturnType<typeof vi.fn> };
+    asset: { deleteMany: ReturnType<typeof vi.fn> };
   };
 }
 
@@ -75,6 +103,10 @@ const asAuthor = { kind: "user" as const, userId: "user_1" };
 const asOther = { kind: "user" as const, userId: "user_2" };
 
 describe("deleteComment", () => {
+  beforeEach(() => {
+    deleteStorageObjects.mockClear();
+  });
+
   it("lets the author delete their Comment and records the kind and author, never the text", async () => {
     const db = fakeDb();
 
@@ -104,6 +136,33 @@ describe("deleteComment", () => {
     expect(JSON.stringify(db.activityEntry.create.mock.calls)).not.toContain(
       "card number",
     );
+  });
+
+  it("frees the files of the Comment's Attachments", async () => {
+    const db = fakeDb({ attachmentFiles: attachmentFilesOfComment });
+
+    await deleteComment({ commentId: "comment_1", actor: asAuthor }, db);
+
+    expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: { commentId: "comment_1" },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+      "attachments/org_1/attachment_2/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
+    });
+  });
+
+  it("frees no file when the Comment is refused", async () => {
+    const db = fakeDb({ attachmentFiles: attachmentFilesOfComment });
+
+    await expect(
+      deleteComment({ commentId: "comment_1", actor: asOther }, db),
+    ).rejects.toThrow();
+    expect(deleteStorageObjects).not.toHaveBeenCalled();
   });
 
   it.each(["owner", "admin"])(

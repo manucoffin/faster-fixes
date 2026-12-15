@@ -7,6 +7,7 @@ import {
   CommentAuthorKindEnum,
   CommentVisibilityEnum,
 } from "../_helpers/comment-visibility";
+import { findAttachmentFiles, freeAttachmentFiles } from "./_attachment-files";
 import { recheckAwaitingReplyAfterDeletion } from "./_awaiting-reply";
 import { type CommentEditor, findCommentForEditor } from "./_comment-writer";
 import type { DeleteCommentInput } from "./delete-comment.schema";
@@ -48,6 +49,8 @@ export async function deleteComment(
     editor.name,
   );
 
+  const attachmentFiles = await findAttachmentFiles(db, { commentId });
+
   await db.$transaction(async (tx) => {
     // A Comment deleted since the read deletes nothing and records nothing.
     const { count } = await tx.comment.deleteMany({ where: { id: commentId } });
@@ -63,6 +66,8 @@ export async function deleteComment(
       });
     }
   });
+
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { id: commentId };
 }

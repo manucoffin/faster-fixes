@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAsset } from "@/server/storage/delete-asset";
 import { prisma } from "@workspace/db";
@@ -12,6 +17,11 @@ export async function deleteVideoFeedback({
 }: {
   feedbackId: string;
 }) {
+  const attachmentFiles = await findAttachmentFiles(
+    prisma,
+    attachmentsUnderFeedback({ id: feedbackId }),
+  );
+
   const feedback = await prisma.$transaction(async (tx) => {
     await deleteWebhookEventSnapshots(
       { feedbackIds: [feedbackId] },
@@ -28,4 +38,5 @@ export async function deleteVideoFeedback({
   if (feedback.screenshotId) {
     await deleteAsset(feedback.screenshotId);
   }
+  await freeAttachmentFiles(attachmentFiles);
 }

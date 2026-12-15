@@ -12,14 +12,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
+  deleteObjectsDouble,
   FEEDBACK_ID,
   feedbackRow,
+  ORGANIZATION_ID,
   OTHER_REVIEWER_ID,
   PROJECT_ID,
   projectRow,
   resetWidgetApiDoubles,
   REVIEWER_ID,
   REVIEWER_NAME,
+  STORAGE_BUCKET,
   widgetApiPrisma,
   widgetRequest,
 } from "../_helpers/widget-api-test-doubles";
@@ -30,7 +33,14 @@ vi.mock("@workspace/db", async () => {
   return { prisma: widgetApiPrisma };
 });
 
-vi.mock("@/server/storage", () => ({ s3Client: {} }));
+vi.mock("@/server/storage", async () => {
+  const { deleteObjectsDouble } =
+    await import("../_helpers/widget-api-test-doubles");
+  return {
+    s3Client: {},
+    createStorage: () => ({ deleteMany: deleteObjectsDouble }),
+  };
+});
 
 const deleteAssetDouble = vi.fn();
 vi.mock("@/server/storage/delete-asset", () => ({
@@ -489,6 +499,47 @@ describe("DELETE /api/v1/feedback/:id", () => {
 
     expect(response.status).toBe(204);
     expect(deleteAssetDouble.mock.calls).toEqual([["events_1"], ["joined_1"]]);
+  });
+
+  it("frees the files of the Attachments of the feedback and of its Comments", async () => {
+    const attachments = [
+      {
+        id: "attachment_1",
+        organizationId: ORGANIZATION_ID,
+        assetId: "asset_a1",
+      },
+      {
+        id: "attachment_2",
+        organizationId: ORGANIZATION_ID,
+        assetId: "asset_a2",
+      },
+    ];
+    vi.stubEnv("STORAGE_BUCKET_NAME", STORAGE_BUCKET);
+    // The Attachments as read before the deletion, then gone with it.
+    widgetApiPrisma.attachment.findMany
+      .mockResolvedValueOnce(attachments)
+      .mockResolvedValueOnce([]);
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(204);
+    expect(widgetApiPrisma.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        OR: [
+          { feedback: { id: FEEDBACK_ID } },
+          { comment: { feedback: { id: FEEDBACK_ID } } },
+        ],
+      },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteObjectsDouble).toHaveBeenCalledWith(STORAGE_BUCKET, [
+      `attachments/${ORGANIZATION_ID}/attachment_1/file`,
+      `attachments/${ORGANIZATION_ID}/attachment_2/file`,
+    ]);
+    expect(widgetApiPrisma.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_a1", "asset_a2"] } },
+    });
+    vi.unstubAllEnvs();
   });
 
   it("deletes a feedback the reviewer of the token submitted", async () => {

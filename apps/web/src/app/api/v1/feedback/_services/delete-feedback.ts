@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAsset } from "@/server/storage/delete-asset";
 import { prisma } from "@workspace/db";
@@ -11,6 +16,11 @@ type DeleteFeedbackInput = {
  * so this write applies no access rule of its own.
  */
 export async function deleteFeedback({ feedbackId }: DeleteFeedbackInput) {
+  const attachmentFiles = await findAttachmentFiles(
+    prisma,
+    attachmentsUnderFeedback({ id: feedbackId }),
+  );
+
   const feedback = await prisma.$transaction(async (tx) => {
     await deleteWebhookEventSnapshots(
       { feedbackIds: [feedbackId] },
@@ -34,4 +44,5 @@ export async function deleteFeedback({ feedbackId }: DeleteFeedbackInput) {
   for (const assetId of assetIds) {
     if (assetId) await deleteAsset(assetId);
   }
+  await freeAttachmentFiles(attachmentFiles);
 }
