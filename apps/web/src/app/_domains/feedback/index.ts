@@ -21,6 +21,7 @@ export {
 } from "./_helpers/legacy-feedback-status";
 export type { GetFeedbackOutput } from "./_services/get-feedback";
 export type { VideoRead } from "./_services/_video-read";
+export type { CommentRead } from "./_services/_comment-read";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
   formatCustomMetadataLines,

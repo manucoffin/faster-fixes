@@ -63,6 +63,7 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 export const apiV2Prisma = {
   agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   activityEntry: { createMany: vi.fn() },
+  comment: { findFirst: vi.fn(), findMany: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -221,6 +222,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.findMany.mockResolvedValue([]);
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
   apiV2Prisma.feedback.count.mockResolvedValue(0);
+  apiV2Prisma.comment.findFirst.mockResolvedValue(null);
+  apiV2Prisma.comment.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
@@ -243,6 +246,66 @@ export function resetApiV2Doubles() {
         ? operations(apiV2Prisma)
         : Promise.all(operations),
   );
+}
+
+type CommentRowOverrides = {
+  feedbackId?: string;
+  visibility?: "internal" | "reviewer";
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+  editedAt?: string | null;
+  author?: CommentRowAuthor;
+};
+
+/** Who wrote a Comment row, and whether the record behind them still exists. */
+type CommentRowAuthor =
+  | { kind: "user"; id: string | null; name: string; isMember: boolean }
+  | { kind: "reviewer"; id: string; name: string }
+  | { kind: "api"; id: string | null; name: string };
+
+/** A stored Comment, as the Comment read selects it. */
+export function commentRow(
+  id: string,
+  {
+    feedbackId = "feedback_1",
+    visibility = "internal",
+    createdAt = "2026-11-04T10:00:00.000Z",
+    updatedAt,
+    editedAt = null,
+    author = {
+      kind: "user",
+      id: "user_1",
+      name: "Alex Martin",
+      isMember: true,
+    },
+  }: CommentRowOverrides = {},
+) {
+  return {
+    id,
+    feedbackId,
+    visibility,
+    body: `Comment ${id}`,
+    editedAt: editedAt === null ? null : new Date(editedAt),
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    authorKind: author.kind,
+    // The copy kept at writing: what is shown once the record is gone.
+    authorName: `${author.name} (kept)`,
+    authorUserId: author.kind === "user" ? author.id : null,
+    authorReviewerId: author.kind === "reviewer" ? author.id : null,
+    authorTokenId: author.kind === "api" ? author.id : null,
+    authorUser:
+      author.kind === "user" && author.id
+        ? {
+            name: author.name,
+            members: author.isMember ? [{ id: "member_1" }] : [],
+          }
+        : null,
+    authorReviewer: author.kind === "reviewer" ? { name: author.name } : null,
+    authorToken:
+      author.kind === "api" && author.id ? { name: author.name } : null,
+  };
 }
 
 type ApiV2RequestInit = {

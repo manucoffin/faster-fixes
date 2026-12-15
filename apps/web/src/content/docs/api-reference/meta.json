@@ -8,6 +8,7 @@
     "idempotency",
     "rate-limits",
     "v2/feedback",
+    "v2/comments",
     "v2/video",
     "v2/token",
     "v2/organization",

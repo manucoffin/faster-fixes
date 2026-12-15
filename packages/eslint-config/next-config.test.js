@@ -558,6 +558,8 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/list-videos-route.ts",
       "**/src/server/api-v2/routes/get-video-route.ts",
       "**/src/server/api-v2/routes/update-feedback-route.ts",
+      "**/src/server/api-v2/routes/list-comments-route.ts",
+      "**/src/server/api-v2/routes/get-comment-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
