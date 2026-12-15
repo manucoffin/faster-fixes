@@ -42,7 +42,7 @@ Set the values in `.env`:
 
 - `BASE_URL` and `DOMAIN_NAME`: the public URL and hostname of your instance.
 - `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`: generate each with `openssl rand -hex 32`.
-  Keep `BETTER_AUTH_SECRET` once set: rotating it signs every Member out and kills every Feedback link already sent to a Reviewer. Reviewer links keep working, but none can be copied from the dashboard again until you use **New link** on each Reviewer.
+  Keep `BETTER_AUTH_SECRET` once set: rotating it signs every Member out and kills every Feedback link and every Stop link already sent to a Reviewer. A Reviewer who stopped the emails before the rotation receives them again. Reviewer links keep working, but none can be copied from the dashboard again until you use **New link** on each Reviewer.
 - The email provider: SMTP, Resend, or Plunk. See [SMTP](#smtp) for the SMTP variables.
 
 Compose passes `.env` to the app container, so you can add any other variable from `apps/web/.env.example`, such as integration credentials or S3 storage settings. `.env.docker.example` already lists the [Transcription](#transcription) variables, commented out.

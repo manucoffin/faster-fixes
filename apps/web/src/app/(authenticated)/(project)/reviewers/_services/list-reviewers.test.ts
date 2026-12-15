@@ -1,5 +1,6 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { generateReviewerToken } from "@/app/_domains/project/_helpers/reviewer-link";
+import { fingerprintReviewerEmail } from "@/app/_domains/project/_helpers/stop-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listReviewers } from "./list-reviewers";
 
@@ -14,6 +15,7 @@ type FakeReviewer = {
   createdAt: Date;
   videoId: string | null;
   email: string | null;
+  stoppedEmailFingerprints: string[];
   feedback: { id: string }[];
   _count: { feedback: number };
 };
@@ -27,6 +29,7 @@ function reviewer(
     id,
     name: id,
     email: null,
+    stoppedEmailFingerprints: [],
     feedback: [],
     token: `token_${id}`,
     tokenEncrypted: null,
@@ -135,5 +138,28 @@ describe("listReviewers", () => {
       ["undecryptable", false],
     ]);
     expect(JSON.stringify(result)).not.toContain(raw);
+  });
+
+  it("marks a Reviewer whose current address used the Stop link", async () => {
+    const stopped = [fingerprintReviewerEmail("marie@example.com")];
+    const db = fakeDb({ id: "member_1" }, [
+      reviewer("stopped", null, {
+        email: "marie@example.com",
+        stoppedEmailFingerprints: stopped,
+      }),
+      reviewer("new_address", null, {
+        email: "marie@agency.example",
+        stoppedEmailFingerprints: stopped,
+      }),
+      reviewer("no_address", null, { stoppedEmailFingerprints: stopped }),
+    ]);
+
+    const result = await listReviewers(input, db);
+
+    expect(result.map((r) => [r.id, r.emailsStopped])).toEqual([
+      ["stopped", true],
+      ["new_address", false],
+      ["no_address", false],
+    ]);
   });
 });

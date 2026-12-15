@@ -46,7 +46,12 @@ export function ReviewersTable({
           <TableRow key={reviewer.id}>
             <TableCell className="font-medium">{reviewer.name}</TableCell>
             <TableCell className="text-muted-foreground">
-              {reviewer.email ?? "None"}
+              <div className="flex items-center gap-2">
+                <span>{reviewer.email ?? "None"}</span>
+                {reviewer.emailsStopped && (
+                  <Badge variant="outline">Emails stopped</Badge>
+                )}
+              </div>
             </TableCell>
             <TableCell>
               {reviewer.isActive ? (

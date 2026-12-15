@@ -32,6 +32,7 @@ const PRIVATE_ROUTES = [
   "/feedback/",
   "/testimonial/",
   "/privacy-notice",
+  "/stop/",
   "/login",
   "/signup",
   "/forgot-password",

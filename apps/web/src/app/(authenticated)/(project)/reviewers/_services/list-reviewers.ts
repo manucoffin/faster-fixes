@@ -1,4 +1,5 @@
 import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
+import { areReviewerEmailsStopped } from "@/app/_domains/project/_helpers/stop-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { ListReviewersInput } from "./list-reviewers.schema";
@@ -40,6 +41,7 @@ export async function listReviewers(
     id: r.id,
     name: r.name,
     email: r.email,
+    emailsStopped: areReviewerEmailsStopped(r),
     canHoldEmail: r.feedback.length === 0,
     hasLink:
       buildReviewerLink({

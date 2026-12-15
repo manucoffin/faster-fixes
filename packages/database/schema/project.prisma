@@ -57,20 +57,23 @@ model Reviewer {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  name           String
+  name                     String
   // The SHA-256 of the Reviewer token: what a request is matched against.
-  token          String  @unique
+  token                    String   @unique
   // The same token encrypted under a key derived from the auth secret
   // (ADR-0040), so the Reviewer link can be rebuilt. Null for a Reviewer
   // created before it was stored, whose link cannot be shown again.
-  tokenEncrypted String?
-  isActive       Boolean @default(true)
+  tokenEncrypted           String?
+  isActive                 Boolean  @default(true)
   // The random value every Feedback link of this Reviewer is derived from
   // (ADR-0039). "New link" replaces it with the token, killing those links.
-  linkGeneration String  @default(uuid())
+  linkGeneration           String   @default(uuid())
   // Optional, never an identity. Trimmed and lower-cased by the services. Only
   // a Widget Reviewer holds one, so the unique pair binds those only.
-  email          String?
+  email                    String?
+  // Keyed fingerprints of the addresses that used the Stop link, never the
+  // addresses themselves. An address whose fingerprint is here gets nothing.
+  stoppedEmailFingerprints String[] @default([])
 
   feedback        Feedback[]
   comments        Comment[]

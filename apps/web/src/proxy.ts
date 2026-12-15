@@ -47,6 +47,17 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
+  // The Stop link is one URL for its page and for the one-click `POST` a mail
+  // client sends (RFC 8058); a page cannot answer a `POST`, a route handler can.
+  if (request.method === "POST" && pathname.startsWith("/stop/")) {
+    return NextResponse.rewrite(
+      new URL(
+        `/api/v1/stop-link/${pathname.slice("/stop/".length)}`,
+        request.url,
+      ),
+    );
+  }
+
   // Cloud/self-hosted proxy
   if (!isCloud() && isCloudOnlyRoute(pathname)) {
     return NextResponse.redirect(new URL("/login", request.url));
