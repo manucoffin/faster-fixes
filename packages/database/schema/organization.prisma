@@ -48,6 +48,10 @@ model Member {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   role           String       @default("member")
 
+  // "Email me when a Reviewer replies on a Feedback assigned to me or that I
+  // replied on." Per Member, so per Organization.
+  emailOnReviewerReply Boolean @default(true)
+
   assignedFeedback             Feedback[]
   gitHubInstallations          GitHubInstallation[]
   linearInstallationsInstalled LinearInstallation[]

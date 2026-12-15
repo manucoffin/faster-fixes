@@ -3,7 +3,7 @@ title: Emails to Reviewers
 description: Give a reviewer an email address, send them their review link and tell them when the team replies or resolves their feedback.
 ---
 
-A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, and the emails a reviewer receives when the team replies or resolves their feedback.
+A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, the emails a reviewer receives when the team replies or resolves their feedback, and the email Members receive when a reviewer answers.
 
 ## The email address
 
@@ -79,6 +79,25 @@ The resolution waits for the same [window](#the-window) as a Reply, and is annou
 - Without a Reply, one email lists every feedback of the reviewer resolved within that window, each with its own button to its feedback page. A feedback with a Reply waiting in its own window keeps its own email.
 
 The same reasons as for a Reply mean nothing is sent, and a resolution is never announced later. Each email counts once against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers), however many feedback it lists.
+
+## When the reviewer replies
+
+When a reviewer posts a Reply on their feedback, from the feedback page or the Share link page, the Members who follow that feedback are emailed:
+
+- the Member it is assigned to;
+- every Member who wrote a Reply on it.
+
+Writing only an Internal note does not make you a recipient, and nobody is emailed because of their role: a feedback with no assignee and no Reply from the team emails nobody. Assigning a feedback sends nothing, and a Member assigned later is not emailed about Replies that came before.
+
+The email waits for the same [window](#the-window) as a Reply of the team, per feedback, so several Replies written close together arrive as one email. It holds those Replies, the reviewer's name, the project's name, a reminder of what was reported, and a button that opens the feedback in the inbox. Nothing is sent if, when the window closes, the feedback was deleted or is no longer [Awaiting reply](/docs/concepts/conversation#awaiting-reply): a Member already answered it or used **No reply needed**.
+
+These emails do not count against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers).
+
+### Turning these emails off
+
+Each Member decides for themselves, in the **Notifications** section of the [Organization](https://faster-fixes.com/organization?tab=notifications) page, with **Email me when a Reviewer replies on a Feedback assigned to me or that I replied on.** It is on by default and open to every role. It applies to the organization it was set in and to no other: a Member of two organizations sets it in each.
+
+The switch is read when the window closes, so turning it off stops an email that was already waiting. Every one of these emails links to the switch from its footer.
 
 ## Stopping the emails
 

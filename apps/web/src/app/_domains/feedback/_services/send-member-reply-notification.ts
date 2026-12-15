@@ -7,6 +7,7 @@ import {
   type MemberReplyNotificationEmailProps,
 } from "@/lib/mailer/templates/member-reply-notification";
 import type { Mailer } from "@/lib/mailer/types";
+import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { prisma } from "@workspace/db";
 import { createElement } from "react";
 import Markdown from "react-markdown";
@@ -31,8 +32,9 @@ export type SendMemberReplyNotificationDeps = {
  * and moves that time to the latest of them whether or not anything is sent,
  * so no Reply is announced twice and a Member assigned later receives nothing
  * for earlier ones. The recipients are the assignee and every User who wrote
- * a Reply on the Feedback, still Members of the Organization; an Internal note
- * makes no recipient and there is no fallback. Outside the Email ceiling.
+ * a Reply on the Feedback, still Members of the Organization with their
+ * switch on as the window closes; an Internal note makes no recipient and
+ * there is no fallback. Outside the Email ceiling.
  */
 export async function sendMemberReplyNotification(
   { feedbackId }: { feedbackId: string },
@@ -51,7 +53,13 @@ export async function sendMemberReplyNotification(
       membersNotifiedAt: true,
       assigneeId: true,
       reviewer: { select: { name: true } },
-      project: { select: { name: true, organizationId: true } },
+      project: {
+        select: {
+          name: true,
+          organizationId: true,
+          organization: { select: { name: true } },
+        },
+      },
     },
   });
   if (!feedback) return { sent: false, reason: "feedback_gone" } as const;
@@ -111,6 +119,8 @@ export async function sendMemberReplyNotification(
           feedback,
           baseUrl === undefined ? {} : { baseUrl },
         ),
+        organizationName: feedback.project.organization.name,
+        notificationSettingsUrl: `${baseUrl ?? getAuthBaseUrl()}/organization?tab=notifications`,
       },
     ),
   );
@@ -139,7 +149,8 @@ export async function sendMemberReplyNotification(
 
 /**
  * The assignee and every User who wrote a Reply on the Feedback, kept only if
- * still a Member of the Organization, as distinct addresses.
+ * still a Member of the Organization and if their switch is on, as distinct
+ * addresses.
  */
 async function readRecipients(
   db: typeof prisma,
@@ -167,6 +178,7 @@ async function readRecipients(
   const members = await db.member.findMany({
     where: {
       organizationId,
+      emailOnReviewerReply: true,
       OR: [
         ...(assigneeId ? [{ id: assigneeId }] : []),
         ...(authorUserIds.length > 0

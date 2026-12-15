@@ -14,6 +14,7 @@ import { OrganizationGeneralTab } from "./general/organization-general-tab.clien
 import { LeaveOrganizationSection } from "./leave-organization/leave-organization-section.client";
 import { InviteMemberButton } from "./members/invite-member-button.client";
 import { OrganizationMembersTab } from "./members/organization-members-tab.client";
+import { NotificationPreferences } from "./notification-preferences.client";
 
 export function OrganizationTabs() {
   const { data: memberRole } = useActiveMemberRole();
@@ -27,6 +28,8 @@ export function OrganizationTabs() {
   if (!showManagementTabs) {
     return (
       <div className="flex flex-col gap-12">
+        <NotificationPreferences />
+
         <DashboardSection
           title="Leave organization"
           description="Leave this organization if you no longer wish to be a member"
@@ -45,6 +48,7 @@ export function OrganizationTabs() {
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>
 
         {tab === "members" && <InviteMemberButton />}
@@ -56,6 +60,10 @@ export function OrganizationTabs() {
 
       <TabsContent value="members" className="mt-6">
         <OrganizationMembersTab />
+      </TabsContent>
+
+      <TabsContent value="notifications" className="mt-6">
+        <NotificationPreferences />
       </TabsContent>
     </Tabs>
   );

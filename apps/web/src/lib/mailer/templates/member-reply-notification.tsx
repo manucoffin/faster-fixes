@@ -5,6 +5,7 @@ import {
   Head,
   Hr,
   Html,
+  Link,
   Section,
   Tailwind,
   Text,
@@ -28,6 +29,10 @@ export type MemberReplyNotificationEmailProps = {
   replies: MemberReplyNotificationReply[];
   /** Opens the Feedback in the dashboard. */
   feedbackUrl: string;
+  /** The Organization the Member receives this email as a Member of. */
+  organizationName: string;
+  /** Opens the Notifications section, where the Member turns these off. */
+  notificationSettingsUrl: string;
 };
 
 /**
@@ -41,6 +46,8 @@ export function MemberReplyNotificationEmail({
   feedbackReminder,
   replies,
   feedbackUrl,
+  organizationName,
+  notificationSettingsUrl,
 }: MemberReplyNotificationEmailProps) {
   const heading =
     replies.length === 1
@@ -89,7 +96,16 @@ export function MemberReplyNotificationEmail({
 
               <Text className="mt-0 mb-[8px] text-[12px] text-muted-foreground">
                 You receive this email because this feedback is assigned to you
-                or you replied on it.
+                or you replied on it, in {organizationName}.
+              </Text>
+              <Text className="mt-0 mb-0 text-[12px] text-muted-foreground">
+                <Link
+                  href={notificationSettingsUrl}
+                  className="text-muted-foreground underline"
+                >
+                  Manage your notification settings
+                </Link>
+                .
               </Text>
             </Section>
           </Container>

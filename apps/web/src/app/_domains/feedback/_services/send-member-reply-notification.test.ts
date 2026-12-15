@@ -23,6 +23,7 @@ type StoredMember = {
   organizationId: string;
   userId: string;
   email: string;
+  emailOnReviewerReply: boolean;
 };
 
 type StoredFeedback = {
@@ -47,6 +48,7 @@ type CommentWhere = {
 
 type MemberWhere = {
   organizationId: string;
+  emailOnReviewerReply: true;
   OR: ({ id: string } | { userId: { in: string[] } })[];
 };
 
@@ -79,12 +81,18 @@ function teamReply(id: string, userId: string, minutes: number) {
   });
 }
 
-function member(id: string, userId: string, organizationId = "org_1") {
+function member(
+  id: string,
+  userId: string,
+  organizationId = "org_1",
+  emailOnReviewerReply = true,
+) {
   return {
     id,
     organizationId,
     userId,
     email: `${userId}@acme.test`,
+    emailOnReviewerReply,
   } satisfies StoredMember;
 }
 
@@ -117,6 +125,7 @@ function fakeWorld({
     ...overrides,
   };
   const comments_ = [...comments];
+  const members_ = [...members];
   const sent: MailOptions[] = [];
   const emailCeilingUnitCreate = vi.fn();
 
@@ -128,7 +137,11 @@ function fakeWorld({
           : {
               ...feedback,
               reviewer: { name: "Marie Client" },
-              project: { name: "Marketing site", organizationId: "org_1" },
+              project: {
+                name: "Marketing site",
+                organizationId: "org_1",
+                organization: { name: "Acme Studio" },
+              },
             },
       ),
       updateMany: vi.fn(
@@ -179,10 +192,11 @@ function fakeWorld({
     },
     member: {
       findMany: vi.fn(async ({ where }: { where: MemberWhere }) =>
-        members
+        members_
           .filter(
             (row) =>
               row.organizationId === where.organizationId &&
+              row.emailOnReviewerReply === where.emailOnReviewerReply &&
               where.OR.some((condition) =>
                 "id" in condition
                   ? row.id === condition.id
@@ -206,6 +220,7 @@ function fakeWorld({
   return {
     feedback,
     comments: comments_,
+    members: members_,
     sent,
     emailCeilingUnitCreate,
     /** Closes the window of the email to Members on `feedback_1`. */
@@ -364,6 +379,65 @@ describe("sendMemberReplyNotification", () => {
     await world.closeWindow();
 
     expect(world.sent).toEqual([]);
+  });
+
+  it("sends nothing to a Member whose switch is off", async () => {
+    const world = fakeWorld({
+      comments: [teamReply("team_1", "user_lea", 1), comment("reply_1")],
+      feedback: { replyAnsweredAt: at(1) },
+      members: [
+        member("member_paul", "user_paul", "org_1", false),
+        member("member_lea", "user_lea"),
+      ],
+    });
+
+    await world.closeWindow();
+
+    expect(world.sent.map((email) => email.to)).toEqual(["user_lea@acme.test"]);
+  });
+
+  it("reads the switch as the window closes, so a Member who turned it off during the window receives nothing", async () => {
+    const world = fakeWorld();
+    // The Reply was posted while the switch was on; Paul turns it off before
+    // the window closes.
+    const paul = world.members.find((row) => row.id === "member_paul");
+    if (paul) paul.emailOnReviewerReply = false;
+
+    await expect(world.closeWindow()).resolves.toEqual({
+      sent: false,
+      reason: "no_recipient",
+    });
+    expect(world.sent).toEqual([]);
+  });
+
+  it("follows the switch of the Organization of the Feedback, not another one", async () => {
+    const world = fakeWorld({
+      members: [
+        member("member_paul", "user_paul"),
+        member("member_paul_elsewhere", "user_paul", "org_2", false),
+      ],
+    });
+
+    await world.closeWindow();
+
+    expect(world.sent.map((email) => email.to)).toEqual([
+      "user_paul@acme.test",
+    ]);
+  });
+
+  it("links to the Notifications section from its footer", async () => {
+    const world = fakeWorld();
+
+    await world.closeWindow();
+
+    const email = world.sent[0];
+    expect(email?.body).toContain(
+      "https://app.example.com/organization?tab=notifications",
+    );
+    expect(email?.body).toContain("Acme Studio");
+    expect(email?.text).toContain(
+      "https://app.example.com/organization?tab=notifications",
+    );
   });
 
   it("does not announce a Reply already announced", async () => {
