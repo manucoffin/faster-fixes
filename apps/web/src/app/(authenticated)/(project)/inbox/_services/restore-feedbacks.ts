@@ -4,6 +4,7 @@ import {
   type StatusConvergence,
 } from "@/app/_domains/integration/_services/update-status";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import type { ActorOf } from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import type { RestoreFeedbacksInput } from "./restore-feedbacks.schema";
 
@@ -12,8 +13,8 @@ export async function restoreFeedbacks(
   {
     projectId,
     feedbackIds,
-    userId,
-  }: RestoreFeedbacksInput & { userId: string },
+    actor,
+  }: RestoreFeedbacksInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
 ) {
@@ -29,7 +30,7 @@ export async function restoreFeedbacks(
   // Membership in the Project's Organization needs the loaded Project, so the
   // denial lives here rather than at the transport edge.
   const membership = await db.member.findFirst({
-    where: { organizationId: project.organizationId, userId },
+    where: { organizationId: project.organizationId, userId: actor.userId },
   });
 
   if (!membership) {
@@ -59,7 +60,7 @@ export async function restoreFeedbacks(
       feedbackIds: targetIds,
       status: "new",
       onlyFrom: "archived",
-      actor: "user",
+      actor,
     },
     convergence,
   );

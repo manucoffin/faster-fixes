@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { readReviewerIdentity } from "../../_helpers/reviewer-identity";
 import type {
-  ReviewFeedbackItem,
+  ReviewFeedbackWrite,
   ReviewPageData,
 } from "../../_types/review-page-data";
 import { getReviewPageQueryKey } from "./use-review-page-query";
@@ -58,7 +58,7 @@ export function useOwnFeedbackMutations({
 
   const editFeedback = useMutation({
     mutationFn: ({ comment }: UpdateVideoFeedbackInput) =>
-      sendReviewRequest<ReviewFeedbackItem>(secret, path, {
+      sendReviewRequest<ReviewFeedbackWrite>(secret, path, {
         method: "PATCH",
         headers: {
           "content-type": "application/json",
@@ -70,7 +70,8 @@ export function useOwnFeedbackMutations({
       updatePageData((page) => ({
         ...page,
         feedback: page.feedback.map((item) =>
-          item.id === updated.id ? updated : item,
+          // The edit answers no Replies: the card keeps its own.
+          item.id === updated.id ? { ...item, ...updated } : item,
         ),
       }));
     },

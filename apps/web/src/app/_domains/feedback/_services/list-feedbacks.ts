@@ -5,11 +5,15 @@ import type { Prisma } from "@workspace/db/types";
 import type { FeedbackStatus } from "../_types/feedback-status";
 import { feedbackReadInclude, toFeedbackRead } from "./_feedback-read";
 
-type FeedbackSortField = "createdAt" | "updatedAt";
+type FeedbackSortField = "createdAt" | "updatedAt" | "awaitingReplySince";
 type SortDirection = "asc" | "desc";
 
-/** Where the previous page stopped: the last row's sort value and id. */
-type FeedbackListPosition = { value: Date; id: string };
+/**
+ * Where the previous page stopped: the last row's sort value and id. The
+ * value is `null` only on `awaitingReplySince`, for a Feedback not Awaiting
+ * reply.
+ */
+type FeedbackListPosition = { value: Date | null; id: string };
 
 type ListFeedbacksInput = {
   /** The Projects the caller may read: the list's whole scope. */
@@ -17,6 +21,8 @@ type ListFeedbacksInput = {
   statuses?: FeedbackStatus[];
   pageUrls?: string[];
   videoIds?: string[];
+  /** Omitted: Awaiting reply or not. */
+  awaitingReply?: boolean;
   sort: { field: FeedbackSortField; direction: SortDirection };
   /** `null` for the first page. */
   after: FeedbackListPosition | null;
@@ -26,19 +32,34 @@ type ListFeedbacksInput = {
 /**
  * Keyset condition for the rows after `after` in the list's order: the sort
  * value strictly past it, or equal to it with the id past it, so rows sharing
- * a timestamp are neither skipped nor repeated.
+ * a timestamp are neither skipped nor repeated. A `null` value sorts last in
+ * both directions, so past a dated row come the undated ones too.
  */
 function afterPosition(
   { field, direction }: ListFeedbacksInput["sort"],
   after: FeedbackListPosition,
 ): Prisma.FeedbackWhereInput {
   const past = direction === "desc" ? "lt" : "gt";
+  if (after.value === null) {
+    return { [field]: null, id: { [past]: after.id } };
+  }
   return {
     OR: [
       { [field]: { [past]: after.value } },
       { [field]: after.value, id: { [past]: after.id } },
+      ...(field === "awaitingReplySince" ? [{ [field]: null }] : []),
     ],
   };
+}
+
+/** Sorted on Awaiting reply, a Feedback not Awaiting reply comes last. */
+function orderBy({ field, direction }: ListFeedbacksInput["sort"]) {
+  return [
+    field === "awaitingReplySince"
+      ? { [field]: { sort: direction, nulls: "last" as const } }
+      : { [field]: direction },
+    { id: direction },
+  ];
 }
 
 /**
@@ -52,6 +73,7 @@ export async function listFeedbacks(
     statuses,
     pageUrls,
     videoIds,
+    awaitingReply,
     sort,
     after,
     limit,
@@ -64,9 +86,12 @@ export async function listFeedbacks(
       ...(statuses ? { status: { in: statuses } } : {}),
       ...(pageUrls ? { pageUrl: { in: pageUrls } } : {}),
       ...(videoIds ? { videoId: { in: videoIds } } : {}),
+      ...(awaitingReply === undefined
+        ? {}
+        : { awaitingReplySince: awaitingReply ? { not: null } : null }),
       ...(after ? afterPosition(sort, after) : {}),
     },
-    orderBy: [{ [sort.field]: sort.direction }, { id: sort.direction }],
+    orderBy: orderBy(sort),
     // One row past the page tells whether another page follows.
     take: limit + 1,
     include: feedbackReadInclude,

@@ -29,7 +29,7 @@ Scopes come in one `read` / `write` pair per resource:
 | Webhooks  | `webhooks:read`  | `webhooks:write`  |
 | Comments  | `comments:read`  | `comments:write`  |
 
-`comments:reply` lets a token reply to a Comment. It requires `comments:write`.
+`comments:reply` lets a token write a Reply, which the Reviewer of the Feedback reads, and read the Feedback link. It requires `comments:write`. See [Comments](/docs/api-reference/comments) for what each `comments:*` scope allows.
 
 `write` does not include `read`. A token that updates Feedback and also reads it needs both `feedbacks:write` and `feedbacks:read`.
 

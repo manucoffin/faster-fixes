@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
       projectId,
       projectIds: agentToken.projects.map((covered) => covered.id),
       organizationId: agentToken.organizationId,
+      apiToken: { id: agentToken.id, name: agentToken.name },
       reviewerName: reviewer_name,
       source,
       items: feedbacks,

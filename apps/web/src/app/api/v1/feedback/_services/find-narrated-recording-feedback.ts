@@ -18,6 +18,8 @@ export async function findNarratedRecordingFeedback({
 }: FindNarratedRecordingFeedbackInput) {
   const feedback = await prisma.feedback.findFirst({
     where: { projectId, recordingClientId },
+    // Awaiting reply is never selected on a path that serves a Reviewer.
+    omit: { awaitingReplySince: true, replyAnsweredAt: true },
     include: { reviewer: { select: { id: true, name: true } } },
   });
 

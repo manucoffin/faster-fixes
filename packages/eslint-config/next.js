@@ -34,6 +34,9 @@ const schemaPurityOptions = {
     // A pure string helper: the domain schema normalises a host name inside a
     // `transform`, and the helper has no import of its own.
     "/_domains/project/_helpers/normalize-domain$",
+    // The Comment visibility enum and body limit: the module imports nothing
+    // but `zod`.
+    "/_domains/feedback/_helpers/comment-visibility$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
@@ -117,6 +120,7 @@ const serviceVerbOptions = {
     "delete",
     "disable",
     "disconnect",
+    "dismiss",
     "enable",
     "expire",
     "handle",
@@ -241,14 +245,14 @@ const layerImportRows = [
   {
     name: "a helper is pure",
     sourcePathPattern: "(^|/)_helpers/",
-    // The seven modules that build a response or a request rather than doing
+    // The eight modules that build a response or a request rather than doing
     // IO. `_helpers/` purity is about IO, and `NextResponse.json(…)` is a value
     // constructor, so each of these is a pure function that happens to name a
     // framework type. Named file by file so the exception cannot grow into a
     // pattern.
     //
-    // The four mappers are the scope-local error responses of the published
-    // APIs: the widget, agent and review contracts are bodies that clients
+    // The five mappers are the scope-local error responses of the published
+    // APIs: the widget, agent, review and Feedback page contracts are bodies that clients
     // already parse, so they are written once per scope rather than per route
     // (ADR-0012). The three test-double modules build a `NextRequest` fixture
     // and nothing under `src/` imports them at runtime.
@@ -260,6 +264,7 @@ const layerImportRows = [
       "/src/app/api/v1/feedback/_helpers/widget-api-test-doubles\\.ts$",
       "/src/app/api/v1/review/_helpers/review-error\\.ts$",
       "/src/app/api/v1/review/_helpers/review-api-test-doubles\\.ts$",
+      "/src/app/api/v1/feedback-link/_helpers/feedback-link-error\\.ts$",
     ],
     forbiddenPatterns: [
       "^@workspace/db(/|$)",
@@ -365,7 +370,8 @@ const serverDeepImportExemptions = [
   // which a barrel never exports.
   "**/src/server/trpc/routers/_app.ts",
   // Composition: the Better Auth database hooks call the Organization slug
-  // service on sign-up and pick the Organization a new session opens on.
+  // service on sign-up, pick the Organization a new session opens on, and
+  // rewrite a deleted User's name copies on Comments and Activity entries.
   "**/src/server/auth/config/database-hooks.ts",
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted.
@@ -379,6 +385,11 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/list-videos-route.ts",
   "**/src/server/api-v2/routes/get-video-route.ts",
   "**/src/server/api-v2/routes/update-feedback-route.ts",
+  "**/src/server/api-v2/routes/list-comments-route.ts",
+  "**/src/server/api-v2/routes/get-comment-route.ts",
+  "**/src/server/api-v2/routes/create-comment-route.ts",
+  "**/src/server/api-v2/routes/update-comment-route.ts",
+  "**/src/server/api-v2/routes/delete-comment-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

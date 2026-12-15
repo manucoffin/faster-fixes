@@ -26,8 +26,13 @@ export async function listFeedbacks({
     },
     orderBy: { createdAt: "desc" },
     // Keep the heavy Diagnostic Trail out of the widget's hot read path, and
-    // Custom metadata away from Reviewers (ADR-0018).
-    omit: { diagnosticTrail: true, customMetadata: true },
+    // Custom metadata and Awaiting reply away from Reviewers (ADR-0018).
+    omit: {
+      diagnosticTrail: true,
+      customMetadata: true,
+      awaitingReplySince: true,
+      replyAnsweredAt: true,
+    },
     include: {
       reviewer: { select: { id: true, name: true } },
       screenshot: { select: { key: true, provider: true, bucket: true } },

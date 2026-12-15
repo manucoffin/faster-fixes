@@ -4,8 +4,10 @@ import type {
   IssueReference,
   MirroredIssueLink,
   StatusChangedEventData,
+  StatusActor,
   StatusConvergence,
 } from "./update-status";
+import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
 
 /** A stored Issue link: its Feedback's Status is read from the Feedback. */
 export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
@@ -15,7 +17,10 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
 /**
  * Status convergence over a map of Feedback Statuses, for tests: `statuses`
  * holds what was written, `issueLinks` the Issue link updates recorded with
- * it, `links` the stored Issue links, and `events` what was emitted.
+ * it, `links` the stored Issue links, `actors` the Actor each write received,
+ * `activityEntries` the Activity entries recorded with each write,
+ * `detachedLinks` the Issue links detached, and
+ * `events` what was emitted.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
@@ -25,6 +30,11 @@ export function inMemoryStatusConvergence(
   const links = new Map(initialLinks.map((link) => [link.id, { ...link }]));
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
+  const actors: StatusActor[] = [];
+  const detachedLinks: Pick<MirroredIssueLink, "tracker" | "id">[] = [];
+  const activityEntries: (ReturnType<typeof toStatusChangedEntries>[number] & {
+    actor: StatusActor;
+  })[] = [];
 
   function recordIssueLink({ tracker, id, data }: IssueLinkUpdate) {
     const stored = links.get(id);
@@ -45,7 +55,8 @@ export function inMemoryStatusConvergence(
 
   const convergence: StatusConvergence = {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink }) {
+      writeStatuses({ feedbackIds, status, from, issueLink, actor }) {
+        actors.push(actor);
         const written = [...new Set(feedbackIds)].flatMap((id) => {
           const previousStatus = statuses.get(id);
           if (!previousStatus || (from && !from.includes(previousStatus))) {
@@ -54,6 +65,12 @@ export function inMemoryStatusConvergence(
           return [{ id, previousStatus }];
         });
         for (const { id } of written) statuses.set(id, status);
+        activityEntries.push(
+          ...toStatusChangedEntries(written, status).map((entry) => ({
+            ...entry,
+            actor,
+          })),
+        );
         if (issueLink) {
           issueLinks.push(issueLink);
           recordIssueLink(issueLink);
@@ -91,7 +108,7 @@ export function inMemoryStatusConvergence(
         return Promise.resolve();
       },
       detachIssueLink(link) {
-        links.delete(link.id);
+        if (links.delete(link.id)) detachedLinks.push(link);
         return Promise.resolve();
       },
     },
@@ -100,5 +117,14 @@ export function inMemoryStatusConvergence(
     },
   };
 
-  return { ...convergence, statuses, issueLinks, links, events };
+  return {
+    ...convergence,
+    statuses,
+    issueLinks,
+    links,
+    events,
+    actors,
+    activityEntries,
+    detachedLinks,
+  };
 }

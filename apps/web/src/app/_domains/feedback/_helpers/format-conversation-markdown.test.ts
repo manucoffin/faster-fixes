@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import { formatConversationMarkdown } from "./format-conversation-markdown";
+
+const reply = {
+  visibility: "reviewer" as const,
+  body: "Still broken on Safari.\n\nSee the second tab.",
+  author: { kind: "reviewer" as const, id: "reviewer_1", name: "Dana" },
+  createdAt: new Date("2026-11-04T10:00:00.000Z"),
+  editedAt: null,
+};
+
+const note = {
+  visibility: "internal" as const,
+  body: "Fixed in the release branch.",
+  author: { kind: "api" as const, id: "token_1", name: "Release bot" },
+  createdAt: new Date("2026-11-04T11:00:00.000Z"),
+  editedAt: new Date("2026-11-04T11:05:00.000Z"),
+};
+
+describe("formatConversationMarkdown", () => {
+  it("labels each Comment with its author and its visibility, oldest first", () => {
+    expect(formatConversationMarkdown([reply, note])).toBe(
+      [
+        "## Conversation",
+        "",
+        "**Dana** (Reviewer) · Reply, shown to the Reviewer · 2026-11-04T10:00:00.000Z",
+        "",
+        "> Still broken on Safari.",
+        ">",
+        "> See the second tab.",
+        "",
+        "**Release bot** (API) · Internal note, not shown to the Reviewer · 2026-11-04T11:00:00.000Z, edited",
+        "",
+        "> Fixed in the release branch.",
+      ].join("\n"),
+    );
+  });
+
+  it("says when the Feedback has no Comment", () => {
+    expect(formatConversationMarkdown([])).toBe(
+      "## Conversation\n\nNo Comments yet.",
+    );
+  });
+
+  it("points to the Comments list when the section stops short", () => {
+    expect(formatConversationMarkdown([reply], { hasMore: true })).toContain(
+      "More Comments follow.",
+    );
+  });
+});

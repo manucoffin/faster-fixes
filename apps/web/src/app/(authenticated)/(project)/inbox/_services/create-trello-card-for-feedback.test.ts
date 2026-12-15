@@ -80,7 +80,7 @@ describe("createTrelloCardForFeedback", () => {
     ).resolves.toEqual({ queued: true });
     expect(send).toHaveBeenCalledWith({
       name: "feedback/integration-issue-requested",
-      data: { feedbackId: "feedback_1", target: "trello" },
+      data: { feedbackId: "feedback_1", target: "trello", userId: "user_1" },
     });
   });
 });

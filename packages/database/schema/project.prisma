@@ -57,11 +57,16 @@ model Reviewer {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  name     String
-  token    String  @unique
-  isActive Boolean @default(true)
+  name           String
+  token          String  @unique
+  isActive       Boolean @default(true)
+  // The random value every Feedback link of this Reviewer is derived from
+  // (ADR-0039). "New link" replaces it with the token, killing those links.
+  linkGeneration String  @default(uuid())
 
-  feedback Feedback[]
+  feedback        Feedback[]
+  comments        Comment[]
+  activityEntries ActivityEntry[]
 
   @@unique([videoId, name])
   @@index([projectId])
@@ -87,6 +92,9 @@ model Feedback {
 
   status      String  @default("new")
   description String
+  // Where the Feedback came from: "widget", "video" or "import". Set by every
+  // creation path, never changed. No default, so a new path must choose one.
+  origin      String
   pageUrl     String?
 
   clickX   Float?
@@ -167,6 +175,15 @@ model Feedback {
   assigneeId String?
   assignee   Member? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
 
+  // Awaiting reply, written by the feedback domain's Awaiting reply module
+  // only. `awaitingReplySince` is the time of the oldest unanswered Reply of
+  // the Reviewer, null when the Feedback is not Awaiting reply.
+  // `replyAnsweredAt` is the last time the team answered (a Reply, "No reply
+  // needed", a change to resolved or Archived), and only moves forward. Never
+  // selected on a path that serves a Reviewer.
+  awaitingReplySince DateTime?
+  replyAnsweredAt    DateTime?
+
   issueLink       FeedbackIssueLink?
   linearIssueLink FeedbackLinearIssueLink?
   jiraIssueLink   FeedbackJiraIssueLink?
@@ -174,12 +191,15 @@ model Feedback {
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
   webhookEvents   WebhookEvent[]
+  comments        Comment[]
+  activityEntries ActivityEntry[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])
   @@index([reviewerId])
   @@index([assigneeId])
   @@index([videoId])
+  @@index([projectId, awaitingReplySince])
   @@map("feedback")
 }
 

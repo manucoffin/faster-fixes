@@ -12,6 +12,14 @@ export type ReviewVideo = {
   posterUrl: string | null;
 };
 
+/** A Reply under a Feedback, shaped for a Reviewer. `createdAt` is ISO. */
+export type ReviewReply = {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: { kind: "team" | "reviewer"; name: string };
+};
+
 export type ReviewFeedbackItem = VideoSelection & {
   id: string;
   status: FeedbackStatus;
@@ -21,7 +29,12 @@ export type ReviewFeedbackItem = VideoSelection & {
   createdAt: string;
   startMs: number;
   endMs: number | null;
+  /** Oldest first. Internal notes never reach the page. */
+  replies: ReviewReply[];
 };
+
+/** A Feedback as its create and edit answer it: without its Replies. */
+export type ReviewFeedbackWrite = Omit<ReviewFeedbackItem, "replies">;
 
 /** The body of `GET /api/v1/review/{secret}`, as the review page reads it. */
 export type ReviewPageData = {

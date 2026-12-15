@@ -7,11 +7,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
+  commentRow,
   CREATED_AT,
   FEEDBACK_ID,
   feedbackRow,
   OTHER_REVIEWER_ID,
   OTHER_REVIEWER_NAME,
+  ORGANIZATION_NAME,
   OTHER_REVIEWER_SECRET,
   otherReviewerRow,
   resetReviewApiDoubles,
@@ -160,6 +162,7 @@ describe("GET /api/v1/review/:secret", () => {
         endMs: null,
         point: { x: 0.25, y: 0.5 },
         area: null,
+        replies: [],
       },
       {
         id: "feedback_2",
@@ -177,6 +180,7 @@ describe("GET /api/v1/review/:secret", () => {
         endMs: 12_500,
         point: null,
         area: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 },
+        replies: [],
       },
       {
         id: "feedback_3",
@@ -194,6 +198,7 @@ describe("GET /api/v1/review/:secret", () => {
         endMs: null,
         point: null,
         area: null,
+        replies: [],
       },
     ]);
   });
@@ -209,6 +214,131 @@ describe("GET /api/v1/review/:secret", () => {
 
     const body = await bodyOf(response);
     expect(body.feedback.map((item) => item.id)).toEqual([FEEDBACK_ID]);
+  });
+
+  it("carries the Replies under each Feedback, oldest first, with author and date", async () => {
+    reviewApiTables.reviewers.push(otherReviewerRow());
+    reviewApiTables.feedbacks = [
+      feedbackRow(),
+      feedbackRow({
+        id: "feedback_2",
+        reviewerId: OTHER_REVIEWER_ID,
+        reviewer: { id: OTHER_REVIEWER_ID, name: OTHER_REVIEWER_NAME },
+      }),
+    ];
+    reviewApiTables.comments = [
+      commentRow({
+        id: "comment_reviewer",
+        body: "Still there in cut 3.",
+        createdAt: new Date("2026-01-04T00:00:00.000Z"),
+      }),
+      commentRow({
+        id: "comment_member",
+        body: "Which second exactly?",
+        createdAt: new Date("2026-01-03T00:00:00.000Z"),
+        authorKind: "user",
+        authorName: "Alex Martin",
+        authorReviewer: null,
+        authorUser: { name: "Alex Martin" },
+      }),
+      commentRow({
+        id: "comment_other",
+        feedbackId: "feedback_2",
+        body: "Thanks.",
+        authorName: OTHER_REVIEWER_NAME,
+        authorReviewer: { name: OTHER_REVIEWER_NAME },
+      }),
+    ];
+
+    const response = await readReview();
+
+    const body = (await response.json()) as {
+      feedback: { id: string; replies: unknown[] }[];
+    };
+    expect(body.feedback.map(({ id, replies }) => ({ id, replies }))).toEqual([
+      {
+        id: FEEDBACK_ID,
+        replies: [
+          {
+            id: "comment_member",
+            body: "Which second exactly?",
+            createdAt: "2026-01-03T00:00:00.000Z",
+            author: { kind: "team", name: "Alex Martin" },
+          },
+          {
+            id: "comment_reviewer",
+            body: "Still there in cut 3.",
+            createdAt: "2026-01-04T00:00:00.000Z",
+            author: { kind: "reviewer", name: REVIEWER_NAME },
+          },
+        ],
+      },
+      {
+        id: "feedback_2",
+        replies: [
+          {
+            id: "comment_other",
+            body: "Thanks.",
+            createdAt: CREATED_AT.toISOString(),
+            author: { kind: "reviewer", name: OTHER_REVIEWER_NAME },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("never carries an Internal note", async () => {
+    reviewApiTables.feedbacks = [feedbackRow()];
+    reviewApiTables.comments = [
+      commentRow({
+        id: "comment_note",
+        visibility: "internal",
+        body: "Client is on an old build.",
+        authorKind: "user",
+        authorUser: { name: "Alex Martin" },
+      }),
+    ];
+
+    const response = await readReview();
+
+    const text = await response.text();
+    expect(text).not.toContain("comment_note");
+    expect(text).not.toContain("old build");
+  });
+
+  it("signs a Reply written through an API token with the Organization's name", async () => {
+    reviewApiTables.feedbacks = [feedbackRow()];
+    reviewApiTables.comments = [
+      commentRow({
+        authorKind: "api",
+        authorName: "Release bot",
+        authorReviewer: null,
+      }),
+    ];
+
+    const response = await readReview();
+
+    const body = (await response.json()) as {
+      feedback: { replies: { author: unknown }[] }[];
+    };
+    expect(body.feedback[0]?.replies[0]?.author).toEqual({
+      kind: "team",
+      name: ORGANIZATION_NAME,
+    });
+    expect(JSON.stringify(body)).not.toContain("Release bot");
+  });
+
+  it("carries the Replies while annotations are closed", async () => {
+    reviewApiTables.videos = [videoRow({ annotationsOpen: false })];
+    reviewApiTables.feedbacks = [feedbackRow()];
+    reviewApiTables.comments = [commentRow()];
+
+    const response = await readReview();
+
+    const body = (await response.json()) as {
+      feedback: { replies: unknown[] }[];
+    };
+    expect(body.feedback[0]?.replies).toHaveLength(1);
   });
 
   it("answers 404 link_not_found for an unknown secret", async () => {

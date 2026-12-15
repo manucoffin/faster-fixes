@@ -212,6 +212,28 @@ describe("PATCH /api/v1/review/:secret/feedbacks/:id", () => {
     });
   });
 
+  it("records the edit with the Reviewer as Actor", async () => {
+    await patchFeedback({ comment: "The logo jumps" });
+
+    expect(reviewApiTables.activityEntries).toEqual([
+      expect.objectContaining({
+        feedbackId: FEEDBACK_ID,
+        type: "feedback.description_edited",
+        data: {},
+        actorKind: "reviewer",
+        actorReviewerId: REVIEWER_ID,
+        actorName: REVIEWER_NAME,
+      }),
+    ]);
+  });
+
+  it("records nothing when the Description is sent unchanged", async () => {
+    const response = await patchFeedback({ comment: "The logo jumps here" });
+
+    expect(response.status).toBe(200);
+    expect(reviewApiTables.activityEntries).toEqual([]);
+  });
+
   it("answers the Screenshot URL signed for one hour", async () => {
     reviewApiTables.feedbacks = [
       feedbackRow({

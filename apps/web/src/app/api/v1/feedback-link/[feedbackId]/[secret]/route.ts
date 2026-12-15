@@ -1,0 +1,50 @@
+/**
+ * The Feedback page's read: what a Reviewer sees of one Feedback, keyed by its
+ * Feedback link. Not part of the public API and not in the OpenAPI document.
+ * No account and no CORS rule: the page is same-origin.
+ */
+
+import { findLinkedFeedback } from "@/app/_domains/feedback/_services/find-linked-feedback";
+import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import {
+  FEEDBACK_PAGE_HEADERS,
+  feedbackLinkNotFound,
+  feedbackLinkRateLimitResponse,
+} from "../../_helpers/feedback-link-error";
+
+type RouteParams = {
+  params: Promise<{ feedbackId: string; secret: string }>;
+};
+
+// GET /api/v1/feedback-link/:feedbackId/:secret — the Feedback page's data
+export async function GET(_req: NextRequest, { params }: RouteParams) {
+  const { feedbackId, secret } = await params;
+
+  const feedback = await findLinkedFeedback({ feedbackId, secret });
+  if (!feedback) return feedbackLinkNotFound();
+
+  const rateLimit = await checkRateLimit(feedback.id, "feedback-page:read");
+  if (!rateLimit.allowed) return feedbackLinkRateLimitResponse(rateLimit);
+
+  const screenshotUrl = feedback.screenshot
+    ? await getSignedAssetUrl(feedback.screenshot)
+    : null;
+
+  return NextResponse.json(
+    {
+      organization: { name: feedback.organizationName },
+      feedback: {
+        id: feedback.id,
+        status: feedback.status,
+        description: feedback.description,
+        pageUrl: feedback.pageUrl,
+        screenshotUrl,
+      },
+      replies: feedback.replies,
+    },
+    { headers: FEEDBACK_PAGE_HEADERS },
+  );
+}

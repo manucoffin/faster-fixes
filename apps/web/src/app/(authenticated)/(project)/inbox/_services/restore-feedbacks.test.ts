@@ -25,7 +25,7 @@ const member = { id: "member_1" };
 const input = {
   projectId: "project_1",
   feedbackIds: ["feedback_1", "feedback_2", "feedback_3"],
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("restoreFeedbacks", () => {

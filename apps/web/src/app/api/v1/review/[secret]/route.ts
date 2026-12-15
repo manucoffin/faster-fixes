@@ -30,7 +30,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   const [reviewer, feedback, playbackUrl, posterUrl] = await Promise.all([
     findVideoReviewer(req.headers.get("x-reviewer-token"), video.id),
-    listVideoFeedbacks(video.id),
+    listVideoFeedbacks({
+      videoId: video.id,
+      organizationName: video.project.organization.name,
+    }),
     getSignedAssetUrl(video.fileAsset),
     video.posterAsset ? getSignedAssetUrl(video.posterAsset) : null,
   ]);

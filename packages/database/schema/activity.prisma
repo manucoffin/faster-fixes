@@ -1,0 +1,35 @@
+// An Activity entry: one change to a Feedback's state, with the Actor that
+// made it. Written in the same transaction as the change, never edited, and
+// deleted only with its Feedback.
+model ActivityEntry {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  // In the format of `feedback.status_changed`.
+  type String
+  // Previous and new values, with a copy of every display name they cite.
+  data Json   @default("{}")
+
+  // The Actor: "user", "reviewer", "api", "tracker" or "system". A link is
+  // cleared when its record is deleted, and the copy of the display name taken
+  // at writing keeps the entry readable.
+  actorKind       String
+  actorUserId     String?
+  actorUser       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorReviewerId String?
+  actorReviewer   Reviewer?   @relation(fields: [actorReviewerId], references: [id], onDelete: SetNull)
+  actorTokenId    String?
+  actorToken      AgentToken? @relation(fields: [actorTokenId], references: [id], onDelete: SetNull)
+  // Which Tracker, for a "tracker" Actor.
+  actorTracker    String?
+  actorName       String
+
+  @@index([feedbackId, createdAt])
+  @@index([actorUserId])
+  @@index([actorReviewerId])
+  @@index([actorTokenId])
+  @@map("activity_entry")
+}

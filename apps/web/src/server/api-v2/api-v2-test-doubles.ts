@@ -61,12 +61,22 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 }
 
 export const apiV2Prisma = {
-  agentToken: { findFirst: vi.fn(), update: vi.fn() },
+  agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  activityEntry: { create: vi.fn(), createMany: vi.fn() },
+  comment: {
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   feedback: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     updateManyAndReturn: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
@@ -220,6 +230,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.findMany.mockResolvedValue([]);
   apiV2Prisma.feedback.update.mockResolvedValue(undefined);
   apiV2Prisma.feedback.count.mockResolvedValue(0);
+  apiV2Prisma.comment.findFirst.mockResolvedValue(null);
+  apiV2Prisma.comment.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
@@ -242,6 +254,66 @@ export function resetApiV2Doubles() {
         ? operations(apiV2Prisma)
         : Promise.all(operations),
   );
+}
+
+type CommentRowOverrides = {
+  feedbackId?: string;
+  visibility?: "internal" | "reviewer";
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+  editedAt?: string | null;
+  author?: CommentRowAuthor;
+};
+
+/** Who wrote a Comment row, and whether the record behind them still exists. */
+type CommentRowAuthor =
+  | { kind: "user"; id: string | null; name: string; isMember: boolean }
+  | { kind: "reviewer"; id: string; name: string }
+  | { kind: "api"; id: string | null; name: string };
+
+/** A stored Comment, as the Comment read selects it. */
+export function commentRow(
+  id: string,
+  {
+    feedbackId = "feedback_1",
+    visibility = "internal",
+    createdAt = "2026-11-04T10:00:00.000Z",
+    updatedAt,
+    editedAt = null,
+    author = {
+      kind: "user",
+      id: "user_1",
+      name: "Alex Martin",
+      isMember: true,
+    },
+  }: CommentRowOverrides = {},
+) {
+  return {
+    id,
+    feedbackId,
+    visibility,
+    body: `Comment ${id}`,
+    editedAt: editedAt === null ? null : new Date(editedAt),
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    authorKind: author.kind,
+    // The copy kept at writing: what is shown once the record is gone.
+    authorName: `${author.name} (kept)`,
+    authorUserId: author.kind === "user" ? author.id : null,
+    authorReviewerId: author.kind === "reviewer" ? author.id : null,
+    authorTokenId: author.kind === "api" ? author.id : null,
+    authorUser:
+      author.kind === "user" && author.id
+        ? {
+            name: author.name,
+            members: author.isMember ? [{ id: "member_1" }] : [],
+          }
+        : null,
+    authorReviewer: author.kind === "reviewer" ? { name: author.name } : null,
+    authorToken:
+      author.kind === "api" && author.id ? { name: author.name } : null,
+  };
 }
 
 type ApiV2RequestInit = {
@@ -270,11 +342,18 @@ export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
   return new Request(`${BASE_URL}${path}`, { method, headers, body: payload });
 }
 
-type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
+type Comparison = {
+  lt?: unknown;
+  gt?: unknown;
+  in?: unknown[];
+  not?: unknown;
+};
 type Where = Record<string, unknown> & { OR?: Where[] };
+type Direction = "asc" | "desc";
+type Order = Direction | { sort: Direction; nulls: "first" | "last" };
 type FindManyArgs = {
   where: Where;
-  orderBy: Record<string, "asc" | "desc">[];
+  orderBy: Record<string, Order>[];
   take: number;
 };
 
@@ -290,16 +369,36 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     if (key === "OR") {
       return (condition as Where[]).some((branch) => matches(row, branch));
     }
-    const value = row[key];
+    const value = row[key] ?? null;
+    if (condition === null) return value === null;
     if (condition instanceof Date || typeof condition !== "object") {
       return compare(value, condition) === 0;
     }
-    const { lt, gt, in: among } = condition as Comparison;
+    const { lt, gt, in: among, not } = condition as Comparison;
+    if (not === null) return value !== null;
     if (among) return among.includes(value);
+    // A comparison never matches a null, as in SQL.
+    if (value === null) return false;
     if (lt !== undefined) return compare(value, lt) < 0;
     if (gt !== undefined) return compare(value, gt) > 0;
     return true;
   });
+}
+
+/** Two sort values in `order`, a null placed as `nulls` says. */
+function compareInOrder(a: unknown, b: unknown, order: Order) {
+  const { sort, nulls } =
+    typeof order === "string"
+      ? { sort: order, nulls: order === "asc" ? "last" : "first" }
+      : order;
+  const aNull = a === null || a === undefined;
+  const bNull = b === null || b === undefined;
+  if (aNull || bNull) {
+    if (aNull && bNull) return 0;
+    return aNull === (nulls === "last") ? 1 : -1;
+  }
+  const result = compare(a, b);
+  return sort === "asc" ? result : -result;
 }
 
 /**
@@ -312,13 +411,119 @@ export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
       .filter((row) => matches(row, where))
       .sort((a, b) => {
         for (const order of orderBy) {
-          const [[key, direction]] = Object.entries(order) as [
-            [string, "asc" | "desc"],
-          ];
-          const result = compare(a[key], b[key]);
-          if (result !== 0) return direction === "asc" ? result : -result;
+          const [[key, direction]] = Object.entries(order) as [[string, Order]];
+          const result = compareInOrder(a[key], b[key], direction);
+          if (result !== 0) return result;
         }
         return 0;
       })
       .slice(0, take);
+}
+
+/** A stored Comment and the Project of its Feedback. */
+type StoredCommentRow = ReturnType<typeof commentRow> & {
+  projectId: string;
+};
+
+/**
+ * The Comments the fake database holds, written by the Comment services.
+ * A test seeds rows to stage a conversation.
+ */
+export const commentRows: StoredCommentRow[] = [];
+
+type CommentWhere = {
+  id?: string;
+  feedbackId?: string;
+  feedback?: { projectId: { in: string[] } };
+};
+
+/**
+ * Stands in for the Comment table and for the Feedback a write is covered by:
+ * `feedbackProjects` maps each stored Feedback to its Project, filtered by the
+ * covered Projects the way Postgres would.
+ */
+export function fakeCommentTable(feedbackProjects: Record<string, string>) {
+  commentRows.length = 0;
+  let created = 0;
+
+  apiV2Prisma.feedback.findFirst.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { id: string; projectId: { in: string[] } };
+    }) => {
+      const projectId = feedbackProjects[where.id];
+      return projectId && where.projectId.in.includes(projectId)
+        ? { id: where.id }
+        : null;
+    },
+  );
+  // Read by Awaiting reply when a Reviewer's Reply is deleted.
+  apiV2Prisma.feedback.findUnique.mockResolvedValue({
+    awaitingReplySince: null,
+    replyAnsweredAt: null,
+  });
+  apiV2Prisma.feedback.updateMany.mockResolvedValue({ count: 1 });
+
+  const table = apiV2Prisma.comment;
+  table.findFirst.mockImplementation(
+    async ({ where }: { where: CommentWhere }) =>
+      // A query with no id is the Awaiting reply recheck: no Reply left.
+      commentRows.find(
+        (row) =>
+          where.id !== undefined &&
+          row.id === where.id &&
+          (where.feedbackId === undefined ||
+            row.feedbackId === where.feedbackId) &&
+          (where.feedback === undefined ||
+            where.feedback.projectId.in.includes(row.projectId)),
+      ) ?? null,
+  );
+  table.create.mockImplementation(
+    async ({ data }: { data: Record<string, string | null> }) => {
+      created += 1;
+      const now = new Date().toISOString();
+      const id = `comment_new_${created}`;
+      const feedbackId = data.feedbackId as string;
+      const row: StoredCommentRow = {
+        ...commentRow(id, {
+          feedbackId,
+          visibility: data.visibility as "internal" | "reviewer",
+          createdAt: now,
+          author: {
+            kind: "api",
+            id: data.authorTokenId ?? null,
+            name: data.authorName as string,
+          },
+        }),
+        body: data.body as string,
+        authorName: data.authorName as string,
+        projectId: feedbackProjects[feedbackId] ?? "",
+      };
+      commentRows.push(row);
+      return { id, createdAt: row.createdAt };
+    },
+  );
+  table.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: { body: string; editedAt: Date };
+    }) => {
+      const row = commentRows.find((comment) => comment.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data, { updatedAt: data.editedAt });
+      return { id: row.id };
+    },
+  );
+  table.deleteMany.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = commentRows.findIndex((row) => row.id === where.id);
+      if (index === -1) return { count: 0 };
+      commentRows.splice(index, 1);
+      return { count: 1 };
+    },
+  );
 }

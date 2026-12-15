@@ -31,42 +31,59 @@ function feedbackNotFound() {
 /**
  * The checks both verbs share, in order: link, `submit` rate limit, open
  * annotations, Reviewer, then the Feedback. Answers the refusal, or the
- * Feedback the caller may write.
+ * Feedback the caller may write and its Reviewer.
  */
 async function resolveOwnNewFeedback(req: NextRequest, params: RouteParams) {
   const { secret, id } = await params.params;
 
   const video = await findSharedVideo(secret);
-  if (!video) return { refusal: reviewLinkNotFound(), feedback: null };
+  if (!video) {
+    return { refusal: reviewLinkNotFound(), feedback: null, reviewer: null };
+  }
 
   const rateLimit = await checkRateLimit(video.id, "submit");
   if (!rateLimit.allowed) {
-    return { refusal: reviewRateLimitResponse(rateLimit), feedback: null };
+    return {
+      refusal: reviewRateLimitResponse(rateLimit),
+      feedback: null,
+      reviewer: null,
+    };
   }
 
   if (!video.annotationsOpen) {
-    return { refusal: reviewAnnotationsClosed(), feedback: null };
+    return {
+      refusal: reviewAnnotationsClosed(),
+      feedback: null,
+      reviewer: null,
+    };
   }
 
   const reviewer = await findVideoReviewer(
     req.headers.get("x-reviewer-token"),
     video.id,
   );
-  if (!reviewer) return { refusal: reviewReviewerRequired(), feedback: null };
+  if (!reviewer) {
+    return { refusal: reviewReviewerRequired(), feedback: null, reviewer };
+  }
 
   const feedback = await findOwnNewVideoFeedback({
     feedbackId: id,
     videoId: video.id,
     reviewerId: reviewer.id,
   });
-  if (!feedback) return { refusal: feedbackNotFound(), feedback: null };
+  if (!feedback) {
+    return { refusal: feedbackNotFound(), feedback: null, reviewer: null };
+  }
 
-  return { refusal: null, feedback };
+  return { refusal: null, feedback, reviewer };
 }
 
 // PATCH /api/v1/review/:secret/feedbacks/:id — edit own new Feedback
 export async function PATCH(req: NextRequest, params: RouteParams) {
-  const { refusal, feedback } = await resolveOwnNewFeedback(req, params);
+  const { refusal, feedback, reviewer } = await resolveOwnNewFeedback(
+    req,
+    params,
+  );
   if (refusal) return refusal;
 
   const parsed = UpdateVideoFeedbackSchema.safeParse(
@@ -77,6 +94,8 @@ export async function PATCH(req: NextRequest, params: RouteParams) {
   const updated = await updateVideoFeedbackDescription({
     feedbackId: feedback.id,
     description: parsed.data.comment,
+    actor: { kind: "reviewer", reviewerId: reviewer.id },
+    actorName: reviewer.name,
   });
 
   return NextResponse.json(updated);

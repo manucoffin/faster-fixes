@@ -109,6 +109,8 @@ model AgentToken {
   coversAllProjects Boolean             @default(false)
   projects          AgentTokenProject[]
   idempotencyKeys   ApiIdempotencyKey[]
+  comments          Comment[]
+  activityEntries   ActivityEntry[]
 
   @@index([organizationId])
   @@index([tokenHash])

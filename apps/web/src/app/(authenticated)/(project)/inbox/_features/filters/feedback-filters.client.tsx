@@ -21,7 +21,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select";
+import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Switch } from "@workspace/ui/components/switch";
+import { Reply } from "lucide-react";
 import * as React from "react";
 import type { BoardSort } from "../../_helpers/board-column-order";
 import {
@@ -37,6 +40,8 @@ type FeedbackFiltersProps = {
   onSourceChange: (source: BoardSource) => void;
   sort: BoardSort;
   onSortChange: (sort: BoardSort) => void;
+  isAwaitingReplyOnly: boolean;
+  onAwaitingReplyOnlyChange: (isAwaitingReplyOnly: boolean) => void;
 };
 
 // `value` is the serialized `source` parameter.
@@ -85,8 +90,11 @@ export function FeedbackFilters({
   onSourceChange,
   sort,
   onSortChange,
+  isAwaitingReplyOnly,
+  onAwaitingReplyOnlyChange,
 }: FeedbackFiltersProps) {
   const trpc = useTRPC();
+  const awaitingReplySwitchId = React.useId();
 
   const sourcesQuery = useQuery(
     trpc.authenticated.projects.feedback.listSources.queryOptions({
@@ -97,6 +105,24 @@ export function FeedbackFilters({
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit">
+      <div className="flex h-9 items-center gap-2 rounded-md border px-3">
+        <Switch
+          id={awaitingReplySwitchId}
+          checked={isAwaitingReplyOnly}
+          onCheckedChange={onAwaitingReplyOnlyChange}
+        />
+        <Label
+          htmlFor={awaitingReplySwitchId}
+          className="flex items-center gap-1.5 text-sm font-normal"
+        >
+          <Reply
+            className="size-3.5 text-violet-700 dark:text-violet-300"
+            aria-hidden
+          />
+          Awaiting reply
+        </Label>
+      </div>
+
       {/* The picker owns the source list, so a failed read says so rather
           than offering a filter with nothing in it. The sort select stays
           available in every state: it needs no read of its own. */}

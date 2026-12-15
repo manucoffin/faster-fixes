@@ -8,6 +8,11 @@ import { requireApiTokenScope } from "./require-api-token-scope";
 /** One tag per resource: the group of the operation in the reference. */
 export const API_V2_TAGS = [
   {
+    name: "Comments",
+    description:
+      "The conversation of a Feedback: Internal notes, read by the Organization alone, and Replies, also read by its Reviewer.",
+  },
+  {
     name: "Feedback",
     description:
       "What a Reviewer reported on a page or a Video, and its Status.",

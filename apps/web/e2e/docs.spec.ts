@@ -182,4 +182,29 @@ test.describe("docs", () => {
       "Troubleshooting",
     ]);
   });
+
+  test("the Comments guide loads and sits before the generated reference in the API Reference sidebar", async ({
+    page,
+  }) => {
+    await page.goto("/docs/api-reference/comments");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Comments" }),
+    ).toBeVisible();
+    const links = page.locator('#nd-sidebar a[href^="/docs/api-reference/"]');
+    const hrefs = await links.evaluateAll((anchors) =>
+      anchors.map((anchor) => anchor.getAttribute("href")),
+    );
+    expect(hrefs.indexOf("/docs/api-reference/comments")).toBe(
+      hrefs.indexOf("/docs/api-reference/rate-limits") + 1,
+    );
+  });
+
+  test("the Conversation concept page loads", async ({ page }) => {
+    await page.goto("/docs/concepts/conversation");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Conversation" }),
+    ).toBeVisible();
+  });
 });

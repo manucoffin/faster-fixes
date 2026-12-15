@@ -192,7 +192,7 @@ _Avoid_: Campaign, Drip, Survey.
 The state of a Feedback. Canonical values: `new`, `in_progress`, `resolved`, `archived`.
 
 **Actor**:
-Who or what made a change to a Feedback: a **User**, a **Reviewer**, the **Agent** (any **API token** caller, a coding agent or the customer's own script), a Tracker sync, or Faster Fixes itself. A User acting through an **MCP connection** is still that User, marked with the client. The **Status actor** is the Actor of a Status change: it travels on the status-change event so a **Notification channel** can distinguish an agent-resolved Feedback from a human-resolved one.
+Who or what made a change to a Feedback, one of five kinds: a **User**, a **Reviewer**, an **API token** (any API caller, a coding agent or the customer's own script), a **Tracker** sync, or Faster Fixes itself (the system). A User acting through an **MCP connection** is still that User, marked with the client. The **Status actor** is the Actor of a Status change: it travels on the status-change event so a **Notification channel** can distinguish an agent-resolved Feedback from a human-resolved one.
 
 **Activity**:
 The record of what happened to a Feedback, made of **Activity entries**. Internal to the team, kept as long as the Feedback and deleted with it.

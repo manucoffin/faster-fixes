@@ -1,0 +1,63 @@
+---
+title: Conversation
+description: Comments, Internal notes and Replies under a Feedback, the Feedback page where the Reviewer answers, Awaiting reply and the Activity.
+---
+
+Each Feedback carries a conversation. The team discusses it there, asks the Reviewer for a detail, and reads what happened to the Feedback since it was submitted.
+
+## Comments
+
+A Comment is a message under a Feedback. It is one of two kinds, chosen when it is written and never changed afterwards:
+
+- An **Internal note** is read by the Organization alone. It shows in amber, with a lock.
+- A **Reply** is also read by the Reviewer of the Feedback.
+
+In the Feedback's detail, the conversation sits between the Feedback and its properties, the Reviewer on the left and the team on the right. On a narrow screen, the three columns become three tabs. The composer holds one field and two buttons, **Add internal note** and **Reply to** the Reviewer, so a note meant for the team is never sent to the client because a mode was left on.
+
+Comments are written in Markdown. Raw HTML is not rendered, and an image is shown as a link to its URL. `@name` is plain text: no one is notified.
+
+A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments. Under an imported Feedback, the Reviewer has no Feedback page, and can read a Reply in the Widget only.
+
+The author of a Comment can edit it, and an edited Comment is marked as such. The author can delete it, and so can an `owner` or `admin`, a Reviewer's Reply included. A deletion is final. A Comment stays when its author leaves the Organization, under the name they had.
+
+API tokens read and write Comments too, under scopes of their own. See [Comments](/docs/api-reference/comments) in the API reference.
+
+## The Feedback page
+
+The Reviewer reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
+
+The page shows the Organization's name, the Reviewer's Description, the Screenshot, the page the Feedback was about with a link to open it, the Status, and the Replies with their author and date. The Reviewer answers from a field at the bottom. Nothing else of the Feedback is shown: no Internal note, no Custom metadata, no assignee, no Diagnostic Trail, no Recording and no Activity. The page lists no other Feedback, so a forwarded link exposes one conversation.
+
+**Copy Feedback link**, in the header of the conversation, copies the link so you can send it through your own channel. Any Member can use it.
+
+A Feedback link stops working when:
+
+- **New link** is used on the Reviewer, which also replaces their review link,
+- the Reviewer is deactivated, until they are restored,
+- the Feedback is deleted.
+
+A link that does not work shows a neutral message and gives no reason. The page accepts 60 Replies and 1,000 reads per hour for each Feedback.
+
+## On a Video
+
+A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies under each of their Feedback on the Share link page, where they gave it, and answers there. Anyone holding the Share link reads the Replies under every Feedback of the Video, and writes only under their own. Replies keep working when the Video's annotations are closed. In the inbox, the header of the conversation copies the Share link.
+
+## Awaiting reply
+
+When the Reviewer posts a Reply, the Feedback becomes **Awaiting reply** for the whole team. The board marks it in violet: a band across the card naming the Reviewer and how long ago they replied, a cell of the summary strip with the count and the longest wait, and an **Awaiting reply** switch in the filter. An Archived Feedback stays in the Archive tab with an **Awaiting reply** chip, and the tab carries a violet dot. The sidebar badge counts the Feedback that are New or Awaiting reply, each once.
+
+The state ends with:
+
+- a Reply from the team,
+- **No reply needed**, shown above the composer while the state lasts, for a Reply that only says thanks,
+- the Feedback becoming Resolved or Archived, whoever makes the change, a Tracker sync included.
+
+A new Reply from the Reviewer on a Resolved or Archived Feedback starts the state again. An Internal note never ends it. The Reviewer never sees it.
+
+## Activity
+
+The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, an edited Description, Issue links created and removed, a removed Recording, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
+
+Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name.
+
+The Activity shows in the conversation, interleaved with the Comments by time. Consecutive entries fold into one line, which opens on a click. It is kept on every Plan, never shown to the Reviewer, and deleted with the Feedback.

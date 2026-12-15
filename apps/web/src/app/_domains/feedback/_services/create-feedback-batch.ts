@@ -6,6 +6,7 @@ import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 
+import { toActivityEntryRow } from "../_helpers/activity-actor";
 import { readPageSelection } from "../_helpers/read-page-selection";
 import type { FeedbackStatus } from "../_types/feedback-status";
 import {
@@ -38,6 +39,8 @@ type CreateFeedbackBatchInput = {
   projectIds: string[];
   /** The token's Organization: the Plan the batch is measured against. */
   organizationId: string;
+  /** The calling API token: the Actor of each `feedback.created` entry. */
+  apiToken: { id: string; name: string };
   reviewerName?: string;
   source?: string;
   items: FeedbackBatchItem[];
@@ -57,6 +60,7 @@ export async function createFeedbackBatch(
     projectId,
     projectIds,
     organizationId,
+    apiToken,
     reviewerName,
     source,
     items,
@@ -104,6 +108,7 @@ export async function createFeedbackBatch(
         data: {
           projectId,
           reviewerId: reviewer.id,
+          origin: "import",
           description: item.description,
           pageUrl: item.pageUrl,
           status: item.status ?? "new",
@@ -117,6 +122,18 @@ export async function createFeedbackBatch(
           viewportHeight: item.viewportHeight,
           metadata: hasMetadata ? metadata : undefined,
           createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
+          activityEntries: {
+            create: {
+              ...toActivityEntryRow(
+                "feedback.created",
+                { origin: "import" },
+                { kind: "api", apiTokenId: apiToken.id },
+                apiToken.name,
+              ),
+              // Dated like the Feedback, so a migrated one opens its timeline.
+              createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
+            },
+          },
         },
         select: {
           id: true,

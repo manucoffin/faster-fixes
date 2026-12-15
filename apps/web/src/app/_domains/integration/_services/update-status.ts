@@ -1,5 +1,6 @@
 import {
   FeedbackStatusEnum,
+  type ActorOf,
   type FeedbackStatus,
 } from "@/app/_domains/feedback";
 
@@ -7,10 +8,10 @@ import {
 // through this module, so no writer hand-writes the event, its `origin` or its
 // Status actor. Plain functions: the store and the event sender are injected.
 
-type Tracker = "github" | "linear" | "jira" | "trello";
+type Tracker = ActorOf<"tracker">["tracker"];
 
-/** Who drove the change: a User in the inbox, the Agent, or a Tracker sync. */
-export type StatusActor = "user" | "agent" | Tracker;
+/** The Actor of a Status change: a User in the inbox, an API token, or a Tracker sync. */
+export type StatusActor = ActorOf<"user" | "api" | "tracker">;
 
 /** The data of one `feedback/status-changed` event. */
 export type StatusChangedEventData = {
@@ -84,14 +85,17 @@ export type StatusConvergenceStore = {
   /**
    * Writes `status` to each Feedback whose Status is in `from` (any Status
    * when omitted), in one guarded write, and returns those it wrote with the
-   * Status each had before, read in the same transaction. An `issueLink` is
-   * updated in the same transaction, whether or not the Feedback was written.
+   * Status each had before, read in the same transaction. In that transaction
+   * it records, with the Actor, the Activity entries `toStatusChangedEntries`
+   * derives from what it wrote, and updates an `issueLink` whether or not the
+   * Feedback was written.
    */
   writeStatuses(input: {
     feedbackIds: string[];
     status: FeedbackStatus;
     from?: FeedbackStatus[];
     issueLink?: IssueLinkUpdate;
+    actor: StatusActor;
   }): Promise<WrittenStatus[]>;
   /** Answers a link of the reference's Tracker. */
   findIssueLink(reference: IssueReference): Promise<MirroredIssueLink | null>;
@@ -103,8 +107,14 @@ export type StatusConvergenceStore = {
   recordConvergence(update: IssueLinkUpdate): Promise<void>;
   /** Records the Issue state of a link that is not pending, leaving its Mirrored Status. */
   refreshIssueState(refresh: IssueStateRefresh): Promise<void>;
-  /** Deletes the Issue link and leaves its Feedback alone. */
-  detachIssueLink(link: MirroredIssueLink): Promise<void>;
+  /**
+   * Deletes the Issue link and leaves its Feedback alone, recording its
+   * `feedback.issue_link_removed` entry, with the Tracker as Actor, in the
+   * same transaction.
+   */
+  detachIssueLink(
+    link: Pick<MirroredIssueLink, "tracker" | "id">,
+  ): Promise<void>;
 };
 
 export type StatusConvergence = {
@@ -130,9 +140,9 @@ export async function updateStatus(
   if (feedbackIds.length === 0) return [];
 
   // ADR-0007: a User re-setting the same Status still converges the Trackers,
-  // the Agent and a Tracker only write a real change.
+  // an API token and a Tracker only write a real change.
   const from =
-    actor === "user"
+    actor.kind === "user"
       ? onlyFrom && [onlyFrom]
       : FeedbackStatusEnum.options.filter(
           (candidate) =>
@@ -144,6 +154,7 @@ export async function updateStatus(
     status,
     from,
     issueLink,
+    actor,
   });
 
   if (written.length > 0) {
@@ -163,6 +174,9 @@ export async function updateStatus(
 function toEventActor(
   actor: StatusActor,
 ): Pick<StatusChangedEventData, "origin" | "actor"> {
-  if (actor === "user" || actor === "agent") return { actor };
-  return { origin: actor, actor: "tracker" };
+  // The event keeps its own literals: Payload version 1 and the Notification
+  // channels read `agent` for an API caller.
+  if (actor.kind === "user") return { actor: "user" };
+  if (actor.kind === "api") return { actor: "agent" };
+  return { origin: actor.tracker, actor: "tracker" };
 }

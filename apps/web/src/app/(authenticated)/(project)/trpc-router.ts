@@ -8,6 +8,18 @@ import { updateVideoAnnotationsOpen } from "@/app/_domains/video/_services/updat
 import { UpdateVideoAnnotationsOpenSchema } from "@/app/_domains/video/_services/update-video-annotations-open.schema";
 import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-title";
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
+import { createComment } from "@/app/_domains/feedback/_services/create-comment";
+import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
+import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
+import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
+import { DismissAwaitingReplySchema } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply.schema";
+import { updateComment } from "@/app/_domains/feedback/_services/update-comment";
+import { UpdateCommentSchema } from "@/app/_domains/feedback/_services/update-comment.schema";
+import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
+import { getFeedbackLink } from "@/app/_domains/feedback/_services/get-feedback-link";
+import { GetFeedbackLinkSchema } from "@/app/_domains/feedback/_services/get-feedback-link.schema";
+import { GetFeedbackConversationSchema } from "@/app/_domains/feedback/_services/get-feedback-conversation.schema";
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
@@ -89,8 +101,10 @@ import { updateProjectSlackLink } from "./settings/_services/update-project-slac
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
-import { countNewFeedback } from "./inbox/_services/count-new-feedback";
-import { CountNewFeedbackSchema } from "./inbox/_services/count-new-feedback.schema";
+import { countFeedbackToHandle } from "./inbox/_services/count-feedback-to-handle";
+import { getFeedbackShareLink } from "./inbox/_services/get-feedback-share-link";
+import { GetFeedbackShareLinkSchema } from "./inbox/_services/get-feedback-share-link.schema";
+import { CountFeedbackToHandleSchema } from "./inbox/_services/count-feedback-to-handle.schema";
 import { createGitHubIssueForFeedback } from "./inbox/_services/create-github-issue-for-feedback";
 import { CreateGitHubIssueForFeedbackSchema } from "./inbox/_services/create-github-issue-for-feedback.schema";
 import { createJiraIssueForFeedback } from "./inbox/_services/create-jira-issue-for-feedback";
@@ -312,10 +326,10 @@ export const projectsRouter = router({
         userId: ctx.session.user.id,
       }),
     ),
-    countNew: protectedProcedure
-      .input(CountNewFeedbackSchema)
+    countToHandle: protectedProcedure
+      .input(CountFeedbackToHandleSchema)
       .query(({ input, ctx }) =>
-        countNewFeedback({
+        countFeedbackToHandle({
           projectId: input.projectId,
           userId: ctx.session.user.id,
         }),
@@ -375,13 +389,78 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+    getConversation: protectedProcedure
+      .input(GetFeedbackConversationSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackConversation({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Open to every Role: every Member already reads and answers the Feedback.
+    getFeedbackLink: protectedProcedure
+      .input(GetFeedbackLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackLink({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A Video's Feedback has its Share link instead. Open to every Role too.
+    getShareLink: protectedProcedure
+      .input(GetFeedbackShareLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackShareLink({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // An Internal note or a Reply: every Member may write both.
+    createComment: protectedProcedure
+      .input(CreateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        createComment({
+          feedbackId: input.feedbackId,
+          body: input.body,
+          visibility: input.visibility,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // The author only; the service refuses anyone else.
+    updateComment: protectedProcedure
+      .input(UpdateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        updateComment({
+          commentId: input.commentId,
+          body: input.body,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // The author, an owner or an admin; the service refuses anyone else.
+    deleteComment: protectedProcedure
+      .input(DeleteCommentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteComment({
+          commentId: input.commentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // "No reply needed": every Member may clear Awaiting reply.
+    dismissAwaitingReply: protectedProcedure
+      .input(DismissAwaitingReplySchema)
+      .mutation(({ input, ctx }) =>
+        dismissAwaitingReply({
+          feedbackId: input.feedbackId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
     updateStatus: protectedProcedure
       .input(UpdateFeedbackStatusSchema)
       .mutation(({ input, ctx }) =>
         updateFeedbackStatus({
           feedbackId: input.feedbackId,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     updateAssignee: protectedProcedure
@@ -390,7 +469,7 @@ export const projectsRouter = router({
         updateFeedbackAssignee({
           feedbackId: input.feedbackId,
           assigneeId: input.assigneeId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     move: protectedProcedure
@@ -402,7 +481,7 @@ export const projectsRouter = router({
           status: input.status,
           beforeId: input.beforeId,
           afterId: input.afterId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     // The plural services drop the entity the router already carries, so the
@@ -414,7 +493,7 @@ export const projectsRouter = router({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     restoreMany: protectedProcedure
@@ -423,7 +502,7 @@ export const projectsRouter = router({
         restoreFeedbacks({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     delete: protectedProcedure
@@ -439,7 +518,7 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteFeedbackRecording({
           feedbackId: input.feedbackId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     requestTranscript: protectedProcedure

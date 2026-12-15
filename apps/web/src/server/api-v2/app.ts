@@ -1,21 +1,39 @@
 import { createApiV2App } from "./create-api-v2-app";
+import { serializeComment } from "./routes/comment-schema";
+import {
+  commentLocation,
+  createCommentRoute,
+  postComment,
+} from "./routes/create-comment-route";
 import {
   createFeedbackBatchRoute,
   importFeedbackBatch,
 } from "./routes/create-feedback-batch-route";
 import {
-  formatFeedbackMarkdown,
   formatFeedbackPageMarkdown,
   MARKDOWN_CONTENT_TYPE,
 } from "./routes/feedback-markdown";
-import { serializeFeedback } from "./routes/feedback-schema";
-import { getFeedbackRoute, readFeedback } from "./routes/get-feedback-route";
+import { feedbackSerializerFor } from "./routes/feedback-schema";
+import {
+  deleteCommentRoute,
+  removeComment,
+} from "./routes/delete-comment-route";
+import { getCommentRoute, readComment } from "./routes/get-comment-route";
+import {
+  getFeedbackRoute,
+  readFeedback,
+  readFeedbackMarkdown,
+} from "./routes/get-feedback-route";
 import {
   getOrganizationRoute,
   readOrganization,
 } from "./routes/get-organization-route";
 import { getTokenRoute, serializeToken } from "./routes/get-token-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
+import {
+  listCommentsRoute,
+  readCommentPage,
+} from "./routes/list-comments-route";
 import {
   listFeedbacksRoute,
   readFeedbackPage,
@@ -25,6 +43,10 @@ import {
   patchFeedback,
   updateFeedbackRoute,
 } from "./routes/update-feedback-route";
+import {
+  patchComment,
+  updateCommentRoute,
+} from "./routes/update-comment-route";
 import { serializeVideo } from "./routes/video-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -40,49 +62,47 @@ apiV2App.openapi(getOrganizationRoute, async (c) =>
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {
   const query = c.req.valid("query");
-  const { feedbacks, nextCursor } = await readFeedbackPage(
-    query,
-    c.get("apiToken"),
-  );
+  const apiToken = c.get("apiToken");
+  const { feedbacks, nextCursor } = await readFeedbackPage(query, apiToken);
   if (query.format === "markdown") {
     return c.text(formatFeedbackPageMarkdown(feedbacks, nextCursor), 200, {
       "Content-Type": MARKDOWN_CONTENT_TYPE,
     });
   }
   return c.json(
-    { data: feedbacks.map(serializeFeedback), next_cursor: nextCursor },
+    {
+      data: feedbacks.map(feedbackSerializerFor(apiToken)),
+      next_cursor: nextCursor,
+    },
     200,
   );
 });
 
 apiV2App.openapi(getFeedbackRoute, async (c) => {
-  const feedback = await readFeedback(
-    c.req.valid("param").id,
-    c.get("apiToken"),
-  );
+  const apiToken = c.get("apiToken");
+  const feedback = await readFeedback(c.req.valid("param").id, apiToken);
   if (c.req.valid("query").format === "markdown") {
-    return c.text(formatFeedbackMarkdown(feedback), 200, {
+    return c.text(await readFeedbackMarkdown(feedback, apiToken), 200, {
       "Content-Type": MARKDOWN_CONTENT_TYPE,
     });
   }
-  return c.json(serializeFeedback(feedback), 200);
+  return c.json(feedbackSerializerFor(apiToken)(feedback), 200);
 });
 
 apiV2App.openapi(updateFeedbackRoute, async (c) => {
+  const apiToken = c.get("apiToken");
   const feedback = await patchFeedback(
     c.req.valid("param").id,
     c.req.valid("json"),
-    c.get("apiToken"),
+    apiToken,
   );
-  return c.json(serializeFeedback(feedback), 200);
+  return c.json(feedbackSerializerFor(apiToken)(feedback), 200);
 });
 
 apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
-  const feedbacks = await importFeedbackBatch(
-    c.req.valid("json"),
-    c.get("apiToken"),
-  );
-  return c.json({ data: feedbacks.map(serializeFeedback) }, 201);
+  const apiToken = c.get("apiToken");
+  const feedbacks = await importFeedbackBatch(c.req.valid("json"), apiToken);
+  return c.json({ data: feedbacks.map(feedbackSerializerFor(apiToken)) }, 201);
 });
 
 apiV2App.openapi(listVideosRoute, async (c) => {
@@ -99,4 +119,47 @@ apiV2App.openapi(listVideosRoute, async (c) => {
 apiV2App.openapi(getVideoRoute, async (c) => {
   const video = await readVideo(c.req.valid("param").id, c.get("apiToken"));
   return c.json(serializeVideo(video), 200);
+});
+
+apiV2App.openapi(listCommentsRoute, async (c) => {
+  const { comments, nextCursor } = await readCommentPage(
+    c.req.valid("param").id,
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: comments.map(serializeComment), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getCommentRoute, async (c) => {
+  const { id, comment_id } = c.req.valid("param");
+  const comment = await readComment(id, comment_id, c.get("apiToken"));
+  return c.json(serializeComment(comment), 200);
+});
+
+apiV2App.openapi(createCommentRoute, async (c) => {
+  const { id } = c.req.valid("param");
+  const comment = await postComment(id, c.req.valid("json"), c.get("apiToken"));
+  return c.json(serializeComment(comment), 201, {
+    Location: commentLocation(id, comment.id),
+  });
+});
+
+apiV2App.openapi(updateCommentRoute, async (c) => {
+  const { id, comment_id } = c.req.valid("param");
+  const comment = await patchComment(
+    id,
+    comment_id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeComment(comment), 200);
+});
+
+apiV2App.openapi(deleteCommentRoute, async (c) => {
+  const { id, comment_id } = c.req.valid("param");
+  await removeComment(id, comment_id, c.get("apiToken"));
+  return c.body(null, 204);
 });

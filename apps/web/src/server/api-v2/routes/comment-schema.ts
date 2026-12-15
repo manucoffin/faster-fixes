@@ -1,0 +1,195 @@
+import { z } from "@hono/zod-openapi";
+
+import type { CommentRead } from "@/app/_domains/feedback";
+
+const ISO_TIMESTAMP_DESCRIPTION = "ISO 8601, UTC.";
+
+const GONE_RECORD_DESCRIPTION =
+  "`null` once the record is gone; `name` is then the name kept when the change was made.";
+
+/** `{ id, name }` of the record behind an Actor, `id` null once it is gone. */
+function actorRecordSchema(
+  name: string,
+  example: { id: string; name: string },
+) {
+  return z
+    .object({
+      id: z.string().nullable().openapi({
+        description: GONE_RECORD_DESCRIPTION,
+        example: example.id,
+      }),
+      name: z.string().openapi({ example: example.name }),
+    })
+    .openapi(name);
+}
+
+const UserActorSchema = z
+  .object({
+    type: z.literal("user"),
+    user: actorRecordSchema("ActorUser", {
+      id: "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      name: "Alex Martin",
+    }),
+  })
+  .openapi("UserActor", { description: "A Member of the Organization." });
+
+const ReviewerActorSchema = z
+  .object({
+    type: z.literal("reviewer"),
+    reviewer: actorRecordSchema("ActorReviewer", {
+      id: "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+      name: "Dana",
+    }),
+  })
+  .openapi("ReviewerActor", { description: "The Reviewer of the Feedback." });
+
+const ApiActorSchema = z
+  .object({
+    type: z.literal("api"),
+    token: actorRecordSchema("ActorToken", {
+      id: "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+      name: "Release bot",
+    }),
+  })
+  .openapi("ApiActor", { description: "A caller of the API, by its token." });
+
+const TrackerActorSchema = z
+  .object({
+    type: z.literal("tracker"),
+    tracker: z.enum(["github", "linear", "jira", "trello"]).openapi({
+      description: "The Tracker whose sync made the change.",
+      example: "linear",
+    }),
+  })
+  .openapi("TrackerActor", {
+    description: "A Tracker sync. Never the author of a Comment.",
+  });
+
+const SystemActorSchema = z
+  .object({ type: z.literal("system") })
+  .openapi("SystemActor", {
+    description: "Faster Fixes itself. Never the author of a Comment.",
+  });
+
+/** Who or what made a change, polymorphic on `type`. */
+export const ActorSchema = z
+  .discriminatedUnion("type", [
+    UserActorSchema,
+    ReviewerActorSchema,
+    ApiActorSchema,
+    TrackerActorSchema,
+    SystemActorSchema,
+  ])
+  .openapi("Actor", {
+    description:
+      "Who or what made a change: a Member (`user`), the Reviewer (`reviewer`), an API token (`api`), a Tracker sync (`tracker`) or Faster Fixes itself (`system`).",
+  });
+
+type ApiV2Actor = z.infer<typeof ActorSchema>;
+
+export const CommentVisibilitySchema = z
+  .enum(["internal", "reviewer"])
+  .openapi("CommentVisibility", {
+    description:
+      "`internal` for an Internal note, read by the Organization alone; `reviewer` for a Reply, also read by the Feedback's Reviewer.",
+    example: "internal",
+  });
+
+export const CommentSchema = z
+  .object({
+    id: z.string().openapi({ example: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f" }),
+    feedback_id: z.string().openapi({
+      example: "11111111-1111-4111-8111-111111111111",
+    }),
+    visibility: CommentVisibilitySchema,
+    body: z.string().openapi({
+      description: "Markdown, as written. 10,000 characters at most.",
+      example: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+    }),
+    author: ActorSchema,
+    edited_at: z
+      .string()
+      .nullable()
+      .openapi({
+        description: `When the body was last edited, ${ISO_TIMESTAMP_DESCRIPTION} \`null\` when never.`,
+        example: null,
+      }),
+    created_at: z.string().openapi({
+      description: ISO_TIMESTAMP_DESCRIPTION,
+      example: "2026-11-04T10:02:11.000Z",
+    }),
+    updated_at: z.string().openapi({
+      description: ISO_TIMESTAMP_DESCRIPTION,
+      example: "2026-11-04T10:02:11.000Z",
+    }),
+  })
+  .openapi("Comment");
+
+export type ApiV2Comment = z.infer<typeof CommentSchema>;
+
+/** The Comment the reference shows, in a read and in a list. */
+export const COMMENT_EXAMPLE: ApiV2Comment = {
+  id: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+  feedback_id: "11111111-1111-4111-8111-111111111111",
+  visibility: "internal",
+  body: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+  author: {
+    type: "api",
+    token: { id: "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c", name: "Release bot" },
+  },
+  edited_at: null,
+  created_at: "2026-11-04T10:02:11.000Z",
+  updated_at: "2026-11-04T10:02:11.000Z",
+};
+
+function serializeCommentAuthor(author: CommentRead["author"]): ApiV2Actor {
+  const record = { id: author.id, name: author.name };
+  switch (author.kind) {
+    case "user":
+      return { type: "user", user: record };
+    case "reviewer":
+      return { type: "reviewer", reviewer: record };
+    case "api":
+      return { type: "api", token: record };
+  }
+}
+
+/** A Comment in the v2 conventions. */
+export function serializeComment(comment: CommentRead): ApiV2Comment {
+  return {
+    id: comment.id,
+    feedback_id: comment.feedbackId,
+    visibility: comment.visibility,
+    body: comment.body,
+    author: serializeCommentAuthor(comment.author),
+    edited_at: comment.editedAt?.toISOString() ?? null,
+    created_at: comment.createdAt.toISOString(),
+    updated_at: comment.updatedAt.toISOString(),
+  };
+}
+
+const FeedbackIdParamSchema = z.string().openapi({
+  param: { name: "id", in: "path" },
+  description: "The id of the Feedback.",
+  example: "11111111-1111-4111-8111-111111111111",
+});
+
+/** `{id}`: the Feedback whose conversation a Comment operation acts on. */
+export const FeedbackPathSchema = z.object({ id: FeedbackIdParamSchema });
+
+/** `{id}` and `{comment_id}`: one Comment under its Feedback. */
+export const CommentPathSchema = z.object({
+  id: FeedbackIdParamSchema,
+  comment_id: z.string().openapi({
+    param: { name: "comment_id", in: "path" },
+    description: "The id of the Comment.",
+    example: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+  }),
+});
+
+/** The body of a Comment as a caller sends it: Markdown, 10,000 characters at most. */
+export const CommentBodySchema = z.string().min(1).max(10_000).openapi({
+  description:
+    "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+  example: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+});

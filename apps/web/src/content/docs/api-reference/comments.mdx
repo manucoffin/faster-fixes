@@ -1,0 +1,143 @@
+---
+title: Comments
+description: Read and write the conversation of a Feedback, Internal notes and Replies, and know when a Reviewer awaits an answer.
+metaTitle: Comments in the Faster Fixes API
+---
+
+Each Feedback carries a conversation made of Comments. A Comment is one of two kinds, set by its `visibility` when it is created and never changed afterwards:
+
+| `visibility` | Kind          | Read by                                            |
+| ------------ | ------------- | -------------------------------------------------- |
+| `internal`   | Internal note | The Organization only.                             |
+| `reviewer`   | Reply         | The Organization and the Reviewer of the Feedback. |
+
+A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments: about a page or a Video, submitted through the Widget or imported.
+
+The body is Markdown, stored as written: 1 to 10,000 characters, not blank. `@name` is plain text and notifies no one. Faster Fixes renders a safe subset: raw HTML is not rendered, and an image is shown as a link to its URL.
+
+## Scopes
+
+Three scopes cover Comments:
+
+| Scope            | What it allows                                                                |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `comments:read`  | List and read Comments, both visibilities.                                    |
+| `comments:write` | Create Internal notes, edit the Comments of the token, delete any Comment.    |
+| `comments:reply` | Create Replies, which reach the Reviewer, and read the `feedback_link` field. |
+
+`comments:reply` requires `comments:write`. It is the only scope that lets a token write to someone outside the Organization, so a token that takes notes does not need it.
+
+## Write a Comment
+
+A Comment is an Internal note unless the request asks for `visibility: "reviewer"`. A bug in a script therefore never writes to a client.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111/comments \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 4f7c2a9e-0b1d-4e3f-8a6c-5d2b9e1f7a3c" \
+  -d '{ "body": "Fixed in `checkout/save.ts`: the handler awaited nothing." }'
+```
+
+The response is `201` with the Comment and a `Location` header. Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry does not post the same Reply twice.
+
+A Reply sent by a token without `comments:reply` answers `403` `insufficient_scope`, and `detail` names `comments:reply`. Nothing is stored: the Reply is never kept as an Internal note instead.
+
+## The author
+
+`author` is an Actor, told apart by `type`. A Comment written through the API is always signed by its token, never by a Member:
+
+```json
+{
+  "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+  "feedback_id": "11111111-1111-4111-8111-111111111111",
+  "visibility": "internal",
+  "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+  "author": {
+    "type": "api",
+    "token": {
+      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+      "name": "Release bot"
+    }
+  },
+  "edited_at": null,
+  "created_at": "2026-11-04T10:02:11.000Z",
+  "updated_at": "2026-11-04T10:02:11.000Z"
+}
+```
+
+| `type`     | Who                           | Carries                  |
+| ---------- | ----------------------------- | ------------------------ |
+| `user`     | A Member, from the dashboard. | `user`: `id`, `name`     |
+| `reviewer` | The Reviewer of the Feedback. | `reviewer`: `id`, `name` |
+| `api`      | An API token.                 | `token`: `id`, `name`    |
+
+When the record behind an author is gone, a deleted token or a Member who left the Organization, `id` is `null` and `name` is the name kept when the Comment was written. A deleted account shows as "Deleted user". The Actor schema also defines `tracker` and `system`: they name who changed a Feedback elsewhere, and never author a Comment.
+
+The Reviewer never sees a token's name. A Reply written through the API is shown to them under the Organization's name.
+
+## Edit and delete
+
+`PATCH /feedbacks/{id}/comments/{comment_id}` replaces the body with a JSON Merge Patch. `body` is the only field it accepts: any other field, `visibility` included, answers `400`. A token edits only the Comments it wrote. Any other Comment answers `403` `not_comment_author`, so a revoked or deleted token's Comments can no longer be edited. An edit sets `edited_at` and keeps no history.
+
+`DELETE /feedbacks/{id}/comments/{comment_id}` removes a Comment for good, whoever wrote it, a Reviewer's Reply included: a token holding `comments:write` can moderate every Comment of the Projects it covers. It answers `204`, and a second call answers `404`. The deletion is recorded in the Feedback's Activity with the token as its Actor, naming the Comment's visibility and author, never its text.
+
+## Read the conversation
+
+`GET /feedbacks/{id}/comments` returns both visibilities, oldest first. It is the one list whose default `sort` is `created_at` rather than `-created_at`. It also accepts `-created_at`, `updated_at` and `-updated_at`, and the `visibility` filter reads only the Internal notes or only the Replies. It is paginated like every list: see [Pagination](/docs/api-reference/pagination).
+
+`GET /feedbacks/{id}?format=markdown` adds a **Conversation** section to the Feedback when the token holds `comments:read`, each Comment labelled with its author and its visibility. Without that scope, the section is left out. It holds the first 200 Comments and then says how to read the rest. The list of Feedback in Markdown never carries conversations.
+
+A Feedback of another Organization, or of a Project the token does not cover, answers `404` on every Comment operation, as does a `comment_id` that belongs to another Feedback.
+
+## The Feedback link
+
+The Reviewer reads the Replies and answers on a Feedback page hosted by Faster Fixes, opened through a Feedback link: a secret URL bound to one Reviewer and one Feedback, with no account and no password. The page shows the Reviewer's own Feedback and its Replies, never an Internal note or any internal field.
+
+The `feedback_link` field of a Feedback holds that URL, so you can send it through your own email or tool. It is returned only to a token holding `comments:reply`, since the link lets anyone who holds it write as the Reviewer. It is `null`:
+
+- for any other token,
+- for a Feedback about a Video, whose Reviewer replies on the Share link page,
+- for an imported Feedback, whose Reviewer has no Feedback page.
+
+**New link** on a Reviewer in the dashboard replaces every Feedback link of that Reviewer at once. Deactivating the Reviewer stops their links, and restoring them brings the links back.
+
+## Awaiting reply
+
+A Feedback is Awaiting reply when its Reviewer posted a Reply that the team has not answered yet. The state is shared by the whole team and never shown to the Reviewer.
+
+It starts with a Reply from the Reviewer, including on a `resolved` or Archived Feedback. It ends with:
+
+- a Reply from a Member or an API token,
+- the "No reply needed" action,
+- the Feedback becoming `resolved` or `archived`, whoever makes the change, a Tracker sync included,
+- the deletion of the Reviewer's unanswered Replies, when none is left.
+
+An Internal note never ends it. An imported Feedback never becomes Awaiting reply.
+
+Two fields of the Feedback publish it, with `feedbacks:read`:
+
+| Field                  | Description                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `awaiting_reply`       | `true` while the Reviewer awaits an answer.                                                  |
+| `awaiting_reply_since` | When the oldest unanswered Reply was written, ISO 8601, UTC. `null` when not Awaiting reply. |
+
+`GET /feedbacks?awaiting_reply=true` lists the Feedback a Reviewer awaits an answer on, and `awaiting_reply=false` the others. `sort=awaiting_reply_since` puts the longest wait first, `-awaiting_reply_since` the shortest. In both directions, the Feedback that are not Awaiting reply come last.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?awaiting_reply=true&sort=awaiting_reply_since" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+To say no reply is needed, after reading a Reply that only says thanks, send `awaiting_reply: false` with `feedbacks:write`:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111 \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "awaiting_reply": false }'
+```
+
+On a Feedback that is not Awaiting reply, it succeeds and changes nothing. `awaiting_reply: true` answers `400`: only a Reply from the Reviewer starts the state. A token holding only the legacy `feedbacks:update_status` scope cannot send it and gets `403` `insufficient_scope`.

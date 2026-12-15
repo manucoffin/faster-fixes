@@ -6,6 +6,7 @@ import {
 import { updateCardDescription } from "./trello-client";
 import { TrelloRequestError } from "./trello-request-error";
 import { withTrelloAccessToken } from "./token-access";
+import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import { feedbackRecordingAttachedEvent } from "@/server/inngest/events";
@@ -51,8 +52,9 @@ export const refreshTrelloCardRecording = inngest.createFunction(
     });
 
     if (!card) {
-      await prisma.feedbackTrelloIssueLink.delete({
-        where: { id: issueLink.id },
+      await prismaStatusConvergence(prisma).store.detachIssueLink({
+        tracker: "trello",
+        id: issueLink.id,
       });
       return { skipped: "trello_card_not_found" };
     }

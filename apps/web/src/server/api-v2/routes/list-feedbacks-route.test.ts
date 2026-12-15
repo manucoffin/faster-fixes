@@ -33,6 +33,8 @@ type FeedbackRowOverrides = {
   createdAt?: string;
   /** Omitted → the creation instant. */
   updatedAt?: string;
+  /** Omitted → not Awaiting reply. */
+  awaitingReplySince?: string;
 };
 
 function feedbackRow(
@@ -44,6 +46,7 @@ function feedbackRow(
     videoId = null,
     createdAt = "2026-11-04T09:00:00.000Z",
     updatedAt,
+    awaitingReplySince,
   }: FeedbackRowOverrides = {},
 ) {
   return {
@@ -75,7 +78,11 @@ function feedbackRow(
     metadata: null,
     diagnosticTrail: null,
     customMetadata: null,
-    reviewer: { id: "reviewer_1", name: "Dana" },
+    reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
+    origin: videoId ? "video" : "widget",
+    awaitingReplySince: awaitingReplySince
+      ? new Date(awaitingReplySince)
+      : null,
     video: null,
     recording: null,
     recordingId: null,
@@ -366,5 +373,100 @@ describe("GET /api/v2/feedbacks", () => {
       code: "insufficient_scope",
     });
     expect(apiV2Prisma.feedback.findMany).not.toHaveBeenCalled();
+  });
+
+  describe("Awaiting reply", () => {
+    const rows = () => [
+      feedbackRow("a", { awaitingReplySince: "2026-11-05T00:00:00.000Z" }),
+      feedbackRow("b"),
+      feedbackRow("c", { awaitingReplySince: "2026-11-03T00:00:00.000Z" }),
+      feedbackRow("d"),
+      feedbackRow("e", { awaitingReplySince: "2026-11-04T00:00:00.000Z" }),
+    ];
+
+    it("publishes awaiting_reply and awaiting_reply_since on each Feedback", async () => {
+      seedFeedbacks(rows());
+
+      const { body } = await list("?sort=created_at");
+
+      expect(body.data.find(({ id }) => id === "a")).toMatchObject({
+        awaiting_reply: true,
+        awaiting_reply_since: "2026-11-05T00:00:00.000Z",
+      });
+      expect(body.data.find(({ id }) => id === "b")).toMatchObject({
+        awaiting_reply: false,
+        awaiting_reply_since: null,
+      });
+    });
+
+    it("keeps only the Feedback Awaiting reply with awaiting_reply=true", async () => {
+      seedFeedbacks(rows());
+
+      const { body } = await list("?awaiting_reply=true&sort=created_at");
+
+      expect(ids(body).sort()).toEqual(["a", "c", "e"]);
+    });
+
+    it("keeps the others with awaiting_reply=false", async () => {
+      seedFeedbacks(rows());
+
+      const { body } = await list("?awaiting_reply=false&sort=created_at");
+
+      expect(ids(body).sort()).toEqual(["b", "d"]);
+    });
+
+    it("answers 400 to awaiting_reply other than true or false", async () => {
+      expect(await problemCode("?awaiting_reply=yes")).toMatchObject({
+        status: 400,
+        code: "validation_failed",
+      });
+    });
+
+    it("sorts by the longest wait first, the Feedback not Awaiting reply last", async () => {
+      seedFeedbacks(rows());
+
+      const { body } = await list("?sort=awaiting_reply_since");
+
+      expect(ids(body)).toEqual(["c", "e", "a", "b", "d"]);
+    });
+
+    it("sorts by the shortest wait first, the Feedback not Awaiting reply still last", async () => {
+      seedFeedbacks(rows());
+
+      const { body } = await list("?sort=-awaiting_reply_since");
+
+      expect(ids(body)).toEqual(["a", "e", "c", "d", "b"]);
+    });
+
+    it("pages through both directions with cursors, across the undated Feedback", async () => {
+      for (const [sort, expected] of [
+        ["awaiting_reply_since", ["c", "e", "a", "b", "d"]],
+        ["-awaiting_reply_since", ["a", "e", "c", "d", "b"]],
+      ] as const) {
+        seedFeedbacks(rows());
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const query = `?sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ""}`;
+          const { response, body } = await list(query);
+          expect(response.status).toBe(200);
+          seen.push(...ids(body));
+          cursor = body.next_cursor;
+        } while (cursor);
+
+        expect(seen).toEqual(expected);
+      }
+    });
+
+    it("refuses a cursor issued for another awaiting_reply filter", async () => {
+      seedFeedbacks(rows());
+      const { body } = await list("?awaiting_reply=true&limit=1");
+
+      expect(
+        await problemCode(
+          `?awaiting_reply=false&limit=1&cursor=${body.next_cursor}`,
+        ),
+      ).toMatchObject({ status: 400, code: "invalid_cursor" });
+    });
   });
 });

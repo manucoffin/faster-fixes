@@ -18,7 +18,13 @@ export async function findSharedVideo(secret: string) {
       annotationsOpen: true,
       fileAsset: { select: { key: true } },
       posterAsset: { select: { key: true } },
-      project: { select: { organizationId: true } },
+      project: {
+        select: {
+          organizationId: true,
+          // What a Reply written through an API token is signed with.
+          organization: { select: { name: true } },
+        },
+      },
     },
   });
 

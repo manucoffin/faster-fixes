@@ -84,6 +84,7 @@ export const widgetApiPrisma = {
   asset: { findMany: vi.fn(), deleteMany: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
@@ -91,6 +92,7 @@ export const widgetApiPrisma = {
     delete: vi.fn(),
   },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
+  activityEntry: { create: vi.fn() },
   webhookEvent: { updateMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
@@ -116,6 +118,7 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.subscription.findFirst.mockResolvedValue(null);
   widgetApiPrisma.feedback.count.mockResolvedValue(0);
   widgetApiPrisma.feedback.findFirst.mockResolvedValue(feedbackRow());
+  widgetApiPrisma.feedback.findUnique.mockResolvedValue(feedbackRow());
   widgetApiPrisma.feedback.findMany.mockResolvedValue([]);
   widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(0);
   widgetApiPrisma.narratedRecordingUsage.create.mockResolvedValue({});

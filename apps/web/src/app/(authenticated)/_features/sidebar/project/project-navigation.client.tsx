@@ -15,7 +15,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Settings2, SquareKanban, SquarePlay, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { InboxNewCountBadge } from "./inbox-new-count-badge.client";
+import { InboxCountBadge } from "./inbox-count-badge.client";
 import { NoProjectsCard } from "./no-projects-card.client";
 
 export function ProjectNavigation() {
@@ -76,7 +76,7 @@ export function ProjectNavigation() {
                   </Link>
                 </SidebarMenuButton>
                 {item.href === "/inbox" && (
-                  <InboxNewCountBadge projectId={activeProject.id} />
+                  <InboxCountBadge projectId={activeProject.id} />
                 )}
               </SidebarMenuItem>
             ))}

@@ -24,22 +24,27 @@ export function useFeedbackMutations() {
   const feedbackQueryKey = trpc.authenticated.projects.feedback.list.queryKey({
     projectId,
   });
-  const newCountQueryKey =
-    trpc.authenticated.projects.feedback.countNew.queryKey({ projectId });
+  const toHandleCountQueryKey =
+    trpc.authenticated.projects.feedback.countToHandle.queryKey({ projectId });
   // Partial input, so every page, search and sort of the archive table matches.
   const archivedQueryKey =
     trpc.authenticated.projects.feedback.listArchived.queryKey({ projectId });
   // The Video page reads the same Feedback through its own query.
   const videoQueryKey = trpc.authenticated.projects.video.get.pathKey();
+  // A Status change adds an Activity entry to the open conversation.
+  const conversationQueryKey =
+    trpc.authenticated.projects.feedback.getConversation.pathKey();
 
-  // The sidebar badge counts New Feedback, and a status change can move
-  // Feedback into the Archive, so every status change refreshes both.
+  // The sidebar badge counts New and Awaiting reply Feedback, and a status
+  // change can move Feedback into the Archive (or end Awaiting reply), so
+  // every status change refreshes both.
   const invalidateAfterStatusChange = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: feedbackQueryKey }),
-      queryClient.invalidateQueries({ queryKey: newCountQueryKey }),
+      queryClient.invalidateQueries({ queryKey: toHandleCountQueryKey }),
       queryClient.invalidateQueries({ queryKey: archivedQueryKey }),
       queryClient.invalidateQueries({ queryKey: videoQueryKey }),
+      queryClient.invalidateQueries({ queryKey: conversationQueryKey }),
     ]);
 
   const updateStatus = useMutation(

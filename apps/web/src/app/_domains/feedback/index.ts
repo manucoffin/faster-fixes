@@ -4,6 +4,16 @@ export {
   OPEN_FEEDBACK_STATUSES,
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
+export type { ActorOf } from "./_types/actor";
+export type {
+  ActivityCitedIssue,
+  ActivityCitedUser,
+} from "./_types/activity-entry";
+export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";
+export {
+  readFixedActorName,
+  toActivityEntryRow,
+} from "./_helpers/activity-actor";
 export {
   fromLegacyFeedbackStatus,
   LegacyFeedbackStatusEnum,
@@ -11,6 +21,7 @@ export {
 } from "./_helpers/legacy-feedback-status";
 export type { GetFeedbackOutput } from "./_services/get-feedback";
 export type { VideoRead } from "./_services/_video-read";
+export type { CommentRead } from "./_services/_comment-read";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
   formatCustomMetadataLines,
@@ -61,3 +72,5 @@ export {
   readFeedbackTitle,
   readTitleFirstSentence,
 } from "./_helpers/get-feedback-title";
+export { formatConversationMarkdown } from "./_helpers/format-conversation-markdown";
+export { buildFeedbackLinkUrl } from "./_helpers/feedback-link";

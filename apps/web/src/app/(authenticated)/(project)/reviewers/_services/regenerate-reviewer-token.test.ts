@@ -7,6 +7,7 @@ type FakeDb = NonNullable<Parameters<typeof regenerateReviewerToken>[1]>;
 
 type FakeReviewer = {
   videoId: string | null;
+  linkGeneration?: string;
   project: { organizationId: string; domain: string };
 };
 
@@ -25,7 +26,11 @@ function fakeDb(
 
 const input = { reviewerId: "reviewer_1", userId: "user_1" };
 const project = { organizationId: "org_1", domain: "example.com" };
-const widgetReviewer = { videoId: null, project };
+const widgetReviewer = {
+  videoId: null,
+  linkGeneration: "generation_1",
+  project,
+};
 
 describe("regenerateReviewerToken", () => {
   it("reports an unknown reviewer as not found", async () => {
@@ -69,7 +74,22 @@ describe("regenerateReviewerToken", () => {
     const token = result.shareUrl.slice(prefix.length);
     expect(db.reviewer.update).toHaveBeenCalledWith({
       where: { id: "reviewer_1" },
-      data: { token: crypto.createHash("sha256").update(token).digest("hex") },
+      data: expect.objectContaining({
+        token: crypto.createHash("sha256").update(token).digest("hex"),
+      }),
     });
+  });
+
+  it("replaces the link generation value in the same write, killing every Feedback link", async () => {
+    const db = fakeDb(widgetReviewer, { id: "member_1" });
+
+    await regenerateReviewerToken(input, db);
+
+    expect(db.reviewer.update).toHaveBeenCalledTimes(1);
+    const [{ data }] = vi.mocked(db.reviewer.update).mock.calls[0] as [
+      { data: { linkGeneration: string } },
+    ];
+    expect(data.linkGeneration).toEqual(expect.any(String));
+    expect(data.linkGeneration).not.toBe(widgetReviewer.linkGeneration);
   });
 });

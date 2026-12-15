@@ -47,6 +47,9 @@ export const feedbackIntegrationIssueRequestedEvent = eventType(
     schema: z.object({
       feedbackId: z.string(),
       target: z.enum(["github", "linear", "jira", "trello"]),
+      // The Member who asked, the Actor of the Issue link's Activity entry.
+      // Optional because an event already in flight at release has none.
+      userId: z.string().optional(),
     }),
   },
 );
@@ -138,7 +141,14 @@ export const trelloOAuthRevokedEvent = eventType("trello/oauth.revoked", {
 // is per token, and only this event carries the Installation.
 export const trelloCardCreateRequestedEvent = eventType(
   "trello/card.create-requested",
-  { schema: z.object({ feedbackId: z.string(), installationId: z.string() }) },
+  {
+    schema: z.object({
+      feedbackId: z.string(),
+      installationId: z.string(),
+      // The Member who asked for the card, absent when it was created on its own.
+      userId: z.string().optional(),
+    }),
+  },
 );
 
 export const jiraWebhooksRefreshRequestedEvent = eventType(

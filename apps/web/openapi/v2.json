@@ -7,6 +7,10 @@
   },
   "tags": [
     {
+      "name": "Comments",
+      "description": "The conversation of a Feedback: Internal notes, read by the Organization alone, and Replies, also read by its Reviewer."
+    },
+    {
       "name": "Feedback",
       "description": "What a Reviewer reported on a page or a Video, and its Status."
     },
@@ -482,6 +486,27 @@
           "recording": {
             "$ref": "#/components/schemas/FeedbackRecording"
           },
+          "awaiting_reply": {
+            "type": "boolean",
+            "description": "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
+            "example": false
+          },
+          "awaiting_reply_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the oldest unanswered Reply of the Reviewer was written; `null` when the Feedback is not Awaiting reply. ISO 8601, UTC.",
+            "example": null
+          },
+          "feedback_link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Feedback link: a secret URL where the Reviewer reads the Replies and answers, with no account. Returned only to a token holding `comments:reply`; `null` for any other token, for a video Feedback and for an imported Feedback.",
+            "example": null
+          },
           "created_at": {
             "type": "string",
             "description": "ISO 8601, UTC.",
@@ -515,6 +540,9 @@
           "diagnostic_trail",
           "custom_metadata",
           "recording",
+          "awaiting_reply",
+          "awaiting_reply_since",
+          "feedback_link",
           "created_at",
           "updated_at"
         ]
@@ -906,6 +934,14 @@
             ],
             "description": "The Status to set. Absent leaves it unchanged; it cannot be cleared.",
             "example": "resolved"
+          },
+          "awaiting_reply": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "`false` says no reply is needed: it ends Awaiting reply and records the token in the Activity. On a Feedback that is not Awaiting reply it changes nothing. `true` is refused: only a Reply of the Reviewer starts it.",
+            "example": false
           }
         },
         "additionalProperties": false
@@ -1160,6 +1196,320 @@
           "created_at",
           "updated_at"
         ]
+      },
+      "CommentList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "Comment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f"
+          },
+          "feedback_id": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/CommentVisibility"
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown, as written. 10,000 characters at most.",
+            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "author": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the body was last edited, ISO 8601, UTC. `null` when never.",
+            "example": null
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-04T10:02:11.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-04T10:02:11.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "feedback_id",
+          "visibility",
+          "body",
+          "author",
+          "edited_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "CommentVisibility": {
+        "type": "string",
+        "enum": [
+          "internal",
+          "reviewer"
+        ],
+        "description": "`internal` for an Internal note, read by the Organization alone; `reviewer` for a Reply, also read by the Feedback's Reviewer.",
+        "example": "internal"
+      },
+      "Actor": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UserActor"
+          },
+          {
+            "$ref": "#/components/schemas/ReviewerActor"
+          },
+          {
+            "$ref": "#/components/schemas/ApiActor"
+          },
+          {
+            "$ref": "#/components/schemas/TrackerActor"
+          },
+          {
+            "$ref": "#/components/schemas/SystemActor"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "user": "#/components/schemas/UserActor",
+            "reviewer": "#/components/schemas/ReviewerActor",
+            "api": "#/components/schemas/ApiActor",
+            "tracker": "#/components/schemas/TrackerActor",
+            "system": "#/components/schemas/SystemActor"
+          }
+        },
+        "description": "Who or what made a change: a Member (`user`), the Reviewer (`reviewer`), an API token (`api`), a Tracker sync (`tracker`) or Faster Fixes itself (`system`)."
+      },
+      "UserActor": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "user"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/ActorUser"
+          }
+        },
+        "required": [
+          "type",
+          "user"
+        ],
+        "description": "A Member of the Organization."
+      },
+      "ActorUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` once the record is gone; `name` is then the name kept when the change was made.",
+            "example": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e"
+          },
+          "name": {
+            "type": "string",
+            "example": "Alex Martin"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ReviewerActor": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "reviewer"
+            ]
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ActorReviewer"
+          }
+        },
+        "required": [
+          "type",
+          "reviewer"
+        ],
+        "description": "The Reviewer of the Feedback."
+      },
+      "ActorReviewer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` once the record is gone; `name` is then the name kept when the change was made.",
+            "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dana"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ApiActor": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "api"
+            ]
+          },
+          "token": {
+            "$ref": "#/components/schemas/ActorToken"
+          }
+        },
+        "required": [
+          "type",
+          "token"
+        ],
+        "description": "A caller of the API, by its token."
+      },
+      "ActorToken": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` once the record is gone; `name` is then the name kept when the change was made.",
+            "example": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Release bot"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TrackerActor": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "tracker"
+            ]
+          },
+          "tracker": {
+            "type": "string",
+            "enum": [
+              "github",
+              "linear",
+              "jira",
+              "trello"
+            ],
+            "description": "The Tracker whose sync made the change.",
+            "example": "linear"
+          }
+        },
+        "required": [
+          "type",
+          "tracker"
+        ],
+        "description": "A Tracker sync. Never the author of a Comment."
+      },
+      "SystemActor": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "system"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "description": "Faster Fixes itself. Never the author of a Comment."
+      },
+      "CommentCreate": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "visibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommentVisibility"
+              },
+              {
+                "description": "`internal` (the default) for an Internal note, `reviewer` for a Reply, which also needs `comments:reply`."
+              }
+            ]
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "CommentUpdate": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          }
+        },
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -1362,7 +1712,7 @@
           "Feedback"
         ],
         "summary": "List Feedback",
-        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL or Video. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL, Video or Awaiting reply. The Markdown list carries no conversation. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
         "security": [
           {
             "bearerAuth": [
@@ -1403,14 +1753,16 @@
                 "created_at",
                 "-created_at",
                 "updated_at",
-                "-updated_at"
+                "-updated_at",
+                "awaiting_reply_since",
+                "-awaiting_reply_since"
               ],
               "default": "-created_at",
-              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. Sorted on `awaiting_reply_since`, the Feedback not Awaiting reply come last in both directions.",
               "example": "-created_at"
             },
             "required": false,
-            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. Sorted on `awaiting_reply_since`, the Feedback not Awaiting reply come last in both directions.",
             "name": "sort",
             "in": "query"
           },
@@ -1456,6 +1808,21 @@
             "required": false,
             "description": "One or several Video ids, comma-separated. Cannot be combined with `page_url`.",
             "name": "video",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "`true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.",
+              "example": "true"
+            },
+            "required": false,
+            "description": "`true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.",
+            "name": "awaiting_reply",
             "in": "query"
           },
           {
@@ -1544,6 +1911,9 @@
                         "plan": "pro"
                       },
                       "recording": null,
+                      "awaiting_reply": false,
+                      "awaiting_reply_since": null,
+                      "feedback_link": null,
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
@@ -1652,7 +2022,7 @@
           "Feedback"
         ],
         "summary": "Read a Feedback",
-        "description": "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail and the Recording with its steps. A Feedback of a Project the token does not cover answers `404`.",
+        "description": "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail, the Recording with its steps and whether the Reviewer awaits a reply. With `format=markdown`, a token holding `comments:read` also receives the conversation, Internal notes and Replies labelled. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -1756,6 +2126,9 @@
                     "plan": "pro"
                   },
                   "recording": null,
+                  "awaiting_reply": false,
+                  "awaiting_reply_since": null,
+                  "feedback_link": null,
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -1880,7 +2253,7 @@
           "Feedback"
         ],
         "summary": "Update a Feedback",
-        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -1986,6 +2359,9 @@
                     "plan": "pro"
                   },
                   "recording": null,
+                  "awaiting_reply": false,
+                  "awaiting_reply_since": null,
+                  "feedback_link": null,
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -1996,7 +2372,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, or a `status` that is not a v2 Status.",
+            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, or `awaiting_reply` other than `false`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -2234,6 +2610,9 @@
                         "plan": "pro"
                       },
                       "recording": null,
+                      "awaiting_reply": false,
+                      "awaiting_reply_since": null,
+                      "feedback_link": null,
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
@@ -2708,6 +3087,1002 @@
           },
           "404": {
             "description": "No Video with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/{id}/comments": {
+      "get": {
+        "operationId": "listComments",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "List the Comments of a Feedback",
+        "description": "Returns a page of the conversation of a Feedback, Internal notes and Replies alike, oldest first by default, narrowed by `visibility`. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`. A Feedback of a Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "comments:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CommentVisibility"
+                },
+                {
+                  "description": "`internal` for the Internal notes only, `reviewer` for the Replies only. Without it, the list holds both.",
+                  "example": "reviewer"
+                }
+              ]
+            },
+            "required": false,
+            "description": "`internal` for the Internal notes only, `reviewer` for the Replies only. Without it, the list holds both.",
+            "name": "visibility",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Comments.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                      "feedback_id": "11111111-1111-4111-8111-111111111111",
+                      "visibility": "internal",
+                      "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                      "author": {
+                        "type": "api",
+                        "token": {
+                          "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                          "name": "Release bot"
+                        }
+                      },
+                      "edited_at": null,
+                      "created_at": "2026-11-04T10:02:11.000Z",
+                      "updated_at": "2026-11-04T10:02:11.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CommentList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `comments:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createComment",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Create a Comment",
+        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply. A Feedback of a Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                "visibility": "internal"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Comment is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Comment.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/feedbacks/11111111-1111-4111-8111-111111111111/comments/6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                  "feedback_id": "11111111-1111-4111-8111-111111111111",
+                  "visibility": "internal",
+                  "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                  "author": {
+                    "type": "api",
+                    "token": {
+                      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                      "name": "Release bot"
+                    }
+                  },
+                  "edited_at": null,
+                  "created_at": "2026-11-04T10:02:11.000Z",
+                  "updated_at": "2026-11-04T10:02:11.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, a blank `body` or one over 10,000 characters, or an unknown `visibility`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `comments:write`, or `visibility` is `reviewer` and it does not hold `comments:reply` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/{id}/comments/{comment_id}": {
+      "get": {
+        "operationId": "getComment",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Read a Comment",
+        "description": "Returns one Comment of a Feedback, an Internal note or a Reply. A Feedback of a Project the token does not cover, or a Comment of another Feedback, answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "comments:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Comment.",
+              "example": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Comment.",
+            "name": "comment_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Comment.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                  "feedback_id": "11111111-1111-4111-8111-111111111111",
+                  "visibility": "internal",
+                  "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                  "author": {
+                    "type": "api",
+                    "token": {
+                      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                      "name": "Release bot"
+                    }
+                  },
+                  "edited_at": null,
+                  "created_at": "2026-11-04T10:02:11.000Z",
+                  "updated_at": "2026-11-04T10:02:11.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `comments:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Comment with this id under this Feedback in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateComment",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Update a Comment",
+        "description": "Replaces the body of a Comment with a JSON Merge Patch and returns it whole. `body` is the only field that can be changed: the visibility is fixed at creation. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
+        "security": [
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Comment.",
+              "example": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Comment.",
+            "name": "comment_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "example": {
+                "body": "Fixed in `checkout/save.ts` and deployed in 2.4.1."
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CommentUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Comment, after the change.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                  "feedback_id": "11111111-1111-4111-8111-111111111111",
+                  "visibility": "internal",
+                  "body": "Fixed in `checkout/save.ts` and deployed in 2.4.1.",
+                  "author": {
+                    "type": "api",
+                    "token": {
+                      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                      "name": "Release bot"
+                    }
+                  },
+                  "edited_at": "2026-11-04T10:15:40.000Z",
+                  "created_at": "2026-11-04T10:02:11.000Z",
+                  "updated_at": "2026-11-04T10:15:40.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: a field other than `body`, `visibility` included, or a blank `body` or one over 10,000 characters.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `comments:write` (`insufficient_scope`), or the Comment was not written through this token (`not_comment_author`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Comment with this id under this Feedback in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteComment",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Delete a Comment",
+        "description": "Removes a Comment for good, whoever wrote it: a token holding `comments:write` may delete any Comment of the Projects it covers, a Reviewer's Reply included. The deletion is recorded in the Feedback's Activity with the token as Actor, naming the Comment's visibility and author, never its text. Deleting the Reviewer's last unanswered Reply ends Awaiting reply. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Comment.",
+              "example": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Comment.",
+            "name": "comment_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Comment is deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `comments:write`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Comment with this id under this Feedback in a Project the token covers.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
