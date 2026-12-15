@@ -1,4 +1,5 @@
 import type { FeedbackStatus } from "@/app/_domains/feedback";
+import type { AttachmentLink } from "@/app/_domains/feedback/_types/attachment-link";
 import type { VideoSelection } from "@/app/_domains/video/_types/video-selection";
 
 export type ReviewVideo = {
@@ -18,6 +19,8 @@ export type ReviewReply = {
   body: string;
   createdAt: string;
   author: { kind: "team" | "reviewer"; name: string };
+  /** Empty when the Reply carries none. */
+  attachments: AttachmentLink[];
 };
 
 export type ReviewFeedbackItem = VideoSelection & {

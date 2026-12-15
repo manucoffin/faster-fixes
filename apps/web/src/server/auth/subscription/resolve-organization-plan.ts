@@ -5,7 +5,7 @@ import {
   SubscriptionStatus,
 } from "@/app/_domains/subscription";
 import { isCloud } from "@/utils/environment/env";
-import type { PrismaClient, Subscription } from "@workspace/db/types";
+import type { Prisma, Subscription } from "@workspace/db/types";
 
 export type ResolvedPlan = {
   planName: SubscriptionPlanName;
@@ -22,7 +22,8 @@ const ACTIVE_STATUSES = new Set<string>([
 
 export async function resolveOrganizationPlan(
   organizationId: string,
-  prisma: PrismaClient,
+  // A transaction client too, so a check can run under the lock it holds.
+  prisma: Prisma.TransactionClient,
 ): Promise<ResolvedPlan> {
   // Self-hosted instances get full access without billing
   if (!isCloud()) {

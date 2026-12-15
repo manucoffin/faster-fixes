@@ -8,6 +8,7 @@ import {
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
+import { AttachmentSchema, serializeAttachment } from "./attachment-schema";
 
 const ISO_TIMESTAMP_DESCRIPTION = "ISO 8601, UTC.";
 
@@ -215,6 +216,10 @@ export const FeedbackSchema = z
           "The key/value pairs the host site declared, keys as declared. `null` on a video Feedback.",
       }),
     recording: RecordingSchema.nullable(),
+    attachments: z.array(AttachmentSchema).openapi({
+      description:
+        "The files the Feedback was submitted with, oldest first, each with a signed `url` valid 5 minutes. Empty when there is none. Those of its Comments are on each Comment.",
+    }),
     awaiting_reply: z.boolean().openapi({
       description:
         "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -328,8 +333,10 @@ export function serializeFeedback(
     updatedAt,
     awaitingReplySince,
     feedbackLinkParts,
+    attachments,
   }: Pick<
     GetFeedbackOutput,
+    | "attachments"
     | "item"
     | "project"
     | "reviewer"
@@ -368,6 +375,7 @@ export function serializeFeedback(
     diagnostic_trail: serializeDiagnosticTrail(item.diagnosticTrail),
     custom_metadata: item.customMetadata,
     recording: serializeRecording(item.recording),
+    attachments: attachments.map(serializeAttachment),
     awaiting_reply: awaitingReplySince != null,
     awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
     feedback_link:

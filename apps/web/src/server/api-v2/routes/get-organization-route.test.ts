@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiV2Prisma,
   apiV2Request,
+  attachmentRows,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
@@ -69,6 +70,7 @@ describe("GET /api/v2/organization", () => {
         resets_at: "2027-01-01T00:00:00.000Z",
       },
       invite_email_ceiling: { limit: 20, used: 0, resets_at: null },
+      attachment_storage: { limit: 100_000_000, used: 0 },
     });
   });
 
@@ -195,9 +197,50 @@ describe("GET /api/v2/organization", () => {
       },
       email_ceiling: { limit: null, used: 0, resets_at: null },
       invite_email_ceiling: { limit: null, used: 0, resets_at: null },
+      attachment_storage: { limit: null, used: 0 },
     });
     expect(apiV2Prisma.rateLimit.findMany).not.toHaveBeenCalled();
     expect(apiV2Prisma.emailCeilingUnit.count).not.toHaveBeenCalled();
+  });
+
+  it("publishes the bytes of the ready Attachments as the Attachment storage used, and gives deleted ones back at once", async () => {
+    attachmentRows.push(
+      {
+        id: "a1",
+        organizationId: ORGANIZATION_ID,
+        size: 3_000_000,
+        state: "ready",
+      },
+      {
+        id: "a2",
+        organizationId: ORGANIZATION_ID,
+        size: 2_000_000,
+        state: "ready",
+      },
+      {
+        id: "a3",
+        organizationId: ORGANIZATION_ID,
+        size: 9_000_000,
+        state: "uploading",
+      },
+    );
+
+    const before = await apiV2App.fetch(apiV2Request("/organization"));
+    attachmentRows.splice(0, 1);
+    const after = await apiV2App.fetch(apiV2Request("/organization"));
+
+    expect(
+      ((await before.json()) as Record<string, unknown>).attachment_storage,
+    ).toEqual({
+      limit: 100_000_000,
+      used: 5_000_000,
+    });
+    expect(
+      ((await after.json()) as Record<string, unknown>).attachment_storage,
+    ).toEqual({
+      limit: 100_000_000,
+      used: 2_000_000,
+    });
   });
 
   it("answers 401 without a token", async () => {

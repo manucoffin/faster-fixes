@@ -1,10 +1,19 @@
 "use client";
 
+import {
+  canSubmitComment,
+  getComposerAttachmentIds,
+} from "@/app/_domains/feedback/_helpers/comment-composer-state";
 import { COMMENT_BODY_MAX_LENGTH } from "@/app/_domains/feedback/_helpers/comment-visibility";
+import { AttachFilesButton } from "@/app/_domains/feedback/attachment-upload/attach-files-button.client";
+import { AttachmentUploadChips } from "@/app/_domains/feedback/attachment-upload/attachment-upload-chips.client";
+import { useAttachmentDrop } from "@/app/_domains/feedback/attachment-upload/use-attachment-drop";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { cn } from "@workspace/ui/lib/utils";
 import { Reply } from "lucide-react";
 import * as React from "react";
+import { useFeedbackPageAttachments } from "./use-feedback-page-attachments";
 import { FeedbackPageRequestError } from "./use-feedback-page-query";
 import { usePostFeedbackPageReply } from "./use-post-feedback-page-reply";
 
@@ -18,25 +27,40 @@ export function FeedbackPageReplyForm({
   secret,
 }: FeedbackPageReplyFormProps) {
   const [body, setBody] = React.useState("");
+  const attachments = useFeedbackPageAttachments({ feedbackId, secret });
+  const { isDragging, dropTarget, onPaste } = useAttachmentDrop(
+    attachments.add,
+  );
   const { mutate, isPending, error, reset } = usePostFeedbackPageReply({
     feedbackId,
     secret,
-    onPosted: () => setBody(""),
+    onPosted: () => {
+      setBody("");
+      attachments.clear();
+    },
   });
-  const isEmpty = body.trim().length === 0;
+  const canSubmit =
+    canSubmitComment({ body, attachments: attachments.chips }) && !isPending;
 
   function submit() {
-    if (isEmpty || isPending) return;
-    mutate(body);
+    if (!canSubmit) return;
+    mutate({
+      body,
+      attachmentIds: getComposerAttachmentIds(attachments.chips),
+    });
   }
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className={cn(
+        "-m-2 flex flex-col gap-2 rounded-lg p-2 transition-colors",
+        isDragging && "bg-muted/60",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
+      {...dropTarget}
     >
       <Textarea
         aria-label="Reply"
@@ -48,14 +72,32 @@ export function FeedbackPageReplyForm({
           setBody(event.target.value);
           if (error) reset();
         }}
+        onPaste={onPaste}
       />
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <AttachmentUploadChips
+        chips={attachments.chips}
+        refusal={attachments.refusal}
+        onRemove={attachments.remove}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <AttachFilesButton
+          disabled={isPending}
+          onFiles={(files) => {
+            if (error) reset();
+            attachments.add(files);
+          }}
+        />
         {error ? (
-          <p role="alert" className="mr-auto text-xs text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {toReplyErrorMessage(error)}
           </p>
         ) : null}
-        <Button type="submit" size="sm" disabled={isEmpty || isPending}>
+        <Button
+          type="submit"
+          size="sm"
+          className="ml-auto"
+          disabled={!canSubmit}
+        >
           <Reply className="size-3.5" />
           Send reply
         </Button>

@@ -10,6 +10,7 @@ import { listComments } from "@/app/_domains/feedback/_services/list-comments";
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import { createApiV2Route } from "../create-api-v2-route";
+import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import { ProblemSchema } from "../problem";
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import {
@@ -84,6 +85,7 @@ export function readFeedback(id: string, apiToken: AuthenticatedApiToken) {
   return getFeedback({
     feedbackId: id,
     projectIds: apiToken.projects.map((project) => project.id),
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 }
 
@@ -102,6 +104,7 @@ export async function readFeedbackMarkdown(
     feedbackId: feedback.item.id,
     projectIds: apiToken.projects.map(({ id }) => id),
     organizationId: apiToken.organizationId,
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
     sort: { field: "createdAt", direction: "asc" },
     after: null,
     limit: CONVERSATION_MARKDOWN_LIMIT,

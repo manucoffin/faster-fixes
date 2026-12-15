@@ -108,6 +108,27 @@ export type Labels = {
   narratedUnavailableTitle: string;
   narratedUnavailable: string;
   narratedCommentInstead: string;
+
+  // Attachments in the comment form. Names the paperclip and the picker.
+  attachFiles: string;
+  // Receives the file name.
+  removeAttachment: (name: string) => string;
+  // Stands in place of the size while the file uploads.
+  attachmentUploading: string;
+  attachmentLimitReached: string;
+  // Refusals, each receiving the file name.
+  attachmentTypeRefused: (name: string) => string;
+  attachmentTooLarge: (name: string) => string;
+  attachmentFailed: (name: string) => string;
+  // An image above 4 MB, downscaled before it uploads. Stands in place of the
+  // size while it is resized.
+  attachmentResizing: string;
+  // Muted line once resized. Receives the file's new name and its original
+  // size, formatted ("9.2 MB").
+  attachmentResized: (name: string, originalSize: string) => string;
+  // Refusals of an image above 4 MB, each receiving the file name.
+  attachmentGifTooLarge: (name: string) => string;
+  attachmentResizeFailed: (name: string) => string;
 };
 
 function formatNarratedDuration(seconds: number) {
@@ -190,6 +211,22 @@ export const DEFAULT_LABELS: Labels = {
   narratedUnavailable:
     "This site does not allow the microphone. You can leave a written comment.",
   narratedCommentInstead: "Comment on an element",
+  attachFiles: "Attach files",
+  removeAttachment: (name) => `Remove ${name}`,
+  attachmentUploading: "Uploading…",
+  attachmentLimitReached: "You can attach up to 5 files.",
+  attachmentTypeRefused: (name) =>
+    `${name} was not added. This file type is not supported.`,
+  attachmentTooLarge: (name) =>
+    `${name} was not added. Files other than images must be 4 MB or less.`,
+  attachmentFailed: (name) => `${name} could not be added.`,
+  attachmentResizing: "Resizing…",
+  attachmentResized: (name, originalSize) =>
+    `${name} was resized from ${originalSize} to fit the 4 MB limit.`,
+  attachmentGifTooLarge: (name) =>
+    `${name} was not added. GIF files must be 4 MB or less.`,
+  attachmentResizeFailed: (name) =>
+    `${name} was not added. This image could not be resized.`,
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

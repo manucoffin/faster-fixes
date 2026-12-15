@@ -7,6 +7,7 @@ import {
 import { prisma } from "@workspace/db";
 
 import { commentBodyError } from "../_helpers/comment-visibility";
+import { assertAttachable, attachAttachments } from "./_attachment-attach";
 import { answerAwaitingReply } from "./_awaiting-reply";
 import { authorizeFeedbackWrite, type CommentWriter } from "./_comment-writer";
 import type { CreateCommentInput } from "./create-comment.schema";
@@ -28,6 +29,7 @@ export async function createComment(
     body,
     visibility,
     notify = true,
+    attachmentIds = [],
     ...writer
   }: CreateCommentInput &
     CommentWriter & {
@@ -41,15 +43,17 @@ export async function createComment(
   }) => Promise<unknown> = (data) =>
     inngest.send(buildEvent(reviewerNotificationRequestedEvent, data)),
 ) {
-  const bodyError = commentBodyError(body);
+  const bodyError = commentBodyError(body, attachmentIds.length);
   if (bodyError) throw new BadRequestError(bodyError);
 
-  const { name, reviewerId } = await authorizeFeedbackWrite(
+  const { name, reviewerId, organizationId } = await authorizeFeedbackWrite(
     db,
     feedbackId,
     writer,
   );
   const { actor } = writer;
+  const attaching = { attachmentIds, uploader: actor, organizationId };
+  await assertAttachable(db, attaching);
   const isReply = visibility === "reviewer";
   const notifiesReviewer = isReply && notify;
 
@@ -66,6 +70,11 @@ export async function createComment(
         notificationPending: notifiesReviewer,
       },
       select: { id: true, createdAt: true },
+    });
+
+    await attachAttachments(tx, {
+      ...attaching,
+      parent: { commentId: comment.id },
     });
 
     if (isReply) {

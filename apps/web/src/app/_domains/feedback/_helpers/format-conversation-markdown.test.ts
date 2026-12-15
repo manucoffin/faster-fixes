@@ -8,6 +8,7 @@ const reply = {
   author: { kind: "reviewer" as const, id: "reviewer_1", name: "Dana" },
   createdAt: new Date("2026-11-04T10:00:00.000Z"),
   editedAt: null,
+  attachments: [],
 };
 
 const note = {
@@ -16,6 +17,7 @@ const note = {
   author: { kind: "api" as const, id: "token_1", name: "Release bot" },
   createdAt: new Date("2026-11-04T11:00:00.000Z"),
   editedAt: new Date("2026-11-04T11:05:00.000Z"),
+  attachments: [],
 };
 
 describe("formatConversationMarkdown", () => {
@@ -40,6 +42,58 @@ describe("formatConversationMarkdown", () => {
   it("says when the Feedback has no Comment", () => {
     expect(formatConversationMarkdown([])).toBe(
       "## Conversation\n\nNo Comments yet.",
+    );
+  });
+
+  it("lists a Comment's Attachments under its text, each linked to its signed read", () => {
+    const markdown = formatConversationMarkdown([
+      {
+        ...note,
+        attachments: [
+          {
+            filename: "report.txt",
+            contentType: "text/plain",
+            size: 2400,
+            url: "https://storage.test/report.txt?signature=1",
+          },
+        ],
+      },
+    ]);
+
+    expect(markdown).toContain(
+      [
+        "> Fixed in the release branch.",
+        "",
+        "Attachments:",
+        "- [report.txt](https://storage.test/report.txt?signature=1) · text/plain · 2 KB",
+      ].join("\n"),
+    );
+  });
+
+  it("renders a Comment of files alone without an empty quote", () => {
+    const markdown = formatConversationMarkdown([
+      {
+        ...note,
+        body: "",
+        attachments: [
+          {
+            filename: "shot.png",
+            contentType: "image/png",
+            size: 1_200_000,
+            url: "https://storage.test/shot.png?signature=1",
+          },
+        ],
+      },
+    ]);
+
+    expect(markdown).not.toContain(">");
+    expect(markdown).toContain(
+      [
+        "2026-11-04T11:00:00.000Z, edited",
+        "",
+        "Attachments:",
+        "- [shot.png](https://storage.test/shot.png?signature=1) · image/png · 1 MB",
+      ].join("\n"),
     );
   });
 

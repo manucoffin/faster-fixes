@@ -9,6 +9,7 @@ import { prisma } from "@workspace/db";
 
 import { commentBodyError } from "../_helpers/comment-visibility";
 import type { ActorOf } from "../_types/actor";
+import { assertAttachable, attachAttachments } from "./_attachment-attach";
 import { startAwaitingReply } from "./_awaiting-reply";
 
 /**
@@ -16,7 +17,8 @@ import { startAwaitingReply } from "./_awaiting-reply";
  * is always a Reply, and only the Feedback's own Reviewer writes as a
  * Reviewer. Whatever the Status, and never changing it. The Reply puts the
  * Feedback in the Awaiting reply state in the same transaction, Archived and
- * `resolved` included. Once stored, the Reply opens or extends the window of
+ * `resolved` included. The Reply carries the Attachments the Reviewer
+ * uploaded and names by id, and may then have no text. Once stored, the Reply opens or extends the window of
  * the email to the Members who follow the Feedback.
  */
 export async function createReviewerReply(
@@ -24,7 +26,13 @@ export async function createReviewerReply(
     feedbackId,
     body,
     actor,
-  }: { feedbackId: string; body: string; actor: ActorOf<"reviewer"> },
+    attachmentIds = [],
+  }: {
+    feedbackId: string;
+    body: string;
+    actor: ActorOf<"reviewer">;
+    attachmentIds?: string[];
+  },
   db: typeof prisma = prisma,
   announceReply: (data: {
     feedbackId: string;
@@ -34,12 +42,15 @@ export async function createReviewerReply(
       buildEvent(commentCreatedEvent, { ...data, authorKind: "reviewer" }),
     ),
 ) {
-  const bodyError = commentBodyError(body);
+  const bodyError = commentBodyError(body, attachmentIds.length);
   if (bodyError) throw new BadRequestError(bodyError);
 
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
-    select: { reviewer: { select: { id: true, name: true } } },
+    select: {
+      reviewer: { select: { id: true, name: true } },
+      project: { select: { organizationId: true } },
+    },
   });
 
   if (!feedback) {
@@ -49,6 +60,13 @@ export async function createReviewerReply(
   if (feedback.reviewer.id !== actor.reviewerId) {
     throw new ForbiddenError("Only the Reviewer of this Feedback can reply.");
   }
+
+  const attaching = {
+    attachmentIds,
+    uploader: actor,
+    organizationId: feedback.project.organizationId,
+  };
+  await assertAttachable(db, attaching);
 
   const created = await db.$transaction(async (tx) => {
     const comment = await tx.comment.create({
@@ -61,6 +79,11 @@ export async function createReviewerReply(
         authorName: feedback.reviewer.name,
       },
       select: { id: true, createdAt: true },
+    });
+
+    await attachAttachments(tx, {
+      ...attaching,
+      parent: { commentId: comment.id },
     });
 
     await startAwaitingReply(tx, { feedbackId, replyAt: comment.createdAt });

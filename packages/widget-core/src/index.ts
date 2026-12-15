@@ -6,6 +6,8 @@ export type {
   WidgetPosition,
   FeedbackStatus,
   FeedbackItem,
+  FeedbackAttachment,
+  AttachmentUpload,
   FeedbackReviewer,
   FeedbackListResponse,
   CreateFeedbackData,
@@ -50,6 +52,15 @@ export {
   CUSTOM_METADATA_MAX_VALUE_LENGTH,
 } from "./constants.js";
 export type { Labels } from "./constants.js";
+
+export {
+  ATTACHMENT_EXTENSIONS_BY_TYPE,
+  ATTACHMENT_PICKER_ACCEPT,
+  ATTACHMENTS_PER_PARENT,
+  WIDGET_ATTACHMENT_MAX_SIZE,
+  getAttachmentContentType,
+} from "./attachments.js";
+export type { AttachmentContentType } from "./attachments.js";
 
 export { createDiagnosticsRecorder } from "./diagnostics/recorder.js";
 export type {

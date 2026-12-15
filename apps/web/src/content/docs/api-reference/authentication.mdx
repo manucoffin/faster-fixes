@@ -35,6 +35,8 @@ Scopes come in one `read` / `write` pair per resource:
 
 `feedbacks:read` also covers Videos.
 
+[Attachments](/docs/api-reference/attachments) have no scope of their own. Uploading needs a write scope on Feedback or on Comments, `feedbacks:write` or `comments:write`. Reading and removing one follow its parent: `feedbacks:read` and `feedbacks:write` for an Attachment of a Feedback, `comments:read` and `comments:write` for one of a Comment.
+
 ### Legacy scopes
 
 Tokens created before v2 may hold two narrower scopes, which can no longer be chosen:
@@ -42,7 +44,7 @@ Tokens created before v2 may hold two narrower scopes, which can no longer be ch
 | Legacy scope              | What it allows on v2                                     |
 | ------------------------- | -------------------------------------------------------- |
 | `feedbacks:update_status` | `PATCH /feedbacks/{id}`, with `status` as the only field |
-| `feedbacks:create`        | `POST /feedbacks/batch`                                  |
+| `feedbacks:create`        | `POST /feedbacks/batch`, without `attachments`           |
 
 A legacy scope never grants more than it did on v1. `feedbacks:write` covers both, so a new token with `feedbacks:write` can call every write operation of v1 and v2.
 

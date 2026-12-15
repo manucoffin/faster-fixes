@@ -9,7 +9,16 @@ import {
   putObject,
 } from "@better-upload/server/helpers";
 import { getStorageRegion } from "./config";
-import type { StorageBackend, StorageObject } from "./types";
+import {
+  assertDownloadContentType,
+  formatAttachmentContentDisposition,
+} from "./download-headers";
+import type {
+  SignedReadOptions,
+  SignedUpload,
+  StorageBackend,
+  StorageObject,
+} from "./types";
 
 function createS3Client(provider: "s3" | "r2") {
   if (provider === "r2") {
@@ -86,6 +95,48 @@ export class S3Storage implements StorageBackend {
     return Buffer.from(await response.arrayBuffer());
   }
 
+  async getStart({ bucket, key }: StorageObject, length: number) {
+    const response = await this.uploadClient.s3.fetch(
+      `${this.uploadClient.buildBucketUrl(bucket)}/${key}`,
+      {
+        method: "GET",
+        headers: { range: `bytes=0-${length - 1}` },
+        aws: { signQuery: true, allHeaders: true },
+      },
+    );
+    if (response.status === 404) return null;
+    // `416`: the object is empty, so there is no first byte to range over.
+    if (response.status === 416) return Buffer.alloc(0);
+    if (!response.ok) {
+      throw new Error(`GetObject failed with status ${response.status}.`);
+    }
+    return Buffer.from(await response.arrayBuffer()).subarray(0, length);
+  }
+
+  // Not a helper of Better Upload: its presigned PUT is internal to its
+  // routes. The same request, with both headers signed, so the storage
+  // refuses any other type or size.
+  async getSignedUploadUrl(
+    object: StorageObject,
+    { contentType, size }: SignedUpload,
+    expiresIn: number,
+  ) {
+    const url = new URL(
+      `${this.uploadClient.buildBucketUrl(object.bucket)}/${object.key}`,
+    );
+    url.searchParams.set("X-Amz-Expires", String(expiresIn));
+    url.searchParams.set("X-Amz-Content-Sha256", "UNSIGNED-PAYLOAD");
+    const signed = await this.uploadClient.s3.sign(url.href, {
+      method: "PUT",
+      headers: {
+        "content-length": String(size),
+        "content-type": assertDownloadContentType(contentType),
+      },
+      aws: { signQuery: true, allHeaders: true },
+    });
+    return signed.url;
+  }
+
   deleteMany(bucket: string, keys: string[]) {
     return deleteObjects(this.uploadClient, {
       bucket,
@@ -94,7 +145,33 @@ export class S3Storage implements StorageBackend {
     });
   }
 
-  getSignedUrl(object: StorageObject, expiresIn: number) {
-    return presignGetObject(this.uploadClient, { ...object, expiresIn });
+  async getSignedUrl(
+    object: StorageObject,
+    expiresIn: number,
+    options?: SignedReadOptions,
+  ) {
+    const download = options?.download;
+    if (!download) {
+      return presignGetObject(this.uploadClient, { ...object, expiresIn });
+    }
+    // Not `presignGetObject`: it cannot add the response overrides, which must
+    // be signed with the rest of the query.
+    const url = new URL(
+      `${this.uploadClient.buildBucketUrl(object.bucket)}/${object.key}`,
+    );
+    url.searchParams.set("X-Amz-Expires", String(expiresIn));
+    url.searchParams.set(
+      "response-content-disposition",
+      formatAttachmentContentDisposition(download.filename),
+    );
+    url.searchParams.set(
+      "response-content-type",
+      assertDownloadContentType(download.contentType),
+    );
+    const signed = await this.uploadClient.s3.sign(url.href, {
+      method: "GET",
+      aws: { signQuery: true, allHeaders: true },
+    });
+    return signed.url;
   }
 }

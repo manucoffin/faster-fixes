@@ -16,6 +16,8 @@ type ListCommentsInput = {
   /** The Projects the caller may read: the list's whole scope. */
   projectIds: string[];
   organizationId: string;
+  /** How long the signed reads of the Attachments last, in seconds. */
+  attachmentUrlExpiresIn: number;
   /** Omitted: both visibilities. */
   visibility?: CommentRead["visibility"];
   sort: { field: CommentSortField; direction: SortDirection };
@@ -52,6 +54,7 @@ export async function listComments(
     feedbackId,
     projectIds,
     organizationId,
+    attachmentUrlExpiresIn,
     visibility,
     sort,
     after,
@@ -85,7 +88,9 @@ export async function listComments(
   const last = page.at(-1);
 
   return {
-    items: page.map(toCommentRead),
+    items: await Promise.all(
+      page.map((row) => toCommentRead(row, attachmentUrlExpiresIn)),
+    ),
     next:
       rows.length > limit && last
         ? { value: last[sort.field], id: last.id }

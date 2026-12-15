@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { DeleteReviewerInput } from "./delete-reviewer.schema";
@@ -29,9 +34,20 @@ export async function deleteReviewer(
     throw new ForbiddenError("Access denied.");
   }
 
+  // The Reviewer's Feedback, Replies and uploads not yet attached all
+  // cascade with the row.
+  const attachmentFiles = await findAttachmentFiles(db, {
+    OR: [
+      attachmentsUnderFeedback({ reviewerId }),
+      { comment: { authorReviewerId: reviewerId } },
+      { uploaderReviewerId: reviewerId },
+    ],
+  });
+
   await db.reviewer.delete({
     where: { id: reviewerId },
   });
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { id: reviewerId };
 }

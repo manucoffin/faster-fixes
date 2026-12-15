@@ -1,7 +1,7 @@
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import {
   reviewerRepliesQuery,
-  toReviewerReplies,
+  toReviewerRepliesWithAttachments,
 } from "@/app/_domains/feedback/_services/_reviewer-reply";
 import { prisma } from "@workspace/db";
 import {
@@ -12,8 +12,8 @@ import {
 /**
  * Every Feedback of the Video, resolved and archived included (the page hides
  * them behind a toggle), each with a Screenshot URL signed for one hour and
- * its Replies shaped for a Reviewer, oldest first. Internal notes are never
- * selected.
+ * its Replies shaped for a Reviewer, oldest first, each with its Attachments
+ * signed as a download. Internal notes are never selected.
  */
 export async function listVideoFeedbacks({
   videoId,
@@ -34,7 +34,10 @@ export async function listVideoFeedbacks({
         row,
         screenshot ? await getSignedAssetUrl(screenshot) : null,
       ),
-      replies: toReviewerReplies(comments, organizationName),
+      replies: await toReviewerRepliesWithAttachments(
+        comments,
+        organizationName,
+      ),
     })),
   );
 }

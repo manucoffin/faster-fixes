@@ -85,6 +85,15 @@ export const widgetApiPrisma = {
   reviewer: { findFirst: vi.fn() },
   subscription: { findFirst: vi.fn() },
   asset: { findMany: vi.fn(), deleteMany: vi.fn() },
+  attachment: {
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
+    groupBy: vi.fn(),
+  },
   feedback: {
     findFirst: vi.fn(),
     findUnique: vi.fn(),
@@ -95,7 +104,7 @@ export const widgetApiPrisma = {
     delete: vi.fn(),
   },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
-  activityEntry: { create: vi.fn() },
+  activityEntry: { create: vi.fn(), createMany: vi.fn() },
   webhookEvent: { updateMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
@@ -103,6 +112,156 @@ export const widgetApiPrisma = {
 };
 
 export const getSignedAssetUrlDouble = vi.fn();
+
+/** The files the storage double holds, by key. */
+export const storedObjects = new Map<string, Buffer>();
+
+/** The storage objects module, over `storedObjects`. */
+export const storageObjectsDouble = {
+  putStorageObject: vi.fn(),
+  deleteStorageObject: vi.fn(),
+  getStorageObjectUrl: vi.fn(),
+};
+
+/** The Attachment rows the database double holds, by id. */
+export const attachmentTable = new Map<string, Record<string, unknown>>();
+
+const ATTACHMENT_CREATED_AT = new Date("2026-01-02T03:00:00.000Z");
+
+/** A `ready` Attachment of the Reviewer, not attached yet. */
+export function attachmentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "attachment_1",
+    organizationId: ORGANIZATION_ID,
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 1200,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    uploaderKind: "reviewer",
+    uploaderReviewerId: REVIEWER_ID,
+    uploaderUserId: null,
+    uploaderTokenId: null,
+    createdAt: ATTACHMENT_CREATED_AT,
+    updatedAt: ATTACHMENT_CREATED_AT,
+    ...overrides,
+  };
+}
+
+/** A signed read of an Attachment, as the storage double signs it. */
+export function signedAttachmentUrl(id: string) {
+  return `https://storage.test/attachments/${ORGANIZATION_ID}/${id}/file?signed`;
+}
+
+// Whether a row matches a `where` of plain values and `{ in: [...] }`.
+function matchesWhere(
+  row: Record<string, unknown>,
+  where: Record<string, unknown>,
+) {
+  return Object.entries(where).every(([field, value]) => {
+    if (value && typeof value === "object" && "in" in value) {
+      return (value.in as unknown[]).includes(row[field]);
+    }
+    return row[field] === value;
+  });
+}
+
+function rowsWhere(where: Record<string, unknown> = {}) {
+  return [...attachmentTable.values()].filter((row) =>
+    matchesWhere(row, where),
+  );
+}
+
+function resetAttachmentDoubles() {
+  attachmentTable.clear();
+  storedObjects.clear();
+
+  const attachment = widgetApiPrisma.attachment;
+  attachment.findMany.mockImplementation(
+    ({ where }: { where?: Record<string, unknown> } = {}) =>
+      Promise.resolve(rowsWhere(where)),
+  );
+  attachment.create.mockImplementation(
+    ({ data }: { data: Record<string, unknown> }) => {
+      const row = attachmentRow({
+        id: `attachment_${attachmentTable.size + 1}`,
+        ...data,
+      });
+      attachmentTable.set(row.id, row);
+      return Promise.resolve(row);
+    },
+  );
+  attachment.update.mockImplementation(
+    ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown>;
+    }) => {
+      const row = attachmentTable.get(where.id);
+      if (!row) return Promise.reject(new Error("Record not found"));
+      const { asset: _asset, ...columns } = data;
+      Object.assign(row, columns);
+      return Promise.resolve(row);
+    },
+  );
+  attachment.updateMany.mockImplementation(
+    ({
+      where,
+      data,
+    }: {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const rows = rowsWhere(where);
+      for (const row of rows) Object.assign(row, data);
+      return Promise.resolve({ count: rows.length });
+    },
+  );
+  attachment.delete.mockImplementation(
+    ({ where }: { where: { id: string } }) => {
+      attachmentTable.delete(where.id);
+      return Promise.resolve({});
+    },
+  );
+  attachment.deleteMany.mockImplementation(
+    ({ where }: { where: Record<string, unknown> }) => {
+      const rows = rowsWhere(where);
+      for (const row of rows) attachmentTable.delete(String(row.id));
+      return Promise.resolve({ count: rows.length });
+    },
+  );
+  attachment.groupBy.mockImplementation(() => {
+    const sums = new Map<string, number>();
+    for (const row of attachmentTable.values()) {
+      const state = String(row.state);
+      sums.set(state, (sums.get(state) ?? 0) + Number(row.size));
+    }
+    return Promise.resolve(
+      [...sums].map(([state, size]) => ({ state, _sum: { size } })),
+    );
+  });
+
+  storageObjectsDouble.putStorageObject.mockImplementation(
+    ({ key, body }: { key: string; body: Buffer }) => {
+      storedObjects.set(key, body);
+      return Promise.resolve();
+    },
+  );
+  storageObjectsDouble.deleteStorageObject.mockImplementation(
+    ({ key }: { key: string }) => {
+      storedObjects.delete(key);
+      return Promise.resolve();
+    },
+  );
+  storageObjectsDouble.getStorageObjectUrl.mockImplementation(
+    ({ key }: { key: string }) =>
+      Promise.resolve(`https://storage.test/${key}?signed`),
+  );
+}
 export const inngestSendDouble = vi.fn();
 export const putObjectDouble = vi.fn();
 export const deleteObjectsDouble = vi.fn();
@@ -146,6 +305,7 @@ export function resetWidgetApiDoubles() {
   deleteObjectsDouble.mockResolvedValue({ errors: [] });
   widgetApiPrisma.asset.findMany.mockResolvedValue([]);
   widgetApiPrisma.asset.deleteMany.mockResolvedValue({ count: 0 });
+  resetAttachmentDoubles();
   createAssetDouble.mockResolvedValue({ id: SCREENSHOT_ASSET_ID });
 
   vi.spyOn(console, "info").mockImplementation(() => {});

@@ -13,11 +13,14 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ALLOWED_ORIGIN,
+  attachmentRow,
+  attachmentTable,
   blockRateLimit,
   createAssetDouble,
   feedbackFormData,
   getSignedAssetUrlDouble,
   inngestSendDouble,
+  OTHER_REVIEWER_ID,
   PROJECT_ID,
   projectRow,
   putObjectDouble,
@@ -26,6 +29,7 @@ import {
   REVIEWER_NAME,
   screenshotFile,
   SCREENSHOT_ASSET_ID,
+  signedAttachmentUrl,
   SIGNED_ASSET_URL,
   STORAGE_BUCKET,
   validFeedbackPayload,
@@ -62,6 +66,16 @@ vi.mock("@/server/inngest", async () => {
   return { inngest: { send: inngestSendDouble } };
 });
 
+// Only the signed read of an Attachment: the Screenshot keeps its own path.
+vi.mock("@/server/storage/objects", async (importOriginal) => {
+  const { storageObjectsDouble } =
+    await import("./_helpers/widget-api-test-doubles");
+  return {
+    ...(await importOriginal<object>()),
+    getStorageObjectUrl: storageObjectsDouble.getStorageObjectUrl,
+  };
+});
+
 vi.mock("@better-upload/server/helpers", async () => {
   const { putObjectDouble } =
     await import("./_helpers/widget-api-test-doubles");
@@ -90,6 +104,7 @@ const createdFeedbackRow = {
 
 const listedFeedbackRow = {
   ...createdFeedbackRow,
+  attachments: [],
   screenshot: { key: "shot.png", provider: "r2", bucket: STORAGE_BUCKET },
 };
 
@@ -662,6 +677,144 @@ describe("POST /api/v1/feedback", () => {
 
     expect(response.status).toBe(201);
   });
+
+  describe("with Attachments", () => {
+    function submitWithAttachments(attachments: unknown) {
+      return POST(
+        submitRequest(
+          feedbackFormData({
+            data: { ...validFeedbackPayload, attachments },
+          }),
+        ),
+      );
+    }
+
+    it("attaches the Reviewer's uploads in the creation and answers with them", async () => {
+      attachmentTable.set("attachment_1", attachmentRow());
+      attachmentTable.set(
+        "attachment_2",
+        attachmentRow({
+          id: "attachment_2",
+          filename: "logo.png",
+          contentType: "image/png",
+          size: 3400,
+        }),
+      );
+
+      const response = await submitWithAttachments([
+        "attachment_1",
+        "attachment_2",
+      ]);
+
+      expect(response.status).toBe(201);
+      await expect(response.json()).resolves.toMatchObject({
+        id: "feedback_1",
+        attachments: [
+          {
+            id: "attachment_1",
+            filename: "brief.pdf",
+            contentType: "application/pdf",
+            size: 1200,
+            url: signedAttachmentUrl("attachment_1"),
+          },
+          {
+            id: "attachment_2",
+            filename: "logo.png",
+            contentType: "image/png",
+            size: 3400,
+            url: signedAttachmentUrl("attachment_2"),
+          },
+        ],
+      });
+      expect(attachmentTable.get("attachment_1")).toMatchObject({
+        feedbackId: "feedback_1",
+      });
+      expect(attachmentTable.get("attachment_2")).toMatchObject({
+        feedbackId: "feedback_1",
+      });
+    });
+
+    it("answers as before, with no attachments field, when no id is sent", async () => {
+      const response = await POST(submitRequest(feedbackFormData()));
+
+      expect(response.status).toBe(201);
+      const body = (await response.json()) as Record<string, unknown>;
+      expect(body).not.toHaveProperty("attachments");
+    });
+
+    it("refuses an upload of another Reviewer and creates nothing", async () => {
+      attachmentTable.set(
+        "attachment_1",
+        attachmentRow({ uploaderReviewerId: OTHER_REVIEWER_ID }),
+      );
+
+      const response = await submitWithAttachments(["attachment_1"]);
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: "No Attachment with this id was uploaded by you.",
+      });
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+      expect(attachmentTable.get("attachment_1")).toMatchObject({
+        feedbackId: null,
+      });
+    });
+
+    it.each([
+      [
+        "already attached",
+        attachmentRow({ feedbackId: "feedback_0" }),
+        "This Attachment is already attached. An Attachment attaches once.",
+      ],
+      [
+        "still uploading",
+        attachmentRow({ state: "uploading" }),
+        "This Attachment is still uploading. Complete its upload first.",
+      ],
+    ])("refuses an upload %s", async (_case, row, error) => {
+      attachmentTable.set("attachment_1", row);
+
+      const response = await submitWithAttachments(["attachment_1"]);
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error });
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses more than five ids", async () => {
+      const response = await submitWithAttachments([
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+      ]);
+
+      expect(response.status).toBe(422);
+      expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+    });
+
+    it("frees the Screenshot it stored when an id is refused", async () => {
+      widgetApiPrisma.asset.findMany.mockResolvedValue([
+        { id: SCREENSHOT_ASSET_ID, key: "shot.png" },
+      ]);
+
+      const response = await POST(
+        submitRequest(
+          feedbackFormData({
+            data: { ...validFeedbackPayload, attachments: ["unknown"] },
+            screenshot: screenshotFile(),
+          }),
+        ),
+      );
+
+      expect(response.status).toBe(400);
+      expect(widgetApiPrisma.asset.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [SCREENSHOT_ASSET_ID] } },
+      });
+    });
+  });
 });
 
 describe("GET /api/v1/feedback", () => {
@@ -753,6 +906,44 @@ describe("GET /api/v1/feedback", () => {
       provider: "r2",
       bucket: STORAGE_BUCKET,
     });
+  });
+
+  it("gives each Feedback its Attachments, another Reviewer's with Shared review on", async () => {
+    widgetApiPrisma.feedback.findMany.mockResolvedValue([
+      {
+        ...listedFeedbackRow,
+        reviewer: { id: OTHER_REVIEWER_ID, name: "Sam" },
+        attachments: [attachmentRow({ feedbackId: "feedback_1" })],
+      },
+    ]);
+
+    const response = await GET(widgetRequest(ROUTE_URL));
+
+    await expect(response.json()).resolves.toMatchObject({
+      feedback: [
+        {
+          id: "feedback_1",
+          reviewer: { id: OTHER_REVIEWER_ID },
+          attachments: [
+            {
+              id: "attachment_1",
+              filename: "brief.pdf",
+              contentType: "application/pdf",
+              size: 1200,
+              url: signedAttachmentUrl("attachment_1"),
+            },
+          ],
+        },
+      ],
+    });
+    // Read with the Feedback itself, so whatever hides a Feedback hides them.
+    expect(widgetApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          attachments: expect.objectContaining({ where: { state: "ready" } }),
+        }),
+      }),
+    );
   });
 
   it("publishes an Archived Feedback as closed, the word the Widget hides", async () => {

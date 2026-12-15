@@ -24,7 +24,13 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 124,000 for the resume after a full page load, at 121,263 bytes
 // with the unsent Recording's card that closes and the pages that take part
 // without the offer, with room for the paused line and the stopped card.
-const IIFE_MAX_BYTES = 124_000;
+// Raised to 126,000 for Attachments, at 125,616 bytes with the paperclip of
+// the comment form, its labels, the picker's accepted list and the loader of
+// the Attachments file, whose chips and uploads live in that file.
+// Raised to 130,000 for the Pin popover's Attachments, at 128,937 bytes with
+// the read-only and removable chips, their rules (moved from the Attachments
+// file) and the size formatting, with room for small fixes.
+const IIFE_MAX_BYTES = 130_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
@@ -39,6 +45,11 @@ const IIFE_MAX_BYTES = 124_000;
 // voice asked for again on a restored page, with room for the Diagnostic
 // Trail across page loads.
 const RECORDER_MAX_BYTES = 98_000;
+
+// The same rule for the Attachments file the script loads the first time the
+// paperclip is used: the picker's rules, the chips and the upload queue.
+// Set from its first measured build, 6,684 bytes, plus a margin of about 10%.
+const ATTACHMENTS_MAX_BYTES = 7_400;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
@@ -96,6 +107,21 @@ export default defineConfig([
     deps: { alwaysBundle: ["@rrweb/record"] },
     onSuccess(config) {
       checkCeiling(config.outDir, "recorder.iife.js", RECORDER_MAX_BYTES);
+    },
+  },
+  {
+    // The Attachments file, `dist/attachments.iife.js`, which the script
+    // inserts the first time the paperclip is used. A framework Embed reaches
+    // the same code through the ESM build's dynamic `import()` instead.
+    entry: { attachments: "./src/attachments/script.ts" },
+    format: "iife",
+    dts: false,
+    clean: false,
+    minify: true,
+    platform: "browser",
+    deps: { alwaysBundle: ["@fasterfixes/core"] },
+    onSuccess(config) {
+      checkCeiling(config.outDir, "attachments.iife.js", ATTACHMENTS_MAX_BYTES);
     },
   },
 ]);

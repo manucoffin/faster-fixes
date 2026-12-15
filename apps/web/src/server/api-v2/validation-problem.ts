@@ -45,10 +45,15 @@ function fieldErrorsOf(
 
     const isMissing =
       issue.code === "invalid_type" && valueAt(input, issue.path) === undefined;
+    // A refinement names its own stable code in `params.code`.
+    const refinementCode =
+      issue.code === "custom" && typeof issue.params?.code === "string"
+        ? issue.params.code
+        : undefined;
     return [
       {
         pointer: pointerOf(target, issue.path),
-        code: isMissing ? "required" : issue.code,
+        code: isMissing ? "required" : (refinementCode ?? issue.code),
         detail: isMissing ? "This field is required." : issue.message,
       },
     ];

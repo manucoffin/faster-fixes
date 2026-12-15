@@ -2,6 +2,7 @@ import "server-only";
 
 import { createStorage } from "@/server/storage";
 import { getStorageBucket } from "./config";
+import type { SignedReadOptions, SignedUpload } from "./types";
 
 export async function putStorageObject({
   key,
@@ -53,9 +54,32 @@ export async function deleteStorageObjects(keys: string[]) {
 export function getStorageObjectUrl(
   { key }: { key: string },
   expiresIn = 3600,
+  options?: SignedReadOptions,
 ) {
-  return createStorage().getSignedUrl(
+  const object = { bucket: getStorageBucket(), key };
+  // A read without options is signed exactly as before this option existed.
+  return options
+    ? createStorage().getSignedUrl(object, expiresIn, options)
+    : createStorage().getSignedUrl(object, expiresIn);
+}
+
+/** The first `length` bytes of an object, `null` when it is absent. */
+export async function getStorageObjectStart(
+  { key }: { key: string },
+  length: number,
+) {
+  return createStorage().getStart({ bucket: getStorageBucket(), key }, length);
+}
+
+/** A URL taking one `PUT` of exactly this type and size, for `expiresIn` seconds. */
+export function getStorageObjectUploadUrl(
+  { key }: { key: string },
+  upload: SignedUpload,
+  expiresIn: number,
+) {
+  return createStorage().getSignedUploadUrl(
     { bucket: getStorageBucket(), key },
+    upload,
     expiresIn,
   );
 }

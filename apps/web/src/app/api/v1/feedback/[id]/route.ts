@@ -5,6 +5,7 @@
  * transport-agnostic.
  */
 
+import { ATTACHMENTS_PER_PARENT } from "@/app/_domains/feedback";
 import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
 import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
 import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
@@ -15,12 +16,13 @@ import { z } from "zod";
 import { widgetErrorResponse } from "../_helpers/widget-error-response";
 import { deleteFeedback } from "../_services/delete-feedback";
 import { getReviewerFeedback } from "../_services/get-reviewer-feedback";
-import { updateFeedbackDescription } from "../_services/update-feedback-description";
+import { updateFeedback } from "../_services/update-feedback";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
 // A narrated Recording is the subject of its Feedback, so its note may be
-// cleared; every other Feedback keeps refusing an empty comment.
+// cleared; every other Feedback keeps refusing an empty comment. Attachments
+// can only be removed here: nothing is added to a submitted Feedback.
 function updateFeedbackSchema({
   recordingForm,
 }: {
@@ -29,10 +31,14 @@ function updateFeedbackSchema({
   const comment = z.string().trim();
   return z.object({
     comment: recordingForm === "narrated" ? comment : comment.min(1),
+    removeAttachments: z
+      .array(z.string().min(1))
+      .max(ATTACHMENTS_PER_PARENT)
+      .optional(),
   });
 }
 
-// PUT /api/v1/feedback/:id — edit feedback comment
+// PUT /api/v1/feedback/:id — edit feedback comment, remove its Attachments
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
@@ -87,9 +93,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updated = await updateFeedbackDescription({
+    const updated = await updateFeedback({
       feedbackId: id,
       description: parsed.data.comment,
+      removeAttachmentIds: parsed.data.removeAttachments,
       actor: { kind: "reviewer", reviewerId: reviewer.id },
       actorName: reviewer.name,
     });

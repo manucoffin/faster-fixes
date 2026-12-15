@@ -44,6 +44,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const reply = await createReviewerReply({
       feedbackId: feedback.id,
       body: parsed.data.body,
+      attachmentIds: parsed.data.attachmentIds,
       actor: { kind: "reviewer", reviewerId: feedback.reviewerId },
     });
 

@@ -1,5 +1,10 @@
+import { ATTACHMENT_PICKER_ACCEPT } from "@fasterfixes/core";
 import type { Labels } from "@fasterfixes/core";
 
+import { formatAttachmentCount } from "./attachment-offer.js";
+import type { AttachmentsOffer } from "./attachment-offer.js";
+import type { AttachmentTray } from "./attachments/contract.js";
+import { createIcon } from "./icons.js";
 import {
   anchorBelow,
   createActionButton,
@@ -7,8 +12,11 @@ import {
 } from "./popover-shell.js";
 
 type CommentPopoverActions = {
-  /** Sends the comment; a rejection shows the error state. */
-  onSubmit: (comment: string) => Promise<void>;
+  /**
+   * Sends the comment with the ids of the uploaded Attachments; a rejection
+   * shows the error state.
+   */
+  onSubmit: (comment: string, attachmentIds: string[]) => Promise<void>;
   /** The popover closed, by cancel, Escape or after a successful submit. */
   onClose: () => void;
 };
@@ -22,13 +30,16 @@ export type CommentPopover = {
 
 /**
  * The comment form anchored under the selected element. It stays anchored on
- * scroll and resize, and owns its submitting, error and fade-out states.
+ * scroll and resize, and owns its submitting, error and fade-out states. With
+ * `attachments`, a paperclip opens the picker; the chips and their uploads
+ * live in a file of their own, loaded the first time it is used.
  */
 export function createCommentPopover(
   document: Document,
   container: ShadowRoot,
   labels: Labels,
   { onSubmit, onClose }: CommentPopoverActions,
+  attachments: AttachmentsOffer | null = null,
 ): CommentPopover {
   const popover = document.createElement("div");
   popover.className = "popover";
@@ -57,6 +68,56 @@ export function createCommentPopover(
   );
   formActions.append(cancelButton, submitButton);
   form.append(textarea, formActions);
+
+  let tray: AttachmentTray | null = null;
+  let trayLoading: Promise<AttachmentTray | null> | null = null;
+  // Shown when the Attachments file could not be loaded, so a pick is never
+  // silently lost.
+  const loadFailedLine = document.createElement("p");
+  loadFailedLine.className = "error-message";
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.multiple = true;
+  picker.accept = ATTACHMENT_PICKER_ACCEPT;
+  picker.hidden = true;
+  const clip = document.createElement("button");
+  clip.type = "button";
+  clip.className = "attach";
+  clip.setAttribute("aria-label", labels.attachFiles);
+  clip.title = labels.attachFiles;
+  const clipCount = document.createElement("span");
+  clip.append(createIcon(document, "paperclip", 14), clipCount);
+  if (attachments) formActions.prepend(picker, clip);
+
+  function loadTray() {
+    if (!attachments) return Promise.resolve(null);
+    trayLoading ??= attachments.load().then((module) => {
+      tray =
+        module?.createAttachmentTray({
+          document,
+          container,
+          labels,
+          upload: attachments.upload,
+          createRemoveIcon: () => createIcon(document, "close", 12),
+          onChange: render,
+        }) ?? null;
+      return tray;
+    });
+    return trayLoading;
+  }
+
+  async function addPicked(files: File[]) {
+    const loaded = await loadTray();
+    const last = files[files.length - 1];
+    if (!isOpen || !last) return;
+    if (!loaded) {
+      loadFailedLine.textContent = labels.attachmentFailed(last.name);
+      textarea.after(loadFailedLine);
+      return;
+    }
+    if (!loaded.element.isConnected) textarea.after(loaded.element);
+    loaded.add(files);
+  }
 
   const errorState = document.createElement("div");
   errorState.setAttribute("role", "alert");
@@ -88,7 +149,10 @@ export function createCommentPopover(
     const empty = textarea.value.trim() === "";
     textarea.disabled = submitting;
     cancelButton.disabled = submitting;
-    submitButton.disabled = submitting || empty;
+    clip.disabled = submitting;
+    clipCount.textContent = formatAttachmentCount(tray?.count ?? 0);
+    // A Feedback never leaves without a file the Reviewer saw uploading.
+    submitButton.disabled = submitting || empty || (tray?.busy ?? false);
     submitButton.setAttribute("aria-busy", String(submitting));
   }
 
@@ -107,6 +171,8 @@ export function createCommentPopover(
     popover.classList.remove("fading");
     isOpen = false;
     submitting = false;
+    tray?.clear();
+    loadFailedLine.remove();
   }
 
   function cancel() {
@@ -117,12 +183,12 @@ export function createCommentPopover(
 
   async function submit() {
     const comment = textarea.value.trim();
-    if (!comment || submitting) return;
+    if (!comment || submitting || tray?.busy) return;
     submitting = true;
     showError(null);
     render();
     try {
-      await onSubmit(comment);
+      await onSubmit(comment, tray?.ids ?? []);
     } catch (error) {
       if (!isOpen) return;
       submitting = false;
@@ -144,6 +210,18 @@ export function createCommentPopover(
   errorCancelButton.addEventListener("click", cancel);
   submitButton.addEventListener("click", () => void submit());
   retryButton.addEventListener("click", () => void submit());
+  clip.addEventListener("click", () => {
+    // Opened within the click: once the file has loaded, the gesture that
+    // lets a page open the picker may have expired.
+    picker.click();
+    void loadTray();
+  });
+  picker.addEventListener("change", () => {
+    const files = Array.from(picker.files ?? []);
+    picker.value = "";
+    loadFailedLine.remove();
+    void addPicked(files);
+  });
   popover.addEventListener("keydown", (event) => {
     if (event.key === "Escape") cancel();
   });

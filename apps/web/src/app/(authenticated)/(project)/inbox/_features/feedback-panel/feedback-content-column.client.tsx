@@ -13,6 +13,7 @@ import {
 import { getSelectionFrame } from "../../_helpers/selection-frame";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { ElementContextCard } from "./element-context-card.client";
+import { FeedbackAttachments } from "./feedback-attachments.client";
 import { RecordingPlayer } from "./recording-player.client";
 import { RecordingRow } from "./recording-row.client";
 import { RecordingTranscript } from "./recording-transcript.client";
@@ -69,6 +70,8 @@ export function FeedbackContentColumn({
         text={feedback.description}
         source={feedback.titleSource}
       />
+
+      <FeedbackAttachments feedbackId={feedback.id} />
 
       {feedback.screenshotUrl ? (
         <ScreenshotDialog

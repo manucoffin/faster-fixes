@@ -4,6 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const deleteAssets = vi.fn();
 
 vi.mock("@/server/storage/delete-assets", () => ({ deleteAssets }));
+const deleteStorageObjects = vi.fn(async () => ({ errors: [] }));
+vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
+
+const attachmentFilesOfVideo = [
+  {
+    id: "attachment_1",
+    organizationId: "org_1",
+    assetId: "asset_attachment_1",
+  },
+  {
+    id: "attachment_2",
+    organizationId: "org_1",
+    assetId: "asset_attachment_2",
+  },
+];
 
 const { deleteVideo } = await import("./delete-video");
 
@@ -31,10 +46,12 @@ function fakeDb({
   ],
   feedbacks = [] as FeedbackRow[],
   membership = { id: "member_1" },
+  attachmentFiles = [] as typeof attachmentFilesOfVideo,
 }: {
   videos?: VideoRow[];
   feedbacks?: FeedbackRow[];
   membership?: { id: string } | null;
+  attachmentFiles?: typeof attachmentFilesOfVideo;
 } = {}) {
   const state = { videos: [...videos], feedbacks: [...feedbacks] };
   const db = {
@@ -49,6 +66,13 @@ function fakeDb({
       }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    attachment: {
+      // The files as read before the deletion; gone once it ran.
+      findMany: vi.fn(({ where }: { where: { id?: unknown } }) =>
+        Promise.resolve(where.id ? [] : attachmentFiles),
+      ),
+    },
+    asset: { deleteMany: vi.fn() },
     feedback: {
       findMany: vi.fn(({ where }: { where: { videoId: string } }) =>
         Promise.resolve(
@@ -91,6 +115,29 @@ describe("deleteVideo", () => {
       "asset_shot_1",
       "asset_shot_2",
     ]);
+  });
+
+  it("frees the files of the Attachments of its Feedback and their Comments", async () => {
+    const { db } = fakeDb({ attachmentFiles: attachmentFilesOfVideo });
+
+    await deleteVideo(input, db);
+
+    expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        OR: [
+          { feedback: { videoId: "video_1" } },
+          { comment: { feedback: { videoId: "video_1" } } },
+        ],
+      },
+      select: { id: true, organizationId: true, assetId: true },
+    });
+    expect(deleteStorageObjects).toHaveBeenCalledWith([
+      "attachments/org_1/attachment_1/file",
+      "attachments/org_1/attachment_2/file",
+    ]);
+    expect(db.asset.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
+    });
   });
 
   it("deletes an uploading Video that has no Assets yet", async () => {

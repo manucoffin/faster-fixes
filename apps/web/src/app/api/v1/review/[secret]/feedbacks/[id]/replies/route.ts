@@ -1,12 +1,14 @@
 /**
  * The review API's Reply: the Reviewer who owns a Feedback answers the team
- * under it, identified by the browser-held Reviewer secret. Any other holder
- * of the Share link reads the Replies and cannot write here. Open whether or
+ * under it, identified by the browser-held Reviewer secret, with a text, the
+ * Attachments they uploaded, or both. Any other holder of the Share link
+ * reads the Replies and cannot write here. Open whether or
  * not the Video's annotations are, so closing them does not cut a
  * conversation.
  */
 
 import { createReviewerReply } from "@/app/_domains/feedback/_services/create-reviewer-reply";
+import { listReviewerReplyAttachments } from "@/app/_domains/feedback/_services/list-reviewer-reply-attachments";
 import { CreateReviewerReplySchema } from "@/app/_domains/feedback/_services/create-reviewer-reply.schema";
 import {
   BadRequestError,
@@ -56,8 +58,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const reply = await createReviewerReply({
       feedbackId: id,
       body: parsed.data.body,
+      attachmentIds: parsed.data.attachmentIds,
       actor: { kind: "reviewer", reviewerId: reviewer.id },
     });
+
+    const attachments =
+      parsed.data.attachmentIds.length > 0
+        ? await listReviewerReplyAttachments({ commentId: reply.id })
+        : [];
 
     return NextResponse.json(
       {
@@ -65,6 +73,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         body: parsed.data.body,
         createdAt: reply.createdAt,
         author: { kind: "reviewer", name: reviewer.name },
+        attachments,
       },
       { status: 201 },
     );

@@ -8,11 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
   commentRow,
+  readAttachmentRow,
   CREATED_AT,
   FEEDBACK_ID,
   feedbackRow,
   OTHER_REVIEWER_ID,
   OTHER_REVIEWER_NAME,
+  ORGANIZATION_ID,
   ORGANIZATION_NAME,
   OTHER_REVIEWER_SECRET,
   otherReviewerRow,
@@ -25,6 +27,7 @@ import {
   reviewUrl,
   SCREENSHOT_KEY,
   signedUrl,
+  storageDouble,
   VIDEO_FILE_KEY,
   VIDEO_ID,
   VIDEO_POSTER_KEY,
@@ -264,12 +267,14 @@ describe("GET /api/v1/review/:secret", () => {
             body: "Which second exactly?",
             createdAt: "2026-01-03T00:00:00.000Z",
             author: { kind: "team", name: "Alex Martin" },
+            attachments: [],
           },
           {
             id: "comment_reviewer",
             body: "Still there in cut 3.",
             createdAt: "2026-01-04T00:00:00.000Z",
             author: { kind: "reviewer", name: REVIEWER_NAME },
+            attachments: [],
           },
         ],
       },
@@ -281,6 +286,7 @@ describe("GET /api/v1/review/:secret", () => {
             body: "Thanks.",
             createdAt: CREATED_AT.toISOString(),
             author: { kind: "reviewer", name: OTHER_REVIEWER_NAME },
+            attachments: [],
           },
         ],
       },
@@ -304,6 +310,94 @@ describe("GET /api/v1/review/:secret", () => {
     const text = await response.text();
     expect(text).not.toContain("comment_note");
     expect(text).not.toContain("old build");
+  });
+
+  it("carries each Reply's Attachments, signed as a download, under every Feedback", async () => {
+    reviewApiTables.reviewers.push(otherReviewerRow());
+    reviewApiTables.feedbacks = [
+      feedbackRow(),
+      feedbackRow({
+        id: "feedback_2",
+        reviewerId: OTHER_REVIEWER_ID,
+        reviewer: { id: OTHER_REVIEWER_ID, name: OTHER_REVIEWER_NAME },
+      }),
+    ];
+    reviewApiTables.comments = [
+      commentRow({
+        id: "comment_member",
+        feedbackId: "feedback_2",
+        body: "",
+        authorKind: "user",
+        authorName: "Alex Martin",
+        authorReviewer: null,
+        authorUser: { name: "Alex Martin" },
+        attachments: [
+          readAttachmentRow("attachment_1", {
+            commentId: "comment_member",
+            filename: "cut-3.png",
+            contentType: "image/png",
+            size: 52_000,
+          }),
+        ],
+      }),
+    ];
+
+    // Read by the Reviewer of the first Feedback: another's Replies show too.
+    const response = await readReview();
+
+    const body = (await response.json()) as {
+      feedback: {
+        id: string;
+        replies: { body: string; attachments: unknown[] }[];
+      }[];
+    };
+    expect(body.feedback[1]?.replies).toEqual([
+      expect.objectContaining({
+        body: "",
+        attachments: [
+          {
+            id: "attachment_1",
+            filename: "cut-3.png",
+            contentType: "image/png",
+            size: 52_000,
+            url: signedUrl(`attachments/${ORGANIZATION_ID}/attachment_1/file`),
+          },
+        ],
+      }),
+    ]);
+    expect(storageDouble.getSignedUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: `attachments/${ORGANIZATION_ID}/attachment_1/file`,
+      }),
+      3600,
+      { download: { filename: "cut-3.png", contentType: "image/png" } },
+    );
+  });
+
+  it("never carries the Attachments of an Internal note", async () => {
+    reviewApiTables.feedbacks = [feedbackRow()];
+    reviewApiTables.comments = [
+      commentRow({
+        id: "comment_note",
+        visibility: "internal",
+        body: "Raw export for the team.",
+        authorKind: "user",
+        authorUser: { name: "Alex Martin" },
+        attachments: [
+          readAttachmentRow("attachment_internal", {
+            commentId: "comment_note",
+            filename: "raw-export.csv",
+            contentType: "text/csv",
+          }),
+        ],
+      }),
+    ];
+
+    const response = await readReview();
+
+    const text = await response.text();
+    expect(text).not.toContain("attachment_internal");
+    expect(text).not.toContain("raw-export.csv");
   });
 
   it("signs a Reply written through an API token with the Organization's name", async () => {

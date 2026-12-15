@@ -6,6 +6,8 @@ metaTitle: Rate limits of the Faster Fixes API
 
 Each Organization has a request budget: a number of reads and a number of writes per hour. A `GET` is a read. Any other method is a write.
 
+An [Attachment](/docs/api-reference/attachments) upload costs two writes, `POST /attachments` and `POST /attachments/{id}/complete`. The `PUT` that sends the bytes goes to the storage and costs nothing.
+
 ## Budget per Plan
 
 | Plan   | Reads per hour | Writes per hour |
@@ -22,14 +24,15 @@ A self-hosted instance has no request budget: nothing is counted, nothing is ref
 
 ## Feedback page
 
-The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Reviewer reads the Replies and answers, has two counters per Feedback, on every instance, self-hosted included:
+The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Reviewer reads the Replies and answers, has three counters per Feedback, on every instance, self-hosted included:
 
-| Counter    | Per hour, per Feedback |
-| ---------- | ---------------------- |
-| Replies    | 60                     |
-| Page reads | 1,000                  |
+| Counter            | Per hour, per Feedback |
+| ------------------ | ---------------------- |
+| Replies            | 60                     |
+| Page reads         | 1,000                  |
+| Attachment uploads | 30                     |
 
-They do not draw on the Organization's request budget. Past either one, the page asks the Reviewer to try again later. A leaked Feedback link therefore cannot flood the inbox.
+They do not draw on the Organization's request budget. Past any one, the page asks the Reviewer to try again later. A leaked Feedback link therefore cannot flood the inbox or fill the Organization's Attachment storage.
 
 ## Emails to Reviewers
 
@@ -108,7 +111,7 @@ X-RateLimit-Reset: 1797238800
 
 ## Read the budget
 
-`GET /organization` returns the Plan, each of its ceilings with what is used, both counters of the request budget, and the two ceilings on emails to Reviewers. Any token can call it, and it counts as a read like any `GET`. A tool can read it to warn before a ceiling or the budget is reached.
+`GET /organization` returns the Plan, each of its ceilings with what is used, both counters of the request budget, the two ceilings on emails to Reviewers, and Attachment storage in bytes. Any token can call it, and it counts as a read like any `GET`. A tool can read it to warn before a ceiling or the budget is reached.
 
 ```json
 {
@@ -134,7 +137,8 @@ X-RateLimit-Reset: 1797238800
     "limit": 200,
     "used": 3,
     "resets_at": "2026-12-15T09:12:00.000Z"
-  }
+  },
+  "attachment_storage": { "limit": 5000000000, "used": 182044000 }
 }
 ```
 

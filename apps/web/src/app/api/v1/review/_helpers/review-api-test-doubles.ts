@@ -120,6 +120,7 @@ export function feedbackRow(overrides: Row = {}): Row {
     screenshotId: null,
     screenshot: null,
     reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+    project: { organizationId: ORGANIZATION_ID },
     ...overrides,
   };
 }
@@ -132,6 +133,7 @@ export const reviewApiTables: {
   assets: Row[];
   activityEntries: Row[];
   comments: Row[];
+  attachments: Row[];
 } = {
   videos: [],
   reviewers: [],
@@ -139,6 +141,7 @@ export const reviewApiTables: {
   assets: [],
   activityEntries: [],
   comments: [],
+  attachments: [],
 };
 
 /**
@@ -157,6 +160,28 @@ export function commentRow(overrides: Row = {}): Row {
     authorReviewerId: REVIEWER_ID,
     authorUser: null,
     authorReviewer: { name: REVIEWER_NAME },
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/**
+ * A `ready` Attachment as a read selects it under its parent, nested on the
+ * parent's row as the nested read returns it.
+ */
+export function readAttachmentRow(id: string, overrides: Row = {}): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 120_000,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
     ...overrides,
   };
 }
@@ -310,6 +335,123 @@ const createComment = vi.fn(async ({ data, select }: CreateArgs) => {
   return applySelect(row, select);
 });
 
+/** A `ready` Attachment of the Organization, its parent set by `overrides`. */
+export function attachmentRow(
+  id: string,
+  assetId: string,
+  overrides: Row = {},
+): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    assetId,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    ...overrides,
+  };
+}
+
+type AttachmentWhere = Row & {
+  id?: string | { in: string[] };
+  OR?: [{ feedback: { id: string } }, ...unknown[]];
+};
+
+// The reads of the Attachment table: those under one Feedback, directly or
+// through its Comments, as freeing files asks; otherwise by the scalar fields
+// of `where`, an `id: { in }` list included.
+function matchesAttachment(row: Row, where: AttachmentWhere = {}) {
+  const { id, OR, ...scalars } = where;
+  if (OR) {
+    const feedbackId = OR[0].feedback.id;
+    const comment = reviewApiTables.comments.find(
+      (candidate) => candidate.id === row.commentId,
+    );
+    return row.feedbackId === feedbackId || comment?.feedbackId === feedbackId;
+  }
+  if (id !== undefined) {
+    const ids = typeof id === "string" ? [id] : id.in;
+    if (!ids.includes(row.id as string)) return false;
+  }
+  return Object.entries(scalars).every(
+    ([field, condition]) =>
+      (row[field] ?? null) === condition ||
+      (condition !== null && typeof condition === "object"),
+  );
+}
+
+const findAttachments = vi.fn(
+  async ({ where, select }: { where?: AttachmentWhere; select?: Row } = {}) =>
+    reviewApiTables.attachments
+      .filter((row) => matchesAttachment(row, where))
+      .map((row) => applySelect(row, select)),
+);
+
+/** The bytes of the Organization's `ready` Attachments, as the storage check sums them. */
+export const attachmentStorage = { readyBytes: 0 };
+
+const attachmentTable = {
+  findMany: findAttachments,
+  findFirst: vi.fn(
+    async ({ where, select }: { where?: AttachmentWhere; select?: Row }) => {
+      const row = reviewApiTables.attachments.find((candidate) =>
+        matchesAttachment(candidate, where),
+      );
+      return row ? applySelect(row, select) : null;
+    },
+  ),
+  create: vi.fn(async ({ data, select }: CreateArgs) => {
+    const row: Row = {
+      id: `attachment_${reviewApiTables.attachments.length + 1}`,
+      feedbackId: null,
+      commentId: null,
+      comment: null,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      ...data,
+    };
+    reviewApiTables.attachments.push(row);
+    return applySelect(row, select);
+  }),
+  // The asset a completion creates is not kept: only the state is read back.
+  update: vi.fn(async ({ where, data, select }: WriteArgs) => {
+    const row = findRowOrThrow(reviewApiTables.attachments, where);
+    row.state = data?.state ?? row.state;
+    return applySelect(row, select);
+  }),
+  updateMany: vi.fn(
+    async ({ where, data }: { where: AttachmentWhere; data: Row }) => {
+      const rows = reviewApiTables.attachments.filter((row) =>
+        matchesAttachment(row, where),
+      );
+      for (const row of rows) Object.assign(row, data);
+      return { count: rows.length };
+    },
+  ),
+  delete: deleteIn(() => reviewApiTables.attachments),
+  groupBy: vi.fn(async () => [
+    { state: "ready", _sum: { size: attachmentStorage.readyBytes } },
+  ]),
+};
+
+// Deleting a Feedback cascades its Comments and their Attachments, as the
+// database does.
+const deleteFeedbackRow = vi.fn(async ({ select, ...args }: WriteArgs) => {
+  const row = await deleteIn(() => reviewApiTables.feedbacks)(args);
+  const commentIds = reviewApiTables.comments
+    .filter((comment) => comment.feedbackId === row.id)
+    .map((comment) => comment.id);
+  reviewApiTables.comments = reviewApiTables.comments.filter(
+    (comment) => comment.feedbackId !== row.id,
+  );
+  reviewApiTables.attachments = reviewApiTables.attachments.filter(
+    (attachment) =>
+      attachment.feedbackId !== row.id &&
+      !commentIds.includes(attachment.commentId),
+  );
+  return applySelect(row, select);
+});
+
 export const reviewApiPrisma = {
   video: { findFirst: findFirstIn(() => reviewApiTables.videos) },
   reviewer: {
@@ -324,13 +466,23 @@ export const reviewApiPrisma = {
     create: createFeedback,
     update: updateIn(() => reviewApiTables.feedbacks),
     updateMany: updateManyIn(() => reviewApiTables.feedbacks),
-    delete: deleteIn(() => reviewApiTables.feedbacks),
+    delete: deleteFeedbackRow,
   },
+  attachment: attachmentTable,
   comment: { create: createComment },
   asset: {
     findUnique: findFirstIn(() => reviewApiTables.assets),
     create: createIn(() => reviewApiTables.assets, "asset"),
     delete: deleteIn(() => reviewApiTables.assets),
+    deleteMany: vi.fn(
+      async ({ where }: { where: { id: { in: string[] } } }) => {
+        const before = reviewApiTables.assets.length;
+        reviewApiTables.assets = reviewApiTables.assets.filter(
+          (row) => !where.id.in.includes(row.id as string),
+        );
+        return { count: before - reviewApiTables.assets.length };
+      },
+    ),
   },
   activityEntry: {
     create: createIn(() => reviewApiTables.activityEntries, "activity_entry"),
@@ -370,6 +522,8 @@ export function resetReviewApiDoubles() {
   reviewApiTables.assets = [];
   reviewApiTables.activityEntries = [];
   reviewApiTables.comments = [];
+  reviewApiTables.attachments = [];
+  attachmentStorage.readyBytes = 0;
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);
@@ -387,6 +541,7 @@ export function resetReviewApiDoubles() {
   );
   storageDouble.put.mockResolvedValue(undefined);
   storageDouble.delete.mockResolvedValue(undefined);
+  storageDouble.deleteMany.mockResolvedValue({ errors: [] });
   inngestSendDouble.mockResolvedValue(undefined);
 
   vi.spyOn(console, "info").mockImplementation(() => {});

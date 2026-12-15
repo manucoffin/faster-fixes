@@ -71,6 +71,59 @@ describe("FasterFixesClient.attachRecording", () => {
   });
 });
 
+describe("FasterFixesClient.uploadAttachment", () => {
+  it("posts the file with its declared type and name", async () => {
+    const attachment = {
+      id: "attachment_1",
+      filename: "server.log",
+      contentType: "text/plain",
+      size: 3,
+      url: "https://files.test/server.log",
+    };
+    const fetchDouble = stubFetch(Response.json(attachment, { status: 201 }));
+
+    const stored = await client.uploadAttachment(
+      {
+        // A browser gives a `.log` no type of its own.
+        file: new File(["abc"], "server.log", { type: "" }),
+        filename: "server.log",
+        contentType: "text/plain",
+      },
+      "reviewer_token",
+    );
+
+    expect(stored).toEqual(attachment);
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/feedback/attachments");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "reviewer_token",
+    });
+    const file = (init?.body as FormData).get("file") as File;
+    expect(file.name).toBe("server.log");
+    expect(file.type).toBe("text/plain");
+    expect(await file.text()).toBe("abc");
+  });
+
+  it("rejects when the server cannot store the file", async () => {
+    stubFetch(
+      Response.json({ error: "This file cannot be stored." }, { status: 403 }),
+    );
+
+    await expect(
+      client.uploadAttachment(
+        {
+          file: new Blob(["%PDF"]),
+          filename: "brief.pdf",
+          contentType: "application/pdf",
+        },
+        "reviewer_token",
+      ),
+    ).rejects.toMatchObject({ name: "ApiError", status: 403 });
+  });
+});
+
 describe("FasterFixesClient.createFeedback", () => {
   it("sends the Recording declaration in the data field", async () => {
     const fetchDouble = stubFetch(Response.json({ id: "feedback_1" }));

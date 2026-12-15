@@ -68,6 +68,10 @@ export const LABEL_OVERRIDES: TextLabels = {
   narratedUnavailableTitle: "Enregistrement indisponible ici",
   narratedUnavailable: "Ce site n'autorise pas le micro.",
   narratedCommentInstead: "Commenter un élément",
+  attachFiles: "Joindre des fichiers",
+  attachmentUploading: "Envoi du fichier…",
+  attachmentLimitReached: "Vous pouvez joindre jusqu'à 5 fichiers.",
+  attachmentResizing: "Redimensionnement…",
 };
 
 /**
@@ -82,6 +86,13 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   narratedDuration: "Durée : ",
   narratedFallbackTitle: "Enregistrement vocal, ",
   narratedSending: "Envoi : ",
+  removeAttachment: "Retirer : ",
+  attachmentTypeRefused: "Type refusé : ",
+  attachmentTooLarge: "Trop lourd : ",
+  attachmentFailed: "Non ajouté : ",
+  attachmentResized: "Redimensionné : ",
+  attachmentGifTooLarge: "GIF trop lourd : ",
+  attachmentResizeFailed: "Non redimensionné : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 

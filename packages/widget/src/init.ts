@@ -5,12 +5,22 @@ import { createDeferredWidget, createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { validateOptions } from "./options.js";
 import type { WidgetOptions } from "./options.js";
+import type { LoadAttachments } from "./attachments/contract.js";
 import type { LoadRecorder } from "./recorder/contract.js";
 import { whenBodyReady } from "./script-options.js";
 
+/** How the files the script loads on demand are reached. */
+export type WidgetLoaders = {
+  loadRecorder: LoadRecorder;
+  loadAttachments: LoadAttachments;
+};
+
 let current: Widget | null = null;
 
-function start(input: unknown, loadRecorder: LoadRecorder): Widget {
+function start(
+  input: unknown,
+  { loadRecorder, loadAttachments }: WidgetLoaders,
+): Widget {
   const result = validateOptions(input);
   if (!result.valid) return createInertWidget();
 
@@ -39,6 +49,7 @@ function start(input: unknown, loadRecorder: LoadRecorder): Widget {
           reviewerToken,
           config,
           loadRecorder,
+          loadAttachments,
         }),
       );
     })
@@ -50,14 +61,14 @@ function start(input: unknown, loadRecorder: LoadRecorder): Widget {
 }
 
 /**
- * `init` with the way the recorder file is reached, which differs between the
- * script embed and a bundled import.
+ * `init` with the way the recorder and Attachments files are reached, which
+ * differs between the script embed and a bundled import.
  */
 export function startWidget(
   options: WidgetOptions,
-  loadRecorder: LoadRecorder,
+  loaders: WidgetLoaders,
 ): Widget {
   current?.destroy();
-  current = start(options, loadRecorder);
+  current = start(options, loaders);
   return current;
 }

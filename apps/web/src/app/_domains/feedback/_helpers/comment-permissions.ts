@@ -43,5 +43,13 @@ export function canDeleteComment(
   );
 }
 
+/**
+ * What a Reviewer submitted stays theirs: in the dashboard, only an `owner`
+ * or `admin` removes an Attachment of the Feedback itself.
+ */
+export function canRemoveFeedbackAttachment(role: string) {
+  return role === "owner" || role === "admin";
+}
+
 /** The name a User is shown under once their account is deleted. */
 export const DELETED_USER_NAME = "Deleted user";

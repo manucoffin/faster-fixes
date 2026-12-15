@@ -25,6 +25,8 @@ type StoredComment = {
   authorReviewer: { name: string } | null;
   notificationPending: boolean;
   notifiedAt: Date | null;
+  /** Its ready Attachments, oldest first. */
+  attachments: { filename: string }[];
 };
 
 type StoredFeedback = {
@@ -75,6 +77,7 @@ function reply(
     authorReviewer: null,
     notificationPending: true,
     notifiedAt: null,
+    attachments: [],
     ...overrides,
   };
 }
@@ -430,6 +433,50 @@ describe("sendReviewerNotification", () => {
       text.indexOf("Second answer."),
     );
     expect(world.units).toEqual(["org_1"]);
+  });
+
+  it("names the Attachments of a Reply under its text, never attaching a file nor writing a URL", async () => {
+    const world = fakeWorld({
+      comments: [
+        reply("comment_1", {
+          body: "The corrected mock-up and the export.",
+          attachments: [{ filename: "mockup.png" }, { filename: "export.csv" }],
+        }),
+      ],
+    });
+
+    await world.close();
+
+    const email = world.sent[0];
+    const body = email?.body ?? "";
+    expect(body).toContain("2 attached files:");
+    expect(body.indexOf("The corrected mock-up and the export.")).toBeLessThan(
+      body.indexOf("mockup.png"),
+    );
+    expect(body.indexOf("mockup.png")).toBeLessThan(body.indexOf("export.csv"));
+    expect(email?.text).toContain("mockup.png");
+    expect(email?.text).toContain("export.csv");
+    expect(email).not.toHaveProperty("attachments");
+    expect(body).not.toMatch(/\/storage\/|X-Amz-Signature/);
+  });
+
+  it("renders a Reply of files alone without an empty paragraph", async () => {
+    const world = fakeWorld({
+      comments: [
+        reply("comment_1", {
+          body: "",
+          attachments: [{ filename: "report.pdf" }],
+        }),
+      ],
+    });
+
+    const result = await world.close();
+
+    expect(result).toEqual({ sent: true, replyCount: 1, resolvedCount: 0 });
+    const body = world.sent[0]?.body ?? "";
+    expect(body).toContain("1 attached file:");
+    expect(body).toContain("report.pdf");
+    expect(body).not.toMatch(/<p[^>]*>\s*<\/p>/);
   });
 
   it("sends a Reply edited during the window in its last state, and leaves out a deleted one", async () => {

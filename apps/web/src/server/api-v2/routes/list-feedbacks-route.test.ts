@@ -91,6 +91,7 @@ function feedbackRow(
     recordingForm: null,
     recordingSteps: null,
     recordingStepsVersion: null,
+    attachments: [],
     transcript: null,
     createdAt: new Date(createdAt),
     updatedAt: new Date(updatedAt ?? createdAt),

@@ -26,6 +26,7 @@ export const FEEDBACK_EXAMPLE: ApiV2Feedback = {
   os: "macOS",
   screenshot_url: "https://assets.example/screenshots/abc.png",
   metadata: { elementDescription: 'button "Save"' },
+  attachments: [],
   diagnostic_trail: {
     console: [
       {

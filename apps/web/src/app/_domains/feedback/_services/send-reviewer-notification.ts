@@ -26,6 +26,7 @@ import { commentMarkdownOptions } from "../_helpers/comment-markdown-options";
 import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
 import { toFeedbackReminder } from "../_helpers/feedback-reminder";
 import { FEEDBACK_TITLE_TRANSCRIPT_SELECT } from "../_helpers/get-feedback-title";
+import { parentAttachmentNamesSelect } from "./_attachment-read";
 import { reviewerReplySelect, toReviewerReplies } from "./_reviewer-reply";
 
 export type SendReviewerNotificationDeps = {
@@ -149,10 +150,19 @@ export async function sendReviewerNotification(
     ? await db.comment.findMany({
         where: { id: { in: claimedReplyIds }, visibility: "reviewer" },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: reviewerReplySelect,
+        select: {
+          ...reviewerReplySelect,
+          attachments: parentAttachmentNamesSelect,
+        },
       })
     : [];
   const replies = toReviewerReplies(rows, project.organization.name);
+  const attachmentNamesOf = new Map(
+    rows.map((row) => [
+      row.id,
+      row.attachments.map((attachment) => attachment.filename),
+    ]),
+  );
   if (replies.length === 0 && !includeResolution) {
     return { sent: false, reason: "nothing_pending" } as const;
   }
@@ -181,7 +191,10 @@ export async function sendReviewerNotification(
         replies: replies.map((reply) => ({
           id: reply.id,
           authorName: reply.author.name,
-          body: createElement(Markdown, commentMarkdownOptions, reply.body),
+          body: reply.body
+            ? createElement(Markdown, commentMarkdownOptions, reply.body)
+            : null,
+          attachmentNames: attachmentNamesOf.get(reply.id) ?? [],
         })),
         resolved: includeResolution,
         feedbackLink: linkOf(feedbackId),

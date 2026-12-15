@@ -162,6 +162,30 @@ describe("describeActivityEntry", () => {
     ).toBe("Recording removed by Sam Lee");
   });
 
+  it("names the Attachment removed, where it was and who removed it", () => {
+    const removed = (
+      parent: "feedback" | "comment",
+      actor: ConversationActivityEntry["actor"],
+    ): ConversationActivityEntry => ({
+      id: "x",
+      type: "feedback.attachment_removed",
+      data: { filename: "brief.pdf", parent },
+      createdAt,
+      actor,
+    });
+
+    expect(
+      describeActivityEntry(
+        removed("feedback", { kind: "user", name: "Sam Lee" }),
+      ),
+    ).toBe("brief.pdf removed from the Feedback by Sam Lee");
+    expect(
+      describeActivityEntry(
+        removed("comment", { kind: "api", name: "Release bot" }),
+      ),
+    ).toBe("brief.pdf removed from a comment via API · Release bot");
+  });
+
   it("says where a Feedback came from", () => {
     const created = (
       origin: "widget" | "video" | "import",

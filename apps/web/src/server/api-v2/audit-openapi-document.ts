@@ -14,7 +14,8 @@ const HTTP_METHODS = [
   "options",
 ];
 
-const OPERATION_ID_FORM = /^(list|get|create|update|delete)[A-Z][A-Za-z]*$/;
+const OPERATION_ID_FORM =
+  /^(list|get|create|update|delete|complete)[A-Z][A-Za-z]*$/;
 
 type MediaType = { schema?: unknown; example?: unknown; examples?: unknown };
 
@@ -61,7 +62,7 @@ function auditMetadata(operation: Operation, document: AuditedDocument) {
 
   return [
     !OPERATION_ID_FORM.test(operation.operationId ?? "") &&
-      "the operationId is missing or not of the form listX, getX, createX, updateX or deleteX.",
+      "the operationId is missing or not of the form listX, getX, createX, updateX, deleteX or completeX.",
     (!operation.summary || operation.summary.includes("\n")) &&
       "the summary is missing or longer than one line.",
     // The summary is the title of the operation's reference page.

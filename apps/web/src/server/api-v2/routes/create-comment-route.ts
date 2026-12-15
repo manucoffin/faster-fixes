@@ -1,5 +1,10 @@
 import { z } from "@hono/zod-openapi";
 
+import {
+  AttachmentNotAttachableError,
+  ATTACHMENTS_PER_PARENT,
+  COMMENT_BODY_MAX_LENGTH,
+} from "@/app/_domains/feedback";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
@@ -10,7 +15,6 @@ import { ProblemSchema } from "../problem";
 import { ProblemError } from "../problem-error";
 import {
   COMMENT_EXAMPLE,
-  CommentBodySchema,
   CommentSchema,
   CommentVisibilitySchema,
   FeedbackPathSchema,
@@ -21,9 +25,23 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
+/** The ids of uploaded Attachments a Comment carries, as a caller sends them. */
+export const CommentAttachmentIdsSchema = z
+  .array(z.string())
+  .max(ATTACHMENTS_PER_PARENT)
+  .openapi({
+    description: `The ids of Attachments the calling token uploaded and completed, ${ATTACHMENTS_PER_PARENT} at most, each attached once. An id that is unknown or uploaded by another caller answers \`attachment_not_found\` on its pointer, one still uploading \`attachment_not_ready\`, one attached elsewhere \`attachment_already_attached\`; nothing is stored when one fails.`,
+    example: ["8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"],
+  });
+
 const CommentCreateSchema = z
   .object({
-    body: CommentBodySchema,
+    body: z.string().max(COMMENT_BODY_MAX_LENGTH).optional().openapi({
+      description:
+        "Markdown, stored as written, 10,000 characters at most. `@name` is plain text: no one is notified. Required, and not blank, unless `attachments` names at least one Attachment.",
+      example: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+    }),
+    attachments: CommentAttachmentIdsSchema.default([]),
     // An Internal note unless asked: a faulty script never writes to a client.
     visibility: CommentVisibilitySchema.default("internal").openapi({
       description:
@@ -37,6 +55,17 @@ const CommentCreateSchema = z
     }),
   })
   .strict()
+  .superRefine(({ body, attachments }, ctx) => {
+    // The service holds the same rule; here it is pointed at the field.
+    if (attachments.length === 0 && (body ?? "").trim().length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: "Write a body, or attach at least one Attachment.",
+        params: { code: body === undefined ? "required" : "blank" },
+      });
+    }
+  })
   .openapi("CommentCreate");
 
 type CommentCreate = z.infer<typeof CommentCreateSchema>;
@@ -48,7 +77,7 @@ export const createCommentRoute = createApiV2Route({
   tags: ["Comments"],
   summary: "Create a Comment",
   description:
-    'Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback\'s Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: "api"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.',
+    'Adds a Comment under a Feedback, whatever its Status, and never changes that Status. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; they are attached with the Comment, and its `body` may then be empty. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback\'s Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: "api"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.',
   scopes: ["comments:write"],
   request: {
     headers: IdempotencyKeyHeaderSchema,
@@ -94,7 +123,7 @@ export const createCommentRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field, a blank `body` or one over 10,000 characters, or an unknown `visibility`.",
+        "The body is invalid: an unknown field, a `body` over 10,000 characters, a blank or missing `body` with no Attachment, an unknown `visibility`, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer).",
       content: problemContent,
     },
     401: {
@@ -129,7 +158,7 @@ export const createCommentRoute = createApiV2Route({
  */
 export async function postComment(
   feedbackId: string,
-  { body, visibility, notify }: CommentCreate,
+  { body = "", attachments, visibility, notify }: CommentCreate,
   apiToken: AuthenticatedApiToken,
 ) {
   // The one scope that lets a token write to someone outside the Organization.
@@ -150,11 +179,34 @@ export async function postComment(
     body,
     visibility,
     notify,
+    attachmentIds: attachments,
     actor: { kind: "api", apiTokenId: apiToken.id },
     projectIds: apiToken.projects.map((project) => project.id),
-  });
+  }).catch(rethrowAttachmentRefusal);
 
   return readComment(feedbackId, id, apiToken);
+}
+
+/**
+ * An id of `attachments` that cannot be attached, answered as a field error
+ * on its pointer.
+ */
+export function rethrowAttachmentRefusal(error: unknown): never {
+  if (error instanceof AttachmentNotAttachableError) {
+    throw new ProblemError({
+      status: 400,
+      code: "validation_failed",
+      detail: "The request is invalid. See `errors` for each faulty field.",
+      errors: [
+        {
+          pointer: `#/attachments/${error.index}`,
+          code: error.reason,
+          detail: error.message,
+        },
+      ],
+    });
+  }
+  throw error;
 }
 
 /** Where the created Comment is read, for the `Location` header. */

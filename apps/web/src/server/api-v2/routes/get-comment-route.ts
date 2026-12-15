@@ -4,6 +4,7 @@ import { getComment } from "@/app/_domains/feedback/_services/get-comment";
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
+import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import { ProblemSchema } from "../problem";
 import {
   COMMENT_EXAMPLE,
@@ -69,5 +70,6 @@ export function readComment(
     commentId,
     projectIds: apiToken.projects.map((project) => project.id),
     organizationId: apiToken.organizationId,
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 }

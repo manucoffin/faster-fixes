@@ -21,6 +21,7 @@ import { sendMemberReplyNotificationWhenWindowCloses } from "@/app/_domains/feed
 import { notifyNarratedRecordingLimitReached } from "@/app/_domains/subscription/_services/notify-narrated-recording-limit-reached.inngest";
 import { notifyEmailCeilingReached } from "@/app/_domains/subscription/_services/notify-email-ceiling-reached.inngest";
 import { reapAbandonedVideoUploads } from "@/app/_domains/video/_services/reap-abandoned-video-uploads.inngest";
+import { reapUnattachedAttachments } from "@/app/_domains/feedback/_services/reap-unattached-attachments.inngest";
 import { sendWelcomeEmail } from "@/app/_domains/user/_services/send-welcome-email.inngest";
 import { syncFeedbackStatusToGitHub } from "@/app/_domains/integration/_services/github/sync-feedback-status-to-github.inngest";
 import { syncFeedbackStatusToJira } from "@/app/_domains/integration/_services/jira/sync-feedback-status-to-jira.inngest";
@@ -73,6 +74,7 @@ export const { GET, POST, PUT } = serve({
     notifySlackFeedbackCreated,
     updateSlackFeedbackMessage,
     reapAbandonedVideoUploads,
+    reapUnattachedAttachments,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
     notifyEmailCeilingReached,

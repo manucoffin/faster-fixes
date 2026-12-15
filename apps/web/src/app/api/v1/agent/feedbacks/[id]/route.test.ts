@@ -89,6 +89,7 @@ const feedbackRow = {
   recordingFormatVersion: null,
   recordingSteps: null,
   recordingStepsVersion: null,
+  attachments: [],
   createdAt: new Date("2026-11-04T09:12:33.000Z"),
 };
 

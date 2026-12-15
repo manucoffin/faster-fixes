@@ -7,6 +7,8 @@ type GetFeedbackBatchInput = {
   feedbackIds: string[];
   /** The Projects the caller may read: the read's whole scope. */
   projectIds: string[];
+  /** Signs each Attachment's read for that many seconds; omitted, unsigned. */
+  attachmentUrlExpiresIn?: number;
 };
 
 /**
@@ -15,7 +17,7 @@ type GetFeedbackBatchInput = {
  * it was sent. An id outside `projectIds` is left out.
  */
 export async function getFeedbackBatch(
-  { feedbackIds, projectIds }: GetFeedbackBatchInput,
+  { feedbackIds, projectIds, attachmentUrlExpiresIn }: GetFeedbackBatchInput,
   db: typeof prisma = prisma,
 ) {
   const rows = await db.feedback.findMany({
@@ -28,7 +30,9 @@ export async function getFeedbackBatch(
 
   const instanceTranscribes = isTranscriptionEnabled();
   return Promise.all(
-    rows.map((row) => toFeedbackRead(row, db, instanceTranscribes)),
+    rows.map((row) =>
+      toFeedbackRead(row, db, instanceTranscribes, attachmentUrlExpiresIn),
+    ),
   );
 }
 

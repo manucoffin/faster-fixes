@@ -25,6 +25,12 @@ const RATE_LIMITS = {
     max: 60,
     windowMs: 3_600_000,
   } satisfies RateLimitConfig,
+  // The Attachments a Reviewer uploads from the Feedback page, per Feedback:
+  // a leaked Feedback link cannot fill the Organization's Attachment storage.
+  "feedback-page:upload": {
+    max: 30,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
   // Per Stop link, on every instance: opening its page and confirming both
   // count, so a leaked link cannot be hammered.
   "stop-link": { max: 10, windowMs: 3_600_000 } satisfies RateLimitConfig,

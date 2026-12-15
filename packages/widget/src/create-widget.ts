@@ -1,5 +1,7 @@
 import type { FeedbackClient, WidgetConfig } from "@fasterfixes/core";
 
+import { resolveAttachmentsOffer } from "./attachment-offer.js";
+import type { LoadAttachments } from "./attachments/contract.js";
 import { createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { mountWidget } from "./mount.js";
@@ -22,6 +24,11 @@ export type CreateWidgetOptions = DisplayOptions & {
    * Recording, automatic or narrated.
    */
   loadRecorder?: LoadRecorder;
+  /**
+   * Fetches the Attachments file the first time the paperclip is used.
+   * Without it there is no paperclip.
+   */
+  loadAttachments?: LoadAttachments;
 };
 
 /**
@@ -32,7 +39,8 @@ export type CreateWidgetOptions = DisplayOptions & {
  * config already resolved. The public `init` resolves both, then calls this.
  */
 export function createWidget(input: CreateWidgetOptions): Widget {
-  const { client, reviewerToken, config, loadRecorder } = input;
+  const { client, reviewerToken, config, loadRecorder, loadAttachments } =
+    input;
   const result = validateDisplayOptions(input);
   if (
     !result.valid ||
@@ -54,5 +62,11 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     loadRecorder,
     narratedRecording: resolveNarratedRecordingOffer({ ...part, config }),
     narratedTakesPart: takesPartInNarratedRecording(part),
+    attachments: resolveAttachmentsOffer({
+      config,
+      client,
+      reviewerToken,
+      load: loadAttachments,
+    }),
   });
 }

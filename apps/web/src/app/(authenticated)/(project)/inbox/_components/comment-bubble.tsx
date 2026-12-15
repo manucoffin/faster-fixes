@@ -10,13 +10,18 @@ import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { Lock } from "lucide-react";
 import type * as React from "react";
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 
 type CommentBubbleProps = {
   comment: GetFeedbackConversationOutput["comments"][number];
   // The menu of what the reader may do to the Comment, beside its time.
   actions?: React.ReactNode;
-  // Stands in for the body while the Comment is being edited.
+  // Stands in for the body and the files while the Comment is being edited.
   editor?: React.ReactNode;
+  // The menu on each Attachment, for a reader who may remove it.
+  renderAttachmentActions?: React.ComponentProps<
+    typeof AttachmentList
+  >["renderActions"];
 };
 
 const AUTHOR_TAGS = { reviewer: "Reviewer", api: "API" } as const;
@@ -27,6 +32,7 @@ export function CommentBubble({
   comment,
   actions,
   editor,
+  renderAttachmentActions,
 }: CommentBubbleProps) {
   const isInternal = comment.visibility === "internal";
   const { author } = comment;
@@ -91,7 +97,17 @@ export function CommentBubble({
               Internal note
             </span>
           )}
-          {editor ?? <CommentMarkdown body={comment.body} />}
+          {editor ??
+            // A Comment made of Attachments alone has no text block.
+            (comment.body.trim().length > 0 && (
+              <CommentMarkdown body={comment.body} />
+            ))}
+          {!editor && (
+            <AttachmentList
+              attachments={comment.attachments}
+              renderActions={renderAttachmentActions}
+            />
+          )}
         </div>
         {comment.email && (
           <ReplyEmailMark

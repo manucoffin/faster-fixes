@@ -1,7 +1,15 @@
 import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
+import {
+  parentAttachmentsSelect,
+  toSignedAttachmentRead,
+} from "@/app/_domains/feedback/_services/_attachment-read";
 import { prisma } from "@workspace/db";
 import { formatNarratedRecording } from "../_helpers/format-narrated-recording";
+import {
+  formatWidgetAttachments,
+  WIDGET_ATTACHMENT_URL_EXPIRES_IN,
+} from "../_helpers/format-widget-attachments";
 
 type ListFeedbacksInput = {
   projectId: string;
@@ -15,7 +23,8 @@ type ListFeedbacksInput = {
 
 /**
  * The Feedback a Reviewer sees in the widget, newest first, each with a signed
- * screenshot URL. The caller has already resolved the Project, matched the
+ * screenshot URL and its Attachments, which follow it: where Shared review
+ * hides a Feedback, its Attachments are hidden with it. The caller has already resolved the Project, matched the
  * origin and checked the Reviewer token. With Shared review on, that is every
  * Feedback of the Project; off, only the Reviewer's own, never an imported one,
  * and nothing hints at the others.
@@ -46,6 +55,7 @@ export async function listFeedbacks({
     include: {
       reviewer: { select: { id: true, name: true } },
       screenshot: { select: { key: true, provider: true, bucket: true } },
+      attachments: parentAttachmentsSelect,
     },
   });
 
@@ -66,6 +76,16 @@ export async function listFeedbacks({
       reviewer: f.reviewer,
       createdAt: f.createdAt,
       narratedRecording: formatNarratedRecording(f),
+      ...formatWidgetAttachments(
+        await Promise.all(
+          f.attachments.map((attachment) =>
+            toSignedAttachmentRead(
+              attachment,
+              WIDGET_ATTACHMENT_URL_EXPIRES_IN,
+            ),
+          ),
+        ),
+      ),
     })),
   );
 }

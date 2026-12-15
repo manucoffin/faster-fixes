@@ -1,12 +1,19 @@
 import { prisma } from "@workspace/db";
 
 import { isFeedbackLinkSecretValid } from "../_helpers/feedback-link";
-import { reviewerRepliesQuery, toReviewerReplies } from "./_reviewer-reply";
+import { parentAttachmentsSelect, toAttachmentLinks } from "./_attachment-read";
+import {
+  REVIEWER_ATTACHMENT_URL_EXPIRES_IN,
+  reviewerRepliesQuery,
+  toReviewerRepliesWithAttachments,
+} from "./_reviewer-reply";
 
 /**
  * The Feedback a Feedback link opens, shaped for its Reviewer, or null when
  * the link is dead: no such Feedback, a Video or imported one, an inactive
  * Reviewer or a secret that does not match. The caller never learns which.
+ * The Feedback and each Reply carry their `ready` Attachments, signed as a
+ * download.
  */
 export async function findLinkedFeedback(
   { feedbackId, secret }: { feedbackId: string; secret: string },
@@ -23,6 +30,7 @@ export async function findLinkedFeedback(
       description: true,
       pageUrl: true,
       screenshot: { select: { key: true } },
+      attachments: parentAttachmentsSelect,
       reviewer: {
         select: { id: true, isActive: true, linkGeneration: true },
       },
@@ -53,7 +61,11 @@ export async function findLinkedFeedback(
     description: feedback.description,
     pageUrl: feedback.pageUrl,
     screenshot: feedback.screenshot,
-    replies: toReviewerReplies(
+    attachments: await toAttachmentLinks(
+      feedback.attachments,
+      REVIEWER_ATTACHMENT_URL_EXPIRES_IN,
+    ),
+    replies: await toReviewerRepliesWithAttachments(
       feedback.comments,
       feedback.project.organization.name,
     ),

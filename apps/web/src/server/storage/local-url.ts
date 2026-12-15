@@ -3,10 +3,14 @@ import "server-only";
 import { requireEnv } from "@/utils/environment/require-env";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { SignedDownload } from "./download-headers";
 import type { StorageObject } from "./types";
 
 type LocalAccess = StorageObject &
-  ({ method: "GET" } | { method: "PUT"; contentType: string; size: number });
+  (
+    | { method: "GET"; download?: SignedDownload }
+    | { method: "PUT"; contentType: string; size: number }
+  );
 
 function sign(payload: string) {
   return createHmac(

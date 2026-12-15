@@ -1,7 +1,5 @@
 import { completeVideoUpload } from "@/app/_domains/video/_services/complete-video-upload";
 import { CompleteVideoUploadSchema } from "@/app/_domains/video/_services/complete-video-upload.schema";
-import { deleteVideo } from "@/app/_domains/video/_services/delete-video";
-import { DeleteVideoSchema } from "@/app/_domains/video/_services/delete-video.schema";
 import { replaceVideoShareLink } from "@/app/_domains/video/_services/replace-video-share-link";
 import { ReplaceVideoShareLinkSchema } from "@/app/_domains/video/_services/replace-video-share-link.schema";
 import { updateVideoAnnotationsOpen } from "@/app/_domains/video/_services/update-video-annotations-open";
@@ -10,6 +8,12 @@ import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-ti
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { completeMemberAttachment } from "@/app/_domains/feedback/_services/complete-member-attachment";
+import { CompleteMemberAttachmentSchema } from "@/app/_domains/feedback/_services/complete-member-attachment.schema";
+import { createMemberAttachment } from "@/app/_domains/feedback/_services/create-member-attachment";
+import { CreateMemberAttachmentSchema } from "@/app/_domains/feedback/_services/create-member-attachment.schema";
+import { deleteAttachment } from "@/app/_domains/feedback/_services/delete-attachment";
+import { DeleteAttachmentSchema } from "@/app/_domains/feedback/_services/delete-attachment.schema";
 import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
@@ -159,6 +163,8 @@ import { getVideo } from "./videos/[videoId]/_services/get-video";
 import { GetVideoSchema } from "./videos/[videoId]/_services/get-video.schema";
 import { getVideoFeedbackExport } from "./videos/[videoId]/_services/get-video-feedback-export";
 import { GetVideoFeedbackExportSchema } from "./videos/[videoId]/_services/get-video-feedback-export.schema";
+import { deleteVideo } from "./videos/_services/delete-video";
+import { DeleteVideoSchema } from "./videos/_services/delete-video.schema";
 import { getVideoUsage } from "./videos/_services/get-video-usage";
 import { GetVideoUsageSchema } from "./videos/_services/get-video-usage.schema";
 import { listVideos } from "./videos/_services/list-videos";
@@ -461,7 +467,25 @@ export const projectsRouter = router({
           feedbackId: input.feedbackId,
           body: input.body,
           visibility: input.visibility,
+          attachmentIds: input.attachmentIds,
           actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // Both steps of an upload, open to every Role that may write a Comment.
+    createAttachment: protectedProcedure
+      .input(CreateMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        createMemberAttachment({
+          ...input,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    completeAttachment: protectedProcedure
+      .input(CompleteMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        completeMemberAttachment({
+          attachmentId: input.attachmentId,
+          userId: ctx.session.user.id,
         }),
       ),
     // The author only; the service refuses anyone else.
@@ -471,6 +495,7 @@ export const projectsRouter = router({
         updateComment({
           commentId: input.commentId,
           body: input.body,
+          attachmentIds: input.attachmentIds,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
@@ -480,6 +505,16 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteComment({
           commentId: input.commentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // One Attachment alone: of a Comment for its author, an owner or an
+    // admin; of the Feedback for an owner or an admin. The service decides.
+    deleteAttachment: protectedProcedure
+      .input(DeleteAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteAttachment({
+          attachmentId: input.attachmentId,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

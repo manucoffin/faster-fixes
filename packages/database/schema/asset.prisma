@@ -32,6 +32,7 @@ model Asset {
   feedbackJoinedAudio Feedback[]             @relation("FeedbackJoinedAudio")
   videoFiles          Video[]                @relation("VideoFile")
   videoPosters        Video[]                @relation("VideoPoster")
+  attachments         Attachment[]           @relation("AttachmentFile")
 
   @@map("assets")
 }

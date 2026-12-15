@@ -1,6 +1,7 @@
 import { BadRequestError } from "@/server/errors/domain-errors";
 import { parseByteRange } from "@/server/storage/byte-range";
 import { getStorageBucket, getStorageProvider } from "@/server/storage/config";
+import { formatAttachmentContentDisposition } from "@/server/storage/download-headers";
 import { LocalStorage } from "@/server/storage/local";
 import { verifyLocalStorageAccess } from "@/server/storage/local-url";
 import { getStorageObjectUrl } from "@/server/storage/objects";
@@ -119,6 +120,19 @@ async function storageRequest(req: Request, { params }: Context) {
       );
       // Better Upload's client treats any status but 200 as a failed upload.
       return new Response(null, { status: 200 });
+    }
+    // A forced download carries the content type the server recorded, so the
+    // extension map does not gate it.
+    if (access?.method === "GET" && access.download) {
+      return new Response(await storage.read(bucket, key), {
+        headers: {
+          ...servedHeaders,
+          "Content-Type": access.download.contentType,
+          "Content-Disposition": formatAttachmentContentDisposition(
+            access.download.filename,
+          ),
+        },
+      });
     }
     if (!contentType) return new Response(null, { status: 404 });
     if (contentType.startsWith("video/")) {

@@ -13,7 +13,10 @@ function fakeDb({
     user: { name: string; email: string };
   } | null,
   isAwaitingReply = true,
-  coveredFeedback = { id: "feedback_1" } as { id: string } | null,
+  coveredFeedback = {
+    id: "feedback_1",
+    project: { organizationId: "org_1" },
+  } as { id: string; project: { organizationId: string } } | null,
 } = {}) {
   const db = {
     agentToken: {
@@ -121,7 +124,10 @@ describe("dismissAwaitingReply", () => {
 
     expect(db.feedback.findFirst).toHaveBeenCalledWith({
       where: { id: "feedback_1", projectId: { in: ["project_1"] } },
-      select: { reviewerId: true },
+      select: {
+        reviewerId: true,
+        project: { select: { organizationId: true } },
+      },
     });
     expect(db.activityEntry.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

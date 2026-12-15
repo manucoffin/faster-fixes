@@ -1,4 +1,13 @@
 import { createApiV2App } from "./create-api-v2-app";
+import {
+  completeAttachmentRoute,
+  finishAttachment,
+} from "./routes/complete-attachment-route";
+import {
+  attachmentLocation,
+  createAttachmentRoute,
+  reserveAttachment,
+} from "./routes/create-attachment-route";
 import { serializeComment } from "./routes/comment-schema";
 import {
   commentLocation,
@@ -15,9 +24,17 @@ import {
 } from "./routes/feedback-markdown";
 import { feedbackSerializerFor } from "./routes/feedback-schema";
 import {
+  deleteAttachmentRoute,
+  removeAttachment,
+} from "./routes/delete-attachment-route";
+import {
   deleteCommentRoute,
   removeComment,
 } from "./routes/delete-comment-route";
+import {
+  getAttachmentRoute,
+  readAttachment,
+} from "./routes/get-attachment-route";
 import { getCommentRoute, readComment } from "./routes/get-comment-route";
 import {
   getFeedbackRoute,
@@ -161,5 +178,30 @@ apiV2App.openapi(updateCommentRoute, async (c) => {
 apiV2App.openapi(deleteCommentRoute, async (c) => {
   const { id, comment_id } = c.req.valid("param");
   await removeComment(id, comment_id, c.get("apiToken"));
+  return c.body(null, 204);
+});
+
+apiV2App.openapi(createAttachmentRoute, async (c) => {
+  const upload = await reserveAttachment(
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(upload, 201, { Location: attachmentLocation(upload.id) });
+});
+
+apiV2App.openapi(completeAttachmentRoute, async (c) => {
+  const attachment = await finishAttachment(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
+  return c.json(attachment, 200);
+});
+
+apiV2App.openapi(getAttachmentRoute, async (c) =>
+  c.json(await readAttachment(c.req.valid("param").id, c.get("apiToken")), 200),
+);
+
+apiV2App.openapi(deleteAttachmentRoute, async (c) => {
+  await removeAttachment(c.req.valid("param").id, c.get("apiToken"));
   return c.body(null, 204);
 });

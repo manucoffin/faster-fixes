@@ -7,6 +7,10 @@
   },
   "tags": [
     {
+      "name": "Attachments",
+      "description": "Files added on purpose to a Feedback or a Comment, uploaded in three steps: create, send the bytes, complete."
+    },
+    {
       "name": "Comments",
       "description": "The conversation of a Feedback: Internal notes, read by the Organization alone, and Replies, also read by its Reviewer."
     },
@@ -257,6 +261,9 @@
                 "description": "The Invite email ceiling: Invite emails the Organization may send per 24 hours, counted from the first one of the window."
               }
             ]
+          },
+          "attachment_storage": {
+            "$ref": "#/components/schemas/AttachmentStorage"
           }
         },
         "required": [
@@ -267,7 +274,8 @@
           "members",
           "request_budget",
           "email_ceiling",
-          "invite_email_ceiling"
+          "invite_email_ceiling",
+          "attachment_storage"
         ]
       },
       "Ceiling": {
@@ -371,6 +379,29 @@
           "resets_at"
         ],
         "description": "The Email ceiling: emails to Reviewers, Invite emails and Reviewer notifications, the Organization may send per period. The period is the current month of the billing period on a paid Plan, the calendar month in UTC on the free Plan. Once reached, emails to Reviewers stop and nothing else does."
+      },
+      "AttachmentStorage": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The Plan's Attachment storage in bytes, or `null` on a self-hosted instance, which has no limit.",
+            "example": 5000000000
+          },
+          "used": {
+            "type": "integer",
+            "description": "The bytes of the Organization's Attachments, those still uploading excepted.",
+            "example": 182044000
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "description": "Attachment storage: the bytes of Attachments the Plan allows the Organization to keep, apart from Video storage. Deleting an Attachment gives its bytes back at once. Once reached, new uploads are refused and nothing stored is touched."
       },
       "FeedbackList": {
         "type": "object",
@@ -533,6 +564,13 @@
           "recording": {
             "$ref": "#/components/schemas/FeedbackRecording"
           },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "The files the Feedback was submitted with, oldest first, each with a signed `url` valid 5 minutes. Empty when there is none. Those of its Comments are on each Comment."
+          },
           "awaiting_reply": {
             "type": "boolean",
             "description": "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -587,6 +625,7 @@
           "diagnostic_trail",
           "custom_metadata",
           "recording",
+          "attachments",
           "awaiting_reply",
           "awaiting_reply_since",
           "feedback_link",
@@ -964,6 +1003,110 @@
         ],
         "description": "The Recording of the Feedback, with its steps."
       },
+      "Attachment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+          },
+          "filename": {
+            "type": "string",
+            "description": "The file name, as declared.",
+            "example": "brief.pdf"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/AttachmentContentType"
+          },
+          "size": {
+            "type": "integer",
+            "description": "In bytes, as declared.",
+            "example": 182044
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "ready"
+            ],
+            "description": "`uploading` from creation until the upload is completed, then `ready`.",
+            "example": "ready"
+          },
+          "feedback_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Feedback it hangs under, directly or through its Comment. `null` until it is attached.",
+            "example": null
+          },
+          "comment_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Comment it belongs to; `null` for an Attachment of the Feedback itself, and until it is attached.",
+            "example": null
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A signed URL that downloads the file under its name, with the type recorded at upload. It works for 5 minutes: read the Attachment again with `getAttachment` for a fresh one. `null` while `uploading`.",
+            "example": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…"
+          },
+          "url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When `url` stops working, 5 minutes after the read. ISO 8601, UTC. `null` with it.",
+            "example": "2026-12-15T10:05:00.000Z"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-15T10:00:00.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-15T10:00:04.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size",
+          "status",
+          "feedback_id",
+          "comment_id",
+          "url",
+          "url_expires_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AttachmentContentType": {
+        "type": "string",
+        "enum": [
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+          "image/gif",
+          "application/pdf",
+          "text/plain",
+          "text/csv",
+          "application/json",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        ],
+        "description": "The closed list of types an Attachment may have: PNG, JPEG, WebP and GIF images, PDF, plain text, CSV, JSON, and DOCX, XLSX and PPTX documents. Everything else is refused, SVG, HTML, ZIP, executables, macro-enabled Office formats and video included.",
+        "example": "application/pdf"
+      },
       "FeedbackMarkdown": {
         "type": "string",
         "description": "The Feedback as Markdown. Its layout is not part of the contract and may change without notice."
@@ -1084,8 +1227,7 @@
         "properties": {
           "description": {
             "type": "string",
-            "minLength": 1,
-            "description": "What the Reviewer reported.",
+            "description": "What the Reviewer reported. Required, and not blank, unless `attachments` names at least one Attachment.",
             "example": "The save button does nothing."
           },
           "page_url": {
@@ -1140,6 +1282,17 @@
             "type": "object",
             "additionalProperties": {},
             "description": "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "description": "The ids of Attachments the calling token uploaded and completed, 5 at most, attached to this Feedback in the import. An id may appear once in the whole batch. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere or named by an earlier item `attachment_already_attached`; nothing is imported when one fails. Needs `feedbacks:write`: a token holding only the legacy `feedbacks:create` that sends the field gets `403`.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
           }
         },
         "required": [
@@ -1287,11 +1440,18 @@
           },
           "body": {
             "type": "string",
-            "description": "Markdown, as written. 10,000 characters at most.",
+            "description": "Markdown, as written. 10,000 characters at most. Empty when the Comment carries Attachments and no text.",
             "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
           },
           "author": {
             "$ref": "#/components/schemas/Actor"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "The files of the Comment, oldest first, each with a signed `url` that works for 5 minutes. Empty when there is none."
           },
           "edited_at": {
             "type": [
@@ -1326,6 +1486,7 @@
           "visibility",
           "body",
           "author",
+          "attachments",
           "edited_at",
           "notified_at",
           "created_at",
@@ -1538,10 +1699,21 @@
         "properties": {
           "body": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 10000,
-            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "description": "Markdown, stored as written, 10,000 characters at most. `@name` is plain text: no one is notified. Required, and not blank, unless `attachments` names at least one Attachment.",
             "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "default": [],
+            "description": "The ids of Attachments the calling token uploaded and completed, 5 at most, each attached once. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere `attachment_already_attached`; nothing is stored when one fails.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
           },
           "visibility": {
             "allOf": [
@@ -1560,9 +1732,6 @@
             "example": true
           }
         },
-        "required": [
-          "body"
-        ],
         "additionalProperties": false
       },
       "CommentUpdate": {
@@ -1570,12 +1739,79 @@
         "properties": {
           "body": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 10000,
-            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "description": "Markdown, stored as written, 10,000 characters at most. `@name` is plain text: no one is notified. May be empty only when the Comment keeps at least one Attachment.",
             "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "attachments": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "description": "The whole list of the Comment's Attachments after the edit, 5 at most. Ids already on the Comment stay, ids of Attachments the calling token uploaded and completed are attached, and the Attachments left out are deleted for good, each recorded in the Feedback's Activity. `null` or `[]` removes them all. A new id that cannot be attached answers `attachment_not_found`, `attachment_not_ready` or `attachment_already_attached` on its pointer, and nothing changes.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
           }
         },
+        "additionalProperties": false
+      },
+      "AttachmentUpload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Attachment"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "upload_url": {
+                "type": "string",
+                "description": "Send the file here with one `PUT` whose `Content-Type` and `Content-Length` are exactly the declared ones. Any other request is refused by the storage.",
+                "example": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…"
+              },
+              "upload_url_expires_at": {
+                "type": "string",
+                "description": "When `upload_url` stops working, 15 minutes after creation. ISO 8601, UTC.",
+                "example": "2026-12-15T10:15:00.000Z"
+              }
+            },
+            "required": [
+              "upload_url",
+              "upload_url_expires_at"
+            ]
+          }
+        ]
+      },
+      "AttachmentCreate": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The file name, without a path, 255 characters at most. Its extension must be one the type accepts.",
+            "example": "brief.pdf"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/AttachmentContentType"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25000000,
+            "description": "The exact size of the file, in bytes: 1 to 25,000,000 (25 MB).",
+            "example": 182044
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size"
+        ],
         "additionalProperties": false
       }
     },
@@ -1678,7 +1914,7 @@
           "Organization"
         ],
         "summary": "Read the Organization",
-        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, and the two ceilings on emails to Reviewers. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, the two ceilings on emails to Reviewers, and Attachment storage. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
         "security": [
           {
             "bearerAuth": []
@@ -1733,6 +1969,10 @@
                     "limit": 200,
                     "used": 3,
                     "resets_at": "2026-12-15T09:12:00.000Z"
+                  },
+                  "attachment_storage": {
+                    "limit": 5000000000,
+                    "used": 182044000
                   }
                 },
                 "schema": {
@@ -1964,6 +2204,7 @@
                       "metadata": {
                         "elementDescription": "button \"Save\""
                       },
+                      "attachments": [],
                       "diagnostic_trail": {
                         "console": [
                           {
@@ -2179,6 +2420,7 @@
                   "metadata": {
                     "elementDescription": "button \"Save\""
                   },
+                  "attachments": [],
                   "diagnostic_trail": {
                     "console": [
                       {
@@ -2412,6 +2654,7 @@
                   "metadata": {
                     "elementDescription": "button \"Save\""
                   },
+                  "attachments": [],
                   "diagnostic_trail": {
                     "console": [
                       {
@@ -2559,7 +2802,7 @@
           "Feedback"
         ],
         "summary": "Import Feedback",
-        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
+        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Each item may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in its `attachments`; its `description` may then be empty. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
         "security": [
           {
             "bearerAuth": [
@@ -2663,6 +2906,7 @@
                       "metadata": {
                         "elementDescription": "button \"Save\""
                       },
+                      "attachments": [],
                       "diagnostic_trail": {
                         "console": [
                           {
@@ -2702,7 +2946,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+            "description": "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, or an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). Each faulty item is pointed at in `errors`; nothing is imported.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -2733,7 +2977,7 @@
             }
           },
           "403": {
-            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -3332,6 +3576,7 @@
                           "name": "Release bot"
                         }
                       },
+                      "attachments": [],
                       "edited_at": null,
                       "notified_at": null,
                       "created_at": "2026-11-04T10:02:11.000Z",
@@ -3455,7 +3700,7 @@
           "Comments"
         ],
         "summary": "Create a Comment",
-        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
+        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; they are attached with the Comment, and its `body` may then be empty. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -3547,6 +3792,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": null,
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -3559,7 +3805,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a blank `body` or one over 10,000 characters, or an unknown `visibility`.",
+            "description": "The body is invalid: an unknown field, a `body` over 10,000 characters, a blank or missing `body` with no Attachment, an unknown `visibility`, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -3771,6 +4017,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": null,
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -3891,7 +4138,7 @@
           "Comments"
         ],
         "summary": "Update a Comment",
-        "description": "Replaces the body of a Comment with a JSON Merge Patch and returns it whole. `body` is the only field that can be changed: the visibility is fixed at creation. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
+        "description": "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -3964,6 +4211,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": "2026-11-04T10:15:40.000Z",
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -3976,7 +4224,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: a field other than `body`, `visibility` included, or a blank `body` or one over 10,000 characters.",
+            "description": "The body is invalid: a field other than `body` and `attachments`, `visibility` included, a `body` over 10,000 characters, an edit leaving neither a body nor an Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -4164,6 +4412,793 @@
           },
           "404": {
             "description": "No Comment with this id under this Feedback in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/attachments": {
+      "post": {
+        "operationId": "createAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Create an Attachment",
+        "description": "The first of the three steps of an upload. Declares a file and reserves an Attachment in the `uploading` state, with the URL that takes it: send the bytes with one `PUT` to `upload_url`, whose `Content-Type` and `Content-Length` are exactly the declared ones, within 15 minutes, then call `completeAttachment`. The type must be on the closed list, the extension one that type accepts, and the size 25,000,000 bytes at most. Uploading needs a write scope on Feedback or on Comments; a token holding only the legacy `feedbacks:create` cannot upload. An Attachment that is never attached is removed after 24 hours.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "filename": "brief.pdf",
+                "content_type": "application/pdf",
+                "size": 182044
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Attachment is reserved, `uploading`. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Attachment.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/attachments/8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+                  "filename": "brief.pdf",
+                  "content_type": "application/pdf",
+                  "size": 182044,
+                  "status": "uploading",
+                  "feedback_id": null,
+                  "comment_id": null,
+                  "url": null,
+                  "url_expires_at": null,
+                  "created_at": "2026-12-15T10:00:00.000Z",
+                  "updated_at": "2026-12-15T10:00:00.000Z",
+                  "upload_url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+                  "upload_url_expires_at": "2026-12-15T10:15:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The declaration is invalid, each faulty field named: a type outside the closed list, an extension the type does not accept, a file name with a path or over 255 characters, a size of zero or over 25,000,000 bytes, or an unknown field.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`), or the Organization's Attachment storage has no room for the declared size (`plan_limit_reached`, with `resource: \"attachment_storage\"`, and `limit` and `current` in bytes, `current` counting the uploads still in progress). Nothing is reserved, and nothing already stored is touched.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/attachments/{id}/complete": {
+      "post": {
+        "operationId": "completeAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Complete an Attachment",
+        "description": "The last of the three steps of an upload, once the bytes were sent to `upload_url`. The first bytes of the file are compared with the declared type: the signature of an image or a PDF, the ZIP container of an Office document, UTF-8 text with no NUL for a text type. A match makes the Attachment `ready`, to be attached by the token that uploaded it. A mismatch deletes the file and the Attachment. Called again on a `ready` Attachment, it answers the same. Only the token that created the Attachment completes it.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Attachment.",
+              "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Attachment.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Attachment, now `ready`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+                  "filename": "brief.pdf",
+                  "content_type": "application/pdf",
+                  "size": 182044,
+                  "status": "ready",
+                  "feedback_id": null,
+                  "comment_id": null,
+                  "url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+                  "url_expires_at": "2026-12-15T10:05:00.000Z",
+                  "created_at": "2026-12-15T10:00:00.000Z",
+                  "updated_at": "2026-12-15T10:00:04.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content of the file does not match its declared type (`attachment_type_mismatch`). The file and the Attachment are deleted, and the id answers `404` from then on.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Attachment with this id created by this token.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No file was sent to the upload URL yet (`attachment_not_uploaded`), or a request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/attachments/{id}": {
+      "get": {
+        "operationId": "getAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Read an Attachment",
+        "description": "Returns one Attachment with a fresh signed `url`, which works for 5 minutes: read it again when the one you hold expired. An Attachment has no visibility of its own and follows its parent: one of a Comment needs `comments:read`, one of a Feedback `feedbacks:read`, and the Feedback must be in a Project the token covers. An Attachment not attached yet is returned to the token that uploaded it and to no other. Every other case answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:read"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Attachment.",
+              "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Attachment.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Attachment.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+                  "filename": "brief.pdf",
+                  "content_type": "application/pdf",
+                  "size": 182044,
+                  "status": "ready",
+                  "feedback_id": "11111111-1111-4111-8111-111111111111",
+                  "comment_id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                  "url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+                  "url_expires_at": "2026-12-15T10:05:00.000Z",
+                  "created_at": "2026-12-15T10:00:00.000Z",
+                  "updated_at": "2026-12-15T10:00:04.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds none of `feedbacks:read`, `comments:read`, `feedbacks:write` and `comments:write` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Attachment with this id that the token may read: its parent is outside the Projects it covers or needs a read scope it does not hold, or it is not attached and another caller uploaded it.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Delete an Attachment",
+        "description": "Removes one Attachment for good and frees its file, giving its space back to Attachment storage. It follows its parent: one of a Comment needs `comments:write`, one of a Feedback `feedbacks:write`, and the Feedback must be in a Project the token covers. An Attachment not attached yet is deleted by the token that uploaded it and by no other. Removing an attached one is recorded in the Feedback's Activity with the token as Actor, naming the file. The last Attachment of a Comment whose body is empty cannot be removed alone: delete the Comment instead. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Attachment.",
+              "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Attachment.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Attachment is deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `comments:write` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Attachment with this id that the token may delete: its parent is outside the Projects it covers or needs a write scope it does not hold, or it is not attached and another caller uploaded it.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Attachment is the last of a Comment whose body is empty (`comment_would_be_empty`): delete the Comment instead. Nothing is deleted.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

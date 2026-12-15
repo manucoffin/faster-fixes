@@ -40,7 +40,7 @@ export const PAID_PLAN_NAMES = [
   SubscriptionPlanName.Agency,
 ] as const;
 
-// Video sizes are counted in decimal units, the way the Pricing page and the
+// Video and Attachment sizes are counted in decimal units, the way the Pricing page and the
 // browser's file picker show them.
 const MB = 1_000_000;
 const GB = 1_000_000_000;
@@ -62,6 +62,8 @@ export const PLAN_LIMITS = {
     // Bytes, not countable resources: only the video quota check reads them.
     videoFileSize: 500 * MB,
     videoStorage: 500 * MB,
+    // Bytes, read only by the Attachment storage check.
+    attachmentStorage: 100 * MB,
     // A total of those that exist on Free, a number per month on the paid
     // Plans: only the narrated Recording allowance reads them.
     narratedRecordings: 5,
@@ -82,6 +84,7 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 2 * GB,
     videoStorage: 20 * GB,
+    attachmentStorage: 5 * GB,
     narratedRecordings: 50,
     narratedRecordingMaxDurationSeconds: 180,
   },
@@ -100,6 +103,7 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 4 * GB,
     videoStorage: 100 * GB,
+    attachmentStorage: 25 * GB,
     narratedRecordings: 200,
     narratedRecordingMaxDurationSeconds: 300,
   },
@@ -198,6 +202,11 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
       highlighted: false,
     },
     {
+      id: "attachment_storage",
+      label: "100 MB of Attachment storage",
+      highlighted: false,
+    },
+    {
       id: "widget",
       label: "Website feedback widget",
       highlighted: false,
@@ -238,6 +247,11 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
     {
       id: "videos",
       label: "20 GB of video storage, files up to 2 GB",
+      highlighted: false,
+    },
+    {
+      id: "attachment_storage",
+      label: "5 GB of Attachment storage",
       highlighted: false,
     },
     narratedRecordingFeature(SubscriptionPlanName.Pro),
@@ -307,6 +321,11 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
     {
       id: "videos",
       label: "100 GB of video storage, files up to 4 GB",
+      highlighted: false,
+    },
+    {
+      id: "attachment_storage",
+      label: "25 GB of Attachment storage",
       highlighted: false,
     },
     narratedRecordingFeature(SubscriptionPlanName.Agency),

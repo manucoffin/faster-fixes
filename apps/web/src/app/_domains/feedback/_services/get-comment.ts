@@ -9,6 +9,8 @@ type GetCommentInput = {
   /** The Projects the caller may read: the read's whole scope. */
   projectIds: string[];
   organizationId: string;
+  /** How long the signed reads of its Attachments last, in seconds. */
+  attachmentUrlExpiresIn: number;
 };
 
 /**
@@ -16,7 +18,13 @@ type GetCommentInput = {
  * of another Feedback answers as a missing one.
  */
 export async function getComment(
-  { feedbackId, commentId, projectIds, organizationId }: GetCommentInput,
+  {
+    feedbackId,
+    commentId,
+    projectIds,
+    organizationId,
+    attachmentUrlExpiresIn,
+  }: GetCommentInput,
   db: typeof prisma = prisma,
 ) {
   const comment = await db.comment.findFirst({
@@ -32,7 +40,7 @@ export async function getComment(
     throw new NotFoundError("Comment not found.");
   }
 
-  return toCommentRead(comment);
+  return toCommentRead(comment, attachmentUrlExpiresIn);
 }
 
 export type GetCommentOutput = Awaited<ReturnType<typeof getComment>>;

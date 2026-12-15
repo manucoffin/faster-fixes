@@ -52,6 +52,17 @@ describe("auditOpenApiDocument", () => {
     expect(auditOpenApiDocument(documentWith(completeOperation()))).toEqual([]);
   });
 
+  it("accepts `complete` as an operation verb", () => {
+    expect(
+      auditOpenApiDocument(
+        documentWith({
+          ...completeOperation(),
+          operationId: "completeAttachment",
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it.each([
     ["a missing operationId", { operationId: undefined }, "operationId"],
     [

@@ -13,9 +13,14 @@ const { createReviewerReply } = await import("./create-reviewer-reply");
 type FakeDb = NonNullable<Parameters<typeof createReviewerReply>[1]>;
 
 function fakeDb({
-  feedback = { reviewer: { id: "reviewer_1", name: "Jane Client" } } as {
+  feedback = {
+    reviewer: { id: "reviewer_1", name: "Jane Client" },
+    project: { organizationId: "org_1" },
+  } as {
     reviewer: { id: string; name: string };
+    project: { organizationId: string };
   } | null,
+  uploads = [] as Record<string, unknown>[],
 } = {}) {
   const db = {
     feedback: {
@@ -28,6 +33,10 @@ function fakeDb({
         .fn()
         .mockResolvedValue({ id: "comment_1", createdAt: CREATED_AT }),
     },
+    attachment: {
+      findMany: vi.fn().mockResolvedValue(uploads),
+      updateMany: vi.fn().mockResolvedValue({ count: uploads.length }),
+    },
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return db as unknown as FakeDb & {
@@ -36,6 +45,7 @@ function fakeDb({
       updateMany: ReturnType<typeof vi.fn>;
     };
     comment: { create: ReturnType<typeof vi.fn> };
+    attachment: { updateMany: ReturnType<typeof vi.fn> };
   };
 }
 
@@ -175,5 +185,42 @@ describe("createReviewerReply", () => {
       ),
     ).rejects.toThrow(ForbiddenError);
     expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("attaches the Reviewer's uploads to the Reply, which may then have no text", async () => {
+    const db = fakeDb({
+      uploads: [
+        {
+          id: "attachment_1",
+          state: "ready",
+          feedbackId: null,
+          commentId: null,
+        },
+      ],
+    });
+
+    await createReviewerReply(
+      { ...input, body: "", attachmentIds: ["attachment_1"] },
+      db,
+    );
+
+    expect(db.attachment.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: { in: ["attachment_1"] },
+        organizationId: "org_1",
+        uploaderKind: "reviewer",
+        uploaderReviewerId: "reviewer_1",
+      }) as unknown,
+      data: { commentId: "comment_1" },
+    });
+  });
+
+  it("refuses an id the Reviewer did not upload and stores nothing", async () => {
+    const db = fakeDb();
+
+    await expect(
+      createReviewerReply({ ...input, attachmentIds: ["attachment_9"] }, db),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(db.comment.create).not.toHaveBeenCalled();
   });
 });

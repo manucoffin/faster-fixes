@@ -563,6 +563,10 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/create-comment-route.ts",
       "**/src/server/api-v2/routes/update-comment-route.ts",
       "**/src/server/api-v2/routes/delete-comment-route.ts",
+      "**/src/server/api-v2/routes/create-attachment-route.ts",
+      "**/src/server/api-v2/routes/complete-attachment-route.ts",
+      "**/src/server/api-v2/routes/get-attachment-route.ts",
+      "**/src/server/api-v2/routes/delete-attachment-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");

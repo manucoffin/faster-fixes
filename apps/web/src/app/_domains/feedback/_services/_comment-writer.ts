@@ -26,7 +26,8 @@ export type CommentEditor =
 /** The name a token is copied under when it is gone before the write lands. */
 const DELETED_TOKEN_NAME = "Deleted token";
 
-async function readTokenName(db: typeof prisma, apiTokenId: string) {
+/** The name a token is copied under, as an author or an Actor. */
+export async function readTokenName(db: typeof prisma, apiTokenId: string) {
   const token = await db.agentToken.findUnique({
     where: { id: apiTokenId },
     select: { name: true },
@@ -34,7 +35,8 @@ async function readTokenName(db: typeof prisma, apiTokenId: string) {
   return token?.name ?? DELETED_TOKEN_NAME;
 }
 
-async function readMembership(
+/** The Member's Role and the name they write under; anyone else is refused. */
+export async function readMembership(
   db: typeof prisma,
   organizationId: string,
   userId: string,
@@ -54,7 +56,7 @@ async function readMembership(
 
 /**
  * Checks the writer may write under the Feedback and returns the name the
- * Comment keeps a copy of, with the Feedback's Reviewer.
+ * Comment keeps a copy of, with the Feedback's Reviewer and Organization.
  */
 export async function authorizeFeedbackWrite(
   db: typeof prisma,
@@ -64,7 +66,10 @@ export async function authorizeFeedbackWrite(
   if ("projectIds" in writer) {
     const feedback = await db.feedback.findFirst({
       where: { id: feedbackId, projectId: { in: writer.projectIds } },
-      select: { reviewerId: true },
+      select: {
+        reviewerId: true,
+        project: { select: { organizationId: true } },
+      },
     });
     if (!feedback) {
       throw new NotFoundError("Feedback not found.");
@@ -72,6 +77,7 @@ export async function authorizeFeedbackWrite(
     return {
       name: await readTokenName(db, writer.actor.apiTokenId),
       reviewerId: feedback.reviewerId,
+      organizationId: feedback.project.organizationId,
     };
   }
 
@@ -90,11 +96,16 @@ export async function authorizeFeedbackWrite(
     feedback.project.organizationId,
     writer.actor.userId,
   );
-  return { name, reviewerId: feedback.reviewerId };
+  return {
+    name,
+    reviewerId: feedback.reviewerId,
+    organizationId: feedback.project.organizationId,
+  };
 }
 
 const writableCommentSelect = {
   feedbackId: true,
+  body: true,
   visibility: true,
   authorKind: true,
   authorUserId: true,

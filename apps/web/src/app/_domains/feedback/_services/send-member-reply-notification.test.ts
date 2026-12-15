@@ -16,6 +16,8 @@ type StoredComment = {
   createdAt: Date;
   authorKind: "user" | "reviewer" | "api";
   authorUserId: string | null;
+  /** Its ready Attachments, oldest first. */
+  attachments: { filename: string }[];
 };
 
 type StoredMember = {
@@ -68,6 +70,7 @@ function comment(
     createdAt: at(10),
     authorKind: "reviewer",
     authorUserId: null,
+    attachments: [],
     ...overrides,
   };
 }
@@ -344,6 +347,49 @@ describe("sendMemberReplyNotification", () => {
     await world.closeWindow();
 
     expect(world.sent[0]?.body).toContain("<strong>Chrome</strong>");
+  });
+
+  it("names the Attachments of a Reviewer's Reply under its text, never attaching a file nor writing a URL", async () => {
+    const world = fakeWorld({
+      comments: [
+        comment("reply_1", {
+          body: "Here is the brief.",
+          attachments: [{ filename: "brief.pdf" }, { filename: "logo.png" }],
+        }),
+      ],
+    });
+
+    await world.closeWindow();
+
+    const email = world.sent[0];
+    const body = email?.body ?? "";
+    expect(body).toContain("2 attached files:");
+    expect(body.indexOf("Here is the brief.")).toBeLessThan(
+      body.indexOf("brief.pdf"),
+    );
+    expect(body.indexOf("brief.pdf")).toBeLessThan(body.indexOf("logo.png"));
+    expect(email?.text).toContain("brief.pdf");
+    expect(email?.text).toContain("logo.png");
+    expect(email).not.toHaveProperty("attachments");
+    expect(body).not.toMatch(/\/storage\/|X-Amz-Signature/);
+  });
+
+  it("renders a Reply of files alone without an empty paragraph", async () => {
+    const world = fakeWorld({
+      comments: [
+        comment("reply_1", {
+          body: "",
+          attachments: [{ filename: "export.csv" }],
+        }),
+      ],
+    });
+
+    await world.closeWindow();
+
+    const body = world.sent[0]?.body ?? "";
+    expect(body).toContain("1 attached file:");
+    expect(body).toContain("export.csv");
+    expect(body).not.toMatch(/<p[^>]*>\s*<\/p>/);
   });
 
   it("sends nothing when the Feedback is no longer Awaiting reply", async () => {

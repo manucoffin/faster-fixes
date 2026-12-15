@@ -1,3 +1,8 @@
+import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/app/_domains/feedback/_services/_attachment-files";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { deleteAssets } from "@/server/storage/delete-assets";
@@ -55,6 +60,11 @@ export async function deleteProject(
     select: { fileAssetId: true, posterAssetId: true },
   });
 
+  const attachmentFiles = await findAttachmentFiles(
+    db,
+    attachmentsUnderFeedback({ projectId }),
+  );
+
   await db.$transaction(async (tx) => {
     await deleteSnapshots({ projectId }, { db: tx });
     await tx.project.delete({ where: { id: projectId } });
@@ -76,6 +86,8 @@ export async function deleteProject(
       ]),
     ].filter((id): id is string => id !== null),
   );
+
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { id: projectId };
 }

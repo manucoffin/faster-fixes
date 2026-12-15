@@ -7,6 +7,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import {
   copyFile,
   mkdir,
+  open,
   readFile,
   rename,
   rm,
@@ -19,7 +20,13 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { getStorageBucket } from "./config";
 import { createLocalStorageUrl } from "./local-url";
-import type { StorageBackend, StorageObject } from "./types";
+import { assertDownloadContentType } from "./download-headers";
+import type {
+  SignedReadOptions,
+  SignedUpload,
+  StorageBackend,
+  StorageObject,
+} from "./types";
 
 // Local disk keeps no content type, so it is read back from the key.
 const contentTypesByExtension: Record<string, string> = {
@@ -149,14 +156,61 @@ export class LocalStorage implements StorageBackend {
     }
   }
 
+  async getStart(object: StorageObject, length: number) {
+    const path = getLocalObjectPath(this.root, object.bucket, object.key);
+    let file;
+    try {
+      file = await open(path);
+    } catch (error) {
+      if (isMissingFileError(error)) return null;
+      throw error;
+    }
+    try {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await file.read(buffer, 0, length, 0);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await file.close();
+    }
+  }
+
   async deleteMany(bucket: string, keys: string[]) {
     await Promise.all(keys.map((key) => this.delete({ bucket, key })));
     return { errors: [] };
   }
 
-  getSignedUrl(object: StorageObject, expiresIn: number) {
+  getSignedUrl(
+    object: StorageObject,
+    expiresIn: number,
+    options?: SignedReadOptions,
+  ) {
+    const download = options?.download && {
+      filename: options.download.filename,
+      contentType: assertDownloadContentType(options.download.contentType),
+    };
     return Promise.resolve(
-      createLocalStorageUrl({ ...object, method: "GET" }, expiresIn),
+      createLocalStorageUrl(
+        { ...object, method: "GET", ...(download && { download }) },
+        expiresIn,
+      ),
+    );
+  }
+
+  getSignedUploadUrl(
+    object: StorageObject,
+    { contentType, size }: SignedUpload,
+    expiresIn: number,
+  ) {
+    return Promise.resolve(
+      createLocalStorageUrl(
+        {
+          ...object,
+          method: "PUT",
+          contentType: assertDownloadContentType(contentType),
+          size,
+        },
+        expiresIn,
+      ),
     );
   }
 

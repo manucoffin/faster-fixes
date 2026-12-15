@@ -73,6 +73,7 @@ function storedRow(status: string) {
     recordingForm: null,
     recordingSteps: null,
     recordingStepsVersion: null,
+    attachments: [],
     transcript: null,
     createdAt: new Date("2026-12-01T09:00:00.000Z"),
     updatedAt: new Date("2026-12-14T10:00:00.000Z"),
@@ -254,6 +255,22 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     expect((await readBody(response)).errors).toEqual([
       expect.objectContaining({
         pointer: "#/description",
+        code: "unknown_field",
+      }),
+    ]);
+    expect(stored.status).toBe("new");
+  });
+
+  it("refuses attachments: nothing is added to a Feedback after it was submitted", async () => {
+    const response = await patchRequest({
+      status: "resolved",
+      attachments: ["attachment_1"],
+    });
+
+    expect(response.status).toBe(400);
+    expect((await readBody(response)).errors).toEqual([
+      expect.objectContaining({
+        pointer: "#/attachments",
         code: "unknown_field",
       }),
     ]);

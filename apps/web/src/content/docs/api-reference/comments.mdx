@@ -13,7 +13,7 @@ Each Feedback carries a conversation made of Comments. A Comment is one of two k
 
 A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments: about a page or a Video, submitted through the Widget or imported.
 
-The body is Markdown, stored as written: 1 to 10,000 characters, not blank. `@name` is plain text and notifies no one. Faster Fixes renders a safe subset: raw HTML is not rendered, and an image is shown as a link to its URL.
+The body is Markdown, stored as written: 1 to 10,000 characters, not blank. A Comment that carries at least one [Attachment](#attachments) may have no body. `@name` is plain text and notifies no one. Faster Fixes renders a safe subset: raw HTML is not rendered, and an image is shown as a link to its URL.
 
 ## Scopes
 
@@ -98,9 +98,27 @@ When the record behind an author is gone, a deleted token or a Member who left t
 
 The Reviewer never sees a token's name. A Reply written through the API is shown to them under the Organization's name.
 
+## Attachments
+
+A Comment carries up to five [Attachments](/docs/api-reference/attachments). Upload each file first, then name the ids in `attachments` when you create the Comment:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111/comments \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "body": "Test report attached.", "attachments": ["8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"] }'
+```
+
+`body` becomes optional when `attachments` is not empty: a Comment made of Attachments alone is accepted, Internal note or Reply. A Comment with neither answers `400`.
+
+Every read of a Comment carries `attachments`, an empty list when there is none, each with a signed `url` that works for 5 minutes. The Attachments of an Internal note are never shown to the Reviewer, and an email about a Reply lists its Attachments by name, never attaches them.
+
+An id that is unknown or was uploaded by another caller, still `uploading`, or already attached answers `400` on its pointer with `attachment_not_found`, `attachment_not_ready` or `attachment_already_attached`. Nothing is stored when one id fails. See [Attachments](/docs/api-reference/attachments#attach-to-a-comment).
+
 ## Edit and delete
 
-`PATCH /feedbacks/{id}/comments/{comment_id}` replaces the body with a JSON Merge Patch. `body` is the only field it accepts: any other field, `visibility` included, answers `400`. A token edits only the Comments it wrote. Any other Comment answers `403` `not_comment_author`, so a revoked or deleted token's Comments can no longer be edited. An edit sets `edited_at` and keeps no history.
+`PATCH /feedbacks/{id}/comments/{comment_id}` edits the Comment with a JSON Merge Patch. It accepts `body` and `attachments`: any other field, `visibility` included, answers `400`. `attachments` is the whole list after the edit: ids already on the Comment stay, new ids are attached, and Attachments left out are deleted for good, each recorded in the Activity. `null` or `[]` removes them all. The result must still have a body or an Attachment. A token edits only the Comments it wrote. Any other Comment answers `403` `not_comment_author`, so a revoked or deleted token's Comments can no longer be edited. An edit sets `edited_at` and keeps no history.
 
 `DELETE /feedbacks/{id}/comments/{comment_id}` removes a Comment for good, whoever wrote it, a Reviewer's Reply included: a token holding `comments:write` can moderate every Comment of the Projects it covers. It answers `204`, and a second call answers `404`. The deletion is recorded in the Feedback's Activity with the token as its Actor, naming the Comment's visibility and author, never its text.
 

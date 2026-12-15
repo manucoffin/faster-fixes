@@ -5,6 +5,7 @@ import { listFeedbacks } from "@/app/_domains/feedback/_services/list-feedbacks"
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
+import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import {
   commaSeparated,
   encodeCursor,
@@ -208,6 +209,7 @@ export async function readFeedbackPage(
     sort: { field: SORT_FIELD[field], direction },
     after,
     limit,
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 
   return {

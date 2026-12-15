@@ -5,8 +5,17 @@ import type { ReplyEmailCase } from "@/app/_domains/feedback/_helpers/reply-emai
 import type { CommentVisibility } from "@/app/_domains/feedback/_types/comment-visibility";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { cn } from "@workspace/ui/lib/utils";
 import { Lock, Reply } from "lucide-react";
 import * as React from "react";
+import {
+  canSubmitComment,
+  getComposerAttachmentIds,
+} from "@/app/_domains/feedback/_helpers/comment-composer-state";
+import { AttachFilesButton } from "@/app/_domains/feedback/attachment-upload/attach-files-button.client";
+import { AttachmentUploadChips } from "@/app/_domains/feedback/attachment-upload/attachment-upload-chips.client";
+import { useAttachmentDrop } from "@/app/_domains/feedback/attachment-upload/use-attachment-drop";
+import { useComposerAttachments } from "./use-composer-attachments";
 import { useCreateComment } from "./use-create-comment";
 
 type CommentComposerProps = {
@@ -45,21 +54,38 @@ export function CommentComposer({
   replyEmail,
 }: CommentComposerProps) {
   const [body, setBody] = React.useState("");
+  const attachments = useComposerAttachments(feedbackId);
+  const { isDragging, dropTarget, onPaste } = useAttachmentDrop(
+    attachments.add,
+  );
   const { mutate, isPending } = useCreateComment({
     feedbackId,
-    onCreated: () => setBody(""),
+    onCreated: () => {
+      setBody("");
+      attachments.clear();
+    },
   });
-  const isEmpty = body.trim().length === 0;
+  const canSubmit =
+    canSubmitComment({ body, attachments: attachments.chips }) && !isPending;
 
   function submit(visibility: CommentVisibility) {
-    if (isEmpty || isPending) return;
-    mutate({ feedbackId, body, visibility });
+    if (!canSubmit) return;
+    mutate({
+      feedbackId,
+      body,
+      visibility,
+      attachmentIds: getComposerAttachmentIds(attachments.chips),
+    });
   }
 
   return (
     <form
-      className="flex shrink-0 flex-col gap-2 border-t bg-background p-3"
+      className={cn(
+        "flex shrink-0 flex-col gap-2 border-t bg-background p-3 transition-colors",
+        isDragging && "bg-muted/60",
+      )}
       onSubmit={(event) => event.preventDefault()}
+      {...dropTarget}
     >
       <Textarea
         aria-label="Comment"
@@ -68,16 +94,27 @@ export function CommentComposer({
         value={body}
         maxLength={COMMENT_BODY_MAX_LENGTH}
         onChange={(event) => setBody(event.target.value)}
+        onPaste={onPaste}
+      />
+      <AttachmentUploadChips
+        chips={attachments.chips}
+        refusal={attachments.refusal}
+        onRemove={attachments.remove}
       />
       <p className="text-xs text-muted-foreground">
         {describeReplyEmail(reviewerName, replyEmail)}
       </p>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <AttachFilesButton
+          className="mr-auto"
+          disabled={isPending}
+          onFiles={attachments.add}
+        />
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          disabled={isEmpty || isPending}
+          disabled={!canSubmit}
           onClick={() => submit("internal")}
         >
           <Lock className="size-3.5" />
@@ -87,7 +124,7 @@ export function CommentComposer({
           type="button"
           size="sm"
           className="min-w-0"
-          disabled={isEmpty || isPending}
+          disabled={!canSubmit}
           onClick={() => submit("reviewer")}
         >
           <Reply className="size-3.5" />

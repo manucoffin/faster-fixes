@@ -81,6 +81,7 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
         visibility: "internal",
         body: "Comment comment_1",
         author: { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+        attachments: [],
         edited_at: "2026-11-04T11:00:00.000Z",
         notified_at: null,
         created_at: "2026-11-04T10:00:00.000Z",

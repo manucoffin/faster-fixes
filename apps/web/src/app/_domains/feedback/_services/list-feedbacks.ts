@@ -18,6 +18,8 @@ type FeedbackListPosition = { value: Date | null; id: string };
 type ListFeedbacksInput = {
   /** The Projects the caller may read: the list's whole scope. */
   projectIds: string[];
+  /** Signs each Attachment's read for that many seconds; omitted, unsigned. */
+  attachmentUrlExpiresIn?: number;
   statuses?: FeedbackStatus[];
   pageUrls?: string[];
   videoIds?: string[];
@@ -77,6 +79,7 @@ export async function listFeedbacks(
     sort,
     after,
     limit,
+    attachmentUrlExpiresIn,
   }: ListFeedbacksInput,
   db: typeof prisma = prisma,
 ) {
@@ -103,7 +106,9 @@ export async function listFeedbacks(
 
   return {
     items: await Promise.all(
-      page.map((row) => toFeedbackRead(row, db, instanceTranscribes)),
+      page.map((row) =>
+        toFeedbackRead(row, db, instanceTranscribes, attachmentUrlExpiresIn),
+      ),
     ),
     next:
       rows.length > limit && last

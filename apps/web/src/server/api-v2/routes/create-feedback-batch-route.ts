@@ -1,14 +1,20 @@
 import { z } from "@hono/zod-openapi";
 
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  BatchItemAttachmentError,
+  FeedbackStatusEnum,
+} from "@/app/_domains/feedback";
 import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
 import { getFeedbackBatch } from "@/app/_domains/feedback/_services/get-feedback-batch";
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
 import { ProblemError } from "../problem-error";
+import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
+import { CommentAttachmentIdsSchema } from "./create-comment-route";
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import { FeedbackSchema } from "./feedback-schema";
 
@@ -20,8 +26,9 @@ const FEEDBACK_BATCH_MAX_ITEMS = 100;
 
 const FeedbackBatchItemSchema = z
   .object({
-    description: z.string().trim().min(1).openapi({
-      description: "What the Reviewer reported.",
+    description: z.string().trim().openapi({
+      description:
+        "What the Reviewer reported. Required, and not blank, unless `attachments` names at least one Attachment.",
       example: "The save button does nothing.",
     }),
     page_url: z.url().openapi({
@@ -52,8 +59,24 @@ const FeedbackBatchItemSchema = z
       description:
         "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only.",
     }),
+    attachments: CommentAttachmentIdsSchema.optional().openapi({
+      description:
+        "The ids of Attachments the calling token uploaded and completed, 5 at most, attached to this Feedback in the import. An id may appear once in the whole batch. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere or named by an earlier item `attachment_already_attached`; nothing is imported when one fails. Needs `feedbacks:write`: a token holding only the legacy `feedbacks:create` that sends the field gets `403`.",
+      example: ["8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"],
+    }),
   })
   .strict()
+  .superRefine(({ description, attachments = [] }, ctx) => {
+    // The service holds the same rule; here it is pointed at the field.
+    if (attachments.length === 0 && description.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["description"],
+        message: "Write a description, or attach at least one Attachment.",
+        params: { code: "blank" },
+      });
+    }
+  })
   .openapi("FeedbackBatchItem");
 
 const FeedbackBatchCreateSchema = z
@@ -99,7 +122,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
   operationId: "createFeedbackBatch",
   tags: ["Feedback"],
   summary: "Import Feedback",
-  description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
+  description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Each item may carry up to 5 Attachments, uploaded first through \`createAttachment\` and \`completeAttachment\` by the same token and named in its \`attachments\`; its \`description\` may then be empty. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
   scopes: ["feedbacks:write", "feedbacks:create"],
   request: {
     headers: IdempotencyKeyHeaderSchema,
@@ -144,7 +167,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+        "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, or an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). Each faulty item is pointed at in `errors`; nothing is imported.",
       content: problemContent,
     },
     401: {
@@ -153,7 +176,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+        "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
       content: {
         "application/problem+json": { schema: PlanLimitProblemSchema },
       },
@@ -183,6 +206,19 @@ export async function importFeedbackBatch(
   { project, reviewer_name, source, items }: FeedbackBatchCreate,
   apiToken: AuthenticatedApiToken,
 ) {
+  // A legacy scope never gains a right: Attachments need the write pair.
+  if (
+    items.some((item) => item.attachments !== undefined) &&
+    !hasApiTokenScope(apiToken.scopes, "feedbacks:write")
+  ) {
+    throw new ProblemError({
+      status: 403,
+      code: "insufficient_scope",
+      detail:
+        "Importing Feedback with `attachments` requires the `feedbacks:write` scope, which the API token does not hold.",
+    });
+  }
+
   const projectIds = apiToken.projects.map(({ id }) => id);
 
   const result = await createFeedbackBatch({
@@ -206,8 +242,9 @@ export async function importFeedbackBatch(
       viewportHeight: item.viewport_height,
       createdAt: item.created_at,
       metadata: item.metadata,
+      attachmentIds: item.attachments,
     })),
-  });
+  }).catch(rethrowItemAttachmentRefusal);
 
   if (result.limitExceeded) {
     const room = Math.max(result.limit - result.current, 0);
@@ -226,5 +263,28 @@ export async function importFeedbackBatch(
   return getFeedbackBatch({
     feedbackIds: result.feedbacks.map(({ id }) => id),
     projectIds,
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
+}
+
+/**
+ * An id of one item's `attachments` that cannot be attached, answered as a
+ * field error on its pointer within that item.
+ */
+function rethrowItemAttachmentRefusal(error: unknown): never {
+  if (error instanceof BatchItemAttachmentError) {
+    throw new ProblemError({
+      status: 400,
+      code: "validation_failed",
+      detail: "The request is invalid. See `errors` for each faulty field.",
+      errors: [
+        {
+          pointer: `#/items/${error.itemIndex}/attachments/${error.index}`,
+          code: error.reason,
+          detail: error.message,
+        },
+      ],
+    });
+  }
+  throw error;
 }

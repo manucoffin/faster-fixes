@@ -90,6 +90,7 @@ model Reviewer {
   feedback        Feedback[]
   comments        Comment[]
   activityEntries ActivityEntry[]
+  attachments     Attachment[]
 
   @@unique([videoId, name])
   @@unique([projectId, email])
@@ -227,6 +228,7 @@ model Feedback {
   webhookEvents   WebhookEvent[]
   comments        Comment[]
   activityEntries ActivityEntry[]
+  attachments     Attachment[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])

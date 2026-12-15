@@ -1,17 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FeedbackPageRequestError } from "./use-feedback-page-query";
 
+type FeedbackPageReply = { body: string; attachmentIds: string[] };
+
 async function postFeedbackPageReply(
   feedbackId: string,
   secret: string,
-  body: string,
+  reply: FeedbackPageReply,
 ): Promise<void> {
   const response = await fetch(
     `/api/v1/feedback-link/${encodeURIComponent(feedbackId)}/${encodeURIComponent(secret)}/replies`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(reply),
       cache: "no-store",
     },
   );
@@ -40,8 +42,8 @@ export function usePostFeedbackPageReply({
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: string) =>
-      postFeedbackPageReply(feedbackId, secret, body),
+    mutationFn: (reply: FeedbackPageReply) =>
+      postFeedbackPageReply(feedbackId, secret, reply),
     onSuccess: async () => {
       onPosted();
       await queryClient.invalidateQueries({

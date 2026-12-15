@@ -10,6 +10,7 @@ import type {
 import { createAnnotationMode } from "./annotation.js";
 import { resolveAreaContainer } from "./area-container.js";
 import { createAreaFrame } from "./area-frame.js";
+import type { AttachmentsOffer } from "./attachment-offer.js";
 import { createCommentPopover } from "./comment-popover.js";
 import { createFeedbackList } from "./feedback-list.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
@@ -61,6 +62,8 @@ type MountInput = {
   narratedRecording: NarratedRecordingOffer | null;
   /** Whether a narrated Recording already made is resumed or offered here. */
   narratedTakesPart: boolean;
+  /** How the comment form takes files; `null` leaves the paperclip out. */
+  attachments: AttachmentsOffer | null;
 };
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
@@ -111,6 +114,7 @@ export function mountWidget({
   loadRecorder,
   narratedRecording,
   narratedTakesPart,
+  attachments,
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
@@ -233,12 +237,26 @@ export function mountWidget({
   }
 
   const pinPopover = createPinPopover(document, shadow, options.labels, {
-    async onSave(item, comment) {
-      await client.updateFeedback(item.id, { comment }, reviewerToken);
+    async onSave(item, comment, removedAttachmentIds) {
+      await client.updateFeedback(
+        item.id,
+        removedAttachmentIds.length > 0
+          ? { comment, removeAttachments: removedAttachmentIds }
+          : { comment },
+        reviewerToken,
+      );
       if (destroyed) return;
       setFeedbackItems(
         state.current.feedbackItems.map((current) =>
-          current.id === item.id ? { ...current, comment } : current,
+          current.id === item.id
+            ? {
+                ...current,
+                comment,
+                attachments: current.attachments?.filter(
+                  ({ id }) => !removedAttachmentIds.includes(id),
+                ),
+              }
+            : current,
         ),
       );
       void loadFeedback();
@@ -432,35 +450,45 @@ export function mountWidget({
     },
   );
 
-  const popover = createCommentPopover(document, shadow, options.labels, {
-    async onSubmit(comment) {
-      if (!selection) return;
-      const { screenshot } = selection;
-      const payload = buildFeedbackPayload({
-        comment,
-        element: selection.element,
-        pinPoint: selection.pinPoint,
-        selection: selection.geometry,
-        diagnosticTrail: recorder?.snapshot(),
-        customMetadata: options.customMetadata,
-      });
-      // Compressed while the Reviewer typed, so this is settled in practice.
-      const recordingFile = await selection.recording;
-      const created = await client.createFeedback(
-        recordingFile ? { ...payload, recordingFollows: true } : payload,
-        reviewerToken,
-      );
-      // Without a capture, the fallback must not run either: it would take one.
-      if (screenshot) void attachScreenshot(created.id, screenshot);
-      if (recordingFile) attachRecording(created.id, recordingFile);
-      if (destroyed) return;
-      setFeedbackItems([...state.current.feedbackItems, created]);
-      void loadFeedback();
+  const popover = createCommentPopover(
+    document,
+    shadow,
+    options.labels,
+    {
+      async onSubmit(comment, attachmentIds) {
+        if (!selection) return;
+        const { screenshot } = selection;
+        const payload = buildFeedbackPayload({
+          comment,
+          element: selection.element,
+          pinPoint: selection.pinPoint,
+          selection: selection.geometry,
+          diagnosticTrail: recorder?.snapshot(),
+          customMetadata: options.customMetadata,
+        });
+        // Compressed while the Reviewer typed, so this is settled in practice.
+        const recordingFile = await selection.recording;
+        const created = await client.createFeedback(
+          {
+            ...payload,
+            ...(recordingFile && { recordingFollows: true }),
+            ...(attachmentIds.length > 0 && { attachments: attachmentIds }),
+          },
+          reviewerToken,
+        );
+        // Without a capture, the fallback must not run either: it would take one.
+        if (screenshot) void attachScreenshot(created.id, screenshot);
+        if (recordingFile) attachRecording(created.id, recordingFile);
+        if (destroyed) return;
+        setFeedbackItems([...state.current.feedbackItems, created]);
+        void loadFeedback();
+      },
+      onClose() {
+        if (mode === "selected") setMode("idle");
+      },
     },
-    onClose() {
-      if (mode === "selected") setMode("idle");
-    },
-  });
+    attachments,
+  );
 
   const list = createFeedbackList(
     document,

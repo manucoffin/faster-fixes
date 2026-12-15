@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
 import {
+  formatAttachmentsMarkdown,
   formatFeedbackAsMarkdown,
   type GetFeedbackOutput,
 } from "@/app/_domains/feedback";
@@ -23,19 +24,25 @@ export const FeedbackMarkdownSchema = z.string().openapi("FeedbackMarkdown", {
 
 export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
-/** One Feedback as Markdown, from what the read service returns. */
+/**
+ * One Feedback as Markdown, from what the read service returns, its
+ * Attachments listed after it with their signed reads.
+ */
 export function formatFeedbackMarkdown({
   item,
   videoTitle,
   instanceTranscribes,
   narratedRecordingRemoved,
+  attachments,
 }: GetFeedbackOutput) {
-  return formatFeedbackAsMarkdown({
+  const markdown = formatFeedbackAsMarkdown({
     ...item,
     videoTitle,
     instanceTranscribes,
     narratedRecordingRemoved,
   });
+  const attachmentsSection = formatAttachmentsMarkdown(attachments);
+  return attachmentsSection ? `${markdown}\n\n${attachmentsSection}` : markdown;
 }
 
 /**

@@ -1,0 +1,50 @@
+// An Attachment is a file a person adds on purpose to a Feedback or a Comment
+// (CONTEXT.md). Like a Video, the row is reserved in `uploading` before the
+// transfer and becomes `ready` when the upload is completed, once the stored
+// file is recorded as its Asset.
+model Attachment {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // Without a path, 255 characters at most, its extension one the type accepts.
+  filename    String
+  // One type of the closed list of the feedback domain.
+  contentType String
+  // Declared at reservation, in bytes: 25,000,000 at most.
+  size        Int
+  // `uploading` or `ready`.
+  state       String @default("uploading")
+
+  assetId String? @unique
+  asset   Asset?  @relation("AttachmentFile", fields: [assetId], references: [id], onDelete: SetNull)
+
+  // The parent, a Feedback or a Comment: both empty until it is attached,
+  // never both set (a check constraint of the migration).
+  feedbackId String?
+  feedback   Feedback? @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  commentId  String?
+  comment    Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  // The uploader is an Actor of kind "user", "reviewer" or "api": the only
+  // one who may attach it. Never published.
+  uploaderKind       String
+  uploaderUserId     String?
+  uploaderUser       User?       @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+  uploaderReviewerId String?
+  uploaderReviewer   Reviewer?   @relation(fields: [uploaderReviewerId], references: [id], onDelete: Cascade)
+  uploaderTokenId    String?
+  uploaderToken      AgentToken? @relation(fields: [uploaderTokenId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, state])
+  @@index([feedbackId])
+  @@index([commentId])
+  @@index([createdAt])
+  @@index([uploaderUserId])
+  @@index([uploaderReviewerId])
+  @@index([uploaderTokenId])
+  @@map("attachment")
+}
