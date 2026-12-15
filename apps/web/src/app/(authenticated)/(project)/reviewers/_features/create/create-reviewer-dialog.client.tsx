@@ -17,6 +17,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -42,7 +43,7 @@ export function CreateReviewerDialog({
 
   const form = useForm<CreateReviewerInput>({
     resolver: zodResolver(CreateReviewerSchema),
-    defaultValues: { projectId, name: "" },
+    defaultValues: { projectId, name: "", email: "" },
   });
 
   const createReviewer = useMutation(
@@ -56,6 +57,11 @@ export function CreateReviewerDialog({
         form.reset();
       },
       onError: (error) => {
+        // The only conflict creation raises is an address already in use.
+        if (error.data?.code === "CONFLICT") {
+          form.setError("email", { message: error.message });
+          return;
+        }
         form.setError("root", { message: error.message });
       },
     }),
@@ -104,6 +110,28 @@ export function CreateReviewerDialog({
                       {...field}
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email address (optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      placeholder="marie@example.com"
+                      disabled={createReviewer.isPending}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Nothing is sent to this address when you create the
+                    reviewer.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

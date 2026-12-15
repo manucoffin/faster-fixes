@@ -35,6 +35,8 @@ import { revokeReviewer } from "./reviewers/_services/revoke-reviewer";
 import { regenerateReviewerToken } from "./reviewers/_services/regenerate-reviewer-token";
 import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-reviewer-token.schema";
 import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
+import { updateReviewerEmail } from "./reviewers/_services/update-reviewer-email";
+import { UpdateReviewerEmailSchema } from "./reviewers/_services/update-reviewer-email.schema";
 import { deleteProject } from "./settings/_services/delete-project";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
@@ -214,7 +216,17 @@ export const projectsRouter = router({
         createReviewer({
           projectId: input.projectId,
           name: input.name,
-          userId: ctx.session.user.id,
+          email: input.email,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    updateEmail: protectedProcedure
+      .input(UpdateReviewerEmailSchema)
+      .mutation(({ input, ctx }) =>
+        updateReviewerEmail({
+          reviewerId: input.reviewerId,
+          email: input.email,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     revoke: protectedProcedure

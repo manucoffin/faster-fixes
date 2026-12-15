@@ -11,18 +11,27 @@ type FakeReviewer = {
   isActive: boolean;
   createdAt: Date;
   videoId: string | null;
+  email: string | null;
+  feedback: { id: string }[];
   _count: { feedback: number };
 };
 
-function reviewer(id: string, videoId: string | null): FakeReviewer {
+function reviewer(
+  id: string,
+  videoId: string | null,
+  overrides: Partial<FakeReviewer> = {},
+): FakeReviewer {
   return {
     id,
     name: id,
+    email: null,
+    feedback: [],
     token: `token_${id}`,
     isActive: true,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     videoId,
     _count: { feedback: 0 },
+    ...overrides,
   };
 }
 
@@ -75,5 +84,27 @@ describe("listReviewers", () => {
     const result = await listReviewers(input, db);
 
     expect(JSON.stringify(result)).not.toContain("token_widget_reviewer");
+  });
+
+  it("shows each Reviewer's address, and none can be given to the import Reviewer", async () => {
+    const db = fakeDb({ id: "member_1" }, [
+      reviewer("marie", null, { email: "marie@example.com" }),
+      reviewer("imported", null, { feedback: [{ id: "feedback_1" }] }),
+    ]);
+
+    const result = await listReviewers(input, db);
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        id: "marie",
+        email: "marie@example.com",
+        canHoldEmail: true,
+      }),
+      expect.objectContaining({
+        id: "imported",
+        email: null,
+        canHoldEmail: false,
+      }),
+    ]);
   });
 });

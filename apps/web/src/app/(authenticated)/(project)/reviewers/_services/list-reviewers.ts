@@ -28,6 +28,8 @@ export async function listReviewers(
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { feedback: true } },
+      // One imported Feedback marks the import Reviewer, which holds no address.
+      feedback: { where: { origin: "import" }, select: { id: true }, take: 1 },
     },
   });
 
@@ -36,6 +38,8 @@ export async function listReviewers(
   return reviewers.map((r) => ({
     id: r.id,
     name: r.name,
+    email: r.email,
+    canHoldEmail: r.feedback.length === 0,
     isActive: r.isActive,
     createdAt: r.createdAt,
     feedbackCount: r._count.feedback,

@@ -2,28 +2,77 @@ import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import crypto from "crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createReviewer } from "./create-reviewer";
+import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
 
 type FakeDb = NonNullable<Parameters<typeof createReviewer>[1]>;
 
+type FakeReviewer = {
+  id: string;
+  projectId: string;
+  videoId: string | null;
+  name: string;
+  email: string | null;
+  isActive: boolean;
+};
+
+// Applies the address lookup of the service, as the database would.
 function fakeDb(
-  project: { organizationId: string; domain: string } | null,
+  project: { id: string; organizationId: string; domain: string } | null,
   membership: { id: string } | null,
+  reviewers: FakeReviewer[] = [],
 ) {
   return {
     project: { findUnique: vi.fn().mockResolvedValue(project) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     reviewer: {
+      findFirst: vi.fn(
+        ({ where }: { where: { projectId: string; email: string } }) =>
+          Promise.resolve(
+            reviewers.find(
+              (r) =>
+                r.projectId === where.projectId &&
+                r.email === where.email &&
+                r.videoId === null,
+            ) ?? null,
+          ),
+      ),
       create: vi
         .fn()
-        .mockImplementation(({ data }: { data: { name: string } }) =>
-          Promise.resolve({ id: "reviewer_1", name: data.name }),
+        .mockImplementation(
+          ({ data }: { data: { name: string; email: string | null } }) =>
+            Promise.resolve({
+              id: "reviewer_1",
+              name: data.name,
+              email: data.email,
+            }),
         ),
     },
   } as unknown as FakeDb;
 }
 
-const input = { projectId: "project_1", name: "Marie", userId: "user_1" };
-const project = { organizationId: "org_1", domain: "example.com" };
+const user = { actor: { kind: "user" as const, userId: "user_1" } };
+const token = {
+  actor: { kind: "api" as const, apiTokenId: "token_1" },
+  projectIds: ["project_1"],
+};
+const input = { projectId: "project_1", name: "Marie", ...user };
+const project = {
+  id: "project_1",
+  organizationId: "org_1",
+  domain: "example.com",
+};
+
+function existing(overrides: Partial<FakeReviewer> = {}): FakeReviewer {
+  return {
+    id: "reviewer_0",
+    projectId: "project_1",
+    videoId: null,
+    name: "Paul",
+    email: "marie@example.com",
+    isActive: true,
+    ...overrides,
+  };
+}
 
 describe("createReviewer", () => {
   it("reports an unknown project as not found", async () => {
@@ -69,5 +118,100 @@ describe("createReviewer", () => {
     expect(result.shareUrl).toBe(
       `https://example.com?ff_token=${result.token}`,
     );
+  });
+
+  it("creates a Reviewer with no address when none is given", async () => {
+    const db = fakeDb(project, { id: "member_1" });
+
+    const result = await createReviewer({ ...input, email: "" }, db);
+
+    expect(result.email).toBeNull();
+  });
+
+  it("stores the address trimmed and in lower case", async () => {
+    const db = fakeDb(project, { id: "member_1" });
+
+    const result = await createReviewer(
+      { ...input, email: "  Marie@Example.COM " },
+      db,
+    );
+
+    expect(result.email).toBe("marie@example.com");
+  });
+
+  it("refuses an address another Reviewer of the Project holds, whatever its case, and names them", async () => {
+    const db = fakeDb(project, { id: "member_1" }, [existing()]);
+
+    const refusal = createReviewer(
+      { ...input, email: "MARIE@example.com" },
+      db,
+    );
+
+    await expect(refusal).rejects.toThrow(
+      new ReviewerEmailTakenError({
+        id: "reviewer_0",
+        name: "Paul",
+        isActive: true,
+      }),
+    );
+    await expect(refusal).rejects.toMatchObject({
+      reason: "reviewer_email_taken",
+      existingReviewer: { id: "reviewer_0", name: "Paul", isActive: true },
+    });
+    expect(db.reviewer.create).not.toHaveBeenCalled();
+  });
+
+  it("says when the Reviewer holding the address is revoked, so it is restored", async () => {
+    const db = fakeDb(project, { id: "member_1" }, [
+      existing({ isActive: false }),
+    ]);
+
+    await expect(
+      createReviewer({ ...input, email: "marie@example.com" }, db),
+    ).rejects.toThrow(
+      "Paul already uses this email address and is revoked. Restore them instead.",
+    );
+  });
+
+  it("accepts an address a Reviewer of another Project holds", async () => {
+    const db = fakeDb(project, { id: "member_1" }, [
+      existing({ projectId: "project_2" }),
+    ]);
+
+    const result = await createReviewer(
+      { ...input, email: "marie@example.com" },
+      db,
+    );
+
+    expect(result.email).toBe("marie@example.com");
+  });
+
+  it("lets an API token create a Reviewer with an address in a Project it covers", async () => {
+    const db = fakeDb(project, null);
+
+    const result = await createReviewer(
+      {
+        projectId: "project_1",
+        name: "Marie",
+        email: "marie@example.com",
+        ...token,
+      },
+      db,
+    );
+
+    expect(result.email).toBe("marie@example.com");
+    expect(db.member.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("reports a Project an API token does not cover as not found", async () => {
+    const db = fakeDb(project, null);
+
+    await expect(
+      createReviewer(
+        { projectId: "project_1", name: "Marie", ...token, projectIds: [] },
+        db,
+      ),
+    ).rejects.toThrow(new NotFoundError("Project not found."));
+    expect(db.reviewer.create).not.toHaveBeenCalled();
   });
 });

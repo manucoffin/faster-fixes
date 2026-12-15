@@ -11,6 +11,7 @@ import {
 } from "@workspace/ui/components/table";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
+import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
@@ -32,6 +33,7 @@ export function ReviewersTable({
       <TableHeader>
         <TableRow>
           <TableHead>Name</TableHead>
+          <TableHead>Email</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
           <TableHead />
@@ -41,6 +43,9 @@ export function ReviewersTable({
         {reviewers.map((reviewer) => (
           <TableRow key={reviewer.id}>
             <TableCell className="font-medium">{reviewer.name}</TableCell>
+            <TableCell className="text-muted-foreground">
+              {reviewer.email ?? "None"}
+            </TableCell>
             <TableCell>
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
@@ -51,6 +56,14 @@ export function ReviewersTable({
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
               <div className="flex items-center gap-1">
+                {reviewer.canHoldEmail && (
+                  <EditReviewerEmailDialog
+                    projectId={projectId}
+                    reviewerId={reviewer.id}
+                    reviewerName={reviewer.name}
+                    email={reviewer.email}
+                  />
+                )}
                 {reviewer.isActive ? (
                   <>
                     <RegenerateReviewerTokenButton
