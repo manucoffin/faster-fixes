@@ -326,6 +326,7 @@ describe("POST /api/v1/feedback", () => {
         data: expect.objectContaining({
           projectId: PROJECT_ID,
           reviewerId: REVIEWER_ID,
+          origin: "widget",
           description: validFeedbackPayload.comment,
           pageUrl: validFeedbackPayload.pageUrl,
           screenshotId: undefined,

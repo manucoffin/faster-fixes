@@ -118,6 +118,7 @@ describe("POST /api/v1/review/:secret/feedbacks", () => {
       projectId: PROJECT_ID,
       videoId: VIDEO_ID,
       reviewerId: REVIEWER_ID,
+      origin: "video",
       pageUrl: null,
       startMs: 12_000,
       endMs: null,

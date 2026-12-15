@@ -34,6 +34,7 @@ export async function createFeedback({
     data: {
       projectId,
       reviewerId,
+      origin: "widget",
       description: data.comment,
       pageUrl: data.pageUrl,
       clickX: data.clickX,

@@ -302,6 +302,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     expect(data).toMatchObject({
       projectId: PROJECT_ID,
       reviewerId: REVIEWER_ID,
+      origin: "widget",
       description: "",
       pageUrl: validPayload.pageUrl,
       browserName: "Chrome",

@@ -104,6 +104,7 @@ export async function createFeedbackBatch(
         data: {
           projectId,
           reviewerId: reviewer.id,
+          origin: "import",
           description: item.description,
           pageUrl: item.pageUrl,
           status: item.status ?? "new",

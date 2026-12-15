@@ -36,6 +36,7 @@ export async function createVideoFeedback({
       projectId,
       videoId,
       reviewerId,
+      origin: "video",
       description: data.comment,
       pageUrl: null,
       startMs: data.startMs,

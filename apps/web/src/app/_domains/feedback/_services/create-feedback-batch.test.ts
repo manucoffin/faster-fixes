@@ -157,6 +157,7 @@ describe("createFeedbackBatch", () => {
         data: expect.objectContaining({
           projectId: "project_1",
           reviewerId: REVIEWER_ID,
+          origin: "import",
           status: "new",
           metadata: { source: "bugherd" },
         }),

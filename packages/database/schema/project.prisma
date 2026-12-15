@@ -87,6 +87,9 @@ model Feedback {
 
   status      String  @default("new")
   description String
+  // Where the Feedback came from: "widget", "video" or "import". Set by every
+  // creation path, never changed. No default, so a new path must choose one.
+  origin      String
   pageUrl     String?
 
   clickX   Float?
