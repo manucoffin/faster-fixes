@@ -67,3 +67,39 @@ describe.each(["s3", "r2"] as const)(
     });
   },
 );
+
+describe.each(["s3", "r2"] as const)(
+  "S3Storage.getSignedUploadUrl on %s",
+  (provider) => {
+    it("signs one PUT with its content type and length among the signed headers", async () => {
+      const signedUrl = new URL(
+        await new S3Storage(provider).getSignedUploadUrl(
+          OBJECT,
+          { contentType: "application/pdf", size: 1234 },
+          900,
+        ),
+      );
+
+      expect(signedUrl.searchParams.get("X-Amz-Expires")).toBe("900");
+      expect(
+        signedUrl.searchParams.get("X-Amz-SignedHeaders")?.split(";"),
+      ).toEqual(expect.arrayContaining(["content-length", "content-type"]));
+      expect(signedUrl.searchParams.get("X-Amz-Signature")).toMatch(
+        /^[0-9a-f]{64}$/,
+      );
+    });
+
+    it("signs a different URL for another size", async () => {
+      const storage = new S3Storage(provider);
+      const upload = { contentType: "application/pdf", size: 1234 };
+      const [first, second] = await Promise.all([
+        storage.getSignedUploadUrl(OBJECT, upload, 900),
+        storage.getSignedUploadUrl(OBJECT, { ...upload, size: 1235 }, 900),
+      ]);
+
+      expect(new URL(first).searchParams.get("X-Amz-Signature")).not.toBe(
+        new URL(second).searchParams.get("X-Amz-Signature"),
+      );
+    });
+  },
+);

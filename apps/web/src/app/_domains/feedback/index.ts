@@ -27,6 +27,13 @@ export {
 export type { GetFeedbackOutput } from "./_services/get-feedback";
 export type { VideoRead } from "./_services/_video-read";
 export type { CommentRead } from "./_services/_comment-read";
+export type { AttachmentRead } from "./_services/_attachment-read";
+export {
+  ATTACHMENT_CONTENT_TYPES,
+  ATTACHMENT_FILENAME_MAX_LENGTH,
+  ATTACHMENT_MAX_SIZE,
+  attachmentFileErrors,
+} from "./_helpers/attachment-types";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
   formatCustomMetadataLines,

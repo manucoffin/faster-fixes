@@ -63,6 +63,12 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 export const apiV2Prisma = {
   agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   activityEntry: { create: vi.fn(), createMany: vi.fn() },
+  attachment: {
+    create: vi.fn(),
+    findFirst: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
   comment: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -247,6 +253,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(0);
   allowRequestBudget();
   fakeIdempotencyKeyTable();
+  fakeAttachmentTable();
   // Both forms: a list of queries, or an interactive callback run on the
   // same fake client.
   apiV2Prisma.$transaction.mockImplementation(
@@ -533,6 +540,72 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
       if (index === -1) return { count: 0 };
       commentRows.splice(index, 1);
       return { count: 1 };
+    },
+  );
+}
+
+type StoredAttachmentRow = Record<string, unknown> & { id: string };
+
+/** The Attachments the fake database holds, seeded by the services' writes. */
+export const attachmentRows: StoredAttachmentRow[] = [];
+
+/** The Assets created with an Attachment's completion. */
+export const attachmentAssetRows: Record<string, unknown>[] = [];
+
+function matchesAttachment(
+  row: StoredAttachmentRow,
+  where: Record<string, unknown>,
+) {
+  return Object.entries(where).every(([field, value]) => row[field] === value);
+}
+
+/** An in-memory `attachment` table behind the Attachment services. */
+function fakeAttachmentTable() {
+  attachmentRows.length = 0;
+  attachmentAssetRows.length = 0;
+  apiV2Prisma.attachment.create.mockImplementation(
+    async ({ data }: { data: Record<string, unknown> }) => {
+      const at = new Date();
+      const row = {
+        id: `attachment_${attachmentRows.length + 1}`,
+        feedbackId: null,
+        commentId: null,
+        comment: null,
+        createdAt: at,
+        updatedAt: at,
+        ...data,
+      };
+      attachmentRows.push(row);
+      return row;
+    },
+  );
+  apiV2Prisma.attachment.findFirst.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) =>
+      attachmentRows.find((row) => matchesAttachment(row, where)) ?? null,
+  );
+  apiV2Prisma.attachment.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown> & {
+        asset?: { create: Record<string, unknown> };
+      };
+    }) => {
+      const row = attachmentRows.find((stored) => stored.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      const { asset, ...fields } = data;
+      if (asset) attachmentAssetRows.push(asset.create);
+      Object.assign(row, fields, { updatedAt: new Date() });
+      return row;
+    },
+  );
+  apiV2Prisma.attachment.delete.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = attachmentRows.findIndex((row) => row.id === where.id);
+      if (index === -1) throw new Error("Record to delete not found.");
+      return attachmentRows.splice(index, 1)[0];
     },
   );
 }

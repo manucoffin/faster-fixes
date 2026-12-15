@@ -38,6 +38,8 @@ model Organization {
   webhookEndpoints WebhookEndpoint[]
   webhookEvents    WebhookEvent[]
 
+  attachments Attachment[]
+
   @@unique([slug])
   @@map("organization")
 }
@@ -121,6 +123,7 @@ model AgentToken {
   idempotencyKeys   ApiIdempotencyKey[]
   comments          Comment[]
   activityEntries   ActivityEntry[]
+  attachments       Attachment[]
 
   @@index([organizationId])
   @@index([tokenHash])

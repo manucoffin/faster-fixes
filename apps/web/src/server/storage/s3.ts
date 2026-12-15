@@ -13,7 +13,12 @@ import {
   assertDownloadContentType,
   formatAttachmentContentDisposition,
 } from "./download-headers";
-import type { SignedReadOptions, StorageBackend, StorageObject } from "./types";
+import type {
+  SignedReadOptions,
+  SignedUpload,
+  StorageBackend,
+  StorageObject,
+} from "./types";
 
 function createS3Client(provider: "s3" | "r2") {
   if (provider === "r2") {
@@ -88,6 +93,48 @@ export class S3Storage implements StorageBackend {
       throw new Error(`GetObject failed with status ${response.status}.`);
     }
     return Buffer.from(await response.arrayBuffer());
+  }
+
+  async getStart({ bucket, key }: StorageObject, length: number) {
+    const response = await this.uploadClient.s3.fetch(
+      `${this.uploadClient.buildBucketUrl(bucket)}/${key}`,
+      {
+        method: "GET",
+        headers: { range: `bytes=0-${length - 1}` },
+        aws: { signQuery: true, allHeaders: true },
+      },
+    );
+    if (response.status === 404) return null;
+    // `416`: the object is empty, so there is no first byte to range over.
+    if (response.status === 416) return Buffer.alloc(0);
+    if (!response.ok) {
+      throw new Error(`GetObject failed with status ${response.status}.`);
+    }
+    return Buffer.from(await response.arrayBuffer()).subarray(0, length);
+  }
+
+  // Not a helper of Better Upload: its presigned PUT is internal to its
+  // routes. The same request, with both headers signed, so the storage
+  // refuses any other type or size.
+  async getSignedUploadUrl(
+    object: StorageObject,
+    { contentType, size }: SignedUpload,
+    expiresIn: number,
+  ) {
+    const url = new URL(
+      `${this.uploadClient.buildBucketUrl(object.bucket)}/${object.key}`,
+    );
+    url.searchParams.set("X-Amz-Expires", String(expiresIn));
+    url.searchParams.set("X-Amz-Content-Sha256", "UNSIGNED-PAYLOAD");
+    const signed = await this.uploadClient.s3.sign(url.href, {
+      method: "PUT",
+      headers: {
+        "content-length": String(size),
+        "content-type": assertDownloadContentType(contentType),
+      },
+      aws: { signQuery: true, allHeaders: true },
+    });
+    return signed.url;
   }
 
   deleteMany(bucket: string, keys: string[]) {

@@ -8,6 +8,8 @@ export type StoredObjectInfo = { size: number; contentType: string } | null;
 
 export type SignedReadOptions = { download?: SignedDownload };
 
+export type SignedUpload = { contentType: string; size: number };
+
 export type StorageBackend = {
   put(
     object: StorageObject & { body: Buffer<ArrayBuffer>; contentType: string },
@@ -17,6 +19,8 @@ export type StorageBackend = {
   head(object: StorageObject): Promise<StoredObjectInfo>;
   // The stored bytes, `null` when the object is absent.
   get(object: StorageObject): Promise<Buffer | null>;
+  // At most the first `length` bytes, `null` when the object is absent.
+  getStart(object: StorageObject, length: number): Promise<Buffer | null>;
   deleteMany(
     bucket: string,
     keys: string[],
@@ -29,6 +33,12 @@ export type StorageBackend = {
     object: StorageObject,
     expiresIn: number,
     options?: SignedReadOptions,
+  ): Promise<string>;
+  // One `PUT` whose `Content-Type` and `Content-Length` must be exactly these.
+  getSignedUploadUrl(
+    object: StorageObject,
+    upload: SignedUpload,
+    expiresIn: number,
   ): Promise<string>;
   uploadClient: Router["client"];
 };

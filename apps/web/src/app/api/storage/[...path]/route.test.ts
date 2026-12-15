@@ -390,6 +390,57 @@ describe("video on the local provider", () => {
   });
 });
 
+describe("an Attachment upload URL on the local provider", () => {
+  const KEY = "attachments/org_1/attachment_9/file";
+  const BODY = Buffer.from("%PDF-1.7 upload");
+
+  async function putWith(headers: Record<string, string>, body = BODY) {
+    const signedUrl = await new LocalStorage(storageRoot).getSignedUploadUrl(
+      { bucket: BUCKET, key: KEY },
+      { contentType: "application/pdf", size: BODY.length },
+      900,
+    );
+    return PUT(
+      storageRequest(KEY, { method: "PUT", headers, body }, tokenOf(signedUrl)),
+      routeContext(KEY),
+    );
+  }
+
+  it("refuses another content type and stores nothing", async () => {
+    const response = await putWith({
+      "Content-Type": "text/html",
+      "Content-Length": String(BODY.length),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(readFile(join(storageRoot, BUCKET, KEY))).rejects.toThrow();
+  });
+
+  it("refuses another size and stores nothing", async () => {
+    const longer = Buffer.concat([BODY, Buffer.from("more")]);
+    const response = await putWith(
+      {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(longer.length),
+      },
+      longer,
+    );
+
+    expect(response.status).toBe(400);
+    await expect(readFile(join(storageRoot, BUCKET, KEY))).rejects.toThrow();
+  });
+
+  it("stores exactly the declared type and size", async () => {
+    const response = await putWith({
+      "Content-Type": "application/pdf",
+      "Content-Length": String(BODY.length),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await readFile(join(storageRoot, BUCKET, KEY))).toEqual(BODY);
+  });
+});
+
 describe("a forced download on the local provider", () => {
   const PDF_KEY = "attachments/org_1/attachment_1/file";
   const PDF_BYTES = Buffer.from("%PDF-1.7 bytes");

@@ -33,6 +33,8 @@ model Comment {
   // When the Reviewer notification carrying this Reply was handed to the mailer.
   notifiedAt          DateTime?
 
+  attachments Attachment[]
+
   @@index([feedbackId, createdAt])
   @@index([feedbackId, notificationPending])
   @@index([authorUserId])
