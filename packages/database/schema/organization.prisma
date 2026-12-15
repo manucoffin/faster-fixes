@@ -161,6 +161,8 @@ model ApiIdempotencyKey {
 
   responseStatus  Int?
   responseHeaders Json?
+  // AES-256-GCM under a key derived from the auth secret: an answer can hold
+  // a Reviewer link or an email address.
   responseBody    String?
 
   @@unique([tokenId, key])

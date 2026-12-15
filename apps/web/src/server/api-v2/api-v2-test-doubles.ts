@@ -226,6 +226,8 @@ export function seedApiTokenScopes(scopes: string[]) {
  */
 export function resetApiV2Doubles() {
   vi.clearAllMocks();
+  // The idempotency store encrypts each answer under a key derived from it.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   apiV2Prisma.agentToken.findFirst.mockImplementation(
     async ({ where }: { where: { tokenHash: string } }) => {
