@@ -19,7 +19,8 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { getStorageBucket } from "./config";
 import { createLocalStorageUrl } from "./local-url";
-import type { StorageBackend, StorageObject } from "./types";
+import { assertDownloadContentType } from "./download-headers";
+import type { SignedReadOptions, StorageBackend, StorageObject } from "./types";
 
 // Local disk keeps no content type, so it is read back from the key.
 const contentTypesByExtension: Record<string, string> = {
@@ -154,9 +155,20 @@ export class LocalStorage implements StorageBackend {
     return { errors: [] };
   }
 
-  getSignedUrl(object: StorageObject, expiresIn: number) {
+  getSignedUrl(
+    object: StorageObject,
+    expiresIn: number,
+    options?: SignedReadOptions,
+  ) {
+    const download = options?.download && {
+      filename: options.download.filename,
+      contentType: assertDownloadContentType(options.download.contentType),
+    };
     return Promise.resolve(
-      createLocalStorageUrl({ ...object, method: "GET" }, expiresIn),
+      createLocalStorageUrl(
+        { ...object, method: "GET", ...(download && { download }) },
+        expiresIn,
+      ),
     );
   }
 
