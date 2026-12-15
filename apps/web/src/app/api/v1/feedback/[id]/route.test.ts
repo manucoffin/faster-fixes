@@ -15,6 +15,8 @@ import {
   deleteObjectsDouble,
   FEEDBACK_ID,
   feedbackRow,
+  attachmentRow,
+  attachmentTable,
   ORGANIZATION_ID,
   OTHER_REVIEWER_ID,
   PROJECT_ID,
@@ -347,6 +349,114 @@ describe("PUT /api/v1/feedback/:id", () => {
     });
     expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
     expect(widgetApiPrisma.activityEntry.create).not.toHaveBeenCalled();
+  });
+
+  describe("removing Attachments", () => {
+    function storeFeedbackAttachment(id: string, filename: string) {
+      attachmentTable.set(
+        id,
+        attachmentRow({
+          id,
+          filename,
+          feedbackId: FEEDBACK_ID,
+          assetId: `asset_${id}`,
+        }),
+      );
+    }
+
+    function removeRequest(removeAttachments: unknown) {
+      return editRequest(
+        JSON.stringify({ comment: NEW_COMMENT, removeAttachments }),
+      );
+    }
+
+    it("removes an Attachment of the Reviewer's own Feedback and frees its file", async () => {
+      vi.stubEnv("STORAGE_BUCKET_NAME", STORAGE_BUCKET);
+      storeFeedbackAttachment("attachment_1", "brief.pdf");
+      storeFeedbackAttachment("attachment_2", "logo.png");
+
+      const response = await PUT(removeRequest(["attachment_1"]), routeParams);
+
+      expect(response.status).toBe(200);
+      expect([...attachmentTable.keys()]).toEqual(["attachment_2"]);
+      expect(deleteObjectsDouble).toHaveBeenCalledWith(STORAGE_BUCKET, [
+        `attachments/${ORGANIZATION_ID}/attachment_1/file`,
+      ]);
+      expect(widgetApiPrisma.asset.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ["asset_attachment_1"] } },
+      });
+      vi.unstubAllEnvs();
+    });
+
+    it("records each removal with the Reviewer of the token as Actor", async () => {
+      storeFeedbackAttachment("attachment_1", "brief.pdf");
+      storeFeedbackAttachment("attachment_2", "logo.png");
+
+      await PUT(removeRequest(["attachment_1", "attachment_2"]), routeParams);
+
+      expect(widgetApiPrisma.activityEntry.createMany).toHaveBeenCalledWith({
+        data: ["brief.pdf", "logo.png"].map((filename): unknown =>
+          expect.objectContaining({
+            feedbackId: FEEDBACK_ID,
+            type: "feedback.attachment_removed",
+            data: { filename, parent: "feedback" },
+            actorKind: "reviewer",
+            actorReviewerId: REVIEWER_ID,
+            actorName: REVIEWER_NAME,
+          }),
+        ),
+      });
+    });
+
+    it("refuses another Reviewer's removal and keeps the Attachment", async () => {
+      widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+        feedbackRow({ reviewerId: OTHER_REVIEWER_ID }),
+      );
+      storeFeedbackAttachment("attachment_1", "brief.pdf");
+
+      const response = await PUT(removeRequest(["attachment_1"]), routeParams);
+
+      expect(response.status).toBe(403);
+      expect(attachmentTable.has("attachment_1")).toBe(true);
+      expect(widgetApiPrisma.activityEntry.createMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses an id that is not an Attachment of this Feedback and removes nothing", async () => {
+      storeFeedbackAttachment("attachment_1", "brief.pdf");
+      attachmentTable.set(
+        "attachment_9",
+        attachmentRow({ id: "attachment_9", feedbackId: "feedback_9" }),
+      );
+
+      const response = await PUT(
+        removeRequest(["attachment_1", "attachment_9"]),
+        routeParams,
+      );
+
+      expect(response.status).toBe(400);
+      expect(attachmentTable.has("attachment_1")).toBe(true);
+      expect(attachmentTable.has("attachment_9")).toBe(true);
+      expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects more ids than a Feedback can hold", async () => {
+      const response = await PUT(
+        removeRequest(["a", "b", "c", "d", "e", "f"]),
+        routeParams,
+      );
+
+      expect(response.status).toBe(422);
+    });
+
+    it("edits as before when nothing is removed", async () => {
+      storeFeedbackAttachment("attachment_1", "brief.pdf");
+
+      const response = await PUT(editRequest(), routeParams);
+
+      expect(response.status).toBe(200);
+      expect(attachmentTable.has("attachment_1")).toBe(true);
+      expect(widgetApiPrisma.activityEntry.createMany).not.toHaveBeenCalled();
+    });
   });
 
   it("accepts a localhost origin so the widget can be tested before deploy", async () => {

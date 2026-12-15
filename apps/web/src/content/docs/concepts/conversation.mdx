@@ -18,6 +18,22 @@ Comments are written in Markdown. Raw HTML is not rendered, and an image is show
 
 A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments. Under an imported Feedback, the Reviewer has no Feedback page, and can read a Reply in the Widget only.
 
+## Attachments
+
+A Comment carries up to five Attachments: the corrected mock-up, a log file, an export. Add them with **Attach files** beside the two buttons, by dropping files on the composer, or by pasting an image. Each file shows as a chip with its upload progress, and both buttons wait until every upload is done. A Comment may hold Attachments and no text.
+
+The files come from one closed list: PNG, JPEG, WebP and GIF images, PDF, plain text, log, CSV and JSON files, and Word, Excel and PowerPoint documents without macros. Each is 25 MB at most. Everything else is refused, SVG, HTML, ZIP and executables included.
+
+In a bubble, images show as previews that open full size, like the Screenshot, and other files as rows with their name, type and size. Every Attachment downloads as a file and never opens in the dashboard. The Attachments a Reviewer sent with the Feedback sit under its Description. Nothing can be added to the Feedback itself.
+
+An Attachment has no visibility of its own: the Attachments of an Internal note are never shown to the Reviewer, and those of a Reply are, on the Feedback page, the Share link page and in the Widget. An email about a Reply lists its Attachments by name and never attaches a file.
+
+Editing a Comment adds or removes its Attachments. An Attachment can also be removed alone, from its menu: by the Comment's author, an `owner` or an `admin`, and, for an Attachment of the Feedback, by an `owner` or an `admin`. A removal is final and is recorded in the Activity. The Reviewer removes an Attachment of their own Feedback by editing it in the Widget.
+
+Attachments count against the Organization's Attachment storage, separate from Video storage: 100 MB on Free, 5 GB on Pro and 25 GB on Agency. The Organization's settings show what is used. Once it is full, new files are refused and everything already stored keeps working. Deleting an Attachment, a Comment or a Feedback gives the space back. See [Attachments](/docs/api-reference/attachments) in the API reference.
+
+## Editing and deleting
+
 The author of a Comment can edit it, and an edited Comment is marked as such. The author can delete it, and so can an `owner` or `admin`, a Reviewer's Reply included. A deletion is final. A Comment stays when its author leaves the Organization, under the name they had.
 
 ## Whether the Reviewer is emailed
@@ -46,7 +62,7 @@ API tokens read and write Comments too, under scopes of their own. See [Comments
 
 The Reviewer reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
 
-The page shows the Organization's name, the Reviewer's Description, the Screenshot, the page the Feedback was about with a link to open it, the Status, and the Replies with their author and date. The Reviewer answers from a field at the bottom. Nothing else of the Feedback is shown: no Internal note, no Custom metadata, no assignee, no Diagnostic Trail, no Recording and no Activity. The page lists no other Feedback, so a forwarded link exposes one conversation.
+The page shows the Organization's name, the Reviewer's Description and its Attachments, the Screenshot, the page the Feedback was about with a link to open it, the Status, and the Replies with their author, date and Attachments. The Reviewer answers from a field at the bottom, with **Attach files** for up to five files of 25 MB each; a Reply may hold files alone. Nothing else of the Feedback is shown: no Internal note, no Custom metadata, no assignee, no Diagnostic Trail, no Recording and no Activity. The page lists no other Feedback, so a forwarded link exposes one conversation.
 
 **Copy Feedback link**, in the header of the conversation, copies the link so you can send it through your own channel. Any Member can use it.
 
@@ -56,11 +72,11 @@ A Feedback link stops working when:
 - the Reviewer is deactivated, until they are restored,
 - the Feedback is deleted.
 
-A link that does not work shows a neutral message and gives no reason. The page accepts 60 Replies and 1,000 reads per hour for each Feedback.
+A link that does not work shows a neutral message and gives no reason. The page accepts 60 Replies, 1,000 reads and 30 Attachment uploads per hour for each Feedback.
 
 ## On a Video
 
-A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies under each of their Feedback on the Share link page, where they gave it, and answers there. Anyone holding the Share link reads the Replies under every Feedback of the Video, and writes only under their own. Replies keep working when the Video's annotations are closed. In the inbox, the header of the conversation copies the Share link.
+A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies under each of their Feedback on the Share link page, where they gave it, and answers there. Anyone holding the Share link reads the Replies under every Feedback of the Video, with their Attachments, and writes and attaches files only under their own. Replies keep working when the Video's annotations are closed. In the inbox, the header of the conversation copies the Share link.
 
 ## Awaiting reply
 
@@ -76,7 +92,7 @@ A new Reply from the Reviewer on a Resolved or Archived Feedback starts the stat
 
 ## Activity
 
-The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, an edited Description, Issue links created and removed, a removed Recording, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
+The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, an edited Description, Issue links created and removed, a removed Recording, a removed Attachment with its file name, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
 
 Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name.
 

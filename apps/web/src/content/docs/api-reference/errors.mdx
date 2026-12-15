@@ -41,33 +41,36 @@ Some codes add fields of their own, such as `retry_after` on `rate_limited` or `
 When a request fails validation, `errors` lists each faulty field with:
 
 - `pointer`: where the faulty value is. A JSON Pointer into the body (`#/items/0/title`), `?name` for a query parameter, `param:name` for a path parameter, `header:Name` for a header.
-- `code`: why, in `snake_case`, such as `required`, `unknown_field` or `invalid_type`.
+- `code`: why, in `snake_case`, such as `required`, `unknown_field` or `invalid_type`. An Attachment id that cannot be attached gives `attachment_not_found` (unknown, or uploaded by another caller), `attachment_not_ready` (still `uploading`) or `attachment_already_attached`.
 - `detail`: a sentence for a human.
 
 ## Codes
 
 New codes may be added. Handle an unknown `code` by its HTTP status.
 
-| Status | `code`                            | When                                                                                                                         |
-| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `400`  | `validation_failed`               | A parameter, a header or the body is invalid. See `errors`.                                                                  |
-| `400`  | `invalid_json`                    | The body could not be read as JSON.                                                                                          |
-| `400`  | `invalid_cursor`                  | The cursor is unreadable, or was issued for other filters or another sort. See [Pagination](/docs/api-reference/pagination). |
-| `400`  | `bad_request`                     | The request cannot be carried out as sent.                                                                                   |
-| `401`  | `unauthorized`                    | The token is missing, unknown, revoked or expired.                                                                           |
-| `403`  | `insufficient_scope`              | The token lacks the scope the operation requires. `detail` names it.                                                         |
-| `403`  | `plan_limit_reached`              | The Plan's ceiling is reached. `resource`, `limit` and `current` give the figures.                                           |
-| `403`  | `forbidden`                       | The operation is not allowed.                                                                                                |
-| `403`  | `not_comment_author`              | The Comment was not written through this token, so it cannot edit it. See [Comments](/docs/api-reference/comments).          |
-| `404`  | `not_found`                       | The route or the resource does not exist, or is outside the token's Project coverage.                                        |
-| `405`  | `method_not_allowed`              | The route does not serve this method. The `Allow` header lists those it serves.                                              |
-| `409`  | `idempotency_request_in_progress` | A request with the same `Idempotency-Key` is still running. See [Idempotency](/docs/api-reference/idempotency).              |
-| `409`  | `conflict`                        | The request conflicts with the current state of the resource.                                                                |
-| `412`  | `precondition_failed`             | A condition the operation requires is not met.                                                                               |
-| `415`  | `unsupported_media_type`          | The body is not sent as `application/json`.                                                                                  |
-| `422`  | `idempotency_key_reused`          | The `Idempotency-Key` was sent with another request in the last 24 hours.                                                    |
-| `429`  | `rate_limited`                    | The Organization's request budget is used up. See [Rate limits](/docs/api-reference/rate-limits).                            |
-| `500`  | `internal_error`                  | Something went wrong on our side.                                                                                            |
+| Status | `code`                            | When                                                                                                                                                                                    |
+| ------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `validation_failed`               | A parameter, a header or the body is invalid. See `errors`.                                                                                                                             |
+| `400`  | `invalid_json`                    | The body could not be read as JSON.                                                                                                                                                     |
+| `400`  | `invalid_cursor`                  | The cursor is unreadable, or was issued for other filters or another sort. See [Pagination](/docs/api-reference/pagination).                                                            |
+| `400`  | `bad_request`                     | The request cannot be carried out as sent.                                                                                                                                              |
+| `400`  | `attachment_type_mismatch`        | The uploaded file's content does not match its declared type. The Attachment is deleted. See [Attachments](/docs/api-reference/attachments).                                            |
+| `401`  | `unauthorized`                    | The token is missing, unknown, revoked or expired.                                                                                                                                      |
+| `403`  | `insufficient_scope`              | The token lacks the scope the operation requires. `detail` names it.                                                                                                                    |
+| `403`  | `plan_limit_reached`              | The Plan's ceiling is reached. `resource`, `limit` and `current` give the figures. `resource` is `attachment_storage` when the Organization's Attachment storage has no room, in bytes. |
+| `403`  | `forbidden`                       | The operation is not allowed.                                                                                                                                                           |
+| `403`  | `not_comment_author`              | The Comment was not written through this token, so it cannot edit it. See [Comments](/docs/api-reference/comments).                                                                     |
+| `404`  | `not_found`                       | The route or the resource does not exist, or is outside the token's Project coverage.                                                                                                   |
+| `405`  | `method_not_allowed`              | The route does not serve this method. The `Allow` header lists those it serves.                                                                                                         |
+| `409`  | `idempotency_request_in_progress` | A request with the same `Idempotency-Key` is still running. See [Idempotency](/docs/api-reference/idempotency).                                                                         |
+| `409`  | `conflict`                        | The request conflicts with the current state of the resource.                                                                                                                           |
+| `409`  | `attachment_not_uploaded`         | An upload is completed before its file was sent to the upload URL.                                                                                                                      |
+| `409`  | `comment_would_be_empty`          | The Attachment is the last of a Comment with no body: delete the Comment instead.                                                                                                       |
+| `412`  | `precondition_failed`             | A condition the operation requires is not met.                                                                                                                                          |
+| `415`  | `unsupported_media_type`          | The body is not sent as `application/json`.                                                                                                                                             |
+| `422`  | `idempotency_key_reused`          | The `Idempotency-Key` was sent with another request in the last 24 hours.                                                                                                               |
+| `429`  | `rate_limited`                    | The Organization's request budget is used up. See [Rate limits](/docs/api-reference/rate-limits).                                                                                       |
+| `500`  | `internal_error`                  | Something went wrong on our side.                                                                                                                                                       |
 
 ## Request id
 

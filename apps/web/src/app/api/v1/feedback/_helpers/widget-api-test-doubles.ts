@@ -91,6 +91,7 @@ export const widgetApiPrisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
     groupBy: vi.fn(),
   },
   feedback: {
@@ -103,7 +104,7 @@ export const widgetApiPrisma = {
     delete: vi.fn(),
   },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
-  activityEntry: { create: vi.fn() },
+  activityEntry: { create: vi.fn(), createMany: vi.fn() },
   webhookEvent: { updateMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
@@ -224,6 +225,13 @@ function resetAttachmentDoubles() {
     ({ where }: { where: { id: string } }) => {
       attachmentTable.delete(where.id);
       return Promise.resolve({});
+    },
+  );
+  attachment.deleteMany.mockImplementation(
+    ({ where }: { where: Record<string, unknown> }) => {
+      const rows = rowsWhere(where);
+      for (const row of rows) attachmentTable.delete(String(row.id));
+      return Promise.resolve({ count: rows.length });
     },
   );
   attachment.groupBy.mockImplementation(() => {

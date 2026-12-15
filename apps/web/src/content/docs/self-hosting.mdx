@@ -28,6 +28,8 @@ Update the server before the Widget. A server older than the feature does not of
 
 There is no built-in purge: a narrated Recording is kept as long as its Feedback, as on the cloud. A lifecycle rule on your storage is your choice.
 
+[Attachments](/docs/api-reference/attachments) are stored in the same backend, beside the Feedback's other files. A self-hosted instance has no Attachment storage limit: your own disk or bucket is the only limit, and `GET /organization` returns `attachment_storage.limit` as `null`. The closed list of types and the caps of 25 MB per file, 4 MB in the Widget, and five per Feedback or Comment still apply. An upload never attached is removed after 24 hours by a scheduled job, so Inngest must run.
+
 ## Docker Compose
 
 The repository includes a `docker-compose.yml` that runs the app, PostgreSQL, and a self-hosted Inngest server on one machine, with files stored on local disk. You need Docker with Compose 2.24 or later and an email provider. The numbered steps after this section describe a deployment without Docker.
@@ -159,7 +161,7 @@ Screenshots are always served through signed URLs. To serve logos and avatars fr
 
 #### CORS
 
-Video upload and playback need a CORS rule on the bucket. Replace the origin with your app URL:
+Video uploads, Attachment uploads and Video playback need a CORS rule on the bucket: the dashboard, the Feedback page and the Share link page send each file with a `PUT` from the instance's origin straight to the bucket. Replace the origin with your app URL:
 
 ```json
 [

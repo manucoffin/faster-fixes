@@ -1,14 +1,22 @@
 import type { FeedbackItem, Labels } from "@fasterfixes/core";
 
 import { isWidgetEvent } from "./annotation.js";
+import { renderAttachmentChips } from "./attachment-chips.js";
 import { rowLabel } from "./feedback-list.js";
 import { createIcon } from "./icons.js";
 import { statusColor } from "./pins.js";
 import { createActionButton, POPOVER_FADEOUT_MS } from "./popover-shell.js";
 
 type PinPopoverActions = {
-  /** Sends the new comment; a rejection is shown inline. */
-  onSave: (item: FeedbackItem, comment: string) => Promise<void>;
+  /**
+   * Sends the new comment and the ids of the Attachments removed in the edit;
+   * a rejection is shown inline.
+   */
+  onSave: (
+    item: FeedbackItem,
+    comment: string,
+    removedAttachmentIds: string[],
+  ) => Promise<void>;
   /** Sends the delete; a rejection is shown inline. */
   onDelete: (item: FeedbackItem) => Promise<void>;
   /** The popover closed on its own: close control, outside click, Escape, save or delete. */
@@ -40,7 +48,8 @@ type PopoverView = "view" | "edit" | "confirm-delete";
 
 /**
  * The popover a pin opens, or a list row for a narrated Recording: the
- * Feedback's comment, Reviewer and Status, with edit and a confirmed delete. It
+ * Feedback's comment, Attachments, Reviewer and Status, with edit and a
+ * confirmed delete. Editing may remove Attachments, never add one. It
  * shares the comment popover's shell, and closes on an outside click or Escape.
  */
 export function createPinPopover(
@@ -77,6 +86,8 @@ export function createPinPopover(
   const viewPane = document.createElement("div");
   const comment = document.createElement("p");
   comment.className = "comment";
+  const viewAttachments = document.createElement("ul");
+  viewAttachments.className = "attachment-chips attachment-chips-read";
   const viewActions = document.createElement("div");
   viewActions.className = "actions actions-start";
   const editButton = createActionButton(
@@ -91,7 +102,7 @@ export function createPinPopover(
   );
   deleteButton.classList.add("action-destructive");
   viewActions.append(editButton, deleteButton);
-  viewPane.append(comment, viewActions);
+  viewPane.append(comment, viewAttachments, viewActions);
 
   const editPane = document.createElement("div");
   const textarea = document.createElement("textarea");
@@ -107,7 +118,9 @@ export function createPinPopover(
   );
   const saveButton = createActionButton(document, labels.saveButton, "primary");
   editActions.append(editCancelButton, saveButton);
-  editPane.append(textarea, editActions);
+  const editAttachments = document.createElement("ul");
+  editAttachments.className = "attachment-chips";
+  editPane.append(textarea, editAttachments, editActions);
 
   const confirmPane = document.createElement("div");
   const confirmText = document.createElement("p");
@@ -139,6 +152,8 @@ export function createPinPopover(
   let stopAutoUpdate: (() => void) | null = null;
   let fadeTimer: ReturnType<typeof setTimeout> | null = null;
   let listening: AbortController | null = null;
+  // Removed in the edit under way, sent with the comment on save.
+  let removedIds: string[] = [];
 
   function render() {
     if (!item) return;
@@ -146,6 +161,22 @@ export function createPinPopover(
     status.dataset.status = item.status;
     reviewer.textContent = item.reviewer.name;
     comment.textContent = rowLabel(item, labels);
+    const attachments = item.attachments ?? [];
+    renderAttachmentChips(document, viewAttachments, attachments, { labels });
+    renderAttachmentChips(
+      document,
+      editAttachments,
+      attachments.filter(({ id }) => !removedIds.includes(id)),
+      {
+        labels,
+        onRemove(attachment) {
+          if (busy) return;
+          removedIds = [...removedIds, attachment.id];
+          render();
+          textarea.focus();
+        },
+      },
+    );
     viewPane.hidden = view !== "view";
     editPane.hidden = view !== "edit";
     confirmPane.hidden = view !== "confirm-delete";
@@ -167,6 +198,7 @@ export function createPinPopover(
   function setView(next: PopoverView) {
     view = next;
     error = null;
+    removedIds = [];
     render();
   }
 
@@ -242,7 +274,8 @@ export function createPinPopover(
   function save() {
     const next = textarea.value.trim();
     if (!next && !acceptsEmptyNote()) return;
-    void run((current) => onSave(current, next));
+    const removed = removedIds;
+    void run((current) => onSave(current, next, removed));
   }
 
   function confirmDelete() {

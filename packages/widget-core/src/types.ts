@@ -225,6 +225,11 @@ export type NarratedRecordingUploadResult =
 
 export type UpdateFeedbackData = {
   comment: string;
+  /**
+   * Attachments of the Feedback to remove for good. Nothing can be added to a
+   * submitted Feedback. A server older than Attachments ignores the field.
+   */
+  removeAttachments?: string[];
 };
 
 export type CreateFeedbackResponse = FeedbackItem;

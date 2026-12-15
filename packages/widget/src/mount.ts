@@ -237,12 +237,26 @@ export function mountWidget({
   }
 
   const pinPopover = createPinPopover(document, shadow, options.labels, {
-    async onSave(item, comment) {
-      await client.updateFeedback(item.id, { comment }, reviewerToken);
+    async onSave(item, comment, removedAttachmentIds) {
+      await client.updateFeedback(
+        item.id,
+        removedAttachmentIds.length > 0
+          ? { comment, removeAttachments: removedAttachmentIds }
+          : { comment },
+        reviewerToken,
+      );
       if (destroyed) return;
       setFeedbackItems(
         state.current.feedbackItems.map((current) =>
-          current.id === item.id ? { ...current, comment } : current,
+          current.id === item.id
+            ? {
+                ...current,
+                comment,
+                attachments: current.attachments?.filter(
+                  ({ id }) => !removedAttachmentIds.includes(id),
+                ),
+              }
+            : current,
         ),
       );
       void loadFeedback();

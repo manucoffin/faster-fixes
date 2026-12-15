@@ -55,6 +55,7 @@ Content-Type: multipart/form-data
 | `metadata`        | `object` | No       | Element context and pin placement, set by the Widget. Returned to every Reviewer of the project             |
 | `diagnosticTrail` | `object` | No       | Captured console logs and network requests: `{ console: [...], network: [...] }`                            |
 | `customMetadata`  | `object` | No       | Key/value pairs declared by your site. Never returned to Reviewers. See [Custom metadata](#custom-metadata) |
+| `attachments`     | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment)      |
 
 The Widget stores the Selection's geometry under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container, the smallest element holding the whole area. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
 
@@ -69,6 +70,8 @@ The Widget stores the Selection's geometry under `metadata.selection`, in viewpo
 | Value length | 500 characters |
 
 The server normalises the object on ingest and never rejects a Feedback because of it: keys beyond the 50th are dropped, longer keys and string values are truncated, and nested objects, arrays and other non-primitive values are dropped. When no pair remains, nothing is stored. A `customMetadata` that is not an object returns `422`.
+
+An id in `attachments` that is unknown, was uploaded by another Reviewer or is already attached returns `400`, and nothing is stored.
 
 ### Response
 
@@ -120,11 +123,63 @@ Returns all feedback for the project. Optionally filter by page URL.
       "screenshotUrl": "https://...",
       "metadata": {},
       "reviewer": { "id": "uuid", "name": "Sarah" },
-      "createdAt": "2025-01-15T10:30:00Z"
+      "createdAt": "2025-01-15T10:30:00Z",
+      "attachments": [
+        {
+          "id": "uuid",
+          "filename": "brief.pdf",
+          "contentType": "application/pdf",
+          "size": 182044,
+          "url": "https://..."
+        }
+      ]
     }
   ]
 }
 ```
+
+`attachments` is left out of a Feedback that has none. It follows its Feedback: where Shared review hides a Feedback, its Attachments are hidden with it. `url` is a signed download, valid for one hour.
+
+---
+
+## Upload an Attachment
+
+```
+POST /feedback/attachments
+Content-Type: multipart/form-data
+```
+
+Stores one file the Reviewer picked in the comment form, before the Feedback exists. The Widget sends each file as soon as it is picked, then names the ids in the `attachments` field when it submits the Feedback.
+
+### Body (multipart form)
+
+| Field  | Type | Required | Description                                                                     |
+| ------ | ---- | -------- | ------------------------------------------------------------------------------- |
+| `file` | File | Yes      | One file of the closed list, 4 MB (4,000,000 bytes) at most, sent with its type |
+
+The type is the part's own type, not one guessed from the bytes. It must be on the [closed list](/docs/api-reference/attachments#types-and-sizes), the file name's extension one that type accepts, and the first bytes of the file must match the type.
+
+### Response
+
+`201`, with the stored Attachment:
+
+```json
+{
+  "id": "uuid",
+  "filename": "brief.pdf",
+  "contentType": "application/pdf",
+  "size": 182044,
+  "url": "https://..."
+}
+```
+
+| Status | When                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `400`  | No `file` part, a type outside the list, a mismatched extension or content, or a file over 4 MB        |
+| `403`  | The Organization's Attachment storage is full. The message names neither the Plan nor the Organization |
+| `413`  | The request body is larger than the file cap allows                                                    |
+
+An Attachment that is never attached to a Feedback is removed after 24 hours. Each upload counts as a write in the [rate limits](#rate-limits).
 
 ---
 
@@ -137,9 +192,12 @@ Content-Type: application/json
 
 ### Body
 
-| Field     | Type     | Required | Description     |
-| --------- | -------- | -------- | --------------- |
-| `comment` | `string` | Yes      | Updated comment |
+| Field               | Type     | Required | Description                                                     |
+| ------------------- | -------- | -------- | --------------------------------------------------------------- |
+| `comment`           | `string` | Yes      | Updated comment                                                 |
+| `removeAttachments` | `array`  | No       | Ids of the Feedback's Attachments to remove for good, 5 at most |
+
+Only the Feedback's own Reviewer may edit it. Removing an Attachment frees its file and is recorded in the Feedback's Activity with the Reviewer as its Actor. An id that is not an Attachment of this Feedback returns `400`, and nothing is changed. Nothing can be added to a submitted Feedback.
 
 ### Response
 
@@ -163,9 +221,15 @@ Permanently deletes the feedback item. Returns `204 No Content`.
 
 ---
 
+## Widget config
+
+`GET /widget/config` returns the Project's Widget settings. `attachmentsOffered: true` tells the Widget the server takes Attachments. A server older than Attachments leaves it out, and the Widget then shows no paperclip.
+
+---
+
 ## Rate limits
 
-| Action                                    | Limit               |
-| ----------------------------------------- | ------------------- |
-| Write operations (submit, update, delete) | 500 requests/hour   |
-| Read operations                           | 1,000 requests/hour |
+| Action                                            | Limit               |
+| ------------------------------------------------- | ------------------- |
+| Write operations (submit, upload, update, delete) | 500 requests/hour   |
+| Read operations                                   | 1,000 requests/hour |

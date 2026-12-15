@@ -1,9 +1,6 @@
 import type { AttachmentTray, AttachmentTrayInput } from "./contract.js";
-import {
-  formatExtensionBadge,
-  formatFileSize,
-  pickAttachments,
-} from "./pick.js";
+import { formatExtensionBadge, formatFileSize } from "../attachment-format.js";
+import { pickAttachments } from "./pick.js";
 import { resizeImage } from "./resize.js";
 import { TRAY_CSS } from "./tray-styles.js";
 
