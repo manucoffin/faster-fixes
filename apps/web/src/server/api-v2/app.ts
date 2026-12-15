@@ -99,6 +99,10 @@ import {
   patchComment,
   updateCommentRoute,
 } from "./routes/update-comment-route";
+import {
+  patchReviewer,
+  updateReviewerRoute,
+} from "./routes/update-reviewer-route";
 import { serializeVideo } from "./routes/video-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -173,6 +177,15 @@ apiV2App.openapi(getReviewerRoute, async (c) => {
 apiV2App.openapi(createReviewerRoute, async (c) => {
   const reviewer = await postReviewer(c.req.valid("json"), c.get("apiToken"));
   return c.json(reviewer, 201, { Location: reviewerLocation(reviewer.id) });
+});
+
+apiV2App.openapi(updateReviewerRoute, async (c) => {
+  const reviewer = await patchReviewer(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(reviewer, 200);
 });
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

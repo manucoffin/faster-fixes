@@ -483,6 +483,24 @@ export function fakeReviewerTable(rows: StoredReviewerRow[] = []) {
       return row;
     },
   );
+  // A write by id, the fields Prisma would leave alone left undefined.
+  apiV2Prisma.reviewer.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown>;
+    }) => {
+      const row = stored.find((candidate) => candidate.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      const written = Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== undefined),
+      );
+      Object.assign(row, written, { updatedAt: new Date() });
+      return row;
+    },
+  );
   // The invite's conditional claim, by id: the tests stage the state it reads.
   apiV2Prisma.reviewer.updateMany.mockImplementation(
     async ({
@@ -627,6 +645,7 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     }
     const { lt, gt, in: among, not } = condition as Comparison;
     if (not === null) return value !== null;
+    if (not !== undefined) return value !== null && compare(value, not) !== 0;
     if (among) return among.includes(value);
     // A comparison never matches a null, as in SQL.
     if (value === null) return false;

@@ -21,4 +21,5 @@ export {
   ReviewerInactiveError,
 } from "./_helpers/reviewer-invite-errors";
 export { ReviewerLinkUnavailableError } from "./_helpers/reviewer-link-unavailable-error";
+export { ReviewerNotEditableError } from "./_helpers/reviewer-not-editable-error";
 export { ReviewerCreatedViaEnum } from "./_helpers/reviewer-created-via";

@@ -6,6 +6,7 @@ import {
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
   ReviewerLinkUnavailableError,
+  ReviewerNotEditableError,
 } from "@/app/_domains/project";
 
 import { ProblemError } from "../problem-error";
@@ -28,6 +29,20 @@ export function rethrowReviewerRefusal(
         ? "Another Reviewer of this Project uses this email address. Use that Reviewer, named in `reviewer`."
         : "Another Reviewer of this Project uses this email address and is deactivated. Restore that Reviewer, named in `reviewer`, with `updateReviewer`.",
       extensions: { reviewer: { id, name, active: isActive } },
+    });
+  }
+
+  if (error instanceof ReviewerNotEditableError) {
+    throw new ProblemError({
+      status: 400,
+      code: error.reason,
+      detail:
+        "The name and email address of a `video` or `import` Reviewer cannot be changed. Only `active` can.",
+      errors: error.fields.map((field) => ({
+        pointer: `#/${field}`,
+        code: error.reason,
+        detail: `\`${field}\` cannot be changed on this Reviewer.`,
+      })),
     });
   }
 
