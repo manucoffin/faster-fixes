@@ -55,6 +55,10 @@ import {
   deleteProjectRoute,
   removeProject,
 } from "./routes/delete-project-route";
+import {
+  deleteReviewerRoute,
+  removeReviewer,
+} from "./routes/delete-reviewer-route";
 import { getProjectRoute, readProject } from "./routes/get-project-route";
 import {
   createReviewerRoute,
@@ -194,6 +198,11 @@ apiV2App.openapi(updateReviewerRoute, async (c) => {
     c.get("apiToken"),
   );
   return c.json(reviewer, 200);
+});
+
+apiV2App.openapi(deleteReviewerRoute, async (c) => {
+  await removeReviewer(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
 });
 
 apiV2App.openapi(createReviewerLinkRoute, async (c) => {

@@ -4286,6 +4286,131 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteReviewer",
+        "tags": [
+          "Reviewer"
+        ],
+        "summary": "Delete a Reviewer",
+        "description": "Deletes a Reviewer for good, with all their Feedback, their Comments and every stored file: Screenshots, Recordings and Attachments. To close a Reviewer's access and keep their Feedback, deactivate them with `updateReviewer` instead. An active Reviewer can be deleted directly. Since Feedback goes with the Reviewer, the token needs `reviewers:write` and `feedbacks:write` together. No Webhook event is published for the deleted Feedback, and Webhook deliveries under way about it stop. Issues already mirrored to a Tracker stay as they are. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "reviewers:write",
+              "feedbacks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Reviewer.",
+              "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+            },
+            "required": true,
+            "description": "The id of the Reviewer.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Reviewer, their Feedback and their files are deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold both `reviewers:write` and `feedbacks:write` (`insufficient_scope`). Nothing is deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Reviewer with this id in the Projects the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/reviewers/{id}/link": {

@@ -103,6 +103,7 @@ export const apiV2Prisma = {
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
+    delete: vi.fn(),
   },
   video: { findFirst: vi.fn(), findMany: vi.fn() },
   // No row: the Organization is on the Free Plan.
@@ -499,6 +500,14 @@ export function fakeReviewerTable(rows: StoredReviewerRow[] = []) {
       );
       Object.assign(row, written, { updatedAt: new Date() });
       return row;
+    },
+  );
+  // The deletion by id: the row leaves the table, its Feedback with it.
+  apiV2Prisma.reviewer.delete.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = stored.findIndex((candidate) => candidate.id === where.id);
+      if (index === -1) throw new Error("Record to delete does not exist.");
+      return stored.splice(index, 1)[0];
     },
   );
   // The invite's conditional claim, by id: the tests stage the state it reads.

@@ -29,10 +29,10 @@ import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
 import { createReviewer } from "@/app/_domains/project/_services/create-reviewer";
 import { CreateReviewerSchema } from "@/app/_domains/project/_services/create-reviewer.schema";
-import { deleteReviewer } from "./reviewers/_services/delete-reviewer";
+import { deleteReviewer } from "@/app/_domains/project/_services/delete-reviewer";
 import { getReviewerLink } from "./reviewers/_services/get-reviewer-link";
 import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.schema";
-import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
+import { DeleteReviewerSchema } from "@/app/_domains/project/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
 import { requestReviewerInvite } from "@/app/_domains/project/_services/request-reviewer-invite";
@@ -273,10 +273,13 @@ export const projectsRouter = router({
     delete: protectedProcedure
       .input(DeleteReviewerSchema)
       .mutation(({ input, ctx }) =>
-        deleteReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
+        deleteReviewer(
+          {
+            reviewerId: input.reviewerId,
+            actor: { kind: "user", userId: ctx.session.user.id },
+          },
+          { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+        ),
       ),
   }),
   video: router({

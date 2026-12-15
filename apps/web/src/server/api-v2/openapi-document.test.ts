@@ -77,6 +77,15 @@ describe("GET /api/v2/openapi.json", () => {
     });
   });
 
+  it("lists the two scopes deleteReviewer needs together in one requirement", async () => {
+    const { document } = await servedDocument();
+
+    expect(document.paths["/api/v2/reviewers/{id}"]?.delete).toMatchObject({
+      operationId: "deleteReviewer",
+      security: [{ bearerAuth: ["reviewers:write", "feedbacks:write"] }],
+    });
+  });
+
   it("documents an operation's own 429 beside the request budget's", async () => {
     const { document } = await servedDocument();
     const responses = (operation: unknown) =>

@@ -131,6 +131,7 @@ export function ReviewersTable({
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       reviewerName={reviewer.name}
+                      feedbackCount={reviewer.feedbackCount}
                     />
                   </>
                 )}

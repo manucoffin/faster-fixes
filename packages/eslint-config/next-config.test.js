@@ -572,6 +572,7 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/create-project-route.ts",
       "**/src/server/api-v2/routes/update-project-route.ts",
       "**/src/server/api-v2/routes/delete-project-route.ts",
+      "**/src/server/api-v2/routes/delete-reviewer-route.ts",
       "**/src/server/api-v2/routes/list-reviewers-route.ts",
       "**/src/server/api-v2/routes/get-reviewer-route.ts",
       "**/src/server/api-v2/routes/list-members-route.ts",
