@@ -160,3 +160,13 @@ export function isUploadedBy(
       );
   }
 }
+
+/**
+ * The names of a parent's ready Attachments, oldest first: what an email
+ * says of them, since it carries neither a file nor a URL.
+ */
+export const parentAttachmentNamesSelect = {
+  where: { state: "ready" },
+  orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
+  select: { filename: true },
+};

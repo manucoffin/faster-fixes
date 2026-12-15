@@ -16,6 +16,7 @@ import { buildFeedbackDashboardUrl } from "../_helpers/build-feedback-dashboard-
 import { commentMarkdownOptions } from "../_helpers/comment-markdown-options";
 import { toFeedbackReminder } from "../_helpers/feedback-reminder";
 import { FEEDBACK_TITLE_TRANSCRIPT_SELECT } from "../_helpers/get-feedback-title";
+import { parentAttachmentNamesSelect } from "./_attachment-read";
 
 export type SendMemberReplyNotificationDeps = {
   db?: typeof prisma;
@@ -76,7 +77,12 @@ export async function sendMemberReplyNotification(
       ...(since && { createdAt: { gt: since } }),
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, body: true, createdAt: true },
+    select: {
+      id: true,
+      body: true,
+      createdAt: true,
+      attachments: parentAttachmentNamesSelect,
+    },
   });
   const lastReply = replies.at(-1);
   if (!lastReply) return { sent: false, reason: "nothing_new" } as const;
@@ -113,7 +119,12 @@ export async function sendMemberReplyNotification(
         feedbackReminder: toFeedbackReminder(feedback),
         replies: replies.map((reply) => ({
           id: reply.id,
-          body: createElement(Markdown, commentMarkdownOptions, reply.body),
+          body: reply.body
+            ? createElement(Markdown, commentMarkdownOptions, reply.body)
+            : null,
+          attachmentNames: reply.attachments.map(
+            (attachment) => attachment.filename,
+          ),
         })),
         feedbackUrl: buildFeedbackDashboardUrl(
           feedback,

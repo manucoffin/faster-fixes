@@ -18,8 +18,13 @@ export type ReviewerNotificationReply = {
   id: string;
   /** The author as a Reviewer is shown them. */
   authorName: string;
-  /** The body, already rendered through the safe subset of Markdown. */
-  body: ReactNode;
+  /**
+   * The body, already rendered through the safe subset of Markdown, `null`
+   * for a Reply made of Attachments alone.
+   */
+  body: ReactNode | null;
+  /** Its Attachments by name, oldest first: never a file nor a URL. */
+  attachmentNames: string[];
 };
 
 export type ReviewerNotificationEmailProps = {
@@ -79,9 +84,28 @@ export function ReviewerNotificationEmail({
                   <Text className="mt-0 mb-[4px] text-[14px] font-bold text-foreground">
                     {reply.authorName}
                   </Text>
-                  <Section className="text-[16px] leading-[24px] text-foreground">
-                    {reply.body}
-                  </Section>
+                  {reply.body ? (
+                    <Section className="text-[16px] leading-[24px] text-foreground">
+                      {reply.body}
+                    </Section>
+                  ) : null}
+                  {reply.attachmentNames.length > 0 ? (
+                    <Section className="mt-[8px]">
+                      <Text className="mt-0 mb-[4px] text-[14px] text-muted-foreground">
+                        {reply.attachmentNames.length === 1
+                          ? "1 attached file:"
+                          : `${reply.attachmentNames.length} attached files:`}
+                      </Text>
+                      {reply.attachmentNames.map((name, index) => (
+                        <Text
+                          key={index}
+                          className="my-0 text-[14px] leading-[20px] text-foreground"
+                        >
+                          {name}
+                        </Text>
+                      ))}
+                    </Section>
+                  ) : null}
                 </Section>
               ))}
 
