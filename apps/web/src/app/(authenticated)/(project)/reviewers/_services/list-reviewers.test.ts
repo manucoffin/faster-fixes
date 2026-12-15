@@ -14,10 +14,10 @@ type FakeReviewer = {
   isActive: boolean;
   createdAt: Date;
   videoId: string | null;
+  createdVia: string;
   email: string | null;
   stoppedEmailFingerprints: string[];
   invitedAt: Date | null;
-  feedback: { id: string }[];
   _count: { feedback: number };
 };
 
@@ -32,18 +32,18 @@ function reviewer(
     email: null,
     stoppedEmailFingerprints: [],
     invitedAt: null,
-    feedback: [],
     token: `token_${id}`,
     tokenEncrypted: null,
     isActive: true,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     videoId,
+    createdVia: videoId === null ? "member" : "video",
     _count: { feedback: 0 },
     ...overrides,
   };
 }
 
-// Applies the `videoId` filter of the query, as the database would.
+// Applies the `createdVia` filter of the query, as the database would.
 function fakeDb(membership: { id: string } | null, reviewers: FakeReviewer[]) {
   return {
     project: {
@@ -55,12 +55,11 @@ function fakeDb(membership: { id: string } | null, reviewers: FakeReviewer[]) {
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     reviewer: {
-      findMany: vi.fn(({ where }: { where: { videoId?: null } }) =>
-        Promise.resolve(
-          reviewers.filter((r) =>
-            "videoId" in where ? r.videoId === where.videoId : true,
+      findMany: vi.fn(
+        ({ where }: { where: { createdVia: { in: string[] } } }) =>
+          Promise.resolve(
+            reviewers.filter((r) => where.createdVia.in.includes(r.createdVia)),
           ),
-        ),
       ),
     },
   } as unknown as FakeDb;
@@ -83,15 +82,22 @@ describe("listReviewers", () => {
     );
   });
 
-  it("lists Widget Reviewers and leaves out Reviewers of a Share link", async () => {
+  it("lists the Reviewers brought to the website, with their source, and leaves out the Reviewers of a Video and the import Reviewer", async () => {
     const db = fakeDb({ id: "member_1" }, [
-      reviewer("widget_reviewer", null),
+      reviewer("invited", null),
+      reviewer("scripted", null, { createdVia: "api" }),
+      reviewer("passer_by", null, { createdVia: "open_origin" }),
       reviewer("video_reviewer", "video_1"),
+      reviewer("imported", null, { createdVia: "import" }),
     ]);
 
     const result = await listReviewers(input, db);
 
-    expect(result.map((r) => r.id)).toEqual(["widget_reviewer"]);
+    expect(result.map((r) => [r.id, r.createdVia])).toEqual([
+      ["invited", "member"],
+      ["scripted", "api"],
+      ["passer_by", "open_origin"],
+    ]);
   });
 
   it("never returns the stored token hash, on its own or in a link", async () => {
@@ -102,25 +108,17 @@ describe("listReviewers", () => {
     expect(JSON.stringify(result)).not.toContain("token_widget_reviewer");
   });
 
-  it("shows each Reviewer's address, and none can be given to the import Reviewer", async () => {
+  it("shows each Reviewer's address", async () => {
     const db = fakeDb({ id: "member_1" }, [
       reviewer("marie", null, { email: "marie@example.com" }),
-      reviewer("imported", null, { feedback: [{ id: "feedback_1" }] }),
+      reviewer("paul", null),
     ]);
 
     const result = await listReviewers(input, db);
 
-    expect(result).toEqual([
-      expect.objectContaining({
-        id: "marie",
-        email: "marie@example.com",
-        canHoldEmail: true,
-      }),
-      expect.objectContaining({
-        id: "imported",
-        email: null,
-        canHoldEmail: false,
-      }),
+    expect(result.map((r) => [r.id, r.email])).toEqual([
+      ["marie", "marie@example.com"],
+      ["paul", null],
     ]);
   });
 

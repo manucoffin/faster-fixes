@@ -46,6 +46,7 @@ export async function createReviewer(
     data: {
       projectId,
       name,
+      createdVia: writer.actor.kind === "api" ? "api" : "member",
       email: address,
       token: token.hash,
       tokenEncrypted: token.encrypted,

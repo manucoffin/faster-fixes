@@ -13,6 +13,7 @@ type FakeReviewer = {
   id: string;
   projectId: string;
   videoId: string | null;
+  createdVia: string;
   name: string;
   email: string | null;
   isActive: boolean;
@@ -23,7 +24,6 @@ type FakeReviewer = {
 type World = {
   reviewers: FakeReviewer[];
   membership: { id: string } | null;
-  importedFeedbackOf?: string;
 };
 
 // A small in-memory world applying the queries of the service.
@@ -39,15 +39,6 @@ function fakeDb(world: World) {
       ),
     },
     member: { findFirst: vi.fn().mockResolvedValue(world.membership) },
-    feedback: {
-      findFirst: vi.fn(({ where }: { where: { reviewerId: string } }) =>
-        Promise.resolve(
-          where.reviewerId === world.importedFeedbackOf
-            ? { id: "feedback_1" }
-            : null,
-        ),
-      ),
-    },
     reviewer: {
       findUnique: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(world.reviewers.find((r) => r.id === where.id) ?? null),
@@ -84,6 +75,7 @@ function reviewer(overrides: Partial<FakeReviewer> = {}): FakeReviewer {
     id: "reviewer_1",
     projectId: "project_1",
     videoId: null,
+    createdVia: "member",
     name: "Marie",
     email: null,
     isActive: true,
@@ -232,11 +224,13 @@ describe("updateReviewerEmail", () => {
   });
 
   it("gives no address to the import Reviewer", async () => {
-    const imported = reviewer({ name: "Imported feedback" });
+    const imported = reviewer({
+      name: "Imported feedback",
+      createdVia: "import",
+    });
     const db = fakeDb({
       reviewers: [imported],
       membership: { id: "member_1" },
-      importedFeedbackOf: "reviewer_1",
     });
 
     await expect(

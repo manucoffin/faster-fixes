@@ -66,6 +66,10 @@ model Reviewer {
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   name                     String
+  // What brought the Reviewer: "member" (the dashboard), "api", "open_origin",
+  // "video" (a name claimed on a Video) or "import". Set by every creation
+  // path, never changed. No default, so a new path must choose one.
+  createdVia               String
   // The SHA-256 of the Reviewer token: what a request is matched against.
   token                    String    @unique
   // The same token encrypted under a key derived from the auth secret

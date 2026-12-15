@@ -29,7 +29,12 @@ export async function updateReviewerEmail(
 ) {
   const reviewer = await db.reviewer.findUnique({
     where: { id: reviewerId },
-    select: { projectId: true, videoId: true, email: true },
+    select: {
+      projectId: true,
+      videoId: true,
+      createdVia: true,
+      email: true,
+    },
   });
 
   // A Reviewer of a Video holds a browser secret and no address in this slice.
@@ -40,11 +45,7 @@ export async function updateReviewerEmail(
   await authorizeReviewerWrite(db, reviewer.projectId, writer);
 
   // The import Reviewer has no person behind it, so nobody to write to.
-  const imported = await db.feedback.findFirst({
-    where: { reviewerId, origin: "import" },
-    select: { id: true },
-  });
-  if (imported) {
+  if (reviewer.createdVia === "import") {
     throw new BadRequestError(
       "The Reviewer of imported feedback cannot have an email address.",
     );

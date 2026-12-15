@@ -30,7 +30,7 @@ export async function claimVideoReviewer({
 
   try {
     const reviewer = await prisma.reviewer.create({
-      data: { projectId, videoId, name, token },
+      data: { projectId, videoId, name, token, createdVia: "video" },
       select: { id: true, name: true },
     });
     return { created: true, reviewer };

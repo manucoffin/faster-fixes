@@ -20,6 +20,13 @@ import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client"
 import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
 import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
 
+const SOURCE_LABELS: Record<ListReviewersOutput[number]["createdVia"], string> =
+  {
+    member: "Dashboard",
+    api: "API",
+    open_origin: "Open origin",
+  };
+
 type ReviewersTableProps = {
   projectId: string;
   reviewers: ListReviewersOutput;
@@ -37,6 +44,7 @@ export function ReviewersTable({
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Email</TableHead>
+          <TableHead>Source</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
           <TableHead />
@@ -59,6 +67,9 @@ export function ReviewersTable({
                 </div>
               )}
             </TableCell>
+            <TableCell className="text-muted-foreground">
+              {SOURCE_LABELS[reviewer.createdVia]}
+            </TableCell>
             <TableCell>
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
@@ -69,14 +80,12 @@ export function ReviewersTable({
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
               <div className="flex items-center gap-1">
-                {reviewer.canHoldEmail && (
-                  <EditReviewerEmailDialog
-                    projectId={projectId}
-                    reviewerId={reviewer.id}
-                    reviewerName={reviewer.name}
-                    email={reviewer.email}
-                  />
-                )}
+                <EditReviewerEmailDialog
+                  projectId={projectId}
+                  reviewerId={reviewer.id}
+                  reviewerName={reviewer.name}
+                  email={reviewer.email}
+                />
                 {reviewer.isActive ? (
                   <>
                     {reviewer.hasLink ? (

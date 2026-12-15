@@ -1,3 +1,4 @@
+import { ListedReviewerCreatedViaEnum } from "@/app/_domains/project/_helpers/reviewer-created-via";
 import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { areReviewerEmailsStopped } from "@/app/_domains/project/_helpers/stop-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
@@ -24,15 +25,15 @@ export async function listReviewers(
     throw new ForbiddenError("Access denied.");
   }
 
-  // Reviewers that came through a Share link belong to their Video, not here.
+  // Reviewers of a Video belong to their Video's page, and the import
+  // Reviewer is no person: the list holds the people brought to the website.
   const reviewers = await db.reviewer.findMany({
-    where: { projectId, videoId: null },
-    orderBy: { createdAt: "desc" },
-    include: {
-      _count: { select: { feedback: true } },
-      // One imported Feedback marks the import Reviewer, which holds no address.
-      feedback: { where: { origin: "import" }, select: { id: true }, take: 1 },
+    where: {
+      projectId,
+      createdVia: { in: ListedReviewerCreatedViaEnum.options },
     },
+    orderBy: { createdAt: "desc" },
+    include: { _count: { select: { feedback: true } } },
   });
 
   // The link itself is read on demand by an `owner` or `admin` through
@@ -43,7 +44,7 @@ export async function listReviewers(
     email: r.email,
     emailsStopped: areReviewerEmailsStopped(r),
     invitedAt: r.invitedAt,
-    canHoldEmail: r.feedback.length === 0,
+    createdVia: ListedReviewerCreatedViaEnum.parse(r.createdVia),
     hasLink:
       buildReviewerLink({
         domain: project.domain,

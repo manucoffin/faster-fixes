@@ -110,6 +110,24 @@ describe("createReviewer", () => {
     });
   });
 
+  it("records a Member's Reviewer as brought by the dashboard and a token's as brought by the API", async () => {
+    const byMember = fakeDb(project, { id: "member_1" });
+    const byToken = fakeDb(project, null);
+
+    await createReviewer(input, byMember);
+    await createReviewer(
+      { projectId: "project_1", name: "Paul", ...token },
+      byToken,
+    );
+
+    expect(
+      vi.mocked(byMember.reviewer.create).mock.calls[0]![0].data.createdVia,
+    ).toBe("member");
+    expect(
+      vi.mocked(byToken.reviewer.create).mock.calls[0]![0].data.createdVia,
+    ).toBe("api");
+  });
+
   it("stores the hash and the encrypted token, never the token in clear", async () => {
     const db = fakeDb(project, { id: "member_1" });
 
