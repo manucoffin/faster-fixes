@@ -4,9 +4,20 @@ import { useTRPC } from "@/lib/trpc/trpc-client";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog";
 import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type ReviewerSettingsSectionProps = {
@@ -23,6 +34,8 @@ export function ReviewerSettingsSection({
       projectId,
     });
   const settingsQuery = useQuery(settingsQueryOptions);
+  const [isConfirmingSharedReview, setIsConfirmingSharedReview] =
+    useState(false);
 
   const updateMutation = useMutation(
     trpc.authenticated.projects.reviewerSettings.update.mutationOptions({
@@ -49,6 +62,51 @@ export function ReviewerSettingsSection({
     Empty: <Skeleton className="h-16 w-full" />,
     Success: ({ data: settings }) => (
       <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="shared-review" className="text-sm">
+            Reviewers see each other&apos;s feedback.
+          </Label>
+          <Switch
+            id="shared-review"
+            checked={settings.sharedReview}
+            disabled={!settings.canUpdate || updateMutation.isPending}
+            onCheckedChange={(value) => {
+              // Turning it on exposes Feedback written in private: confirm first.
+              if (value) {
+                setIsConfirmingSharedReview(true);
+                return;
+              }
+              updateMutation.mutate({ projectId, sharedReview: false });
+            }}
+          />
+        </div>
+        <AlertDialog
+          open={isConfirmingSharedReview}
+          onOpenChange={setIsConfirmingSharedReview}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Share feedback between Reviewers?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Every existing feedback of this project, including feedback
+                submitted while this was off, becomes visible to every Reviewer
+                of the project.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() =>
+                  updateMutation.mutate({ projectId, sharedReview: true })
+                }
+              >
+                Share feedback
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <div className="flex items-center justify-between gap-4">
           <Label htmlFor="notify-reviewer-on-reply" className="text-sm">
             Email the Reviewer when the team replies.

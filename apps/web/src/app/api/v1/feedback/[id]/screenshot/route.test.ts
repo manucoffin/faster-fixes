@@ -16,7 +16,9 @@ import {
   FEEDBACK_ID,
   feedbackRow,
   getSignedAssetUrlDouble,
+  OTHER_REVIEWER_ID,
   PROJECT_ID,
+  projectRow,
   putObjectDouble,
   resetWidgetApiDoubles,
   SCREENSHOT_ASSET_ID,
@@ -359,5 +361,24 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     );
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("PUT /api/v1/feedback/:id/screenshot with Shared review off", () => {
+  it("answers a screenshot for another Reviewer's Feedback as an unknown id", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ sharedReview: false }),
+    );
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: OTHER_REVIEWER_ID }),
+    );
+
+    const response = await PUT(attachRequest(), routeParams);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+    });
+    expect(putObjectDouble).not.toHaveBeenCalled();
   });
 });

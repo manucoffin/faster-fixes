@@ -5,6 +5,8 @@ type GetFeedbackAwaitingScreenshotInput = {
   feedbackId: string;
   projectId: string;
   reviewerId: string;
+  /** The Project's Shared review setting. */
+  sharedReview: boolean;
 };
 
 /**
@@ -20,11 +22,13 @@ export async function getFeedbackAwaitingScreenshot({
   feedbackId,
   projectId,
   reviewerId,
+  sharedReview,
 }: GetFeedbackAwaitingScreenshotInput) {
   const feedback = await getReviewerFeedback({
     feedbackId,
     projectId,
     reviewerId,
+    sharedReview,
   });
 
   if (feedback.screenshotId) {

@@ -7,22 +7,32 @@ type ListFeedbacksInput = {
   projectId: string;
   /** The page the widget is open on. Omitted → the whole Project. */
   pageUrl?: string;
+  /** The Reviewer of the token. */
+  reviewerId: string;
+  /** The Project's Shared review setting. */
+  sharedReview: boolean;
 };
 
 /**
  * The Feedback a Reviewer sees in the widget, newest first, each with a signed
  * screenshot URL. The caller has already resolved the Project, matched the
- * origin and checked the Reviewer token, so this read applies no access rule of
- * its own.
+ * origin and checked the Reviewer token. With Shared review on, that is every
+ * Feedback of the Project; off, only the Reviewer's own, never an imported one,
+ * and nothing hints at the others.
  */
 export async function listFeedbacks({
   projectId,
   pageUrl,
+  reviewerId,
+  sharedReview,
 }: ListFeedbacksInput) {
   const feedbackList = await prisma.feedback.findMany({
     where: {
       projectId,
       ...(pageUrl ? { pageUrl } : {}),
+      // An import may attribute its Feedback to a Widget Reviewer of the same
+      // name, so the origin is excluded as well.
+      ...(sharedReview ? {} : { reviewerId, origin: { not: "import" } }),
     },
     orderBy: { createdAt: "desc" },
     // Keep the heavy Diagnostic Trail out of the widget's hot read path, and

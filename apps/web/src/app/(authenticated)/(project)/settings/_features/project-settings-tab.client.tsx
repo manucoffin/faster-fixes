@@ -32,8 +32,8 @@ export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
 
       <DashboardSection
         title="Reviewers"
-        description="Choose which emails the Reviewers of this project receive."
-        cardTitle="Reviewer emails"
+        description="Choose what the Reviewers of this project see and which emails they receive."
+        cardTitle="Reviewer settings"
         cardClassName="lg:max-w-lg"
       >
         <ReviewerSettingsSection projectId={projectId} />

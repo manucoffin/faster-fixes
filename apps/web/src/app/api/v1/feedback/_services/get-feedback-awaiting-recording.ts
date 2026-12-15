@@ -5,6 +5,8 @@ type GetFeedbackAwaitingRecordingInput = {
   feedbackId: string;
   projectId: string;
   reviewerId: string;
+  /** The Project's Shared review setting. */
+  sharedReview: boolean;
 };
 
 /**
@@ -18,11 +20,13 @@ export async function getFeedbackAwaitingRecording({
   feedbackId,
   projectId,
   reviewerId,
+  sharedReview,
 }: GetFeedbackAwaitingRecordingInput) {
   const feedback = await getReviewerFeedback({
     feedbackId,
     projectId,
     reviewerId,
+    sharedReview,
   });
 
   // A Recording is fixed at creation: a second upload would orphan the first.

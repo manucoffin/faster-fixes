@@ -52,6 +52,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       feedbackId: id,
       projectId: project.id,
       reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
     });
 
     let formData: FormData;

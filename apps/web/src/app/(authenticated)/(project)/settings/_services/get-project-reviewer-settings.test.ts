@@ -6,7 +6,11 @@ import { getProjectReviewerSettings } from "./get-project-reviewer-settings";
 type FakeDb = NonNullable<Parameters<typeof getProjectReviewerSettings>[1]>;
 
 function fakeDb(
-  project: { organizationId: string; notifyReviewerOnReply: boolean } | null,
+  project: {
+    organizationId: string;
+    sharedReview: boolean;
+    notifyReviewerOnReply: boolean;
+  } | null,
   membership: { role: string } | null,
 ) {
   return {
@@ -16,7 +20,11 @@ function fakeDb(
 }
 
 const input = { projectId: "project_1", userId: "user_1" };
-const project = { organizationId: "org_1", notifyReviewerOnReply: true };
+const project = {
+  organizationId: "org_1",
+  sharedReview: false,
+  notifyReviewerOnReply: true,
+};
 
 describe("getProjectReviewerSettings", () => {
   it("reports an unknown Project as not found", async () => {
@@ -36,11 +44,15 @@ describe("getProjectReviewerSettings", () => {
     ["admin", true],
     ["member", false],
   ])(
-    "shows Reply emails to a %s, who may change them: %s",
+    "shows Shared review and Reply emails to a %s, who may change them: %s",
     async (role, canUpdate) => {
       await expect(
         getProjectReviewerSettings(input, fakeDb(project, { role })),
-      ).resolves.toEqual({ notifyReviewerOnReply: true, canUpdate });
+      ).resolves.toEqual({
+        sharedReview: false,
+        notifyReviewerOnReply: true,
+        canUpdate,
+      });
     },
   );
 });

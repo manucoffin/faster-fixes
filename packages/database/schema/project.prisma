@@ -12,6 +12,9 @@ model Project {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // Shared review: whether the Widget shows a Reviewer the Feedback of the
+  // Project's other Reviewers. Off, each sees only their own.
+  sharedReview          Boolean @default(true)
   // Whether a Reply of the team emails the Feedback's Reviewer.
   notifyReviewerOnReply Boolean @default(true)
 

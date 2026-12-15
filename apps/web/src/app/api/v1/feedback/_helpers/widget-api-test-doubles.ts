@@ -24,6 +24,7 @@ export const ALLOWED_ORIGIN = "https://client.test";
 export const REVIEWER_ID = "reviewer_1";
 export const REVIEWER_NAME = "Dana";
 export const REVIEWER_TOKEN = "reviewer_token_characterization";
+export const OTHER_REVIEWER_ID = "reviewer_2";
 export const FEEDBACK_ID = "feedback_1";
 export const SIGNED_ASSET_URL = "https://assets.example.test/signed";
 export const SCREENSHOT_ASSET_ID = "asset_1";
@@ -35,6 +36,7 @@ export function projectRow(overrides: Record<string, unknown> = {}) {
     publicId: PROJECT_PUBLIC_ID,
     organizationId: ORGANIZATION_ID,
     domain: PROJECT_DOMAIN,
+    sharedReview: true,
     widgetConfig: null,
     ...overrides,
   };
@@ -55,6 +57,7 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     id: FEEDBACK_ID,
     projectId: PROJECT_ID,
     reviewerId: REVIEWER_ID,
+    origin: "widget",
     description: "The submit button does nothing",
     ...overrides,
   };

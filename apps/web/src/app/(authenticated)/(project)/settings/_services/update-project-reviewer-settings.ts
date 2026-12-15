@@ -5,12 +5,15 @@ import type { UpdateProjectReviewerSettingsInput } from "./update-project-review
 
 /**
  * Changes what a Project does for its Reviewers, for an `owner` or `admin`.
- * A setting left out stays as it is. The change applies to every window that
- * closes from now on, and sends nothing by itself.
+ * A setting left out stays as it is. A notification switch applies to every
+ * window that closes from now on; Shared review is a read rule of the Widget,
+ * applied to the next request. Neither sends an email or publishes a Webhook
+ * event.
  */
 export async function updateProjectReviewerSettings(
   {
     projectId,
+    sharedReview,
     notifyReviewerOnReply,
     userId,
   }: UpdateProjectReviewerSettingsInput & { userId: string },
@@ -40,8 +43,8 @@ export async function updateProjectReviewerSettings(
 
   const updated = await db.project.update({
     where: { id: projectId },
-    data: { notifyReviewerOnReply },
-    select: { notifyReviewerOnReply: true },
+    data: { sharedReview, notifyReviewerOnReply },
+    select: { sharedReview: true, notifyReviewerOnReply: true },
   });
 
   return updated;

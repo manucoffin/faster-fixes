@@ -22,6 +22,21 @@ The link is always built on your project's domain. An `owner` or `admin` can cop
 
 A reviewer created before **Copy link** existed has a link that cannot be shown again. Their link keeps working, and the Reviewers list shows **Link unavailable** in place of **Copy link**. Use **New link** to replace it with one you can copy at any time; the previous link stops working.
 
+## Shared review
+
+**Shared review** decides whether the Reviewers of a project see each other's feedback in the widget. It is on by default. An `owner` or `admin` changes it in the project's **Settings**, under **Reviewers**, with **Reviewers see each other's feedback.**
+
+| Shared review | What a reviewer sees in the widget                                                                                                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **On**        | Every feedback of the project, from every reviewer, and imported feedback.                                                                                                                                                   |
+| **Off**       | Their own feedback only. Other reviewers' feedback leaves no trace: no pin, no count, no placeholder. Imported feedback is shown to nobody. Asking for another reviewer's feedback by its id answers as if it did not exist. |
+
+Whatever the setting, a reviewer edits and deletes only their own feedback.
+
+Turning Shared review on makes every existing feedback visible to every reviewer of the project, including feedback submitted while it was off. The dashboard asks for confirmation first. Changing the setting changes no feedback, sends no email and publishes no webhook event: it only changes what the widget shows from the next request.
+
+Shared review applies to the widget only. A video review stays shared between its reviewers, and the [Feedback page](/docs/concepts/conversation#the-feedback-page) shows one feedback to whoever holds its link.
+
 ## Security
 
 - A request is matched against a SHA-256 hash of the token, and the stored hash cannot be used as a token

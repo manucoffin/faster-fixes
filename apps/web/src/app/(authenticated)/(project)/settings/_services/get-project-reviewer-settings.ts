@@ -13,7 +13,11 @@ export async function getProjectReviewerSettings(
 ) {
   const project = await db.project.findUnique({
     where: { id: projectId },
-    select: { organizationId: true, notifyReviewerOnReply: true },
+    select: {
+      organizationId: true,
+      sharedReview: true,
+      notifyReviewerOnReply: true,
+    },
   });
   if (!project) {
     throw new NotFoundError("Project not found.");
@@ -28,6 +32,7 @@ export async function getProjectReviewerSettings(
   }
 
   return {
+    sharedReview: project.sharedReview,
     notifyReviewerOnReply: project.notifyReviewerOnReply,
     canUpdate: membership.role === "owner" || membership.role === "admin",
   };

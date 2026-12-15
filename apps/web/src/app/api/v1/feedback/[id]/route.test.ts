@@ -14,7 +14,9 @@ import {
   blockRateLimit,
   FEEDBACK_ID,
   feedbackRow,
+  OTHER_REVIEWER_ID,
   PROJECT_ID,
+  projectRow,
   resetWidgetApiDoubles,
   REVIEWER_ID,
   REVIEWER_NAME,
@@ -513,5 +515,60 @@ describe("DELETE /api/v1/feedback/:id", () => {
     });
     expect(widgetApiPrisma.feedback.delete).not.toHaveBeenCalled();
     expect(deleteAssetDouble).not.toHaveBeenCalled();
+  });
+});
+
+describe("with Shared review off", () => {
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ sharedReview: false }),
+    );
+  });
+
+  it("answers an edit of another Reviewer's Feedback as an unknown id", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: OTHER_REVIEWER_ID }),
+    );
+
+    const response = await PUT(editRequest(), routeParams);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+    });
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("answers a delete of another Reviewer's Feedback as an unknown id", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: OTHER_REVIEWER_ID }),
+    );
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+    });
+    expect(widgetApiPrisma.feedback.delete).not.toHaveBeenCalled();
+  });
+
+  it("answers an imported Feedback as an unknown id, even under the Reviewer's name", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: REVIEWER_ID, origin: "import" }),
+    );
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(404);
+    expect(widgetApiPrisma.feedback.delete).not.toHaveBeenCalled();
+  });
+
+  it("still lets the Reviewer edit and delete their own Feedback", async () => {
+    const edited = await PUT(editRequest(), routeParams);
+    const deleted = await DELETE(deleteRequest(), routeParams);
+
+    expect(edited.status).toBe(200);
+    expect(deleted.status).toBe(204);
   });
 });

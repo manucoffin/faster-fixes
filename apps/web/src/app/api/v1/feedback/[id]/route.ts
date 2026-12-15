@@ -69,6 +69,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       feedbackId: id,
       projectId: project.id,
       reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
     });
 
     let body: unknown;
@@ -136,6 +137,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       feedbackId: id,
       projectId: project.id,
       reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
     });
     await deleteFeedback({ feedbackId: id });
 
