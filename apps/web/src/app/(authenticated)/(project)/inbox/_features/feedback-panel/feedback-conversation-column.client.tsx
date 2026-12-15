@@ -40,7 +40,10 @@ export function FeedbackConversationColumn({
         <h3 className="text-sm font-semibold">Conversation</h3>
         {/* A Video's Feedback has its Share link; an imported one no link. */}
         {conversationQuery.data?.feedback.origin === "widget" && (
-          <CopyFeedbackLink feedbackId={feedbackId} />
+          <CopyFeedbackLink feedbackId={feedbackId} kind="feedback" />
+        )}
+        {conversationQuery.data?.feedback.origin === "video" && (
+          <CopyFeedbackLink feedbackId={feedbackId} kind="share" />
         )}
       </div>
 

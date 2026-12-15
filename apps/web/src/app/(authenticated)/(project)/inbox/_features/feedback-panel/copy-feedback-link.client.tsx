@@ -10,20 +10,37 @@ import { writeToClipboard } from "../../_helpers/write-to-clipboard";
 
 type CopyFeedbackLinkProps = {
   feedbackId: string;
+  /** The Feedback link of a page, or the Share link of a Video. */
+  kind: "feedback" | "share";
 };
 
-export function CopyFeedbackLink({ feedbackId }: CopyFeedbackLinkProps) {
+const LABELS = {
+  feedback: {
+    action: "Copy Feedback link",
+    copied: "Feedback link copied.",
+    failed: "Could not copy the Feedback link to the clipboard.",
+  },
+  share: {
+    action: "Copy Share link",
+    copied: "Share link copied.",
+    failed: "Could not copy the Share link to the clipboard.",
+  },
+} as const;
+
+export function CopyFeedbackLink({ feedbackId, kind }: CopyFeedbackLinkProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const labels = LABELS[kind];
 
   const copyMutation = useMutation({
     mutationFn: async () => {
+      const procedures = trpc.authenticated.projects.feedback;
       // Always the current link: "New link" may have replaced it.
       const url = queryClient
         .fetchQuery({
-          ...trpc.authenticated.projects.feedback.getFeedbackLink.queryOptions({
-            feedbackId,
-          }),
+          ...(kind === "share"
+            ? procedures.getShareLink.queryOptions({ feedbackId })
+            : procedures.getFeedbackLink.queryOptions({ feedbackId })),
           staleTime: 0,
         })
         .then((link) => link.url);
@@ -35,10 +52,10 @@ export function CopyFeedbackLink({ feedbackId }: CopyFeedbackLinkProps) {
         throw new Error(getErrorMessage(fetched.reason));
       }
       if (copied.status === "rejected") {
-        throw new Error("Could not copy the Feedback link to the clipboard.");
+        throw new Error(labels.failed);
       }
     },
-    onSuccess: () => toast.success("Feedback link copied."),
+    onSuccess: () => toast.success(labels.copied),
     onError: (error) => toast.error(error.message),
   });
 
@@ -53,7 +70,7 @@ export function CopyFeedbackLink({ feedbackId }: CopyFeedbackLinkProps) {
       onClick={() => copyMutation.mutate()}
     >
       <Link2 className="size-3.5" />
-      Copy Feedback link
+      {labels.action}
     </Button>
   );
 }

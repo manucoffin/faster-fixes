@@ -19,6 +19,7 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 export const ORGANIZATION_ID = "organization_1";
+export const ORGANIZATION_NAME = "Northwind Studio";
 export const PROJECT_ID = "project_1";
 export const VIDEO_ID = "video_1";
 export const VIDEO_TITLE = "Spring campaign, cut 2";
@@ -65,7 +66,10 @@ export function videoRow(overrides: Row = {}): Row {
     shareTokenHash: SHARE_LINK_SECRET_HASH,
     fileAsset: { key: VIDEO_FILE_KEY },
     posterAsset: { key: VIDEO_POSTER_KEY },
-    project: { organizationId: ORGANIZATION_ID },
+    project: {
+      organizationId: ORGANIZATION_ID,
+      organization: { name: ORGANIZATION_NAME },
+    },
     ...overrides,
   };
 }
@@ -127,13 +131,35 @@ export const reviewApiTables: {
   feedbacks: Row[];
   assets: Row[];
   activityEntries: Row[];
+  comments: Row[];
 } = {
   videos: [],
   reviewers: [],
   feedbacks: [],
   assets: [],
   activityEntries: [],
+  comments: [],
 };
+
+/**
+ * A Comment under the known Feedback, as `reviewerReplySelect` reads it: a
+ * Reply by the Feedback's Reviewer unless overridden.
+ */
+export function commentRow(overrides: Row = {}): Row {
+  return {
+    id: "comment_1",
+    feedbackId: FEEDBACK_ID,
+    visibility: "reviewer",
+    body: "Is it on the intro too?",
+    createdAt: CREATED_AT,
+    authorKind: "reviewer",
+    authorName: REVIEWER_NAME,
+    authorReviewerId: REVIEWER_ID,
+    authorUser: null,
+    authorReviewer: { name: REVIEWER_NAME },
+    ...overrides,
+  };
+}
 
 // Scalar conditions only: a nested filter (`{ not: null }`, a relation) is not
 // interpreted and always matches, which is enough for the review routes.
@@ -145,11 +171,34 @@ function matchesWhere(row: Row, where: Row = {}) {
   );
 }
 
-// A selected relation is returned as the row stores it, not re-selected.
-function applySelect(row: Row, select?: Row) {
+type NestedFindArgs = { where?: Row; select?: Row };
+
+// The Comments of a Feedback, read from their own table with the nested
+// `where` applied and oldest first, as the nested read asks.
+function selectComments(feedbackId: unknown, args: NestedFindArgs) {
+  return reviewApiTables.comments
+    .filter(
+      (comment) =>
+        comment.feedbackId === feedbackId && matchesWhere(comment, args.where),
+    )
+    .sort(
+      (left, right) =>
+        (left.createdAt as Date).getTime() -
+        (right.createdAt as Date).getTime(),
+    )
+    .map((comment) => applySelect(comment, args.select));
+}
+
+// A selected relation is returned as the row stores it, not re-selected,
+// except a Feedback's `comments`, read from the Comment table.
+function applySelect(row: Row, select?: Row): Row {
   if (!select) return row;
   return Object.fromEntries(
-    Object.keys(select).map((field) => [field, row[field]]),
+    Object.entries(select).map(([field, args]) =>
+      field === "comments" && typeof args === "object" && args !== null
+        ? [field, selectComments(row.id, args as NestedFindArgs)]
+        : [field, row[field]],
+    ),
   );
 }
 
@@ -232,6 +281,35 @@ function deleteIn(table: () => Row[]) {
   });
 }
 
+// Matches scalar conditions only, like `findFirst`: Awaiting reply's
+// `awaitingReplySince: null` guard is read as a plain equality.
+function updateManyIn(table: () => Row[]) {
+  return vi.fn(async ({ where, data }: WriteArgs) => {
+    const rows = table().filter((row) =>
+      Object.entries(where).every(([field, condition]) =>
+        condition === null
+          ? row[field] === null || row[field] === undefined
+          : matchesWhere(row, { [field]: condition }),
+      ),
+    );
+    for (const row of rows) Object.assign(row, data);
+    return { count: rows.length };
+  });
+}
+
+/** The time the Comment double stamps on a new Comment. */
+export const COMMENT_CREATED_AT = new Date("2026-01-03T00:00:00.000Z");
+
+const createComment = vi.fn(async ({ data, select }: CreateArgs) => {
+  const row: Row = {
+    id: `comment_${reviewApiTables.comments.length + 1}`,
+    createdAt: COMMENT_CREATED_AT,
+    ...data,
+  };
+  reviewApiTables.comments.push(row);
+  return applySelect(row, select);
+});
+
 export const reviewApiPrisma = {
   video: { findFirst: findFirstIn(() => reviewApiTables.videos) },
   reviewer: {
@@ -245,8 +323,10 @@ export const reviewApiPrisma = {
     count: vi.fn(),
     create: createFeedback,
     update: updateIn(() => reviewApiTables.feedbacks),
+    updateMany: updateManyIn(() => reviewApiTables.feedbacks),
     delete: deleteIn(() => reviewApiTables.feedbacks),
   },
+  comment: { create: createComment },
   asset: {
     findUnique: findFirstIn(() => reviewApiTables.assets),
     create: createIn(() => reviewApiTables.assets, "asset"),
@@ -289,6 +369,7 @@ export function resetReviewApiDoubles() {
   reviewApiTables.feedbacks = [];
   reviewApiTables.assets = [];
   reviewApiTables.activityEntries = [];
+  reviewApiTables.comments = [];
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);

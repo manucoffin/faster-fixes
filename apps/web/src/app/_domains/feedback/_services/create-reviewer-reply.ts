@@ -55,6 +55,6 @@ export async function createReviewerReply(
 
     await startAwaitingReply(tx, { feedbackId, replyAt: comment.createdAt });
 
-    return { id: comment.id };
+    return { id: comment.id, createdAt: comment.createdAt };
   });
 }

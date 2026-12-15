@@ -102,6 +102,8 @@ import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-projec
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
 import { countNewFeedback } from "./inbox/_services/count-new-feedback";
+import { getFeedbackShareLink } from "./inbox/_services/get-feedback-share-link";
+import { GetFeedbackShareLinkSchema } from "./inbox/_services/get-feedback-share-link.schema";
 import { CountNewFeedbackSchema } from "./inbox/_services/count-new-feedback.schema";
 import { createGitHubIssueForFeedback } from "./inbox/_services/create-github-issue-for-feedback";
 import { CreateGitHubIssueForFeedbackSchema } from "./inbox/_services/create-github-issue-for-feedback.schema";
@@ -400,6 +402,15 @@ export const projectsRouter = router({
       .input(GetFeedbackLinkSchema)
       .query(({ input, ctx }) =>
         getFeedbackLink({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A Video's Feedback has its Share link instead. Open to every Role too.
+    getShareLink: protectedProcedure
+      .input(GetFeedbackShareLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackShareLink({
           feedbackId: input.feedbackId,
           userId: ctx.session.user.id,
         }),

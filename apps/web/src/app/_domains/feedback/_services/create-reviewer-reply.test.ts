@@ -50,6 +50,7 @@ describe("createReviewerReply", () => {
 
     await expect(createReviewerReply(input, db)).resolves.toEqual({
       id: "comment_1",
+      createdAt: CREATED_AT,
     });
     expect(db.comment.create).toHaveBeenCalledWith({
       data: {
