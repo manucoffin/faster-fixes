@@ -1,0 +1,143 @@
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/server/errors/domain-errors";
+import { describe, expect, it, vi } from "vitest";
+
+import { createComment } from "./create-comment";
+
+type FakeDb = NonNullable<Parameters<typeof createComment>[1]>;
+
+function fakeDb({
+  feedback = { project: { organizationId: "org_1" } } as {
+    project: { organizationId: string };
+  } | null,
+  membership = { user: { name: "Alex Martin", email: "alex@example.com" } } as {
+    user: { name: string; email: string };
+  } | null,
+} = {}) {
+  return {
+    feedback: {
+      findUnique: vi.fn().mockResolvedValue(feedback),
+      update: vi.fn(),
+    },
+    member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    comment: { create: vi.fn().mockResolvedValue({ id: "comment_1" }) },
+  } as unknown as FakeDb & {
+    feedback: { update: ReturnType<typeof vi.fn> };
+    comment: { create: ReturnType<typeof vi.fn> };
+  };
+}
+
+const input = {
+  feedbackId: "feedback_1",
+  body: "The button overlaps on **Safari** only.",
+  visibility: "internal" as const,
+  actor: { kind: "user" as const, userId: "user_1" },
+};
+
+describe("createComment", () => {
+  it("stores an Internal note written by a Member under their name", async () => {
+    const db = fakeDb();
+
+    await expect(createComment(input, db)).resolves.toEqual({
+      id: "comment_1",
+    });
+    expect(db.comment.create).toHaveBeenCalledWith({
+      data: {
+        feedbackId: "feedback_1",
+        visibility: "internal",
+        body: "The button overlaps on **Safari** only.",
+        authorKind: "user",
+        authorUserId: "user_1",
+        authorName: "Alex Martin",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("keeps the body as written, `@name` included", async () => {
+    const db = fakeDb();
+    const body = "  @sam can you check this?\n";
+
+    await createComment({ ...input, body }, db);
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ body }) as unknown,
+      }),
+    );
+  });
+
+  it("falls back to the email when the Member has no name", async () => {
+    const db = fakeDb({ membership: { user: { name: "", email: "a@b.co" } } });
+
+    await createComment(input, db);
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ authorName: "a@b.co" }) as unknown,
+      }),
+    );
+  });
+
+  it("never changes the Feedback's Status", async () => {
+    const db = fakeDb();
+
+    await createComment(input, db);
+
+    expect(db.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an empty body", ""],
+    ["a whitespace-only body", " \n\t "],
+  ])("refuses %s", async (_case, body) => {
+    const db = fakeDb();
+
+    await expect(createComment({ ...input, body }, db)).rejects.toThrow(
+      new BadRequestError("Write a comment first."),
+    );
+    expect(db.comment.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a body of exactly 10,000 characters", async () => {
+    const db = fakeDb();
+
+    await createComment({ ...input, body: "a".repeat(10_000) }, db);
+
+    expect(db.comment.create).toHaveBeenCalled();
+  });
+
+  it("refuses a body over 10,000 characters", async () => {
+    const db = fakeDb();
+
+    await expect(
+      createComment({ ...input, body: "a".repeat(10_001) }, db),
+    ).rejects.toThrow(
+      new BadRequestError("A comment is 10,000 characters at most."),
+    );
+    expect(db.comment.create).not.toHaveBeenCalled();
+  });
+
+  it("reports an unknown Feedback as not found", async () => {
+    await expect(
+      createComment(input, fakeDb({ feedback: null })),
+    ).rejects.toThrow(new NotFoundError("Feedback not found."));
+  });
+
+  it("refuses a User who is not a Member of the Feedback's Organization", async () => {
+    const db = fakeDb({ membership: null });
+
+    await expect(createComment(input, db)).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+    expect(db.member.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: "org_1", userId: "user_1" },
+      }),
+    );
+    expect(db.comment.create).not.toHaveBeenCalled();
+  });
+});

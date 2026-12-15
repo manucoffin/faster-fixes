@@ -1,0 +1,32 @@
+import { useTRPC } from "@/lib/trpc/trpc-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+type UseCreateCommentOptions = {
+  feedbackId: string;
+  onCreated: () => void;
+};
+
+export function useCreateComment({
+  feedbackId,
+  onCreated,
+}: UseCreateCommentOptions) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    trpc.authenticated.projects.feedback.createComment.mutationOptions({
+      onSuccess: async () => {
+        onCreated();
+        await queryClient.invalidateQueries({
+          queryKey: trpc.authenticated.projects.feedback.listComments.queryKey({
+            feedbackId,
+          }),
+        });
+      },
+      onError: (error) => {
+        toast.error(error.message || "Failed to add the note.");
+      },
+    }),
+  );
+}

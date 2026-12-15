@@ -111,7 +111,7 @@ export function FeedbackDetailPanel({
             value="conversation"
             className={cn(PANE_CLASS_NAME, "flex min-w-0 flex-col lg:border-l")}
           >
-            <FeedbackConversationColumn />
+            <FeedbackConversationColumn feedbackId={feedback.id} />
           </TabsContent>
 
           <TabsContent

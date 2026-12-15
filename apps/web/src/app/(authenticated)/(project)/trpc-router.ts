@@ -8,6 +8,10 @@ import { updateVideoAnnotationsOpen } from "@/app/_domains/video/_services/updat
 import { UpdateVideoAnnotationsOpenSchema } from "@/app/_domains/video/_services/update-video-annotations-open.schema";
 import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-title";
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
+import { createComment } from "@/app/_domains/feedback/_services/create-comment";
+import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { listComments } from "@/app/_domains/feedback/_services/list-comments";
+import { ListCommentsSchema } from "@/app/_domains/feedback/_services/list-comments.schema";
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
@@ -373,6 +377,25 @@ export const projectsRouter = router({
           projectId: input.projectId,
           feedbackId: input.feedbackId,
           userId: ctx.session.user.id,
+        }),
+      ),
+    listComments: protectedProcedure
+      .input(ListCommentsSchema)
+      .query(({ input, ctx }) =>
+        listComments({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // An Internal note: the Reply comes with its own button in a later slice.
+    createComment: protectedProcedure
+      .input(CreateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        createComment({
+          feedbackId: input.feedbackId,
+          body: input.body,
+          visibility: "internal",
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     updateStatus: protectedProcedure

@@ -34,6 +34,9 @@ const schemaPurityOptions = {
     // A pure string helper: the domain schema normalises a host name inside a
     // `transform`, and the helper has no import of its own.
     "/_domains/project/_helpers/normalize-domain$",
+    // The Comment visibility enum and body limit: the module imports nothing
+    // but `zod`.
+    "/_domains/feedback/_helpers/comment-visibility$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",

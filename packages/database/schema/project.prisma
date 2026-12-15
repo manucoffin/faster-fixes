@@ -62,6 +62,7 @@ model Reviewer {
   isActive Boolean @default(true)
 
   feedback Feedback[]
+  comments Comment[]
 
   @@unique([videoId, name])
   @@index([projectId])
@@ -177,6 +178,7 @@ model Feedback {
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
   webhookEvents   WebhookEvent[]
+  comments        Comment[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])
