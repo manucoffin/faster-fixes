@@ -1,9 +1,13 @@
 import type { CommentRead } from "../_services/_comment-read";
+import {
+  formatAttachmentLines,
+  type MarkdownAttachment,
+} from "./format-attachments-markdown";
 
 type ConversationComment = Pick<
   CommentRead,
   "visibility" | "body" | "author" | "createdAt" | "editedAt"
->;
+> & { attachments: MarkdownAttachment[] };
 
 const AUTHOR_KIND_LABELS: Record<
   ConversationComment["author"]["kind"],
@@ -44,10 +48,16 @@ export function formatConversationMarkdown(
 
   const blocks = comments.map((comment) => {
     const edited = comment.editedAt ? ", edited" : "";
+    const { attachments } = comment;
+    // A Comment of files alone has no text to quote.
+    const body =
+      comment.body.trim() === "" ? [] : ["", quoteBody(comment.body)];
     return [
       `**${comment.author.name}** (${AUTHOR_KIND_LABELS[comment.author.kind]}) · ${VISIBILITY_LABELS[comment.visibility]} · ${comment.createdAt.toISOString()}${edited}`,
-      "",
-      quoteBody(comment.body),
+      ...body,
+      ...(attachments.length > 0
+        ? ["", "Attachments:", ...formatAttachmentLines(attachments)]
+        : []),
     ].join("\n");
   });
   lines.push(blocks.join("\n\n"));

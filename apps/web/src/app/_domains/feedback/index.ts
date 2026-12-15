@@ -30,6 +30,7 @@ export type { CommentRead } from "./_services/_comment-read";
 export type { AttachmentRead } from "./_services/_attachment-read";
 export {
   AttachmentNotAttachableError,
+  BatchItemAttachmentError,
   CommentWouldBeEmptyError,
 } from "./_helpers/attachment-refusal";
 export {
@@ -91,4 +92,5 @@ export {
   readTitleFirstSentence,
 } from "./_helpers/get-feedback-title";
 export { formatConversationMarkdown } from "./_helpers/format-conversation-markdown";
+export { formatAttachmentsMarkdown } from "./_helpers/format-attachments-markdown";
 export { buildFeedbackLinkUrl } from "./_helpers/feedback-link";

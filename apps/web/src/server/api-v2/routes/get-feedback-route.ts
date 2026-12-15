@@ -85,6 +85,7 @@ export function readFeedback(id: string, apiToken: AuthenticatedApiToken) {
   return getFeedback({
     feedbackId: id,
     projectIds: apiToken.projects.map((project) => project.id),
+    attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 }
 

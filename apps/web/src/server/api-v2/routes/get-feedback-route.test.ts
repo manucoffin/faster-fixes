@@ -26,6 +26,18 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => SIGNED_URL),
 }));
 
+// The storage double: a signed read names its key, its lifetime and its download.
+vi.mock("@/server/storage/objects", () => ({
+  getStorageObjectUrl: (
+    { key }: { key: string },
+    expiresIn: number,
+    options: { download: { filename: string; contentType: string } },
+  ) =>
+    Promise.resolve(
+      `https://storage.test/${key}?expires=${expiresIn}&name=${options.download.filename}`,
+    ),
+}));
+
 const { apiV2App } = await import("../app");
 
 const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
@@ -94,6 +106,7 @@ const pageFeedbackRow = {
     ],
   },
   recordingStepsVersion: RECORDING_STEPS_VERSION,
+  attachments: [],
   transcript: null,
   createdAt: new Date("2026-11-04T09:12:33.000Z"),
   updatedAt: new Date("2026-11-05T14:02:10.000Z"),
@@ -170,6 +183,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
         left_out: { console: 2, network: 0 },
       },
       custom_metadata: { plan: "pro" },
+      attachments: [],
       recording: {
         form: "automatic",
         duration_ms: 8000,
@@ -399,6 +413,112 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       seedFeedback({ ...pageFeedbackRow, origin: "import" });
 
       expect(await readFeedbackLink()).toBeNull();
+    });
+  });
+
+  describe("attachments", () => {
+    /** An Attachment of the Feedback itself, as the read selects it. */
+    function feedbackAttachment(id: string, filename: string) {
+      return {
+        id,
+        organizationId: "organization_1",
+        filename,
+        contentType: "application/pdf",
+        size: 182_044,
+        state: "ready",
+        feedbackId: FEEDBACK_ID,
+        commentId: null,
+        comment: null,
+        createdAt: new Date("2026-12-15T10:00:00.000Z"),
+        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
+      };
+    }
+
+    beforeEach(() => {
+      seedFeedback({
+        ...pageFeedbackRow,
+        attachments: [feedbackAttachment("attachment_1", "brief.pdf")],
+      });
+    });
+
+    it("carries the Feedback's Attachments, each with a signed download for 5 minutes", async () => {
+      const before = Date.now();
+      const response = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+      );
+
+      const body = (await response.json()) as {
+        attachments: Array<Record<string, unknown>>;
+      };
+      expect(body.attachments).toEqual([
+        {
+          id: "attachment_1",
+          filename: "brief.pdf",
+          content_type: "application/pdf",
+          size: 182_044,
+          status: "ready",
+          feedback_id: FEEDBACK_ID,
+          comment_id: null,
+          url: "https://storage.test/attachments/organization_1/attachment_1/file?expires=300&name=brief.pdf",
+          url_expires_at: expect.any(String),
+          created_at: "2026-12-15T10:00:00.000Z",
+          updated_at: "2026-12-15T10:00:04.000Z",
+        },
+      ]);
+      const expiresAt = Date.parse(
+        body.attachments[0]?.url_expires_at as string,
+      );
+      expect(expiresAt - before).toBeGreaterThanOrEqual(299_000);
+      expect(expiresAt - before).toBeLessThanOrEqual(301_000);
+    });
+
+    it("lists the Feedback's Attachments in Markdown with their signed reads", async () => {
+      const response = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+      );
+
+      expect(await response.text()).toContain(
+        [
+          "## Attachments",
+          "",
+          "- [brief.pdf](https://storage.test/attachments/organization_1/attachment_1/file?expires=300&name=brief.pdf) · application/pdf · 182 KB",
+        ].join("\n"),
+      );
+    });
+
+    it("lists a Comment's Attachments in Markdown only for a token holding comments:read", async () => {
+      apiV2Prisma.comment.findMany.mockResolvedValue([
+        {
+          ...commentRow("comment_1", { feedbackId: FEEDBACK_ID }),
+          body: "",
+          attachments: [
+            {
+              ...feedbackAttachment("attachment_2", "report.pdf"),
+              feedbackId: null,
+              commentId: "comment_1",
+              comment: { feedbackId: FEEDBACK_ID },
+            },
+          ],
+        },
+      ]);
+      const reportLine =
+        "- [report.pdf](https://storage.test/attachments/organization_1/attachment_2/file?expires=300&name=report.pdf) · application/pdf · 182 KB";
+
+      seedApiTokenScopes(["feedbacks:read", "comments:read"]);
+      const withComments = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+      );
+      seedApiTokenScopes(["feedbacks:read"]);
+      const withoutComments = await apiV2App.fetch(
+        apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+      );
+
+      expect(await withComments.text()).toContain(
+        ["Attachments:", reportLine].join("\n"),
+      );
+      const markdown = await withoutComments.text();
+      expect(markdown).toContain("brief.pdf");
+      expect(markdown).not.toContain("report.pdf");
     });
   });
 

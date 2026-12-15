@@ -3,10 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
+  API_TOKEN_ID,
   apiTokenRow,
   apiV2Prisma,
+  attachmentRows,
   apiV2Request,
   LEGACY_API_TOKEN,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -21,6 +24,12 @@ vi.mock("@workspace/db", async () => {
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
+}));
+
+// The storage double: a signed read names its key and its lifetime.
+vi.mock("@/server/storage/objects", () => ({
+  getStorageObjectUrl: ({ key }: { key: string }, expiresIn: number) =>
+    Promise.resolve(`https://storage.test/${key}?expires=${expiresIn}`),
 }));
 
 // Webhook Deliveries and Tracker issues fan out from the Inngest events.
@@ -79,6 +88,7 @@ function storedRow(id: string, data: Record<string, unknown>) {
     recordingForm: null,
     recordingSteps: null,
     recordingStepsVersion: null,
+    attachments: [],
     transcript: null,
     createdAt: (data.createdAt as Date | undefined) ?? new Date(),
     updatedAt: new Date("2026-12-14T10:00:00.000Z"),
@@ -144,6 +154,13 @@ beforeEach(() => {
             where.id.in.includes(row.id) &&
             where.projectId.in.includes(row.projectId as string),
         )
+        .map((row) => ({
+          ...row,
+          // What the import attached to it.
+          attachments: attachmentRows.filter(
+            (attachment) => attachment.feedbackId === row.id,
+          ),
+        }))
         .reverse(),
   );
 });
@@ -399,5 +416,169 @@ describe("POST /api/v2/feedbacks/batch", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  describe("attachments", () => {
+    /** A ready Attachment the calling token uploaded, unless overridden. */
+    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
+      attachmentRows.push({
+        id,
+        organizationId: ORGANIZATION_ID,
+        filename: `${id}.pdf`,
+        contentType: "application/pdf",
+        size: 1200,
+        state: "ready",
+        feedbackId: null,
+        commentId: null,
+        comment: null,
+        createdAt: new Date("2026-12-15T10:00:00.000Z"),
+        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
+        uploaderKind: "api",
+        uploaderTokenId: API_TOKEN_ID,
+        uploaderUserId: null,
+        uploaderReviewerId: null,
+        ...overrides,
+      });
+    }
+
+    it("imports items with and without Attachments, one of files alone, each answered with its Attachments", async () => {
+      uploaded("attachment_1");
+      uploaded("attachment_2");
+      uploaded("attachment_3");
+
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [
+          { ...item(1), attachments: ["attachment_1", "attachment_2"] },
+          item(2),
+          { ...item(3), description: "", attachments: ["attachment_3"] },
+        ],
+      });
+
+      expect(response.status).toBe(201);
+      const { data } = await readBody(response);
+      expect(data.map((feedback) => feedback.attachments)).toEqual([
+        [
+          expect.objectContaining({
+            id: "attachment_1",
+            feedback_id: "feedback_1",
+            comment_id: null,
+            url: "https://storage.test/attachments/organization_1/attachment_1/file?expires=300",
+            url_expires_at: expect.any(String),
+          }),
+          expect.objectContaining({ id: "attachment_2" }),
+        ],
+        [],
+        [expect.objectContaining({ id: "attachment_3" })],
+      ]);
+      expect(data[2]).toMatchObject({ description: "" });
+    });
+
+    it("rejects the whole batch for an id that cannot be attached, pointed at within its item", async () => {
+      uploaded("attachment_1");
+      uploaded("attachment_2", { uploaderTokenId: "token_2" });
+
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [
+          { ...item(1), attachments: ["attachment_1"] },
+          { ...item(2), attachments: ["attachment_2"] },
+        ],
+      });
+
+      expect(response.status).toBe(400);
+      const body = await readBody(response);
+      expect(body.code).toBe("validation_failed");
+      expect(body.errors).toEqual([
+        expect.objectContaining({
+          pointer: "#/items/1/attachments/0",
+          code: "attachment_not_found",
+        }),
+      ]);
+      expect(stored).toHaveLength(0);
+      expect(attachmentRows.every((row) => row.feedbackId === null)).toBe(true);
+    });
+
+    it("refuses an id still uploading as attachment_not_ready", async () => {
+      uploaded("attachment_1", { state: "uploading" });
+
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [{ ...item(1), attachments: ["attachment_1"] }],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await readBody(response)).errors).toEqual([
+        expect.objectContaining({
+          pointer: "#/items/0/attachments/0",
+          code: "attachment_not_ready",
+        }),
+      ]);
+    });
+
+    it("refuses the same id on two items of one batch", async () => {
+      uploaded("attachment_1");
+
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [
+          { ...item(1), attachments: ["attachment_1"] },
+          { ...item(2), attachments: ["attachment_1"] },
+        ],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await readBody(response)).errors).toEqual([
+        expect.objectContaining({
+          pointer: "#/items/1/attachments/0",
+          code: "attachment_already_attached",
+        }),
+      ]);
+      expect(stored).toHaveLength(0);
+    });
+
+    it("refuses an item with a blank description and no Attachment", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [item(1), { ...item(2), description: "  " }],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await readBody(response)).errors).toEqual([
+        expect.objectContaining({ pointer: "#/items/1/description" }),
+      ]);
+      expect(stored).toHaveLength(0);
+    });
+
+    it("refuses more than 5 Attachments on one item", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [
+          {
+            ...item(1),
+            attachments: ["a", "b", "c", "d", "e", "f"],
+          },
+        ],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await readBody(response)).errors).toEqual([
+        expect.objectContaining({ pointer: "#/items/0/attachments" }),
+      ]);
+    });
+
+    it("refuses a token holding only the legacy feedbacks:create that sends the field", async () => {
+      seedApiTokenScopes(["feedbacks:create"]);
+      uploaded("attachment_1");
+
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [item(1), { ...item(2), attachments: [] }],
+      });
+
+      expect(response.status).toBe(403);
+      expect((await readBody(response)).code).toBe("insufficient_scope");
+      expect(stored).toHaveLength(0);
+    });
   });
 });

@@ -7,6 +7,8 @@ type GetFeedbackInput = {
   feedbackId: string;
   /** The Projects the caller may read: the read's whole scope. */
   projectIds: string[];
+  /** Signs each Attachment's read for that many seconds; omitted, unsigned. */
+  attachmentUrlExpiresIn?: number;
 };
 
 /**
@@ -16,7 +18,7 @@ type GetFeedbackInput = {
  * documents never disagree.
  */
 export async function getFeedback(
-  { feedbackId, projectIds }: GetFeedbackInput,
+  { feedbackId, projectIds, attachmentUrlExpiresIn }: GetFeedbackInput,
   db: typeof prisma = prisma,
 ) {
   const feedback = await db.feedback.findFirst({
@@ -32,7 +34,12 @@ export async function getFeedback(
     throw new NotFoundError("Feedback not found");
   }
 
-  return toFeedbackRead(feedback, db, isTranscriptionEnabled());
+  return toFeedbackRead(
+    feedback,
+    db,
+    isTranscriptionEnabled(),
+    attachmentUrlExpiresIn,
+  );
 }
 
 export type GetFeedbackOutput = Awaited<ReturnType<typeof getFeedback>>;

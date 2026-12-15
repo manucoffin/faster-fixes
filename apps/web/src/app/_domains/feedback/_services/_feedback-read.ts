@@ -3,6 +3,11 @@ import type { Prisma } from "@workspace/db/types";
 
 import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
+import {
+  parentAttachmentsSelect,
+  toAttachmentRead,
+  toSignedAttachmentRead,
+} from "./_attachment-read";
 import { refreshFeedbackRecording } from "./refresh-feedback-recording";
 
 // One Feedback as a read hands it out, shared by the single read and the API
@@ -15,20 +20,34 @@ export const feedbackReadInclude = {
   screenshot: { select: { key: true, provider: true, bucket: true } },
   recording: { select: { key: true } },
   transcript: { select: { state: true, language: true, sentences: true } },
+  attachments: parentAttachmentsSelect,
 } satisfies Prisma.FeedbackInclude;
 
 type FeedbackReadRow = Prisma.FeedbackGetPayload<{
   include: typeof feedbackReadInclude;
 }>;
 
+/**
+ * One Feedback as a read hands it out. Its own Attachments carry a signed
+ * read valid `attachmentUrlExpiresIn` seconds; without it they are listed
+ * unsigned, for a caller that publishes no URL.
+ */
 export async function toFeedbackRead(
   feedback: FeedbackReadRow,
   db: typeof prisma,
   instanceTranscribes: boolean,
+  attachmentUrlExpiresIn?: number,
 ) {
-  const [screenshotUrl, recording] = await Promise.all([
+  const [screenshotUrl, recording, attachments] = await Promise.all([
     feedback.screenshot ? getSignedAssetUrl(feedback.screenshot) : null,
     refreshFeedbackRecording(feedback, db, instanceTranscribes),
+    Promise.all(
+      feedback.attachments.map((attachment) =>
+        attachmentUrlExpiresIn === undefined
+          ? toAttachmentRead(attachment)
+          : toSignedAttachmentRead(attachment, attachmentUrlExpiresIn),
+      ),
+    ),
   ]);
 
   return {
@@ -39,6 +58,8 @@ export async function toFeedbackRead(
     // Not part of the v1 item, which publishes neither: API v2 summarises the
     // Project and the Reviewer and carries the last change.
     project: feedback.project,
+    // Nor these: v2 publishes the Attachments of the Feedback itself.
+    attachments,
     reviewer: { id: feedback.reviewer.id, name: feedback.reviewer.name },
     updatedAt: feedback.updatedAt,
     // Nor these: v2 publishes Awaiting reply, the oldest unanswered Reply.

@@ -29,6 +29,20 @@ export class AttachmentNotAttachableError extends BadRequestError {
 }
 
 /**
+ * An id of one item's `attachments` that cannot be attached, in a batch where
+ * each item carries its own list: `itemIndex` says which item.
+ */
+export class BatchItemAttachmentError extends AttachmentNotAttachableError {
+  readonly itemIndex: number;
+
+  constructor(refusal: AttachmentNotAttachableError, itemIndex: number) {
+    super(refusal.reason, refusal.index);
+    this.name = "BatchItemAttachmentError";
+    this.itemIndex = itemIndex;
+  }
+}
+
+/**
  * Removing this Attachment alone would leave its Comment with neither a body
  * nor an Attachment: the caller deletes the Comment instead.
  */
