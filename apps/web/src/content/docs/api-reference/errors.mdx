@@ -58,6 +58,7 @@ New codes may be added. Handle an unknown `code` by its HTTP status.
 | `403`  | `insufficient_scope`              | The token lacks the scope the operation requires. `detail` names it.                                                         |
 | `403`  | `plan_limit_reached`              | The Plan's ceiling is reached. `resource`, `limit` and `current` give the figures.                                           |
 | `403`  | `forbidden`                       | The operation is not allowed.                                                                                                |
+| `403`  | `not_comment_author`              | The Comment was not written through this token, so it cannot edit it. See [Comments](/docs/api-reference/comments).          |
 | `404`  | `not_found`                       | The route or the resource does not exist, or is outside the token's Project coverage.                                        |
 | `405`  | `method_not_allowed`              | The route does not serve this method. The `Allow` header lists those it serves.                                              |
 | `409`  | `idempotency_request_in_progress` | A request with the same `Idempotency-Key` is still running. See [Idempotency](/docs/api-reference/idempotency).              |

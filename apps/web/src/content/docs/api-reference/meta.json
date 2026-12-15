@@ -7,6 +7,7 @@
     "errors",
     "idempotency",
     "rate-limits",
+    "comments",
     "v2/feedback",
     "v2/comments",
     "v2/video",

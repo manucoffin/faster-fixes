@@ -20,6 +20,17 @@ Each counter runs for one hour from the first request it counts, then starts aga
 
 A self-hosted instance has no request budget: nothing is counted, nothing is refused, and no rate-limit header is sent.
 
+## Feedback page
+
+The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Reviewer reads the Replies and answers, has two counters per Feedback, on every instance, self-hosted included:
+
+| Counter    | Per hour, per Feedback |
+| ---------- | ---------------------- |
+| Replies    | 60                     |
+| Page reads | 1,000                  |
+
+They do not draw on the Organization's request budget. Past either one, the page asks the Reviewer to try again later. A leaked Feedback link therefore cannot flood the inbox.
+
 ## Headers
 
 Every authenticated response carries the state of the counter the request was charged to:
