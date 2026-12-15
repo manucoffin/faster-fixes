@@ -235,6 +235,16 @@ Use a sender address authorized by your mail server. `EMAIL_FROM` overrides both
 
 SMTP does not need Resend or Plunk API keys. It sends rendered transactional emails, but has no contact-management API, so marketing contact/segment synchronization is skipped. Keep credentials in your private environment file, not in Git.
 
+### Mailer requirements
+
+Some emails carry a reply address, custom headers and a plain-text part beside the HTML body. Emails to Reviewers use the `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so a mail client can offer its own unsubscribe button. All three providers pass these through:
+
+- **SMTP** sends the reply address, the headers and the plain-text part as given. Your server must not strip `List-Unsubscribe` headers from outgoing mail.
+- **Resend** sends all three.
+- **Plunk** sends the reply address and the headers, and builds the plain-text part from the HTML itself.
+
+If a provider drops a header, the email still leaves, and the link to stop the emails remains in its body.
+
 ### Transcription
 
 Transcription of a [narrated Recording](/docs/widget/narrated-recording)'s voice is optional and off by default. Skip this step unless you want transcripts. It is on once `TRANSCRIPTION_PROVIDER` is set:

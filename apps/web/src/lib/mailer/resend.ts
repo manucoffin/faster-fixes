@@ -33,6 +33,10 @@ export class ResendMailer implements Mailer {
         content: attachment.content,
         contentType: attachment.type,
       }));
+      const envelope = {
+        ...(options.replyTo && { replyTo: options.replyTo }),
+        ...(options.headers && { headers: options.headers }),
+      };
 
       let result;
       if (options.templateId) {
@@ -45,6 +49,7 @@ export class ResendMailer implements Mailer {
           ...(options.from && { from: options.from }),
           ...(options.subject && { subject: options.subject }),
           ...(attachments && { attachments }),
+          ...envelope,
         });
       } else if (options.body) {
         result = await this.client.emails.send({
@@ -52,7 +57,9 @@ export class ResendMailer implements Mailer {
           to,
           subject: options.subject,
           html: options.body,
+          ...(options.text && { text: options.text }),
           ...(attachments && { attachments }),
+          ...envelope,
         });
       } else {
         throw new EmailError(

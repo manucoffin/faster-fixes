@@ -27,6 +27,9 @@ export class SmtpMailer implements Mailer {
         to: options.to,
         subject: options.subject,
         html: options.body,
+        ...(options.text && { text: options.text }),
+        ...(options.replyTo && { replyTo: options.replyTo }),
+        ...(options.headers && { headers: options.headers }),
         attachments: options.attachments?.map((attachment) => ({
           filename: attachment.name,
           content: Buffer.from(attachment.content, "base64"),

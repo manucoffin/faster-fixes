@@ -79,3 +79,35 @@ it("rejects empty acceptance and partial recipient refusals", async () => {
     ).rejects.toMatchObject({ code: "REJECTED" });
   }
 });
+
+it("hands the reply address, the headers and the plain-text part to the transport", async () => {
+  const transport = createTransport();
+  const mailer = new SmtpMailer(transport);
+  await mailer.emails.send({
+    ...options,
+    replyTo: "member@example.com",
+    headers: { "List-Unsubscribe": "<https://example.com/stop/abc>" },
+    text: "Verify your email",
+  });
+  expect(transport.sendMail).toHaveBeenCalledWith(
+    expect.objectContaining({
+      html: options.body,
+      text: "Verify your email",
+      replyTo: "member@example.com",
+      headers: { "List-Unsubscribe": "<https://example.com/stop/abc>" },
+    }),
+  );
+});
+
+it("sends an email without them exactly as before", async () => {
+  const transport = createTransport();
+  const mailer = new SmtpMailer(transport);
+  await mailer.emails.send(options);
+  expect(transport.sendMail).toHaveBeenCalledWith({
+    from: options.from,
+    to: options.to,
+    subject: options.subject,
+    html: options.body,
+    attachments: undefined,
+  });
+});
