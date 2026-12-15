@@ -4,6 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFeedbackConversation } from "./get-feedback-conversation";
 
+vi.mock("@/server/storage/objects", () => ({
+  getStorageObjectUrl: (
+    { key }: { key: string },
+    expiresIn: number,
+    options?: { download?: { filename: string } },
+  ) =>
+    Promise.resolve(
+      `https://storage.test/${key}?expires=${expiresIn}&download=${options?.download?.filename ?? ""}`,
+    ),
+}));
+
 type FakeDb = NonNullable<Parameters<typeof getFeedbackConversation>[1]>;
 
 const FEEDBACK_CREATED_AT = new Date("2026-12-14T09:00:00Z");
@@ -19,6 +30,7 @@ const storedFeedback = {
     stoppedEmailFingerprints: [] as string[],
   },
   project: { organizationId: "org_1", notifyReviewerOnReply: true },
+  attachments: [] as unknown[],
 };
 
 const storedNote = {
@@ -37,6 +49,7 @@ const storedNote = {
   },
   notifiedAt: null as Date | null,
   notificationPending: false,
+  attachments: [] as unknown[],
 };
 
 const storedStatusChange = {
@@ -88,6 +101,7 @@ describe("getFeedbackConversation", () => {
         reviewerName: "Jane Client",
         awaitingReplySince: null,
         replyEmail: "will_email",
+        attachments: [],
       },
       comments: [
         {
@@ -101,6 +115,7 @@ describe("getFeedbackConversation", () => {
             name: "Alex Martin",
             image: "avatars/alex.png",
           },
+          attachments: [],
           permissions: { edit: true, delete: true },
           email: null,
           notifiedAt: null,
@@ -587,6 +602,133 @@ describe("getFeedbackConversation, the mark under a Reply", () => {
     ).resolves.toEqual([
       { id: "comment_1", email: null, notifiedAt: null },
       { id: "reply_2", email: null, notifiedAt: null },
+    ]);
+  });
+});
+
+describe("getFeedbackConversation, Attachments", () => {
+  function storedAttachment(
+    id: string,
+    overrides: Partial<{
+      filename: string;
+      contentType: string;
+      size: number;
+      feedbackId: string | null;
+      commentId: string | null;
+    }> = {},
+  ) {
+    return {
+      id,
+      organizationId: "org_1",
+      filename: "brief.pdf",
+      contentType: "application/pdf",
+      size: 120_000,
+      state: "ready",
+      feedbackId: null,
+      commentId: "comment_1",
+      comment: { feedbackId: "feedback_1" },
+      createdAt: new Date("2026-12-14T10:00:00Z"),
+      updatedAt: new Date("2026-12-14T10:00:00Z"),
+      ...overrides,
+    };
+  }
+
+  it("returns a Comment's Attachments with a signed download, an Internal note included", async () => {
+    const db = fakeDb({
+      comments: [
+        {
+          ...storedNote,
+          attachments: [
+            storedAttachment("attachment_1", {
+              filename: "mock-up.png",
+              contentType: "image/png",
+              size: 2_400_000,
+            }),
+            storedAttachment("attachment_2"),
+          ],
+        },
+      ],
+    });
+
+    const { comments } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
+
+    expect(comments[0]?.visibility).toBe("internal");
+    expect(comments[0]?.attachments).toEqual([
+      {
+        id: "attachment_1",
+        filename: "mock-up.png",
+        contentType: "image/png",
+        size: 2_400_000,
+        url: "https://storage.test/attachments/org_1/attachment_1/file?expires=3600&download=mock-up.png",
+      },
+      {
+        id: "attachment_2",
+        filename: "brief.pdf",
+        contentType: "application/pdf",
+        size: 120_000,
+        url: "https://storage.test/attachments/org_1/attachment_2/file?expires=3600&download=brief.pdf",
+      },
+    ]);
+  });
+
+  it("returns a Comment made of Attachments alone with its empty body", async () => {
+    const db = fakeDb({
+      comments: [
+        {
+          ...storedNote,
+          body: "",
+          attachments: [storedAttachment("attachment_1")],
+        },
+      ],
+    });
+
+    const { comments } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
+
+    expect(comments[0]).toMatchObject({
+      body: "",
+      attachments: [{ id: "attachment_1", filename: "brief.pdf" }],
+    });
+  });
+
+  it("returns the Attachments of the Feedback itself", async () => {
+    const db = fakeDb({
+      feedback: {
+        ...storedFeedback,
+        origin: "import",
+        attachments: [
+          storedAttachment("attachment_9", {
+            filename: "export.csv",
+            contentType: "text/csv",
+            size: 800,
+            feedbackId: "feedback_1",
+            commentId: null,
+          }),
+        ],
+      },
+    });
+
+    const { feedback } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
+
+    expect(feedback.attachments).toEqual([
+      {
+        id: "attachment_9",
+        filename: "export.csv",
+        contentType: "text/csv",
+        size: 800,
+        url: "https://storage.test/attachments/org_1/attachment_9/file?expires=3600&download=export.csv",
+      },
     ]);
   });
 });

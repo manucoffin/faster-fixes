@@ -14,7 +14,14 @@ import {
 } from "../_helpers/comment-permissions";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
+import {
+  parentAttachmentsSelect,
+  toSignedAttachmentRead,
+} from "./_attachment-read";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
+
+// Signed like the Screenshot: the inbox reads the conversation again as it is used.
+const INBOX_ATTACHMENT_URL_EXPIRES_IN = 3600;
 
 const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
 const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
@@ -87,7 +94,8 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
  * is named by their current name while they are a Member of the Organization,
  * and by the copy kept at writing once they left or are gone. It also says
  * whether a Reply posted now emails the Reviewer, and on each Reply of the
- * team whether its Reviewer notification left.
+ * team whether its Reviewer notification left. The Feedback and each Comment
+ * carry their `ready` Attachments, each with a signed read forcing a download.
  */
 export async function getFeedbackConversation(
   { feedbackId, userId }: GetFeedbackConversationInput & { userId: string },
@@ -103,6 +111,7 @@ export async function getFeedbackConversation(
       createdAt: true,
       origin: true,
       awaitingReplySince: true,
+      attachments: parentAttachmentsSelect,
       reviewer: {
         select: {
           name: true,
@@ -159,6 +168,7 @@ export async function getFeedbackConversation(
         authorReviewer: { select: { name: true } },
         notifiedAt: true,
         notificationPending: true,
+        attachments: parentAttachmentsSelect,
       },
     }),
     db.activityEntry.findMany({
@@ -179,6 +189,13 @@ export async function getFeedbackConversation(
     readReplyEmailCase(feedback, readEmailCeiling),
   ]);
 
+  const [feedbackAttachments, commentAttachments] = await Promise.all([
+    toInboxAttachments(feedback.attachments),
+    Promise.all(
+      comments.map((comment) => toInboxAttachments(comment.attachments)),
+    ),
+  ]);
+
   return {
     feedback: {
       createdAt: feedback.createdAt,
@@ -187,8 +204,9 @@ export async function getFeedbackConversation(
       // Null when the Feedback is not Awaiting reply.
       awaitingReplySince: feedback.awaitingReplySince,
       replyEmail,
+      attachments: feedbackAttachments,
     },
-    comments: comments.map((comment) => {
+    comments: comments.map((comment, index) => {
       const authorUser = readCurrentMember(comment.authorUser);
       return {
         id: comment.id,
@@ -204,6 +222,7 @@ export async function getFeedbackConversation(
             comment.authorName,
           image: authorUser?.image ?? null,
         },
+        attachments: commentAttachments[index] ?? [],
         permissions: {
           edit: canEditComment(comment, actor),
           delete: canDeleteComment(comment, { actor, role: membership.role }),
@@ -264,6 +283,21 @@ async function readReplyEmailCase(
   if (!project.notifyReviewerOnReply) return "replies_off";
   const ceiling = await readEmailCeiling(project.organizationId);
   return ceiling.allowed ? "will_email" : "email_ceiling_reached";
+}
+
+/** What the inbox draws of an Attachment: its file and a signed download. */
+async function toInboxAttachments(
+  rows: Parameters<typeof toSignedAttachmentRead>[0][],
+) {
+  const reads = await Promise.all(
+    rows.map((row) =>
+      toSignedAttachmentRead(row, INBOX_ATTACHMENT_URL_EXPIRES_IN),
+    ),
+  );
+  return reads.flatMap(({ id, filename, contentType, size, url }) =>
+    // Only `ready` rows are selected, so every one is signed.
+    url === null ? [] : [{ id, filename, contentType, size, url }],
+  );
 }
 
 function readCurrentMember<T extends { members: unknown[] }>(

@@ -10,6 +10,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { Lock } from "lucide-react";
 import type * as React from "react";
+import { AttachmentList } from "./attachment-list.client";
 
 type CommentBubbleProps = {
   comment: GetFeedbackConversationOutput["comments"][number];
@@ -91,7 +92,12 @@ export function CommentBubble({
               Internal note
             </span>
           )}
-          {editor ?? <CommentMarkdown body={comment.body} />}
+          {editor ??
+            // A Comment made of Attachments alone has no text block.
+            (comment.body.trim().length > 0 && (
+              <CommentMarkdown body={comment.body} />
+            ))}
+          <AttachmentList attachments={comment.attachments} />
         </div>
         {comment.email && (
           <ReplyEmailMark
