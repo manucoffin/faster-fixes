@@ -244,6 +244,19 @@
           },
           "request_budget": {
             "$ref": "#/components/schemas/RequestBudget"
+          },
+          "email_ceiling": {
+            "$ref": "#/components/schemas/EmailCeiling"
+          },
+          "invite_email_ceiling": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmailCeiling"
+              },
+              {
+                "description": "The Invite email ceiling: Invite emails the Organization may send per 24 hours, counted from the first one of the window."
+              }
+            ]
           }
         },
         "required": [
@@ -252,7 +265,9 @@
           "plan",
           "projects",
           "members",
-          "request_budget"
+          "request_budget",
+          "email_ceiling",
+          "invite_email_ceiling"
         ]
       },
       "Ceiling": {
@@ -324,6 +339,38 @@
           "used",
           "resets_at"
         ]
+      },
+      "EmailCeiling": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Emails allowed in the current window, or `null` on a self-hosted instance, which has no ceiling.",
+            "example": 5000
+          },
+          "used": {
+            "type": "integer",
+            "description": "Emails counted in the current window.",
+            "example": 412
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. When the current window ends and the count starts again, or `null` when no window is open.",
+            "example": "2027-01-03T08:00:00.000Z"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "resets_at"
+        ],
+        "description": "The Email ceiling: emails to Reviewers, Invite emails and Reviewer notifications, the Organization may send per period. The period is the current month of the billing period on a paid Plan, the calendar month in UTC on the free Plan. Once reached, emails to Reviewers stop and nothing else does."
       },
       "FeedbackList": {
         "type": "object",
@@ -1611,7 +1658,7 @@
           "Organization"
         ],
         "summary": "Read the Organization",
-        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, and the two ceilings on emails to Reviewers. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
         "security": [
           {
             "bearerAuth": []
@@ -1656,6 +1703,16 @@
                       "used": 0,
                       "resets_at": null
                     }
+                  },
+                  "email_ceiling": {
+                    "limit": 5000,
+                    "used": 412,
+                    "resets_at": "2027-01-03T08:00:00.000Z"
+                  },
+                  "invite_email_ceiling": {
+                    "limit": 200,
+                    "used": 3,
+                    "resets_at": "2026-12-15T09:12:00.000Z"
                   }
                 },
                 "schema": {

@@ -1,6 +1,6 @@
 ---
 title: Rate limits
-description: The request budget of each Plan, the headers that publish it, and what a 429 tells you.
+description: The request budget of each Plan, the headers that publish it, what a 429 tells you, and the ceilings on emails to Reviewers.
 metaTitle: Rate limits of the Faster Fixes API
 ---
 
@@ -30,6 +30,32 @@ The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Rev
 | Page reads | 1,000                  |
 
 They do not draw on the Organization's request budget. Past either one, the page asks the Reviewer to try again later. A leaked Feedback link therefore cannot flood the inbox.
+
+## Emails to Reviewers
+
+Each Organization has two ceilings on the emails Faster Fixes sends to its Reviewers. They are abuse guards: a leaked token or a runaway script cannot turn an account into a source of spam.
+
+The **Email ceiling** counts every email handed to the mailer for a Reviewer, Invite emails and Reviewer notifications alike. One email counts once, however many Replies or Feedback it holds.
+
+| Plan   | Emails per period |
+| ------ | ----------------- |
+| Free   | 100               |
+| Pro    | 5,000             |
+| Agency | 25,000            |
+
+On a paid Plan the period is the month of your billing period, so it starts again on your billing date. On Free it is the calendar month in UTC. Nothing carries over, and a Plan change applies the new level at once.
+
+Reaching the Email ceiling stops the emails to Reviewers until the period resets, and nothing else: Replies, Status changes and API calls keep working, and no request is refused because of it. Emails to Members do not count.
+
+The **Invite email ceiling** counts Invite emails over 24 hours, from the first one of the window:
+
+| Plan   | Invite emails per 24 hours |
+| ------ | -------------------------- |
+| Free   | 20                         |
+| Pro    | 200                        |
+| Agency | 1,000                      |
+
+A self-hosted instance has neither ceiling.
 
 ## Headers
 
@@ -70,7 +96,7 @@ X-RateLimit-Reset: 1797238800
 
 ## Read the budget
 
-`GET /organization` returns the Plan, each of its ceilings with what is used, and both counters of the request budget. Any token can call it, and it counts as a read like any `GET`. A tool can read it to warn before a ceiling or the budget is reached.
+`GET /organization` returns the Plan, each of its ceilings with what is used, both counters of the request budget, and the two ceilings on emails to Reviewers. Any token can call it, and it counts as a read like any `GET`. A tool can read it to warn before a ceiling or the budget is reached.
 
 ```json
 {
@@ -86,8 +112,18 @@ X-RateLimit-Reset: 1797238800
       "resets_at": "2026-12-14T10:30:00.000Z"
     },
     "writes": { "limit": 3000, "used": 0, "resets_at": null }
+  },
+  "email_ceiling": {
+    "limit": 5000,
+    "used": 412,
+    "resets_at": "2027-01-03T08:00:00.000Z"
+  },
+  "invite_email_ceiling": {
+    "limit": 200,
+    "used": 3,
+    "resets_at": "2026-12-15T09:12:00.000Z"
   }
 }
 ```
 
-`resets_at` is `null` when no request has opened the counter's current hour. `limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance.
+`resets_at` is `null` when no request has opened the counter's current hour, or no Invite email the current 24 hours. On `email_ceiling` it is the end of the current period. `limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance.

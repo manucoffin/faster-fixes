@@ -88,7 +88,8 @@ export const apiV2Prisma = {
   organization: { findUnique: vi.fn() },
   project: { count: vi.fn() },
   member: { count: vi.fn() },
-  rateLimit: { findMany: vi.fn() },
+  rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
+  emailCeilingUnit: { count: vi.fn() },
   apiIdempotencyKey: {
     deleteMany: vi.fn(),
     createMany: vi.fn(),
@@ -242,6 +243,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.count.mockResolvedValue(0);
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
+  apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);
+  apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(0);
   allowRequestBudget();
   fakeIdempotencyKeyTable();
   // Both forms: a list of queries, or an interactive callback run on the

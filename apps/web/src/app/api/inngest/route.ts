@@ -34,6 +34,7 @@ import { purgeExpiredWebhookDeliveries } from "@/app/_domains/webhooks/_services
 import { notifyWebhookEndpointDeliveryFailed } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-delivery-failed.inngest";
 import { notifyWebhookEndpointDisabled } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-disabled.inngest";
 import { purgeExpiredIdempotencyKeys } from "@/app/_domains/organization/_services/purge-expired-idempotency-keys.inngest";
+import { purgeExpiredEmailCeilingUnits } from "@/app/_domains/subscription/_services/purge-expired-email-ceiling-units.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -77,5 +78,6 @@ export const { GET, POST, PUT } = serve({
     notifyWebhookEndpointDeliveryFailed,
     notifyWebhookEndpointDisabled,
     purgeExpiredIdempotencyKeys,
+    purgeExpiredEmailCeilingUnits,
   ],
 });

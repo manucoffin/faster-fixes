@@ -15,6 +15,10 @@ import {
   rateLimitKey,
   rateLimitWindowMs,
 } from "./check-rate-limit";
+import {
+  type RateLimitCounter,
+  readRateLimitCounter,
+} from "./read-rate-limit-counter";
 
 /** Which of the Organization's two counters a request is charged to. */
 export type ApiRequestKind = "read" | "write";
@@ -44,14 +48,6 @@ export async function chargeApiRequestBudget(
   );
 }
 
-export type ApiRequestCounter = {
-  /** `null` where there is no ceiling, so always on a self-hosted instance. */
-  limit: number | null;
-  used: number;
-  /** `null` when no request opened the current window yet. */
-  resetsAt: Date | null;
-};
-
 /**
  * Reads both counters of the Organization's request budget without charging
  * either. `planName` is the Plan the caller already resolved.
@@ -60,7 +56,7 @@ export async function getApiRequestBudget(
   organizationId: string,
   planName: SubscriptionPlanName,
   now: Date = new Date(),
-): Promise<Record<"reads" | "writes", ApiRequestCounter>> {
+): Promise<Record<"reads" | "writes", RateLimitCounter>> {
   if (!isCloud()) {
     const none = { limit: null, used: 0, resetsAt: null };
     return { reads: none, writes: none };
@@ -76,22 +72,13 @@ export async function getApiRequestBudget(
   });
   const budget = API_REQUEST_BUDGETS[planName];
 
-  const counter = (kind: ApiRequestKind, limit: number) => {
-    const row = rows.find(({ key }) => key === keys[kind]);
-    const resetsAt = row
-      ? Number(row.lastRequest) + rateLimitWindowMs(ACTION_BY_KIND[kind])
-      : null;
-    // A window past its end is reset by the next request, so nothing is used.
-    if (!row || resetsAt === null || resetsAt <= now.getTime()) {
-      return { limit, used: 0, resetsAt: null };
-    }
-    // Refused requests keep counting; `used` never reads past the ceiling.
-    return {
+  const counter = (kind: ApiRequestKind, limit: number) =>
+    readRateLimitCounter(
+      rows.find(({ key }) => key === keys[kind]),
       limit,
-      used: Math.min(row.count, limit),
-      resetsAt: new Date(resetsAt),
-    };
-  };
+      rateLimitWindowMs(ACTION_BY_KIND[kind]),
+      now,
+    );
 
   return {
     reads: counter("read", budget.reads),

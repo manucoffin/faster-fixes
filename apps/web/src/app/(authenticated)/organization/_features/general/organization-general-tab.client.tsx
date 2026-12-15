@@ -1,7 +1,9 @@
 "use client";
 
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
+import { isCloud } from "@/utils/environment/env";
 import { DeleteOrganizationSection } from "./delete-organization-section.client";
+import { EmailCeilings } from "./email-ceilings.client";
 import { OrganizationLogoUpload } from "./organization-logo-upload.client";
 import { UpdateOrganizationForm } from "./update-organization-form.client";
 
@@ -25,6 +27,17 @@ export function OrganizationGeneralTab() {
       >
         <UpdateOrganizationForm />
       </DashboardSection>
+
+      {isCloud() && (
+        <DashboardSection
+          title="Emails to Reviewers"
+          description="How many emails your organization can send to Reviewers."
+          cardTitle="Email limits"
+          cardClassName="lg:max-w-md"
+        >
+          <EmailCeilings />
+        </DashboardSection>
+      )}
 
       <DashboardSection
         title="Delete organization"

@@ -16,6 +16,7 @@ model Organization {
   subscription                  Subscription?
   narratedRecordingUsages       NarratedRecordingUsage[]
   narratedRecordingLimitNotices NarratedRecordingLimitNotice[]
+  emailCeilingUnits             EmailCeilingUnit[]
 
   projects    Project[]
   agentTokens AgentToken[]
