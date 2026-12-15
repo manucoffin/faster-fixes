@@ -22,11 +22,11 @@ const attachmentFilesOfProject = [
 
 const { deleteProject } = await import("./delete-project");
 
-type FakeDb = NonNullable<Parameters<typeof deleteProject>[1]>;
+type FakeDb = NonNullable<Parameters<typeof deleteProject>[1]["db"]>;
 
-const deleteSnapshots = vi.fn<NonNullable<Parameters<typeof deleteProject>[2]>>(
-  async () => {},
-);
+const deleteSnapshots = vi.fn<
+  Parameters<typeof deleteProject>[1]["deleteWebhookSnapshots"]
+>(async () => {});
 
 type VideoAssets = { fileAssetId: string | null; posterAssetId: string | null };
 type FeedbackAssets = {
@@ -79,7 +79,16 @@ function fakeDb({
   } as unknown as FakeDb;
 }
 
-const input = { projectId: "project_1", userId: "user_1" };
+const input = {
+  projectId: "project_1",
+  actor: { kind: "user" as const, userId: "user_1" },
+};
+
+const asToken = (projectIds: string[]) => ({
+  projectId: "project_1",
+  actor: { kind: "api" as const, apiTokenId: "token_1" },
+  projectIds,
+});
 
 describe("deleteProject", () => {
   beforeEach(() => {
@@ -90,16 +99,16 @@ describe("deleteProject", () => {
   it("reports an unknown project as not found", async () => {
     const db = fakeDb({ project: null });
 
-    await expect(deleteProject(input, db, deleteSnapshots)).rejects.toThrow(
-      new NotFoundError("Project not found."),
-    );
+    await expect(
+      deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots }),
+    ).rejects.toThrow(new NotFoundError("Project not found."));
     expect(db.project.delete).not.toHaveBeenCalled();
   });
 
   it("frees the files of the Attachments of its Feedback and their Comments once the project is deleted", async () => {
     const db = fakeDb({ attachmentFiles: attachmentFilesOfProject });
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(db.attachment.findMany).toHaveBeenNthCalledWith(1, {
       where: {
@@ -122,18 +131,49 @@ describe("deleteProject", () => {
   it("refuses a caller who is neither owner nor admin of the organization", async () => {
     const db = fakeDb({ membership: null });
 
-    await expect(deleteProject(input, db, deleteSnapshots)).rejects.toThrow(
-      new ForbiddenError("Access denied."),
+    await expect(
+      deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots }),
+    ).rejects.toThrow(
+      new ForbiddenError("Only owners and admins can delete a Project."),
     );
     expect(db.project.delete).not.toHaveBeenCalled();
     expect(deleteAssets).not.toHaveBeenCalled();
     expect(deleteSnapshots).not.toHaveBeenCalled();
   });
 
+  it("lets an API token delete a Project it covers, with no membership asked", async () => {
+    const db = fakeDb({ membership: null });
+
+    await expect(
+      deleteProject(asToken(["project_1"]), {
+        db,
+        deleteWebhookSnapshots: deleteSnapshots,
+      }),
+    ).resolves.toEqual({ id: "project_1" });
+    expect(db.member.findFirst).not.toHaveBeenCalled();
+    expect(db.project.delete).toHaveBeenCalledWith({
+      where: { id: "project_1" },
+    });
+  });
+
+  it("reports a Project outside the token's coverage as not found, and deletes nothing", async () => {
+    const db = fakeDb();
+
+    await expect(
+      deleteProject(asToken(["project_2"]), {
+        db,
+        deleteWebhookSnapshots: deleteSnapshots,
+      }),
+    ).rejects.toThrow(new NotFoundError("Project not found."));
+    expect(db.project.delete).not.toHaveBeenCalled();
+    expect(deleteSnapshots).not.toHaveBeenCalled();
+    expect(deleteAssets).not.toHaveBeenCalled();
+  });
+
   it("removes the Webhook event snapshots of the project in its transaction, before deleting it", async () => {
     const db = fakeDb();
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(deleteSnapshots).toHaveBeenCalledWith(
       { projectId: "project_1" },
@@ -152,7 +192,9 @@ describe("deleteProject", () => {
       ],
     });
 
-    await expect(deleteProject(input, db, deleteSnapshots)).resolves.toEqual({
+    await expect(
+      deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots }),
+    ).resolves.toEqual({
       id: "project_1",
     });
     expect(db.project.delete).toHaveBeenCalledWith({
@@ -173,7 +215,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(db.video.findMany).toHaveBeenCalledWith({
       where: { projectId: "project_1" },
@@ -200,7 +242,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(db.feedback.findMany).toHaveBeenCalledWith({
       where: {
@@ -242,7 +284,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(deleteAssets).toHaveBeenCalledWith([
       "asset_1",
@@ -271,7 +313,7 @@ describe("deleteProject", () => {
       ],
     });
 
-    await deleteProject(input, db, deleteSnapshots);
+    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
 
     expect(deleteAssets).toHaveBeenCalledWith([
       "events_1",

@@ -7,7 +7,7 @@ import { ATTACHMENTS_PER_PARENT } from "../_helpers/attachment-types";
 import { canEditComment } from "../_helpers/comment-permissions";
 import { commentBodyError } from "../_helpers/comment-visibility";
 import { assertAttachable, attachAttachments } from "./_attachment-attach";
-import { freeAttachmentFiles } from "./_attachment-files";
+import { freeAttachmentFiles } from "@/server/storage/attachment-files";
 import { type CommentEditor, findCommentForEditor } from "./_comment-writer";
 
 type UpdateCommentChanges = {

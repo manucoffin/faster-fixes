@@ -1,13 +1,20 @@
-import { deleteStorageObjects } from "@/server/storage/objects";
 import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 
-import { getAttachmentObjectKey } from "./_attachment-read";
+import { deleteStorageObjects } from "./objects";
 
 // S3 accepts at most 1000 keys in one DeleteObjects request.
 const DELETE_BATCH_SIZE = 1000;
 
 type AttachmentFilesDb = Pick<typeof prisma, "attachment" | "asset">;
+
+/** Where an Attachment's file is stored: one key per Attachment, never reused. */
+export function getAttachmentObjectKey(attachment: {
+  organizationId: string;
+  id: string;
+}) {
+  return `attachments/${attachment.organizationId}/${attachment.id}/file`;
+}
 
 /** What it takes to free an Attachment's file once its row is gone. */
 export type AttachmentFile = {

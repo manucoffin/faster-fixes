@@ -1,38 +1,47 @@
+import { deleteAssets } from "@/server/storage/delete-assets";
 import {
   attachmentsUnderFeedback,
   findAttachmentFiles,
   freeAttachmentFiles,
-} from "@/app/_domains/feedback/_services/_attachment-files";
-import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
-import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { deleteAssets } from "@/server/storage/delete-assets";
+} from "@/server/storage/attachment-files";
 import { prisma } from "@workspace/db";
-import type { DeleteProjectInput } from "./delete-project.schema";
+import type { Prisma } from "@workspace/db/types";
 
+import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
+
+/**
+ * Clears the snapshots of the Webhook events about the Project and fails
+ * their Deliveries under way, in the deletion's transaction. The Webhooks
+ * domain owns it, so the caller passes it in.
+ */
+type DeleteProjectWebhookSnapshots = (
+  about: { projectId: string },
+  options: { db: Prisma.TransactionClient },
+) => Promise<void>;
+
+/**
+ * Deletes a Project with everything it holds: Feedback, Comments, Videos,
+ * Reviewers and their files. No Webhook event is published for what goes
+ * with it. The Project leaves the chosen list of every API token and Webhook
+ * endpoint through the database, and an emptied list never widens to every
+ * Project.
+ */
 export async function deleteProject(
-  { projectId, userId }: DeleteProjectInput & { userId: string },
-  db: typeof prisma = prisma,
-  deleteSnapshots: typeof deleteWebhookEventSnapshots = deleteWebhookEventSnapshots,
+  { projectId, ...editor }: { projectId: string } & ProjectEditor,
+  {
+    deleteWebhookSnapshots,
+    db = prisma,
+  }: {
+    deleteWebhookSnapshots: DeleteProjectWebhookSnapshots;
+    db?: typeof prisma;
+  },
 ) {
-  const project = await db.project.findUnique({ where: { id: projectId } });
-
-  if (!project) {
-    throw new NotFoundError("Project not found.");
-  }
-
-  // Membership in the Project's Organization needs the loaded Project, so the
-  // denial lives here rather than at the transport edge.
-  const membership = await db.member.findFirst({
-    where: {
-      organizationId: project.organizationId,
-      userId,
-      role: { in: ["owner", "admin"] },
-    },
-  });
-
-  if (!membership) {
-    throw new ForbiddenError("Access denied.");
-  }
+  await authorizeProjectEditor(
+    db,
+    projectId,
+    editor,
+    "Only owners and admins can delete a Project.",
+  );
 
   // The cascades only null each Asset reference or drop the audio segment rows,
   // so the screenshots, the Recordings with their audio segments and joined
@@ -66,7 +75,7 @@ export async function deleteProject(
   );
 
   await db.$transaction(async (tx) => {
-    await deleteSnapshots({ projectId }, { db: tx });
+    await deleteWebhookSnapshots({ projectId }, { db: tx });
     await tx.project.delete({ where: { id: projectId } });
   });
 
@@ -91,3 +100,5 @@ export async function deleteProject(
 
   return { id: projectId };
 }
+
+export type DeleteProjectOutput = Awaited<ReturnType<typeof deleteProject>>;

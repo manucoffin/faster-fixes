@@ -9,7 +9,7 @@ import {
   canDeleteComment,
   canRemoveFeedbackAttachment,
 } from "../_helpers/comment-permissions";
-import { freeAttachmentFiles } from "./_attachment-files";
+import { freeAttachmentFiles } from "@/server/storage/attachment-files";
 import { isUploadedBy } from "./_attachment-read";
 import { readMembership, readTokenName } from "./_comment-writer";
 

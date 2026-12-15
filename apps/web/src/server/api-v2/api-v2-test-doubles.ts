@@ -77,7 +77,7 @@ export const apiV2Prisma = {
     count: vi.fn(),
     groupBy: vi.fn(),
   },
-  asset: { deleteMany: vi.fn() },
+  asset: { deleteMany: vi.fn(), findMany: vi.fn() },
   comment: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -114,6 +114,7 @@ export const apiV2Prisma = {
     findMany: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   },
   member: { count: vi.fn(), findMany: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -124,6 +125,9 @@ export const apiV2Prisma = {
     findUnique: vi.fn(),
     update: vi.fn(),
   },
+  // The snapshot clearing a Project deletion runs in its transaction.
+  webhookEvent: { updateMany: vi.fn() },
+  webhookDelivery: { updateMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -276,6 +280,10 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.findUnique.mockResolvedValue(null);
   apiV2Prisma.project.create.mockReset();
   apiV2Prisma.project.update.mockReset();
+  apiV2Prisma.project.delete.mockReset();
+  apiV2Prisma.asset.findMany.mockResolvedValue([]);
+  apiV2Prisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  apiV2Prisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.member.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);

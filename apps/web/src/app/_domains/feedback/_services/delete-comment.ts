@@ -7,7 +7,10 @@ import {
   CommentAuthorKindEnum,
   CommentVisibilityEnum,
 } from "../_helpers/comment-visibility";
-import { findAttachmentFiles, freeAttachmentFiles } from "./_attachment-files";
+import {
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/server/storage/attachment-files";
 import { recheckAwaitingReplyAfterDeletion } from "./_awaiting-reply";
 import { type CommentEditor, findCommentForEditor } from "./_comment-writer";
 import type { DeleteCommentInput } from "./delete-comment.schema";

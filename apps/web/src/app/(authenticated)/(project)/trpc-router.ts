@@ -45,7 +45,8 @@ import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-
 import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
 import { updateReviewerEmail } from "./reviewers/_services/update-reviewer-email";
 import { UpdateReviewerEmailSchema } from "./reviewers/_services/update-reviewer-email.schema";
-import { deleteProject } from "./settings/_services/delete-project";
+import { deleteProject } from "@/app/_domains/project/_services/delete-project";
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
@@ -199,10 +200,13 @@ export const projectsRouter = router({
   delete: protectedProcedure
     .input(DeleteProjectSchema)
     .mutation(({ input, ctx }) =>
-      deleteProject({
-        projectId: input.projectId,
-        userId: ctx.session.user.id,
-      }),
+      deleteProject(
+        {
+          projectId: input.projectId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        },
+        { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+      ),
     ),
   // The key names the API key, not the Project the router already carries, so
   // it keeps the full service name.

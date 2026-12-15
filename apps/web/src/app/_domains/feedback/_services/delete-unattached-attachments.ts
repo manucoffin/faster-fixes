@@ -1,6 +1,6 @@
 import { prisma } from "@workspace/db";
 
-import { freeAttachmentFiles } from "./_attachment-files";
+import { freeAttachmentFiles } from "@/server/storage/attachment-files";
 
 const UNATTACHED_AFTER_MS = 24 * 60 * 60 * 1000;
 

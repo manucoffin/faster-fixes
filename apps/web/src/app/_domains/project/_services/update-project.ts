@@ -1,19 +1,8 @@
-import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
+import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
 import { projectReadSelect, toProjectRead } from "./_project-read";
-
-/**
- * Who changes a Project: an `owner` or `admin` of its Organization, or an API
- * token among the Projects it covers.
- */
-export type ProjectEditor =
-  | { actor: { kind: "user"; userId: string } }
-  | {
-      actor: { kind: "api"; apiTokenId: string };
-      /** The Projects the token covers: outside them a Project is missing. */
-      projectIds: string[];
-    };
 
 type UpdateProjectChanges = {
   projectId: string;
@@ -46,7 +35,12 @@ export async function updateProject(
   }: UpdateProjectChanges & ProjectEditor,
   db: typeof prisma = prisma,
 ) {
-  await authorizeProjectEdit(db, projectId, editor);
+  await authorizeProjectEditor(
+    db,
+    projectId,
+    editor,
+    "Only owners and admins can change the Project settings.",
+  );
 
   const data = {
     name,
@@ -88,40 +82,6 @@ export async function updateProject(
   });
 
   return toProjectRead(project);
-}
-
-async function authorizeProjectEdit(
-  db: typeof prisma,
-  projectId: string,
-  editor: ProjectEditor,
-) {
-  if ("projectIds" in editor && !editor.projectIds.includes(projectId)) {
-    throw new NotFoundError("Project not found.");
-  }
-
-  const project = await db.project.findUnique({
-    where: { id: projectId },
-    select: { organizationId: true },
-  });
-  if (!project) throw new NotFoundError("Project not found.");
-
-  if (editor.actor.kind === "user") {
-    // Membership in the Project's Organization needs the loaded Project, so
-    // the denial lives here rather than at the transport edge.
-    const membership = await db.member.findFirst({
-      where: {
-        organizationId: project.organizationId,
-        userId: editor.actor.userId,
-        role: { in: ["owner", "admin"] },
-      },
-      select: { id: true },
-    });
-    if (!membership) {
-      throw new ForbiddenError(
-        "Only owners and admins can change the Project settings.",
-      );
-    }
-  }
 }
 
 export type UpdateProjectOutput = Awaited<ReturnType<typeof updateProject>>;

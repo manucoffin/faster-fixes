@@ -3,7 +3,7 @@ import type { Prisma } from "@workspace/db/types";
 
 import type { Actor } from "../_types/actor";
 import { toActivityEntryRow } from "../_helpers/activity-actor";
-import type { AttachmentFile } from "./_attachment-files";
+import type { AttachmentFile } from "@/server/storage/attachment-files";
 
 type RemoveFeedbackAttachmentsInput = {
   feedbackId: string;

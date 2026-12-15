@@ -1,4 +1,7 @@
+import { getAttachmentObjectKey } from "@/server/storage/attachment-files";
 import { getStorageObjectUrl } from "@/server/storage/objects";
+
+export { getAttachmentObjectKey };
 
 import type { ActorOf } from "../_types/actor";
 import type { AttachmentLink } from "../_types/attachment-link";
@@ -36,14 +39,6 @@ export function uploaderWhere(uploader: AttachmentUploader) {
     case "api":
       return { uploaderKind: "api", uploaderTokenId: uploader.apiTokenId };
   }
-}
-
-/** Where an Attachment's file is stored: one key per Attachment, never reused. */
-export function getAttachmentObjectKey(attachment: {
-  organizationId: string;
-  id: string;
-}) {
-  return `attachments/${attachment.organizationId}/${attachment.id}/file`;
 }
 
 export const attachmentReadSelect = {

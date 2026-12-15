@@ -2,7 +2,7 @@ import {
   attachmentsUnderFeedback,
   findAttachmentFiles,
   freeAttachmentFiles,
-} from "@/app/_domains/feedback/_services/_attachment-files";
+} from "@/server/storage/attachment-files";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { deleteAssets } from "@/server/storage/delete-assets";
