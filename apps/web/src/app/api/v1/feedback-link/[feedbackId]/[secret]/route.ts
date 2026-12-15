@@ -43,6 +43,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
         pageUrl: feedback.pageUrl,
         screenshotUrl,
       },
+      replies: feedback.replies,
     },
     { headers: FEEDBACK_PAGE_HEADERS },
   );

@@ -7,12 +7,13 @@ import { prisma } from "@workspace/db";
 
 import { COMMENT_BODY_MAX_LENGTH } from "../_helpers/comment-visibility";
 import type { ActorOf } from "../_types/actor";
-import type { CommentVisibility } from "../_types/comment-visibility";
 import type { CreateCommentInput } from "./create-comment.schema";
 
 /**
- * Adds a Comment under a Feedback, whatever its Status, Archived included, and
- * never changes that Status. The author is the Member writing it; the copy of
+ * Adds a Comment under a Feedback, an Internal note or a Reply, whatever its
+ * Status, Archived included, and never changes that Status. A Reply is
+ * accepted under an imported Feedback too, though its Reviewer reads it in the
+ * Widget only. The author is the Member writing it; the copy of
  * their name keeps the Comment readable once they are gone.
  */
 export async function createComment(
@@ -21,10 +22,7 @@ export async function createComment(
     body,
     visibility,
     actor,
-  }: CreateCommentInput & {
-    visibility: CommentVisibility;
-    actor: ActorOf<"user">;
-  },
+  }: CreateCommentInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
 ) {
   // Checked here as well as in the schema, so every transport shares the rule.

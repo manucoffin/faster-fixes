@@ -57,6 +57,22 @@ describe("createComment", () => {
     });
   });
 
+  it("stores a Reply written by a Member and leaves the Status alone", async () => {
+    const db = fakeDb();
+
+    await createComment({ ...input, visibility: "reviewer" }, db);
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          visibility: "reviewer",
+          authorKind: "user",
+        }) as unknown,
+      }),
+    );
+    expect(db.feedback.update).not.toHaveBeenCalled();
+  });
+
   it("keeps the body as written, `@name` included", async () => {
     const db = fakeDb();
     const body = "  @sam can you check this?\n";

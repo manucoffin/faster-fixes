@@ -1,6 +1,7 @@
 import { prisma } from "@workspace/db";
 
 import { isFeedbackLinkSecretValid } from "../_helpers/feedback-link";
+import { reviewerRepliesQuery, toReviewerReplies } from "./_reviewer-reply";
 
 /**
  * The Feedback a Feedback link opens, shaped for its Reviewer, or null when
@@ -26,6 +27,7 @@ export async function findLinkedFeedback(
         select: { id: true, isActive: true, linkGeneration: true },
       },
       project: { select: { organization: { select: { name: true } } } },
+      comments: reviewerRepliesQuery,
     },
   });
 
@@ -50,6 +52,10 @@ export async function findLinkedFeedback(
     description: feedback.description,
     pageUrl: feedback.pageUrl,
     screenshot: feedback.screenshot,
+    replies: toReviewerReplies(
+      feedback.comments,
+      feedback.project.organization.name,
+    ),
   };
 }
 

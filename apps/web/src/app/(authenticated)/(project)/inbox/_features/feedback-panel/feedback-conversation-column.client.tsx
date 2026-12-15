@@ -93,7 +93,14 @@ export function FeedbackConversationColumn({
         })}
       </div>
 
-      <CommentComposer key={feedbackId} feedbackId={feedbackId} />
+      {conversationQuery.data && (
+        <CommentComposer
+          key={feedbackId}
+          feedbackId={feedbackId}
+          reviewerName={conversationQuery.data.feedback.reviewerName}
+          isImported={conversationQuery.data.feedback.origin === "import"}
+        />
+      )}
     </>
   );
 }

@@ -26,7 +26,7 @@ export function useCreateComment({
         });
       },
       onError: (error) => {
-        toast.error(error.message || "Failed to add the note.");
+        toast.error(error.message || "Failed to post the comment.");
       },
     }),
   );

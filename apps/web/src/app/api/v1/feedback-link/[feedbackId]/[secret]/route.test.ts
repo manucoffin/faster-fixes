@@ -47,6 +47,22 @@ function storedFeedback(overrides: Row = {}): Row {
       linkGeneration: LINK_GENERATION,
     },
     project: { organization: { name: "Acme Studio" } },
+    comments: [],
+    ...overrides,
+  };
+}
+
+function storedComment(overrides: Row = {}): Row {
+  return {
+    id: "comment_1",
+    visibility: "reviewer",
+    body: "",
+    createdAt: new Date("2026-12-14T10:00:00Z"),
+    authorKind: "user",
+    authorName: "",
+    authorUser: null,
+    authorReviewer: null,
+    authorToken: null,
     ...overrides,
   };
 }
@@ -119,7 +135,84 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
         pageUrl: "https://client.example/pricing",
         screenshotUrl: `https://storage.example.test/${SCREENSHOT_KEY}`,
       },
+      replies: [],
     });
+  });
+
+  it("shows the Replies oldest first, signed for the Reviewer, and never an Internal note", async () => {
+    stored = storedFeedback({
+      comments: [
+        storedComment({
+          id: "comment_1",
+          body: "Which browser was it?",
+          authorKind: "user",
+          authorName: "Alex Martin",
+          authorUser: { name: "Alex M." },
+        }),
+        storedComment({
+          id: "comment_2",
+          visibility: "internal",
+          body: "Probably the Safari bug again.",
+          authorKind: "user",
+          authorName: "Alex Martin",
+          authorUser: { name: "Alex M." },
+        }),
+        storedComment({
+          id: "comment_3",
+          body: "Fixed in the last deploy.",
+          authorKind: "api",
+          authorName: "CI bot",
+          authorToken: { name: "CI bot" },
+        }),
+        storedComment({
+          id: "comment_4",
+          body: "Thanks, I'll check.",
+          authorKind: "user",
+          authorName: "Sam Lee",
+          authorUser: null,
+        }),
+        storedComment({
+          id: "comment_5",
+          body: "Chrome on Android.",
+          authorKind: "reviewer",
+          authorName: "Jane",
+          authorReviewer: { name: "Jane Client" },
+        }),
+      ],
+    });
+
+    const body = (await (await readFeedbackPage()).json()) as {
+      replies: unknown[];
+    };
+
+    expect(body.replies).toEqual([
+      {
+        id: "comment_1",
+        body: "Which browser was it?",
+        createdAt: "2026-12-14T10:00:00.000Z",
+        author: { kind: "team", name: "Alex M." },
+      },
+      {
+        id: "comment_3",
+        body: "Fixed in the last deploy.",
+        createdAt: "2026-12-14T10:00:00.000Z",
+        author: { kind: "team", name: "Acme Studio" },
+      },
+      {
+        id: "comment_4",
+        body: "Thanks, I'll check.",
+        createdAt: "2026-12-14T10:00:00.000Z",
+        author: { kind: "team", name: "Sam Lee" },
+      },
+      {
+        id: "comment_5",
+        body: "Chrome on Android.",
+        createdAt: "2026-12-14T10:00:00.000Z",
+        author: { kind: "reviewer", name: "Jane Client" },
+      },
+    ]);
+    expect(JSON.stringify(body)).not.toContain("CI bot");
+    expect(JSON.stringify(body)).not.toContain("Safari");
   });
 
   it("answers a Feedback with no Screenshot with a null URL", async () => {

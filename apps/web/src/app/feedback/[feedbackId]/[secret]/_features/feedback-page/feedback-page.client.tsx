@@ -2,11 +2,14 @@
 
 import { AppLogo } from "@/app/_components/app-logo";
 import { PublicMessage } from "@/app/_components/public-message";
+import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
 import { FeedbackStatusPill } from "@/app/_domains/feedback/_components/feedback-status-pill";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { cn } from "@workspace/ui/lib/utils";
+import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
@@ -106,7 +109,50 @@ function FeedbackPageContent({ data }: FeedbackPageContentProps) {
           </Button>
         </div>
       ) : null}
+
+      {data.replies.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold">Replies</h2>
+          <ol className="flex flex-col gap-3">
+            {data.replies.map((reply) => (
+              <li key={reply.id}>
+                <FeedbackPageReply reply={reply} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </FeedbackPageShell>
+  );
+}
+
+type FeedbackPageReplyProps = {
+  reply: FeedbackPageData["replies"][number];
+};
+
+function FeedbackPageReply({ reply }: FeedbackPageReplyProps) {
+  const createdAt = new Date(reply.createdAt);
+
+  return (
+    <article
+      className={cn(
+        "flex flex-col gap-1.5 rounded-lg border px-3 py-2",
+        reply.author.kind === "reviewer" ? "bg-muted/50" : "bg-background",
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">
+          {reply.author.kind === "reviewer" ? "You" : reply.author.name}
+        </span>
+        <time
+          dateTime={createdAt.toISOString()}
+          title={createdAt.toLocaleString()}
+        >
+          {format(createdAt, "PP, p")}
+        </time>
+      </header>
+      <CommentMarkdown body={reply.body} />
+    </article>
   );
 }
 

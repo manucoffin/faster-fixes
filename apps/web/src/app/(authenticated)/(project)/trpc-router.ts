@@ -398,14 +398,14 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
-    // An Internal note: the Reply comes with its own button in a later slice.
+    // An Internal note or a Reply: every Member may write both.
     createComment: protectedProcedure
       .input(CreateCommentSchema)
       .mutation(({ input, ctx }) =>
         createComment({
           feedbackId: input.feedbackId,
           body: input.body,
-          visibility: "internal",
+          visibility: input.visibility,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
