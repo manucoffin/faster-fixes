@@ -93,7 +93,9 @@ export function ReviewersTable({
                       />
                     )}
                     <RegenerateReviewerTokenButton
+                      projectId={projectId}
                       reviewerId={reviewer.id}
+                      email={reviewer.email}
                       reviewerName={reviewer.name}
                       onRegenerated={onTokenRegenerated}
                     />

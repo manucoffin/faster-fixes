@@ -1,5 +1,6 @@
 "use client";
 
+import { describeUnsentInvite } from "@/app/(authenticated)/(project)/reviewers/_helpers/describe-unsent-invite";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
@@ -28,11 +29,7 @@ export function SendReviewerInviteButton({
         if (!result.sent) {
           // The Email ceiling never refuses the action: nothing left, and the
           // Member needs to know why.
-          toast.warning(
-            result.resetsAt
-              ? `The invite was not sent. Your organization reached its email limit, which resets on ${formatDay(result.resetsAt)}.`
-              : "The invite was not sent. Your organization reached its email limit.",
-          );
+          toast.warning(describeUnsentInvite(result));
           return;
         }
         await queryClient.invalidateQueries(
@@ -57,12 +54,4 @@ export function SendReviewerInviteButton({
       {invited ? "Resend invite" : "Send invite"}
     </Button>
   );
-}
-
-function formatDay(date: Date) {
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
 }

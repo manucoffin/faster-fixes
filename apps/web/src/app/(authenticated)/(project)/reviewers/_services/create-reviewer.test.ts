@@ -6,6 +6,7 @@ import { createReviewer } from "./create-reviewer";
 import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
 
 type FakeDb = NonNullable<Parameters<typeof createReviewer>[1]>;
+type InviteDeps = NonNullable<Parameters<typeof createReviewer>[2]>;
 
 type FakeReviewer = {
   id: string;
@@ -234,5 +235,157 @@ describe("createReviewer", () => {
       ),
     ).rejects.toThrow(new NotFoundError("Project not found."));
     expect(db.reviewer.create).not.toHaveBeenCalled();
+  });
+
+  describe('with "Send the link by email"', () => {
+    const NOW = new Date("2026-12-15T12:00:00.000Z");
+    const withAddress = { ...input, email: "marie@example.com" };
+
+    /**
+     * The created Reviewer kept in memory, so the Invite email that leaves
+     * with the creation reads it, with the ceilings and the emails handed to
+     * the background function collected.
+     */
+    function fakeWorld({
+      emailCeilingReached = false,
+      inviteCeilingReached = false,
+    } = {}) {
+      let stored: Record<string, unknown> | null = null;
+      const units: string[] = [];
+      const events: { reviewerId: string; invitedByUserId?: string }[] = [];
+
+      const db = {
+        project: { findUnique: vi.fn().mockResolvedValue(project) },
+        member: { findFirst: vi.fn().mockResolvedValue({ id: "member_1" }) },
+        reviewer: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+            stored = {
+              id: "reviewer_1",
+              videoId: null,
+              isActive: true,
+              stoppedEmailFingerprints: [],
+              linkGeneration: "gen_1",
+              invitedAt: null,
+              invitedLinkGeneration: null,
+              ...data,
+            };
+            return { ...stored };
+          }),
+          findUnique: vi.fn(async () => (stored ? { ...stored } : null)),
+          updateMany: vi.fn(async ({ data }: { data: object }) => {
+            Object.assign(stored!, data);
+            return { count: 1 };
+          }),
+        },
+      } as unknown as FakeDb;
+
+      const inviteDeps: InviteDeps = {
+        now: () => NOW,
+        readEmailCeiling: async () => ({
+          allowed: !emailCeilingReached,
+          resetsAt: new Date("2027-01-01T00:00:00.000Z"),
+        }),
+        chargeInviteCeiling: async () => ({
+          allowed: !inviteCeilingReached,
+          limit: 20,
+          remaining: inviteCeilingReached ? 0 : 19,
+          resetAt: NOW.getTime() + 60 * 60 * 1000,
+          retryAfterSeconds: 0,
+        }),
+        recordUnit: async (organizationId) => {
+          units.push(organizationId);
+        },
+        sendEvent: async (data) => {
+          events.push(data);
+        },
+      };
+
+      return { db, inviteDeps, units, events, stored: () => stored };
+    }
+
+    it("sends nothing when the box is unchecked", async () => {
+      const { db, inviteDeps, events, units, stored } = fakeWorld();
+
+      const result = await createReviewer(withAddress, db, inviteDeps);
+
+      expect(result.invite).toBeNull();
+      expect(events).toEqual([]);
+      expect(units).toEqual([]);
+      expect(stored()).toMatchObject({ invitedAt: null });
+    });
+
+    it("sends the Invite email with the creation, counted by the Email ceiling", async () => {
+      const { db, inviteDeps, events, units, stored } = fakeWorld();
+
+      const result = await createReviewer(
+        { ...withAddress, sendInvite: true },
+        db,
+        inviteDeps,
+      );
+
+      expect(result.invite).toEqual({ sent: true, invitedAt: NOW });
+      expect(events).toEqual([
+        { reviewerId: "reviewer_1", invitedByUserId: "user_1" },
+      ]);
+      expect(units).toEqual(["org_1"]);
+      expect(stored()).toMatchObject({ invitedAt: NOW });
+    });
+
+    it("sends nothing without an address, even with the box checked", async () => {
+      const { db, inviteDeps, events } = fakeWorld();
+
+      const result = await createReviewer(
+        { ...input, sendInvite: true },
+        db,
+        inviteDeps,
+      );
+
+      expect(result.invite).toBeNull();
+      expect(events).toEqual([]);
+    });
+
+    it("creates the Reviewer and says why when the Email ceiling is reached", async () => {
+      const { db, inviteDeps, events, units, stored } = fakeWorld({
+        emailCeilingReached: true,
+      });
+
+      const result = await createReviewer(
+        { ...withAddress, sendInvite: true },
+        db,
+        inviteDeps,
+      );
+
+      expect(result.id).toBe("reviewer_1");
+      expect(result.invite).toEqual({
+        sent: false,
+        reason: "email_ceiling_reached",
+        resetsAt: new Date("2027-01-01T00:00:00.000Z"),
+      });
+      expect(events).toEqual([]);
+      expect(units).toEqual([]);
+      expect(stored()).toMatchObject({ invitedAt: null });
+    });
+
+    it("creates the Reviewer and says the email was not sent when the Invite email ceiling is reached", async () => {
+      const { db, inviteDeps, events, stored } = fakeWorld({
+        inviteCeilingReached: true,
+      });
+
+      const result = await createReviewer(
+        { ...withAddress, sendInvite: true },
+        db,
+        inviteDeps,
+      );
+
+      expect(result.shareUrl).toEqual(expect.any(String));
+      expect(result.invite).toMatchObject({
+        sent: false,
+        reason: "invite_email_ceiling_reached",
+        message: expect.stringContaining("daily limit of invite emails"),
+      });
+      expect(events).toEqual([]);
+      expect(stored()).toMatchObject({ invitedAt: null });
+    });
   });
 });

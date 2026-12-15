@@ -17,7 +17,13 @@ An `owner` or `admin` adds an address when creating a reviewer, or later with **
 
 ## The Invite email
 
-The Invite email sends a reviewer their review link. It leaves only when you ask for it: from the Reviewers list, **Send invite**, then **Resend invite** once a first one was sent. The list shows when the reviewer was last invited.
+The Invite email sends a reviewer their review link. It leaves only when you ask for it, in one of three ways:
+
+- **Send the link by email** when you create a reviewer with an email address. The box is unchecked by default.
+- **Send invite** in the Reviewers list, then **Resend invite** once a first one was sent.
+- **Send the link by email** in the **New link** confirmation, to replace a link and send the new one in one action. **New link** never sends anything by itself.
+
+The list shows when the reviewer was last invited.
 
 The email comes from "&lt;Your organization&gt; via Faster Fixes". It says who invites the reviewer, for which website (the project's name and domain), and what they will receive afterwards. Its button holds the review link, always built on the project's domain.
 
@@ -38,6 +44,8 @@ Every Invite email carries a [Stop link](#stopping-the-emails) and a link to a p
 | The organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers) | Not refused, but nothing is sent until the period resets, and the dashboard says so. |
 
 A resend always carries the same link as the first email, so both work. The link only changes with **New link**.
+
+When the email goes with a creation or a **New link**, the reviewer is created or the link replaced whatever happens to the email: if it cannot leave, the dashboard says why. An Invite email sent with **New link** carries a new link, so the 24-hour rule does not apply to it, but it still counts against both ceilings.
 
 ## When the team replies
 

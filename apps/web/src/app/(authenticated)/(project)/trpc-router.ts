@@ -233,6 +233,7 @@ export const projectsRouter = router({
           projectId: input.projectId,
           name: input.name,
           email: input.email,
+          sendInvite: input.sendInvite,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
@@ -266,7 +267,8 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         regenerateReviewerToken({
           reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
+          sendInvite: input.sendInvite,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     restore: protectedProcedure
