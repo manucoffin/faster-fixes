@@ -42,6 +42,7 @@ export async function listReviewers(
     name: r.name,
     email: r.email,
     emailsStopped: areReviewerEmailsStopped(r),
+    invitedAt: r.invitedAt,
     canHoldEmail: r.feedback.length === 0,
     hasLink:
       buildReviewerLink({

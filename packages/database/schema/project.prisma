@@ -74,6 +74,10 @@ model Reviewer {
   // Keyed fingerprints of the addresses that used the Stop link, never the
   // addresses themselves. An address whose fingerprint is here gets nothing.
   stoppedEmailFingerprints String[] @default([])
+  // When an Invite email was last requested, and the link generation value it
+  // carried: the 24-hour rule applies to sending the same link again only.
+  invitedAt                DateTime?
+  invitedLinkGeneration    String?
 
   feedback        Feedback[]
   comments        Comment[]

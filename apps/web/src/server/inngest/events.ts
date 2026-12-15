@@ -75,6 +75,20 @@ export const narratedRecordingLimitReachedEvent = eventType(
   { schema: z.object({ organizationId: z.string() }) },
 );
 
+// Emitted once an Invite email was requested and counted, so the email leaves
+// with retries off the request's path. The handler rebuilds the Reviewer link
+// itself: the bare token never travels in an event.
+export const reviewerInviteEmailRequestedEvent = eventType(
+  "reviewer/invite-email.requested",
+  {
+    schema: z.object({
+      reviewerId: z.string(),
+      // The Member who sent it, its Reply-To. Absent when an API token sent it.
+      invitedByUserId: z.string().optional(),
+    }),
+  },
+);
+
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),
 });

@@ -18,6 +18,7 @@ import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
 import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
+import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
 
 type ReviewersTableProps = {
   projectId: string;
@@ -52,6 +53,11 @@ export function ReviewersTable({
                   <Badge variant="outline">Emails stopped</Badge>
                 )}
               </div>
+              {reviewer.invitedAt && (
+                <div className="text-xs">
+                  Invited {formatInvitedAt(reviewer.invitedAt)}
+                </div>
+              )}
             </TableCell>
             <TableCell>
               {reviewer.isActive ? (
@@ -77,6 +83,14 @@ export function ReviewersTable({
                       <CopyReviewerLinkButton reviewerId={reviewer.id} />
                     ) : (
                       <ReviewerLinkUnavailableNote />
+                    )}
+                    {reviewer.email && (
+                      <SendReviewerInviteButton
+                        projectId={projectId}
+                        reviewerId={reviewer.id}
+                        email={reviewer.email}
+                        invited={reviewer.invitedAt !== null}
+                      />
                     )}
                     <RegenerateReviewerTokenButton
                       reviewerId={reviewer.id}
@@ -109,4 +123,12 @@ export function ReviewersTable({
       </TableBody>
     </Table>
   );
+}
+
+function formatInvitedAt(date: Date) {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }

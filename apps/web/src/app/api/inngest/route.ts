@@ -15,6 +15,7 @@ import { refreshJiraWebhooks } from "@/app/_domains/integration/_services/jira/r
 import { scanTestimonialRequests } from "@/app/_domains/testimonial/_services/scan-testimonial-requests.inngest";
 import { sendTestimonialRequestSequence } from "@/app/_domains/testimonial/_services/send-testimonial-request-sequence.inngest";
 import { processNarratedRecording } from "@/app/_domains/feedback/_services/process-narrated-recording.inngest";
+import { deliverReviewerInviteEmail } from "@/app/_domains/project/_services/deliver-reviewer-invite-email.inngest";
 import { notifyNarratedRecordingLimitReached } from "@/app/_domains/subscription/_services/notify-narrated-recording-limit-reached.inngest";
 import { reapAbandonedVideoUploads } from "@/app/_domains/video/_services/reap-abandoned-video-uploads.inngest";
 import { sendWelcomeEmail } from "@/app/_domains/user/_services/send-welcome-email.inngest";
@@ -71,6 +72,7 @@ export const { GET, POST, PUT } = serve({
     reapAbandonedVideoUploads,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
+    deliverReviewerInviteEmail,
     publishFeedbackCreated,
     publishFeedbackStatusChanged,
     deliverWebhookDelivery,

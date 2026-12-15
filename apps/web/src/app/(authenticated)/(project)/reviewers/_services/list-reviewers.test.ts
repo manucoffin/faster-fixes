@@ -16,6 +16,7 @@ type FakeReviewer = {
   videoId: string | null;
   email: string | null;
   stoppedEmailFingerprints: string[];
+  invitedAt: Date | null;
   feedback: { id: string }[];
   _count: { feedback: number };
 };
@@ -30,6 +31,7 @@ function reviewer(
     name: id,
     email: null,
     stoppedEmailFingerprints: [],
+    invitedAt: null,
     feedback: [],
     token: `token_${id}`,
     tokenEncrypted: null,
@@ -160,6 +162,21 @@ describe("listReviewers", () => {
       ["stopped", true],
       ["new_address", false],
       ["no_address", false],
+    ]);
+  });
+
+  it("says when each Reviewer was last invited", async () => {
+    const invitedAt = new Date("2026-12-14T09:00:00Z");
+    const db = fakeDb({ id: "member_1" }, [
+      reviewer("invited", null, { email: "a@example.com", invitedAt }),
+      reviewer("never", null, { email: "b@example.com" }),
+    ]);
+
+    const result = await listReviewers(input, db);
+
+    expect(result.map((r) => [r.id, r.invitedAt])).toEqual([
+      ["invited", invitedAt],
+      ["never", null],
     ]);
   });
 });
