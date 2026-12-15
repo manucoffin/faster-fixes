@@ -25,6 +25,15 @@ export function useDismissAwaitingReply({
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.feedback.list.pathKey(),
           }),
+          // The sidebar badge and the Archive tab show it too.
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.countToHandle.pathKey(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.listArchived.pathKey(),
+          }),
         ]),
       onError: (error) => {
         toast.error(error.message || "Failed to clear the reply.");

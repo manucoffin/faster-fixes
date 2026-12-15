@@ -23,6 +23,7 @@ import { NarratedRecordingChip } from "../../_components/narrated-recording-chip
 import { getPageAfterRemoval } from "../../_helpers/archive-deletion";
 import type { ListArchivedFeedbackOutput } from "../../_services/list-archived-feedback";
 import { ColumnSelectCheckbox } from "../kanban/column-select-checkbox.client";
+import { AwaitingReplyChip } from "../kanban/kanban-card-parts";
 import { ArchiveSelectionToolbar } from "./archive-selection-toolbar.client";
 import { ArchivedFeedbackActionsDropdown } from "./archived-feedback-actions-dropdown.client";
 import { useDeleteArchivedFeedback } from "./use-delete-archived-feedback";
@@ -171,6 +172,9 @@ export function ArchiveTab({ projectId }: ArchiveTabProps) {
             <NarratedRecordingChip
               durationMs={row.original.recording.durationMs}
             />
+          )}
+          {row.original.awaitingReplySince && (
+            <AwaitingReplyChip since={row.original.awaitingReplySince} />
           )}
         </div>
       ),

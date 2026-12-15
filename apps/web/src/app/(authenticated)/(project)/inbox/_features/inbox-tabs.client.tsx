@@ -19,7 +19,12 @@ import {
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
 import { AlertCircle, Archive, Inbox, SquareKanban } from "lucide-react";
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
+import {
+  parseAsBoolean,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryState,
+} from "nuqs";
 import * as React from "react";
 import {
   BOARD_SORTS,
@@ -55,12 +60,27 @@ export function InboxTabs() {
     "sort",
     parseAsStringLiteral(BOARD_SORTS).withDefault(DEFAULT_BOARD_SORT),
   );
+  const [isAwaitingReplyOnly, setIsAwaitingReplyOnly] = useQueryState(
+    "awaitingReply",
+    parseAsBoolean.withDefault(false),
+  );
   const [selectedFeedbackId, setSelectedFeedbackId] =
     useQueryState("feedbackId");
 
   const feedbackQuery = useQuery(
     trpc.authenticated.projects.feedback.list.queryOptions({ projectId }),
   );
+  // The sidebar badge reads the same count, so the dot costs no extra request.
+  const toHandleCountQuery = useQuery(
+    trpc.authenticated.projects.feedback.countToHandle.queryOptions({
+      projectId,
+    }),
+  );
+  const hasArchivedAwaitingReply =
+    (toHandleCountQuery.data?.archivedAwaitingReplyCount ?? 0) > 0;
+  const toggleAwaitingReplyOnly = (next: boolean) =>
+    // The default stays out of the URL.
+    void setIsAwaitingReplyOnly(next || null);
 
   const gitHubLinkQuery = useQuery(
     trpc.authenticated.projects.github.getLink.queryOptions({ projectId }),
@@ -97,6 +117,13 @@ export function InboxTabs() {
             <TabsTrigger value="archive">
               <Archive className="mr-1.5 size-4" />
               Archive
+              {hasArchivedAwaitingReply && (
+                <span
+                  role="img"
+                  aria-label="Holds feedback awaiting reply"
+                  className="ml-1.5 size-1.5 rounded-full bg-violet-500"
+                />
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -109,6 +136,8 @@ export function InboxTabs() {
               }
               sort={sort}
               onSortChange={setSort}
+              isAwaitingReplyOnly={isAwaitingReplyOnly}
+              onAwaitingReplyOnlyChange={toggleAwaitingReplyOnly}
             />
           )}
         </div>
@@ -165,6 +194,8 @@ export function InboxTabs() {
                 feedback={feedback}
                 source={source}
                 sort={sort}
+                isAwaitingReplyOnly={isAwaitingReplyOnly}
+                onAwaitingReplyOnlyChange={toggleAwaitingReplyOnly}
                 onSelectFeedback={(id) => setSelectedFeedbackId(id)}
               />
             ),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getAwaitingReplySummary,
   getBoardSummary,
   getWaitingDays,
   isWaitingTooLong,
@@ -96,5 +97,32 @@ describe("getBoardSummary", () => {
       unassignedNewCount: 0,
       oldestNewWaitingDays: 0,
     });
+  });
+});
+
+describe("getAwaitingReplySummary", () => {
+  it("counts the Awaiting reply Feedback of the board and finds the longest wait", () => {
+    expect(
+      getAwaitingReplySummary([
+        { status: "new", awaitingReplySince: daysAgo(1) },
+        { status: "resolved", awaitingReplySince: daysAgo(4) },
+        { status: "in_progress", awaitingReplySince: null },
+      ]),
+    ).toEqual({ count: 2, oldestSince: daysAgo(4) });
+  });
+
+  it("leaves Archived Feedback to the Archive tab", () => {
+    expect(
+      getAwaitingReplySummary([
+        { status: "archived", awaitingReplySince: daysAgo(9) },
+        { status: "new", awaitingReplySince: daysAgo(1) },
+      ]),
+    ).toEqual({ count: 1, oldestSince: daysAgo(1) });
+  });
+
+  it("has no wait when nothing is Awaiting reply", () => {
+    expect(
+      getAwaitingReplySummary([{ status: "new", awaitingReplySince: null }]),
+    ).toEqual({ count: 0, oldestSince: null });
   });
 });

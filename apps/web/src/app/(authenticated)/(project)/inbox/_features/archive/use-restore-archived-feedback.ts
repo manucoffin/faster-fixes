@@ -30,7 +30,7 @@ export function useRestoreArchivedFeedback({
         }),
       }),
       queryClient.invalidateQueries({
-        queryKey: trpc.authenticated.projects.feedback.countNew.queryKey({
+        queryKey: trpc.authenticated.projects.feedback.countToHandle.queryKey({
           projectId,
         }),
       }),

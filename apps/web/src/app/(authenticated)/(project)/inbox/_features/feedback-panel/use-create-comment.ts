@@ -29,6 +29,15 @@ export function useCreateComment({
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.feedback.list.pathKey(),
           }),
+          // The sidebar badge and the Archive tab show it too.
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.countToHandle.pathKey(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.listArchived.pathKey(),
+          }),
         ]);
       },
       onError: (error) => {

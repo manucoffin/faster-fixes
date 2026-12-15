@@ -27,6 +27,7 @@ import {
 import { BulkActionToolbar } from "../actions-toolbar/bulk-action-toolbar.client";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { readDropStatus } from "../../_helpers/board-drop-target";
+import { getAwaitingReplySummary } from "../../_helpers/board-summary";
 import { BoardSummaryStrip } from "./board-summary-strip";
 import { KanbanCardOverlay } from "./kanban-card.client";
 import { KanbanColumnBody } from "./kanban-column.client";
@@ -38,6 +39,8 @@ type KanbanBoardProps = {
   feedback: FeedbackItem[];
   source: BoardSource;
   sort: BoardSort;
+  isAwaitingReplyOnly: boolean;
+  onAwaitingReplyOnlyChange: (isAwaitingReplyOnly: boolean) => void;
   onSelectFeedback: (id: string) => void;
 };
 
@@ -70,6 +73,8 @@ export function KanbanBoard({
   feedback,
   source,
   sort,
+  isAwaitingReplyOnly,
+  onAwaitingReplyOnlyChange,
   onSelectFeedback,
 }: KanbanBoardProps) {
   const { updateStatus, bulkUpdateStatus, moveFeedback } =
@@ -90,12 +95,21 @@ export function KanbanBoard({
     }),
   );
 
-  const filtered = React.useMemo(
+  // The board under every filter but Awaiting reply: the summary cell counts
+  // from it, so its count holds still while its own filter toggles.
+  const onBoard = React.useMemo(
     () =>
       feedback.filter(
         (f) => f.status !== "archived" && matchesBoardSource(f, source),
       ),
     [feedback, source],
+  );
+  const filtered = React.useMemo(
+    () =>
+      isAwaitingReplyOnly
+        ? onBoard.filter((f) => f.awaitingReplySince !== null)
+        : onBoard,
+    [onBoard, isAwaitingReplyOnly],
   );
 
   const grouped = React.useMemo(() => {
@@ -218,6 +232,9 @@ export function KanbanBoard({
         <BoardSummaryStrip
           columns={COLUMNS}
           feedback={filtered}
+          awaitingReply={getAwaitingReplySummary(onBoard)}
+          isAwaitingReplyOnly={isAwaitingReplyOnly}
+          onAwaitingReplyOnlyChange={onAwaitingReplyOnlyChange}
           selectedIds={selectedIds}
           onToggleSelectAll={handleToggleSelectAll}
         />

@@ -101,10 +101,10 @@ import { updateProjectSlackLink } from "./settings/_services/update-project-slac
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
-import { countNewFeedback } from "./inbox/_services/count-new-feedback";
+import { countFeedbackToHandle } from "./inbox/_services/count-feedback-to-handle";
 import { getFeedbackShareLink } from "./inbox/_services/get-feedback-share-link";
 import { GetFeedbackShareLinkSchema } from "./inbox/_services/get-feedback-share-link.schema";
-import { CountNewFeedbackSchema } from "./inbox/_services/count-new-feedback.schema";
+import { CountFeedbackToHandleSchema } from "./inbox/_services/count-feedback-to-handle.schema";
 import { createGitHubIssueForFeedback } from "./inbox/_services/create-github-issue-for-feedback";
 import { CreateGitHubIssueForFeedbackSchema } from "./inbox/_services/create-github-issue-for-feedback.schema";
 import { createJiraIssueForFeedback } from "./inbox/_services/create-jira-issue-for-feedback";
@@ -326,10 +326,10 @@ export const projectsRouter = router({
         userId: ctx.session.user.id,
       }),
     ),
-    countNew: protectedProcedure
-      .input(CountNewFeedbackSchema)
+    countToHandle: protectedProcedure
+      .input(CountFeedbackToHandleSchema)
       .query(({ input, ctx }) =>
-        countNewFeedback({
+        countFeedbackToHandle({
           projectId: input.projectId,
           userId: ctx.session.user.id,
         }),
