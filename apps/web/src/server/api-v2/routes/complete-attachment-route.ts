@@ -7,6 +7,7 @@ import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { ProblemSchema } from "../problem";
 import { ProblemError } from "../problem-error";
 import {
+  API_ATTACHMENT_URL_EXPIRES_IN,
   ATTACHMENT_EXAMPLE,
   AttachmentPathSchema,
   AttachmentSchema,
@@ -80,6 +81,7 @@ export async function finishAttachment(
     const attachment = await completeAttachment({
       attachmentId,
       uploader: { kind: "api", apiTokenId: apiToken.id },
+      urlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
     });
     return serializeAttachment(attachment);
   } catch (error) {

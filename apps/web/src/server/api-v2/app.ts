@@ -27,6 +27,10 @@ import {
   deleteCommentRoute,
   removeComment,
 } from "./routes/delete-comment-route";
+import {
+  getAttachmentRoute,
+  readAttachment,
+} from "./routes/get-attachment-route";
 import { getCommentRoute, readComment } from "./routes/get-comment-route";
 import {
   getFeedbackRoute,
@@ -188,3 +192,7 @@ apiV2App.openapi(completeAttachmentRoute, async (c) => {
   );
   return c.json(attachment, 200);
 });
+
+apiV2App.openapi(getAttachmentRoute, async (c) =>
+  c.json(await readAttachment(c.req.valid("param").id, c.get("apiToken")), 200),
+);

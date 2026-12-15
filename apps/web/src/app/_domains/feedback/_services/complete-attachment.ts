@@ -19,22 +19,27 @@ import {
   type AttachmentUploader,
   attachmentReadSelect,
   getAttachmentObjectKey,
-  toAttachmentRead,
+  toSignedAttachmentRead,
   uploaderWhere,
 } from "./_attachment-read";
 
 /**
  * Completes an upload: the first bytes of the stored file are compared with
  * the declared type, and the file is recorded as the Attachment's Asset,
- * which becomes `ready`. Called again on a `ready` Attachment, it answers the
- * same. Only the uploader completes it: to anyone else it does not exist.
- * Content that does not match removes the file and the Attachment.
+ * which becomes `ready`, with a signed read of its file valid `urlExpiresIn`
+ * seconds. Called again on a `ready` Attachment, it answers the same. Only
+ * the uploader completes it: to anyone else it does not exist. Content that does not match removes the file and the Attachment.
  */
 export async function completeAttachment(
   {
     attachmentId,
     uploader,
-  }: { attachmentId: string; uploader: AttachmentUploader },
+    urlExpiresIn,
+  }: {
+    attachmentId: string;
+    uploader: AttachmentUploader;
+    urlExpiresIn: number;
+  },
   db: typeof prisma = prisma,
 ) {
   const row = await db.attachment.findFirst({
@@ -42,7 +47,7 @@ export async function completeAttachment(
     select: attachmentReadSelect,
   });
   if (!row) throw new NotFoundError("Attachment not found.");
-  if (row.state === "ready") return toAttachmentRead(row);
+  if (row.state === "ready") return toSignedAttachmentRead(row, urlExpiresIn);
 
   const key = getAttachmentObjectKey(row);
   const sample = await getStorageObjectStart(
@@ -83,7 +88,7 @@ export async function completeAttachment(
     },
     select: attachmentReadSelect,
   });
-  return toAttachmentRead(ready);
+  return toSignedAttachmentRead(ready, urlExpiresIn);
 }
 
 // Best-effort: the Attachment goes even when storage refuses, and the file is

@@ -1291,11 +1291,18 @@
           },
           "body": {
             "type": "string",
-            "description": "Markdown, as written. 10,000 characters at most.",
+            "description": "Markdown, as written. 10,000 characters at most. Empty when the Comment carries Attachments and no text.",
             "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
           },
           "author": {
             "$ref": "#/components/schemas/Actor"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "The files of the Comment, oldest first, each with a signed `url` that works for 5 minutes. Empty when there is none."
           },
           "edited_at": {
             "type": [
@@ -1330,6 +1337,7 @@
           "visibility",
           "body",
           "author",
+          "attachments",
           "edited_at",
           "notified_at",
           "created_at",
@@ -1537,95 +1545,6 @@
         ],
         "description": "Faster Fixes itself. Never the author of a Comment."
       },
-      "CommentCreate": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 10000,
-            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
-            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
-          },
-          "visibility": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CommentVisibility"
-              },
-              {
-                "description": "`internal` (the default) for an Internal note, `reviewer` for a Reply, which also needs `comments:reply`."
-              }
-            ]
-          },
-          "notify": {
-            "type": "boolean",
-            "default": true,
-            "description": "`false` keeps a Reply silent: no Reviewer notification ever carries it, and its `notified_at` stays `null`. `true` (the default) lets it reach the Reviewer when the Project emails them. Accepted on an Internal note, where it changes nothing.",
-            "example": true
-          }
-        },
-        "required": [
-          "body"
-        ],
-        "additionalProperties": false
-      },
-      "CommentUpdate": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 10000,
-            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
-            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
-          }
-        },
-        "additionalProperties": false
-      },
-      "AttachmentUpload": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Attachment"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "upload_url": {
-                "type": "string",
-                "description": "Send the file here with one `PUT` whose `Content-Type` and `Content-Length` are exactly the declared ones. Any other request is refused by the storage.",
-                "example": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…"
-              },
-              "upload_url_expires_at": {
-                "type": "string",
-                "description": "When `upload_url` stops working, 15 minutes after creation. ISO 8601, UTC.",
-                "example": "2026-12-15T10:15:00.000Z"
-              }
-            },
-            "required": [
-              "upload_url",
-              "upload_url_expires_at"
-            ]
-          }
-        ]
-      },
-      "AttachmentContentType": {
-        "type": "string",
-        "enum": [
-          "image/png",
-          "image/jpeg",
-          "image/webp",
-          "image/gif",
-          "application/pdf",
-          "text/plain",
-          "text/csv",
-          "application/json",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-        ],
-        "description": "The closed list of types an Attachment may have: PNG, JPEG, WebP and GIF images, PDF, plain text, CSV, JSON, and DOCX, XLSX and PPTX documents. Everything else is refused, SVG, HTML, ZIP, executables, macro-enabled Office formats and video included.",
-        "example": "application/pdf"
-      },
       "Attachment": {
         "type": "object",
         "properties": {
@@ -1676,16 +1595,16 @@
               "string",
               "null"
             ],
-            "description": "A signed URL that downloads the file under its name. `null` while `uploading`, and until the Attachment is attached.",
-            "example": null
+            "description": "A signed URL that downloads the file under its name, with the type recorded at upload. It works for 5 minutes: read the Attachment again with `getAttachment` for a fresh one. `null` while `uploading`.",
+            "example": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…"
           },
           "url_expires_at": {
             "type": [
               "string",
               "null"
             ],
-            "description": "When `url` stops working, ISO 8601, UTC. `null` with it.",
-            "example": null
+            "description": "When `url` stops working, 5 minutes after the read. ISO 8601, UTC. `null` with it.",
+            "example": "2026-12-15T10:05:00.000Z"
           },
           "created_at": {
             "type": "string",
@@ -1710,6 +1629,103 @@
           "url_expires_at",
           "created_at",
           "updated_at"
+        ]
+      },
+      "AttachmentContentType": {
+        "type": "string",
+        "enum": [
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+          "image/gif",
+          "application/pdf",
+          "text/plain",
+          "text/csv",
+          "application/json",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        ],
+        "description": "The closed list of types an Attachment may have: PNG, JPEG, WebP and GIF images, PDF, plain text, CSV, JSON, and DOCX, XLSX and PPTX documents. Everything else is refused, SVG, HTML, ZIP, executables, macro-enabled Office formats and video included.",
+        "example": "application/pdf"
+      },
+      "CommentCreate": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Markdown, stored as written, 10,000 characters at most. `@name` is plain text: no one is notified. Required, and not blank, unless `attachments` names at least one Attachment.",
+            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "default": [],
+            "description": "The ids of Attachments the calling token uploaded and completed, 5 at most, each attached once. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere `attachment_already_attached`; nothing is stored when one fails.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
+          },
+          "visibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommentVisibility"
+              },
+              {
+                "description": "`internal` (the default) for an Internal note, `reviewer` for a Reply, which also needs `comments:reply`."
+              }
+            ]
+          },
+          "notify": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` keeps a Reply silent: no Reviewer notification ever carries it, and its `notified_at` stays `null`. `true` (the default) lets it reach the Reviewer when the Project emails them. Accepted on an Internal note, where it changes nothing.",
+            "example": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentUpdate": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "Markdown, stored as written. 1 to 10,000 characters, not blank. `@name` is plain text: no one is notified.",
+            "example": "Fixed in `checkout/save.ts`: the handler awaited nothing."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AttachmentUpload": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Attachment"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "upload_url": {
+                "type": "string",
+                "description": "Send the file here with one `PUT` whose `Content-Type` and `Content-Length` are exactly the declared ones. Any other request is refused by the storage.",
+                "example": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…"
+              },
+              "upload_url_expires_at": {
+                "type": "string",
+                "description": "When `upload_url` stops working, 15 minutes after creation. ISO 8601, UTC.",
+                "example": "2026-12-15T10:15:00.000Z"
+              }
+            },
+            "required": [
+              "upload_url",
+              "upload_url_expires_at"
+            ]
+          }
         ]
       },
       "AttachmentCreate": {
@@ -3494,6 +3510,7 @@
                           "name": "Release bot"
                         }
                       },
+                      "attachments": [],
                       "edited_at": null,
                       "notified_at": null,
                       "created_at": "2026-11-04T10:02:11.000Z",
@@ -3617,7 +3634,7 @@
           "Comments"
         ],
         "summary": "Create a Comment",
-        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
+        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; they are attached with the Comment, and its `body` may then be empty. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -3709,6 +3726,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": null,
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -3721,7 +3739,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a blank `body` or one over 10,000 characters, or an unknown `visibility`.",
+            "description": "The body is invalid: an unknown field, a `body` over 10,000 characters, a blank or missing `body` with no Attachment, an unknown `visibility`, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -3933,6 +3951,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": null,
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -4126,6 +4145,7 @@
                       "name": "Release bot"
                     }
                   },
+                  "attachments": [],
                   "edited_at": "2026-11-04T10:15:40.000Z",
                   "notified_at": null,
                   "created_at": "2026-11-04T10:02:11.000Z",
@@ -4674,8 +4694,8 @@
                   "status": "ready",
                   "feedback_id": null,
                   "comment_id": null,
-                  "url": null,
-                  "url_expires_at": null,
+                  "url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+                  "url_expires_at": "2026-12-15T10:05:00.000Z",
                   "created_at": "2026-12-15T10:00:00.000Z",
                   "updated_at": "2026-12-15T10:00:04.000Z"
                 },
@@ -4781,6 +4801,188 @@
           },
           "422": {
             "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/attachments/{id}": {
+      "get": {
+        "operationId": "getAttachment",
+        "tags": [
+          "Attachments"
+        ],
+        "summary": "Read an Attachment",
+        "description": "Returns one Attachment with a fresh signed `url`, which works for 5 minutes: read it again when the one you hold expired. An Attachment has no visibility of its own and follows its parent: one of a Comment needs `comments:read`, one of a Feedback `feedbacks:read`, and the Feedback must be in a Project the token covers. An Attachment not attached yet is returned to the token that uploaded it and to no other. Every other case answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:read"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "comments:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Attachment.",
+              "example": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Attachment.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Attachment.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+                  "filename": "brief.pdf",
+                  "content_type": "application/pdf",
+                  "size": 182044,
+                  "status": "ready",
+                  "feedback_id": "11111111-1111-4111-8111-111111111111",
+                  "comment_id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                  "url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+                  "url_expires_at": "2026-12-15T10:05:00.000Z",
+                  "created_at": "2026-12-15T10:00:00.000Z",
+                  "updated_at": "2026-12-15T10:00:04.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds none of `feedbacks:read`, `comments:read`, `feedbacks:write` and `comments:write` (`insufficient_scope`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Attachment with this id that the token may read: its parent is outside the Projects it covers or needs a read scope it does not hold, or it is not attached and another caller uploaded it.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

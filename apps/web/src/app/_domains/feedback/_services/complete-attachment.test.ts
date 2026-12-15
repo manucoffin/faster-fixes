@@ -18,6 +18,8 @@ const deleteStorageObject = vi.fn(({ key }: { key: string }) => {
 vi.mock("@/server/storage/objects", () => ({
   getStorageObjectStart,
   deleteStorageObject,
+  getStorageObjectUrl: ({ key }: { key: string }) =>
+    Promise.resolve(`https://storage.test/${key}?signed`),
 }));
 vi.stubEnv("STORAGE_PROVIDER", "local");
 vi.stubEnv("STORAGE_BUCKET_NAME", "uploads");
@@ -107,7 +109,7 @@ describe("completeAttachment", () => {
     const db = fakeDb();
 
     const attachment = await completeAttachment(
-      { attachmentId: "attachment_1", uploader: TOKEN },
+      { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
       db,
     );
 
@@ -130,12 +132,12 @@ describe("completeAttachment", () => {
     storedFiles.set(KEY, PDF);
     const db = fakeDb();
     await completeAttachment(
-      { attachmentId: "attachment_1", uploader: TOKEN },
+      { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
       db,
     );
 
     const again = await completeAttachment(
-      { attachmentId: "attachment_1", uploader: TOKEN },
+      { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
       db,
     );
 
@@ -147,7 +149,10 @@ describe("completeAttachment", () => {
     const db = fakeDb();
 
     await expect(
-      completeAttachment({ attachmentId: "attachment_1", uploader: TOKEN }, db),
+      completeAttachment(
+        { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
+        db,
+      ),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(db.table.get("attachment_1")?.state).toBe("uploading");
   });
@@ -157,12 +162,18 @@ describe("completeAttachment", () => {
     const db = fakeDb();
 
     await expect(
-      completeAttachment({ attachmentId: "attachment_1", uploader: TOKEN }, db),
+      completeAttachment(
+        { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
+        db,
+      ),
     ).rejects.toBeInstanceOf(BadRequestError);
     expect(storedFiles.has(KEY)).toBe(false);
     expect(db.table.size).toBe(0);
     await expect(
-      completeAttachment({ attachmentId: "attachment_1", uploader: TOKEN }, db),
+      completeAttachment(
+        { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
+        db,
+      ),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
@@ -175,7 +186,10 @@ describe("completeAttachment", () => {
     const db = fakeDb();
 
     await expect(
-      completeAttachment({ attachmentId: "attachment_1", uploader: TOKEN }, db),
+      completeAttachment(
+        { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
+        db,
+      ),
     ).rejects.toBeInstanceOf(BadRequestError);
     expect(db.table.size).toBe(0);
     consoleError.mockRestore();
@@ -190,7 +204,10 @@ describe("completeAttachment", () => {
     const db = fakeDb();
 
     await expect(
-      completeAttachment({ attachmentId: "attachment_1", uploader }, db),
+      completeAttachment(
+        { attachmentId: "attachment_1", uploader, urlExpiresIn: 300 },
+        db,
+      ),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(db.table.get("attachment_1")?.state).toBe("uploading");
   });

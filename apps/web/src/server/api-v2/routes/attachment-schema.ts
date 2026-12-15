@@ -10,6 +10,9 @@ import {
 
 const ISO_TIMESTAMP_DESCRIPTION = "ISO 8601, UTC.";
 
+/** A signed read leaving through the API lasts 5 minutes. */
+export const API_ATTACHMENT_URL_EXPIRES_IN = 300;
+
 export const AttachmentContentTypeSchema = z
   .enum(ATTACHMENT_CONTENT_TYPES)
   .openapi("AttachmentContentType", {
@@ -47,15 +50,16 @@ export const AttachmentSchema = z
     }),
     url: z.string().nullable().openapi({
       description:
-        "A signed URL that downloads the file under its name. `null` while `uploading`, and until the Attachment is attached.",
-      example: null,
+        "A signed URL that downloads the file under its name, with the type recorded at upload. It works for 5 minutes: read the Attachment again with `getAttachment` for a fresh one. `null` while `uploading`.",
+      example:
+        "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
     }),
     url_expires_at: z
       .string()
       .nullable()
       .openapi({
-        description: `When \`url\` stops working, ${ISO_TIMESTAMP_DESCRIPTION} \`null\` with it.`,
-        example: null,
+        description: `When \`url\` stops working, 5 minutes after the read. ${ISO_TIMESTAMP_DESCRIPTION} \`null\` with it.`,
+        example: "2026-12-15T10:05:00.000Z",
       }),
     created_at: z.string().openapi({
       description: ISO_TIMESTAMP_DESCRIPTION,
@@ -92,16 +96,13 @@ export const ATTACHMENT_EXAMPLE: ApiV2Attachment = {
   status: "ready",
   feedback_id: null,
   comment_id: null,
-  url: null,
-  url_expires_at: null,
+  url: "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+  url_expires_at: "2026-12-15T10:05:00.000Z",
   created_at: "2026-12-15T10:00:00.000Z",
   updated_at: "2026-12-15T10:00:04.000Z",
 };
 
-/**
- * An Attachment in the v2 conventions. Its file is not readable yet: reading
- * comes with attaching it to a Comment.
- */
+/** An Attachment in the v2 conventions, its `url` as the read signed it. */
 export function serializeAttachment(
   attachment: AttachmentRead,
 ): ApiV2Attachment {
@@ -113,8 +114,8 @@ export function serializeAttachment(
     status: attachment.state,
     feedback_id: attachment.feedbackId,
     comment_id: attachment.commentId,
-    url: null,
-    url_expires_at: null,
+    url: attachment.url,
+    url_expires_at: attachment.urlExpiresAt?.toISOString() ?? null,
     created_at: attachment.createdAt.toISOString(),
     updated_at: attachment.updatedAt.toISOString(),
   };

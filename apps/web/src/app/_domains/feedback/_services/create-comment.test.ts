@@ -5,6 +5,8 @@ import {
 } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AttachmentNotAttachableError } from "../_helpers/attachment-refusal";
+
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
 
@@ -24,13 +26,31 @@ function fakeDb({
   membership = { user: { name: "Alex Martin", email: "alex@example.com" } } as {
     user: { name: string; email: string };
   } | null,
+  attachments = [] as AttachmentRow[],
 } = {}) {
+  const attachmentTable = attachments.map((row) => ({ ...row }));
   const db = {
+    attachmentTable,
+    attachment: {
+      findMany: vi.fn(({ where }: { where: Where }) =>
+        Promise.resolve(attachmentTable.filter((row) => matches(row, where))),
+      ),
+      updateMany: vi.fn(
+        ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
+          const rows = attachmentTable.filter((row) => matches(row, where));
+          for (const row of rows) Object.assign(row, data);
+          return Promise.resolve({ count: rows.length });
+        },
+      ),
+    },
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
-      findFirst: vi
-        .fn()
-        .mockResolvedValue(feedback && { reviewerId: feedback.reviewerId }),
+      findFirst: vi.fn().mockResolvedValue(
+        feedback && {
+          reviewerId: feedback.reviewerId,
+          project: feedback.project,
+        },
+      ),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -46,6 +66,8 @@ function fakeDb({
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return db as unknown as FakeDb & {
+    attachmentTable: AttachmentRow[];
+    attachment: { updateMany: ReturnType<typeof vi.fn> };
     feedback: {
       findFirst: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
@@ -56,6 +78,34 @@ function fakeDb({
 }
 
 const CREATED_AT = new Date("2026-12-15T10:00:00Z");
+
+type AttachmentRow = Record<string, unknown> & { id: string };
+type Where = Record<string, unknown>;
+
+// Postgres on the attachment table: equality, `null` and `{ in }` conditions.
+function matches(row: AttachmentRow, where: Where) {
+  return Object.entries(where).every(([field, condition]) =>
+    condition !== null && typeof condition === "object" && "in" in condition
+      ? (condition.in as unknown[]).includes(row[field])
+      : (row[field] ?? null) === condition,
+  );
+}
+
+/** A ready, unattached Attachment the Member `user_1` uploaded in `org_1`. */
+function uploaded(id: string, overrides: Partial<AttachmentRow> = {}) {
+  return {
+    id,
+    organizationId: "org_1",
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    uploaderKind: "user",
+    uploaderUserId: "user_1",
+    uploaderReviewerId: null,
+    uploaderTokenId: null,
+    ...overrides,
+  };
+}
 
 const input = {
   feedbackId: "feedback_1",
@@ -300,6 +350,152 @@ describe("createComment", () => {
         }),
       );
       expect(db.comment.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Attachments", () => {
+    it("attaches the Attachments named to the new Comment", async () => {
+      const db = fakeDb({
+        attachments: [uploaded("attachment_1"), uploaded("attachment_2")],
+      });
+
+      await createComment(
+        { ...input, attachmentIds: ["attachment_1", "attachment_2"] },
+        db,
+      );
+
+      expect(db.attachmentTable.map((row) => row.commentId)).toEqual([
+        "comment_1",
+        "comment_1",
+      ]);
+    });
+
+    it("accepts an empty body when the Comment carries an Attachment", async () => {
+      const db = fakeDb({ attachments: [uploaded("attachment_1")] });
+
+      await expect(
+        createComment(
+          { ...input, body: "", attachmentIds: ["attachment_1"] },
+          db,
+        ),
+      ).resolves.toEqual({ id: "comment_1" });
+    });
+
+    it("still refuses a Comment with neither a body nor an Attachment", async () => {
+      const db = fakeDb();
+
+      await expect(
+        createComment({ ...input, body: " ", attachmentIds: [] }, db),
+      ).rejects.toBeInstanceOf(BadRequestError);
+      expect(db.comment.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses more than five Attachments", async () => {
+      const ids = ["a1", "a2", "a3", "a4", "a5", "a6"];
+      const db = fakeDb({ attachments: ids.map((id) => uploaded(id)) });
+
+      await expect(
+        createComment({ ...input, attachmentIds: ids }, db),
+      ).rejects.toThrow("You can attach up to 5 files.");
+      expect(db.comment.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["an unknown id", {}, "attachment_missing", "attachment_not_found"],
+      [
+        "an id another Member uploaded",
+        { uploaderUserId: "user_2" },
+        "attachment_9",
+        "attachment_not_found",
+      ],
+      [
+        "an id an API token uploaded",
+        { uploaderKind: "api", uploaderUserId: null, uploaderTokenId: "t_1" },
+        "attachment_9",
+        "attachment_not_found",
+      ],
+      [
+        "an id of another Organization",
+        { organizationId: "org_2" },
+        "attachment_9",
+        "attachment_not_found",
+      ],
+      [
+        "an id still uploading",
+        { state: "uploading" },
+        "attachment_9",
+        "attachment_not_ready",
+      ],
+      [
+        "an id attached to a Comment",
+        { commentId: "comment_0" },
+        "attachment_9",
+        "attachment_already_attached",
+      ],
+      [
+        "an id attached to a Feedback",
+        { feedbackId: "feedback_0" },
+        "attachment_9",
+        "attachment_already_attached",
+      ],
+      ["an id named twice", {}, "attachment_1", "attachment_already_attached"],
+    ])(
+      "refuses %s at its index, and creates nothing",
+      async (_case, overrides, id, reason) => {
+        const db = fakeDb({
+          attachments: [
+            uploaded("attachment_1"),
+            uploaded("attachment_9", overrides),
+          ],
+        });
+
+        const refusal = createComment(
+          { ...input, attachmentIds: ["attachment_1", id] },
+          db,
+        );
+
+        await expect(refusal).rejects.toBeInstanceOf(
+          AttachmentNotAttachableError,
+        );
+        await expect(refusal).rejects.toMatchObject({ reason, index: 1 });
+        expect(db.comment.create).not.toHaveBeenCalled();
+        expect(
+          db.attachmentTable.every((row) => row.commentId !== "comment_1"),
+        ).toBe(true);
+      },
+    );
+
+    it("lets an API token attach only what it uploaded", async () => {
+      const db = fakeDb({
+        attachments: [
+          uploaded("attachment_1", {
+            uploaderKind: "api",
+            uploaderUserId: null,
+            uploaderTokenId: "token_1",
+          }),
+        ],
+      });
+
+      await createComment(
+        {
+          ...input,
+          actor: { kind: "api", apiTokenId: "token_1" },
+          projectIds: ["project_1"],
+          attachmentIds: ["attachment_1"],
+        },
+        db,
+      );
+
+      expect(db.attachmentTable[0]?.commentId).toBe("comment_1");
+    });
+
+    it("refuses an Attachment taken by another Comment between the check and the write", async () => {
+      const db = fakeDb({ attachments: [uploaded("attachment_1")] });
+      db.attachment.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        createComment({ ...input, attachmentIds: ["attachment_1"] }, db),
+      ).rejects.toMatchObject({ reason: "attachment_already_attached" });
     });
   });
 });

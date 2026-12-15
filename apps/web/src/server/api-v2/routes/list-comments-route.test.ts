@@ -92,6 +92,7 @@ describe("GET /api/v2/feedbacks/{id}/comments", () => {
         type: "reviewer",
         reviewer: { id: "reviewer_1", name: "Dana" },
       },
+      attachments: [],
       edited_at: null,
       notified_at: null,
       created_at: "2026-11-04T10:01:00.000Z",

@@ -1,0 +1,29 @@
+import { BadRequestError } from "@/server/errors/domain-errors";
+
+// Why an id of a list cannot be attached, told apart by every transport.
+
+export type AttachmentRefusalCode =
+  | "attachment_not_found"
+  | "attachment_not_ready"
+  | "attachment_already_attached";
+
+const REFUSAL_DETAILS: Record<AttachmentRefusalCode, string> = {
+  attachment_not_found: "No Attachment with this id was uploaded by you.",
+  attachment_not_ready:
+    "This Attachment is still uploading. Complete its upload first.",
+  attachment_already_attached:
+    "This Attachment is already attached. An Attachment attaches once.",
+};
+
+/** One id of a list that cannot be attached, at `index` in that list. */
+export class AttachmentNotAttachableError extends BadRequestError {
+  readonly reason: AttachmentRefusalCode;
+  readonly index: number;
+
+  constructor(reason: AttachmentRefusalCode, index: number) {
+    super(REFUSAL_DETAILS[reason]);
+    this.name = "AttachmentNotAttachableError";
+    this.reason = reason;
+    this.index = index;
+  }
+}

@@ -2,6 +2,8 @@ import { z } from "@hono/zod-openapi";
 
 import type { CommentRead } from "@/app/_domains/feedback";
 
+import { AttachmentSchema, serializeAttachment } from "./attachment-schema";
+
 const ISO_TIMESTAMP_DESCRIPTION = "ISO 8601, UTC.";
 
 const GONE_RECORD_DESCRIPTION =
@@ -103,10 +105,15 @@ export const CommentSchema = z
     }),
     visibility: CommentVisibilitySchema,
     body: z.string().openapi({
-      description: "Markdown, as written. 10,000 characters at most.",
+      description:
+        "Markdown, as written. 10,000 characters at most. Empty when the Comment carries Attachments and no text.",
       example: "Fixed in `checkout/save.ts`: the handler awaited nothing.",
     }),
     author: ActorSchema,
+    attachments: z.array(AttachmentSchema).openapi({
+      description:
+        "The files of the Comment, oldest first, each with a signed `url` that works for 5 minutes. Empty when there is none.",
+    }),
     edited_at: z
       .string()
       .nullable()
@@ -144,6 +151,7 @@ export const COMMENT_EXAMPLE: ApiV2Comment = {
     type: "api",
     token: { id: "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c", name: "Release bot" },
   },
+  attachments: [],
   edited_at: null,
   notified_at: null,
   created_at: "2026-11-04T10:02:11.000Z",
@@ -170,6 +178,7 @@ export function serializeComment(comment: CommentRead): ApiV2Comment {
     visibility: comment.visibility,
     body: comment.body,
     author: serializeCommentAuthor(comment.author),
+    attachments: comment.attachments.map(serializeAttachment),
     edited_at: comment.editedAt?.toISOString() ?? null,
     notified_at: comment.notifiedAt?.toISOString() ?? null,
     created_at: comment.createdAt.toISOString(),

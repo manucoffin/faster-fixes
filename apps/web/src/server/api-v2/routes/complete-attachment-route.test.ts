@@ -25,6 +25,8 @@ vi.mock("@/server/storage/objects", () => ({
     storedFiles.delete(key);
     return Promise.resolve();
   },
+  getStorageObjectUrl: ({ key }: { key: string }) =>
+    Promise.resolve(`https://storage.test/${key}?signed`),
 }));
 
 const { apiV2App } = await import("../app");
@@ -79,7 +81,7 @@ afterEach(() => {
 });
 
 describe("POST /api/v2/attachments/{id}/complete", () => {
-  it("makes the Attachment ready and records its file", async () => {
+  it("makes the Attachment ready, records its file and answers a signed read", async () => {
     reserve();
     storedFiles.set(KEY, PNG);
 
@@ -94,7 +96,8 @@ describe("POST /api/v2/attachments/{id}/complete", () => {
         status: "ready",
         feedback_id: null,
         comment_id: null,
-        url: null,
+        url: `https://storage.test/${KEY}?signed`,
+        url_expires_at: expect.any(String),
       }),
     );
     expect(attachmentAssetRows).toEqual([
@@ -110,7 +113,12 @@ describe("POST /api/v2/attachments/{id}/complete", () => {
     const second = await complete();
 
     expect(second.status).toBe(200);
-    expect(await second.json()).toEqual(await first.json());
+    // Each answer signs a fresh read; the rest is the same.
+    const { url_expires_at: _first, ...firstBody } =
+      (await first.json()) as Record<string, unknown>;
+    const { url_expires_at: _second, ...secondBody } =
+      (await second.json()) as Record<string, unknown>;
+    expect(secondBody).toEqual(firstBody);
     expect(attachmentAssetRows).toHaveLength(1);
   });
 

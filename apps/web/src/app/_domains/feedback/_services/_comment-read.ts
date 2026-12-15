@@ -4,6 +4,10 @@ import {
   CommentAuthorKindEnum,
   CommentVisibilityEnum,
 } from "../_helpers/comment-visibility";
+import {
+  parentAttachmentsSelect,
+  toSignedAttachmentRead,
+} from "./_attachment-read";
 
 // The Comment as an API caller reads it, both visibilities, shared by the
 // list and the single read.
@@ -33,6 +37,7 @@ export function commentReadSelect(organizationId: string) {
     },
     authorReviewer: { select: { name: true } },
     authorToken: { select: { name: true } },
+    attachments: parentAttachmentsSelect,
   } satisfies Prisma.CommentSelect;
 }
 
@@ -43,15 +48,24 @@ type CommentReadRow = Prisma.CommentGetPayload<{
 /**
  * A Comment with its author as an Actor: the id of the record behind it,
  * `null` once that record is gone, and the current name while it exists (for
- * a User, while still a Member), the copy kept at writing otherwise.
+ * a User, while still a Member), the copy kept at writing otherwise. Its
+ * Attachments carry a signed read valid `attachmentUrlExpiresIn` seconds.
  */
-export function toCommentRead(row: CommentReadRow) {
+export async function toCommentRead(
+  row: CommentReadRow,
+  attachmentUrlExpiresIn: number,
+) {
   return {
     id: row.id,
     feedbackId: row.feedbackId,
     visibility: CommentVisibilityEnum.parse(row.visibility),
     body: row.body,
     author: toCommentAuthor(row),
+    attachments: await Promise.all(
+      row.attachments.map((attachment) =>
+        toSignedAttachmentRead(attachment, attachmentUrlExpiresIn),
+      ),
+    ),
     editedAt: row.editedAt,
     notifiedAt: row.notifiedAt,
     createdAt: row.createdAt,
@@ -85,4 +99,4 @@ function toCommentAuthor(row: CommentReadRow) {
   }
 }
 
-export type CommentRead = ReturnType<typeof toCommentRead>;
+export type CommentRead = Awaited<ReturnType<typeof toCommentRead>>;

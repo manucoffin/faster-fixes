@@ -38,6 +38,9 @@ export const WIDGET_ATTACHMENT_MAX_SIZE = 4_000_000;
 
 export const ATTACHMENT_FILENAME_MAX_LENGTH = 255;
 
+/** At most this many Attachments per Feedback and per Comment, on every Plan. */
+export const ATTACHMENTS_PER_PARENT = 5;
+
 export function isAttachmentContentType(
   contentType: string,
 ): contentType is AttachmentContentType {

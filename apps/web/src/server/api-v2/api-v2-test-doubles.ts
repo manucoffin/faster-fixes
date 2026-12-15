@@ -66,7 +66,9 @@ export const apiV2Prisma = {
   attachment: {
     create: vi.fn(),
     findFirst: vi.fn(),
+    findMany: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
   comment: {
@@ -328,6 +330,8 @@ export function commentRow(
     authorReviewer: author.kind === "reviewer" ? { name: author.name } : null,
     authorToken:
       author.kind === "api" && author.id ? { name: author.name } : null,
+    // The ready Attachments of the Comment, as the read selects them.
+    attachments: [] as Record<string, unknown>[],
   };
 }
 
@@ -469,7 +473,11 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
     }) => {
       const projectId = feedbackProjects[where.id];
       return projectId && where.projectId.in.includes(projectId)
-        ? { id: where.id, reviewerId: "reviewer_1" }
+        ? {
+            id: where.id,
+            reviewerId: "reviewer_1",
+            project: { organizationId: ORGANIZATION_ID },
+          }
         : null;
     },
   );
@@ -482,17 +490,30 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
 
   const table = apiV2Prisma.comment;
   table.findFirst.mockImplementation(
-    async ({ where }: { where: CommentWhere }) =>
+    async ({ where }: { where: CommentWhere }) => {
       // A query with no id is the Awaiting reply recheck: no Reply left.
-      commentRows.find(
-        (row) =>
+      const row = commentRows.find(
+        (comment) =>
           where.id !== undefined &&
-          row.id === where.id &&
+          comment.id === where.id &&
           (where.feedbackId === undefined ||
-            row.feedbackId === where.feedbackId) &&
+            comment.feedbackId === where.feedbackId) &&
           (where.feedback === undefined ||
-            where.feedback.projectId.in.includes(row.projectId)),
-      ) ?? null,
+            where.feedback.projectId.in.includes(comment.projectId)),
+      );
+      if (!row) return null;
+      // The ready Attachments the services attached to it, after the seeded ones.
+      const attached = attachmentRows
+        .filter(
+          (attachment) =>
+            attachment.commentId === row.id && attachment.state === "ready",
+        )
+        .map((attachment) => ({
+          ...attachment,
+          comment: { feedbackId: row.feedbackId },
+        }));
+      return { ...row, attachments: [...row.attachments, ...attached] };
+    },
   );
   table.create.mockImplementation(
     async ({ data }: { data: Record<string, string | boolean | null> }) => {
@@ -556,7 +577,11 @@ function matchesAttachment(
   row: StoredAttachmentRow,
   where: Record<string, unknown>,
 ) {
-  return Object.entries(where).every(([field, value]) => row[field] === value);
+  return Object.entries(where).every(([field, value]) =>
+    value !== null && typeof value === "object" && "in" in value
+      ? (value.in as unknown[]).includes(row[field])
+      : (row[field] ?? null) === value,
+  );
 }
 
 /** An in-memory `attachment` table behind the Attachment services. */
@@ -582,6 +607,27 @@ function fakeAttachmentTable() {
   apiV2Prisma.attachment.findFirst.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) =>
       attachmentRows.find((row) => matchesAttachment(row, where)) ?? null,
+  );
+  apiV2Prisma.attachment.findMany.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) =>
+      attachmentRows.filter((row) => matchesAttachment(row, where)),
+  );
+  apiV2Prisma.attachment.updateMany.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const rows = attachmentRows.filter((row) =>
+        matchesAttachment(row, where),
+      );
+      for (const row of rows) {
+        Object.assign(row, data, { updatedAt: new Date() });
+      }
+      return { count: rows.length };
+    },
   );
   apiV2Prisma.attachment.update.mockImplementation(
     async ({

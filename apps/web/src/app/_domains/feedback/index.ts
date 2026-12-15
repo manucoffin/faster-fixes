@@ -28,12 +28,15 @@ export type { GetFeedbackOutput } from "./_services/get-feedback";
 export type { VideoRead } from "./_services/_video-read";
 export type { CommentRead } from "./_services/_comment-read";
 export type { AttachmentRead } from "./_services/_attachment-read";
+export { AttachmentNotAttachableError } from "./_helpers/attachment-refusal";
 export {
   ATTACHMENT_CONTENT_TYPES,
   ATTACHMENT_FILENAME_MAX_LENGTH,
   ATTACHMENT_MAX_SIZE,
+  ATTACHMENTS_PER_PARENT,
   attachmentFileErrors,
 } from "./_helpers/attachment-types";
+export { COMMENT_BODY_MAX_LENGTH } from "./_helpers/comment-visibility";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
   formatCustomMetadataLines,

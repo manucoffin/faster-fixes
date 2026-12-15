@@ -1,3 +1,5 @@
+import { getStorageObjectUrl } from "@/server/storage/objects";
+
 import type { ActorOf } from "../_types/actor";
 
 // What the Attachment services share: who may upload, how an uploader is
@@ -79,10 +81,16 @@ export type AttachmentRead = Omit<
   state: "uploading" | "ready";
   /** The Feedback it hangs under, directly or through its Comment. */
   feedbackId: string | null;
+  /** A signed read forcing a download, `null` while `uploading` or unsigned. */
+  url: string | null;
+  urlExpiresAt: Date | null;
 };
 
+/** An Attachment as read, its file not signed. */
 export function toAttachmentRead(row: AttachmentRow): AttachmentRead {
   return {
+    url: null,
+    urlExpiresAt: null,
     id: row.id,
     filename: row.filename,
     contentType: row.contentType,
@@ -93,4 +101,62 @@ export function toAttachmentRead(row: AttachmentRow): AttachmentRead {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/**
+ * An Attachment with a signed read of its file valid `expiresIn` seconds: a
+ * download under its name with the type the server recorded, never one
+ * guessed from the bytes. An `uploading` one has nothing to read.
+ */
+export async function toSignedAttachmentRead(
+  row: AttachmentRow,
+  expiresIn: number,
+): Promise<AttachmentRead> {
+  const read = toAttachmentRead(row);
+  if (read.state !== "ready") return read;
+
+  const urlExpiresAt = new Date(Date.now() + expiresIn * 1000);
+  const url = await getStorageObjectUrl(
+    { key: getAttachmentObjectKey(row) },
+    expiresIn,
+    { download: { filename: row.filename, contentType: row.contentType } },
+  );
+  return { ...read, url, urlExpiresAt };
+}
+
+/** The ready Attachments of a parent, oldest first, as a read selects them. */
+export const parentAttachmentsSelect = {
+  where: { state: "ready" },
+  orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
+  select: attachmentReadSelect,
+};
+
+type UploaderColumns = {
+  uploaderKind: string;
+  uploaderUserId: string | null;
+  uploaderReviewerId: string | null;
+  uploaderTokenId: string | null;
+};
+
+/** Whether this very uploader reserved the row, as `uploaderWhere` matches it. */
+export function isUploadedBy(
+  row: UploaderColumns,
+  uploader: AttachmentUploader,
+) {
+  switch (uploader.kind) {
+    case "user":
+      return (
+        row.uploaderKind === "user" && row.uploaderUserId === uploader.userId
+      );
+    case "reviewer":
+      return (
+        row.uploaderKind === "reviewer" &&
+        row.uploaderReviewerId === uploader.reviewerId
+      );
+    case "api":
+      return (
+        row.uploaderKind === "api" &&
+        row.uploaderTokenId === uploader.apiTokenId
+      );
+  }
 }

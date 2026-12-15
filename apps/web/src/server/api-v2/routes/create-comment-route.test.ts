@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   API_TOKEN_ID,
   apiTokenRow,
+  attachmentRows,
   apiV2Prisma,
   apiV2Request,
   commentRows,
   fakeCommentTable,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -20,6 +22,18 @@ vi.mock("@workspace/db", async () => {
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
+// The storage double: a signed read names its key and its download.
+vi.mock("@/server/storage/objects", () => ({
+  getStorageObjectUrl: (
+    { key }: { key: string },
+    expiresIn: number,
+    options: { download: { filename: string; contentType: string } },
+  ) =>
+    Promise.resolve(
+      `https://storage.test/${key}?expires=${expiresIn}&name=${options.download.filename}&type=${options.download.contentType}`,
+    ),
+}));
 
 const { apiV2App } = await import("../app");
 
@@ -216,5 +230,214 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     expect(second.headers.get("Location")).toBe(first.headers.get("Location"));
     expect(await second.json()).toEqual(await first.json());
     expect(commentRows).toHaveLength(1);
+  });
+
+  describe("attachments", () => {
+    /** A ready Attachment the calling token uploaded, unless overridden. */
+    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
+      attachmentRows.push({
+        id,
+        organizationId: ORGANIZATION_ID,
+        filename: `${id}.pdf`,
+        contentType: "application/pdf",
+        size: 1200,
+        state: "ready",
+        feedbackId: null,
+        commentId: null,
+        comment: null,
+        createdAt: new Date("2026-12-15T10:00:00.000Z"),
+        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
+        uploaderKind: "api",
+        uploaderTokenId: API_TOKEN_ID,
+        uploaderUserId: null,
+        uploaderReviewerId: null,
+        ...overrides,
+      });
+    }
+
+    async function problemOf(response: Response) {
+      return (await response.json()) as {
+        code: string;
+        errors: { pointer: string; code: string }[];
+      };
+    }
+
+    it("creates a Comment with its Attachments, each with a signed download for 5 minutes", async () => {
+      uploaded("attachment_1");
+      uploaded("attachment_2", {
+        filename: "shot.png",
+        contentType: "image/png",
+      });
+
+      const before = Date.now();
+      const response = await post({
+        body: "The test report.",
+        attachments: ["attachment_1", "attachment_2"],
+      });
+
+      expect(response.status).toBe(201);
+      const comment = (await response.json()) as {
+        id: string;
+        attachments: Record<string, unknown>[];
+      };
+      expect(comment.attachments).toEqual([
+        {
+          id: "attachment_1",
+          filename: "attachment_1.pdf",
+          content_type: "application/pdf",
+          size: 1200,
+          status: "ready",
+          feedback_id: FEEDBACK_ID,
+          comment_id: comment.id,
+          url: `https://storage.test/attachments/${ORGANIZATION_ID}/attachment_1/file?expires=300&name=attachment_1.pdf&type=application/pdf`,
+          url_expires_at: expect.any(String) as unknown,
+          created_at: "2026-12-15T10:00:00.000Z",
+          updated_at: expect.any(String) as unknown,
+        },
+        expect.objectContaining({
+          id: "attachment_2",
+          url: expect.stringContaining(
+            "name=shot.png&type=image/png",
+          ) as unknown,
+        }),
+      ]);
+      const expiresAt = Date.parse(
+        String(comment.attachments[0]?.url_expires_at),
+      );
+      expect(expiresAt - before).toBeGreaterThanOrEqual(300_000);
+      expect(expiresAt - Date.now()).toBeLessThanOrEqual(300_000);
+    });
+
+    it("creates a Comment made of Attachments alone, its body empty", async () => {
+      uploaded("attachment_1");
+
+      const response = await post({ attachments: ["attachment_1"] });
+
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({
+        body: "",
+        attachments: [{ id: "attachment_1" }],
+      });
+    });
+
+    it("accepts five Attachments and answers 400 on the field for a sixth", async () => {
+      const ids = ["a1", "a2", "a3", "a4", "a5", "a6"];
+      for (const id of ids) uploaded(id);
+
+      const six = await post({ body: "Files.", attachments: ids });
+      expect(six.status).toBe(400);
+      expect((await problemOf(six)).errors[0]?.pointer).toBe("#/attachments");
+      expect(commentRows).toHaveLength(0);
+
+      const five = await post({ body: "Files.", attachments: ids.slice(0, 5) });
+      expect(five.status).toBe(201);
+    });
+
+    it.each([
+      ["an empty body and no Attachment", { body: "" }],
+      ["no body and no Attachment", {}],
+      ["a blank body and an empty list", { body: "  ", attachments: [] }],
+    ])("still refuses %s", async (_case, body) => {
+      const response = await post(body);
+
+      expect(response.status).toBe(400);
+      expect((await problemOf(response)).errors[0]?.pointer).toBe("#/body");
+      expect(commentRows).toHaveLength(0);
+    });
+
+    it.each([
+      ["an unknown id", "attachment_missing", {}, "attachment_not_found"],
+      [
+        "an id another token uploaded",
+        "attachment_9",
+        { uploaderTokenId: "token_2" },
+        "attachment_not_found",
+      ],
+      [
+        "an id a Member uploaded",
+        "attachment_9",
+        {
+          uploaderKind: "user",
+          uploaderTokenId: null,
+          uploaderUserId: "user_1",
+        },
+        "attachment_not_found",
+      ],
+      [
+        "an id of another Organization",
+        "attachment_9",
+        { organizationId: "organization_2" },
+        "attachment_not_found",
+      ],
+      [
+        "an id still uploading",
+        "attachment_9",
+        { state: "uploading" },
+        "attachment_not_ready",
+      ],
+      [
+        "an id attached to another Comment",
+        "attachment_9",
+        { commentId: "comment_other" },
+        "attachment_already_attached",
+      ],
+      [
+        "an id attached to a Feedback",
+        "attachment_9",
+        { feedbackId: "feedback_other" },
+        "attachment_already_attached",
+      ],
+    ])(
+      "answers 400 on its pointer for %s, and stores nothing",
+      async (_case, id, overrides, code) => {
+        uploaded("attachment_1");
+        uploaded("attachment_9", overrides);
+
+        const response = await post({
+          body: "Files.",
+          attachments: ["attachment_1", id],
+        });
+
+        expect(response.status).toBe(400);
+        const problem = await problemOf(response);
+        expect(problem.code).toBe("validation_failed");
+        expect(problem.errors).toEqual([
+          expect.objectContaining({ pointer: "#/attachments/1", code }),
+        ]);
+        expect(commentRows).toHaveLength(0);
+        expect(attachmentRows[0]?.commentId).toBeNull();
+      },
+    );
+
+    it("refuses the same id twice in one list", async () => {
+      uploaded("attachment_1");
+
+      const response = await post({
+        body: "Files.",
+        attachments: ["attachment_1", "attachment_1"],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await problemOf(response)).errors).toEqual([
+        expect.objectContaining({
+          pointer: "#/attachments/1",
+          code: "attachment_already_attached",
+        }),
+      ]);
+      expect(commentRows).toHaveLength(0);
+    });
+
+    it("attaches an Attachment once: a second Comment cannot take it", async () => {
+      uploaded("attachment_1");
+      expect((await post({ attachments: ["attachment_1"] })).status).toBe(201);
+
+      const response = await post({ attachments: ["attachment_1"] });
+
+      expect(response.status).toBe(400);
+      expect((await problemOf(response)).errors[0]?.code).toBe(
+        "attachment_already_attached",
+      );
+      expect(commentRows).toHaveLength(1);
+    });
   });
 });

@@ -66,6 +66,8 @@ export const createAttachmentRoute = createApiV2Route({
           example: {
             ...ATTACHMENT_EXAMPLE,
             status: "uploading",
+            url: null,
+            url_expires_at: null,
             updated_at: ATTACHMENT_EXAMPLE.created_at,
             upload_url:
               "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
