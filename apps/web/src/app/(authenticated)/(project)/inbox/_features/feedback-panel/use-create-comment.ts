@@ -18,12 +18,18 @@ export function useCreateComment({
     trpc.authenticated.projects.feedback.createComment.mutationOptions({
       onSuccess: async () => {
         onCreated();
-        await queryClient.invalidateQueries({
-          queryKey:
-            trpc.authenticated.projects.feedback.getConversation.queryKey({
-              feedbackId,
-            }),
-        });
+        // A Reply can start or end Awaiting reply, which the board shows.
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.getConversation.queryKey({
+                feedbackId,
+              }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.list.pathKey(),
+          }),
+        ]);
       },
       onError: (error) => {
         toast.error(error.message || "Failed to post the comment.");

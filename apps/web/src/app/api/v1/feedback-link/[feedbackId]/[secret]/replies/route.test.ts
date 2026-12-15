@@ -8,9 +8,10 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaDouble = {
-  feedback: { findUnique: vi.fn(), update: vi.fn() },
+  feedback: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   comment: { create: vi.fn() },
   $queryRaw: vi.fn(),
+  $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prismaDouble),
 };
 
 vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
@@ -22,6 +23,7 @@ const { signFeedbackLink } =
 const FEEDBACK_ID = "feedback_1";
 const REVIEWER_ID = "reviewer_1";
 const LINK_GENERATION = "generation_1";
+const REPLY_AT = new Date("2026-12-15T09:30:00Z");
 
 type Row = Record<string, unknown>;
 
@@ -42,6 +44,7 @@ function storedFeedback(overrides: Row = {}): Row {
     },
     project: { organization: { name: "Acme Studio" } },
     comments: [],
+    awaitingReplySince: null,
     ...overrides,
   };
 }
@@ -89,7 +92,22 @@ beforeEach(() => {
           )
         : null,
   );
-  prismaDouble.comment.create.mockResolvedValue({ id: "comment_9" });
+  prismaDouble.feedback.updateMany.mockImplementation(
+    async ({ where, data }: { where: Row; data: Row }) => {
+      const matches =
+        stored !== null &&
+        stored.id === where.id &&
+        Object.entries(where).every(
+          ([key, value]) => key === "id" || stored![key] === value,
+        );
+      if (matches) Object.assign(stored!, data);
+      return { count: matches ? 1 : 0 };
+    },
+  );
+  prismaDouble.comment.create.mockResolvedValue({
+    id: "comment_9",
+    createdAt: REPLY_AT,
+  });
   prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
 });
 
@@ -114,9 +132,26 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/replies", () => {
         authorReviewerId: REVIEWER_ID,
         authorName: "Jane Client",
       },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
     expect(prismaDouble.feedback.update).not.toHaveBeenCalled();
+    expect(stored?.status).toBe("resolved");
+  });
+
+  it("puts the Feedback in the Awaiting reply state since that Reply", async () => {
+    await postReply({ body: "Still broken on **Chrome**." });
+
+    expect(stored?.awaitingReplySince).toEqual(REPLY_AT);
+  });
+
+  it("keeps the start of an earlier unanswered Reply", async () => {
+    const earlier = new Date("2026-12-14T08:00:00Z");
+    const feedback = storedFeedback({ awaitingReplySince: earlier });
+    stored = feedback;
+
+    await postReply({ body: "Any news?" });
+
+    expect(feedback.awaitingReplySince).toEqual(earlier);
   });
 
   it("ignores a visibility sent with the body: a Reviewer only writes Replies", async () => {

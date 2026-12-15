@@ -8,6 +8,7 @@ import {
   FeedbackStatusEnum,
   readFixedActorName,
   toActivityEntryRow,
+  toAwaitingReplyOnStatusChange,
 } from "@/app/_domains/feedback";
 import type { Prisma } from "@workspace/db/types";
 import type {
@@ -52,6 +53,7 @@ export function prismaStatusConvergence(
           }
 
           const written: WrittenStatus[] = [];
+          const now = new Date();
           for (const [previous, previousIds] of idsByStatus) {
             const previousStatus = FeedbackStatusEnum.parse(previous);
             const ids = await tx.feedback.updateManyAndReturn({
@@ -59,7 +61,12 @@ export function prismaStatusConvergence(
                 id: { in: previousIds },
                 status: { in: [previousStatus] },
               },
-              data: { status },
+              // Resolving or archiving ends Awaiting reply in the same write,
+              // a Tracker sync included.
+              data: {
+                status,
+                ...toAwaitingReplyOnStatusChange(previousStatus, status, now),
+              },
               select: { id: true },
             });
             written.push(...ids.map(({ id }) => ({ id, previousStatus })));

@@ -10,6 +10,7 @@ const FEEDBACK_CREATED_AT = new Date("2026-12-14T09:00:00Z");
 const storedFeedback = {
   createdAt: FEEDBACK_CREATED_AT,
   origin: "widget",
+  awaitingReplySince: null as Date | null,
   reviewer: { name: "Jane Client" },
   project: { organizationId: "org_1" },
 };
@@ -70,6 +71,7 @@ describe("getFeedbackConversation", () => {
         createdAt: FEEDBACK_CREATED_AT,
         origin: "widget",
         reviewerName: "Jane Client",
+        awaitingReplySince: null,
       },
       comments: [
         {
@@ -268,6 +270,43 @@ describe("getFeedbackConversation", () => {
         type: "feedback.created",
         data: { origin: "video" },
         actor: { kind: "reviewer", name: "Jane Client" },
+      }),
+    ]);
+  });
+
+  it("says since when a Feedback is Awaiting reply", async () => {
+    const since = new Date("2026-12-15T08:00:00Z");
+    const db = fakeDb({
+      feedback: { ...storedFeedback, awaitingReplySince: since },
+    });
+
+    const conversation = await getFeedbackConversation(input, db);
+
+    expect(conversation.feedback.awaitingReplySince).toEqual(since);
+  });
+
+  it('returns a "No reply needed" entry with its Actor', async () => {
+    const db = fakeDb({
+      activityEntries: [
+        {
+          ...storedStatusChange,
+          id: "entry_2",
+          type: "feedback.reply_not_needed",
+          data: {},
+          actorKind: "user",
+          actorName: "Sam Lee",
+          actorToken: null,
+        },
+      ],
+    });
+
+    const conversation = await getFeedbackConversation(input, db);
+
+    expect(conversation.activityEntries).toEqual([
+      expect.objectContaining({
+        type: "feedback.reply_not_needed",
+        data: {},
+        actor: { kind: "user", name: "Sam Lee" },
       }),
     ]);
   });

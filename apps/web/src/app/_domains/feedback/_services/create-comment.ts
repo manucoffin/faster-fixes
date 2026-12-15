@@ -7,6 +7,7 @@ import { prisma } from "@workspace/db";
 
 import { commentBodyError } from "../_helpers/comment-visibility";
 import type { ActorOf } from "../_types/actor";
+import { answerAwaitingReply } from "./_awaiting-reply";
 import type { CreateCommentInput } from "./create-comment.schema";
 
 /**
@@ -14,7 +15,9 @@ import type { CreateCommentInput } from "./create-comment.schema";
  * Status, Archived included, and never changes that Status. A Reply is
  * accepted under an imported Feedback too, though its Reviewer reads it in the
  * Widget only. The author is the Member writing it; the copy of
- * their name keeps the Comment readable once they are gone.
+ * their name keeps the Comment readable once they are gone. A Reply answers
+ * the Reviewer and ends Awaiting reply in the same transaction; an Internal
+ * note never touches it.
  */
 export async function createComment(
   {
@@ -49,17 +52,23 @@ export async function createComment(
     throw new ForbiddenError("Access denied.");
   }
 
-  const comment = await db.comment.create({
-    data: {
-      feedbackId,
-      visibility,
-      body,
-      authorKind: "user",
-      authorUserId: actor.userId,
-      authorName: membership.user.name || membership.user.email,
-    },
-    select: { id: true },
-  });
+  return db.$transaction(async (tx) => {
+    const comment = await tx.comment.create({
+      data: {
+        feedbackId,
+        visibility,
+        body,
+        authorKind: "user",
+        authorUserId: actor.userId,
+        authorName: membership.user.name || membership.user.email,
+      },
+      select: { id: true, createdAt: true },
+    });
 
-  return comment;
+    if (visibility === "reviewer") {
+      await answerAwaitingReply(tx, { feedbackId, at: comment.createdAt });
+    }
+
+    return { id: comment.id };
+  });
 }

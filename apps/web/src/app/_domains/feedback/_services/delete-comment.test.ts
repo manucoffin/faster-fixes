@@ -30,11 +30,21 @@ function fakeDb({
   comment = storedNote as Record<string, unknown> | null,
   role = "member" as string | null,
   deletedCount = 1,
+  awaiting = { awaitingReplySince: null, replyAnsweredAt: null } as {
+    awaitingReplySince: Date | null;
+    replyAnsweredAt: Date | null;
+  },
+  remainingReply = null as { createdAt: Date } | null,
 } = {}) {
   const db = {
     comment: {
       findUnique: vi.fn().mockResolvedValue(comment),
       deleteMany: vi.fn().mockResolvedValue({ count: deletedCount }),
+      findFirst: vi.fn().mockResolvedValue(remainingReply),
+    },
+    feedback: {
+      findUnique: vi.fn().mockResolvedValue(awaiting),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     member: {
       findFirst: vi
@@ -50,6 +60,7 @@ function fakeDb({
   };
   return db as unknown as FakeDb & {
     comment: { deleteMany: ReturnType<typeof vi.fn> };
+    feedback: { updateMany: ReturnType<typeof vi.fn> };
     activityEntry: { create: ReturnType<typeof vi.fn> };
   };
 }
@@ -108,6 +119,59 @@ describe("deleteComment", () => {
       });
     },
   );
+
+  it("ends Awaiting reply when the only unanswered Reply is deleted", async () => {
+    const db = fakeDb({
+      comment: storedReply,
+      role: "owner",
+      awaiting: {
+        awaitingReplySince: new Date("2026-12-15T10:00:00Z"),
+        replyAnsweredAt: new Date("2026-12-15T09:00:00Z"),
+      },
+    });
+
+    await deleteComment({ commentId: "comment_1", actor: asOther }, db);
+
+    expect(db.feedback.updateMany).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+      data: { awaitingReplySince: null },
+    });
+  });
+
+  it("moves the start of Awaiting reply to the older unanswered Reply left", async () => {
+    const older = new Date("2026-12-15T09:30:00Z");
+    const db = fakeDb({
+      comment: storedReply,
+      role: "owner",
+      awaiting: {
+        awaitingReplySince: older,
+        replyAnsweredAt: new Date("2026-12-15T09:00:00Z"),
+      },
+      remainingReply: { createdAt: older },
+    });
+
+    await deleteComment({ commentId: "comment_1", actor: asOther }, db);
+
+    expect(db.feedback.updateMany).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+      data: { awaitingReplySince: older },
+    });
+  });
+
+  it("does not restart Awaiting reply when a Reply of the team is deleted", async () => {
+    const db = fakeDb({
+      comment: { ...storedNote, visibility: "reviewer" },
+      awaiting: {
+        awaitingReplySince: null,
+        replyAnsweredAt: new Date("2026-12-15T09:00:00Z"),
+      },
+      remainingReply: { createdAt: new Date("2026-12-15T08:00:00Z") },
+    });
+
+    await deleteComment({ commentId: "comment_1", actor: asAuthor }, db);
+
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
+  });
 
   it("refuses another Member", async () => {
     const db = fakeDb({ role: "member" });

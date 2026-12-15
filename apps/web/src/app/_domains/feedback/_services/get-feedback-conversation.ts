@@ -39,6 +39,10 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
       }),
     }),
   }),
+  z.object({
+    type: z.literal("feedback.reply_not_needed"),
+    data: z.object({}),
+  }),
 ]);
 
 /**
@@ -58,6 +62,7 @@ export async function getFeedbackConversation(
     select: {
       createdAt: true,
       origin: true,
+      awaitingReplySince: true,
       reviewer: { select: { name: true } },
       project: { select: { organizationId: true } },
     },
@@ -125,6 +130,8 @@ export async function getFeedbackConversation(
       createdAt: feedback.createdAt,
       origin: FeedbackOriginEnum.parse(feedback.origin),
       reviewerName: feedback.reviewer.name,
+      // Null when the Feedback is not Awaiting reply.
+      awaitingReplySince: feedback.awaitingReplySince,
     },
     comments: comments.map((comment) => {
       const authorUser = readCurrentMember(comment.authorUser);

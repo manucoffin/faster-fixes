@@ -64,6 +64,25 @@ describe("describeActivityEntry", () => {
     );
   });
 
+  it("says who marked a Reply as needing no answer", () => {
+    const dismissal = (
+      actor: ConversationActivityEntry["actor"],
+    ): ConversationActivityEntry => ({
+      id: "n",
+      type: "feedback.reply_not_needed",
+      data: {},
+      createdAt,
+      actor,
+    });
+
+    expect(
+      describeActivityEntry(dismissal({ kind: "user", name: "Sam Lee" })),
+    ).toBe("Marked as no reply needed by Sam Lee");
+    expect(
+      describeActivityEntry(dismissal({ kind: "api", name: "Support agent" })),
+    ).toBe("Marked as no reply needed via API · Support agent");
+  });
+
   it("says where a Feedback came from", () => {
     const created = (
       origin: "widget" | "video" | "import",

@@ -13,12 +13,18 @@ export function useDeleteComment({ feedbackId }: UseDeleteCommentOptions) {
   return useMutation(
     trpc.authenticated.projects.feedback.deleteComment.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey:
-            trpc.authenticated.projects.feedback.getConversation.queryKey({
-              feedbackId,
-            }),
-        });
+        // A Reply can start or end Awaiting reply, which the board shows.
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.getConversation.queryKey({
+                feedbackId,
+              }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.list.pathKey(),
+          }),
+        ]);
       },
       onError: (error) => {
         toast.error(error.message || "Failed to delete the comment.");

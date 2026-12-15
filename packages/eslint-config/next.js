@@ -120,6 +120,7 @@ const serviceVerbOptions = {
     "delete",
     "disable",
     "disconnect",
+    "dismiss",
     "enable",
     "expire",
     "handle",

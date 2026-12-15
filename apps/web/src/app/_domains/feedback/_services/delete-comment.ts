@@ -8,13 +8,16 @@ import {
   CommentVisibilityEnum,
 } from "../_helpers/comment-visibility";
 import type { ActorOf } from "../_types/actor";
+import { recheckAwaitingReplyAfterDeletion } from "./_awaiting-reply";
 import type { DeleteCommentInput } from "./delete-comment.schema";
 
 /**
  * Removes a Comment for good, with no tombstone, for its author or an `owner`
  * or `admin` of the Organization. The `feedback.comment_deleted` entry is
  * written in the same transaction and carries the Comment's visibility and
- * author, never its text.
+ * author, never its text. Removing a Reply of the Reviewer moves or ends
+ * Awaiting reply in that transaction; removing one of the team restarts
+ * nothing.
  */
 export async function deleteComment(
   { commentId, actor }: DeleteCommentInput & { actor: ActorOf<"user"> },
@@ -86,6 +89,12 @@ export async function deleteComment(
     await tx.activityEntry.create({
       data: { feedbackId: comment.feedbackId, ...entry },
     });
+
+    if (comment.authorKind === "reviewer") {
+      await recheckAwaitingReplyAfterDeletion(tx, {
+        feedbackId: comment.feedbackId,
+      });
+    }
   });
 
   return { id: commentId };

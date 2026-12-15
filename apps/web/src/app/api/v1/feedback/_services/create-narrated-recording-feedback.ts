@@ -103,6 +103,8 @@ export async function createNarratedRecordingFeedback({
           ),
         },
       },
+      // Awaiting reply is never selected on a path that serves a Reviewer.
+      omit: { awaitingReplySince: true, replyAnsweredAt: true },
       include: { reviewer: { select: { id: true, name: true } } },
     }),
     prisma.narratedRecordingUsage.create({ data: { organizationId } }),

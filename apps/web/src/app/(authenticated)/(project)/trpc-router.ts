@@ -12,6 +12,8 @@ import { createComment } from "@/app/_domains/feedback/_services/create-comment"
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
 import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
+import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
+import { DismissAwaitingReplySchema } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply.schema";
 import { updateComment } from "@/app/_domains/feedback/_services/update-comment";
 import { UpdateCommentSchema } from "@/app/_domains/feedback/_services/update-comment.schema";
 import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
@@ -429,6 +431,15 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteComment({
           commentId: input.commentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // "No reply needed": every Member may clear Awaiting reply.
+    dismissAwaitingReply: protectedProcedure
+      .input(DismissAwaitingReplySchema)
+      .mutation(({ input, ctx }) =>
+        dismissAwaitingReply({
+          feedbackId: input.feedbackId,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

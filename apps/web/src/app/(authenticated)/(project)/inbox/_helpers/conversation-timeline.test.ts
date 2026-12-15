@@ -10,6 +10,7 @@ const feedback = {
   createdAt: new Date("2026-12-14T09:00:00Z"),
   origin: "widget" as const,
   reviewerName: "Jane Client",
+  awaitingReplySince: null,
 };
 
 function at(time: string) {

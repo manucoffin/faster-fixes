@@ -14,17 +14,29 @@ function fakeDb({
     reviewer: { id: string; name: string };
   } | null,
 } = {}) {
-  return {
+  const db = {
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    comment: { create: vi.fn().mockResolvedValue({ id: "comment_1" }) },
-  } as unknown as FakeDb & {
-    feedback: { update: ReturnType<typeof vi.fn> };
+    comment: {
+      create: vi
+        .fn()
+        .mockResolvedValue({ id: "comment_1", createdAt: CREATED_AT }),
+    },
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return db as unknown as FakeDb & {
+    feedback: {
+      update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
+    };
     comment: { create: ReturnType<typeof vi.fn> };
   };
 }
+
+const CREATED_AT = new Date("2026-12-15T10:00:00Z");
 
 const input = {
   feedbackId: "feedback_1",
@@ -48,8 +60,31 @@ describe("createReviewerReply", () => {
         authorReviewerId: "reviewer_1",
         authorName: "Jane Client",
       },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
+  });
+
+  it("starts Awaiting reply since the Reply when the Feedback is not already", async () => {
+    const db = fakeDb();
+
+    await createReviewerReply(input, db);
+
+    expect(db.feedback.updateMany).toHaveBeenCalledWith({
+      where: { id: "feedback_1", awaitingReplySince: null },
+      data: { awaitingReplySince: CREATED_AT },
+    });
+  });
+
+  it("starts nothing when the Reviewer is refused", async () => {
+    const db = fakeDb();
+
+    await expect(
+      createReviewerReply(
+        { ...input, actor: { kind: "reviewer", reviewerId: "reviewer_2" } },
+        db,
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
   });
 
   it("never changes the Feedback's Status", async () => {

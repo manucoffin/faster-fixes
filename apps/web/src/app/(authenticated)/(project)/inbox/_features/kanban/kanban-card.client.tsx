@@ -10,7 +10,12 @@ import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import { FeedbackTitleText } from "../../_components/feedback-title-text";
 import { NarratedRecordingChip } from "../../_components/narrated-recording-chip";
-import { AssigneeAvatar, TrackerChips, WaitingChip } from "./kanban-card-parts";
+import {
+  AssigneeAvatar,
+  AwaitingReplyBand,
+  TrackerChips,
+  WaitingChip,
+} from "./kanban-card-parts";
 
 type FeedbackItem = ListFeedbackOutput[number];
 
@@ -72,12 +77,13 @@ function KanbanCardView({
   return (
     <div
       className={cn(
-        "flex gap-2 rounded-lg border border-border bg-card p-3 transition-[box-shadow,border-color] hover:border-foreground/20 hover:shadow-sm",
+        "overflow-hidden rounded-lg border border-border bg-card transition-[box-shadow,border-color] hover:border-foreground/20 hover:shadow-sm",
         // The open hand says the card moves; the hover lift says it opens.
         isDraggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isOverlay && "cursor-grabbing shadow-lg",
         // Source stays in flow but invisible; DragOverlay shows the moving copy.
         isDragging && "invisible",
+        feedback.awaitingReplySince !== null && "border-violet-500/40",
         isSelected && "border-primary/40 bg-primary/5 hover:border-primary/60",
       )}
       onClick={() => {
@@ -85,66 +91,74 @@ function KanbanCardView({
         onSelect?.(feedback.id);
       }}
     >
-      <div
-        className="flex items-start pt-0.5"
-        onClick={(e) => e.stopPropagation()}
-        // Keeps a press on the checkbox from starting a drag of the card.
-        onMouseDown={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
-      >
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onToggleSelect?.(feedback.id)}
-          aria-label="Select feedback"
+      {feedback.awaitingReplySince !== null && (
+        <AwaitingReplyBand
+          reviewerName={feedback.reviewer.name}
+          since={feedback.awaitingReplySince}
         />
-      </div>
-
-      <StatusIcon
-        className={cn("mt-0.5 size-4 shrink-0", appearance.iconClassName)}
-      />
-
-      <div className="min-w-0 flex-1">
-        <FeedbackTitleText
-          className="line-clamp-3 text-sm leading-snug"
-          text={feedback.description}
-          source={feedback.titleSource}
-        />
-
-        {feedback.videoTitle !== null ? (
-          <VideoSourceLine
-            className="mt-1"
-            title={feedback.videoTitle}
-            startMs={feedback.startMs}
-            endMs={feedback.endMs}
+      )}
+      <div className="flex gap-2 p-3">
+        <div
+          className="flex items-start pt-0.5"
+          onClick={(e) => e.stopPropagation()}
+          // Keeps a press on the checkbox from starting a drag of the card.
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
+          <Checkbox
+            checked={isSelected}
+            onCheckedChange={() => onToggleSelect?.(feedback.id)}
+            aria-label="Select feedback"
           />
-        ) : (
-          feedback.pageUrl && (
-            <p className="mt-1 truncate text-xs text-muted-foreground">
-              {formatPagePath(feedback.pageUrl)}
-            </p>
-          )
-        )}
+        </div>
 
-        {(isWaiting || hasTracker || narratedDurationMs !== null) && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {narratedDurationMs !== null && (
-              <NarratedRecordingChip durationMs={narratedDurationMs} />
-            )}
-            {isWaiting && (
-              <WaitingChip days={getWaitingDays(feedback.createdAt, now)} />
-            )}
-            <TrackerChips feedback={feedback} />
-          </div>
-        )}
+        <StatusIcon
+          className={cn("mt-0.5 size-4 shrink-0", appearance.iconClassName)}
+        />
 
-        <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate">{feedback.reviewer.name}</span>
-          <span aria-hidden>·</span>
-          <span className="shrink-0">
-            {formatDistanceToNow(feedback.createdAt, { addSuffix: true })}
-          </span>
-          <div className="ml-auto shrink-0">
-            <AssigneeAvatar assignee={feedback.assignee} />
+        <div className="min-w-0 flex-1">
+          <FeedbackTitleText
+            className="line-clamp-3 text-sm leading-snug"
+            text={feedback.description}
+            source={feedback.titleSource}
+          />
+
+          {feedback.videoTitle !== null ? (
+            <VideoSourceLine
+              className="mt-1"
+              title={feedback.videoTitle}
+              startMs={feedback.startMs}
+              endMs={feedback.endMs}
+            />
+          ) : (
+            feedback.pageUrl && (
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {formatPagePath(feedback.pageUrl)}
+              </p>
+            )
+          )}
+
+          {(isWaiting || hasTracker || narratedDurationMs !== null) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {narratedDurationMs !== null && (
+                <NarratedRecordingChip durationMs={narratedDurationMs} />
+              )}
+              {isWaiting && (
+                <WaitingChip days={getWaitingDays(feedback.createdAt, now)} />
+              )}
+              <TrackerChips feedback={feedback} />
+            </div>
+          )}
+
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">{feedback.reviewer.name}</span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0">
+              {formatDistanceToNow(feedback.createdAt, { addSuffix: true })}
+            </span>
+            <div className="ml-auto shrink-0">
+              <AssigneeAvatar assignee={feedback.assignee} />
+            </div>
           </div>
         </div>
       </div>

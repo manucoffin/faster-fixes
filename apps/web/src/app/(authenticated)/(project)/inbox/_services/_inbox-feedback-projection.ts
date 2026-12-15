@@ -135,5 +135,8 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     jiraIssueLink: f.jiraIssueLink,
     trelloIssueLink: f.trelloIssueLink,
     rank: f.rank?.key ?? null,
+    // When the Reviewer's oldest unanswered Reply was posted; null when the
+    // Feedback is not Awaiting reply.
+    awaitingReplySince: f.awaitingReplySince,
   };
 }

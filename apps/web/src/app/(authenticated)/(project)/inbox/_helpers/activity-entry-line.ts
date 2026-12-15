@@ -40,6 +40,8 @@ function describeChange(entry: ConversationActivityEntry) {
         ? `${kind} deleted`
         : `${kind} by ${author.name} deleted`;
     }
+    case "feedback.reply_not_needed":
+      return "Marked as no reply needed";
   }
 }
 

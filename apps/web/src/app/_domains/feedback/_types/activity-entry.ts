@@ -20,6 +20,8 @@ export type ActivityEntryDataByType = {
     visibility: CommentVisibility;
     author: { kind: CommentAuthorKind; id: string | null; name: string };
   };
+  // The fact only: who said the Reviewer's Reply needed no answer.
+  "feedback.reply_not_needed": Record<string, never>;
 };
 
 export type ActivityEntryType = keyof ActivityEntryDataByType;

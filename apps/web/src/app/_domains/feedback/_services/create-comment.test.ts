@@ -17,18 +17,30 @@ function fakeDb({
     user: { name: string; email: string };
   } | null,
 } = {}) {
-  return {
+  const db = {
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    comment: { create: vi.fn().mockResolvedValue({ id: "comment_1" }) },
-  } as unknown as FakeDb & {
-    feedback: { update: ReturnType<typeof vi.fn> };
+    comment: {
+      create: vi
+        .fn()
+        .mockResolvedValue({ id: "comment_1", createdAt: CREATED_AT }),
+    },
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return db as unknown as FakeDb & {
+    feedback: {
+      update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
+    };
     comment: { create: ReturnType<typeof vi.fn> };
   };
 }
+
+const CREATED_AT = new Date("2026-12-15T10:00:00Z");
 
 const input = {
   feedbackId: "feedback_1",
@@ -53,7 +65,7 @@ describe("createComment", () => {
         authorUserId: "user_1",
         authorName: "Alex Martin",
       },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
   });
 
@@ -71,6 +83,25 @@ describe("createComment", () => {
       }),
     );
     expect(db.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("ends Awaiting reply with a Reply, answered when it was written", async () => {
+    const db = fakeDb();
+
+    await createComment({ ...input, visibility: "reviewer" }, db);
+
+    expect(db.feedback.updateMany).toHaveBeenCalledWith({
+      where: { id: "feedback_1" },
+      data: { awaitingReplySince: null, replyAnsweredAt: CREATED_AT },
+    });
+  });
+
+  it("never touches Awaiting reply with an Internal note", async () => {
+    const db = fakeDb();
+
+    await createComment(input, db);
+
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
   });
 
   it("keeps the body as written, `@name` included", async () => {

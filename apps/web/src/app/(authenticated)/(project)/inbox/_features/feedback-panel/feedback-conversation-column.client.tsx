@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import { ActivityRun } from "../../_components/activity-run";
 import { buildConversationTimeline } from "../../_helpers/conversation-timeline";
+import { AwaitingReplyNotice } from "./awaiting-reply-notice.client";
 import { CommentComposer } from "./comment-composer.client";
 import { CommentItem } from "./comment-item.client";
 import { CopyFeedbackLink } from "./copy-feedback-link.client";
@@ -95,6 +96,14 @@ export function FeedbackConversationColumn({
           ),
         })}
       </div>
+
+      {conversationQuery.data?.feedback.awaitingReplySince && (
+        <AwaitingReplyNotice
+          feedbackId={feedbackId}
+          reviewerName={conversationQuery.data.feedback.reviewerName}
+          since={conversationQuery.data.feedback.awaitingReplySince}
+        />
+      )}
 
       {conversationQuery.data && (
         <CommentComposer
