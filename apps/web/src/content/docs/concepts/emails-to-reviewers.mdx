@@ -1,9 +1,9 @@
 ---
 title: Emails to Reviewers
-description: Give a reviewer an email address, send them their review link and tell them when the team replies.
+description: Give a reviewer an email address, send them their review link and tell them when the team replies or resolves their feedback.
 ---
 
-A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, and the email a reviewer receives when the team replies.
+A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, and the emails a reviewer receives when the team replies or resolves their feedback.
 
 ## The email address
 
@@ -66,6 +66,19 @@ Each email counts once against the Email ceiling, however many Replies it holds.
 ### Turning Reply emails off
 
 In the project settings, the **Reviewers** section holds **Email the Reviewer when the team replies.** It is on by default, and only an `owner` or `admin` can change it. It does not affect the Invite email.
+
+## When a feedback is resolved
+
+When a feedback becomes `resolved`, its reviewer can be emailed that it was. This is off by default: turn on **Email the Reviewer when their feedback is resolved.** in the **Reviewers** section of the project settings. Only an `owner` or `admin` can change it, and it does not affect the Invite email.
+
+Any change to `resolved` counts, whoever makes it: a Member, an integration through an API token, or a sync from GitHub, Linear, Jira or Trello that closes the linked issue. Resolving a feedback that is already resolved, moving it to `in_progress`, archiving it or reopening it sends nothing.
+
+The resolution waits for the same [window](#the-window) as a Reply, and is announced only if the feedback is still `resolved` when the window closes: a feedback reopened in the meantime announces nothing. Resolving it again later starts a new window.
+
+- With Replies of the team in the same window, the resolution travels in their email, which then says the feedback was resolved.
+- Without a Reply, one email lists every feedback of the reviewer resolved within that window, each with its own button to its feedback page. A feedback with a Reply waiting in its own window keeps its own email.
+
+The same reasons as for a Reply mean nothing is sent, and a resolution is never announced later. Each email counts once against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers), however many feedback it lists.
 
 ## Stopping the emails
 

@@ -16,10 +16,15 @@ function fakeDb(
         async ({
           data,
         }: {
-          data: { sharedReview?: boolean; notifyReviewerOnReply?: boolean };
+          data: {
+            sharedReview?: boolean;
+            notifyReviewerOnReply?: boolean;
+            notifyReviewerOnResolved?: boolean;
+          };
         }) => ({
           sharedReview: data.sharedReview ?? true,
           notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
+          notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
         }),
       ),
     },
@@ -44,6 +49,7 @@ describe("updateProjectReviewerSettings", () => {
     await expect(updateProjectReviewerSettings(input, db)).resolves.toEqual({
       sharedReview: true,
       notifyReviewerOnReply: false,
+      notifyReviewerOnResolved: false,
     });
     expect(db.member.findFirst).toHaveBeenCalledWith({
       where: {
@@ -55,8 +61,16 @@ describe("updateProjectReviewerSettings", () => {
     });
     expect(db.project.update).toHaveBeenCalledWith({
       where: { id: "project_1" },
-      data: { sharedReview: undefined, notifyReviewerOnReply: false },
-      select: { sharedReview: true, notifyReviewerOnReply: true },
+      data: {
+        sharedReview: undefined,
+        notifyReviewerOnReply: false,
+        notifyReviewerOnResolved: undefined,
+      },
+      select: {
+        sharedReview: true,
+        notifyReviewerOnReply: true,
+        notifyReviewerOnResolved: true,
+      },
     });
   });
 
@@ -68,16 +82,55 @@ describe("updateProjectReviewerSettings", () => {
         { projectId: "project_1", userId: "user_1", sharedReview: false },
         db,
       ),
-    ).resolves.toEqual({ sharedReview: false, notifyReviewerOnReply: true });
+    ).resolves.toEqual({
+      sharedReview: false,
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: false,
+    });
     expect(db.project.update).toHaveBeenCalledWith({
       where: { id: "project_1" },
-      data: { sharedReview: false, notifyReviewerOnReply: undefined },
-      select: { sharedReview: true, notifyReviewerOnReply: true },
+      data: {
+        sharedReview: false,
+        notifyReviewerOnReply: undefined,
+        notifyReviewerOnResolved: undefined,
+      },
+      select: {
+        sharedReview: true,
+        notifyReviewerOnReply: true,
+        notifyReviewerOnResolved: true,
+      },
+    });
+  });
+
+  it("turns resolution emails on and leaves the other settings as they are", async () => {
+    const db = fakeDb({ organizationId: "org_1" }, { id: "member_1" });
+
+    await expect(
+      updateProjectReviewerSettings(
+        {
+          projectId: "project_1",
+          userId: "user_1",
+          notifyReviewerOnResolved: true,
+        },
+        db,
+      ),
+    ).resolves.toEqual({
+      sharedReview: true,
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: true,
     });
   });
 
   it.each([
     ["Reply emails", input],
+    [
+      "resolution emails",
+      {
+        ...input,
+        notifyReviewerOnReply: undefined,
+        notifyReviewerOnResolved: true,
+      },
+    ],
     [
       "Shared review",
       { ...input, notifyReviewerOnReply: undefined, sharedReview: true },

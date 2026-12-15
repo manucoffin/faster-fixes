@@ -17,6 +17,7 @@ export async function getProjectReviewerSettings(
       organizationId: true,
       sharedReview: true,
       notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: true,
     },
   });
   if (!project) {
@@ -34,6 +35,7 @@ export async function getProjectReviewerSettings(
   return {
     sharedReview: project.sharedReview,
     notifyReviewerOnReply: project.notifyReviewerOnReply,
+    notifyReviewerOnResolved: project.notifyReviewerOnResolved,
     canUpdate: membership.role === "owner" || membership.role === "admin",
   };
 }

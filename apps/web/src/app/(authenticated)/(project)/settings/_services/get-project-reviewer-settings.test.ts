@@ -10,6 +10,7 @@ function fakeDb(
     organizationId: string;
     sharedReview: boolean;
     notifyReviewerOnReply: boolean;
+    notifyReviewerOnResolved: boolean;
   } | null,
   membership: { role: string } | null,
 ) {
@@ -24,6 +25,7 @@ const project = {
   organizationId: "org_1",
   sharedReview: false,
   notifyReviewerOnReply: true,
+  notifyReviewerOnResolved: false,
 };
 
 describe("getProjectReviewerSettings", () => {
@@ -44,13 +46,14 @@ describe("getProjectReviewerSettings", () => {
     ["admin", true],
     ["member", false],
   ])(
-    "shows Shared review and Reply emails to a %s, who may change them: %s",
+    "shows Shared review and both email switches to a %s, who may change them: %s",
     async (role, canUpdate) => {
       await expect(
         getProjectReviewerSettings(input, fakeDb(project, { role })),
       ).resolves.toEqual({
         sharedReview: false,
         notifyReviewerOnReply: true,
+        notifyReviewerOnResolved: false,
         canUpdate,
       });
     },

@@ -2,6 +2,7 @@ import { inngest } from "@/server/inngest";
 import {
   buildEvent,
   feedbackStatusChangedEvent,
+  reviewerNotificationRequestedEvent,
 } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 import {
@@ -9,6 +10,7 @@ import {
   readFixedActorName,
   toActivityEntryRow,
   toAwaitingReplyOnStatusChange,
+  toResolutionNoticeOnStatusChange,
 } from "@/app/_domains/feedback";
 import type { Prisma } from "@workspace/db/types";
 import type {
@@ -65,15 +67,23 @@ export function prismaStatusConvergence(
                 id: { in: previousIds },
                 status: { in: [previousStatus] },
               },
-              // Resolving or archiving ends Awaiting reply in the same write,
-              // a Tracker sync included.
+              // Resolving or archiving ends Awaiting reply, and resolving marks
+              // the resolution notice, in the same write, a Tracker sync
+              // included.
               data: {
                 status,
                 ...toAwaitingReplyOnStatusChange(previousStatus, status, now),
+                ...toResolutionNoticeOnStatusChange(previousStatus, status),
               },
-              select: { id: true },
+              select: { id: true, reviewerId: true },
             });
-            written.push(...ids.map(({ id }) => ({ id, previousStatus })));
+            written.push(
+              ...ids.map(({ id, reviewerId }) => ({
+                id,
+                previousStatus,
+                reviewerId,
+              })),
+            );
           }
 
           const entries = toStatusChangedEntries(written, status);
@@ -199,6 +209,20 @@ export function prismaStatusConvergence(
         return;
       }
       // Fire-and-forget: a failed send never fails a User's Status change.
+      sent.catch(() => {});
+    },
+    async requestReviewerNotifications(requests) {
+      const sent = inngest.send(
+        requests.map((data) =>
+          buildEvent(reviewerNotificationRequestedEvent, data),
+        ),
+      );
+      if (awaitEvents) {
+        await sent;
+        return;
+      }
+      // A lost event never fails the Status change: the mark stays pending
+      // for a later window of the Reviewer's Feedback to claim.
       sent.catch(() => {});
     },
   };

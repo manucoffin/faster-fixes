@@ -8,6 +8,10 @@ import {
   ReviewerNotificationEmail,
   type ReviewerNotificationEmailProps,
 } from "@/lib/mailer/templates/reviewer-notification";
+import {
+  ReviewerResolutionNotificationEmail,
+  type ReviewerResolutionNotificationEmailProps,
+} from "@/lib/mailer/templates/reviewer-resolution-notification";
 import type { Mailer } from "@/lib/mailer/types";
 import { getEmailCeiling } from "@/server/auth/subscription";
 import { recordEmailCeilingUnit } from "@/server/auth/subscription/record-email-ceiling-unit";
@@ -40,16 +44,26 @@ export type ReviewerNotificationDropReason =
   | "feedback_imported"
   | "feedback_about_video"
   | "replies_off"
+  | "resolutions_off"
   | "email_ceiling_reached";
+
+const REMINDER_SELECT = {
+  id: true,
+  description: true,
+  recordingDurationMs: true,
+  transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
+} as const;
 
 /**
  * Runs when the window of a Feedback's Reviewer notification closes. Claims
  * the pending Replies as they are now, so an edited Reply goes out in its last
- * state and a deleted one is gone, then judges every condition once: when one
- * fails nothing is sent and the claimed marks stay cleared, so nothing goes
- * out later either. Otherwise one email holds every claimed Reply, each of
- * them receives its notified time, and the email counts one unit of the
- * Email ceiling.
+ * state and a deleted one is gone, and the resolution notice if the Feedback
+ * is still `resolved`, then judges every condition once: when one fails
+ * nothing is sent and the claimed marks stay cleared, so nothing goes out
+ * later either. Replies go out in one email for the Feedback, with its
+ * resolution when claimed too. A resolution with no Reply also takes the
+ * Reviewer's other pending resolutions that have no pending Reply, and one
+ * email lists them all. Each email counts one unit of the Email ceiling.
  */
 export async function sendReviewerNotification(
   { feedbackId }: { feedbackId: string },
@@ -65,12 +79,9 @@ export async function sendReviewerNotification(
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
     select: {
-      id: true,
+      ...REMINDER_SELECT,
       origin: true,
       videoId: true,
-      description: true,
-      recordingDurationMs: true,
-      transcript: { select: FEEDBACK_TITLE_TRANSCRIPT_SELECT },
       reviewer: {
         select: {
           id: true,
@@ -84,6 +95,7 @@ export async function sendReviewerNotification(
         select: {
           name: true,
           notifyReviewerOnReply: true,
+          notifyReviewerOnResolved: true,
           organizationId: true,
           organization: { select: { name: true } },
         },
@@ -93,89 +105,183 @@ export async function sendReviewerNotification(
   // Deleting a Feedback deletes its Comments, marks included.
   if (!feedback) return { sent: false, reason: "feedback_gone" } as const;
 
-  // Atomic: of two windows closing together, one claims each Reply.
-  const claimed = await db.comment.updateManyAndReturn({
-    where: { feedbackId, notificationPending: true },
-    data: { notificationPending: false },
-    select: { id: true },
+  // Atomic: of two windows closing together, one claims each mark.
+  const claimedReplyIds = (
+    await db.comment.updateManyAndReturn({
+      where: { feedbackId, notificationPending: true },
+      data: { notificationPending: false },
+      select: { id: true },
+    })
+  ).map((comment) => comment.id);
+  const [claimedResolution] = await db.feedback.updateManyAndReturn({
+    where: { id: feedbackId, resolutionNoticePending: true },
+    data: { resolutionNoticePending: false },
+    select: { status: true },
   });
-  if (claimed.length === 0) {
+  // Leaving `resolved` clears the mark, so this only guards a race with it.
+  const resolutionClaimed = claimedResolution?.status === "resolved";
+  if (claimedReplyIds.length === 0 && !resolutionClaimed) {
     return { sent: false, reason: "nothing_pending" } as const;
   }
-  const claimedIds = claimed.map((comment) => comment.id);
 
   const { reviewer, project } = feedback;
-  const dropReason = await readDropReason(feedback, readEmailCeiling);
+  const includeReplies =
+    claimedReplyIds.length > 0 && project.notifyReviewerOnReply;
+  const includeResolution =
+    resolutionClaimed && project.notifyReviewerOnResolved;
+  const dropReason = await readDropReason(
+    feedback,
+    {
+      includeReplies,
+      includeResolution,
+      claimedReplies: claimedReplyIds.length > 0,
+    },
+    readEmailCeiling,
+  );
   if (dropReason) return { sent: false, reason: dropReason } as const;
 
   // Read after the claim, so a Reply edited up to now goes out in its last
   // state and a Reply deleted up to now is not read.
-  const rows = await db.comment.findMany({
-    where: { id: { in: claimedIds }, visibility: "reviewer" },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: reviewerReplySelect,
-  });
+  const rows = includeReplies
+    ? await db.comment.findMany({
+        where: { id: { in: claimedReplyIds }, visibility: "reviewer" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: reviewerReplySelect,
+      })
+    : [];
   const replies = toReviewerReplies(rows, project.organization.name);
-  if (replies.length === 0) {
+  if (replies.length === 0 && !includeResolution) {
     return { sent: false, reason: "nothing_pending" } as const;
   }
 
-  // Checked by `readDropReason`: an unreachable Reviewer has no address.
-  const to = reviewer.email ?? "";
+  const linkOf = (id: string) =>
+    buildFeedbackLinkUrl({
+      feedbackId: id,
+      reviewerId: reviewer.id,
+      linkGeneration: reviewer.linkGeneration,
+    });
+  const resolvedIds = includeResolution ? [feedbackId] : [];
   const stopLink = buildStopLink(reviewer.id);
-  const { html, text } = await renderEmail(
-    createElement<ReviewerNotificationEmailProps>(ReviewerNotificationEmail, {
-      organizationName: project.organization.name,
-      projectName: project.name,
-      feedbackReminder: toReminder(
-        getFeedbackTitle({
-          description: feedback.description,
-          recordingDurationMs: feedback.recordingDurationMs,
-          firstSentence: readTitleFirstSentence(feedback.transcript),
-        }),
-      ),
-      replies: replies.map((reply) => ({
-        id: reply.id,
-        authorName: reply.author.name,
-        body: createElement(Markdown, commentMarkdownOptions, reply.body),
-      })),
-      feedbackLink: buildFeedbackLinkUrl({
-        feedbackId,
-        reviewerId: reviewer.id,
-        linkGeneration: reviewer.linkGeneration,
-      }),
-      stopLink: stopLink.url,
-      privacyNoticeUrl: getReviewerPrivacyNoticeUrl(),
-    }),
-  );
+  const common = {
+    organizationName: project.organization.name,
+    projectName: project.name,
+    stopLink: stopLink.url,
+    privacyNoticeUrl: getReviewerPrivacyNoticeUrl(),
+  };
 
-  const sentIds = replies.map((reply) => reply.id);
+  let email: { subject: string; html: string; text: string };
+  if (replies.length > 0) {
+    const { html, text } = await renderEmail(
+      createElement<ReviewerNotificationEmailProps>(ReviewerNotificationEmail, {
+        ...common,
+        feedbackReminder: toReminder(feedback),
+        replies: replies.map((reply) => ({
+          id: reply.id,
+          authorName: reply.author.name,
+          body: createElement(Markdown, commentMarkdownOptions, reply.body),
+        })),
+        resolved: includeResolution,
+        feedbackLink: linkOf(feedbackId),
+      }),
+    );
+    const verb = includeResolution ? "replied to and resolved" : "replied to";
+    email = {
+      subject: `${project.organization.name} ${verb} your feedback on ${project.name}`,
+      html,
+      text,
+    };
+  } else {
+    // The windows of these other Feedback then close on nothing.
+    const others = await claimOtherResolutions(db, {
+      reviewerId: reviewer.id,
+      feedbackId,
+    });
+    resolvedIds.push(...others.map((other) => other.id));
+    const items = [feedback, ...others].map((item) => ({
+      id: item.id,
+      reminder: toReminder(item),
+      feedbackLink: linkOf(item.id),
+    }));
+    const { html, text } = await renderEmail(
+      createElement<ReviewerResolutionNotificationEmailProps>(
+        ReviewerResolutionNotificationEmail,
+        { ...common, feedback: items },
+      ),
+    );
+    const what =
+      items.length === 1 ? "your feedback" : `${items.length} of your feedback`;
+    email = {
+      subject: `${project.organization.name} resolved ${what} on ${project.name}`,
+      html,
+      text,
+    };
+  }
+
+  const sentReplyIds = replies.map((reply) => reply.id);
   try {
     await mail.emails.send({
       from: formatReviewerSender(project.organization.name, NO_REPLY_EMAIL),
-      to,
-      subject: `${project.organization.name} replied to your feedback on ${project.name}`,
-      body: html,
-      text,
+      // Checked by `readDropReason`: an unreachable Reviewer has no address.
+      to: reviewer.email ?? "",
+      subject: email.subject,
+      body: email.html,
+      text: email.text,
       headers: stopLink.headers,
     });
   } catch (error) {
     // Nothing left: give the marks back so the function's retry claims them.
     await db.comment.updateMany({
-      where: { id: { in: sentIds } },
+      where: { id: { in: sentReplyIds } },
       data: { notificationPending: true },
+    });
+    await db.feedback.updateMany({
+      where: { id: { in: resolvedIds }, status: "resolved" },
+      data: { resolutionNoticePending: true },
     });
     throw error;
   }
 
   const notifiedAt = now();
   await db.comment.updateMany({
-    where: { id: { in: sentIds }, notifiedAt: null },
+    where: { id: { in: sentReplyIds }, notifiedAt: null },
     data: { notifiedAt },
   });
   await recordUnit(project.organizationId);
 
-  return { sent: true, replyCount: sentIds.length } as const;
+  return {
+    sent: true,
+    replyCount: sentReplyIds.length,
+    resolvedCount: resolvedIds.length,
+  } as const;
+}
+
+/**
+ * Claims the resolution notices pending on the Reviewer's other `resolved`
+ * Feedback that have no pending Reply: a Feedback with one keeps its own
+ * email.
+ */
+async function claimOtherResolutions(
+  db: typeof prisma,
+  { reviewerId, feedbackId }: { reviewerId: string; feedbackId: string },
+) {
+  const claimed = await db.feedback.updateManyAndReturn({
+    where: {
+      reviewerId,
+      id: { not: feedbackId },
+      status: "resolved",
+      resolutionNoticePending: true,
+      comments: { none: { notificationPending: true } },
+    },
+    data: { resolutionNoticePending: false },
+    select: { id: true },
+  });
+  if (claimed.length === 0) return [];
+
+  return db.feedback.findMany({
+    where: { id: { in: claimed.map((row) => row.id) } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: REMINDER_SELECT,
+  });
 }
 
 async function readDropReason(
@@ -183,21 +289,39 @@ async function readDropReason(
     origin: string;
     videoId: string | null;
     reviewer: Parameters<typeof canEmailReviewer>[0];
-    project: { notifyReviewerOnReply: boolean; organizationId: string };
+    project: { organizationId: string };
+  },
+  kinds: {
+    includeReplies: boolean;
+    includeResolution: boolean;
+    claimedReplies: boolean;
   },
   readEmailCeiling: (organizationId: string) => Promise<{ allowed: boolean }>,
 ): Promise<ReviewerNotificationDropReason | null> {
   if (!canEmailReviewer(feedback.reviewer)) return "reviewer_unreachable";
   if (feedback.origin === "import") return "feedback_imported";
   if (feedback.videoId !== null) return "feedback_about_video";
-  if (!feedback.project.notifyReviewerOnReply) return "replies_off";
+  // Each kind follows its own Project switch; nothing left means nothing sent.
+  if (!kinds.includeReplies && !kinds.includeResolution) {
+    return kinds.claimedReplies ? "replies_off" : "resolutions_off";
+  }
   const ceiling = await readEmailCeiling(feedback.project.organizationId);
   if (!ceiling.allowed) return "email_ceiling_reached";
   return null;
 }
 
-function toReminder(title: string) {
-  const flat = title.replace(/\s+/g, " ").trim();
+function toReminder(feedback: {
+  description: string;
+  recordingDurationMs: number | null;
+  transcript: Parameters<typeof readTitleFirstSentence>[0];
+}) {
+  const flat = getFeedbackTitle({
+    description: feedback.description,
+    recordingDurationMs: feedback.recordingDurationMs,
+    firstSentence: readTitleFirstSentence(feedback.transcript),
+  })
+    .replace(/\s+/g, " ")
+    .trim();
   return flat.length > REMINDER_MAX_LENGTH
     ? `${flat.slice(0, REMINDER_MAX_LENGTH - 1).trimEnd()}…`
     : flat;

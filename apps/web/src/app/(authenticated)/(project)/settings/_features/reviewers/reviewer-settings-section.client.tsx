@@ -120,6 +120,22 @@ export function ReviewerSettingsSection({
             }
           />
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="notify-reviewer-on-resolved" className="text-sm">
+            Email the Reviewer when their feedback is resolved.
+          </Label>
+          <Switch
+            id="notify-reviewer-on-resolved"
+            checked={settings.notifyReviewerOnResolved}
+            disabled={!settings.canUpdate || updateMutation.isPending}
+            onCheckedChange={(value) =>
+              updateMutation.mutate({
+                projectId,
+                notifyReviewerOnResolved: value,
+              })
+            }
+          />
+        </div>
         {settings.canUpdate ? null : (
           <p className="text-sm text-muted-foreground">
             Only owners and admins can change these settings.

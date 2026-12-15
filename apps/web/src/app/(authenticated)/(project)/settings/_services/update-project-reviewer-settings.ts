@@ -15,6 +15,7 @@ export async function updateProjectReviewerSettings(
     projectId,
     sharedReview,
     notifyReviewerOnReply,
+    notifyReviewerOnResolved,
     userId,
   }: UpdateProjectReviewerSettingsInput & { userId: string },
   db: typeof prisma = prisma,
@@ -43,8 +44,12 @@ export async function updateProjectReviewerSettings(
 
   const updated = await db.project.update({
     where: { id: projectId },
-    data: { sharedReview, notifyReviewerOnReply },
-    select: { sharedReview: true, notifyReviewerOnReply: true },
+    data: { sharedReview, notifyReviewerOnReply, notifyReviewerOnResolved },
+    select: {
+      sharedReview: true,
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: true,
+    },
   });
 
   return updated;

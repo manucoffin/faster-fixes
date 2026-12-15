@@ -90,7 +90,7 @@ export const reviewerInviteEmailRequestedEvent = eventType(
 );
 
 // Emitted when something the Reviewer of a Feedback may be emailed about
-// happens: a Reply of the team. The handler waits for the window to close,
+// happens: a Reply of the team, or the Feedback becoming resolved. The handler waits for the window to close,
 // keyed by the pair, then judges every condition once.
 export const reviewerNotificationRequestedEvent = eventType(
   "reviewer/notification.requested",

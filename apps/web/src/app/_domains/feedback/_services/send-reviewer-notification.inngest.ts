@@ -5,7 +5,8 @@ import { sendReviewerNotification } from "./send-reviewer-notification";
 
 /**
  * The window of a Reviewer notification: 10 minutes after the last Reply of
- * the team on the Feedback, 30 minutes at most after the first. The timing
+ * the team on the Feedback or its resolution, 30 minutes at most after the
+ * first. The timing
  * lives here and nowhere else; the service judges everything else once the
  * window closes.
  */

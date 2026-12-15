@@ -1,8 +1,12 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
+import {
+  type FeedbackStatus,
+  toResolutionNoticeOnStatusChange,
+} from "@/app/_domains/feedback";
 import type {
   IssueLinkUpdate,
   IssueReference,
   MirroredIssueLink,
+  ReviewerNotificationRequest,
   StatusChangedEventData,
   StatusActor,
   StatusConvergence,
@@ -19,14 +23,19 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
  * holds what was written, `issueLinks` the Issue link updates recorded with
  * it, `links` the stored Issue links, `actors` the Actor each write received,
  * `activityEntries` the Activity entries recorded with each write,
- * `detachedLinks` the Issue links detached, and
- * `events` what was emitted.
+ * `detachedLinks` the Issue links detached, `resolutionNotices` the Feedback
+ * whose resolution notice is pending, `events` what was emitted and
+ * `notificationRequests` the Reviewer notification windows opened. Every
+ * Feedback's Reviewer is `reviewer_1` unless `reviewerIds` names another.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
   initialLinks: InMemoryIssueLink[] = [],
+  { reviewerIds = {} }: { reviewerIds?: Record<string, string> } = {},
 ) {
   const statuses = new Map(Object.entries(initial));
+  const resolutionNotices = new Set<string>();
+  const notificationRequests: ReviewerNotificationRequest[] = [];
   const links = new Map(initialLinks.map((link) => [link.id, { ...link }]));
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
@@ -62,9 +71,18 @@ export function inMemoryStatusConvergence(
           if (!previousStatus || (from && !from.includes(previousStatus))) {
             return [];
           }
-          return [{ id, previousStatus }];
+          return [
+            { id, previousStatus, reviewerId: reviewerIds[id] ?? "reviewer_1" },
+          ];
         });
-        for (const { id } of written) statuses.set(id, status);
+        for (const { id, previousStatus } of written) {
+          statuses.set(id, status);
+          const mark = toResolutionNoticeOnStatusChange(previousStatus, status);
+          if (mark.resolutionNoticePending === true) resolutionNotices.add(id);
+          if (mark.resolutionNoticePending === false) {
+            resolutionNotices.delete(id);
+          }
+        }
         activityEntries.push(
           ...toStatusChangedEntries(written, status).map((entry) => ({
             ...entry,
@@ -115,6 +133,9 @@ export function inMemoryStatusConvergence(
     sendEvents(sent) {
       events.push(...sent);
     },
+    requestReviewerNotifications(requests) {
+      notificationRequests.push(...requests);
+    },
   };
 
   return {
@@ -126,5 +147,7 @@ export function inMemoryStatusConvergence(
     actors,
     activityEntries,
     detachedLinks,
+    resolutionNotices,
+    notificationRequests,
   };
 }

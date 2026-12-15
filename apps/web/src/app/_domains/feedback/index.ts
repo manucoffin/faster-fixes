@@ -11,6 +11,10 @@ export type {
 } from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";
 export {
+  becomesResolved,
+  toResolutionNoticeOnStatusChange,
+} from "./_helpers/resolution-notice";
+export {
   readFixedActorName,
   toActivityEntryRow,
 } from "./_helpers/activity-actor";

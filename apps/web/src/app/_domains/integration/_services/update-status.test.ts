@@ -312,4 +312,79 @@ describe("updateStatus", () => {
 
     expect(convergence.activityEntries).toEqual([]);
   });
+
+  describe("the resolution notice", () => {
+    const tracker: StatusActor = { kind: "tracker", tracker: "github" };
+
+    it.each([USER, API, tracker])(
+      "marks it and opens the Reviewer notification window of each Feedback that becomes resolved",
+      async (actor) => {
+        const convergence = inMemoryStatusConvergence(
+          { a: "new", b: "in_progress" },
+          [],
+          { reviewerIds: { a: "reviewer_a", b: "reviewer_b" } },
+        );
+
+        await updateStatus(
+          { feedbackIds: ["a", "b"], status: "resolved", actor },
+          convergence,
+        );
+
+        expect([...convergence.resolutionNotices]).toEqual(["a", "b"]);
+        expect(convergence.notificationRequests).toEqual([
+          { reviewerId: "reviewer_a", feedbackId: "a" },
+          { reviewerId: "reviewer_b", feedbackId: "b" },
+        ]);
+      },
+    );
+
+    it("opens no window when a User resolves a resolved Feedback again", async () => {
+      const convergence = inMemoryStatusConvergence({ a: "resolved" });
+
+      await updateStatus(
+        { feedbackIds: ["a"], status: "resolved", actor: USER },
+        convergence,
+      );
+
+      expect(convergence.resolutionNotices.size).toBe(0);
+      expect(convergence.notificationRequests).toEqual([]);
+    });
+
+    it.each(["in_progress", "archived", "new"] as const)(
+      "announces nothing for %s, and a reopening clears the pending notice",
+      async (status) => {
+        const convergence = inMemoryStatusConvergence({ a: "new" });
+        await updateStatus(
+          { feedbackIds: ["a"], status: "resolved", actor: USER },
+          convergence,
+        );
+
+        await updateStatus(
+          { feedbackIds: ["a"], status, actor: USER },
+          convergence,
+        );
+
+        expect(convergence.resolutionNotices.size).toBe(0);
+        expect(convergence.notificationRequests).toHaveLength(1);
+      },
+    );
+
+    it("marks it again on a new resolution after a reopening", async () => {
+      const convergence = inMemoryStatusConvergence({ a: "resolved" });
+
+      await updateStatus(
+        { feedbackIds: ["a"], status: "new", actor: USER },
+        convergence,
+      );
+      await updateStatus(
+        { feedbackIds: ["a"], status: "resolved", actor: USER },
+        convergence,
+      );
+
+      expect([...convergence.resolutionNotices]).toEqual(["a"]);
+      expect(convergence.notificationRequests).toEqual([
+        { reviewerId: "reviewer_1", feedbackId: "a" },
+      ]);
+    });
+  });
 });

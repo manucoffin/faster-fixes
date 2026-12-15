@@ -29,6 +29,8 @@ export type ReviewerNotificationEmailProps = {
   feedbackReminder: string;
   /** Oldest first. */
   replies: ReviewerNotificationReply[];
+  /** Whether the email also announces that the Feedback was resolved. */
+  resolved: boolean;
   feedbackLink: string;
   stopLink: string;
   privacyNoticeUrl: string;
@@ -36,14 +38,15 @@ export type ReviewerNotificationEmailProps = {
 
 /**
  * The Reviewer notification for Replies of the team: their full text, a
- * reminder of the Feedback and a button to the Feedback page. Never holds the
- * Reviewer token.
+ * reminder of the Feedback, its resolution when it travels with them, and a
+ * button to the Feedback page. Never holds the Reviewer token.
  */
 export function ReviewerNotificationEmail({
   organizationName,
   projectName,
   feedbackReminder,
   replies,
+  resolved,
   feedbackLink,
   stopLink,
   privacyNoticeUrl,
@@ -81,6 +84,12 @@ export function ReviewerNotificationEmail({
                   </Section>
                 </Section>
               ))}
+
+              {resolved ? (
+                <Text className="mt-0 mb-[24px] text-[16px] leading-[24px] text-foreground">
+                  {organizationName} marked your feedback as resolved.
+                </Text>
+              ) : null}
 
               <Section className="mt-[8px] mb-[32px] text-center">
                 <Button
