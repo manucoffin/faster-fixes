@@ -15,7 +15,11 @@ import { refreshJiraWebhooks } from "@/app/_domains/integration/_services/jira/r
 import { scanTestimonialRequests } from "@/app/_domains/testimonial/_services/scan-testimonial-requests.inngest";
 import { sendTestimonialRequestSequence } from "@/app/_domains/testimonial/_services/send-testimonial-request-sequence.inngest";
 import { processNarratedRecording } from "@/app/_domains/feedback/_services/process-narrated-recording.inngest";
+import { deliverReviewerInviteEmail } from "@/app/_domains/project/_services/deliver-reviewer-invite-email.inngest";
+import { sendReviewerNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-reviewer-notification.inngest";
+import { sendMemberReplyNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-member-reply-notification.inngest";
 import { notifyNarratedRecordingLimitReached } from "@/app/_domains/subscription/_services/notify-narrated-recording-limit-reached.inngest";
+import { notifyEmailCeilingReached } from "@/app/_domains/subscription/_services/notify-email-ceiling-reached.inngest";
 import { reapAbandonedVideoUploads } from "@/app/_domains/video/_services/reap-abandoned-video-uploads.inngest";
 import { sendWelcomeEmail } from "@/app/_domains/user/_services/send-welcome-email.inngest";
 import { syncFeedbackStatusToGitHub } from "@/app/_domains/integration/_services/github/sync-feedback-status-to-github.inngest";
@@ -34,6 +38,7 @@ import { purgeExpiredWebhookDeliveries } from "@/app/_domains/webhooks/_services
 import { notifyWebhookEndpointDeliveryFailed } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-delivery-failed.inngest";
 import { notifyWebhookEndpointDisabled } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-disabled.inngest";
 import { purgeExpiredIdempotencyKeys } from "@/app/_domains/organization/_services/purge-expired-idempotency-keys.inngest";
+import { purgeExpiredEmailCeilingUnits } from "@/app/_domains/subscription/_services/purge-expired-email-ceiling-units.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -70,6 +75,10 @@ export const { GET, POST, PUT } = serve({
     reapAbandonedVideoUploads,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
+    notifyEmailCeilingReached,
+    deliverReviewerInviteEmail,
+    sendReviewerNotificationWhenWindowCloses,
+    sendMemberReplyNotificationWhenWindowCloses,
     publishFeedbackCreated,
     publishFeedbackStatusChanged,
     deliverWebhookDelivery,
@@ -77,5 +86,6 @@ export const { GET, POST, PUT } = serve({
     notifyWebhookEndpointDeliveryFailed,
     notifyWebhookEndpointDisabled,
     purgeExpiredIdempotencyKeys,
+    purgeExpiredEmailCeilingUnits,
   ],
 });

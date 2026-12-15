@@ -121,7 +121,7 @@ describe("dismissAwaitingReply", () => {
 
     expect(db.feedback.findFirst).toHaveBeenCalledWith({
       where: { id: "feedback_1", projectId: { in: ["project_1"] } },
-      select: { id: true },
+      select: { reviewerId: true },
     });
     expect(db.activityEntry.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

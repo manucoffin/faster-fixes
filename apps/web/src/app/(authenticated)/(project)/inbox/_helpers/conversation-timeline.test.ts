@@ -11,6 +11,7 @@ const feedback = {
   origin: "widget" as const,
   reviewerName: "Jane Client",
   awaitingReplySince: null,
+  replyEmail: "will_email" as const,
 };
 
 function at(time: string) {
@@ -26,6 +27,8 @@ function comment(id: string, time: string) {
     createdAt: at(time),
     author: { kind: "user" as const, name: "Alex Martin", image: null },
     permissions: { edit: true, delete: true },
+    email: null,
+    notifiedAt: null,
   };
 }
 

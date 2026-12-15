@@ -12,6 +12,8 @@ type StoredFeedback = {
   status: string;
   awaitingReplySince: Date | null;
   replyAnsweredAt: Date | null;
+  reviewerId?: string;
+  resolutionNoticePending?: boolean;
 };
 
 const REPLY_AT = new Date("2026-12-14T09:00:00Z");
@@ -43,7 +45,7 @@ function fakeDb(rows: StoredFeedback[]) {
             const row = stored.get(id);
             if (!row || !where.status.in.includes(row.status)) return [];
             Object.assign(row, data);
-            return [{ id }];
+            return [{ id, reviewerId: row.reviewerId ?? "reviewer_1" }];
           }),
         ),
     },
@@ -146,6 +148,61 @@ describe("prismaStatusConvergence store", () => {
 
     expect(stored.get("feedback_1")?.awaitingReplySince).toBeNull();
     expect(stored.get("feedback_2")?.awaitingReplySince).toBeNull();
+  });
+
+  it.each([user, tracker])(
+    "marks a resolution notice pending when the Feedback becomes resolved, and returns its Reviewer",
+    async (actor) => {
+      const { db, stored } = fakeDb([
+        { ...awaitingFeedback("in_progress"), reviewerId: "reviewer_7" },
+      ]);
+
+      const written = await prismaStatusConvergence(db).store.writeStatuses({
+        feedbackIds: ["feedback_1"],
+        status: "resolved",
+        actor,
+      });
+
+      expect(written).toEqual([
+        {
+          id: "feedback_1",
+          previousStatus: "in_progress",
+          reviewerId: "reviewer_7",
+        },
+      ]);
+      expect(stored.get("feedback_1")?.resolutionNoticePending).toBe(true);
+    },
+  );
+
+  it.each(["new", "in_progress", "archived"] as const)(
+    "clears the resolution notice when a resolved Feedback becomes %s",
+    async (status) => {
+      const { db, stored } = fakeDb([
+        { ...awaitingFeedback("resolved"), resolutionNoticePending: true },
+      ]);
+
+      await prismaStatusConvergence(db).store.writeStatuses({
+        feedbackIds: ["feedback_1"],
+        status,
+        actor: user,
+      });
+
+      expect(stored.get("feedback_1")?.resolutionNoticePending).toBe(false);
+    },
+  );
+
+  it("leaves the resolution notice alone when a resolved Feedback is resolved again", async () => {
+    const { db, stored } = fakeDb([
+      { ...awaitingFeedback("resolved"), resolutionNoticePending: false },
+    ]);
+
+    await prismaStatusConvergence(db).store.writeStatuses({
+      feedbackIds: ["feedback_1"],
+      status: "resolved",
+      actor: user,
+    });
+
+    expect(stored.get("feedback_1")?.resolutionNoticePending).toBe(false);
   });
 });
 

@@ -11,10 +11,14 @@ import {
 } from "@workspace/ui/components/table";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
+import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
+import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
+import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
 import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
+import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
 
 type ReviewersTableProps = {
   projectId: string;
@@ -32,6 +36,7 @@ export function ReviewersTable({
       <TableHeader>
         <TableRow>
           <TableHead>Name</TableHead>
+          <TableHead>Email</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
           <TableHead />
@@ -41,6 +46,19 @@ export function ReviewersTable({
         {reviewers.map((reviewer) => (
           <TableRow key={reviewer.id}>
             <TableCell className="font-medium">{reviewer.name}</TableCell>
+            <TableCell className="text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span>{reviewer.email ?? "None"}</span>
+                {reviewer.emailsStopped && (
+                  <Badge variant="outline">Emails stopped</Badge>
+                )}
+              </div>
+              {reviewer.invitedAt && (
+                <div className="text-xs">
+                  Invited {formatInvitedAt(reviewer.invitedAt)}
+                </div>
+              )}
+            </TableCell>
             <TableCell>
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
@@ -51,10 +69,33 @@ export function ReviewersTable({
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
               <div className="flex items-center gap-1">
+                {reviewer.canHoldEmail && (
+                  <EditReviewerEmailDialog
+                    projectId={projectId}
+                    reviewerId={reviewer.id}
+                    reviewerName={reviewer.name}
+                    email={reviewer.email}
+                  />
+                )}
                 {reviewer.isActive ? (
                   <>
+                    {reviewer.hasLink ? (
+                      <CopyReviewerLinkButton reviewerId={reviewer.id} />
+                    ) : (
+                      <ReviewerLinkUnavailableNote />
+                    )}
+                    {reviewer.email && (
+                      <SendReviewerInviteButton
+                        projectId={projectId}
+                        reviewerId={reviewer.id}
+                        email={reviewer.email}
+                        invited={reviewer.invitedAt !== null}
+                      />
+                    )}
                     <RegenerateReviewerTokenButton
+                      projectId={projectId}
                       reviewerId={reviewer.id}
+                      email={reviewer.email}
                       reviewerName={reviewer.name}
                       onRegenerated={onTokenRegenerated}
                     />
@@ -84,4 +125,12 @@ export function ReviewersTable({
       </TableBody>
     </Table>
   );
+}
+
+function formatInvitedAt(date: Date) {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }

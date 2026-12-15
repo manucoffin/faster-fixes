@@ -75,6 +75,48 @@ export const narratedRecordingLimitReachedEvent = eventType(
   { schema: z.object({ organizationId: z.string() }) },
 );
 
+// Emitted on the cloud when an email to a Reviewer brings the Organization to
+// its Email ceiling, or when one is dropped because the ceiling is reached.
+// The handler asks the ceiling again and claims the period's notice before
+// telling the `owner` and `admin` Members, so repeats send nothing.
+export const emailCeilingReachedEvent = eventType(
+  "subscription/email-ceiling-reached",
+  { schema: z.object({ organizationId: z.string() }) },
+);
+
+// Emitted once an Invite email was requested and counted, so the email leaves
+// with retries off the request's path. The handler rebuilds the Reviewer link
+// itself: the bare token never travels in an event.
+export const reviewerInviteEmailRequestedEvent = eventType(
+  "reviewer/invite-email.requested",
+  {
+    schema: z.object({
+      reviewerId: z.string(),
+      // The Member who sent it, its Reply-To. Absent when an API token sent it.
+      invitedByUserId: z.string().optional(),
+    }),
+  },
+);
+
+// Emitted when something the Reviewer of a Feedback may be emailed about
+// happens: a Reply of the team, or the Feedback becoming resolved. The handler waits for the window to close,
+// keyed by the pair, then judges every condition once.
+export const reviewerNotificationRequestedEvent = eventType(
+  "reviewer/notification.requested",
+  { schema: z.object({ reviewerId: z.string(), feedbackId: z.string() }) },
+);
+
+// Internal: emitted once a Comment is created, never published to Webhook
+// endpoints. Today only a Reply of the Feedback's Reviewer emits it, and the
+// email to the Members who follow the Feedback consumes it.
+export const commentCreatedEvent = eventType("comment/created", {
+  schema: z.object({
+    feedbackId: z.string(),
+    commentId: z.string(),
+    authorKind: z.enum(["reviewer", "user", "api"]),
+  }),
+});
+
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),
 });

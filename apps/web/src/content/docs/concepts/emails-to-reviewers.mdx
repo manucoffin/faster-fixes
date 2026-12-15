@@ -1,0 +1,104 @@
+---
+title: Emails to Reviewers
+description: Give a reviewer an email address, send them their review link and tell them when the team replies or resolves their feedback.
+---
+
+A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, the emails a reviewer receives when the team replies or resolves their feedback, and the email Members receive when a reviewer answers.
+
+## The email address
+
+An `owner` or `admin` adds an address when creating a reviewer, or later with **Edit email** in the [Reviewers](https://faster-fixes.com/reviewers) list.
+
+- The address is optional. A reviewer with a name only keeps working as before.
+- It is never an identity and never a way to sign in: the reviewer still reaches the widget through their [review link](/docs/concepts/reviewer-tokens).
+- One address belongs to one reviewer per project, whatever its letter case. The same address can be used in another project.
+- Changing an address sends nothing and leaves the review link as it is. If the previous address belonged to someone else, use **New link** so they cannot keep using the link they were sent.
+- A revoked reviewer keeps their address. Deleting the reviewer frees it.
+
+## The Invite email
+
+The Invite email sends a reviewer their review link. It leaves only when you ask for it, in one of three ways:
+
+- **Send the link by email** when you create a reviewer with an email address. The box is unchecked by default.
+- **Send invite** in the Reviewers list, then **Resend invite** once a first one was sent.
+- **Send the link by email** in the **New link** confirmation, to replace a link and send the new one in one action. **New link** never sends anything by itself.
+
+The list shows when the reviewer was last invited.
+
+The email comes from "&lt;Your organization&gt; via Faster Fixes". It says who invites the reviewer, for which website (the project's name and domain), and what they will receive afterwards. Its button holds the review link, always built on the project's domain.
+
+When a Member sends it, answering the email reaches that Member. When an integration sends it through an API token, the email has no reply address and says answers are not read.
+
+Every Invite email carries a [Stop link](#stopping-the-emails) and a link to a privacy notice that tells the reviewer what is kept about them.
+
+### When an Invite email is refused
+
+| Situation                                                                                         | What happens                                                                         |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The reviewer is revoked                                                                           | Refused. Restore them first.                                                         |
+| The reviewer has no email address                                                                 | Refused. Add one first.                                                              |
+| The reviewer stopped the emails                                                                   | Refused. Share their link another way.                                               |
+| The link cannot be shown again (reviewers created before links were copyable)                     | Refused. Use **New link** first.                                                     |
+| The same link was sent less than 24 hours ago                                                     | Refused. The dashboard says when you can resend it.                                  |
+| The organization reached its daily Invite email ceiling                                           | Refused. The dashboard says when the ceiling resets.                                 |
+| The organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers) | Not refused, but nothing is sent until the period resets, and the dashboard says so. |
+
+A resend always carries the same link as the first email, so both work. The link only changes with **New link**.
+
+When the email goes with a creation or a **New link**, the reviewer is created or the link replaced whatever happens to the email: if it cannot leave, the dashboard says why. An Invite email sent with **New link** carries a new link, so the 24-hour rule does not apply to it, but it still counts against both ceilings.
+
+## When the team replies
+
+When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a feedback, its reviewer is emailed. An Internal note and the reviewer's own Reply start nothing. An integration can keep a Reply silent with `notify: false`, and reads whether it was emailed in `notified_at`: see [Comments](/docs/api-reference/comments#emails-to-the-reviewer).
+
+The email holds the full text of each Reply, with the author's name (the organization's name for a Reply written through an API token), a short reminder of what the reviewer reported, and a button to the feedback page where they can answer. It comes from "&lt;Your organization&gt; via Faster Fixes", has no reply address and says answers to it are not read. It never holds the review link.
+
+### The window
+
+The email does not leave at once. It waits 10 minutes after the last Reply on the feedback, and 30 minutes at most after the first one, so several Replies written close together arrive as one email, oldest first. A Reply edited before the email leaves goes out as last edited, and a Reply deleted before it leaves does not go out.
+
+### When nothing is sent
+
+When the window closes, nothing is sent if the reviewer is revoked, has no email address or stopped the emails; if the feedback was deleted, imported, or is about a video; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
+
+Each email counts once against the Email ceiling, however many Replies it holds.
+
+### Turning Reply emails off
+
+In the project settings, the **Reviewers** section holds **Email the Reviewer when the team replies.** It is on by default, and only an `owner` or `admin` can change it. It does not affect the Invite email.
+
+## When a feedback is resolved
+
+When a feedback becomes `resolved`, its reviewer can be emailed that it was. This is off by default: turn on **Email the Reviewer when their feedback is resolved.** in the **Reviewers** section of the project settings. Only an `owner` or `admin` can change it, and it does not affect the Invite email.
+
+Any change to `resolved` counts, whoever makes it: a Member, an integration through an API token, or a sync from GitHub, Linear, Jira or Trello that closes the linked issue. Resolving a feedback that is already resolved, moving it to `in_progress`, archiving it or reopening it sends nothing. An integration that sends `notify: false` with the Status change announces nothing either.
+
+The resolution waits for the same [window](#the-window) as a Reply, and is announced only if the feedback is still `resolved` when the window closes: a feedback reopened in the meantime announces nothing. Resolving it again later starts a new window.
+
+- With Replies of the team in the same window, the resolution travels in their email, which then says the feedback was resolved.
+- Without a Reply, one email lists every feedback of the reviewer resolved within that window, each with its own button to its feedback page. A feedback with a Reply waiting in its own window keeps its own email.
+
+The same reasons as for a Reply mean nothing is sent, and a resolution is never announced later. Each email counts once against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers), however many feedback it lists.
+
+## When the reviewer replies
+
+When a reviewer posts a Reply on their feedback, from the feedback page or the Share link page, the Members who follow that feedback are emailed:
+
+- the Member it is assigned to;
+- every Member who wrote a Reply on it.
+
+Writing only an Internal note does not make you a recipient, and nobody is emailed because of their role: a feedback with no assignee and no Reply from the team emails nobody. Assigning a feedback sends nothing, and a Member assigned later is not emailed about Replies that came before.
+
+The email waits for the same [window](#the-window) as a Reply of the team, per feedback, so several Replies written close together arrive as one email. It holds those Replies, the reviewer's name, the project's name, a reminder of what was reported, and a button that opens the feedback in the inbox. Nothing is sent if, when the window closes, the feedback was deleted or is no longer [Awaiting reply](/docs/concepts/conversation#awaiting-reply): a Member already answered it or used **No reply needed**.
+
+These emails do not count against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers).
+
+### Turning these emails off
+
+Each Member decides for themselves, in the **Notifications** section of the [Organization](https://faster-fixes.com/organization?tab=notifications) page, with **Email me when a Reviewer replies on a Feedback assigned to me or that I replied on.** It is on by default and open to every role. It applies to the organization it was set in and to no other: a Member of two organizations sets it in each.
+
+The switch is read when the window closes, so turning it off stops an email that was already waiting. Every one of these emails links to the switch from its footer.
+
+## Stopping the emails
+
+Every email to a reviewer holds a Stop link. Following it and confirming ends the emails to that reviewer for this project, and a mail client's own unsubscribe button does the same. The Reviewers list then shows **Emails stopped**, and an Invite email to that address is refused. Only the reviewer can stop the emails: the dashboard offers no way to turn them back on.

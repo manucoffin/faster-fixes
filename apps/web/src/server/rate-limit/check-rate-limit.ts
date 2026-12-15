@@ -25,11 +25,21 @@ const RATE_LIMITS = {
     max: 60,
     windowMs: 3_600_000,
   } satisfies RateLimitConfig,
+  // Per Stop link, on every instance: opening its page and confirming both
+  // count, so a leaked link cannot be hammered.
+  "stop-link": { max: 10, windowMs: 3_600_000 } satisfies RateLimitConfig,
   // The request budget of an Organization, shared by API v1 and v2. Its
   // ceilings are plan-tiered (see API_REQUEST_BUDGETS); the `max` here is only
   // a fallback and is overridden per request via `overrideMax`.
   "api:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
   "api:write": { max: 300, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // The Invite email ceiling of an Organization, a fixed 24-hour window. Its
+  // ceilings are plan-tiered (see INVITE_EMAIL_CEILINGS); the `max` here is
+  // only a fallback overridden per request via `overrideMax`.
+  "invite-email": {
+    max: 20,
+    windowMs: 86_400_000,
+  } satisfies RateLimitConfig,
   trpc: { max: 300, windowMs: 60_000 } satisfies RateLimitConfig,
   // Public Testimonial request procedures, keyed by the request token. A User
   // needs a handful of calls; the ceiling only stops a leaked token being

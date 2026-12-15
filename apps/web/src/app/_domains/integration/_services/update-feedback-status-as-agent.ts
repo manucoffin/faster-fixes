@@ -11,6 +11,8 @@ type UpdateFeedbackStatusAsAgentInput = {
   coveredProjects: Array<{ id: string }>;
   /** The calling API token. */
   actor: ActorOf<"api">;
+  /** `false` announces no resolution to the Reviewer. */
+  notify?: boolean;
 };
 
 /**
@@ -25,6 +27,7 @@ export async function updateFeedbackStatusAsAgent(
     status,
     coveredProjects,
     actor,
+    notify,
   }: UpdateFeedbackStatusAsAgentInput,
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
@@ -47,7 +50,7 @@ export async function updateFeedbackStatusAsAgent(
   // An `api` Actor writes and converges the Trackers only on a real change:
   // an agent looping over a queue re-sets the Status it already read (ADR-0007).
   await updateStatus(
-    { feedbackIds: [feedback.id], status, actor },
+    { feedbackIds: [feedback.id], status, actor, notify },
     convergence,
   );
 

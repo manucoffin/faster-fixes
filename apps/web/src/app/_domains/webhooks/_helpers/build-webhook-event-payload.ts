@@ -1,11 +1,11 @@
 import {
+  buildFeedbackDashboardUrl,
   type FeedbackStatus,
   readAgentTranscript,
   toAgentFeedbackListItem,
   toLegacyFeedbackDescription,
   toLegacyFeedbackStatus,
 } from "@/app/_domains/feedback";
-import { buildFeedbackDashboardUrl } from "@/app/_domains/integration";
 
 /** Who drove a Status change, as the internal status-change event names it. */
 type InternalStatusActor = "user" | "agent" | "tracker";

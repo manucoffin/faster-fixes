@@ -7,6 +7,12 @@ import { deleteInvitation } from "./_services/delete-invitation";
 import { DeleteInvitationSchema } from "./_services/delete-invitation.schema";
 import { deleteMember } from "./_services/delete-member";
 import { DeleteMemberSchema } from "./_services/delete-member.schema";
+import { getEmailCeilingBanner } from "./_services/get-email-ceiling-banner";
+import { GetEmailCeilingBannerSchema } from "./_services/get-email-ceiling-banner.schema";
+import { getEmailCeilings } from "./_services/get-email-ceilings";
+import { GetEmailCeilingsSchema } from "./_services/get-email-ceilings.schema";
+import { getNotificationPreferences } from "./_services/get-notification-preferences";
+import { GetNotificationPreferencesSchema } from "./_services/get-notification-preferences.schema";
 import { getOrganizationDetails } from "./_services/get-organization-details";
 import { GetOrganizationDetailsSchema } from "./_services/get-organization-details.schema";
 import { leaveOrganization } from "./_services/leave-organization";
@@ -15,6 +21,8 @@ import { listInvitations } from "./_services/list-invitations";
 import { ListInvitationsSchema } from "./_services/list-invitations.schema";
 import { updateMemberRole } from "./_services/update-member-role";
 import { UpdateMemberRoleSchema } from "./_services/update-member-role.schema";
+import { updateNotificationPreferences } from "./_services/update-notification-preferences";
+import { UpdateNotificationPreferencesSchema } from "./_services/update-notification-preferences.schema";
 import { updateOrganization } from "./_services/update-organization";
 import { updateOrganizationLogo } from "./_services/update-organization-logo";
 import { UpdateOrganizationLogoSchema } from "./_services/update-organization-logo.schema";
@@ -34,6 +42,39 @@ export const organizationRouter = router({
       getOrganizationDetails({
         organizationId: input.organizationId,
         userId: ctx.session.user.id,
+      }),
+    ),
+  getEmailCeilings: protectedProcedure
+    .input(GetEmailCeilingsSchema)
+    .query(({ input, ctx }) =>
+      getEmailCeilings({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
+  getEmailCeilingBanner: protectedProcedure
+    .input(GetEmailCeilingBannerSchema)
+    .query(({ input, ctx }) =>
+      getEmailCeilingBanner({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
+  getNotificationPreferences: protectedProcedure
+    .input(GetNotificationPreferencesSchema)
+    .query(({ input, ctx }) =>
+      getNotificationPreferences({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
+  updateNotificationPreferences: protectedProcedure
+    .input(UpdateNotificationPreferencesSchema)
+    .mutation(({ input, ctx }) =>
+      updateNotificationPreferences({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+        emailOnReviewerReply: input.emailOnReviewerReply,
       }),
     ),
   update: protectedProcedure

@@ -39,8 +39,20 @@ const FeedbackUpdateSchema = z
           "`false` says no reply is needed: it ends Awaiting reply and records the token in the Activity. On a Feedback that is not Awaiting reply it changes nothing. `true` is refused: only a Reply of the Reviewer starts it.",
         example: false,
       }),
+    notify: z.boolean().optional().openapi({
+      description:
+        "Only with `status`. `false` keeps this change silent: a Feedback it resolves is not announced to its Reviewer. `true` (the default) lets a resolution reach the Reviewer when the Project emails them. A directive for this request, never returned.",
+      example: false,
+    }),
   })
   .strict()
+  .refine(
+    (update) => update.notify === undefined || update.status !== undefined,
+    {
+      path: ["notify"],
+      message: "`notify` is accepted only together with `status`.",
+    },
+  )
   .openapi("FeedbackUpdate");
 
 type FeedbackUpdate = z.infer<typeof FeedbackUpdateSchema>;
@@ -53,7 +65,8 @@ type FeedbackUpdate = z.infer<typeof FeedbackUpdateSchema>;
 const FIELDS_BY_LEGACY_SCOPE: Partial<
   Record<ApiTokenScope, readonly (keyof FeedbackUpdate)[]>
 > = {
-  "feedbacks:update_status": ["status"],
+  // `notify` can only make a Status change do less.
+  "feedbacks:update_status": ["status", "notify"],
 };
 
 export const updateFeedbackRoute = createApiV2Route({
@@ -63,7 +76,7 @@ export const updateFeedbackRoute = createApiV2Route({
   tags: ["Feedback"],
   summary: "Update a Feedback",
   description:
-    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.',
+    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.',
   scopes: ["feedbacks:write", "feedbacks:update_status"],
   request: {
     params: z.object({
@@ -95,7 +108,7 @@ export const updateFeedbackRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field, a `status` that is not a v2 Status, or `awaiting_reply` other than `false`.",
+        "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, or `notify` without `status`.",
       content: problemContent,
     },
     401: {
@@ -162,6 +175,7 @@ export async function patchFeedback(
       status: update.status,
       coveredProjects: apiToken.projects,
       actor: { kind: "api", apiTokenId: apiToken.id },
+      notify: update.notify,
     });
   }
 

@@ -1,0 +1,136 @@
+"use client";
+
+import type { UpdateReviewerEmailInput } from "@/app/(authenticated)/(project)/reviewers/_services/update-reviewer-email.schema";
+import { UpdateReviewerEmailSchema } from "@/app/(authenticated)/(project)/reviewers/_services/update-reviewer-email.schema";
+import { useTRPC } from "@/lib/trpc/trpc-client";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@workspace/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@workspace/ui/components/dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@workspace/ui/components/form";
+import { Input } from "@workspace/ui/components/input";
+import { Mail } from "lucide-react";
+import * as React from "react";
+import { useForm } from "react-hook-form";
+
+type EditReviewerEmailDialogProps = {
+  projectId: string;
+  reviewerId: string;
+  reviewerName: string;
+  email: string | null;
+};
+
+export function EditReviewerEmailDialog({
+  projectId,
+  reviewerId,
+  reviewerName,
+  email,
+}: EditReviewerEmailDialogProps) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = React.useState(false);
+
+  const form = useForm<UpdateReviewerEmailInput>({
+    resolver: zodResolver(UpdateReviewerEmailSchema),
+    defaultValues: { reviewerId, email: email ?? "" },
+  });
+
+  const updateEmail = useMutation(
+    trpc.authenticated.projects.reviewer.updateEmail.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(
+          trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
+        );
+        setOpen(false);
+      },
+      onError: (error) => {
+        // An address already in use belongs under the field; anything else
+        // is about the Reviewer as a whole.
+        form.setError(error.data?.code === "CONFLICT" ? "email" : "root", {
+          message: error.message,
+        });
+      },
+    }),
+  );
+
+  const onOpenChange = (next: boolean) => {
+    if (next) form.reset({ reviewerId, email: email ?? "" });
+    setOpen(next);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm">
+          <Mail className="size-4" />
+          Edit email
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit email address</DialogTitle>
+          <DialogDescription>
+            The address of <span className="font-medium">{reviewerName}</span>.
+            Clear the field to remove it. Nothing is sent when it changes.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit((data) => updateEmail.mutate(data))}
+            className="flex flex-col gap-4"
+          >
+            {form.formState.errors.root && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.root.message}
+              </p>
+            )}
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email address</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      placeholder="marie@example.com"
+                      disabled={updateEmail.isPending}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    If the previous address belonged to someone else, use New
+                    link too, so they cannot keep using the link they were sent.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Button
+              type="submit"
+              disabled={updateEmail.isPending}
+              className="self-end"
+            >
+              {updateEmail.isPending ? "Saving..." : "Save"}
+            </Button>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

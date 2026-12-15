@@ -1,4 +1,9 @@
 import { BadRequestError } from "@/server/errors/domain-errors";
+import { inngest } from "@/server/inngest";
+import {
+  buildEvent,
+  reviewerNotificationRequestedEvent,
+} from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 
 import { commentBodyError } from "../_helpers/comment-visibility";
@@ -13,24 +18,42 @@ import type { CreateCommentInput } from "./create-comment.schema";
  * Widget only. The author is the Member or the API token writing it; the copy
  * of its name keeps the Comment readable once it is gone. A Reply answers the
  * Reviewer and ends Awaiting reply in the same transaction; an Internal note
- * never touches it.
+ * never touches it. A Reply is marked as having a Reviewer notification
+ * pending and opens or extends that notification's window, unless `notify`
+ * is `false`; whether an email leaves is judged when the window closes.
  */
 export async function createComment(
   {
     feedbackId,
     body,
     visibility,
+    notify = true,
     ...writer
-  }: CreateCommentInput & CommentWriter,
+  }: CreateCommentInput &
+    CommentWriter & {
+      /** `false` keeps a Reply silent: no Reviewer notification ever carries it. */
+      notify?: boolean;
+    },
   db: typeof prisma = prisma,
+  requestNotification: (data: {
+    reviewerId: string;
+    feedbackId: string;
+  }) => Promise<unknown> = (data) =>
+    inngest.send(buildEvent(reviewerNotificationRequestedEvent, data)),
 ) {
   const bodyError = commentBodyError(body);
   if (bodyError) throw new BadRequestError(bodyError);
 
-  const { name } = await authorizeFeedbackWrite(db, feedbackId, writer);
+  const { name, reviewerId } = await authorizeFeedbackWrite(
+    db,
+    feedbackId,
+    writer,
+  );
   const { actor } = writer;
+  const isReply = visibility === "reviewer";
+  const notifiesReviewer = isReply && notify;
 
-  return db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     const comment = await tx.comment.create({
       data: {
         feedbackId,
@@ -40,14 +63,23 @@ export async function createComment(
         authorUserId: actor.kind === "user" ? actor.userId : null,
         authorTokenId: actor.kind === "api" ? actor.apiTokenId : null,
         authorName: name,
+        notificationPending: notifiesReviewer,
       },
       select: { id: true, createdAt: true },
     });
 
-    if (visibility === "reviewer") {
+    if (isReply) {
       await answerAwaitingReply(tx, { feedbackId, at: comment.createdAt });
     }
 
     return { id: comment.id };
   });
+
+  if (notifiesReviewer) {
+    // A Reply stays posted when the event is lost: its mark stays pending and
+    // the next window of this Feedback claims it.
+    await requestNotification({ reviewerId, feedbackId }).catch(() => {});
+  }
+
+  return created;
 }

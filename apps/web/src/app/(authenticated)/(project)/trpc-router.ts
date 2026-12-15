@@ -26,15 +26,21 @@ import { headers } from "next/headers";
 import { createReviewer } from "./reviewers/_services/create-reviewer";
 import { CreateReviewerSchema } from "./reviewers/_services/create-reviewer.schema";
 import { deleteReviewer } from "./reviewers/_services/delete-reviewer";
+import { getReviewerLink } from "./reviewers/_services/get-reviewer-link";
+import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.schema";
 import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
 import { restoreReviewer } from "./reviewers/_services/restore-reviewer";
 import { RestoreReviewerSchema } from "./reviewers/_services/restore-reviewer.schema";
+import { requestReviewerInvite } from "./reviewers/_services/request-reviewer-invite";
+import { RequestReviewerInviteSchema } from "./reviewers/_services/request-reviewer-invite.schema";
 import { revokeReviewer } from "./reviewers/_services/revoke-reviewer";
 import { regenerateReviewerToken } from "./reviewers/_services/regenerate-reviewer-token";
 import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-reviewer-token.schema";
 import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
+import { updateReviewerEmail } from "./reviewers/_services/update-reviewer-email";
+import { UpdateReviewerEmailSchema } from "./reviewers/_services/update-reviewer-email.schema";
 import { deleteProject } from "./settings/_services/delete-project";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
@@ -98,6 +104,10 @@ import { UnlinkRepoSchema } from "./settings/_services/unlink-repo.schema";
 import { updateProjectGitHubLink } from "./settings/_services/update-project-github-link";
 import { UpdateProjectGitHubLinkSchema } from "./settings/_services/update-project-github-link.schema";
 import { updateProjectSlackLink } from "./settings/_services/update-project-slack-link";
+import { getProjectReviewerSettings } from "./settings/_services/get-project-reviewer-settings";
+import { GetProjectReviewerSettingsSchema } from "./settings/_services/get-project-reviewer-settings.schema";
+import { updateProjectReviewerSettings } from "./settings/_services/update-project-reviewer-settings";
+import { UpdateProjectReviewerSettingsSchema } from "./settings/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
@@ -208,13 +218,40 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+    getLink: protectedProcedure
+      .input(GetReviewerLinkSchema)
+      .query(({ input, ctx }) =>
+        getReviewerLink({
+          reviewerId: input.reviewerId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
     create: protectedProcedure
       .input(CreateReviewerSchema)
       .mutation(({ input, ctx }) =>
         createReviewer({
           projectId: input.projectId,
           name: input.name,
-          userId: ctx.session.user.id,
+          email: input.email,
+          sendInvite: input.sendInvite,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    updateEmail: protectedProcedure
+      .input(UpdateReviewerEmailSchema)
+      .mutation(({ input, ctx }) =>
+        updateReviewerEmail({
+          reviewerId: input.reviewerId,
+          email: input.email,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    sendInvite: protectedProcedure
+      .input(RequestReviewerInviteSchema)
+      .mutation(({ input, ctx }) =>
+        requestReviewerInvite({
+          reviewerId: input.reviewerId,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     revoke: protectedProcedure
@@ -230,7 +267,8 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         regenerateReviewerToken({
           reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
+          sendInvite: input.sendInvite,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     restore: protectedProcedure
@@ -821,6 +859,26 @@ export const projectsRouter = router({
         updateProjectSlackLink({
           projectId: input.projectId,
           enabled: input.enabled,
+          userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  // Read by any Member; the service lets an owner or admin change them.
+  reviewerSettings: router({
+    get: protectedProcedure
+      .input(GetProjectReviewerSettingsSchema)
+      .query(({ input, ctx }) =>
+        getProjectReviewerSettings({
+          projectId: input.projectId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    update: protectedProcedure
+      .input(UpdateProjectReviewerSettingsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProjectReviewerSettings({
+          projectId: input.projectId,
+          notifyReviewerOnReply: input.notifyReviewerOnReply,
           userId: ctx.session.user.id,
         }),
       ),

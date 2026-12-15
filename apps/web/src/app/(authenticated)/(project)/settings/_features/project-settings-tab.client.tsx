@@ -9,6 +9,7 @@ import { DeleteProjectButton } from "./delete/delete-project-button.client";
 import { GitHubSection } from "./github/github-section.client";
 import { JiraSection } from "./jira/jira-section.client";
 import { LinearSection } from "./linear/linear-section.client";
+import { ReviewerSettingsSection } from "./reviewers/reviewer-settings-section.client";
 import { SlackSection } from "./slack/slack-section.client";
 import { TrelloSection } from "./trello/trello-section.client";
 import { UpdateProjectForm } from "./update/update-project-form.client";
@@ -27,6 +28,15 @@ export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
         cardClassName="lg:max-w-lg"
       >
         <UpdateProjectForm projectId={projectId} />
+      </DashboardSection>
+
+      <DashboardSection
+        title="Reviewers"
+        description="Choose what the Reviewers of this project see and which emails they receive."
+        cardTitle="Reviewer settings"
+        cardClassName="lg:max-w-lg"
+      >
+        <ReviewerSettingsSection projectId={projectId} />
       </DashboardSection>
 
       <DashboardSection

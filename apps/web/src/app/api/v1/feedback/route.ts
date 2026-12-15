@@ -175,6 +175,8 @@ export async function GET(req: NextRequest) {
   const feedback = await listFeedbacks({
     projectId: project.id,
     pageUrl: url ?? undefined,
+    reviewerId: reviewer.id,
+    sharedReview: project.sharedReview,
   });
 
   return NextResponse.json({ feedback });

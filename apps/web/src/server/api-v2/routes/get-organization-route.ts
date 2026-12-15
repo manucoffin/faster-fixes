@@ -3,7 +3,11 @@ import { z } from "@hono/zod-openapi";
 import { getOrganizationCeilings } from "@/app/_domains/organization/_services/get-organization-ceilings";
 import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
+import { getEmailCeiling } from "@/server/auth/subscription";
+import { prisma } from "@workspace/db";
+
 import { getApiRequestBudget } from "../../rate-limit/api-request-budget";
+import { getInviteEmailCeiling } from "../../rate-limit/invite-email-ceiling";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema } from "../problem";
 
@@ -40,6 +44,25 @@ const RequestCounterSchema = z
   })
   .openapi("RequestCounter");
 
+const EmailCeilingSchema = z
+  .object({
+    limit: z.number().int().nullable().openapi({
+      description:
+        "Emails allowed in the current window, or `null` on a self-hosted instance, which has no ceiling.",
+      example: 5000,
+    }),
+    used: z.number().int().openapi({
+      description: "Emails counted in the current window.",
+      example: 412,
+    }),
+    resets_at: z.string().nullable().openapi({
+      description:
+        "ISO 8601, UTC. When the current window ends and the count starts again, or `null` when no window is open.",
+      example: "2027-01-03T08:00:00.000Z",
+    }),
+  })
+  .openapi("EmailCeiling");
+
 export const OrganizationSchema = z
   .object({
     id: z.string().openapi({ example: "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c" }),
@@ -64,6 +87,14 @@ export const OrganizationSchema = z
         description:
           "The two hourly counters every API token of the Organization shares, on v1 and v2: a `GET` is a read, any other method a write.",
       }),
+    email_ceiling: EmailCeilingSchema.openapi({
+      description:
+        "The Email ceiling: emails to Reviewers, Invite emails and Reviewer notifications, the Organization may send per period. The period is the current month of the billing period on a paid Plan, the calendar month in UTC on the free Plan. Once reached, emails to Reviewers stop and nothing else does.",
+    }),
+    invite_email_ceiling: EmailCeilingSchema.openapi({
+      description:
+        "The Invite email ceiling: Invite emails the Organization may send per 24 hours, counted from the first one of the window.",
+    }),
   })
   .openapi("Organization");
 
@@ -85,6 +116,16 @@ const ORGANIZATION_EXAMPLE = {
       resets_at: null,
     },
   },
+  email_ceiling: {
+    limit: 5000,
+    used: 412,
+    resets_at: "2027-01-03T08:00:00.000Z",
+  },
+  invite_email_ceiling: {
+    limit: 200,
+    used: 3,
+    resets_at: "2026-12-15T09:12:00.000Z",
+  },
 } satisfies z.infer<typeof OrganizationSchema>;
 
 export const getOrganizationRoute = createApiV2Route({
@@ -94,7 +135,7 @@ export const getOrganizationRoute = createApiV2Route({
   tags: ["Organization"],
   summary: "Read the Organization",
   description:
-    "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+    "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, the request budget of the current hour, and the two ceilings on emails to Reviewers. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
   scopes: [],
   responses: {
     200: {
@@ -118,13 +159,16 @@ export async function readOrganization(
   organizationId: string,
 ): Promise<z.infer<typeof OrganizationSchema>> {
   const organization = await getOrganizationCeilings(organizationId);
-  const budget = await getApiRequestBudget(
-    organizationId,
-    organization.planName,
-  );
-  const counter = (
-    figures: Awaited<ReturnType<typeof getApiRequestBudget>>["reads"],
-  ) => ({
+  const [budget, emailCeiling, inviteEmailCeiling] = await Promise.all([
+    getApiRequestBudget(organizationId, organization.planName),
+    getEmailCeiling(organizationId, prisma),
+    getInviteEmailCeiling(organizationId, organization.planName),
+  ]);
+  const counter = (figures: {
+    limit: number | null;
+    used: number;
+    resetsAt: Date | null;
+  }) => ({
     limit: figures.limit,
     used: figures.used,
     resets_at: figures.resetsAt?.toISOString() ?? null,
@@ -140,5 +184,7 @@ export async function readOrganization(
       reads: counter(budget.reads),
       writes: counter(budget.writes),
     },
+    email_ceiling: counter(emailCeiling),
+    invite_email_ceiling: counter(inviteEmailCeiling),
   };
 }

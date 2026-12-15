@@ -8,7 +8,7 @@ import { createJiraIssue as createIssue } from "./jira-rest-client";
 import { isJiraStatusCategoryMirroring } from "../../_helpers/jira/transition-mapping";
 import { getValidJiraAccessToken } from "./token-access";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
-import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";

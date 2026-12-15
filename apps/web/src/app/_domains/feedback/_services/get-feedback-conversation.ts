@@ -1,3 +1,5 @@
+import { areReviewerEmailsStopped } from "@/app/_domains/project";
+import { getEmailCeiling } from "@/server/auth/subscription";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { z } from "zod";
@@ -11,6 +13,7 @@ import {
   canEditComment,
 } from "../_helpers/comment-permissions";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
+import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
 
 const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
@@ -82,11 +85,17 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
  * detail needs to draw the creation of a Feedback recorded before the
  * Activity existed, and what the reading Member may do to each Comment. A User
  * is named by their current name while they are a Member of the Organization,
- * and by the copy kept at writing once they left or are gone.
+ * and by the copy kept at writing once they left or are gone. It also says
+ * whether a Reply posted now emails the Reviewer, and on each Reply of the
+ * team whether its Reviewer notification left.
  */
 export async function getFeedbackConversation(
   { feedbackId, userId }: GetFeedbackConversationInput & { userId: string },
   db: typeof prisma = prisma,
+  readEmailCeiling: (
+    organizationId: string,
+  ) => Promise<{ allowed: boolean }> = (organizationId) =>
+    getEmailCeiling(organizationId, db),
 ) {
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
@@ -94,8 +103,17 @@ export async function getFeedbackConversation(
       createdAt: true,
       origin: true,
       awaitingReplySince: true,
-      reviewer: { select: { name: true } },
-      project: { select: { organizationId: true } },
+      reviewer: {
+        select: {
+          name: true,
+          isActive: true,
+          email: true,
+          stoppedEmailFingerprints: true,
+        },
+      },
+      project: {
+        select: { organizationId: true, notifyReviewerOnReply: true },
+      },
     },
   });
 
@@ -121,7 +139,7 @@ export async function getFeedbackConversation(
   };
   const order = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
-  const [comments, entries] = await Promise.all([
+  const [comments, entries, replyEmail] = await Promise.all([
     db.comment.findMany({
       where: { feedbackId },
       orderBy: order,
@@ -139,6 +157,8 @@ export async function getFeedbackConversation(
           select: { name: true, image: true, members: currentMembership },
         },
         authorReviewer: { select: { name: true } },
+        notifiedAt: true,
+        notificationPending: true,
       },
     }),
     db.activityEntry.findMany({
@@ -156,6 +176,7 @@ export async function getFeedbackConversation(
         actorToken: { select: { name: true } },
       },
     }),
+    readReplyEmailCase(feedback, readEmailCeiling),
   ]);
 
   return {
@@ -165,6 +186,7 @@ export async function getFeedbackConversation(
       reviewerName: feedback.reviewer.name,
       // Null when the Feedback is not Awaiting reply.
       awaitingReplySince: feedback.awaitingReplySince,
+      replyEmail,
     },
     comments: comments.map((comment) => {
       const authorUser = readCurrentMember(comment.authorUser);
@@ -186,6 +208,8 @@ export async function getFeedbackConversation(
           edit: canEditComment(comment, actor),
           delete: canDeleteComment(comment, { actor, role: membership.role }),
         },
+        email: toReplyEmailMark(comment),
+        notifiedAt: comment.notifiedAt,
       };
     }),
     activityEntries: entries.flatMap((entry) => {
@@ -210,6 +234,36 @@ export async function getFeedbackConversation(
       ];
     }),
   };
+}
+
+/**
+ * The checks of a Reviewer notification, in the order its window judges
+ * them, read before the Reply is written. The Email ceiling is asked last,
+ * since it is the one check that queries.
+ */
+async function readReplyEmailCase(
+  feedback: {
+    origin: string;
+    reviewer: {
+      isActive: boolean;
+      email: string | null;
+      stoppedEmailFingerprints: string[];
+    };
+    project: { organizationId: string; notifyReviewerOnReply: boolean };
+  },
+  readEmailCeiling: (organizationId: string) => Promise<{ allowed: boolean }>,
+): Promise<ReplyEmailCase> {
+  const { reviewer, project } = feedback;
+  if (feedback.origin === "import") return "imported";
+  if (!reviewer.isActive) return "reviewer_deactivated";
+  // A Reviewer of a Video is given no address in this slice.
+  if (reviewer.email === null || feedback.origin === "video") {
+    return "no_email";
+  }
+  if (areReviewerEmailsStopped(reviewer)) return "emails_stopped";
+  if (!project.notifyReviewerOnReply) return "replies_off";
+  const ceiling = await readEmailCeiling(project.organizationId);
+  return ceiling.allowed ? "will_email" : "email_ceiling_reached";
 }
 
 function readCurrentMember<T extends { members: unknown[] }>(

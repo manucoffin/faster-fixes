@@ -42,7 +42,7 @@ Set the values in `.env`:
 
 - `BASE_URL` and `DOMAIN_NAME`: the public URL and hostname of your instance.
 - `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`: generate each with `openssl rand -hex 32`.
-  Keep `BETTER_AUTH_SECRET` once set: rotating it signs every Member out and kills every Feedback link already sent to a Reviewer.
+  Keep `BETTER_AUTH_SECRET` once set: rotating it signs every Member out and kills every Feedback link and every Stop link already sent to a Reviewer. A Reviewer who stopped the emails before the rotation receives them again. Reviewer links keep working, but none can be copied from the dashboard again until you use **New link** on each Reviewer.
 - The email provider: SMTP, Resend, or Plunk. See [SMTP](#smtp) for the SMTP variables.
 
 Compose passes `.env` to the app container, so you can add any other variable from `apps/web/.env.example`, such as integration credentials or S3 storage settings. `.env.docker.example` already lists the [Transcription](#transcription) variables, commented out.
@@ -234,6 +234,29 @@ Port 587 uses STARTTLS. For implicit TLS on port 465, set `SMTP_PORT=465` and `S
 Use a sender address authorized by your mail server. `EMAIL_FROM` overrides both transactional sender addresses. Alternatively, `MAIL_FROM_DOMAIN` sets the domain for `contact@` and `noreply@` addresses without changing the application domain.
 
 SMTP does not need Resend or Plunk API keys. It sends rendered transactional emails, but has no contact-management API, so marketing contact/segment synchronization is skipped. Keep credentials in your private environment file, not in Git.
+
+### Mailer requirements
+
+Some emails carry a reply address, custom headers and a plain-text part beside the HTML body. Emails to Reviewers use the `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so a mail client can offer its own unsubscribe button. All three providers pass these through:
+
+- **SMTP** sends the reply address, the headers and the plain-text part as given. Your server must not strip `List-Unsubscribe` headers from outgoing mail.
+- **Resend** sends all three.
+- **Plunk** sends the reply address and the headers, and builds the plain-text part from the HTML itself.
+
+If a provider drops a header, the email still leaves, and the link to stop the emails remains in its body.
+
+### Emails to Reviewers
+
+Emails to Reviewers come from your no-reply address with the display name `<Organization> via Faster Fixes`. Two optional variables adapt them to your instance:
+
+```bash
+# The name after "via", in place of "Faster Fixes"
+INSTANCE_NAME="Studio Feedback"
+# Your own privacy notice for Reviewers
+REVIEWER_PRIVACY_NOTICE_URL="https://your-company.com/privacy#reviewers"
+```
+
+Every email to a Reviewer links to a privacy notice. Without `REVIEWER_PRIVACY_NOTICE_URL`, it links to `/privacy-notice` on your instance, a neutral page that is not indexed and names no operator. As the operator, you are responsible for the notice your Reviewers receive, so point the variable to your own notice when you can.
 
 ### Transcription
 

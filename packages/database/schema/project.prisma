@@ -12,6 +12,14 @@ model Project {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // Shared review: whether the Widget shows a Reviewer the Feedback of the
+  // Project's other Reviewers. Off, each sees only their own.
+  sharedReview             Boolean @default(true)
+  // Whether a Reply of the team emails the Feedback's Reviewer.
+  notifyReviewerOnReply    Boolean @default(true)
+  // Whether a Feedback becoming resolved emails its Reviewer.
+  notifyReviewerOnResolved Boolean @default(false)
+
   widgetConfig WidgetConfig?
   reviewers    Reviewer[]
   feedback     Feedback[]
@@ -57,18 +65,34 @@ model Reviewer {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  name           String
-  token          String  @unique
-  isActive       Boolean @default(true)
+  name                     String
+  // The SHA-256 of the Reviewer token: what a request is matched against.
+  token                    String    @unique
+  // The same token encrypted under a key derived from the auth secret
+  // (ADR-0040), so the Reviewer link can be rebuilt. Null for a Reviewer
+  // created before it was stored, whose link cannot be shown again.
+  tokenEncrypted           String?
+  isActive                 Boolean   @default(true)
   // The random value every Feedback link of this Reviewer is derived from
   // (ADR-0039). "New link" replaces it with the token, killing those links.
-  linkGeneration String  @default(uuid())
+  linkGeneration           String    @default(uuid())
+  // Optional, never an identity. Trimmed and lower-cased by the services. Only
+  // a Widget Reviewer holds one, so the unique pair binds those only.
+  email                    String?
+  // Keyed fingerprints of the addresses that used the Stop link, never the
+  // addresses themselves. An address whose fingerprint is here gets nothing.
+  stoppedEmailFingerprints String[]  @default([])
+  // When an Invite email was last requested, and the link generation value it
+  // carried: the 24-hour rule applies to sending the same link again only.
+  invitedAt                DateTime?
+  invitedLinkGeneration    String?
 
   feedback        Feedback[]
   comments        Comment[]
   activityEntries ActivityEntry[]
 
   @@unique([videoId, name])
+  @@unique([projectId, email])
   @@index([projectId])
   @@map("reviewer")
 }
@@ -184,6 +208,16 @@ model Feedback {
   awaitingReplySince DateTime?
   replyAnsweredAt    DateTime?
 
+  // Set when the Feedback really becomes resolved, cleared when it leaves
+  // resolved, both by the guarded write of Status convergence (ADR-0025).
+  // The Reviewer notification claims it when its window closes.
+  resolutionNoticePending Boolean @default(false)
+
+  // The last time the Members following this Feedback were emailed about its
+  // Reviewer's Replies: the time of the latest Reply a closed window took,
+  // moved forward whether or not anything was sent. Only moves forward.
+  membersNotifiedAt DateTime?
+
   issueLink       FeedbackIssueLink?
   linearIssueLink FeedbackLinearIssueLink?
   jiraIssueLink   FeedbackJiraIssueLink?
@@ -200,6 +234,7 @@ model Feedback {
   @@index([assigneeId])
   @@index([videoId])
   @@index([projectId, awaitingReplySince])
+  @@index([reviewerId, resolutionNoticePending])
   @@map("feedback")
 }
 

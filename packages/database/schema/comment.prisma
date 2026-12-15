@@ -27,7 +27,14 @@ model Comment {
   authorToken      AgentToken? @relation(fields: [authorTokenId], references: [id], onDelete: SetNull)
   authorName       String
 
+  // Set on a Reply of the team when it is written, cleared when the window of
+  // its Reviewer notification closes, whether or not an email left.
+  notificationPending Boolean   @default(false)
+  // When the Reviewer notification carrying this Reply was handed to the mailer.
+  notifiedAt          DateTime?
+
   @@index([feedbackId, createdAt])
+  @@index([feedbackId, notificationPending])
   @@index([authorUserId])
   @@index([authorReviewerId])
   @@index([authorTokenId])

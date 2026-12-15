@@ -1,4 +1,5 @@
 import {
+  becomesResolved,
   FeedbackStatusEnum,
   type ActorOf,
   type FeedbackStatus,
@@ -79,13 +80,26 @@ export type FeedbackIssueLinkReference<
 > = { tracker: T; feedbackId: string };
 
 /** A Feedback a guarded write wrote, with the Status it had before the write. */
-export type WrittenStatus = { id: string; previousStatus: FeedbackStatus };
+export type WrittenStatus = {
+  id: string;
+  previousStatus: FeedbackStatus;
+  reviewerId: string;
+};
+
+/** Opens or extends the window of a Reviewer notification. */
+export type ReviewerNotificationRequest = {
+  reviewerId: string;
+  feedbackId: string;
+};
 
 export type StatusConvergenceStore = {
   /**
    * Writes `status` to each Feedback whose Status is in `from` (any Status
    * when omitted), in one guarded write, and returns those it wrote with the
-   * Status each had before, read in the same transaction. In that transaction
+   * Status each had before, read in the same transaction. The same write
+   * marks a Feedback that becomes `resolved` as having a resolution notice
+   * pending, unless `announceResolution` is `false`, and clears that mark on
+   * one that leaves it. In that transaction
    * it records, with the Actor, the Activity entries `toStatusChangedEntries`
    * derives from what it wrote, and updates an `issueLink` whether or not the
    * Feedback was written.
@@ -96,6 +110,7 @@ export type StatusConvergenceStore = {
     from?: FeedbackStatus[];
     issueLink?: IssueLinkUpdate;
     actor: StatusActor;
+    announceResolution?: boolean;
   }): Promise<WrittenStatus[]>;
   /** Answers a link of the reference's Tracker. */
   findIssueLink(reference: IssueReference): Promise<MirroredIssueLink | null>;
@@ -120,6 +135,9 @@ export type StatusConvergenceStore = {
 export type StatusConvergence = {
   store: StatusConvergenceStore;
   sendEvents: (events: StatusChangedEventData[]) => void | Promise<void>;
+  requestReviewerNotifications: (
+    requests: ReviewerNotificationRequest[],
+  ) => void | Promise<void>;
 };
 
 type UpdateStatusInput = {
@@ -130,12 +148,25 @@ type UpdateStatusInput = {
   actor: StatusActor;
   /** The Issue link of the Tracker that drove the change, recorded atomically with it. */
   issueLink?: IssueLinkUpdate;
+  /** `false` announces no resolution to the Reviewer: an API caller's `notify: false`. */
+  notify?: boolean;
 };
 
-/** Change a Status: writes it, emits one event per Feedback written, and returns their ids. */
+/**
+ * Change a Status: writes it, emits one event per Feedback written, opens the
+ * Reviewer notification window of each Feedback that became `resolved` unless
+ * `notify` is `false`, and returns their ids.
+ */
 export async function updateStatus(
-  { feedbackIds, status, onlyFrom, actor, issueLink }: UpdateStatusInput,
-  { store, sendEvents }: StatusConvergence,
+  {
+    feedbackIds,
+    status,
+    onlyFrom,
+    actor,
+    issueLink,
+    notify = true,
+  }: UpdateStatusInput,
+  { store, sendEvents, requestReviewerNotifications }: StatusConvergence,
 ) {
   if (feedbackIds.length === 0) return [];
 
@@ -155,6 +186,7 @@ export async function updateStatus(
     from,
     issueLink,
     actor,
+    announceResolution: notify,
   });
 
   if (written.length > 0) {
@@ -165,6 +197,19 @@ export async function updateStatus(
         previousStatus,
         ...toEventActor(actor),
       })),
+    );
+  }
+
+  // Whoever the Actor, a Tracker sync included: whether an email leaves is
+  // judged when the window closes.
+  const resolved = notify
+    ? written.filter(({ previousStatus }) =>
+        becomesResolved(previousStatus, status),
+      )
+    : [];
+  if (resolved.length > 0) {
+    await requestReviewerNotifications(
+      resolved.map(({ id, reviewerId }) => ({ reviewerId, feedbackId: id })),
     );
   }
 

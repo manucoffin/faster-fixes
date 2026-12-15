@@ -3,9 +3,12 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createReviewerReply } from "./create-reviewer-reply";
+const inngestSend = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
+const { createReviewerReply } = await import("./create-reviewer-reply");
 
 type FakeDb = NonNullable<Parameters<typeof createReviewerReply>[1]>;
 
@@ -43,6 +46,10 @@ const input = {
   body: "Still broken on **Chrome**.",
   actor: { kind: "reviewer" as const, reviewerId: "reviewer_1" },
 };
+
+beforeEach(() => {
+  inngestSend.mockClear();
+});
 
 describe("createReviewerReply", () => {
   it("stores a Reply by the Feedback's Reviewer under their name", async () => {
@@ -137,5 +144,36 @@ describe("createReviewerReply", () => {
     await expect(
       createReviewerReply(input, fakeDb({ feedback: null })),
     ).rejects.toThrow(new NotFoundError("Feedback not found."));
+  });
+
+  it("opens the window of the email to Members with the new Comment", async () => {
+    await createReviewerReply(input, fakeDb());
+
+    expect(inngestSend).toHaveBeenCalledWith({
+      name: "comment/created",
+      data: {
+        feedbackId: "feedback_1",
+        commentId: "comment_1",
+        authorKind: "reviewer",
+      },
+    });
+  });
+
+  it("keeps the Reply posted when the event cannot be sent", async () => {
+    const announceReply = vi.fn().mockRejectedValue(new Error("down"));
+
+    await expect(
+      createReviewerReply(input, fakeDb(), announceReply),
+    ).resolves.toEqual({ id: "comment_1", createdAt: CREATED_AT });
+  });
+
+  it("announces nothing when the Reviewer is refused", async () => {
+    await expect(
+      createReviewerReply(
+        { ...input, actor: { kind: "reviewer", reviewerId: "reviewer_2" } },
+        fakeDb(),
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    expect(inngestSend).not.toHaveBeenCalled();
   });
 });

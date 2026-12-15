@@ -20,6 +20,26 @@ A Comment is accepted whatever the Status of the Feedback, Archived included, an
 
 The author of a Comment can edit it, and an edited Comment is marked as such. The author can delete it, and so can an `owner` or `admin`, a Reviewer's Reply included. A deletion is final. A Comment stays when its author leaves the Organization, under the name they had.
 
+## Whether the Reviewer is emailed
+
+Under the composer, a line says what the **Reply to** button does beyond posting. Every Member reads the same line. It says one of:
+
+- the Reviewer will be emailed when you reply,
+- they have no email address,
+- they stopped the emails,
+- Reply emails are off for this Project,
+- the Reviewer is deactivated,
+- the Feedback was imported, so the Reviewer can read a Reply in the Widget only,
+- the Organization's email limit is reached.
+
+Under each Reply of the team, a mark says what became of its email:
+
+- **Emailed**, with the time the email left,
+- **Email pending**, while its [window](/docs/concepts/emails-to-reviewers#the-window) is open,
+- **Not emailed**, when the window closed without an email.
+
+Internal notes and the Reviewer's Replies carry no mark. A Reply is always posted, whatever the line says, and the dashboard has no silent Reply: the only message that emails no one by design is an Internal note. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers).
+
 API tokens read and write Comments too, under scopes of their own. See [Comments](/docs/api-reference/comments) in the API reference.
 
 ## The Feedback page

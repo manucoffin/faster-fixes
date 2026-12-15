@@ -63,13 +63,79 @@ describe("GET /api/v2/organization", () => {
         },
         writes: { limit: 300, used: 0, resets_at: null },
       },
+      email_ceiling: {
+        limit: 100,
+        used: 0,
+        resets_at: "2027-01-01T00:00:00.000Z",
+      },
+      invite_email_ceiling: { limit: 20, used: 0, resets_at: null },
     });
+  });
+
+  it("returns the Email ceiling of the billing period and the Invite email ceiling of the day", async () => {
+    apiV2Prisma.subscription.findFirst.mockResolvedValue({
+      plan: "pro",
+      status: "active",
+      periodStart: new Date("2026-12-03T08:00:00.000Z"),
+      createdAt: new Date("2026-06-03T08:00:00.000Z"),
+    });
+    apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(412);
+    apiV2Prisma.rateLimit.findUnique.mockImplementation(
+      async ({ where }: { where: { key: string } }) =>
+        where.key === `v1:invite-email:${ORGANIZATION_ID}`
+          ? {
+              count: 3,
+              lastRequest: BigInt(NOW.getTime() - 3 * 3_600_000),
+            }
+          : null,
+    );
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.email_ceiling).toEqual({
+      limit: 5000,
+      used: 412,
+      resets_at: "2027-01-03T08:00:00.000Z",
+    });
+    expect(body.invite_email_ceiling).toEqual({
+      limit: 200,
+      used: 3,
+      resets_at: "2026-12-15T07:00:00.000Z",
+    });
+    expect(apiV2Prisma.emailCeilingUnit.count).toHaveBeenCalledWith({
+      where: {
+        organizationId: ORGANIZATION_ID,
+        createdAt: { gte: new Date("2026-12-03T08:00:00.000Z") },
+      },
+    });
+  });
+
+  it("publishes an instance administrator's override as the plain limit", async () => {
+    apiV2Prisma.organization.findUnique.mockResolvedValue({
+      id: ORGANIZATION_ID,
+      name: "Acme Studio",
+      emailCeilingOverride: 750,
+    });
+    apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(120);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.email_ceiling).toEqual({
+      limit: 750,
+      used: 120,
+      resets_at: "2027-01-01T00:00:00.000Z",
+    });
+    expect(JSON.stringify(body)).not.toMatch(/override/i);
   });
 
   it("publishes null where the Plan has no ceiling", async () => {
     apiV2Prisma.subscription.findFirst.mockResolvedValue({
       plan: "agency",
       status: "active",
+      periodStart: new Date("2026-12-03T08:00:00.000Z"),
+      createdAt: new Date("2026-06-03T08:00:00.000Z"),
     });
     apiV2Prisma.project.count.mockResolvedValue(42);
 
@@ -83,6 +149,8 @@ describe("GET /api/v2/organization", () => {
         reads: { limit: 30000 },
         writes: { limit: 10000 },
       },
+      email_ceiling: { limit: 25000 },
+      invite_email_ceiling: { limit: 1000 },
     });
   });
 
@@ -125,8 +193,11 @@ describe("GET /api/v2/organization", () => {
         reads: { limit: null, used: 0, resets_at: null },
         writes: { limit: null, used: 0, resets_at: null },
       },
+      email_ceiling: { limit: null, used: 0, resets_at: null },
+      invite_email_ceiling: { limit: null, used: 0, resets_at: null },
     });
     expect(apiV2Prisma.rateLimit.findMany).not.toHaveBeenCalled();
+    expect(apiV2Prisma.emailCeilingUnit.count).not.toHaveBeenCalled();
   });
 
   it("answers 401 without a token", async () => {

@@ -1,3 +1,5 @@
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
+import { areReviewerEmailsStopped } from "@/app/_domains/project/_helpers/stop-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { ListReviewersInput } from "./list-reviewers.schema";
@@ -28,14 +30,25 @@ export async function listReviewers(
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { feedback: true } },
+      // One imported Feedback marks the import Reviewer, which holds no address.
+      feedback: { where: { origin: "import" }, select: { id: true }, take: 1 },
     },
   });
 
-  // The stored token hash stays on the server: only the raw token, shown once
-  // when it is created or regenerated, makes a link.
+  // The link itself is read on demand by an `owner` or `admin` through
+  // `getReviewerLink`: the list only says whether it can be rebuilt.
   return reviewers.map((r) => ({
     id: r.id,
     name: r.name,
+    email: r.email,
+    emailsStopped: areReviewerEmailsStopped(r),
+    invitedAt: r.invitedAt,
+    canHoldEmail: r.feedback.length === 0,
+    hasLink:
+      buildReviewerLink({
+        domain: project.domain,
+        tokenEncrypted: r.tokenEncrypted,
+      }) !== null,
     isActive: r.isActive,
     createdAt: r.createdAt,
     feedbackCount: r._count.feedback,

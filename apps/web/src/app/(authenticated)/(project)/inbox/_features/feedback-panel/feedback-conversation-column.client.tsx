@@ -113,7 +113,7 @@ export function FeedbackConversationColumn({
           key={feedbackId}
           feedbackId={feedbackId}
           reviewerName={conversationQuery.data.feedback.reviewerName}
-          isImported={conversationQuery.data.feedback.origin === "import"}
+          replyEmail={conversationQuery.data.feedback.replyEmail}
         />
       )}
     </>

@@ -54,7 +54,7 @@ async function readMembership(
 
 /**
  * Checks the writer may write under the Feedback and returns the name the
- * Comment keeps a copy of.
+ * Comment keeps a copy of, with the Feedback's Reviewer.
  */
 export async function authorizeFeedbackWrite(
   db: typeof prisma,
@@ -64,17 +64,23 @@ export async function authorizeFeedbackWrite(
   if ("projectIds" in writer) {
     const feedback = await db.feedback.findFirst({
       where: { id: feedbackId, projectId: { in: writer.projectIds } },
-      select: { id: true },
+      select: { reviewerId: true },
     });
     if (!feedback) {
       throw new NotFoundError("Feedback not found.");
     }
-    return { name: await readTokenName(db, writer.actor.apiTokenId) };
+    return {
+      name: await readTokenName(db, writer.actor.apiTokenId),
+      reviewerId: feedback.reviewerId,
+    };
   }
 
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
-    select: { project: { select: { organizationId: true } } },
+    select: {
+      reviewerId: true,
+      project: { select: { organizationId: true } },
+    },
   });
   if (!feedback) {
     throw new NotFoundError("Feedback not found.");
@@ -84,7 +90,7 @@ export async function authorizeFeedbackWrite(
     feedback.project.organizationId,
     writer.actor.userId,
   );
-  return { name };
+  return { name, reviewerId: feedback.reviewerId };
 }
 
 const writableCommentSelect = {

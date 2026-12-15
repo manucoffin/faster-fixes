@@ -1,30 +1,43 @@
-import { generateReviewerToken } from "@/app/_domains/project/_helpers/generate-reviewer-token";
-import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import {
+  formatReviewerLink,
+  generateReviewerToken,
+} from "@/app/_domains/project/_helpers/reviewer-link";
 import { prisma } from "@workspace/db";
+
+import {
+  normalizeReviewerEmail,
+  requireFreeReviewerEmail,
+} from "./_reviewer-email";
+import { requestInviteWithAction } from "./_invite-with-action";
+import {
+  authorizeReviewerWrite,
+  type ReviewerWriter,
+} from "./_reviewer-writer";
 import type { CreateReviewerInput } from "./create-reviewer.schema";
+import type { RequestReviewerInviteDeps } from "./request-reviewer-invite";
 
+/**
+ * Creates a Widget Reviewer, with an email address when one is given, and
+ * returns its link. Giving an address sends nothing unless `sendInvite`
+ * asks for the Invite email, which then leaves with the creation. The
+ * Reviewer is created whatever happens to the email; `invite` says.
+ */
 export async function createReviewer(
-  { projectId, name, userId }: CreateReviewerInput & { userId: string },
+  {
+    projectId,
+    name,
+    email,
+    sendInvite = false,
+    ...writer
+  }: CreateReviewerInput & ReviewerWriter,
   db: typeof prisma = prisma,
+  inviteDeps: Omit<RequestReviewerInviteDeps, "db"> = {},
 ) {
-  const project = await db.project.findUnique({ where: { id: projectId } });
+  const project = await authorizeReviewerWrite(db, projectId, writer);
 
-  if (!project) {
-    throw new NotFoundError("Project not found.");
-  }
-
-  // Membership in the Project's Organization needs the loaded Project, so the
-  // denial lives here rather than at the transport edge.
-  const membership = await db.member.findFirst({
-    where: {
-      organizationId: project.organizationId,
-      userId,
-      role: { in: ["owner", "admin"] },
-    },
-  });
-
-  if (!membership) {
-    throw new ForbiddenError("Access denied.");
+  const address = normalizeReviewerEmail(email);
+  if (address) {
+    await requireFreeReviewerEmail(db, { projectId, email: address });
   }
 
   const token = generateReviewerToken();
@@ -33,15 +46,25 @@ export async function createReviewer(
     data: {
       projectId,
       name,
+      email: address,
       token: token.hash,
+      tokenEncrypted: token.encrypted,
     },
   });
 
-  // Return raw token once — only the hash is persisted
+  const invite =
+    sendInvite && address
+      ? await requestInviteWithAction(reviewer.id, writer, {
+          ...inviteDeps,
+          db,
+        })
+      : null;
+
   return {
     id: reviewer.id,
     name: reviewer.name,
-    token: token.raw,
-    shareUrl: `https://${project.domain}?ff_token=${token.raw}`,
+    email: reviewer.email,
+    shareUrl: formatReviewerLink(project.domain, token.raw),
+    invite,
   };
 }

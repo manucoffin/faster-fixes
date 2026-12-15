@@ -88,7 +88,8 @@ export const apiV2Prisma = {
   organization: { findUnique: vi.fn() },
   project: { count: vi.fn() },
   member: { count: vi.fn() },
-  rateLimit: { findMany: vi.fn() },
+  rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
+  emailCeilingUnit: { count: vi.fn() },
   apiIdempotencyKey: {
     deleteMany: vi.fn(),
     createMany: vi.fn(),
@@ -242,6 +243,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.count.mockResolvedValue(0);
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
+  apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);
+  apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(0);
   allowRequestBudget();
   fakeIdempotencyKeyTable();
   // Both forms: a list of queries, or an interactive callback run on the
@@ -263,6 +266,8 @@ type CommentRowOverrides = {
   /** Omitted → the creation instant. */
   updatedAt?: string;
   editedAt?: string | null;
+  /** When the Reviewer notification carrying this Reply left. */
+  notifiedAt?: string | null;
   author?: CommentRowAuthor;
 };
 
@@ -281,6 +286,7 @@ export function commentRow(
     createdAt = "2026-11-04T10:00:00.000Z",
     updatedAt,
     editedAt = null,
+    notifiedAt = null,
     author = {
       kind: "user",
       id: "user_1",
@@ -295,6 +301,8 @@ export function commentRow(
     visibility,
     body: `Comment ${id}`,
     editedAt: editedAt === null ? null : new Date(editedAt),
+    notifiedAt: notifiedAt === null ? null : new Date(notifiedAt),
+    notificationPending: false,
     createdAt: new Date(createdAt),
     updatedAt: new Date(updatedAt ?? createdAt),
     authorKind: author.kind,
@@ -454,7 +462,7 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
     }) => {
       const projectId = feedbackProjects[where.id];
       return projectId && where.projectId.in.includes(projectId)
-        ? { id: where.id }
+        ? { id: where.id, reviewerId: "reviewer_1" }
         : null;
     },
   );
@@ -480,7 +488,7 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
       ) ?? null,
   );
   table.create.mockImplementation(
-    async ({ data }: { data: Record<string, string | null> }) => {
+    async ({ data }: { data: Record<string, string | boolean | null> }) => {
       created += 1;
       const now = new Date().toISOString();
       const id = `comment_new_${created}`;
@@ -492,12 +500,13 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
           createdAt: now,
           author: {
             kind: "api",
-            id: data.authorTokenId ?? null,
+            id: (data.authorTokenId as string | null) ?? null,
             name: data.authorName as string,
           },
         }),
         body: data.body as string,
         authorName: data.authorName as string,
+        notificationPending: data.notificationPending === true,
         projectId: feedbackProjects[feedbackId] ?? "",
       };
       commentRows.push(row);

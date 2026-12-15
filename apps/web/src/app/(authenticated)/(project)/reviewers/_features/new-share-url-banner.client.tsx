@@ -16,7 +16,7 @@ export function NewShareUrlBanner({ shareUrl }: NewShareUrlBannerProps) {
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {
-      toast.error("Could not copy the link to the clipboard");
+      toast.error("Could not copy the link to the clipboard.");
       return;
     }
     setCopied(true);
@@ -26,7 +26,7 @@ export function NewShareUrlBanner({ shareUrl }: NewShareUrlBannerProps) {
   return (
     <div className="rounded-md border border-success bg-success/10 p-4">
       <p className="mb-2 text-sm font-medium text-success">
-        Share this link with your client. It is shown only once.
+        Share this link with your client. You can copy it again from the list.
       </p>
       <div className="flex items-center gap-2">
         <code className="flex-1 rounded bg-background px-2 py-1 font-mono text-xs break-all">

@@ -118,6 +118,28 @@ export const API_REQUEST_BUDGETS = {
   [SubscriptionPlanName.Agency]: { writes: 10_000, reads: 30_000 },
 } as const;
 
+/**
+ * The Email ceiling: emails to Reviewers an Organization may hand to the
+ * mailer per period (CONTEXT.md). An abuse guard, absent from a Plan's
+ * feature list, and none on a self-hosted instance.
+ */
+export const EMAIL_CEILINGS = {
+  [SubscriptionPlanName.Free]: 100,
+  [SubscriptionPlanName.Pro]: 5_000,
+  [SubscriptionPlanName.Agency]: 25_000,
+} as const;
+
+/**
+ * The Invite email ceiling: Invite emails an Organization may send per 24
+ * hours, a fixed window of the database limiter. None on a self-hosted
+ * instance.
+ */
+export const INVITE_EMAIL_CEILINGS = {
+  [SubscriptionPlanName.Free]: 20,
+  [SubscriptionPlanName.Pro]: 200,
+  [SubscriptionPlanName.Agency]: 1_000,
+} as const;
+
 export const PLAN_PRICES = {
   [SubscriptionPlanName.Free]: 0,
   [SubscriptionPlanName.Pro]: 20,

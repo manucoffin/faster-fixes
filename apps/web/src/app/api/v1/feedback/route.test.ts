@@ -19,6 +19,7 @@ import {
   getSignedAssetUrlDouble,
   inngestSendDouble,
   PROJECT_ID,
+  projectRow,
   putObjectDouble,
   resetWidgetApiDoubles,
   REVIEWER_ID,
@@ -839,5 +840,53 @@ describe("GET /api/v1/feedback", () => {
         },
       }),
     );
+  });
+
+  describe("with Shared review off", () => {
+    beforeEach(() => {
+      widgetApiPrisma.project.findFirst.mockResolvedValue(
+        projectRow({ sharedReview: false }),
+      );
+    });
+
+    it("lists only the Reviewer's own Feedback, never an imported one", async () => {
+      await GET(widgetRequest(ROUTE_URL));
+
+      expect(widgetApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            projectId: PROJECT_ID,
+            reviewerId: REVIEWER_ID,
+            origin: { not: "import" },
+          },
+        }),
+      );
+    });
+
+    it("keeps narrowing to one page when a url is given", async () => {
+      await GET(widgetRequest(`${ROUTE_URL}?url=${ALLOWED_ORIGIN}/checkout`));
+
+      expect(widgetApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            projectId: PROJECT_ID,
+            pageUrl: `${ALLOWED_ORIGIN}/checkout`,
+            reviewerId: REVIEWER_ID,
+            origin: { not: "import" },
+          },
+        }),
+      );
+    });
+
+    it("answers with the Reviewer's Feedback alone, with no count or placeholder for the others", async () => {
+      widgetApiPrisma.feedback.findMany.mockResolvedValue([listedFeedbackRow]);
+
+      const response = await GET(widgetRequest(ROUTE_URL));
+
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as Record<string, unknown>;
+      expect(Object.keys(body)).toEqual(["feedback"]);
+      expect(body.feedback).toHaveLength(1);
+    });
   });
 });

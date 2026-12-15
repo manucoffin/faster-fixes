@@ -1,0 +1,51 @@
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import type { ActorOf } from "@/app/_domains/feedback";
+import type { prisma } from "@workspace/db";
+
+// Who writes a Reviewer, and the reach each kind of writer has: an `owner` or
+// `admin` in their Organization, an API token in the Projects it covers.
+
+export type ReviewerWriter =
+  | { actor: ActorOf<"user"> }
+  | {
+      actor: ActorOf<"api">;
+      /** The Projects the token covers: outside them a Project is missing. */
+      projectIds: string[];
+    };
+
+/** Checks the writer may write the Reviewers of the Project and returns it. */
+export async function authorizeReviewerWrite(
+  db: typeof prisma,
+  projectId: string,
+  writer: ReviewerWriter,
+) {
+  const project = await db.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, organizationId: true, domain: true },
+  });
+
+  if (
+    !project ||
+    ("projectIds" in writer && !writer.projectIds.includes(project.id))
+  ) {
+    throw new NotFoundError("Project not found.");
+  }
+
+  if (writer.actor.kind === "user") {
+    // Membership in the Project's Organization needs the loaded Project, so
+    // the denial lives here rather than at the transport edge.
+    const membership = await db.member.findFirst({
+      where: {
+        organizationId: project.organizationId,
+        userId: writer.actor.userId,
+        role: { in: ["owner", "admin"] },
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenError("Access denied.");
+    }
+  }
+
+  return project;
+}
