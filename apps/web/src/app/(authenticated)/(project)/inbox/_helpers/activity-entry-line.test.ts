@@ -41,6 +41,29 @@ describe("describeActivityEntry", () => {
     ).toBe("Status changed from New to Resolved by Linear");
   });
 
+  it("names the kind and author of a deleted Comment, and who deleted it", () => {
+    const deletion = (
+      visibility: "internal" | "reviewer",
+      authorName: string,
+    ): ConversationActivityEntry => ({
+      id: "d",
+      type: "feedback.comment_deleted",
+      data: {
+        visibility,
+        author: { kind: "reviewer", id: null, name: authorName },
+      },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(deletion("reviewer", "Jane Client"))).toBe(
+      "Reply by Jane Client deleted by Sam Lee",
+    );
+    expect(describeActivityEntry(deletion("internal", "Sam Lee"))).toBe(
+      "Internal note deleted by Sam Lee",
+    );
+  });
+
   it("says where a Feedback came from", () => {
     const created = (
       origin: "widget" | "video" | "import",

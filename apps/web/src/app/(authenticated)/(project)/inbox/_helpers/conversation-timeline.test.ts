@@ -24,6 +24,7 @@ function comment(id: string, time: string) {
     editedAt: null,
     createdAt: at(time),
     author: { kind: "user" as const, name: "Alex Martin", image: null },
+    permissions: { edit: true, delete: true },
   };
 }
 

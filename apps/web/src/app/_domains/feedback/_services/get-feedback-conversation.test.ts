@@ -21,8 +21,13 @@ const storedNote = {
   editedAt: null,
   createdAt: new Date("2026-12-14T10:00:00Z"),
   authorKind: "user",
+  authorUserId: "user_1",
   authorName: "Alex Martin",
-  authorUser: { name: "Alex Martin", image: "avatars/alex.png" },
+  authorUser: {
+    name: "Alex Martin",
+    image: "avatars/alex.png",
+    members: [{ id: "member_1" }],
+  },
 };
 
 const storedStatusChange = {
@@ -39,7 +44,7 @@ const storedStatusChange = {
 
 function fakeDb({
   feedback = storedFeedback as typeof storedFeedback | null,
-  membership = { id: "member_1" } as { id: string } | null,
+  membership = { role: "member" } as { role: string } | null,
   comments = [storedNote] as unknown[],
   activityEntries = [storedStatusChange] as unknown[],
 } = {}) {
@@ -78,6 +83,7 @@ describe("getFeedbackConversation", () => {
             name: "Alex Martin",
             image: "avatars/alex.png",
           },
+          permissions: { edit: true, delete: true },
         },
       ],
       activityEntries: [
@@ -106,7 +112,9 @@ describe("getFeedbackConversation", () => {
   });
 
   it("shows the kept name of a Comment's author once the User is gone", async () => {
-    const db = fakeDb({ comments: [{ ...storedNote, authorUser: null }] });
+    const db = fakeDb({
+      comments: [{ ...storedNote, authorUserId: null, authorUser: null }],
+    });
 
     const { comments } = await getFeedbackConversation(input, db);
 
@@ -115,6 +123,87 @@ describe("getFeedbackConversation", () => {
       name: "Alex Martin",
       image: null,
     });
+  });
+
+  it("shows the kept name of a Comment's author who left the Organization", async () => {
+    const db = fakeDb({
+      comments: [
+        {
+          ...storedNote,
+          authorName: "Alex Martin",
+          authorUser: { name: "Alex M.", image: null, members: [] },
+        },
+      ],
+    });
+
+    const { comments } = await getFeedbackConversation(input, db);
+
+    expect(comments[0]?.author.name).toBe("Alex Martin");
+  });
+
+  it("names an Actor who left the Organization by the kept copy", async () => {
+    const db = fakeDb({
+      activityEntries: [
+        {
+          ...storedStatusChange,
+          actorKind: "user",
+          actorName: "Sam Lee",
+          actorToken: null,
+          actorUser: { name: "Samuel Lee", members: [] },
+        },
+      ],
+    });
+
+    const { activityEntries } = await getFeedbackConversation(input, db);
+
+    expect(activityEntries[0]?.actor.name).toBe("Sam Lee");
+  });
+
+  it("lets the author edit and delete their Comment, and nobody else edit it", async () => {
+    const theirs = { ...storedNote, id: "comment_2", authorUserId: "user_2" };
+
+    const asMember = await getFeedbackConversation(
+      input,
+      fakeDb({ comments: [storedNote, theirs] }),
+    );
+    expect(asMember.comments.map(({ permissions }) => permissions)).toEqual([
+      { edit: true, delete: true },
+      { edit: false, delete: false },
+    ]);
+
+    const asAdmin = await getFeedbackConversation(
+      input,
+      fakeDb({ comments: [theirs], membership: { role: "admin" } }),
+    );
+    expect(asAdmin.comments[0]?.permissions).toEqual({
+      edit: false,
+      delete: true,
+    });
+  });
+
+  it("returns the deletion of a Comment with its kind and author", async () => {
+    const deletion = {
+      visibility: "reviewer",
+      author: { kind: "reviewer", id: "reviewer_1", name: "Jane Client" },
+    };
+    const db = fakeDb({
+      activityEntries: [
+        {
+          ...storedStatusChange,
+          type: "feedback.comment_deleted",
+          data: deletion,
+        },
+      ],
+    });
+
+    const { activityEntries } = await getFeedbackConversation(input, db);
+
+    expect(activityEntries).toEqual([
+      expect.objectContaining({
+        type: "feedback.comment_deleted",
+        data: deletion,
+      }),
+    ]);
   });
 
   it("returns a Reviewer's Reply under the Reviewer's current name", async () => {
@@ -126,6 +215,7 @@ describe("getFeedbackConversation", () => {
           body: "Still broken.",
           authorKind: "reviewer",
           authorName: "Jane",
+          authorUserId: null,
           authorUser: null,
           authorReviewer: { name: "Jane Client" },
         },

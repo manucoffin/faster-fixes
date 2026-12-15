@@ -9,16 +9,25 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { Lock } from "lucide-react";
+import type * as React from "react";
 
 type CommentBubbleProps = {
   comment: GetFeedbackConversationOutput["comments"][number];
+  // The menu of what the reader may do to the Comment, beside its time.
+  actions?: React.ReactNode;
+  // Stands in for the body while the Comment is being edited.
+  editor?: React.ReactNode;
 };
 
 const AUTHOR_TAGS = { reviewer: "Reviewer", api: "API" } as const;
 
 // The Reviewer writes on the left and the team on the right. An Internal note
 // is amber, the one colour that says the Reviewer never reads it.
-export function CommentBubble({ comment }: CommentBubbleProps) {
+export function CommentBubble({
+  comment,
+  actions,
+  editor,
+}: CommentBubbleProps) {
   const isInternal = comment.visibility === "internal";
   const { author } = comment;
   const isReviewer = author.kind === "reviewer";
@@ -63,6 +72,8 @@ export function CommentBubble({ comment }: CommentBubbleProps) {
           >
             {formatDistanceToNow(createdAt, { addSuffix: true })}
           </time>
+          {comment.editedAt && <span>edited</span>}
+          {actions}
         </header>
 
         <div
@@ -80,7 +91,7 @@ export function CommentBubble({ comment }: CommentBubbleProps) {
               Internal note
             </span>
           )}
-          <CommentMarkdown body={comment.body} />
+          {editor ?? <CommentMarkdown body={comment.body} />}
         </div>
       </div>
     </article>

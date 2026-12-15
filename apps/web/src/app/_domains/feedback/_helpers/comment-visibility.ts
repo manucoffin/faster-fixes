@@ -5,6 +5,9 @@ import { z } from "zod";
 // free-form String, so this Zod enum is the only runtime validator.
 export const CommentVisibilityEnum = z.enum(["internal", "reviewer"]);
 
+// The Actors that may author a Comment.
+export const CommentAuthorKindEnum = z.enum(["user", "reviewer", "api"]);
+
 export const COMMENT_BODY_MAX_LENGTH = 10_000;
 
 /**

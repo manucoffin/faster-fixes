@@ -11,6 +11,11 @@ const CREATION_BY_ORIGIN = {
   import: "Imported",
 } as const;
 
+const COMMENT_KIND_BY_VISIBILITY = {
+  internal: "Internal note",
+  reviewer: "Reply",
+} as const;
+
 /** The system line of one Activity entry, naming its Actor. */
 export function describeActivityEntry(entry: ConversationActivityEntry) {
   return `${describeChange(entry)} ${describeActor(entry.actor)}`;
@@ -27,6 +32,14 @@ function describeChange(entry: ConversationActivityEntry) {
       return CREATION_BY_ORIGIN[entry.data.origin];
     case "feedback.status_changed":
       return `Status changed from ${getFeedbackStatusLabel(entry.data.previousStatus)} to ${getFeedbackStatusLabel(entry.data.newStatus)}`;
+    case "feedback.comment_deleted": {
+      const kind = COMMENT_KIND_BY_VISIBILITY[entry.data.visibility];
+      const { author } = entry.data;
+      // An author removing their own Comment is named once.
+      return author.name === entry.actor.name
+        ? `${kind} deleted`
+        : `${kind} by ${author.name} deleted`;
+    }
   }
 }
 

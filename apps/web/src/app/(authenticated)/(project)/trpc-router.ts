@@ -10,6 +10,10 @@ import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-ti
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
+import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
+import { updateComment } from "@/app/_domains/feedback/_services/update-comment";
+import { UpdateCommentSchema } from "@/app/_domains/feedback/_services/update-comment.schema";
 import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
 import { getFeedbackLink } from "@/app/_domains/feedback/_services/get-feedback-link";
 import { GetFeedbackLinkSchema } from "@/app/_domains/feedback/_services/get-feedback-link.schema";
@@ -406,6 +410,25 @@ export const projectsRouter = router({
           feedbackId: input.feedbackId,
           body: input.body,
           visibility: input.visibility,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // The author only; the service refuses anyone else.
+    updateComment: protectedProcedure
+      .input(UpdateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        updateComment({
+          commentId: input.commentId,
+          body: input.body,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // The author, an owner or an admin; the service refuses anyone else.
+    deleteComment: protectedProcedure
+      .input(DeleteCommentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteComment({
+          commentId: input.commentId,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

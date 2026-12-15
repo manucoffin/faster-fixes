@@ -1,0 +1,151 @@
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { describe, expect, it, vi } from "vitest";
+
+import { deleteComment } from "./delete-comment";
+
+type FakeDb = NonNullable<Parameters<typeof deleteComment>[1]>;
+
+const storedNote = {
+  feedbackId: "feedback_1",
+  visibility: "internal",
+  body: "The client's card number is in the screenshot.",
+  authorKind: "user",
+  authorUserId: "user_1",
+  authorReviewerId: null,
+  authorTokenId: null,
+  authorName: "Alex Martin",
+  feedback: { project: { organizationId: "org_1" } },
+};
+
+const storedReply = {
+  ...storedNote,
+  visibility: "reviewer",
+  authorKind: "reviewer",
+  authorUserId: null,
+  authorReviewerId: "reviewer_1",
+  authorName: "Jane Client",
+};
+
+function fakeDb({
+  comment = storedNote as Record<string, unknown> | null,
+  role = "member" as string | null,
+  deletedCount = 1,
+} = {}) {
+  const db = {
+    comment: {
+      findUnique: vi.fn().mockResolvedValue(comment),
+      deleteMany: vi.fn().mockResolvedValue({ count: deletedCount }),
+    },
+    member: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue(
+          role
+            ? { role, user: { name: "Sam Lee", email: "sam@example.com" } }
+            : null,
+        ),
+    },
+    activityEntry: { create: vi.fn() },
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return db as unknown as FakeDb & {
+    comment: { deleteMany: ReturnType<typeof vi.fn> };
+    activityEntry: { create: ReturnType<typeof vi.fn> };
+  };
+}
+
+const asAuthor = { kind: "user" as const, userId: "user_1" };
+const asOther = { kind: "user" as const, userId: "user_2" };
+
+describe("deleteComment", () => {
+  it("lets the author delete their Comment and records the kind and author, never the text", async () => {
+    const db = fakeDb();
+
+    await expect(
+      deleteComment({ commentId: "comment_1", actor: asAuthor }, db),
+    ).resolves.toEqual({ id: "comment_1" });
+
+    expect(db.comment.deleteMany).toHaveBeenCalledWith({
+      where: { id: "comment_1" },
+    });
+    expect(db.activityEntry.create).toHaveBeenCalledWith({
+      data: {
+        feedbackId: "feedback_1",
+        type: "feedback.comment_deleted",
+        data: {
+          visibility: "internal",
+          author: { kind: "user", id: "user_1", name: "Alex Martin" },
+        },
+        actorKind: "user",
+        actorUserId: "user_1",
+        actorReviewerId: null,
+        actorTokenId: null,
+        actorTracker: null,
+        actorName: "Sam Lee",
+      },
+    });
+    expect(JSON.stringify(db.activityEntry.create.mock.calls)).not.toContain(
+      "card number",
+    );
+  });
+
+  it.each(["owner", "admin"])(
+    "lets an %s delete a Reviewer's Reply",
+    async (role) => {
+      const db = fakeDb({ comment: storedReply, role });
+
+      await deleteComment({ commentId: "comment_1", actor: asOther }, db);
+
+      expect(db.comment.deleteMany).toHaveBeenCalled();
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: {
+            visibility: "reviewer",
+            author: { kind: "reviewer", id: "reviewer_1", name: "Jane Client" },
+          },
+          actorUserId: "user_2",
+        }) as unknown,
+      });
+    },
+  );
+
+  it("refuses another Member", async () => {
+    const db = fakeDb({ role: "member" });
+
+    await expect(
+      deleteComment({ commentId: "comment_1", actor: asOther }, db),
+    ).rejects.toThrow(
+      new ForbiddenError(
+        "Only the author, an owner or an admin can delete this comment.",
+      ),
+    );
+    expect(db.comment.deleteMany).not.toHaveBeenCalled();
+    expect(db.activityEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a User who is not a Member of the Organization", async () => {
+    const db = fakeDb({ role: null });
+
+    await expect(
+      deleteComment({ commentId: "comment_1", actor: asAuthor }, db),
+    ).rejects.toThrow(new ForbiddenError("Access denied."));
+  });
+
+  it("records nothing for a Comment deleted in the meantime", async () => {
+    const db = fakeDb({ deletedCount: 0 });
+
+    await expect(
+      deleteComment({ commentId: "comment_1", actor: asAuthor }, db),
+    ).rejects.toThrow(new NotFoundError("Comment not found."));
+    expect(db.activityEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("reports an unknown Comment as not found", async () => {
+    await expect(
+      deleteComment(
+        { commentId: "comment_1", actor: asAuthor },
+        fakeDb({ comment: null }),
+      ),
+    ).rejects.toThrow(new NotFoundError("Comment not found."));
+  });
+});

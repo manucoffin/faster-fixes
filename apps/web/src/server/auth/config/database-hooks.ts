@@ -1,3 +1,4 @@
+import { updateDeletedUserNameCopies } from "@/app/_domains/feedback/_services/update-deleted-user-name-copies";
 import { findSignInOrganization } from "@/app/_domains/organization/_services/find-sign-in-organization";
 import { getUniqueOrganizationSlug } from "@/app/_domains/organization/_services/get-unique-organization-slug";
 import { prisma } from "@workspace/db";
@@ -42,6 +43,12 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
       // Better Auth passes the updated user directly, not { data, oldData }
       after: async (user) => {
         console.info(`[audit] user.updated userId=${user.id}`);
+      },
+    },
+    delete: {
+      // Before the delete clears the links the kept name copies stand in for.
+      before: async (user) => {
+        await updateDeletedUserNameCopies({ userId: user.id });
       },
     },
   },

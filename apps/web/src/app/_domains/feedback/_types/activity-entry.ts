@@ -1,3 +1,7 @@
+import type {
+  CommentAuthorKind,
+  CommentVisibility,
+} from "./comment-visibility";
 import type { FeedbackStatus } from "./feedback-status";
 
 /** Where a Feedback came from, as stored on it. */
@@ -9,6 +13,12 @@ export type ActivityEntryDataByType = {
   "feedback.status_changed": {
     previousStatus: FeedbackStatus;
     newStatus: FeedbackStatus;
+  };
+  // The kind and the author of the deleted Comment, never its text. `id` is
+  // the author's User, Reviewer or API token, null once that record is gone.
+  "feedback.comment_deleted": {
+    visibility: CommentVisibility;
+    author: { kind: CommentAuthorKind; id: string | null; name: string };
   };
 };
 

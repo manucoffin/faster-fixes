@@ -2,12 +2,18 @@ import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { z } from "zod";
 
-import { CommentVisibilityEnum } from "../_helpers/comment-visibility";
+import {
+  CommentAuthorKindEnum,
+  CommentVisibilityEnum,
+} from "../_helpers/comment-visibility";
+import {
+  canDeleteComment,
+  canEditComment,
+} from "../_helpers/comment-permissions";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
 
 const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
-const CommentAuthorKindEnum = z.enum(["user", "reviewer", "api"]);
 const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
 
 const ActivityEntryContentSchema = z.discriminatedUnion("type", [
@@ -22,13 +28,26 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
       newStatus: FeedbackStatusEnum,
     }),
   }),
+  z.object({
+    type: z.literal("feedback.comment_deleted"),
+    data: z.object({
+      visibility: CommentVisibilityEnum,
+      author: z.object({
+        kind: CommentAuthorKindEnum,
+        id: z.string().nullable(),
+        name: z.string(),
+      }),
+    }),
+  }),
 ]);
 
 /**
  * The conversation of a Feedback as a Member reads it: its Comments, both
  * visibilities, and its Activity entries, each oldest first, with what the
  * detail needs to draw the creation of a Feedback recorded before the
- * Activity existed.
+ * Activity existed, and what the reading Member may do to each Comment. A User
+ * is named by their current name while they are a Member of the Organization,
+ * and by the copy kept at writing once they left or are gone.
  */
 export async function getFeedbackConversation(
   { feedbackId, userId }: GetFeedbackConversationInput & { userId: string },
@@ -50,13 +69,19 @@ export async function getFeedbackConversation(
 
   const membership = await db.member.findFirst({
     where: { organizationId: feedback.project.organizationId, userId },
-    select: { id: true },
+    select: { role: true },
   });
 
   if (!membership) {
     throw new ForbiddenError("Access denied.");
   }
 
+  // Selected on a User so that one who left the Organization reads as gone.
+  const currentMembership = {
+    where: { organizationId: feedback.project.organizationId },
+    select: { id: true },
+    take: 1,
+  };
   const order = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
   const [comments, entries] = await Promise.all([
@@ -70,8 +95,11 @@ export async function getFeedbackConversation(
         editedAt: true,
         createdAt: true,
         authorKind: true,
+        authorUserId: true,
         authorName: true,
-        authorUser: { select: { name: true, image: true } },
+        authorUser: {
+          select: { name: true, image: true, members: currentMembership },
+        },
         authorReviewer: { select: { name: true } },
       },
     }),
@@ -85,7 +113,7 @@ export async function getFeedbackConversation(
         createdAt: true,
         actorKind: true,
         actorName: true,
-        actorUser: { select: { name: true } },
+        actorUser: { select: { name: true, members: currentMembership } },
         actorReviewer: { select: { name: true } },
         actorToken: { select: { name: true } },
       },
@@ -98,22 +126,28 @@ export async function getFeedbackConversation(
       origin: FeedbackOriginEnum.parse(feedback.origin),
       reviewerName: feedback.reviewer.name,
     },
-    comments: comments.map((comment) => ({
-      id: comment.id,
-      visibility: CommentVisibilityEnum.parse(comment.visibility),
-      body: comment.body,
-      editedAt: comment.editedAt,
-      createdAt: comment.createdAt,
-      author: {
-        kind: CommentAuthorKindEnum.parse(comment.authorKind),
-        // The kept copy stands in once the User is gone.
-        name:
-          comment.authorUser?.name ??
-          comment.authorReviewer?.name ??
-          comment.authorName,
-        image: comment.authorUser?.image ?? null,
-      },
-    })),
+    comments: comments.map((comment) => {
+      const authorUser = readCurrentMember(comment.authorUser);
+      return {
+        id: comment.id,
+        visibility: CommentVisibilityEnum.parse(comment.visibility),
+        body: comment.body,
+        editedAt: comment.editedAt,
+        createdAt: comment.createdAt,
+        author: {
+          kind: CommentAuthorKindEnum.parse(comment.authorKind),
+          name:
+            authorUser?.name ??
+            comment.authorReviewer?.name ??
+            comment.authorName,
+          image: authorUser?.image ?? null,
+        },
+        permissions: {
+          edit: canEditComment(comment, userId),
+          delete: canDeleteComment(comment, { userId, role: membership.role }),
+        },
+      };
+    }),
     activityEntries: entries.flatMap((entry) => {
       const content = ActivityEntryContentSchema.safeParse(entry);
       // An entry of a type this detail does not draw yet is left out.
@@ -127,7 +161,7 @@ export async function getFeedbackConversation(
             kind: ActorKindEnum.parse(entry.actorKind),
             // The current name while the record exists, the kept copy after.
             name:
-              entry.actorUser?.name ??
+              readCurrentMember(entry.actorUser)?.name ??
               entry.actorReviewer?.name ??
               entry.actorToken?.name ??
               entry.actorName,
@@ -136,6 +170,12 @@ export async function getFeedbackConversation(
       ];
     }),
   };
+}
+
+function readCurrentMember<T extends { members: unknown[] }>(
+  user: T | null,
+): T | null {
+  return user && user.members.length > 0 ? user : null;
 }
 
 export type GetFeedbackConversationOutput = Awaited<

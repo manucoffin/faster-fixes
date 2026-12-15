@@ -14,9 +14,9 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import { ActivityRun } from "../../_components/activity-run";
-import { CommentBubble } from "../../_components/comment-bubble";
 import { buildConversationTimeline } from "../../_helpers/conversation-timeline";
 import { CommentComposer } from "./comment-composer.client";
+import { CommentItem } from "./comment-item.client";
 import { CopyFeedbackLink } from "./copy-feedback-link.client";
 
 type FeedbackConversationColumnProps = {
@@ -80,7 +80,10 @@ export function FeedbackConversationColumn({
               {buildConversationTimeline(data).map((item) =>
                 item.kind === "comment" ? (
                   <li key={item.comment.id}>
-                    <CommentBubble comment={item.comment} />
+                    <CommentItem
+                      feedbackId={feedbackId}
+                      comment={item.comment}
+                    />
                   </li>
                 ) : (
                   <li key={item.entries[0]?.id}>
