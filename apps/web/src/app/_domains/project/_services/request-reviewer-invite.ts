@@ -25,8 +25,8 @@ import {
   ReviewerEmailsStoppedError,
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
-} from "./reviewer-invite-errors";
-import { ReviewerLinkUnavailableError } from "./reviewer-link-unavailable-error";
+} from "../_helpers/reviewer-invite-errors";
+import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavailable-error";
 
 const RESEND_DELAY_MS = 24 * 60 * 60 * 1000;
 

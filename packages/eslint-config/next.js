@@ -400,6 +400,7 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/update-project-route.ts",
   "**/src/server/api-v2/routes/list-reviewers-route.ts",
   "**/src/server/api-v2/routes/get-reviewer-route.ts",
+  "**/src/server/api-v2/routes/create-reviewer-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

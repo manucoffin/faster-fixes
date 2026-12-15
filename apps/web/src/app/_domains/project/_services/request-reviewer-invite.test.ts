@@ -12,8 +12,8 @@ import {
   ReviewerEmailsStoppedError,
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
-} from "./reviewer-invite-errors";
-import { ReviewerLinkUnavailableError } from "./reviewer-link-unavailable-error";
+} from "../_helpers/reviewer-invite-errors";
+import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavailable-error";
 
 type FakeDb = NonNullable<RequestReviewerInviteDeps["db"]>;
 

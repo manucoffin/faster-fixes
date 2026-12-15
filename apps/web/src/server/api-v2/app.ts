@@ -52,6 +52,11 @@ import {
   projectLocation,
 } from "./routes/create-project-route";
 import { getProjectRoute, readProject } from "./routes/get-project-route";
+import {
+  createReviewerRoute,
+  postReviewer,
+  reviewerLocation,
+} from "./routes/create-reviewer-route";
 import { getReviewerRoute, readReviewer } from "./routes/get-reviewer-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
@@ -149,6 +154,11 @@ apiV2App.openapi(getReviewerRoute, async (c) => {
   const apiToken = c.get("apiToken");
   const reviewer = await readReviewer(c.req.valid("param").id, apiToken);
   return c.json(reviewerSerializerFor(apiToken)(reviewer), 200);
+});
+
+apiV2App.openapi(createReviewerRoute, async (c) => {
+  const reviewer = await postReviewer(c.req.valid("json"), c.get("apiToken"));
+  return c.json(reviewer, 201, { Location: reviewerLocation(reviewer.id) });
 });
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

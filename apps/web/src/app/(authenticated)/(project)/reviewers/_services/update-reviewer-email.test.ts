@@ -4,7 +4,7 @@ import {
   NotFoundError,
 } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
-import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
+import { ReviewerEmailTakenError } from "@/app/_domains/project/_helpers/reviewer-email-taken-error";
 import { updateReviewerEmail } from "./update-reviewer-email";
 
 type FakeDb = NonNullable<Parameters<typeof updateReviewerEmail>[1]>;

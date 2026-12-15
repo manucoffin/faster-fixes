@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { ReviewerEmailSchema } from "./reviewer-email.schema";
+import { ReviewerEmailSchema } from "@/app/_domains/project/_services/reviewer-email.schema";
 
 export const UpdateReviewerEmailSchema = z.object({
   reviewerId: z.string(),

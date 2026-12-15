@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createReviewer } from "./create-reviewer";
-import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
+import { ReviewerEmailTakenError } from "../_helpers/reviewer-email-taken-error";
 
 type FakeDb = NonNullable<Parameters<typeof createReviewer>[1]>;
 type InviteDeps = NonNullable<Parameters<typeof createReviewer>[2]>;
@@ -402,6 +402,7 @@ describe("createReviewer", () => {
         sent: false,
         reason: "invite_email_ceiling_reached",
         message: expect.stringContaining("daily limit of invite emails"),
+        resetsAt: expect.any(Date),
       });
       expect(events).toEqual([]);
       expect(stored()).toMatchObject({ invitedAt: null });

@@ -1,6 +1,6 @@
 import type { prisma } from "@workspace/db";
 
-import { ReviewerEmailTakenError } from "./reviewer-email-taken-error";
+import { ReviewerEmailTakenError } from "../_helpers/reviewer-email-taken-error";
 
 /** Trimmed and lower-cased; an empty or missing address is no address. */
 export function normalizeReviewerEmail(email: string | null | undefined) {

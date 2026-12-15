@@ -1,14 +1,14 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import type { ActorOf } from "@/app/_domains/feedback";
 import type { prisma } from "@workspace/db";
 
 // Who writes a Reviewer, and the reach each kind of writer has: an `owner` or
-// `admin` in their Organization, an API token in the Projects it covers.
-
+// `admin` in their Organization, an API token in the Projects it covers. The
+// actor shapes are spelled here rather than imported from the Feedback domain,
+// which already depends on this one.
 export type ReviewerWriter =
-  | { actor: ActorOf<"user"> }
+  | { actor: { kind: "user"; userId: string } }
   | {
-      actor: ActorOf<"api">;
+      actor: { kind: "api"; apiTokenId: string };
       /** The Projects the token covers: outside them a Project is missing. */
       projectIds: string[];
     };

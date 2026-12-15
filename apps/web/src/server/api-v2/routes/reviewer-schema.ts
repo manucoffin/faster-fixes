@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
 import {
+  type InviteWithActionOutcome,
   ReviewerCreatedViaEnum,
   type ReviewerRead,
 } from "@/app/_domains/project";
@@ -126,4 +127,45 @@ export function reviewerSerializerFor(apiToken: AuthenticatedApiToken) {
     withLink: hasApiTokenScope(apiToken.scopes, "reviewers:write"),
   };
   return (reviewer: ReviewerRead) => serializeReviewer(reviewer, options);
+}
+
+export const ReviewerInviteSchema = z
+  .object({
+    sent: z.boolean().openapi({
+      description: "Whether the Invite email was handed to the mailer.",
+      example: false,
+    }),
+    reason: z.string().nullable().openapi({
+      description:
+        "Why it did not leave, `null` when it did: `invite_email_ceiling_reached` or `email_ceiling_reached` when a ceiling stopped it, otherwise the code an invite is refused with.",
+      example: "email_ceiling_reached",
+    }),
+    resets_at: z.string().nullable().openapi({
+      description:
+        "When the ceiling that stopped it resets, ISO 8601, UTC; `null` when it left or when no time applies.",
+      example: "2027-01-01T00:00:00.000Z",
+    }),
+  })
+  .openapi("ReviewerInvite");
+
+export const ReviewerWithInviteSchema = ReviewerSchema.extend({
+  invite: ReviewerInviteSchema.nullable().openapi({
+    description:
+      "What happened to the Invite email the request asked for; `null` when none was asked. The action itself is done whatever it says.",
+  }),
+}).openapi("ReviewerWithInvite");
+
+export type ApiV2ReviewerInvite = z.infer<typeof ReviewerInviteSchema>;
+
+/** The Invite email outcome of a Reviewer service, in the v2 conventions. */
+export function serializeReviewerInvite(
+  invite: InviteWithActionOutcome | null,
+): ApiV2ReviewerInvite | null {
+  if (!invite) return null;
+  if (invite.sent) return { sent: true, reason: null, resets_at: null };
+  return {
+    sent: false,
+    reason: invite.reason,
+    resets_at: invite.resetsAt?.toISOString() ?? null,
+  };
 }

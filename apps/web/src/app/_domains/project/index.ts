@@ -11,4 +11,14 @@ export {
   ProjectsCeilingReachedError,
 } from "./_helpers/project-creation-refused-error";
 export type { ReviewerRead } from "./_services/_reviewer-read";
+export type { InviteWithActionOutcome } from "./_services/_invite-with-action";
+export { ReviewerEmailTakenError } from "./_helpers/reviewer-email-taken-error";
+export {
+  InviteEmailCeilingReachedError,
+  InviteRecentlySentError,
+  ReviewerEmailsStoppedError,
+  ReviewerHasNoEmailError,
+  ReviewerInactiveError,
+} from "./_helpers/reviewer-invite-errors";
+export { ReviewerLinkUnavailableError } from "./_helpers/reviewer-link-unavailable-error";
 export { ReviewerCreatedViaEnum } from "./_helpers/reviewer-created-via";

@@ -98,9 +98,11 @@ export const apiV2Prisma = {
   },
   reviewer: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   video: { findFirst: vi.fn(), findMany: vi.fn() },
   // No row: the Organization is on the Free Plan.
@@ -115,7 +117,7 @@ export const apiV2Prisma = {
   },
   member: { count: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
-  emailCeilingUnit: { count: vi.fn() },
+  emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
     deleteMany: vi.fn(),
     createMany: vi.fn(),
@@ -432,6 +434,61 @@ export function seedReviewers(rows: ReturnType<typeof reviewerRow>[]) {
     async ({ where }: { where: Where }) =>
       (await findMany({ where, orderBy: [], take: 1 }))[0] ?? null,
   );
+}
+
+type StoredReviewerRow = ReturnType<typeof reviewerRow>;
+
+/**
+ * Stands in for the Reviewer table on a write: the rows the Reviewer services
+ * create, look up by address or id, and claim an invite on, read back by the
+ * same list and single read as `seedReviewers`. Seeds `rows` as stored.
+ */
+export function fakeReviewerTable(rows: StoredReviewerRow[] = []) {
+  const stored = [...rows];
+  seedReviewers(stored);
+  apiV2Prisma.reviewer.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      stored.find((row) => row.id === where.id) ?? null,
+  );
+  apiV2Prisma.reviewer.create.mockImplementation(
+    async ({
+      data,
+    }: {
+      data: Record<string, unknown> & { projectId: string };
+    }) => {
+      const at = new Date();
+      const row: StoredReviewerRow = {
+        ...reviewerRow(`reviewer_created_${stored.length + 1}`, {
+          projectId: data.projectId,
+        }),
+        name: data.name as string,
+        createdVia: data.createdVia as StoredReviewerRow["createdVia"],
+        email: (data.email as string | null) ?? null,
+        token: data.token as string,
+        tokenEncrypted: data.tokenEncrypted as string,
+        rawToken: "",
+        createdAt: at,
+        updatedAt: at,
+      };
+      stored.push(row);
+      return row;
+    },
+  );
+  // The invite's conditional claim, by id: the tests stage the state it reads.
+  apiV2Prisma.reviewer.updateMany.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<StoredReviewerRow>;
+    }) => {
+      const row = stored.find((candidate) => candidate.id === where.id);
+      if (row) Object.assign(row, data);
+      return { count: row ? 1 : 0 };
+    },
+  );
+  return stored;
 }
 
 type CommentRowOverrides = {

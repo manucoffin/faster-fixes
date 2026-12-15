@@ -4,11 +4,11 @@ import { prisma } from "@workspace/db";
 import {
   normalizeReviewerEmail,
   requireFreeReviewerEmail,
-} from "./_reviewer-email";
+} from "@/app/_domains/project/_services/_reviewer-email";
 import {
   authorizeReviewerWrite,
   type ReviewerWriter,
-} from "./_reviewer-writer";
+} from "@/app/_domains/project/_services/_reviewer-writer";
 import type { UpdateReviewerEmailInput } from "./update-reviewer-email.schema";
 
 /**

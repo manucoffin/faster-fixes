@@ -6,13 +6,13 @@ import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { randomUUID } from "node:crypto";
 
-import { requestInviteWithAction } from "./_invite-with-action";
+import { requestInviteWithAction } from "@/app/_domains/project/_services/_invite-with-action";
 import {
   authorizeReviewerWrite,
   type ReviewerWriter,
-} from "./_reviewer-writer";
+} from "@/app/_domains/project/_services/_reviewer-writer";
 import type { RegenerateReviewerTokenInput } from "./regenerate-reviewer-token.schema";
-import type { RequestReviewerInviteDeps } from "./request-reviewer-invite";
+import type { RequestReviewerInviteDeps } from "@/app/_domains/project/_services/request-reviewer-invite";
 
 /**
  * "New link": replaces a Widget Reviewer's token and link generation value in

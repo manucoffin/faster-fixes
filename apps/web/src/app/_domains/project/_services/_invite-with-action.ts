@@ -9,8 +9,8 @@ import {
   ReviewerEmailsStoppedError,
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
-} from "./reviewer-invite-errors";
-import { ReviewerLinkUnavailableError } from "./reviewer-link-unavailable-error";
+} from "../_helpers/reviewer-invite-errors";
+import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavailable-error";
 
 const INVITE_REFUSALS = [
   ReviewerInactiveError,
@@ -41,8 +41,16 @@ export async function requestInviteWithAction(
       sent: false,
       reason: error.reason,
       message: error.message,
+      resetsAt: retryAtOf(error),
     } as const;
   }
+}
+
+/** When the time-based refusals lift; `null` for the others. */
+function retryAtOf(error: InviteRefusal) {
+  if (error instanceof InviteEmailCeilingReachedError) return error.resetsAt;
+  if (error instanceof InviteRecentlySentError) return error.retryAt;
+  return null;
 }
 
 function isInviteRefusal(error: unknown): error is InviteRefusal {

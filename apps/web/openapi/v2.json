@@ -756,6 +756,127 @@
         ],
         "description": "The Video whose Share link brought the Reviewer, when `created_via` is `video`; otherwise `null`."
       },
+      "ReviewerWithInvite": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Reviewer"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "invite": {
+                "$ref": "#/components/schemas/ReviewerInvite"
+              }
+            },
+            "required": [
+              "invite"
+            ]
+          }
+        ]
+      },
+      "ReviewerInvite": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "description": "Whether the Invite email was handed to the mailer.",
+            "example": false
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it did not leave, `null` when it did: `invite_email_ceiling_reached` or `email_ceiling_reached` when a ceiling stopped it, otherwise the code an invite is refused with.",
+            "example": "email_ceiling_reached"
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the ceiling that stopped it resets, ISO 8601, UTC; `null` when it left or when no time applies.",
+            "example": "2027-01-01T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "sent",
+          "reason",
+          "resets_at"
+        ],
+        "description": "What happened to the Invite email the request asked for; `null` when none was asked. The action itself is done whatever it says."
+      },
+      "ReviewerEmailTakenProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "reviewer": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Dana Whitfield"
+                  },
+                  "active": {
+                    "type": "boolean",
+                    "description": "`false`: restore this Reviewer rather than create one.",
+                    "example": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "active"
+                ],
+                "description": "On `reviewer_email_taken`: the Reviewer who holds the address."
+              }
+            }
+          }
+        ]
+      },
+      "ReviewerCreate": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "The id of the Project the Reviewer gives Feedback on.",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name the dashboard shows on the Reviewer's Feedback. Not blank.",
+            "example": "Dana Whitfield"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project. Nothing is sent to it unless `send_invite` is `true`.",
+            "example": "dana@client.com"
+          },
+          "send_invite": {
+            "type": "boolean",
+            "description": "`true` sends the Invite email, which carries the Reviewer link, once the Reviewer is created. Needs `email`. Defaults to `false`.",
+            "example": true
+          }
+        },
+        "required": [
+          "project",
+          "name"
+        ],
+        "additionalProperties": false
+      },
       "FeedbackList": {
         "type": "object",
         "properties": {
@@ -3259,6 +3380,256 @@
           },
           "403": {
             "description": "The token does not hold `reviewers:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createReviewer",
+        "tags": [
+          "Reviewer"
+        ],
+        "summary": "Create a Reviewer",
+        "description": "Creates a Reviewer of a Project, recorded with `created_via: \"api\"`, and returns them with their `link`, to hand over through your own channel or by the Invite email. With `send_invite: true` the Invite email leaves with the creation: `invite` says whether it did. A ceiling never undoes the creation: when the Invite email ceiling or the Email ceiling is reached, the Reviewer is created and `invite` is `{ sent: false }` with the ceiling's code and when it resets. An address another Reviewer of the Project holds, active or deactivated, answers `409` `reviewer_email_taken` naming that Reviewer, so a script can find or create without a duplicate. A Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "reviewers:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                "name": "Dana Whitfield",
+                "email": "dana@client.com",
+                "send_invite": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReviewerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Reviewer is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`, and sends no second email.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Reviewer.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "name": "Dana Whitfield",
+                  "email": "dana@client.com",
+                  "active": true,
+                  "receives_emails": true,
+                  "created_via": "api",
+                  "video": null,
+                  "link": "https://www.acme.com?ff_token=4f1c0b7e9a2d6c3e8b5a1f0d7c4e9b2a6d3f8c1e5b7a0d9c",
+                  "invited_at": "2026-11-02T16:45:10.000Z",
+                  "created_at": "2026-10-20T09:00:00.000Z",
+                  "updated_at": "2026-11-02T16:45:10.000Z",
+                  "invite": {
+                    "sent": true,
+                    "reason": null,
+                    "resets_at": null
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewerWithInvite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, a missing `project`, a missing or blank `name`, an `email` that is not an address, or `send_invite: true` without an `email`. Each faulty field is pointed at in `errors`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `reviewers:write`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project with this id among those the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Reviewer of the Project holds the address (`reviewer_email_taken`, with `reviewer`: their `id`, `name` and whether they are `active`), or a request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewerEmailTakenProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
