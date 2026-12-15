@@ -1,5 +1,6 @@
 // Public surface of the project domain.
 export {
+  areReviewerEmailsStopped,
   buildStopLink,
   canEmailReviewer,
   fingerprintReviewerEmail,

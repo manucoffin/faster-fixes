@@ -93,7 +93,37 @@ export function CommentBubble({
           )}
           {editor ?? <CommentMarkdown body={comment.body} />}
         </div>
+        {comment.email && (
+          <ReplyEmailMark
+            mark={comment.email}
+            notifiedAt={comment.notifiedAt}
+          />
+        )}
       </div>
     </article>
+  );
+}
+
+type ReplyEmailMarkProps = {
+  mark: NonNullable<CommentBubbleProps["comment"]["email"]>;
+  notifiedAt: Date | null;
+};
+
+function ReplyEmailMark({ mark, notifiedAt }: ReplyEmailMarkProps) {
+  if (mark === "emailed" && notifiedAt) {
+    const at = new Date(notifiedAt);
+    return (
+      <p className="text-xs text-muted-foreground">
+        Emailed{" "}
+        <time dateTime={at.toISOString()} title={at.toLocaleString()}>
+          {formatDistanceToNow(at, { addSuffix: true })}
+        </time>
+      </p>
+    );
+  }
+  return (
+    <p className="text-xs text-muted-foreground">
+      {mark === "pending" ? "Email pending" : "Not emailed"}
+    </p>
   );
 }

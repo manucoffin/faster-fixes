@@ -1,5 +1,6 @@
+import { fingerprintReviewerEmail } from "@/app/_domains/project";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getFeedbackConversation } from "./get-feedback-conversation";
 
@@ -11,8 +12,13 @@ const storedFeedback = {
   createdAt: FEEDBACK_CREATED_AT,
   origin: "widget",
   awaitingReplySince: null as Date | null,
-  reviewer: { name: "Jane Client" },
-  project: { organizationId: "org_1" },
+  reviewer: {
+    name: "Jane Client",
+    isActive: true,
+    email: "jane@example.com" as string | null,
+    stoppedEmailFingerprints: [] as string[],
+  },
+  project: { organizationId: "org_1", notifyReviewerOnReply: true },
 };
 
 const storedNote = {
@@ -29,6 +35,8 @@ const storedNote = {
     image: "avatars/alex.png",
     members: [{ id: "member_1" }],
   },
+  notifiedAt: null as Date | null,
+  notificationPending: false,
 };
 
 const storedStatusChange = {
@@ -61,17 +69,25 @@ function fakeDb({
 }
 
 const input = { feedbackId: "feedback_1", userId: "user_1" };
+const ceilingAllowed = async () => ({ allowed: true });
+
+beforeEach(() => {
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+});
 
 describe("getFeedbackConversation", () => {
   it("returns the Comments and the Activity entries oldest first, with the Feedback's creation", async () => {
     const db = fakeDb();
 
-    await expect(getFeedbackConversation(input, db)).resolves.toEqual({
+    await expect(
+      getFeedbackConversation(input, db, ceilingAllowed),
+    ).resolves.toEqual({
       feedback: {
         createdAt: FEEDBACK_CREATED_AT,
         origin: "widget",
         reviewerName: "Jane Client",
         awaitingReplySince: null,
+        replyEmail: "will_email",
       },
       comments: [
         {
@@ -86,6 +102,8 @@ describe("getFeedbackConversation", () => {
             image: "avatars/alex.png",
           },
           permissions: { edit: true, delete: true },
+          email: null,
+          notifiedAt: null,
         },
       ],
       activityEntries: [
@@ -118,7 +136,11 @@ describe("getFeedbackConversation", () => {
       comments: [{ ...storedNote, authorUserId: null, authorUser: null }],
     });
 
-    const { comments } = await getFeedbackConversation(input, db);
+    const { comments } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(comments[0]?.author).toEqual({
       kind: "user",
@@ -138,7 +160,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { comments } = await getFeedbackConversation(input, db);
+    const { comments } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(comments[0]?.author.name).toBe("Alex Martin");
   });
@@ -156,7 +182,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { activityEntries } = await getFeedbackConversation(input, db);
+    const { activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(activityEntries[0]?.actor.name).toBe("Sam Lee");
   });
@@ -198,7 +228,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { activityEntries } = await getFeedbackConversation(input, db);
+    const { activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(activityEntries).toEqual([
       expect.objectContaining({
@@ -224,7 +258,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { comments } = await getFeedbackConversation(input, db);
+    const { comments } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(comments[0]).toMatchObject({
       visibility: "reviewer",
@@ -240,7 +278,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { activityEntries } = await getFeedbackConversation(input, db);
+    const { activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(activityEntries.map(({ actor }) => actor.name)).toEqual([
       "Renamed bot",
@@ -263,7 +305,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const { activityEntries } = await getFeedbackConversation(input, db);
+    const { activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(activityEntries).toEqual([
       expect.objectContaining({
@@ -280,7 +326,11 @@ describe("getFeedbackConversation", () => {
       feedback: { ...storedFeedback, awaitingReplySince: since },
     });
 
-    const conversation = await getFeedbackConversation(input, db);
+    const conversation = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(conversation.feedback.awaitingReplySince).toEqual(since);
   });
@@ -300,7 +350,11 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    const conversation = await getFeedbackConversation(input, db);
+    const conversation = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
 
     expect(conversation.activityEntries).toEqual([
       expect.objectContaining({
@@ -319,24 +373,220 @@ describe("getFeedbackConversation", () => {
       ],
     });
 
-    await expect(getFeedbackConversation(input, db)).resolves.toMatchObject({
+    await expect(
+      getFeedbackConversation(input, db, ceilingAllowed),
+    ).resolves.toMatchObject({
       activityEntries: [],
     });
   });
 
   it("reports an unknown Feedback as not found", async () => {
     await expect(
-      getFeedbackConversation(input, fakeDb({ feedback: null })),
+      getFeedbackConversation(
+        input,
+        fakeDb({ feedback: null }),
+        ceilingAllowed,
+      ),
     ).rejects.toThrow(new NotFoundError("Feedback not found."));
   });
 
   it("refuses a User who is not a Member of the Feedback's Organization", async () => {
     const db = fakeDb({ membership: null });
 
-    await expect(getFeedbackConversation(input, db)).rejects.toThrow(
-      new ForbiddenError("Access denied."),
-    );
+    await expect(
+      getFeedbackConversation(input, db, ceilingAllowed),
+    ).rejects.toThrow(new ForbiddenError("Access denied."));
     expect(db.comment.findMany).not.toHaveBeenCalled();
     expect(db.activityEntry.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getFeedbackConversation, whether a Reply emails the Reviewer", () => {
+  const withFeedback = (
+    patch: {
+      origin?: string;
+      reviewer?: Partial<typeof storedFeedback.reviewer>;
+      notifyReviewerOnReply?: boolean;
+    } = {},
+  ) =>
+    fakeDb({
+      feedback: {
+        ...storedFeedback,
+        origin: patch.origin ?? storedFeedback.origin,
+        reviewer: { ...storedFeedback.reviewer, ...patch.reviewer },
+        project: {
+          ...storedFeedback.project,
+          notifyReviewerOnReply: patch.notifyReviewerOnReply ?? true,
+        },
+      },
+    });
+
+  async function readCase(
+    db: ReturnType<typeof fakeDb>,
+    ceiling = ceilingAllowed,
+  ) {
+    const { feedback } = await getFeedbackConversation(input, db, ceiling);
+    return feedback.replyEmail;
+  }
+
+  it("says the Reviewer will be emailed", async () => {
+    await expect(readCase(withFeedback())).resolves.toBe("will_email");
+  });
+
+  it("says the Reviewer has no email address", async () => {
+    await expect(
+      readCase(withFeedback({ reviewer: { email: null } })),
+    ).resolves.toBe("no_email");
+  });
+
+  it("says the Reviewer stopped the emails", async () => {
+    const db = withFeedback({
+      reviewer: {
+        stoppedEmailFingerprints: [
+          fingerprintReviewerEmail("jane@example.com"),
+        ],
+      },
+    });
+
+    await expect(readCase(db)).resolves.toBe("emails_stopped");
+  });
+
+  it("emails a new address after the previous one stopped the emails", async () => {
+    const db = withFeedback({
+      reviewer: {
+        email: "jane@agency.example",
+        stoppedEmailFingerprints: [
+          fingerprintReviewerEmail("jane@example.com"),
+        ],
+      },
+    });
+
+    await expect(readCase(db)).resolves.toBe("will_email");
+  });
+
+  it("says Reply emails are off for the Project", async () => {
+    await expect(
+      readCase(withFeedback({ notifyReviewerOnReply: false })),
+    ).resolves.toBe("replies_off");
+  });
+
+  it("says the Reviewer is deactivated", async () => {
+    await expect(
+      readCase(withFeedback({ reviewer: { isActive: false } })),
+    ).resolves.toBe("reviewer_deactivated");
+  });
+
+  it("says the Feedback was imported", async () => {
+    await expect(
+      readCase(withFeedback({ origin: "import", reviewer: { email: null } })),
+    ).resolves.toBe("imported");
+  });
+
+  it("says the Reviewer of a Video is not emailed", async () => {
+    await expect(readCase(withFeedback({ origin: "video" }))).resolves.toBe(
+      "no_email",
+    );
+  });
+
+  it("says the Organization's email limit is reached once the Email ceiling is", async () => {
+    const ceiling = vi.fn().mockResolvedValue({ allowed: false });
+
+    await expect(readCase(withFeedback(), ceiling)).resolves.toBe(
+      "email_ceiling_reached",
+    );
+    expect(ceiling).toHaveBeenCalledWith("org_1");
+  });
+
+  it("does not read the Email ceiling when another reason already stops the email", async () => {
+    const ceiling = vi.fn().mockResolvedValue({ allowed: false });
+
+    await expect(
+      readCase(withFeedback({ reviewer: { email: null } }), ceiling),
+    ).resolves.toBe("no_email");
+    expect(ceiling).not.toHaveBeenCalled();
+  });
+
+  it("gives every Role the same answer", async () => {
+    const asMember = await readCase(fakeDb({ membership: { role: "member" } }));
+    const asOwner = await readCase(fakeDb({ membership: { role: "owner" } }));
+
+    expect([asMember, asOwner]).toEqual(["will_email", "will_email"]);
+  });
+});
+
+describe("getFeedbackConversation, the mark under a Reply", () => {
+  const teamReply = {
+    ...storedNote,
+    id: "reply_1",
+    visibility: "reviewer",
+    body: "Fixed, please check.",
+  };
+  const emailedAt = new Date("2026-12-14T12:00:00Z");
+
+  async function readMarks(comments: unknown[]) {
+    const conversation = await getFeedbackConversation(
+      input,
+      fakeDb({ comments }),
+      ceilingAllowed,
+    );
+    return conversation.comments.map(({ id, email, notifiedAt }) => ({
+      id,
+      email,
+      notifiedAt,
+    }));
+  }
+
+  it("says a Reply of the team was emailed, with the time", async () => {
+    await expect(
+      readMarks([{ ...teamReply, notifiedAt: emailedAt }]),
+    ).resolves.toEqual([
+      { id: "reply_1", email: "emailed", notifiedAt: emailedAt },
+    ]);
+  });
+
+  it("says an email is pending while the window is open", async () => {
+    await expect(
+      readMarks([{ ...teamReply, notificationPending: true }]),
+    ).resolves.toEqual([{ id: "reply_1", email: "pending", notifiedAt: null }]);
+  });
+
+  it("says a Reply whose window closed without an email was not emailed", async () => {
+    await expect(readMarks([teamReply])).resolves.toEqual([
+      { id: "reply_1", email: "not_emailed", notifiedAt: null },
+    ]);
+  });
+
+  it("marks a Reply written through the API like a Member's", async () => {
+    await expect(
+      readMarks([
+        {
+          ...teamReply,
+          authorKind: "api",
+          authorUserId: null,
+          authorUser: null,
+          authorTokenId: "token_1",
+          notificationPending: true,
+        },
+      ]),
+    ).resolves.toEqual([{ id: "reply_1", email: "pending", notifiedAt: null }]);
+  });
+
+  it("puts no mark on an Internal note or on a Reply of the Reviewer", async () => {
+    await expect(
+      readMarks([
+        storedNote,
+        {
+          ...teamReply,
+          id: "reply_2",
+          authorKind: "reviewer",
+          authorUserId: null,
+          authorUser: null,
+          authorReviewer: { name: "Jane Client" },
+        },
+      ]),
+    ).resolves.toEqual([
+      { id: "comment_1", email: null, notifiedAt: null },
+      { id: "reply_2", email: null, notifiedAt: null },
+    ]);
   });
 });

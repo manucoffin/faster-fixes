@@ -1,6 +1,7 @@
 "use client";
 
 import { COMMENT_BODY_MAX_LENGTH } from "@/app/_domains/feedback/_helpers/comment-visibility";
+import type { ReplyEmailCase } from "@/app/_domains/feedback/_helpers/reply-email";
 import type { CommentVisibility } from "@/app/_domains/feedback/_types/comment-visibility";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -11,15 +12,37 @@ import { useCreateComment } from "./use-create-comment";
 type CommentComposerProps = {
   feedbackId: string;
   reviewerName: string;
-  isImported: boolean;
+  replyEmail: ReplyEmailCase;
 };
+
+const NOT_EMAILED_REASONS = {
+  no_email: "they have no email address",
+  emails_stopped: "they stopped the emails",
+  replies_off: "Reply emails are off for this Project",
+  reviewer_deactivated: "they are deactivated",
+  email_ceiling_reached: "the Organization's email limit is reached",
+} as const satisfies Record<
+  Exclude<ReplyEmailCase, "will_email" | "imported">,
+  string
+>;
+
+// What the Reply button does beyond posting, computed on the server.
+function describeReplyEmail(reviewerName: string, replyEmail: ReplyEmailCase) {
+  if (replyEmail === "will_email") {
+    return `${reviewerName} will be emailed when you reply.`;
+  }
+  if (replyEmail === "imported") {
+    return `This Feedback was imported. ${reviewerName} can read a reply in the Widget only.`;
+  }
+  return `${reviewerName} will not be emailed: ${NOT_EMAILED_REASONS[replyEmail]}.`;
+}
 
 // One field and two submit buttons, so no mode left on can send to the
 // Reviewer what was meant for the team.
 export function CommentComposer({
   feedbackId,
   reviewerName,
-  isImported,
+  replyEmail,
 }: CommentComposerProps) {
   const [body, setBody] = React.useState("");
   const { mutate, isPending } = useCreateComment({
@@ -46,12 +69,9 @@ export function CommentComposer({
         maxLength={COMMENT_BODY_MAX_LENGTH}
         onChange={(event) => setBody(event.target.value)}
       />
-      {isImported && (
-        <p className="text-xs text-muted-foreground">
-          This Feedback was imported. {reviewerName} can read a reply in the
-          Widget only.
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        {describeReplyEmail(reviewerName, replyEmail)}
+      </p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
