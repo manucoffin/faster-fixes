@@ -1,7 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
 import {
-  type InviteWithActionOutcome,
   ReviewerCreatedViaEnum,
   type ReviewerRead,
 } from "@/app/_domains/project";
@@ -137,7 +136,7 @@ export const ReviewerInviteSchema = z
     }),
     reason: z.string().nullable().openapi({
       description:
-        "Why it did not leave, `null` when it did: `invite_email_ceiling_reached` or `email_ceiling_reached` when a ceiling stopped it, otherwise the code an invite is refused with.",
+        "Why it did not leave, `null` when it did: `invite_email_ceiling_reached` or `email_ceiling_reached`, the ceiling that stopped it. Any other reason an email could not leave refuses the request instead.",
       example: "email_ceiling_reached",
     }),
     resets_at: z.string().nullable().openapi({
@@ -157,9 +156,15 @@ export const ReviewerWithInviteSchema = ReviewerSchema.extend({
 
 export type ApiV2ReviewerInvite = z.infer<typeof ReviewerInviteSchema>;
 
+// What a Reviewer service says of an Invite email it was asked for: the shape
+// both `requestReviewerInvite` and an invite sent with an action return.
+type ReviewerInviteOutcome =
+  | { sent: true }
+  | { sent: false; reason: string; resetsAt: Date | null };
+
 /** The Invite email outcome of a Reviewer service, in the v2 conventions. */
 export function serializeReviewerInvite(
-  invite: InviteWithActionOutcome | null,
+  invite: ReviewerInviteOutcome | null,
 ): ApiV2ReviewerInvite | null {
   if (!invite) return null;
   if (invite.sent) return { sent: true, reason: null, resets_at: null };

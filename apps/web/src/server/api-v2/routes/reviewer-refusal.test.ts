@@ -5,6 +5,7 @@ import {
   InviteRecentlySentError,
   ReviewerEmailsStoppedError,
   ReviewerHasNoEmailError,
+  ReviewerHasNoLinkError,
   ReviewerInactiveError,
   ReviewerLinkUnavailableError,
 } from "@/app/_domains/project";
@@ -33,6 +34,7 @@ async function answerFor(error: unknown) {
 
 describe("rethrowReviewerRefusal", () => {
   it.each([
+    [new ReviewerHasNoLinkError(), "reviewer_has_no_link"],
     [new ReviewerInactiveError(), "reviewer_inactive"],
     [new ReviewerHasNoEmailError(), "reviewer_has_no_email"],
     [new ReviewerEmailsStoppedError(), "reviewer_emails_stopped"],

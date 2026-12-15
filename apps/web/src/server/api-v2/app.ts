@@ -61,6 +61,14 @@ import {
   postReviewer,
   reviewerLocation,
 } from "./routes/create-reviewer-route";
+import {
+  createReviewerInviteRoute,
+  postReviewerInvite,
+} from "./routes/create-reviewer-invite-route";
+import {
+  createReviewerLinkRoute,
+  postReviewerLink,
+} from "./routes/create-reviewer-link-route";
 import { getReviewerRoute, readReviewer } from "./routes/get-reviewer-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
@@ -183,6 +191,23 @@ apiV2App.openapi(updateReviewerRoute, async (c) => {
   const reviewer = await patchReviewer(
     c.req.valid("param").id,
     c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(reviewer, 200);
+});
+
+apiV2App.openapi(createReviewerLinkRoute, async (c) => {
+  const reviewer = await postReviewerLink(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(reviewer, 200);
+});
+
+apiV2App.openapi(createReviewerInviteRoute, async (c) => {
+  const reviewer = await postReviewerInvite(
+    c.req.valid("param").id,
     c.get("apiToken"),
   );
   return c.json(reviewer, 200);

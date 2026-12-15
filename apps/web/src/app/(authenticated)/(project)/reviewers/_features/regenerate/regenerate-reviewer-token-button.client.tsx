@@ -26,6 +26,7 @@ type RegenerateReviewerTokenButtonProps = {
   reviewerId: string;
   reviewerName: string;
   email: string | null;
+  emailsStopped: boolean;
   onRegenerated: (shareUrl: string) => void;
 };
 
@@ -34,8 +35,11 @@ export function RegenerateReviewerTokenButton({
   reviewerId,
   reviewerName,
   email,
+  emailsStopped,
   onRegenerated,
 }: RegenerateReviewerTokenButtonProps) {
+  const unsendableReason = describeUnsendable(email, emailsStopped);
+  const canSend = unsendableReason === null;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [sendInvite, setSendInvite] = React.useState(false);
@@ -86,16 +90,14 @@ export function RegenerateReviewerTokenButton({
         <div className="flex flex-row items-start gap-3">
           <Checkbox
             id={checkboxId}
-            checked={email !== null && sendInvite}
+            checked={canSend && sendInvite}
             onCheckedChange={(checked) => setSendInvite(checked === true)}
-            disabled={email === null}
+            disabled={!canSend}
           />
           <div className="flex flex-col gap-1">
             <Label htmlFor={checkboxId}>Send the link by email</Label>
             <p className="text-sm text-muted-foreground">
-              {email === null
-                ? "This reviewer has no email address."
-                : `The new link goes to ${email}.`}
+              {unsendableReason ?? `The new link goes to ${email}.`}
             </p>
           </div>
         </div>
@@ -105,7 +107,7 @@ export function RegenerateReviewerTokenButton({
             onClick={() =>
               regenerateToken.mutate({
                 reviewerId,
-                sendInvite: email !== null && sendInvite,
+                sendInvite: canSend && sendInvite,
               })
             }
           >
@@ -115,4 +117,14 @@ export function RegenerateReviewerTokenButton({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+// The button shows on active Reviewers only, so the address is all that can
+// keep the email from leaving: the service refuses those cases too.
+function describeUnsendable(email: string | null, emailsStopped: boolean) {
+  if (email === null) return "This reviewer has no email address.";
+  if (emailsStopped) {
+    return "This reviewer stopped the emails from this project.";
+  }
+  return null;
 }

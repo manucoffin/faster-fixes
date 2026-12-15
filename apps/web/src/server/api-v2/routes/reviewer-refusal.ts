@@ -4,6 +4,7 @@ import {
   ReviewerEmailsStoppedError,
   ReviewerEmailTakenError,
   ReviewerHasNoEmailError,
+  ReviewerHasNoLinkError,
   ReviewerInactiveError,
   ReviewerLinkUnavailableError,
   ReviewerNotEditableError,
@@ -47,6 +48,7 @@ export function rethrowReviewerRefusal(
   }
 
   if (
+    error instanceof ReviewerHasNoLinkError ||
     error instanceof ReviewerInactiveError ||
     error instanceof ReviewerHasNoEmailError ||
     error instanceof ReviewerEmailsStoppedError ||
@@ -83,6 +85,8 @@ export function rethrowReviewerRefusal(
 // The service messages speak to a Member in the dashboard; these name the
 // API's own terms.
 const BAD_REQUEST_DETAIL = {
+  reviewer_has_no_link:
+    "A `video` or `import` Reviewer has no Reviewer link to replace or send.",
   reviewer_inactive:
     "The Reviewer is deactivated. Restore them with `active: true` before sending an invite.",
   reviewer_has_no_email:

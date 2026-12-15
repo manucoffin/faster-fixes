@@ -111,6 +111,7 @@ export function ReviewersTable({
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       email={reviewer.email}
+                      emailsStopped={reviewer.emailsStopped}
                       reviewerName={reviewer.name}
                       onRegenerated={onTokenRegenerated}
                     />

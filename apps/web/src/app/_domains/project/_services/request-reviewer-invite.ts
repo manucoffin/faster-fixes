@@ -26,6 +26,10 @@ import {
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
 } from "../_helpers/reviewer-invite-errors";
+import {
+  hasNoReviewerLink,
+  ReviewerHasNoLinkError,
+} from "../_helpers/reviewer-has-no-link-error";
 import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavailable-error";
 
 const RESEND_DELAY_MS = 24 * 60 * 60 * 1000;
@@ -71,7 +75,7 @@ export async function requestReviewerInvite(
     where: { id: reviewerId },
     select: {
       projectId: true,
-      videoId: true,
+      createdVia: true,
       isActive: true,
       email: true,
       stoppedEmailFingerprints: true,
@@ -82,12 +86,13 @@ export async function requestReviewerInvite(
     },
   });
 
-  // A Reviewer of a Video holds a browser secret, not a link a User hands out.
-  if (!reviewer || reviewer.videoId !== null) {
-    throw new NotFoundError("Reviewer not found.");
-  }
+  if (!reviewer) throw new NotFoundError("Reviewer not found.");
 
   const project = await authorizeReviewerWrite(db, reviewer.projectId, writer);
+
+  if (hasNoReviewerLink(reviewer.createdVia)) {
+    throw new ReviewerHasNoLinkError();
+  }
 
   if (!reviewer.isActive) throw new ReviewerInactiveError();
   if (!reviewer.email) throw new ReviewerHasNoEmailError();

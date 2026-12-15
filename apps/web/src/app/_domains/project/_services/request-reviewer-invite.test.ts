@@ -13,13 +13,14 @@ import {
   ReviewerHasNoEmailError,
   ReviewerInactiveError,
 } from "../_helpers/reviewer-invite-errors";
+import { ReviewerHasNoLinkError } from "../_helpers/reviewer-has-no-link-error";
 import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavailable-error";
 
 type FakeDb = NonNullable<RequestReviewerInviteDeps["db"]>;
 
 type FakeReviewer = {
   projectId: string;
-  videoId: string | null;
+  createdVia: string;
   isActive: boolean;
   email: string | null;
   stoppedEmailFingerprints: string[];
@@ -59,7 +60,7 @@ function fakeWorld({
       ? null
       : {
           projectId: "project_1",
-          videoId: null,
+          createdVia: "member",
           isActive: true,
           email: "marie@example.com",
           stoppedEmailFingerprints: [],
@@ -185,12 +186,31 @@ describe("requestReviewerInvite", () => {
     ]);
   });
 
-  it("refuses a Reviewer of a Video as not found", async () => {
-    const world = fakeWorld({ reviewer: { videoId: "video_1" } });
+  it.each(["video", "import"])(
+    "refuses a `%s` Reviewer, who has no Reviewer link, and sends nothing",
+    async (createdVia) => {
+      const world = fakeWorld({ reviewer: { createdVia } });
 
-    await expect(requestReviewerInvite(input, world.deps)).rejects.toThrow(
-      NotFoundError,
-    );
+      await expect(requestReviewerInvite(input, world.deps)).rejects.toThrow(
+        ReviewerHasNoLinkError,
+      );
+      expect(world.events).toEqual([]);
+    },
+  );
+
+  it("answers not found before saying a Reviewer outside the token's Projects has no link", async () => {
+    const world = fakeWorld({ reviewer: { createdVia: "video" } });
+
+    await expect(
+      requestReviewerInvite(
+        {
+          reviewerId: "reviewer_1",
+          actor: { kind: "api", apiTokenId: "token_1" },
+          projectIds: ["project_2"],
+        },
+        world.deps,
+      ),
+    ).rejects.toThrow(NotFoundError);
   });
 
   it("refuses a caller who is not an owner or an admin", async () => {

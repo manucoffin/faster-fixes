@@ -77,6 +77,26 @@ describe("GET /api/v2/openapi.json", () => {
     });
   });
 
+  it("documents an operation's own 429 beside the request budget's", async () => {
+    const { document } = await servedDocument();
+    const responses = (operation: unknown) =>
+      (operation as { responses: Record<string, { description: string }> })
+        .responses;
+
+    const invite = responses(
+      document.paths["/api/v2/reviewers/{id}/invite"]?.post,
+    )["429"]!.description;
+    const link = responses(document.paths["/api/v2/reviewers/{id}/link"]?.post)[
+      "429"
+    ]!.description;
+
+    expect(invite).toContain("`invite_recently_sent`");
+    expect(invite).toContain("`invite_email_ceiling_reached`");
+    expect(invite).toContain("request budget");
+    expect(link).not.toContain("invite_recently_sent");
+    expect(link).toContain("request budget");
+  });
+
   it("leaves no operation incomplete", async () => {
     const { document } = await servedDocument();
 

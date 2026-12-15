@@ -4,15 +4,22 @@ import {
   buildReviewerLink,
   generateReviewerToken,
 } from "@/app/_domains/project/_helpers/reviewer-link";
+import { fingerprintReviewerEmail } from "@/app/_domains/project/_helpers/stop-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { regenerateReviewerToken } from "./regenerate-reviewer-token";
+import { ReviewerHasNoLinkError } from "../_helpers/reviewer-has-no-link-error";
+import {
+  ReviewerEmailsStoppedError,
+  ReviewerHasNoEmailError,
+  ReviewerInactiveError,
+} from "../_helpers/reviewer-invite-errors";
 
 type FakeDb = NonNullable<Parameters<typeof regenerateReviewerToken>[1]>;
 type InviteDeps = NonNullable<Parameters<typeof regenerateReviewerToken>[2]>;
 
 type FakeReviewer = {
   projectId: string;
-  videoId: string | null;
+  createdVia: string;
   isActive: boolean;
   email: string | null;
   stoppedEmailFingerprints: string[];
@@ -54,7 +61,7 @@ function fakeWorld({
       ? null
       : {
           projectId: "project_1",
-          videoId: null,
+          createdVia: "member",
           isActive: true,
           email: "marie@example.com",
           stoppedEmailFingerprints: [],
@@ -144,14 +151,17 @@ describe("regenerateReviewerToken", () => {
     );
   });
 
-  it("reports a Reviewer of a Video as not found and leaves its secret alone", async () => {
-    const { db } = fakeWorld({ reviewer: { videoId: "video_1" } });
+  it.each(["video", "import"])(
+    "refuses a `%s` Reviewer, who has no Reviewer link, and replaces nothing",
+    async (createdVia) => {
+      const { db } = fakeWorld({ reviewer: { createdVia } });
 
-    await expect(regenerateReviewerToken(input, db)).rejects.toThrow(
-      new NotFoundError("Reviewer not found."),
-    );
-    expect(db.reviewer.update).not.toHaveBeenCalled();
-  });
+      await expect(regenerateReviewerToken(input, db)).rejects.toThrow(
+        ReviewerHasNoLinkError,
+      );
+      expect(db.reviewer.update).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a caller who is not an owner or an admin of the reviewer's organization", async () => {
     const { db } = fakeWorld({ membership: null });
@@ -312,23 +322,46 @@ describe("regenerateReviewerToken", () => {
       expect(events).toEqual([]);
     });
 
-    it("replaces the link and says why when the Reviewer cannot be emailed", async () => {
-      const { db, inviteDeps, reviewer, events } = fakeWorld({
-        reviewer: { email: null },
-      });
+    it.each([
+      ["deactivated", () => ({ isActive: false }), ReviewerInactiveError],
+      ["without an address", () => ({ email: null }), ReviewerHasNoEmailError],
+      [
+        "whose address used the Stop link",
+        // Read once the secret is stubbed, which a table row is not.
+        () => ({
+          stoppedEmailFingerprints: [
+            fingerprintReviewerEmail("marie@example.com"),
+          ],
+        }),
+        ReviewerEmailsStoppedError,
+      ],
+    ] as const)(
+      "refuses a Reviewer %s before replacing anything, so the previous link keeps working",
+      async (_, overrides, refusal) => {
+        const { db, inviteDeps, reviewer, events } = fakeWorld({
+          reviewer: overrides(),
+        });
 
-      const result = await regenerateReviewerToken(
-        { ...input, sendInvite: true },
-        db,
-        inviteDeps,
-      );
+        await expect(
+          regenerateReviewerToken(
+            { ...input, sendInvite: true },
+            db,
+            inviteDeps,
+          ),
+        ).rejects.toThrow(refusal);
+        expect(db.reviewer.update).not.toHaveBeenCalled();
+        expect(reviewer!.token).toBe("hash_0");
+        expect(reviewer!.linkGeneration).toBe("gen_1");
+        expect(events).toEqual([]);
+      },
+    );
+
+    it("replaces the link of a deactivated Reviewer when nothing is to be sent", async () => {
+      const { db, reviewer } = fakeWorld({ reviewer: { isActive: false } });
+
+      await regenerateReviewerToken(input, db);
 
       expect(reviewer!.linkGeneration).not.toBe("gen_1");
-      expect(result.invite).toMatchObject({
-        sent: false,
-        reason: "reviewer_has_no_email",
-      });
-      expect(events).toEqual([]);
     });
 
     it("names no sender when an API token asks for it", async () => {

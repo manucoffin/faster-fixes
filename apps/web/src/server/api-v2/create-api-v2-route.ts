@@ -102,6 +102,20 @@ const rateLimitedResponse = {
   },
 };
 
+/**
+ * The request budget's `429`, preceded by the route's own `429` when it has
+ * one: a single status documents both, and both carry `retry_after`.
+ */
+function tooManyRequestsResponse(
+  own: RouteConfig["responses"][string] | undefined,
+) {
+  if (!own || "$ref" in own) return rateLimitedResponse;
+  return {
+    ...rateLimitedResponse,
+    description: `${own.description} Otherwise \`rate_limited\`: ${rateLimitedResponse.description}`,
+  };
+}
+
 /** Adds the rate-limit headers to every response but the `401`, which is never charged. */
 function withRateLimitHeaders(responses: RouteConfig["responses"]) {
   return Object.fromEntries(
@@ -155,7 +169,7 @@ export function createApiV2Route<
     // Typed as declared: the documentation-only additions change no body.
     responses: {
       ...withRateLimitHeaders(route.responses),
-      429: rateLimitedResponse,
+      429: tooManyRequestsResponse(route.responses[429]),
     } as R["responses"],
     security,
     middleware: [requireApiTokenScope(security)] as const,
