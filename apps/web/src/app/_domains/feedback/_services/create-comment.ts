@@ -35,8 +35,6 @@ export async function createComment(
     CommentWriter & {
       /** `false` keeps a Reply silent: no Reviewer notification ever carries it. */
       notify?: boolean;
-      /** Ready, unattached Attachments the writer uploaded, five at most. */
-      attachmentIds?: string[];
     },
   db: typeof prisma = prisma,
   requestNotification: (data: {

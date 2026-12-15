@@ -8,6 +8,10 @@ import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-ti
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { completeMemberAttachment } from "@/app/_domains/feedback/_services/complete-member-attachment";
+import { CompleteMemberAttachmentSchema } from "@/app/_domains/feedback/_services/complete-member-attachment.schema";
+import { createMemberAttachment } from "@/app/_domains/feedback/_services/create-member-attachment";
+import { CreateMemberAttachmentSchema } from "@/app/_domains/feedback/_services/create-member-attachment.schema";
 import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
@@ -461,7 +465,25 @@ export const projectsRouter = router({
           feedbackId: input.feedbackId,
           body: input.body,
           visibility: input.visibility,
+          attachmentIds: input.attachmentIds,
           actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // Both steps of an upload, open to every Role that may write a Comment.
+    createAttachment: protectedProcedure
+      .input(CreateMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        createMemberAttachment({
+          ...input,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    completeAttachment: protectedProcedure
+      .input(CompleteMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        completeMemberAttachment({
+          attachmentId: input.attachmentId,
+          userId: ctx.session.user.id,
         }),
       ),
     // The author only; the service refuses anyone else.
