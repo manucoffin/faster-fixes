@@ -47,6 +47,7 @@ export async function findLinkedFeedback(
 
   return {
     id: feedback.id,
+    reviewerId: feedback.reviewer.id,
     organizationName: feedback.project.organization.name,
     status: feedback.status,
     description: feedback.description,

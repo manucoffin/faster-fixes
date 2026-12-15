@@ -5,7 +5,7 @@ import {
 } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
-import { COMMENT_BODY_MAX_LENGTH } from "../_helpers/comment-visibility";
+import { commentBodyError } from "../_helpers/comment-visibility";
 import type { ActorOf } from "../_types/actor";
 import type { CreateCommentInput } from "./create-comment.schema";
 
@@ -25,13 +25,8 @@ export async function createComment(
   }: CreateCommentInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
 ) {
-  // Checked here as well as in the schema, so every transport shares the rule.
-  if (body.trim().length === 0) {
-    throw new BadRequestError("Write a comment first.");
-  }
-  if (body.length > COMMENT_BODY_MAX_LENGTH) {
-    throw new BadRequestError("A comment is 10,000 characters at most.");
-  }
+  const bodyError = commentBodyError(body);
+  if (bodyError) throw new BadRequestError(bodyError);
 
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },

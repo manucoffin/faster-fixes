@@ -117,6 +117,29 @@ describe("getFeedbackConversation", () => {
     });
   });
 
+  it("returns a Reviewer's Reply under the Reviewer's current name", async () => {
+    const db = fakeDb({
+      comments: [
+        {
+          ...storedNote,
+          visibility: "reviewer",
+          body: "Still broken.",
+          authorKind: "reviewer",
+          authorName: "Jane",
+          authorUser: null,
+          authorReviewer: { name: "Jane Client" },
+        },
+      ],
+    });
+
+    const { comments } = await getFeedbackConversation(input, db);
+
+    expect(comments[0]).toMatchObject({
+      visibility: "reviewer",
+      author: { kind: "reviewer", name: "Jane Client", image: null },
+    });
+  });
+
   it("names an Actor by its current name, and by the kept copy once its record is gone", async () => {
     const db = fakeDb({
       activityEntries: [

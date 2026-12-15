@@ -21,6 +21,10 @@ const RATE_LIMITS = {
     max: 1000,
     windowMs: 3_600_000,
   } satisfies RateLimitConfig,
+  "feedback-page:submit": {
+    max: 60,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
   // The request budget of an Organization, shared by API v1 and v2. Its
   // ceilings are plan-tiered (see API_REQUEST_BUDGETS); the `max` here is only
   // a fallback and is overridden per request via `overrideMax`.

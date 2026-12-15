@@ -1,5 +1,6 @@
 import type { RateLimitResult } from "@/server/rate-limit/check-rate-limit";
 import { NextResponse } from "next/server";
+import type { z } from "zod";
 
 // The Feedback page is opened from an email: it is never cached, indexed or
 // named as a referrer.
@@ -24,6 +25,15 @@ function feedbackLinkError(
 /** Every dead link gets this answer, so a link reveals nothing. */
 export function feedbackLinkNotFound(): NextResponse {
   return feedbackLinkError("This link no longer works.", "link_not_found", 404);
+}
+
+/** A body the route's schema refused, answered with the first issue's message. */
+export function feedbackLinkInvalidRequest(error: z.ZodError): NextResponse {
+  return feedbackLinkError(
+    error.issues[0]?.message ?? "The request is invalid.",
+    "invalid_request",
+    400,
+  );
 }
 
 export function feedbackLinkRateLimitResponse(

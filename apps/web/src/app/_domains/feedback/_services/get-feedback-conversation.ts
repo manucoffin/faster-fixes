@@ -7,6 +7,7 @@ import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
 
 const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
+const CommentAuthorKindEnum = z.enum(["user", "reviewer", "api"]);
 const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
 
 const ActivityEntryContentSchema = z.discriminatedUnion("type", [
@@ -71,6 +72,7 @@ export async function getFeedbackConversation(
         authorKind: true,
         authorName: true,
         authorUser: { select: { name: true, image: true } },
+        authorReviewer: { select: { name: true } },
       },
     }),
     db.activityEntry.findMany({
@@ -103,9 +105,12 @@ export async function getFeedbackConversation(
       editedAt: comment.editedAt,
       createdAt: comment.createdAt,
       author: {
-        kind: comment.authorKind,
+        kind: CommentAuthorKindEnum.parse(comment.authorKind),
         // The kept copy stands in once the User is gone.
-        name: comment.authorUser?.name ?? comment.authorName,
+        name:
+          comment.authorUser?.name ??
+          comment.authorReviewer?.name ??
+          comment.authorName,
         image: comment.authorUser?.image ?? null,
       },
     })),

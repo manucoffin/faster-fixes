@@ -6,3 +6,16 @@ import { z } from "zod";
 export const CommentVisibilityEnum = z.enum(["internal", "reviewer"]);
 
 export const COMMENT_BODY_MAX_LENGTH = 10_000;
+
+/**
+ * The body rules of every Comment, checked by each service as well as by the
+ * schemas, so every transport shares them. Returns the message of the broken
+ * rule, or null.
+ */
+export function commentBodyError(body: string): string | null {
+  if (body.trim().length === 0) return "Write a comment first.";
+  if (body.length > COMMENT_BODY_MAX_LENGTH) {
+    return "A comment is 10,000 characters at most.";
+  }
+  return null;
+}

@@ -14,6 +14,7 @@ import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
+import { FeedbackPageReplyForm } from "./feedback-page-reply-form.client";
 import {
   FeedbackPageRequestError,
   useFeedbackPageQuery,
@@ -53,15 +54,27 @@ export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
         </FeedbackPageShell>
       ),
     Empty: <FeedbackLinkNotFound />,
-    Success: ({ data }) => <FeedbackPageContent data={data} />,
+    Success: ({ data }) => (
+      <FeedbackPageContent
+        data={data}
+        feedbackId={feedbackId}
+        secret={secret}
+      />
+    ),
   });
 }
 
 type FeedbackPageContentProps = {
   data: FeedbackPageData;
+  feedbackId: string;
+  secret: string;
 };
 
-function FeedbackPageContent({ data }: FeedbackPageContentProps) {
+function FeedbackPageContent({
+  data,
+  feedbackId,
+  secret,
+}: FeedbackPageContentProps) {
   const { feedback } = data;
 
   return (
@@ -110,9 +123,9 @@ function FeedbackPageContent({ data }: FeedbackPageContentProps) {
         </div>
       ) : null}
 
-      {data.replies.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold">Replies</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold">Replies</h2>
+        {data.replies.length > 0 ? (
           <ol className="flex flex-col gap-3">
             {data.replies.map((reply) => (
               <li key={reply.id}>
@@ -120,8 +133,9 @@ function FeedbackPageContent({ data }: FeedbackPageContentProps) {
               </li>
             ))}
           </ol>
-        </section>
-      ) : null}
+        ) : null}
+        <FeedbackPageReplyForm feedbackId={feedbackId} secret={secret} />
+      </section>
     </FeedbackPageShell>
   );
 }

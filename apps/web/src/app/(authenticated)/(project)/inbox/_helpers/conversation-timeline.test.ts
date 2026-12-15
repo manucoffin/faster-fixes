@@ -23,7 +23,7 @@ function comment(id: string, time: string) {
     body: "Note.",
     editedAt: null,
     createdAt: at(time),
-    author: { kind: "user", name: "Alex Martin", image: null },
+    author: { kind: "user" as const, name: "Alex Martin", image: null },
   };
 }
 
