@@ -311,17 +311,30 @@ describe("PUT /api/v1/feedback/:id", () => {
     expect(widgetApiPrisma.activityEntry.create).not.toHaveBeenCalled();
   });
 
-  // Any active Reviewer of the Project may edit any of its Feedback: the
-  // handler scopes the lookup to the Project, not to the submitter.
-  it("edits a feedback submitted by another reviewer of the project", async () => {
+  it("edits a feedback the reviewer of the token submitted", async () => {
     widgetApiPrisma.feedback.findFirst.mockResolvedValue(
-      feedbackRow({ reviewerId: "reviewer_2" }),
+      feedbackRow({ reviewerId: REVIEWER_ID }),
     );
 
     const response = await PUT(editRequest(), routeParams);
 
     expect(response.status).toBe(200);
     expect(widgetApiPrisma.feedback.update).toHaveBeenCalled();
+  });
+
+  it("refuses to edit a feedback submitted by another reviewer of the project", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: "reviewer_2" }),
+    );
+
+    const response = await PUT(editRequest(), routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback belongs to another reviewer",
+    });
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+    expect(widgetApiPrisma.activityEntry.create).not.toHaveBeenCalled();
   });
 
   it("accepts a localhost origin so the widget can be tested before deploy", async () => {
@@ -476,16 +489,29 @@ describe("DELETE /api/v1/feedback/:id", () => {
     expect(deleteAssetDouble.mock.calls).toEqual([["events_1"], ["joined_1"]]);
   });
 
-  // Any active Reviewer of the Project may delete any of its Feedback: the
-  // handler scopes the lookup to the Project, not to the submitter.
-  it("deletes a feedback submitted by another reviewer of the project", async () => {
+  it("deletes a feedback the reviewer of the token submitted", async () => {
     widgetApiPrisma.feedback.findFirst.mockResolvedValue(
-      feedbackRow({ reviewerId: "reviewer_2" }),
+      feedbackRow({ reviewerId: REVIEWER_ID }),
     );
 
     const response = await DELETE(deleteRequest(), routeParams);
 
     expect(response.status).toBe(204);
     expect(widgetApiPrisma.feedback.delete).toHaveBeenCalled();
+  });
+
+  it("refuses to delete a feedback submitted by another reviewer of the project", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: "reviewer_2" }),
+    );
+
+    const response = await DELETE(deleteRequest(), routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback belongs to another reviewer",
+    });
+    expect(widgetApiPrisma.feedback.delete).not.toHaveBeenCalled();
+    expect(deleteAssetDouble).not.toHaveBeenCalled();
   });
 });

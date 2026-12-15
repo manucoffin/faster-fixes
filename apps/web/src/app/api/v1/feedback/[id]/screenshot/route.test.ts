@@ -171,6 +171,21 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     expect(putObjectDouble).not.toHaveBeenCalled();
   });
 
+  it("refuses a screenshot for a feedback submitted by another reviewer", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: "reviewer_2" }),
+    );
+
+    const response = await PUT(attachRequest(), routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback belongs to another reviewer",
+    });
+    expect(putObjectDouble).not.toHaveBeenCalled();
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
+  });
+
   it("refuses to overwrite a screenshot that is already attached", async () => {
     widgetApiPrisma.feedback.findFirst.mockResolvedValue(
       feedbackRow({ screenshotId: "asset_already_there" }),

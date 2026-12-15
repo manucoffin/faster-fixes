@@ -11,7 +11,7 @@ type UpdateFeedbackDescriptionInput = {
 
 /**
  * Rewrites the Description of a Feedback the widget already resolved through
- * `getProjectFeedback`, so this write applies no access rule of its own.
+ * `getReviewerFeedback`, so this write applies no access rule of its own.
  * A changed Description records `feedback.description_edited`, the fact
  * only, in the same transaction; the same text records nothing.
  */

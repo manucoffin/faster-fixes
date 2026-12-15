@@ -7,7 +7,7 @@ type DeleteFeedbackInput = {
 };
 
 /**
- * Removes a Feedback the widget already resolved through `getProjectFeedback`,
+ * Removes a Feedback the widget already resolved through `getReviewerFeedback`,
  * so this write applies no access rule of its own.
  */
 export async function deleteFeedback({ feedbackId }: DeleteFeedbackInput) {

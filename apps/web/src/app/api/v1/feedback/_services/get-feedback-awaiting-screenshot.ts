@@ -1,13 +1,15 @@
 import { ConflictError } from "@/server/errors/domain-errors";
-import { getProjectFeedback } from "./get-project-feedback";
+import { getReviewerFeedback } from "./get-reviewer-feedback";
 
 type GetFeedbackAwaitingScreenshotInput = {
   feedbackId: string;
   projectId: string;
+  reviewerId: string;
 };
 
 /**
- * The Feedback of a Project that may still take a screenshot. A Feedback that
+ * The Feedback of a Project that may still take a screenshot, read for its own
+ * Reviewer only. A Feedback that
  * already carries one is refused rather than overwritten: the stored Asset is
  * referenced by the Feedback alone, so a second upload would orphan it.
  *
@@ -17,8 +19,13 @@ type GetFeedbackAwaitingScreenshotInput = {
 export async function getFeedbackAwaitingScreenshot({
   feedbackId,
   projectId,
+  reviewerId,
 }: GetFeedbackAwaitingScreenshotInput) {
-  const feedback = await getProjectFeedback({ feedbackId, projectId });
+  const feedback = await getReviewerFeedback({
+    feedbackId,
+    projectId,
+    reviewerId,
+  });
 
   if (feedback.screenshotId) {
     // No period: this copy is the published widget API contract.

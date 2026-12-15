@@ -1,9 +1,5 @@
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-} from "@/server/errors/domain-errors";
-import { getProjectFeedback } from "./get-project-feedback";
+import { BadRequestError, ConflictError } from "@/server/errors/domain-errors";
+import { getReviewerFeedback } from "./get-reviewer-feedback";
 
 type GetFeedbackAwaitingRecordingInput = {
   feedbackId: string;
@@ -12,9 +8,9 @@ type GetFeedbackAwaitingRecordingInput = {
 };
 
 /**
- * The page Feedback of a Project that may still take a Recording. Tighter than
- * the Screenshot: only the Reviewer who created the Feedback may attach one,
- * since the Recording is a copy of their own page session.
+ * The page Feedback of a Project that may still take a Recording. Only the
+ * Reviewer who created the Feedback may attach one, since the Recording is a
+ * copy of their own page session.
  *
  * Read before the request body is touched, so a refused upload is never read.
  */
@@ -23,11 +19,11 @@ export async function getFeedbackAwaitingRecording({
   projectId,
   reviewerId,
 }: GetFeedbackAwaitingRecordingInput) {
-  const feedback = await getProjectFeedback({ feedbackId, projectId });
-
-  if (feedback.reviewerId !== reviewerId) {
-    throw new ForbiddenError("Feedback belongs to another reviewer");
-  }
+  const feedback = await getReviewerFeedback({
+    feedbackId,
+    projectId,
+    reviewerId,
+  });
 
   // A Recording is fixed at creation: a second upload would orphan the first.
   if (feedback.recordingId) {

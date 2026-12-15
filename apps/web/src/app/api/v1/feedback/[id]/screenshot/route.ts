@@ -51,6 +51,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await getFeedbackAwaitingScreenshot({
       feedbackId: id,
       projectId: project.id,
+      reviewerId: reviewer.id,
     });
 
     let formData: FormData;
