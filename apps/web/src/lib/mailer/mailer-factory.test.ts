@@ -1,5 +1,6 @@
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ConsoleMailer } from "./console";
 import { createMailer } from "./mailer-factory";
 
 const { createTransport } = vi.hoisted(() => ({
@@ -29,6 +30,18 @@ afterEach(() => vi.unstubAllEnvs());
 it("defaults to Resend when no provider is selected", () => {
   vi.stubEnv("MAILER_PROVIDER", undefined);
   expect(createMailer).toThrow("RESEND_API_KEY");
+});
+
+it("prints emails to the console outside production", () => {
+  vi.stubEnv("MAILER_PROVIDER", "console");
+  expect(createMailer()).toBeInstanceOf(ConsoleMailer);
+});
+
+it("refuses the console mailer in production", () => {
+  vi.stubEnv("MAILER_PROVIDER", "console");
+  vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("NODE_ENV", "production");
+  expect(createMailer).toThrow("local development only");
 });
 
 it("configures SMTP authentication and requires STARTTLS by default", () => {
