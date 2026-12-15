@@ -10,3 +10,5 @@ export {
   FullProjectCoverageRequiredError,
   ProjectsCeilingReachedError,
 } from "./_helpers/project-creation-refused-error";
+export type { ReviewerRead } from "./_services/_reviewer-read";
+export { ReviewerCreatedViaEnum } from "./_helpers/reviewer-created-via";

@@ -52,6 +52,7 @@ import {
   projectLocation,
 } from "./routes/create-project-route";
 import { getProjectRoute, readProject } from "./routes/get-project-route";
+import { getReviewerRoute, readReviewer } from "./routes/get-reviewer-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
   listCommentsRoute,
@@ -65,8 +66,13 @@ import {
   listProjectsRoute,
   readProjectPage,
 } from "./routes/list-projects-route";
+import {
+  listReviewersRoute,
+  readReviewerPage,
+} from "./routes/list-reviewers-route";
 import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
 import { serializeProject } from "./routes/project-schema";
+import { reviewerSerializerFor } from "./routes/reviewer-schema";
 import {
   patchProject,
   updateProjectRoute,
@@ -122,6 +128,27 @@ apiV2App.openapi(updateProjectRoute, async (c) => {
     c.get("apiToken"),
   );
   return c.json(serializeProject(project), 200);
+});
+
+apiV2App.openapi(listReviewersRoute, async (c) => {
+  const apiToken = c.get("apiToken");
+  const { reviewers, nextCursor } = await readReviewerPage(
+    c.req.valid("query"),
+    apiToken,
+  );
+  return c.json(
+    {
+      data: reviewers.map(reviewerSerializerFor(apiToken)),
+      next_cursor: nextCursor,
+    },
+    200,
+  );
+});
+
+apiV2App.openapi(getReviewerRoute, async (c) => {
+  const apiToken = c.get("apiToken");
+  const reviewer = await readReviewer(c.req.valid("param").id, apiToken);
+  return c.json(reviewerSerializerFor(apiToken)(reviewer), 200);
 });
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

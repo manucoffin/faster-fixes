@@ -33,6 +33,11 @@ export const API_V2_TAGS = [
       "One client's scope: at most one website with its Widget, its Videos, its Reviewers and their Feedback.",
   },
   {
+    name: "Reviewer",
+    description:
+      "A person, or the import, giving Feedback on a Project: who they are, what brought them, and their Reviewer link.",
+  },
+  {
     name: "Token",
     description: "The API token a request authenticates with.",
   },

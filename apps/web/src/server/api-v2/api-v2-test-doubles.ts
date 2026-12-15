@@ -5,9 +5,12 @@
  * Test-only module: nothing under `src/` imports it at runtime.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, hkdfSync, randomBytes } from "node:crypto";
 
 import { vi } from "vitest";
+
+import { fingerprintReviewerEmail } from "@/app/_domains/project";
+import { encryptWithKey } from "@/utils/crypto/aes-gcm";
 
 export const API_TOKEN = "ff_api_v2characterization";
 export const LEGACY_API_TOKEN = "ff_agent_v2characterization";
@@ -93,7 +96,12 @@ export const apiV2Prisma = {
     count: vi.fn(),
     create: vi.fn(),
   },
-  reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  reviewer: {
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
   video: { findFirst: vi.fn(), findMany: vi.fn() },
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
@@ -253,6 +261,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.count.mockResolvedValue(0);
   apiV2Prisma.comment.findFirst.mockResolvedValue(null);
   apiV2Prisma.comment.findMany.mockResolvedValue([]);
+  apiV2Prisma.reviewer.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
@@ -330,6 +339,98 @@ export function seedProjects(rows: ReturnType<typeof projectRow>[]) {
   apiV2Prisma.project.findUnique.mockImplementation(
     async ({ where }: { where: { id: string } }) =>
       rows.find((row) => row.id === where.id) ?? null,
+  );
+}
+
+type ReviewerRowOverrides = {
+  projectId?: string;
+  createdVia?: "member" | "api" | "open_origin" | "video" | "import";
+  email?: string | null;
+  isActive?: boolean;
+  /** `false` → a Reviewer created before the token was stored encrypted. */
+  withEncryptedToken?: boolean;
+  /** Whether `email` used the Stop link. */
+  emailsStopped?: boolean;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+};
+
+/**
+ * A Reviewer token stored the way the Reviewer services store it (ADR-0040),
+ * so the read rebuilds a real link from it.
+ */
+function storedReviewerToken() {
+  const raw = randomBytes(24).toString("hex");
+  const key = Buffer.from(
+    hkdfSync(
+      "sha256",
+      process.env.BETTER_AUTH_SECRET ?? "",
+      "",
+      "fasterfixes:reviewer-token",
+      32,
+    ),
+  );
+  return { raw, hash: tokenHashOf(raw), encrypted: encryptWithKey(raw, key) };
+}
+
+/**
+ * A stored Reviewer with its Project and Video, token hash and fingerprints
+ * included, so a test proves the read leaves them out. `rawToken` is the
+ * token the link carries, kept on the row for the assertions only.
+ */
+export function reviewerRow(
+  id: string,
+  {
+    projectId = PROJECT_ID,
+    createdVia = "member",
+    email = null,
+    isActive = true,
+    withEncryptedToken = true,
+    emailsStopped = false,
+    createdAt = "2026-10-20T09:00:00.000Z",
+    updatedAt,
+  }: ReviewerRowOverrides = {},
+) {
+  const token = storedReviewerToken();
+  const videoId = createdVia === "video" ? `video_of_${id}` : null;
+  return {
+    id,
+    projectId,
+    videoId,
+    name: `Reviewer ${id}`,
+    createdVia,
+    token: token.hash,
+    tokenEncrypted: withEncryptedToken ? token.encrypted : null,
+    rawToken: token.raw,
+    isActive,
+    linkGeneration: `generation_${id}`,
+    email,
+    stoppedEmailFingerprints:
+      emailsStopped && email ? [fingerprintReviewerEmail(email)] : [],
+    invitedAt: null as Date | null,
+    invitedLinkGeneration: null,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    project: {
+      id: projectId,
+      name: `Project ${projectId}`,
+      domain: `${projectId}.example.com`,
+    },
+    video: videoId ? { id: videoId, title: `Video of ${id}` } : null,
+  };
+}
+
+/**
+ * Stands in for the Reviewer table: the list through the keyset fake, the
+ * single read by id among the given Projects.
+ */
+export function seedReviewers(rows: ReturnType<typeof reviewerRow>[]) {
+  const findMany = fakeKeysetFindMany(rows);
+  apiV2Prisma.reviewer.findMany.mockImplementation(findMany);
+  apiV2Prisma.reviewer.findFirst.mockImplementation(
+    async ({ where }: { where: Where }) =>
+      (await findMany({ where, orderBy: [], take: 1 }))[0] ?? null,
   );
 }
 
