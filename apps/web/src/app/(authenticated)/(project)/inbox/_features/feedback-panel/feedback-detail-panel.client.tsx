@@ -112,7 +112,7 @@ export function FeedbackDetailPanel({
           <div className="flex min-w-0 flex-col gap-5 p-5 pr-12 md:pr-5">
             <FeedbackTitleText
               className="text-lg leading-snug font-semibold whitespace-pre-wrap"
-              text={feedback.comment}
+              text={feedback.description}
               source={feedback.titleSource}
             />
 

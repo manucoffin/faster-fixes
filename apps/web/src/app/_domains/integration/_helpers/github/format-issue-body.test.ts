@@ -9,7 +9,7 @@ import {
 
 const feedback: Parameters<typeof formatIssueBody>[0] = {
   id: "fb_1",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   pageUrl: "https://example.com/settings",
   selector: "#save",
   clickX: null,
@@ -58,22 +58,22 @@ const todaysOutput = [
 ].join("\n");
 
 describe("formatIssueTitle", () => {
-  it("keeps a short comment as is", () => {
-    expect(formatIssueTitle({ comment: "The save button does nothing" })).toBe(
-      "The save button does nothing",
-    );
+  it("keeps a short description as is", () => {
+    expect(
+      formatIssueTitle({ description: "The save button does nothing" }),
+    ).toBe("The save button does nothing");
   });
 
   it("names a narrated Recording whose note is empty", () => {
     expect(
-      formatIssueTitle({ comment: "", recordingDurationMs: 108_000 }),
+      formatIssueTitle({ description: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
 
   it("keeps the note over the first sentence", () => {
     expect(
       formatIssueTitle({
-        comment: "The save button does nothing",
+        description: "The save button does nothing",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -83,7 +83,7 @@ describe("formatIssueTitle", () => {
   it("takes the first sentence when the note is empty, with no quotes", () => {
     expect(
       formatIssueTitle({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -93,7 +93,7 @@ describe("formatIssueTitle", () => {
   it("cuts a long first sentence at 80 characters", () => {
     expect(
       formatIssueTitle({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence:
           "So when I click on the save button at the bottom of the settings page nothing happens at all",
@@ -104,15 +104,19 @@ describe("formatIssueTitle", () => {
   });
 
   it("names a removed Recording with no note", () => {
-    expect(formatIssueTitle({ comment: "", recordingDurationMs: null })).toBe(
-      "Narrated recording",
-    );
+    expect(
+      formatIssueTitle({ description: "", recordingDurationMs: null }),
+    ).toBe("Narrated recording");
   });
 });
 
 describe("formatIssueBody", () => {
   it("opens on the page line when the note is empty", () => {
-    const body = formatIssueBody({ ...feedback, comment: "", selector: null });
+    const body = formatIssueBody({
+      ...feedback,
+      description: "",
+      selector: null,
+    });
     expect(body.startsWith("**Page:** [example.com/settings]")).toBe(true);
     expect(body.split("\n").some((line) => line.startsWith(">"))).toBe(false);
   });
@@ -173,7 +177,7 @@ describe("formatIssueBody", () => {
 describe("formatIssueBody for a video Feedback", () => {
   const videoFeedback: Parameters<typeof formatIssueBody>[0] = {
     ...feedback,
-    comment: "The logo jumps when the menu opens",
+    description: "The logo jumps when the menu opens",
     pageUrl: null,
     selector: null,
     viewportWidth: null,
@@ -583,7 +587,7 @@ describe("formatIssueBody with a narrated Recording", () => {
   );
   const narrated: Parameters<typeof formatIssueBody>[0] = {
     ...feedback,
-    comment: "",
+    description: "",
     selector: null,
     diagnosticTrail,
     recording: {
@@ -630,7 +634,7 @@ describe("formatIssueBody with a narrated Recording", () => {
 
   it("quotes the note when there is one", () => {
     expect(
-      formatIssueBody({ ...narrated, comment: "Saving fails" }).startsWith(
+      formatIssueBody({ ...narrated, description: "Saving fails" }).startsWith(
         "> Saving fails\n\n**Page:**",
       ),
     ).toBe(true);

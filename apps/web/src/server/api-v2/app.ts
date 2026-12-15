@@ -1,0 +1,102 @@
+import { createApiV2App } from "./create-api-v2-app";
+import {
+  createFeedbackBatchRoute,
+  importFeedbackBatch,
+} from "./routes/create-feedback-batch-route";
+import {
+  formatFeedbackMarkdown,
+  formatFeedbackPageMarkdown,
+  MARKDOWN_CONTENT_TYPE,
+} from "./routes/feedback-markdown";
+import { serializeFeedback } from "./routes/feedback-schema";
+import { getFeedbackRoute, readFeedback } from "./routes/get-feedback-route";
+import {
+  getOrganizationRoute,
+  readOrganization,
+} from "./routes/get-organization-route";
+import { getTokenRoute, serializeToken } from "./routes/get-token-route";
+import { getVideoRoute, readVideo } from "./routes/get-video-route";
+import {
+  listFeedbacksRoute,
+  readFeedbackPage,
+} from "./routes/list-feedbacks-route";
+import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
+import {
+  patchFeedback,
+  updateFeedbackRoute,
+} from "./routes/update-feedback-route";
+import { serializeVideo } from "./routes/video-schema";
+
+/** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
+export const apiV2App = createApiV2App();
+
+apiV2App.openapi(getTokenRoute, (c) =>
+  c.json(serializeToken(c.get("apiToken")), 200),
+);
+
+apiV2App.openapi(getOrganizationRoute, async (c) =>
+  c.json(await readOrganization(c.get("apiToken").organizationId), 200),
+);
+
+apiV2App.openapi(listFeedbacksRoute, async (c) => {
+  const query = c.req.valid("query");
+  const { feedbacks, nextCursor } = await readFeedbackPage(
+    query,
+    c.get("apiToken"),
+  );
+  if (query.format === "markdown") {
+    return c.text(formatFeedbackPageMarkdown(feedbacks, nextCursor), 200, {
+      "Content-Type": MARKDOWN_CONTENT_TYPE,
+    });
+  }
+  return c.json(
+    { data: feedbacks.map(serializeFeedback), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getFeedbackRoute, async (c) => {
+  const feedback = await readFeedback(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
+  if (c.req.valid("query").format === "markdown") {
+    return c.text(formatFeedbackMarkdown(feedback), 200, {
+      "Content-Type": MARKDOWN_CONTENT_TYPE,
+    });
+  }
+  return c.json(serializeFeedback(feedback), 200);
+});
+
+apiV2App.openapi(updateFeedbackRoute, async (c) => {
+  const feedback = await patchFeedback(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeFeedback(feedback), 200);
+});
+
+apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
+  const feedbacks = await importFeedbackBatch(
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json({ data: feedbacks.map(serializeFeedback) }, 201);
+});
+
+apiV2App.openapi(listVideosRoute, async (c) => {
+  const { videos, nextCursor } = await readVideoPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: videos.map(serializeVideo), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getVideoRoute, async (c) => {
+  const video = await readVideo(c.req.valid("param").id, c.get("apiToken"));
+  return c.json(serializeVideo(video), 200);
+});

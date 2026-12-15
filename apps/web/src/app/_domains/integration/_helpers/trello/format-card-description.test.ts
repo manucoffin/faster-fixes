@@ -15,7 +15,7 @@ const dashboardUrl = "https://app.example.com/inbox?feedback=fb_1";
 
 const feedback: FeedbackForTrelloCard = {
   id: "fb_1",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   pageUrl: "https://example.com/settings",
   selector: "#save",
   clickX: 12,
@@ -242,22 +242,22 @@ describe("formatTrelloCardDescription", () => {
 });
 
 describe("formatTrelloCardName", () => {
-  it("flattens the comment to one line", () => {
-    expect(formatTrelloCardName({ comment: "Broken\nsave  button" })).toBe(
+  it("flattens the description to one line", () => {
+    expect(formatTrelloCardName({ description: "Broken\nsave  button" })).toBe(
       "Broken save button",
     );
   });
 
   it("names a narrated Recording whose note is empty", () => {
     expect(
-      formatTrelloCardName({ comment: "", recordingDurationMs: 108_000 }),
+      formatTrelloCardName({ description: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
 
   it("keeps the note over the first sentence", () => {
     expect(
       formatTrelloCardName({
-        comment: "The save button does nothing",
+        description: "The save button does nothing",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -267,7 +267,7 @@ describe("formatTrelloCardName", () => {
   it("takes the first sentence when the note is empty, with no quotes", () => {
     expect(
       formatTrelloCardName({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -277,7 +277,7 @@ describe("formatTrelloCardName", () => {
   it("cuts a long first sentence at 80 characters", () => {
     expect(
       formatTrelloCardName({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence:
           "So when I click on the save button at the bottom of the settings page nothing happens at all",
@@ -289,7 +289,7 @@ describe("formatTrelloCardName", () => {
 
   it("names a removed Recording with no note", () => {
     expect(
-      formatTrelloCardName({ comment: "", recordingDurationMs: null }),
+      formatTrelloCardName({ description: "", recordingDurationMs: null }),
     ).toBe("Narrated recording");
   });
 });
@@ -311,7 +311,7 @@ describe("formatTrelloCardDescription with a narrated Recording", () => {
     diagnosticTrail: NonNullable<FeedbackForTrelloCard["diagnosticTrail"]>,
   ): FeedbackForTrelloCard => ({
     ...feedback,
-    comment: "",
+    description: "",
     diagnosticTrail,
     recording: {
       form: "narrated",

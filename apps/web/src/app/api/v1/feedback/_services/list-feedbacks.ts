@@ -1,3 +1,4 @@
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { prisma } from "@workspace/db";
 import { formatNarratedRecording } from "../_helpers/format-narrated-recording";
@@ -36,8 +37,9 @@ export async function listFeedbacks({
   return Promise.all(
     feedbackList.map(async (f) => ({
       id: f.id,
-      status: f.status,
-      comment: f.comment,
+      // The Widget reads the legacy Status words (`@fasterfixes/core`).
+      status: toLegacyFeedbackStatus(f.status),
+      comment: f.description,
       pageUrl: f.pageUrl,
       clickX: f.clickX,
       clickY: f.clickY,

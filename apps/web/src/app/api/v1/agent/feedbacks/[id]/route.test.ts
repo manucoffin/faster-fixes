@@ -2,11 +2,14 @@ import realRecording from "@/app/_domains/feedback/_helpers/read-recording-steps
 import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 import { gzipSync } from "node:zlib";
 import type { GetFeedbackOutput } from "@/app/_domains/feedback/_services/get-feedback";
+import type { toLegacyFeedbackDescription } from "@/app/_domains/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   getSignedAssetUrlDouble,
   PROJECT_ID,
   resetAgentApiDoubles,
@@ -36,7 +39,9 @@ const { GET } = await import("./route");
 
 /** The JSON item, timestamps as strings aside. */
 async function readItem(response: Response) {
-  return (await response.json()) as GetFeedbackOutput["item"];
+  return (await response.json()) as ReturnType<
+    typeof toLegacyFeedbackDescription<GetFeedbackOutput["item"]>
+  >;
 }
 
 const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
@@ -45,7 +50,7 @@ const FEEDBACK_URL = `https://app.test/api/v1/agent/feedbacks/${FEEDBACK_ID}`;
 const feedbackRow = {
   id: FEEDBACK_ID,
   status: "new",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   videoId: null,
   pageUrl: "https://client.test/settings",
   startMs: null,
@@ -184,6 +189,19 @@ describe("GET /api/v1/agent/feedbacks/[id]", () => {
     expect(markdown).not.toContain("---");
   });
 
+  it("publishes an Archived Feedback as closed, in JSON and in markdown", async () => {
+    seedFeedback({ ...feedbackRow, status: "archived" });
+
+    const json = await GET(agentRequest(FEEDBACK_URL), routeContext());
+    const markdown = await GET(
+      agentRequest(`${FEEDBACK_URL}?format=markdown`),
+      routeContext(),
+    );
+
+    await expect(json.json()).resolves.toMatchObject({ status: "closed" });
+    await expect(markdown.text()).resolves.toContain("**Status:** closed");
+  });
+
   it("serves a Feedback on a Video, naming the Video in markdown", async () => {
     seedFeedback({ ...videoFeedbackRow, id: FEEDBACK_ID });
 
@@ -213,6 +231,34 @@ describe("GET /api/v1/agent/feedbacks/[id]", () => {
     await expect(response.json()).resolves.toEqual({
       error: "Feedback not found",
       code: "NOT_FOUND",
+    });
+  });
+
+  it("answers a Feedback outside the token's Project coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("answers 401 to an expired token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
     });
   });
 
@@ -515,7 +561,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
 
   const narratedRow = {
     ...feedbackRow,
-    comment: "",
+    description: "",
     selector: null,
     clickX: null,
     clickY: null,
@@ -627,7 +673,7 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
 
     const body = await readNarrated({
       ...narratedRow,
-      comment: "The save button does nothing",
+      description: "The save button does nothing",
       recordingForm: "automatic",
       recordingFormatVersion: 1,
     });

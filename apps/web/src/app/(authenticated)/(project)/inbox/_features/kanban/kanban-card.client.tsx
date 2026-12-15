@@ -106,7 +106,7 @@ function KanbanCardView({
       <div className="min-w-0 flex-1">
         <FeedbackTitleText
           className="line-clamp-3 text-sm leading-snug"
-          text={feedback.comment}
+          text={feedback.description}
           source={feedback.titleSource}
         />
 

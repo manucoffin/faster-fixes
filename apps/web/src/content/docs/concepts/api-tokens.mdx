@@ -1,49 +1,91 @@
 ---
 title: API Tokens
-description: Organization-scoped tokens that authenticate the MCP server and the REST API.
+description: Organization tokens that authenticate the API and the MCP server, with scopes, a Project coverage and an optional expiry.
 ---
 
-An API token authenticates the [MCP server](/docs/mcp/setup) and the [REST API](/docs/api-reference/rest-api) alike: one token serves your AI coding agent and your own tools.
+An API token authenticates the [API](/docs/api-reference/overview) and the [MCP server](/docs/mcp/setup) alike: one token serves your AI coding agent and your own tools. A token belongs to the Organization, not to the Member who created it.
 
 ## Creating a token
 
-1. Go to the **API tokens** section of [Integrations](https://faster-fixes.com/integrations)
-2. Click **Create token**
-3. Name your token (e.g. "Claude Code - Main Project")
-4. Copy the token immediately, it won't be shown again
+An `owner` or `admin` of the Organization creates tokens:
 
-The token is prefixed with `ff_agent_` for easy identification.
+1. Go to the **API tokens** section of [Integrations](https://faster-fixes.com/integrations).
+2. Click **Create token**.
+3. Name the token after what will use it, such as "Claude Code, Acme site".
+4. Choose its permissions, its Projects and its expiration.
+5. Copy the token. It is shown only once.
+
+A token starts with `ff_api_`, so secret scanners recognise it. Tokens created before API v2 start with `ff_agent_`: they keep working on v1 and v2, with no rotation needed.
 
 ## Scopes
 
-Each token has fine-grained permissions:
+A token holds the permissions chosen at creation, as one `read` / `write` pair per resource:
 
-| Scope                     | Permission                                                  |
+| Resource  | Read             | Write             |
+| --------- | ---------------- | ----------------- |
+| Feedback  | `feedbacks:read` | `feedbacks:write` |
+| Projects  | `projects:read`  | `projects:write`  |
+| Reviewers | `reviewers:read` | `reviewers:write` |
+| Webhooks  | `webhooks:read`  | `webhooks:write`  |
+| Comments  | `comments:read`  | `comments:write`  |
+
+`comments:reply` lets a token reply to a Comment, and requires `comments:write`.
+
+Write access does not include read access: select both to read and write a resource. `feedbacks:read` also covers Videos.
+
+A request whose token lacks the scope an operation requires answers `403`. Each operation of the [API reference](/docs/api-reference/overview) names the scope it requires.
+
+### Legacy scopes
+
+Tokens created before API v2 may hold one of two legacy scopes. They can no longer be chosen, and they keep working on the tokens that hold them:
+
+| Legacy scope              | What it allows                                              |
 | ------------------------- | ----------------------------------------------------------- |
-| `feedbacks:read`          | List and read feedback items, and list Videos               |
-| `feedbacks:update_status` | Update feedback status (new, in_progress, resolved, closed) |
-| `feedbacks:create`        | Create feedback items, to import them from another tool     |
+| `feedbacks:update_status` | Change the Status of a Feedback, and nothing else about it. |
+| `feedbacks:create`        | Import Feedback.                                            |
 
-`feedbacks:read` covers `GET /feedbacks` and `GET /videos` of the [REST API](/docs/api-reference/rest-api).
+A legacy scope never grants more on v2 than it did on v1. `feedbacks:write` covers both, so a new token with `feedbacks:write` works with every write operation of v1 and v2.
 
-## Rate limits
+## Project coverage
 
-| Operation | Free           | Pro and Agency |
-| --------- | -------------- | -------------- |
-| Read      | 1,000 per hour | 5,000 per hour |
-| Write     | 120 per hour   | 1,000 per hour |
+A token reaches either **All projects**, including Projects created later, or **Selected projects**, a list chosen at creation.
 
-Rate limits are tracked per Organization, shared by all its tokens. Exceeding the limit returns a `429 Too Many Requests` response. A self-hosted instance has no rate limit.
+A token restricted to a list sees every list filtered to its Projects, and gets `404` for a resource outside them, as if it did not exist. Use it to give an agent working for one client access to that client's Project only.
+
+The webhook permissions need **All projects**: they are disabled once a list is chosen.
+
+The list never widens. Deleting a Project removes it from every token's list. A token whose list ends up empty stays valid, reaches nothing, and is flagged in the token list.
+
+## Expiration
+
+A token expires after 30, 90 or 365 days, or never, the default. An expired token is refused like a revoked one. It stays in the token list, marked **Expired**, and cannot be extended: create a new token instead.
+
+## Changing a token
+
+After creation, a token's name is the only thing that changes. Its permissions, Projects and expiration are fixed, so what a token can do never changes behind the tool using it. To grant something else, create a new token and revoke the old one.
+
+- **Rename**: change the token's name.
+- **Revoke**: disable the token immediately. Every call using it is refused.
+- **Delete**: remove the token permanently.
+
+Renaming, revoking and deleting need the `owner` or `admin` role. Every Member can see the token list.
+
+## The token list
+
+Each token shows its name, its last four characters, its permissions, its Projects, who created it, when it was last used, its expiration and its state: **Active**, **Expired** or **Revoked**.
+
+It also shows the date of the token's last call to API v1. A token with a recent v1 call belongs to a tool that has not moved to v2 yet.
+
+## Ask the API what a token can do
+
+`GET /api/v2/token` returns the calling token's name, scopes, Projects and expiration. Any token can call it, whatever its scopes, so a tool can check what it may do before it tries. See [Authentication](/docs/api-reference/authentication#read-the-calling-token).
+
+## Request budget
+
+Requests draw on the Organization's request budget, shared by every token and by API v1 and v2. Creating more tokens does not raise it. See [Rate limits](/docs/api-reference/rate-limits).
 
 ## Security
 
-- Tokens are hashed with SHA-256: the raw token is never stored
-- Token validation uses constant-time comparison to prevent timing attacks
-- `lastUsedAt` is tracked for audit purposes
-- Tokens can be revoked instantly by disabling them
-
-## Managing tokens
-
-- **Revoke**: Disable a token immediately. The MCP server or API calls using it will fail.
-- **Delete**: Permanently remove the token.
-- Create separate tokens per agent, tool or environment for granular access control.
+- Tokens are stored as SHA-256 hashes. The raw token is never stored.
+- Token validation uses a constant-time comparison.
+- Create one token per agent, tool or environment, with only the permissions and Projects it needs.

@@ -1,6 +1,6 @@
 /**
  * Resolves a project identifier (public ID or internal ID) to its internal ID,
- * scoped to the projects the agent token's organization owns.
+ * among the Projects the API token's coverage reaches.
  */
 export function resolveProjectId(
   publicIdOrId: string,

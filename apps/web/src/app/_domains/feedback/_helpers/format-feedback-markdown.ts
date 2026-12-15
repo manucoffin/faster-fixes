@@ -43,7 +43,7 @@ const AGENT_LEFT_OUT_FULL_LOG =
 export type FeedbackForMarkdown = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   // Names a narrated Recording whose note is empty.
   recordingDurationMs?: number | null;
   pageUrl: string | null;
@@ -111,7 +111,7 @@ export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
     return renderFeedbackMarkdown(
       withRecordingDuration(f),
       narratedDiagnosticsLines(f.diagnosticTrail),
-      { whatsWrongLines: removedRecordingWhatsWrongLines(f.comment) },
+      { whatsWrongLines: removedRecordingWhatsWrongLines(f.description) },
     );
   }
   const narrated = f.recording?.form === "narrated" ? f.recording : null;
@@ -127,7 +127,7 @@ export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
     narrated
       ? {
           whatsWrongLines: narratedWhatsWrongLines(
-            f.comment,
+            f.description,
             narrated.transcript ?? null,
             f.instanceTranscribes ?? false,
           ),
@@ -137,9 +137,9 @@ export function formatFeedbackAsMarkdown(f: FeedbackForMarkdown): string {
 }
 
 // The transcript goes with the Recording, so only the note is left.
-function removedRecordingWhatsWrongLines(comment: string): string[] {
-  return comment.trim() !== ""
-    ? [quote(comment)]
+function removedRecordingWhatsWrongLines(description: string): string[] {
+  return description.trim() !== ""
+    ? [quote(description)]
     : ["The narrated Recording was removed and the Reviewer wrote no note."];
 }
 
@@ -240,11 +240,11 @@ function unreadableNarratedLines({
 type RenderOptions = { whatsWrongLines?: string[] };
 
 function narratedWhatsWrongLines(
-  comment: string,
+  description: string,
   transcript: AgentTranscript | null,
   instanceTranscribes: boolean,
 ): string[] {
-  const lines = comment.trim() !== "" ? [quote(comment), ""] : [];
+  const lines = description.trim() !== "" ? [quote(description), ""] : [];
   lines.push(...narratedTranscriptLines(transcript, instanceTranscribes));
   return lines;
 }
@@ -289,7 +289,7 @@ function quote(text: string): string {
     .join("\n");
 }
 
-// The agent item's `comment` is the note alone, so the label of a narrated
+// The agent item's `description` is the note alone, so the label of a narrated
 // Recording with no note is named from the Recording's own duration.
 function withRecordingDuration<
   T extends Omit<FeedbackForMarkdown, "recording">,
@@ -308,9 +308,9 @@ export function formatFeedbackListItemAsMarkdown(
   f: FeedbackListItemForMarkdown,
 ): string {
   if (f.recording?.form === "narrated" || f.narratedRecordingRemoved) {
-    const hasNote = f.comment.trim() !== "";
+    const hasNote = f.description.trim() !== "";
     const whatsWrongLines = hasNote
-      ? [quote(f.comment)]
+      ? [quote(f.description)]
       : [
           f.recording
             ? "The Reviewer wrote no note."

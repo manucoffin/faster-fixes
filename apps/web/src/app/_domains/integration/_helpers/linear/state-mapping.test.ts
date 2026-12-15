@@ -21,7 +21,7 @@ const allStatuses: FeedbackStatus[] = [
   "new",
   "in_progress",
   "resolved",
-  "closed",
+  "archived",
 ];
 
 const fullTeam: LinearTeamState[] = [
@@ -68,15 +68,15 @@ describe("resolveLinearStateToWrite", () => {
       write: { stateId: "done", fellBack: false },
     },
     {
-      case: "canceled for closed",
+      case: "canceled for archived",
       states: fullTeam,
-      status: "closed",
+      status: "archived",
       write: { stateId: "canceled", fellBack: false },
     },
     {
-      case: "completed for closed on a team without canceled",
+      case: "completed for archived on a team without canceled",
       states: fullTeam.slice(0, 5),
-      status: "closed",
+      status: "archived",
       write: { stateId: "done", fellBack: true },
     },
     {
@@ -125,7 +125,7 @@ describe("feedbackStatusFromLinearStateType", () => {
     { type: "unstarted", status: "new" },
     { type: "started", status: "in_progress" },
     { type: "completed", status: "resolved" },
-    { type: "canceled", status: "closed" },
+    { type: "canceled", status: "archived" },
     { type: "a type Linear adds later", status: "new" },
   ];
 
@@ -141,7 +141,7 @@ describe("isLinearStateTypeMirroring", () => {
     unstarted: "new",
     started: "in_progress",
     completed: "resolved",
-    canceled: "closed",
+    canceled: "archived",
   };
   const rows = allTypes.flatMap((type) =>
     allStatuses.map((status) => ({

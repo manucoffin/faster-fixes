@@ -1,12 +1,12 @@
 /**
- * What the server shows where a Feedback's comment serves as a title or opens a
+ * What the server shows where a Feedback's description serves as a title or opens a
  * body: the written note, else the first sentence said, else the fallback label.
- * Only a Feedback with a narrated Recording may have an empty comment, so no
+ * Only a Feedback with a narrated Recording may have an empty description, so no
  * surface shows a blank title. Plain text: quotes and the cut at 80 characters
  * stay with each surface. The Widget's read path never passes a first sentence.
  */
 export type FeedbackTitleSource = {
-  comment: string;
+  description: string;
   recordingDurationMs?: number | null;
   firstSentence?: string | null;
 };
@@ -40,8 +40,8 @@ export function readFeedbackTitle(feedback: FeedbackTitleSource): {
   text: string;
   source: FeedbackTitleOrigin;
 } {
-  if (feedback.comment.trim() !== "") {
-    return { text: feedback.comment, source: "note" };
+  if (feedback.description.trim() !== "") {
+    return { text: feedback.description, source: "note" };
   }
   const firstSentence = feedback.firstSentence?.trim() ?? "";
   if (firstSentence !== "") {

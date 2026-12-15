@@ -212,11 +212,12 @@ const rawTailwindColorOptions = {
 // Every pattern is a regular expression over the posix path or the specifier,
 // which is how the other rules of this package match paths.
 //
-// The rows fall into two halves. The first six scope themselves to one bucket
+// The rows fall into two halves. The first seven scope themselves to one bucket
 // and say what that bucket is for: a barrel publishes capabilities, a router is
 // transport, a helper is pure, a service is transport-agnostic, the root
-// buckets are domain-agnostic, and the infrastructure folders are imported by
-// the app tree rather than importing it. The last three watch the whole source
+// buckets are domain-agnostic, the infrastructure folders are imported by the
+// app tree rather than importing it, and the API v2 app stays free of Next.js.
+// The last four watch the whole source
 // tree for a specifier that belongs to one layer only. The bucket rows come
 // first so that a file inside a bucket gets the message written for it.
 const layerImportRows = [
@@ -302,6 +303,15 @@ const layerImportRows = [
       "`src/lib/` and `src/utils/` are infrastructure adapters and pure utilities that the app tree imports, never the other way round (ADR-0011). Move the app-specific part into the scope that needs it, or pass it in as a parameter.",
   },
   {
+    name: "the API v2 app stays movable",
+    // The Hono app's own code: routes, middlewares, schemas. The services it
+    // calls sit outside this folder and outside this row (ADR-0036).
+    sourcePathPattern: "/src/server/api-v2/",
+    forbiddenPatterns: ["^next(/|$)", "^@next/"],
+    message:
+      "The API v2 app is a Hono app that must stay movable out of Next.js (ADR-0036), so its routes, middlewares and schemas import nothing from `next/*`. Read the request through the Hono context, answer with `c.json(...)`, and leave any Next.js call to a service the route calls.",
+  },
+  {
     name: "`TRPCError` is transport, not domain",
     sourcePathPattern: "/src/",
     exemptPathPatterns: ["/src/server/trpc/", "(^|/)trpc-router\\.ts$"],
@@ -360,6 +370,15 @@ const serverDeepImportExemptions = [
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted.
   "**/src/server/auth/plugins/organization.tsx",
+  // Composition: an API v2 route calls the domain service it publishes, which
+  // a barrel never exports (ADR-0036: thin handlers over shared services).
+  "**/src/server/api-v2/routes/get-feedback-route.ts",
+  "**/src/server/api-v2/routes/list-feedbacks-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+  "**/src/server/api-v2/routes/get-organization-route.ts",
+  "**/src/server/api-v2/routes/list-videos-route.ts",
+  "**/src/server/api-v2/routes/get-video-route.ts",
+  "**/src/server/api-v2/routes/update-feedback-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

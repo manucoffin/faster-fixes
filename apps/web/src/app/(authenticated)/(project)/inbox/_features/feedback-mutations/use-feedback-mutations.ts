@@ -148,13 +148,13 @@ export function useFeedbackMutations() {
     updateStatus: (feedbackId: string, status: string) =>
       updateStatus.mutate({
         feedbackId,
-        status: status as "new" | "in_progress" | "resolved" | "closed",
+        status: status as "new" | "in_progress" | "resolved" | "archived",
       }),
     bulkUpdateStatus: (feedbackIds: string[], status: string) =>
       bulkUpdateStatus.mutate({
         projectId,
         feedbackIds,
-        status: status as "new" | "in_progress" | "resolved" | "closed",
+        status: status as "new" | "in_progress" | "resolved" | "archived",
       }),
     moveFeedback: (
       feedbackId: string,

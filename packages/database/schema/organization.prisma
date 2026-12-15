@@ -53,6 +53,7 @@ model Member {
   jiraInstallationsInstalled   JiraInstallation[]
   slackInstallations           SlackInstallation[]
   trelloInstallationsInstalled TrelloInstallation[]
+  createdAgentTokens           AgentToken[]
 
   @@index([organizationId])
   @@index([userId])
@@ -95,7 +96,59 @@ model AgentToken {
   lastUsedAt DateTime?
   revokedAt  DateTime?
 
+  // Display only: null for tokens issued before it was recorded and once the
+  // Member leaves the Organization.
+  createdById  String?
+  createdBy    Member?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  expiresAt    DateTime?
+  lastV1CallAt DateTime?
+
+  // Project coverage (ADR-0030 is the prior art): every Project of the
+  // Organization, future ones included, or the Projects of the join. A chosen
+  // list left empty reaches nothing and never falls back to every Project.
+  coversAllProjects Boolean             @default(false)
+  projects          AgentTokenProject[]
+  idempotencyKeys   ApiIdempotencyKey[]
+
   @@index([organizationId])
   @@index([tokenHash])
   @@map("agent_token")
+}
+
+// A Project of a token's chosen list. Deleting the Project removes the row,
+// which is how a deleted Project leaves the list without widening it.
+model AgentTokenProject {
+  tokenId   String
+  token     AgentToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([tokenId, projectId])
+  @@index([projectId])
+  @@map("agent_token_project")
+}
+
+// One `Idempotency-Key` an API token sent on a v2 `POST`, kept 24 hours so a
+// retry replays the first response instead of acting twice. `state` is
+// `running` until the first request answers, then `completed`.
+model ApiIdempotencyKey {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  tokenId String
+  token   AgentToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  key     String
+
+  // sha256 of the method, the path and the raw body.
+  fingerprint String
+  state       String
+
+  responseStatus  Int?
+  responseHeaders Json?
+  responseBody    String?
+
+  @@unique([tokenId, key])
+  @@index([expiresAt])
+  @@map("api_idempotency_key")
 }

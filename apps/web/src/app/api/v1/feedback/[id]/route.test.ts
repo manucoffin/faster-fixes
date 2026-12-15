@@ -61,7 +61,7 @@ beforeEach(() => {
   resetWidgetApiDoubles();
   widgetApiPrisma.feedback.update.mockResolvedValue({
     id: FEEDBACK_ID,
-    comment: NEW_COMMENT,
+    description: NEW_COMMENT,
     updatedAt: UPDATED_AT,
   });
   widgetApiPrisma.feedback.delete.mockResolvedValue(
@@ -218,7 +218,7 @@ describe("PUT /api/v1/feedback/:id", () => {
     );
     widgetApiPrisma.feedback.update.mockResolvedValue({
       id: FEEDBACK_ID,
-      comment: "",
+      description: "",
       updatedAt: UPDATED_AT,
     });
 
@@ -235,7 +235,7 @@ describe("PUT /api/v1/feedback/:id", () => {
     });
     expect(widgetApiPrisma.feedback.update).toHaveBeenCalledWith({
       where: { id: FEEDBACK_ID },
-      data: { comment: "" },
+      data: { description: "" },
     });
   });
 
@@ -261,7 +261,7 @@ describe("PUT /api/v1/feedback/:id", () => {
     });
     expect(widgetApiPrisma.feedback.update).toHaveBeenCalledWith({
       where: { id: FEEDBACK_ID },
-      data: { comment: NEW_COMMENT },
+      data: { description: NEW_COMMENT },
     });
   });
 
@@ -279,7 +279,7 @@ describe("PUT /api/v1/feedback/:id", () => {
     expect(response.status).toBe(200);
     expect(widgetApiPrisma.feedback.update).toHaveBeenCalledWith({
       where: { id: FEEDBACK_ID },
-      data: { comment: NEW_COMMENT },
+      data: { description: NEW_COMMENT },
     });
   });
 
@@ -416,7 +416,7 @@ describe("DELETE /api/v1/feedback/:id", () => {
   it("frees the events and every audio segment of a narrated Recording", async () => {
     widgetApiPrisma.feedback.delete.mockResolvedValue(
       feedbackRow({
-        comment: "",
+        description: "",
         recordingId: "events_1",
         audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
       }),
@@ -435,7 +435,7 @@ describe("DELETE /api/v1/feedback/:id", () => {
   it("frees the events and the joined audio of a narrated Recording", async () => {
     widgetApiPrisma.feedback.delete.mockResolvedValue(
       feedbackRow({
-        comment: "",
+        description: "",
         recordingId: "events_1",
         audioSegments: [],
         joinedAudioId: "joined_1",

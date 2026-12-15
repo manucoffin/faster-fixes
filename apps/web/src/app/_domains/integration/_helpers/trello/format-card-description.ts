@@ -21,7 +21,7 @@ export type FeedbackForTrelloCard = Omit<FeedbackForIssue, "screenshotUrl">;
 // Trello shows a card name on one line.
 export function formatTrelloCardName(feedback: FeedbackTitleSource): string {
   return formatIssueTitle({
-    comment: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
+    description: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
   });
 }
 

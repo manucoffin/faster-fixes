@@ -208,7 +208,7 @@ describe("PATCH /api/v1/review/:secret/feedbacks/:id", () => {
       area: null,
     });
     expect(reviewApiTables.feedbacks[0]).toMatchObject({
-      comment: "The logo jumps",
+      description: "The logo jumps",
     });
   });
 
@@ -237,7 +237,7 @@ describe("PATCH /api/v1/review/:secret/feedbacks/:id", () => {
       "Write a comment before posting.",
     );
     expect(reviewApiTables.feedbacks[0]).toMatchObject({
-      comment: "The logo jumps here",
+      description: "The logo jumps here",
     });
   });
 

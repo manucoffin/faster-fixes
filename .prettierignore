@@ -4,3 +4,5 @@ packages/database/generated
 examples/svelte/.svelte-kit
 # Agent skills, many installed from third-party sources and kept as published.
 .agents/skills
+# The versioned OpenAPI copy is written by its test (`pnpm --filter web openapi:generate`), byte for byte.
+apps/web/openapi

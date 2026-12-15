@@ -1,0 +1,330 @@
+import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  apiTokenRow,
+  apiV2Prisma,
+  apiV2Request,
+  OTHER_PROJECT_ID,
+  PROJECT_ID,
+  resetApiV2Doubles,
+  seedApiToken,
+  seedApiTokenScopes,
+} from "../api-v2-test-doubles";
+
+vi.mock("@workspace/db", async () => {
+  const { apiV2Prisma } = await import("../api-v2-test-doubles");
+  return { prisma: apiV2Prisma };
+});
+
+const SIGNED_URL = "https://assets.example.test/signed";
+vi.mock("@/server/storage/get-signed-asset-url", () => ({
+  getSignedAssetUrl: vi.fn(async () => SIGNED_URL),
+}));
+
+const { apiV2App } = await import("../app");
+
+const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
+
+const pageFeedbackRow = {
+  id: FEEDBACK_ID,
+  projectId: PROJECT_ID,
+  project: { id: PROJECT_ID, name: "Marketing site" },
+  status: "archived",
+  description: "The save button does nothing",
+  videoId: null,
+  pageUrl: "https://client.test/settings",
+  startMs: null,
+  endMs: null,
+  frameX: null,
+  frameY: null,
+  frameWidth: null,
+  frameHeight: null,
+  selector: "#save",
+  clickX: 12,
+  clickY: 34,
+  viewportWidth: 1280,
+  viewportHeight: 800,
+  browserName: "Chrome",
+  browserVersion: "142",
+  os: "macOS",
+  screenshot: { key: "shot.png", provider: "s3", bucket: "assets" },
+  metadata: { elementDescription: 'button "Save"' },
+  diagnosticTrail: {
+    console: [
+      { level: "error", message: "Save failed", timestamp: 1_767_000_000_000 },
+    ],
+    network: [
+      {
+        method: "POST",
+        url: "https://client.test/api/settings",
+        status: 500,
+        duration: 120,
+        timestamp: 1_767_000_000_500,
+      },
+    ],
+    leftOut: { console: 2, network: 0 },
+  },
+  customMetadata: { plan: "pro" },
+  reviewer: { id: "reviewer_1", name: "Dana" },
+  video: null,
+  recording: { key: "recording.json.gz" },
+  recordingId: "asset_recording",
+  recordingDurationMs: 8000,
+  recordingFormatVersion: 1,
+  recordingForm: "automatic",
+  recordingSteps: {
+    startedAt: 1_767_000_000_000,
+    endedAt: 1_767_000_008_000,
+    steps: [
+      {
+        type: "click",
+        timestamp: 1_767_000_007_000,
+        offsetMs: -1000,
+        label: "Save",
+        selector: "#save",
+        detail: null,
+      },
+    ],
+  },
+  recordingStepsVersion: RECORDING_STEPS_VERSION,
+  transcript: null,
+  createdAt: new Date("2026-11-04T09:12:33.000Z"),
+  updatedAt: new Date("2026-11-05T14:02:10.000Z"),
+};
+
+/**
+ * Stands in for the row, filtered the way the query is: the Feedback is found
+ * only when its Project is among the Projects the read may reach.
+ */
+function seedFeedback(row: Record<string, unknown> = pageFeedbackRow) {
+  apiV2Prisma.feedback.findFirst.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { id: string; projectId: { in: string[] } };
+    }) =>
+      where.id === row.id && where.projectId.in.includes(String(row.projectId))
+        ? row
+        : null,
+  );
+}
+
+beforeEach(() => {
+  resetApiV2Doubles();
+  seedFeedback();
+});
+
+describe("GET /api/v2/feedbacks/{id}", () => {
+  it("returns the Feedback in the v2 shape", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toBeTruthy();
+    expect(await response.json()).toEqual({
+      id: FEEDBACK_ID,
+      status: "archived",
+      description: "The save button does nothing",
+      project: { id: PROJECT_ID, name: "Marketing site" },
+      reviewer: { id: "reviewer_1", name: "Dana" },
+      video_id: null,
+      page_url: "https://client.test/settings",
+      selection: null,
+      selector: "#save",
+      click_x: 12,
+      click_y: 34,
+      viewport_width: 1280,
+      viewport_height: 800,
+      browser_name: "Chrome",
+      browser_version: "142",
+      os: "macOS",
+      screenshot_url: SIGNED_URL,
+      metadata: { elementDescription: 'button "Save"' },
+      diagnostic_trail: {
+        console: [
+          {
+            level: "error",
+            message: "Save failed",
+            occurred_at: "2025-12-29T09:20:00.000Z",
+            count: 1,
+          },
+        ],
+        network: [
+          {
+            method: "POST",
+            url: "https://client.test/api/settings",
+            status: 500,
+            duration_ms: 120,
+            occurred_at: "2025-12-29T09:20:00.500Z",
+          },
+        ],
+        left_out: { console: 2, network: 0 },
+      },
+      custom_metadata: { plan: "pro" },
+      recording: {
+        form: "automatic",
+        duration_ms: 8000,
+        readable: true,
+        started_at: "2025-12-29T09:20:00.000Z",
+        ended_at: "2025-12-29T09:20:08.000Z",
+        steps: [
+          {
+            type: "click",
+            occurred_at: "2025-12-29T09:20:07.000Z",
+            offset_ms: -1000,
+            label: "Save",
+            selector: "#save",
+            detail: null,
+            gap_ms: null,
+          },
+        ],
+        url: SIGNED_URL,
+        transcript: null,
+      },
+      created_at: "2026-11-04T09:12:33.000Z",
+      updated_at: "2026-11-05T14:02:10.000Z",
+    });
+  });
+
+  it("publishes a video Feedback's Selection and nulls its page context", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      videoId: "video_1",
+      pageUrl: null,
+      startMs: 12340,
+      endMs: 15000,
+      frameX: 0.42,
+      frameY: 0.61,
+      recording: null,
+      recordingId: null,
+      recordingDurationMs: null,
+      recordingFormatVersion: null,
+      recordingForm: null,
+      recordingSteps: null,
+      recordingStepsVersion: null,
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({
+      video_id: "video_1",
+      page_url: null,
+      selection: {
+        start_ms: 12340,
+        end_ms: 15000,
+        point: { x: 0.42, y: 0.61 },
+        area: null,
+      },
+      metadata: null,
+      diagnostic_trail: null,
+      custom_metadata: null,
+      recording: null,
+    });
+  });
+
+  it("publishes every key as null rather than omitting it", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(Object.values(body)).not.toContain(undefined);
+    expect(Object.keys(body).every((key) => /^[a-z_]+$/.test(key))).toBe(true);
+  });
+
+  it("answers 403 insufficient_scope naming feedbacks:read to a token without it", async () => {
+    seedApiTokenScopes(["feedbacks:write"]);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Content-Type")).toBe(
+      "application/problem+json",
+    );
+    const body = (await response.json()) as { code: string; detail: string };
+    expect(body.code).toBe("insufficient_scope");
+    expect(body.detail).toContain("`feedbacks:read`");
+    expect(apiV2Prisma.feedback.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 to a Feedback outside the token's Project coverage", async () => {
+    seedApiToken(
+      apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+    );
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "not_found" });
+  });
+
+  it("reads a Feedback of a Project in the token's chosen list", async () => {
+    seedApiToken(apiTokenRow(undefined, { chosenProjectIds: [PROJECT_ID] }));
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("answers 404 to a Feedback of another Organization", async () => {
+    seedFeedback({ ...pageFeedbackRow, projectId: "project_of_another_org" });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 to an unknown id", async () => {
+    const response = await apiV2App.fetch(apiV2Request("/feedbacks/unknown"));
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "not_found" });
+  });
+
+  it("answers 401 without a token, before the scope check", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`, { token: null }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("returns the Feedback as Markdown with ?format=markdown", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/markdown; charset=utf-8",
+    );
+    const markdown = await response.text();
+    expect(markdown).toContain("The save button does nothing");
+    expect(markdown).toContain("archived");
+    expect(markdown).not.toContain("closed");
+  });
+
+  it("answers 400 naming an unknown query parameter", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?fromat=markdown`),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "validation_failed",
+      errors: [{ pointer: "?fromat", code: "unknown_field" }],
+    });
+  });
+});

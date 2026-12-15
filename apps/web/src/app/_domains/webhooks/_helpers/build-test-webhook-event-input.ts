@@ -38,7 +38,7 @@ export function buildTestWebhookEventInput({
   const feedback = {
     id: SAMPLE_FEEDBACK_ID,
     status: "new",
-    comment: "The Subscribe button does nothing when clicked.",
+    description: "The Subscribe button does nothing when clicked.",
     videoId: null,
     startMs: null,
     endMs: null,

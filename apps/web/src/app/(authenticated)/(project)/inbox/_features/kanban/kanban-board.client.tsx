@@ -93,7 +93,7 @@ export function KanbanBoard({
   const filtered = React.useMemo(
     () =>
       feedback.filter(
-        (f) => f.status !== "closed" && matchesBoardSource(f, source),
+        (f) => f.status !== "archived" && matchesBoardSource(f, source),
       ),
     [feedback, source],
   );
@@ -207,7 +207,7 @@ export function KanbanBoard({
     <BulkActionToolbar
       selectedItems={feedback.filter((f) => selectedIds.has(f.id))}
       onMoveToStatus={(status) => handleBulkAction(status)}
-      onArchive={() => handleBulkAction("closed")}
+      onArchive={() => handleBulkAction("archived")}
       onClearSelection={() => setSelectedIds(new Set())}
     />
   );

@@ -30,7 +30,7 @@ export type JiraIssueState = "done" | "not_done";
 export function resolveJiraStateToWrite(
   status: FeedbackStatus,
 ): JiraIssueState {
-  return status === "resolved" || status === "closed" ? "done" : "not_done";
+  return status === "resolved" || status === "archived" ? "done" : "not_done";
 }
 
 function jiraIssueStateOf(statusCategory: string): JiraIssueState {
@@ -61,7 +61,7 @@ function pickResolutionName(
   if (!transition.acceptsResolution) return undefined;
 
   const preferred =
-    feedbackStatus === "closed"
+    feedbackStatus === "archived"
       ? ARCHIVED_RESOLUTION_NAMES
       : RESOLVED_RESOLUTION_NAMES;
 

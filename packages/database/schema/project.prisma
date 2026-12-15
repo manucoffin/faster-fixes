@@ -24,6 +24,7 @@ model Project {
 
   webhookEndpoints WebhookEndpointProject[]
   webhookEvents    WebhookEvent[]
+  agentTokens      AgentTokenProject[]
 
   @@index([organizationId])
   @@index([publicId])
@@ -84,9 +85,9 @@ model Feedback {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  status  String  @default("new")
-  comment String
-  pageUrl String?
+  status      String  @default("new")
+  description String
+  pageUrl     String?
 
   clickX   Float?
   clickY   Float?

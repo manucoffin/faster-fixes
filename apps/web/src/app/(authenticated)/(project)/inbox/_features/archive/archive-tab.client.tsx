@@ -158,13 +158,13 @@ export function ArchiveTab({ projectId }: ArchiveTabProps) {
       ),
     },
     {
-      accessorKey: "comment",
+      accessorKey: "description",
       header: "Comment",
       cell: ({ row }) => (
         <div className="flex max-w-[300px] items-center gap-1.5">
           <FeedbackTitleText
             className="min-w-0 truncate text-sm"
-            text={row.original.comment}
+            text={row.original.description}
             source={row.original.titleSource}
           />
           {row.original.recording?.form === "narrated" && (

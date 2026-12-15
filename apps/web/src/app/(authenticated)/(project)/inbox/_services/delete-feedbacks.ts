@@ -32,7 +32,7 @@ export async function deleteFeedbacks(
 
   // Ids outside the Project or no longer Archived are skipped rather than
   // refused: a teammate may restore part of a selection while it is confirmed.
-  const where = { id: { in: feedbackIds }, projectId, status: "closed" };
+  const where = { id: { in: feedbackIds }, projectId, status: "archived" };
 
   const candidates = await db.feedback.findMany({
     where,

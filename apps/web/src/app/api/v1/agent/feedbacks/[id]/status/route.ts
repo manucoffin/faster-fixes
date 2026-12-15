@@ -4,6 +4,7 @@
  * `_services/` function below stays transport-agnostic.
  */
 
+import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -14,7 +15,7 @@ import {
 } from "../../../_services/agent.schema";
 import { isAuthFailure } from "../../../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../../../_services/require-agent-auth";
-import { updateFeedbackStatus } from "./_services/update-feedback-status";
+import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:update_status",
-    "agent:write",
+    "write",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -46,10 +47,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const updated = await updateFeedbackStatus({
+    const updated = await updateFeedbackStatusAsAgent({
       feedbackId: idParsed.data,
       status: parsed.data.status,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
     });
 
     console.info(
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     return NextResponse.json({
       id: updated.id,
-      status: updated.status,
+      status: toLegacyFeedbackStatus(updated.status),
       updatedAt: updated.updatedAt,
     });
   } catch (error) {

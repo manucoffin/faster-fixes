@@ -5,8 +5,17 @@ export {
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
 export {
+  fromLegacyFeedbackStatus,
+  LegacyFeedbackStatusEnum,
+  toLegacyFeedbackStatus,
+} from "./_helpers/legacy-feedback-status";
+export type { GetFeedbackOutput } from "./_services/get-feedback";
+export type { VideoRead } from "./_services/_video-read";
+export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
+export {
   formatCustomMetadataLines,
   formatDiagnosticTrailLines,
+  formatFeedbackAsMarkdown,
 } from "./_helpers/format-feedback-markdown";
 export { fitTimeline, isShortTimelineEntry } from "./_helpers/cut-timeline";
 export { toAgentFeedbackListItem } from "./_helpers/agent-feedback-serializer";

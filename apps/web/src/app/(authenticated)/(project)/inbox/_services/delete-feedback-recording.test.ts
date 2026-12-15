@@ -13,7 +13,7 @@ type FakeDb = NonNullable<Parameters<typeof deleteFeedbackRecording>[1]>;
 type FakeFeedback = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   screenshotId: string | null;
   diagnosticTrail: unknown;
   recordingId: string | null;
@@ -111,7 +111,7 @@ function fakeDb({
 const withRecording: FakeFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The menu closes too early",
+  description: "The menu closes too early",
   screenshotId: "screenshot_1",
   diagnosticTrail: { console: [], network: [] },
   recordingId: "recording_1",
@@ -136,7 +136,7 @@ const assets: FakeAsset[] = [
 
 const withNarratedRecording: FakeFeedback = {
   ...withRecording,
-  comment: "",
+  description: "",
   recordingForm: "narrated",
   recordingClientId: "client_1",
   languageHint: { languages: ["en-US"], documentLang: "en" },
@@ -212,9 +212,9 @@ describe("deleteFeedbackRecording", () => {
     });
   });
 
-  it("works on a closed Feedback", async () => {
+  it("works on an archived Feedback", async () => {
     const { db, rows } = fakeDb({
-      feedback: { ...withRecording, status: "closed" },
+      feedback: { ...withRecording, status: "archived" },
       assets,
       membership: member,
     });
@@ -222,7 +222,7 @@ describe("deleteFeedbackRecording", () => {
     await deleteFeedbackRecording(input, db);
 
     expect(rows.feedback?.recordingId).toBeNull();
-    expect(rows.feedback?.status).toBe("closed");
+    expect(rows.feedback?.status).toBe("archived");
   });
 
   it("still removes the Recording when storage fails", async () => {
@@ -389,16 +389,16 @@ describe("deleteFeedbackRecording", () => {
       ]);
     });
 
-    it("works on a closed Feedback", async () => {
+    it("works on an archived Feedback", async () => {
       const { db, rows } = setUpNarrated({
         ...withNarratedRecording,
-        status: "closed",
+        status: "archived",
       });
 
       await deleteFeedbackRecording(input, db);
 
       expect(rows.feedback?.recordingId).toBeNull();
-      expect(rows.feedback?.status).toBe("closed");
+      expect(rows.feedback?.status).toBe("archived");
     });
 
     it("refuses a caller who is not a Member and touches nothing", async () => {

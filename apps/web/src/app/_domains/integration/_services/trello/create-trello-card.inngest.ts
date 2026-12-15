@@ -76,7 +76,7 @@ export const createTrelloCard = inngest.createFunction(
         createCard(token, {
           listId: link.newListId,
           name: formatTrelloCardName({
-            comment: feedback.comment,
+            description: feedback.description,
             recordingDurationMs: feedback.recordingDurationMs,
             firstSentence: readTitleFirstSentence(feedback.transcript),
           }),

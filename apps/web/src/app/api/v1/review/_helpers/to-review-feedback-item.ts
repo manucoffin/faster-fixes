@@ -4,7 +4,7 @@ import { readVideoSelection } from "@/app/_domains/video/_helpers/read-video-sel
 export const reviewFeedbackSelect = {
   id: true,
   status: true,
-  comment: true,
+  description: true,
   pageUrl: true,
   clickX: true,
   clickY: true,
@@ -24,7 +24,7 @@ export const reviewFeedbackSelect = {
 type ReviewFeedbackRow = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   pageUrl: string | null;
   clickX: number | null;
   clickY: number | null;
@@ -48,7 +48,8 @@ export function toReviewFeedbackItem(
   return {
     id: row.id,
     status: row.status,
-    comment: row.comment,
+    // The review page reads the Description as `comment`.
+    comment: row.description,
     pageUrl: row.pageUrl,
     clickX: row.clickX,
     clickY: row.clickY,

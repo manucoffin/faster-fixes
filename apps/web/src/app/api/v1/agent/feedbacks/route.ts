@@ -4,7 +4,13 @@
  * `_services/` functions below stay transport-agnostic.
  */
 
+import {
+  toLegacyFeedbackDescription,
+  toLegacyFeedbackStatus,
+} from "@/app/_domains/feedback";
 import { formatFeedbackListAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
+import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
+import { NotFoundError } from "@/server/errors/domain-errors";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -15,14 +21,14 @@ import {
 } from "../_services/agent.schema";
 import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../_services/require-agent-auth";
-import { createFeedbacks } from "./_services/create-feedbacks";
+import { resolveProjectId } from "../_helpers/resolve-project-id";
 import { listFeedbacks } from "./_services/list-feedbacks";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -52,13 +58,22 @@ export async function GET(req: NextRequest) {
   const { status, page_url, video: videoId, project, format } = parsed.data;
 
   try {
-    const { projectId, video, items } = await listFeedbacks({
+    const {
+      projectId,
+      video,
+      items: domainItems,
+    } = await listFeedbacks({
       project,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
       status,
       pageUrl: page_url,
       videoId,
     });
+
+    const items = domainItems.map((item) => ({
+      ...item,
+      status: toLegacyFeedbackStatus(item.status),
+    }));
 
     console.info(
       `[agent-api] feedbacks:list tokenId=${agentToken.id} project=${projectId} count=${items.length}`,
@@ -74,7 +89,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...(video ? { video } : {}),
       feedbacks: items.map(
-        ({ videoTitle, narratedRecordingRemoved, ...item }) => item,
+        ({ videoTitle, narratedRecordingRemoved, ...item }) =>
+          toLegacyFeedbackDescription(item),
       ),
       count: items.length,
     });
@@ -89,7 +105,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:create",
-    "agent:write",
+    "write",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -109,13 +125,20 @@ export async function POST(req: NextRequest) {
   const { project, reviewer_name, source, feedbacks } = parsed.data;
 
   try {
-    const result = await createFeedbacks({
-      project,
-      organizationId: agentToken.organization.id,
-      organizationProjects: agentToken.organization.projects,
+    // v1 accepts a Project's public id as well as its internal id.
+    const projectId = resolveProjectId(project, agentToken.projects);
+    if (!projectId) {
+      // No period: this copy is the published agent API contract.
+      throw new NotFoundError("Project not found");
+    }
+
+    const result = await createFeedbackBatch({
+      projectId,
+      projectIds: agentToken.projects.map((covered) => covered.id),
+      organizationId: agentToken.organizationId,
       reviewerName: reviewer_name,
       source,
-      feedbacks,
+      items: feedbacks,
     });
 
     // A plan limit is a transport concern here, not a domain error: the body
@@ -142,7 +165,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         created: result.feedbacks.length,
-        feedbacks: result.feedbacks,
+        feedbacks: result.feedbacks.map((feedback) => ({
+          ...toLegacyFeedbackDescription(feedback),
+          status: toLegacyFeedbackStatus(feedback.status),
+        })),
         reviewer: result.reviewer,
         atLimit: result.atLimit,
       },

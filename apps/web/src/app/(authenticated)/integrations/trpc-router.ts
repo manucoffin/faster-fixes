@@ -49,6 +49,8 @@ import { revokeAgentToken } from "./_services/revoke-agent-token";
 import { RevokeAgentTokenSchema } from "./_services/revoke-agent-token.schema";
 import { selectJiraSite } from "./_services/select-jira-site";
 import { SelectJiraSiteSchema } from "./_services/select-jira-site.schema";
+import { updateAgentToken } from "./_services/update-agent-token";
+import { UpdateAgentTokenSchema } from "./_services/update-agent-token.schema";
 
 // Every denial of this scope reads a loaded row (a membership, or the Jira site
 // list), so all of them live in their service; `protectedProcedure` answers
@@ -71,6 +73,19 @@ export const integrationsRouter = router({
           organizationId: input.organizationId,
           name: input.name,
           scopes: input.scopes,
+          expiry: input.expiry,
+          coversAllProjects: input.coversAllProjects,
+          projectIds: input.projectIds,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    update: protectedProcedure
+      .input(UpdateAgentTokenSchema)
+      .mutation(({ input, ctx }) =>
+        updateAgentToken({
+          organizationId: input.organizationId,
+          tokenId: input.tokenId,
+          name: input.name,
           userId: ctx.session.user.id,
         }),
       ),

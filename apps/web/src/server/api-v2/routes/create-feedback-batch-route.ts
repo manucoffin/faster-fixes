@@ -1,0 +1,229 @@
+import { z } from "@hono/zod-openapi";
+
+import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
+import { getFeedbackBatch } from "@/app/_domains/feedback/_services/get-feedback-batch";
+
+import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { createApiV2Route } from "../create-api-v2-route";
+import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
+import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
+import { ProblemError } from "../problem-error";
+import { FEEDBACK_EXAMPLE } from "./feedback-example";
+import { FeedbackSchema } from "./feedback-schema";
+
+const problemContent = {
+  "application/problem+json": { schema: ProblemSchema },
+};
+
+const FEEDBACK_BATCH_MAX_ITEMS = 100;
+
+const FeedbackBatchItemSchema = z
+  .object({
+    description: z.string().trim().min(1).openapi({
+      description: "What the Reviewer reported.",
+      example: "The save button does nothing.",
+    }),
+    page_url: z.url().openapi({
+      description: "The page the Feedback is about.",
+      example: "https://client.example/settings",
+    }),
+    // Rebuilt on this zod: the domain's enum lacks the `openapi` extension.
+    status: z.enum(FeedbackStatusEnum.options).optional().openapi({
+      description: "The Status to import it with. Defaults to `new`.",
+      example: "new",
+    }),
+    selector: z.string().optional().openapi({
+      description: "The CSS selector of the element the Feedback points at.",
+    }),
+    click_x: z.number().optional(),
+    click_y: z.number().optional(),
+    browser_name: z.string().optional(),
+    browser_version: z.string().optional(),
+    os: z.string().optional(),
+    viewport_width: z.number().int().optional(),
+    viewport_height: z.number().int().optional(),
+    created_at: z.iso.datetime().optional().openapi({
+      description:
+        "ISO 8601. The date the source tool recorded, kept on migration. Defaults to now.",
+      example: "2026-10-02T08:15:00.000Z",
+    }),
+    metadata: z.record(z.string(), z.unknown()).optional().openapi({
+      description:
+        "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only.",
+    }),
+  })
+  .strict()
+  .openapi("FeedbackBatchItem");
+
+const FeedbackBatchCreateSchema = z
+  .object({
+    project: z.string().min(1).openapi({
+      description: "The id of the Project every item goes into.",
+      example: "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    }),
+    reviewer_name: z.string().trim().min(1).max(100).optional().openapi({
+      description:
+        "The Reviewer the items are attributed to, created when the Project has none of that name. Defaults to `Imported feedback`.",
+      example: "Imported from BugHerd",
+    }),
+    source: z.string().trim().min(1).max(50).optional().openapi({
+      description:
+        "The tool the items come from, stored in each item's `metadata.source`.",
+      example: "bugherd",
+    }),
+    items: z
+      .array(FeedbackBatchItemSchema)
+      .min(1)
+      .max(FEEDBACK_BATCH_MAX_ITEMS)
+      .openapi({
+        description: `1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback, imported together or not at all.`,
+      }),
+  })
+  .strict()
+  .openapi("FeedbackBatchCreate");
+
+type FeedbackBatchCreate = z.infer<typeof FeedbackBatchCreateSchema>;
+
+const FeedbackBatchSchema = z
+  .object({
+    data: z.array(FeedbackSchema).openapi({
+      description: "The created Feedback, in the order of `items`.",
+    }),
+  })
+  .openapi("FeedbackBatch");
+
+export const createFeedbackBatchRoute = createApiV2Route({
+  method: "post",
+  path: "/feedbacks/batch",
+  operationId: "createFeedbackBatch",
+  tags: ["Feedback"],
+  summary: "Import Feedback",
+  description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
+  scopes: ["feedbacks:write", "feedbacks:create"],
+  request: {
+    headers: IdempotencyKeyHeaderSchema,
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: FeedbackBatchCreateSchema,
+          example: {
+            project: "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+            source: "bugherd",
+            items: [
+              {
+                description: "The save button does nothing.",
+                page_url: "https://client.example/settings",
+                selector: "#save",
+                created_at: "2026-10-02T08:15:00.000Z",
+              },
+            ],
+          },
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description:
+        "The batch is imported. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+      headers: {
+        "Idempotent-Replayed": {
+          description:
+            "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+          schema: { type: "string", enum: ["true"] },
+        },
+      },
+      content: {
+        "application/json": {
+          schema: FeedbackBatchSchema,
+          example: { data: [FEEDBACK_EXAMPLE] },
+        },
+      },
+    },
+    400: {
+      description:
+        "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+      content: problemContent,
+    },
+    401: {
+      description: "The token is missing, unknown, revoked or expired.",
+      content: problemContent,
+    },
+    403: {
+      description:
+        "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+      content: {
+        "application/problem+json": { schema: PlanLimitProblemSchema },
+      },
+    },
+    404: {
+      description: "No Project with this id among those the token covers.",
+      content: problemContent,
+    },
+    409: {
+      description:
+        "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+      content: problemContent,
+    },
+    422: {
+      description:
+        "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+      content: problemContent,
+    },
+  },
+});
+
+/**
+ * Imports the batch into the covered Project it names and reads the created
+ * Feedback back, in the order they were sent.
+ */
+export async function importFeedbackBatch(
+  { project, reviewer_name, source, items }: FeedbackBatchCreate,
+  apiToken: AuthenticatedApiToken,
+) {
+  const projectIds = apiToken.projects.map(({ id }) => id);
+
+  const result = await createFeedbackBatch({
+    projectId: project,
+    projectIds,
+    organizationId: apiToken.organizationId,
+    reviewerName: reviewer_name,
+    source,
+    items: items.map((item) => ({
+      description: item.description,
+      pageUrl: item.page_url,
+      status: item.status,
+      selector: item.selector,
+      clickX: item.click_x,
+      clickY: item.click_y,
+      browserName: item.browser_name,
+      browserVersion: item.browser_version,
+      os: item.os,
+      viewportWidth: item.viewport_width,
+      viewportHeight: item.viewport_height,
+      createdAt: item.created_at,
+      metadata: item.metadata,
+    })),
+  });
+
+  if (result.limitExceeded) {
+    const room = Math.max(result.limit - result.current, 0);
+    throw new ProblemError({
+      status: 403,
+      code: "plan_limit_reached",
+      detail: `This import would take the Organization past its Plan's ceiling of ${result.limit} Feedback, ${result.current} of which are used. Import ${room} Feedback or fewer, or upgrade the Plan.`,
+      extensions: {
+        resource: "feedbacks",
+        limit: result.limit,
+        current: result.current,
+      },
+    });
+  }
+
+  return getFeedbackBatch({
+    feedbackIds: result.feedbacks.map(({ id }) => id),
+    projectIds,
+  });
+}

@@ -1,0 +1,2763 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Faster Fixes API",
+    "version": "2",
+    "description": "The public API of Faster Fixes, version 2. Every request authenticates with an API token created in the dashboard."
+  },
+  "tags": [
+    {
+      "name": "Feedback",
+      "description": "What a Reviewer reported on a page or a Video, and its Status."
+    },
+    {
+      "name": "Organization",
+      "description": "The Organization a token belongs to, its Plan, its ceilings and its request budget."
+    },
+    {
+      "name": "Token",
+      "description": "The API token a request authenticates with."
+    },
+    {
+      "name": "Video",
+      "description": "A file uploaded into a Project for Reviewers to give Feedback on."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API token, created in the dashboard."
+      }
+    },
+    "headers": {
+      "X-RateLimit-Limit": {
+        "description": "The hourly ceiling of the counter the request was charged to: reads for a `GET`, writes otherwise. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 10000
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Requests left on that counter in the current window. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 9873
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "When the current window ends, in seconds since the Unix epoch. Absent on a self-hosted instance.",
+        "schema": {
+          "type": "integer",
+          "example": 1797238800
+        }
+      }
+    },
+    "schemas": {
+      "Token": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00"
+          },
+          "name": {
+            "type": "string",
+            "example": "Release bot"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the token may do.",
+            "example": [
+              "feedbacks:read",
+              "feedbacks:write"
+            ]
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Projects the token reaches, or `null` when it reaches every Project of the Organization, future ones included.",
+            "example": [
+              "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. `null` when the token never expires. Past this date the token answers `401`.",
+            "example": "2027-03-01T09:30:00.000Z"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-01T09:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "projects",
+          "expires_at",
+          "created_at"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Unauthorized"
+          },
+          "status": {
+            "type": "integer",
+            "example": 401
+          },
+          "detail": {
+            "type": "string",
+            "example": "The API token is missing, unknown, revoked or expired."
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable, `snake_case` value to test in client code.",
+            "example": "unauthorized"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "The `X-Request-Id` of the response. Quote it when contacting support.",
+            "example": "0f8fad5b-d9cb-469f-a165-70867728950e"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemFieldError"
+            },
+            "description": "One entry per faulty field, on validation failures only."
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "request_id"
+        ]
+      },
+      "ProblemFieldError": {
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "type": "string",
+            "description": "Where the faulty value is: a JSON Pointer into the body (`#/items/0/title`), `?name` for a query parameter, `param:name` for a path parameter.",
+            "example": "#/title"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable, `snake_case` reason for this field.",
+            "example": "required"
+          },
+          "detail": {
+            "type": "string",
+            "description": "A sentence explaining the problem with this field.",
+            "example": "This field is required."
+          }
+        },
+        "required": [
+          "pointer",
+          "code",
+          "detail"
+        ]
+      },
+      "RateLimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "retry_after": {
+                "type": "integer",
+                "description": "Seconds to wait before retrying, the value of the `Retry-After` header.",
+                "example": 1800
+              }
+            },
+            "required": [
+              "retry_after"
+            ]
+          }
+        ]
+      },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Studio"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro",
+              "agency"
+            ],
+            "description": "The Plan the Organization is on. A self-hosted instance reports `agency`.",
+            "example": "pro"
+          },
+          "projects": {
+            "$ref": "#/components/schemas/Ceiling"
+          },
+          "members": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ceiling"
+              },
+              {
+                "description": "The Members ceiling."
+              }
+            ]
+          },
+          "request_budget": {
+            "$ref": "#/components/schemas/RequestBudget"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "plan",
+          "projects",
+          "members",
+          "request_budget"
+        ]
+      },
+      "Ceiling": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The Plan's ceiling, or `null` where there is none, so always on a self-hosted instance.",
+            "example": 5
+          },
+          "used": {
+            "type": "integer",
+            "description": "How much of it is used.",
+            "example": 3
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "description": "The Projects ceiling."
+      },
+      "RequestBudget": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "$ref": "#/components/schemas/RequestCounter"
+          },
+          "writes": {
+            "$ref": "#/components/schemas/RequestCounter"
+          }
+        },
+        "required": [
+          "reads",
+          "writes"
+        ],
+        "description": "The two hourly counters every API token of the Organization shares, on v1 and v2: a `GET` is a read, any other method a write."
+      },
+      "RequestCounter": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Requests allowed per hour, or `null` on a self-hosted instance, which has no request budget.",
+            "example": 10000
+          },
+          "used": {
+            "type": "integer",
+            "description": "Requests counted in the current window.",
+            "example": 127
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. When the current window ends, or `null` when no request opened one.",
+            "example": "2026-12-14T10:30:00.000Z"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "resets_at"
+        ]
+      },
+      "FeedbackList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "Feedback": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status. Ignore a value you do not know: more may be added.",
+            "example": "new"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the Reviewer wrote.",
+            "example": "The save button does nothing."
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ReviewerSummary"
+          },
+          "video_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Video of a video Feedback; `null` on a page Feedback."
+          },
+          "page_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page of a page Feedback; `null` on a video Feedback."
+          },
+          "selection": {
+            "$ref": "#/components/schemas/FeedbackSelection"
+          },
+          "selector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The CSS selector of the element the Reviewer pointed at."
+          },
+          "click_x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "click_y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "viewport_width": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "viewport_height": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "browser_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "browser_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screenshot_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A signed, short-lived link to the Screenshot."
+          },
+          "metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {},
+            "description": "The page context the Widget captured, as it sent it. `null` on a video Feedback."
+          },
+          "diagnostic_trail": {
+            "$ref": "#/components/schemas/DiagnosticTrail"
+          },
+          "custom_metadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The key/value pairs the host site declared, keys as declared. `null` on a video Feedback."
+          },
+          "recording": {
+            "$ref": "#/components/schemas/FeedbackRecording"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-04T09:12:33.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "description",
+          "project",
+          "reviewer",
+          "video_id",
+          "page_url",
+          "selection",
+          "selector",
+          "click_x",
+          "click_y",
+          "viewport_width",
+          "viewport_height",
+          "browser_name",
+          "browser_version",
+          "os",
+          "screenshot_url",
+          "metadata",
+          "diagnostic_trail",
+          "custom_metadata",
+          "recording",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "name": {
+            "type": "string",
+            "example": "Marketing site"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ReviewerSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dana"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "FeedbackSelection": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "start_ms": {
+            "type": "integer",
+            "description": "Where the Selection starts in the Video, in milliseconds."
+          },
+          "end_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Where it ends; `null` for an instant."
+          },
+          "point": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "description": "A point on the frame, normalized 0 to 1."
+          },
+          "area": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "description": "An area on the frame, normalized 0 to 1."
+          }
+        },
+        "required": [
+          "start_ms",
+          "end_ms",
+          "point",
+          "area"
+        ],
+        "description": "Where a video Feedback points: a time range or an instant, and optionally a point or an area of the frame."
+      },
+      "DiagnosticTrail": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "console": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "example": "error"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                },
+                "count": {
+                  "type": "integer",
+                  "description": "How many consecutive identical messages this entry stands for."
+                }
+              },
+              "required": [
+                "level",
+                "message",
+                "occurred_at",
+                "count"
+              ]
+            }
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "example": "POST"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "duration_ms": {
+                  "type": "number"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                }
+              },
+              "required": [
+                "method",
+                "url",
+                "status",
+                "duration_ms",
+                "occurred_at"
+              ]
+            }
+          },
+          "left_out": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "console": {
+                "type": "integer"
+              },
+              "network": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "console",
+              "network"
+            ],
+            "description": "Entries left out of each stream to keep the trail within its budget."
+          }
+        },
+        "required": [
+          "console",
+          "network",
+          "left_out"
+        ],
+        "description": "The console messages and network requests the Widget captured on the page."
+      },
+      "FeedbackRecording": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "narrated"
+            ],
+            "description": "`automatic`: the page's last moments before the Selection. `narrated`: a Recording the Reviewer narrated, the subject of the Feedback."
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "readable": {
+            "type": "boolean",
+            "description": "`false` when the file could not be read; `steps` is then empty."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC."
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "`load`, `click`, `input`, `select`, `submit`, `navigation`, `scroll`, `resize` or `selection`. Ignore a value you do not know.",
+                  "example": "click"
+                },
+                "occurred_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601, UTC."
+                },
+                "offset_ms": {
+                  "type": "number",
+                  "description": "Zero or negative, relative to the end of the Recording."
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "selector": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gap_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "On a narrated Recording's load after the first: the milliseconds not recorded before it. `null` otherwise."
+                }
+              },
+              "required": [
+                "type",
+                "occurred_at",
+                "offset_ms",
+                "label",
+                "selector",
+                "detail",
+                "gap_ms"
+              ]
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "A signed, short-lived link to the Recording's events file."
+          },
+          "transcript": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "description": "`pending`, `ready`, `empty` or `unavailable`. Ignore a value you do not know."
+              },
+              "language": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sentences": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ISO 8601, UTC."
+                    },
+                    "ended_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ISO 8601, UTC."
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "started_at",
+                    "ended_at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "state",
+              "language",
+              "sentences"
+            ],
+            "description": "The transcript of a narrated Recording; `null` on an automatic one or when the instance does not transcribe."
+          }
+        },
+        "required": [
+          "form",
+          "duration_ms",
+          "readable",
+          "started_at",
+          "ended_at",
+          "steps",
+          "url",
+          "transcript"
+        ],
+        "description": "The Recording of the Feedback, with its steps."
+      },
+      "FeedbackMarkdown": {
+        "type": "string",
+        "description": "The Feedback as Markdown. Its layout is not part of the contract and may change without notice."
+      },
+      "FeedbackUpdate": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status to set. Absent leaves it unchanged; it cannot be cleared.",
+            "example": "resolved"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeedbackBatch": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "description": "The created Feedback, in the order of `items`."
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PlanLimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "On `plan_limit_reached`: the ceiling reached, such as `feedbacks`.",
+                "example": "feedbacks"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: the Plan's ceiling.",
+                "example": 5000
+              },
+              "current": {
+                "type": "integer",
+                "description": "On `plan_limit_reached`: how much of it is used.",
+                "example": 4990
+              }
+            }
+          }
+        ]
+      },
+      "FeedbackBatchCreate": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the Project every item goes into.",
+            "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The Reviewer the items are attributed to, created when the Project has none of that name. Defaults to `Imported feedback`.",
+            "example": "Imported from BugHerd"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "The tool the items come from, stored in each item's `metadata.source`.",
+            "example": "bugherd"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackBatchItem"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "1 to 100 Feedback, imported together or not at all."
+          }
+        },
+        "required": [
+          "project",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "FeedbackBatchItem": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the Reviewer reported.",
+            "example": "The save button does nothing."
+          },
+          "page_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The page the Feedback is about.",
+            "example": "https://client.example/settings"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status to import it with. Defaults to `new`.",
+            "example": "new"
+          },
+          "selector": {
+            "type": "string",
+            "description": "The CSS selector of the element the Feedback points at."
+          },
+          "click_x": {
+            "type": "number"
+          },
+          "click_y": {
+            "type": "number"
+          },
+          "browser_name": {
+            "type": "string"
+          },
+          "browser_version": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "viewport_width": {
+            "type": "integer"
+          },
+          "viewport_height": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601. The date the source tool recorded, kept on migration. Defaults to now.",
+            "example": "2026-10-02T08:15:00.000Z"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only."
+          }
+        },
+        "required": [
+          "description",
+          "page_url"
+        ],
+        "additionalProperties": false
+      },
+      "VideoList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Video"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "Video": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+          },
+          "title": {
+            "type": "string",
+            "description": "The title shown to Reviewers.",
+            "example": "Launch teaser, cut 3"
+          },
+          "filename": {
+            "type": "string",
+            "description": "The name of the uploaded file.",
+            "example": "teaser-cut-3.mp4"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The length, in milliseconds; `null` when it was not read.",
+            "example": 92000
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The frame width, in pixels; `null` when it was not read.",
+            "example": 1920
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The frame height, in pixels; `null` when it was not read.",
+            "example": 1080
+          },
+          "annotations_open": {
+            "type": "boolean",
+            "description": "Whether Reviewers may still give Feedback on the Video.",
+            "example": true
+          },
+          "open_feedback_count": {
+            "type": "integer",
+            "description": "How many of its Feedback are `new` or `in_progress`.",
+            "example": 4
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-03T14:20:00.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-11-04T09:12:33.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "filename",
+          "duration_ms",
+          "width",
+          "height",
+          "annotations_open",
+          "open_feedback_count",
+          "project",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v2/token": {
+      "get": {
+        "operationId": "getToken",
+        "tags": [
+          "Token"
+        ],
+        "summary": "Read the calling token",
+        "description": "Returns the API token the request authenticates with: its name, its scopes, the Projects it reaches and its expiry. Any token may call it. The secret is never returned.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The calling token.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00",
+                  "name": "Release bot",
+                  "scopes": [
+                    "feedbacks:read",
+                    "feedbacks:write"
+                  ],
+                  "projects": [
+                    "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+                  ],
+                  "expires_at": "2027-03-01T09:30:00.000Z",
+                  "created_at": "2026-12-01T09:30:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/organization": {
+      "get": {
+        "operationId": "getOrganization",
+        "tags": [
+          "Organization"
+        ],
+        "summary": "Read the Organization",
+        "description": "Returns the Organization the token belongs to, its Plan, each ceiling of the Plan with what is used, and the request budget of the current hour. Any token may call it. A tool can read it to warn before a ceiling or the budget is reached.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Organization.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+                  "name": "Acme Studio",
+                  "plan": "pro",
+                  "projects": {
+                    "limit": 5,
+                    "used": 3
+                  },
+                  "members": {
+                    "limit": 5,
+                    "used": 2
+                  },
+                  "request_budget": {
+                    "reads": {
+                      "limit": 10000,
+                      "used": 127,
+                      "resets_at": "2026-12-14T10:30:00.000Z"
+                    },
+                    "writes": {
+                      "limit": 3000,
+                      "used": 0,
+                      "resets_at": null
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks": {
+      "get": {
+        "operationId": "listFeedbacks",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "List Feedback",
+        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL or Video. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+              "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            },
+            "required": false,
+            "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+            "name": "project",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Statuses, comma-separated: `new`, `in_progress`, `resolved`, `archived`.",
+              "example": "new,in_progress"
+            },
+            "required": false,
+            "description": "One or several Statuses, comma-separated: `new`, `in_progress`, `resolved`, `archived`.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several page URLs, comma-separated, matched exactly. Cannot be combined with `video`.",
+              "example": "https://client.example/settings"
+            },
+            "required": false,
+            "description": "One or several page URLs, comma-separated, matched exactly. Cannot be combined with `video`.",
+            "name": "page_url",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Video ids, comma-separated. Cannot be combined with `page_url`.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+            },
+            "required": false,
+            "description": "One or several Video ids, comma-separated. Cannot be combined with `page_url`.",
+            "name": "video",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json",
+              "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+              "example": "json"
+            },
+            "required": false,
+            "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Feedback.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "status": "new",
+                      "description": "The save button does nothing.",
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "reviewer": {
+                        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                        "name": "Dana"
+                      },
+                      "video_id": null,
+                      "page_url": "https://client.example/settings",
+                      "selection": null,
+                      "selector": "#save",
+                      "click_x": 412,
+                      "click_y": 230,
+                      "viewport_width": 1280,
+                      "viewport_height": 800,
+                      "browser_name": "Chrome",
+                      "browser_version": "142",
+                      "os": "macOS",
+                      "screenshot_url": "https://assets.example/screenshots/abc.png",
+                      "metadata": {
+                        "elementDescription": "button \"Save\""
+                      },
+                      "diagnostic_trail": {
+                        "console": [
+                          {
+                            "level": "error",
+                            "message": "Save failed",
+                            "occurred_at": "2026-11-04T09:12:30.000Z",
+                            "count": 1
+                          }
+                        ],
+                        "network": [
+                          {
+                            "method": "POST",
+                            "url": "https://client.example/api/settings",
+                            "status": 500,
+                            "duration_ms": 120,
+                            "occurred_at": "2026-11-04T09:12:29.880Z"
+                          }
+                        ],
+                        "left_out": null
+                      },
+                      "custom_metadata": {
+                        "plan": "pro"
+                      },
+                      "recording": null,
+                      "created_at": "2026-11-04T09:12:33.000Z",
+                      "updated_at": "2026-11-05T14:02:10.000Z"
+                    }
+                  ],
+                  "next_cursor": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIiwiaWQiOiIxMTExIn0"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackList"
+                }
+              },
+              "text/markdown": {
+                "example": "## Feedback 11111111-1111-4111-8111-111111111111\n\n> The save button does nothing.",
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackMarkdown"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/{id}": {
+      "get": {
+        "operationId": "getFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Read a Feedback",
+        "description": "Returns one Feedback with everything needed to act on it: the Reviewer's description, where it was given, the page context, the diagnostic trail and the Recording with its steps. A Feedback of a Project the token does not cover answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json",
+              "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+              "example": "json"
+            },
+            "required": false,
+            "description": "`markdown` returns the Feedback as Markdown, to put in a prompt as it is. Its layout may change without notice.",
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Feedback.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "status": "new",
+                  "description": "The save button does nothing.",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "reviewer": {
+                    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                    "name": "Dana"
+                  },
+                  "video_id": null,
+                  "page_url": "https://client.example/settings",
+                  "selection": null,
+                  "selector": "#save",
+                  "click_x": 412,
+                  "click_y": 230,
+                  "viewport_width": 1280,
+                  "viewport_height": 800,
+                  "browser_name": "Chrome",
+                  "browser_version": "142",
+                  "os": "macOS",
+                  "screenshot_url": "https://assets.example/screenshots/abc.png",
+                  "metadata": {
+                    "elementDescription": "button \"Save\""
+                  },
+                  "diagnostic_trail": {
+                    "console": [
+                      {
+                        "level": "error",
+                        "message": "Save failed",
+                        "occurred_at": "2026-11-04T09:12:30.000Z",
+                        "count": 1
+                      }
+                    ],
+                    "network": [
+                      {
+                        "method": "POST",
+                        "url": "https://client.example/api/settings",
+                        "status": 500,
+                        "duration_ms": 120,
+                        "occurred_at": "2026-11-04T09:12:29.880Z"
+                      }
+                    ],
+                    "left_out": null
+                  },
+                  "custom_metadata": {
+                    "plan": "pro"
+                  },
+                  "recording": null,
+                  "created_at": "2026-11-04T09:12:33.000Z",
+                  "updated_at": "2026-11-05T14:02:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              },
+              "text/markdown": {
+                "example": "## Feedback 11111111-1111-4111-8111-111111111111\n\n> The save button does nothing.",
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackMarkdown"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Update a Feedback",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` is the only field that can be changed. The change is attributed to the Agent. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. A token holding only the legacy `feedbacks:update_status` may change `status` and nothing else. `application/json` is accepted as well.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:update_status"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Feedback.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": true,
+            "description": "The id of the Feedback.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "example": {
+                "status": "resolved"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Feedback, after the change.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "status": "resolved",
+                  "description": "The save button does nothing.",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "reviewer": {
+                    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                    "name": "Dana"
+                  },
+                  "video_id": null,
+                  "page_url": "https://client.example/settings",
+                  "selection": null,
+                  "selector": "#save",
+                  "click_x": 412,
+                  "click_y": 230,
+                  "viewport_width": 1280,
+                  "viewport_height": 800,
+                  "browser_name": "Chrome",
+                  "browser_version": "142",
+                  "os": "macOS",
+                  "screenshot_url": "https://assets.example/screenshots/abc.png",
+                  "metadata": {
+                    "elementDescription": "button \"Save\""
+                  },
+                  "diagnostic_trail": {
+                    "console": [
+                      {
+                        "level": "error",
+                        "message": "Save failed",
+                        "occurred_at": "2026-11-04T09:12:30.000Z",
+                        "count": 1
+                      }
+                    ],
+                    "network": [
+                      {
+                        "method": "POST",
+                        "url": "https://client.example/api/settings",
+                        "status": 500,
+                        "duration_ms": 120,
+                        "occurred_at": "2026-11-04T09:12:29.880Z"
+                      }
+                    ],
+                    "left_out": null
+                  },
+                  "custom_metadata": {
+                    "plan": "pro"
+                  },
+                  "recording": null,
+                  "created_at": "2026-11-04T09:12:33.000Z",
+                  "updated_at": "2026-11-05T14:02:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, or a `status` that is not a v2 Status.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Feedback with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/feedbacks/batch": {
+      "post": {
+        "operationId": "createFeedbackBatch",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Import Feedback",
+        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "feedbacks:create"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                "source": "bugherd",
+                "items": [
+                  {
+                    "description": "The save button does nothing.",
+                    "page_url": "https://client.example/settings",
+                    "selector": "#save",
+                    "created_at": "2026-10-02T08:15:00.000Z"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackBatchCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The batch is imported. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "status": "new",
+                      "description": "The save button does nothing.",
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "reviewer": {
+                        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                        "name": "Dana"
+                      },
+                      "video_id": null,
+                      "page_url": "https://client.example/settings",
+                      "selection": null,
+                      "selector": "#save",
+                      "click_x": 412,
+                      "click_y": 230,
+                      "viewport_width": 1280,
+                      "viewport_height": 800,
+                      "browser_name": "Chrome",
+                      "browser_version": "142",
+                      "os": "macOS",
+                      "screenshot_url": "https://assets.example/screenshots/abc.png",
+                      "metadata": {
+                        "elementDescription": "button \"Save\""
+                      },
+                      "diagnostic_trail": {
+                        "console": [
+                          {
+                            "level": "error",
+                            "message": "Save failed",
+                            "occurred_at": "2026-11-04T09:12:30.000Z",
+                            "count": 1
+                          }
+                        ],
+                        "network": [
+                          {
+                            "method": "POST",
+                            "url": "https://client.example/api/settings",
+                            "status": 500,
+                            "duration_ms": 120,
+                            "occurred_at": "2026-11-04T09:12:29.880Z"
+                          }
+                        ],
+                        "left_out": null
+                      },
+                      "custom_metadata": {
+                        "plan": "pro"
+                      },
+                      "recording": null,
+                      "created_at": "2026-11-04T09:12:33.000Z",
+                      "updated_at": "2026-11-05T14:02:10.000Z"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackBatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid, has no item or more than 100. Each faulty item is pointed at in `errors`; nothing is imported.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project with this id among those the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/videos": {
+      "get": {
+        "operationId": "listVideos",
+        "tags": [
+          "Video"
+        ],
+        "summary": "List Videos",
+        "description": "Returns a page of the Videos of every Project the token covers, newest first by default, narrowed by Project. A Video still uploading is not listed. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+              "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            },
+            "required": false,
+            "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers; a Project outside them adds nothing.",
+            "name": "project",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Videos.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f",
+                      "title": "Launch teaser, cut 3",
+                      "filename": "teaser-cut-3.mp4",
+                      "duration_ms": 92000,
+                      "width": 1920,
+                      "height": 1080,
+                      "annotations_open": true,
+                      "open_feedback_count": 4,
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "created_at": "2026-11-03T14:20:00.000Z",
+                      "updated_at": "2026-11-04T09:12:33.000Z"
+                    }
+                  ],
+                  "next_cursor": "eyJ2IjoiMjAyNi0xMS0wM1QxNDoyMDowMC4wMDBaIiwiaWQiOiI1YjdkIn0"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/VideoList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/videos/{id}": {
+      "get": {
+        "operationId": "getVideo",
+        "tags": [
+          "Video"
+        ],
+        "summary": "Read a Video",
+        "description": "Returns one Video with its Project and the count of its open Feedback. List its Feedback with `GET /feedbacks?video={id}`. A Video of a Project the token does not cover, or still uploading, answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Video.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+            },
+            "required": true,
+            "description": "The id of the Video.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Video.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f",
+                  "title": "Launch teaser, cut 3",
+                  "filename": "teaser-cut-3.mp4",
+                  "duration_ms": 92000,
+                  "width": 1920,
+                  "height": 1080,
+                  "annotations_open": true,
+                  "open_feedback_count": 4,
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "created_at": "2026-11-03T14:20:00.000Z",
+                  "updated_at": "2026-11-04T09:12:33.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Video with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

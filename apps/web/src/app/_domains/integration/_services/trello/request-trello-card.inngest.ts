@@ -73,7 +73,7 @@ function readFeedback(feedbackId: string) {
     where: { id: feedbackId },
     select: {
       // What the wait reads: a declared Recording, and a title to wait for.
-      comment: true,
+      description: true,
       recording: { select: { key: true } },
       recordingForm: true,
       transcript: { select: { state: true } },

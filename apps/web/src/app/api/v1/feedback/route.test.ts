@@ -76,7 +76,7 @@ const CREATED_AT = new Date("2026-01-02T03:04:05.000Z");
 const createdFeedbackRow = {
   id: "feedback_1",
   status: "new",
-  comment: validFeedbackPayload.comment,
+  description: validFeedbackPayload.comment,
   pageUrl: validFeedbackPayload.pageUrl,
   clickX: 12,
   clickY: 34,
@@ -326,7 +326,7 @@ describe("POST /api/v1/feedback", () => {
         data: expect.objectContaining({
           projectId: PROJECT_ID,
           reviewerId: REVIEWER_ID,
-          comment: validFeedbackPayload.comment,
+          description: validFeedbackPayload.comment,
           pageUrl: validFeedbackPayload.pageUrl,
           screenshotId: undefined,
         }),
@@ -744,12 +744,24 @@ describe("GET /api/v1/feedback", () => {
     });
   });
 
+  it("publishes an Archived Feedback as closed, the word the Widget hides", async () => {
+    widgetApiPrisma.feedback.findMany.mockResolvedValue([
+      { ...listedFeedbackRow, status: "archived" },
+    ]);
+
+    const response = await GET(widgetRequest(ROUTE_URL));
+
+    await expect(response.json()).resolves.toMatchObject({
+      feedback: [{ id: "feedback_1", status: "closed" }],
+    });
+  });
+
   it("gives a Feedback about a narrated Recording its duration, and no other Feedback one", async () => {
     widgetApiPrisma.feedback.findMany.mockResolvedValue([
       {
         ...listedFeedbackRow,
         id: "feedback_narrated",
-        comment: "",
+        description: "",
         clickX: null,
         clickY: null,
         selector: null,

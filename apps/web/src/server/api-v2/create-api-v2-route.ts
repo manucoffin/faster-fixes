@@ -1,0 +1,138 @@
+import { createRoute, type RouteConfig } from "@hono/zod-openapi";
+
+import type { ApiTokenScope } from "../api-tokens/has-api-token-scope";
+import { RATE_LIMIT_HEADERS } from "./charge-request-budget";
+import { RateLimitProblemSchema } from "./problem";
+import { requireApiTokenScope } from "./require-api-token-scope";
+
+/** One tag per resource: the group of the operation in the reference. */
+export const API_V2_TAGS = [
+  {
+    name: "Feedback",
+    description:
+      "What a Reviewer reported on a page or a Video, and its Status.",
+  },
+  {
+    name: "Organization",
+    description:
+      "The Organization a token belongs to, its Plan, its ceilings and its request budget.",
+  },
+  {
+    name: "Token",
+    description: "The API token a request authenticates with.",
+  },
+  {
+    name: "Video",
+    description:
+      "A file uploaded into a Project for Reviewers to give Feedback on.",
+  },
+] as const;
+
+type ApiV2Tag = (typeof API_V2_TAGS)[number]["name"];
+
+export const BEARER_AUTH_SCHEME = "bearerAuth";
+
+/**
+ * The `X-RateLimit-*` headers, registered once as components by the app: on
+ * the cloud every authenticated response carries them.
+ */
+export const RATE_LIMIT_HEADER_COMPONENTS = {
+  [RATE_LIMIT_HEADERS.limit]: {
+    description:
+      "The hourly ceiling of the counter the request was charged to: reads for a `GET`, writes otherwise. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 10000 },
+  },
+  [RATE_LIMIT_HEADERS.remaining]: {
+    description:
+      "Requests left on that counter in the current window. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 9873 },
+  },
+  [RATE_LIMIT_HEADERS.reset]: {
+    description:
+      "When the current window ends, in seconds since the Unix epoch. Absent on a self-hosted instance.",
+    schema: { type: "integer" as const, example: 1797238800 },
+  },
+};
+
+const rateLimitHeaderRefs = Object.fromEntries(
+  Object.keys(RATE_LIMIT_HEADER_COMPONENTS).map((name) => [
+    name,
+    { $ref: `#/components/headers/${name}` },
+  ]),
+);
+
+/** The `429` every authenticated operation may answer. */
+const rateLimitedResponse = {
+  description:
+    "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+  headers: {
+    "Retry-After": {
+      description: "Seconds to wait before retrying.",
+      schema: { type: "integer" as const, example: 1800 },
+    },
+    ...rateLimitHeaderRefs,
+  },
+  content: {
+    "application/problem+json": { schema: RateLimitProblemSchema },
+  },
+};
+
+/** Adds the rate-limit headers to every response but the `401`, which is never charged. */
+function withRateLimitHeaders(responses: RouteConfig["responses"]) {
+  return Object.fromEntries(
+    Object.entries(responses).map(([status, response]) => [
+      status,
+      status === "401" || "$ref" in response
+        ? response
+        : {
+            ...response,
+            headers: { ...rateLimitHeaderRefs, ...response.headers },
+          },
+    ]),
+  );
+}
+
+type ApiV2RouteConfig = Omit<
+  RouteConfig,
+  "security" | "middleware" | "tags" | "operationId" | "summary" | "description"
+> & {
+  operationId: string;
+  summary: string;
+  description: string;
+  tags: [ApiV2Tag];
+  /**
+   * Any one of these lets a token call the operation; an empty list lets any
+   * token call it. The only declaration of the route's scopes: it becomes the
+   * operation's `security` in the OpenAPI document, which the scope check
+   * reads back from the route.
+   */
+  scopes: readonly ApiTokenScope[];
+};
+
+/**
+ * Declares a v2 route. The metadata the reference needs (`operationId`,
+ * summary, description, one tag, scopes) is required by the type, so a route
+ * cannot be registered without it.
+ */
+export function createApiV2Route<
+  P extends string,
+  R extends ApiV2RouteConfig & { path: P },
+>({ scopes, ...route }: R) {
+  // OpenAPI 3.1 lets a non-OAuth scheme list the roles it requires, and
+  // alternative requirement objects mean "any one of".
+  const security =
+    scopes.length === 0
+      ? [{ [BEARER_AUTH_SCHEME]: [] }]
+      : scopes.map((scope) => ({ [BEARER_AUTH_SCHEME]: [scope] }));
+
+  return createRoute({
+    ...route,
+    // Typed as declared: the documentation-only additions change no body.
+    responses: {
+      ...withRateLimitHeaders(route.responses),
+      429: rateLimitedResponse,
+    } as R["responses"],
+    security,
+    middleware: [requireApiTokenScope(security)] as const,
+  });
+}

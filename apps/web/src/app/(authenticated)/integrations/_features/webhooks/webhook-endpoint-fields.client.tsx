@@ -1,10 +1,6 @@
 "use client";
 
 import type { WebhookEndpointFieldsInput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
-import { useActiveOrganization } from "@/lib/auth";
-import { useTRPC } from "@/lib/trpc/trpc-client";
-import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
-import { useQuery } from "@tanstack/react-query";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   FormControl,
@@ -16,12 +12,8 @@ import {
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@workspace/ui/components/radio-group";
-import { Skeleton } from "@workspace/ui/components/skeleton";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useFormContext } from "react-hook-form";
+import { ProjectCoverageFields } from "../project-coverage/project-coverage-fields.client";
 import { WEBHOOK_EVENT_TYPE_OPTIONS } from "./webhook-event-type-options";
 
 type WebhookEndpointFieldsProps = {
@@ -36,7 +28,6 @@ export function WebhookEndpointFields({
   disabled,
 }: WebhookEndpointFieldsProps) {
   const { control } = useFormContext<WebhookEndpointFieldsInput>();
-  const coversAllProjects = useWatch({ control, name: "coversAllProjects" });
 
   return (
     <div className="flex flex-col gap-5">
@@ -124,119 +115,7 @@ export function WebhookEndpointFields({
         )}
       />
 
-      <FormField
-        control={control}
-        name="coversAllProjects"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Projects</FormLabel>
-            <FormControl>
-              <RadioGroup
-                value={field.value ? "all" : "chosen"}
-                onValueChange={(value) => field.onChange(value === "all")}
-                disabled={disabled}
-              >
-                <div className="flex items-start gap-2">
-                  <RadioGroupItem
-                    value="all"
-                    id="webhook-projects-all"
-                    className="mt-0.5"
-                  />
-                  <Label
-                    htmlFor="webhook-projects-all"
-                    className="flex flex-col items-start gap-0.5 font-normal"
-                  >
-                    All projects
-                    <span className="text-xs text-muted-foreground">
-                      Includes projects created later.
-                    </span>
-                  </Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value="chosen" id="webhook-projects-chosen" />
-                  <Label
-                    htmlFor="webhook-projects-chosen"
-                    className="font-normal"
-                  >
-                    Selected projects
-                  </Label>
-                </div>
-              </RadioGroup>
-            </FormControl>
-          </FormItem>
-        )}
-      />
-
-      {!coversAllProjects && <ProjectChoices disabled={disabled} />}
+      <ProjectCoverageFields idPrefix="webhook" disabled={disabled} />
     </div>
-  );
-}
-
-function ProjectChoices({ disabled }: WebhookEndpointFieldsProps) {
-  const trpc = useTRPC();
-  const { data: activeOrg } = useActiveOrganization();
-  const { control } = useFormContext<WebhookEndpointFieldsInput>();
-
-  const projectsQuery = useQuery(
-    trpc.authenticated.projects.list.queryOptions(
-      { organizationId: activeOrg?.id ?? "" },
-      { enabled: !!activeOrg?.id },
-    ),
-  );
-
-  return (
-    <FormField
-      control={control}
-      name="projectIds"
-      render={({ field }) => (
-        <FormItem className="ml-6">
-          {matchQueryStatus(projectsQuery, {
-            Loading: (
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-5 w-32" />
-              </div>
-            ),
-            Errored: (
-              <p className="text-sm text-muted-foreground">
-                Projects could not be loaded. Try again later.
-              </p>
-            ),
-            Empty: (
-              <p className="text-sm text-muted-foreground">
-                This organization has no projects yet.
-              </p>
-            ),
-            Success: ({ data }) => (
-              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
-                {data.map((project) => (
-                  <div key={project.id} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`webhook-project-${project.id}`}
-                      checked={field.value.includes(project.id)}
-                      disabled={disabled}
-                      onCheckedChange={(checked) =>
-                        field.onChange(
-                          checked
-                            ? [...field.value, project.id]
-                            : field.value.filter((id) => id !== project.id),
-                        )
-                      }
-                    />
-                    <Label
-                      htmlFor={`webhook-project-${project.id}`}
-                      className="truncate font-normal"
-                    >
-                      {project.name}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            ),
-          })}
-          <FormMessage />
-        </FormItem>
-      )}
-    />
   );
 }

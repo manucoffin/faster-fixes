@@ -23,7 +23,7 @@ const noRecording = {
 const pageFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   startMs: null,
   endMs: null,
@@ -53,7 +53,7 @@ const pageFeedback = {
 const videoFeedback = {
   ...pageFeedback,
   id: "feedback_2",
-  comment: "The logo jumps when the menu opens",
+  description: "The logo jumps when the menu opens",
   videoId: "video_1",
   startMs: 12_340,
   endMs: null,
@@ -81,7 +81,7 @@ const sentences = [
 const narratedFeedback = {
   ...pageFeedback,
   id: "feedback_3",
-  comment: "",
+  description: "",
   recordingId: "recording_1",
   recordingDurationMs: 4_000,
   recordingFormatVersion: 1,
@@ -102,8 +102,8 @@ const createdEvent = {
 
 function statusChangedEvent(
   overrides: Partial<{
-    status: "new" | "in_progress" | "resolved" | "closed";
-    previousStatus: "new" | "in_progress" | "resolved" | "closed";
+    status: "new" | "in_progress" | "resolved" | "archived";
+    previousStatus: "new" | "in_progress" | "resolved" | "archived";
     actor: "user" | "agent" | "tracker";
   }> = {},
 ) {
@@ -296,13 +296,13 @@ describe("buildWebhookEventPayload", () => {
   it("publishes Archived as closed, for the Status and the previous Status", () => {
     const archived = buildWebhookEventPayload({
       feedback: pageFeedback,
-      event: statusChangedEvent({ status: "closed", previousStatus: "new" }),
+      event: statusChangedEvent({ status: "archived", previousStatus: "new" }),
       screenshotUrl: null,
       baseUrl: BASE_URL,
     });
     const restored = buildWebhookEventPayload({
-      feedback: { ...pageFeedback, status: "closed" },
-      event: statusChangedEvent({ status: "new", previousStatus: "closed" }),
+      feedback: { ...pageFeedback, status: "archived" },
+      event: statusChangedEvent({ status: "new", previousStatus: "archived" }),
       screenshotUrl: null,
       baseUrl: BASE_URL,
     });
@@ -313,9 +313,19 @@ describe("buildWebhookEventPayload", () => {
     });
   });
 
+  it("publishes an Archived Feedback's own Status as closed", () => {
+    const payload = buildWebhookEventPayload({
+      feedback: { ...pageFeedback, status: "archived" },
+      event: createdEvent,
+      screenshotUrl: null,
+      baseUrl: BASE_URL,
+    });
+    expect(payload.data.feedback.status).toBe("closed");
+  });
+
   it("publishes the Status the event carries, not a later one the row holds", () => {
     const payload = buildWebhookEventPayload({
-      feedback: { ...pageFeedback, status: "closed" },
+      feedback: { ...pageFeedback, status: "archived" },
       event: statusChangedEvent({ status: "in_progress" }),
       screenshotUrl: null,
       baseUrl: BASE_URL,

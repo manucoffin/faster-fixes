@@ -58,7 +58,7 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
     const { blocks, text } = buildFeedbackBlocks({
       feedback: {
         reviewerName: feedback.reviewer.name,
-        comment: feedback.comment,
+        description: feedback.description,
         recordingDurationMs: feedback.recordingDurationMs,
         recordingForm: feedback.recordingForm,
         firstSentence: readTitleFirstSentence(feedback.transcript),

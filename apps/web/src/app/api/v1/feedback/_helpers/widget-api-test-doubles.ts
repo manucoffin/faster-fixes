@@ -55,7 +55,7 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     id: FEEDBACK_ID,
     projectId: PROJECT_ID,
     reviewerId: REVIEWER_ID,
-    comment: "The submit button does nothing",
+    description: "The submit button does nothing",
     ...overrides,
   };
 }

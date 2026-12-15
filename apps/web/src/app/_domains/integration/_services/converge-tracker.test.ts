@@ -110,7 +110,7 @@ describe("convergeTracker", () => {
     });
     const { writer, writes } = fakeJiraWriter();
 
-    for (const status of ["resolved", "closed"] as const) {
+    for (const status of ["resolved", "archived"] as const) {
       await updateStatus(
         { feedbackIds: ["feedback_1"], status, actor: "user" },
         convergence,
@@ -120,8 +120,8 @@ describe("convergeTracker", () => {
       await convergeTracker(event, writer, convergence);
     }
 
-    expect(writes).toEqual(["closed"]);
-    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("closed");
+    expect(writes).toEqual(["archived"]);
+    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("archived");
   });
 
   it("does not push a change that came from Jira back to Jira", async () => {
@@ -236,7 +236,7 @@ describe("convergeTracker", () => {
 
   it("converges an Issue created open for an Archived Feedback", async () => {
     const convergence = seed({
-      status: "closed",
+      status: "archived",
       mirroredStatus: null,
       issueStatusCategory: "new",
     });
@@ -244,9 +244,9 @@ describe("convergeTracker", () => {
 
     await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
 
-    expect(writes).toEqual(["closed"]);
+    expect(writes).toEqual(["archived"]);
     expect(convergence.links.get("link_1")).toMatchObject({
-      mirroredStatus: "closed",
+      mirroredStatus: "archived",
       issueState: { issueStatusCategory: "done" },
     });
 
@@ -256,7 +256,7 @@ describe("convergeTracker", () => {
       jiraReader("done"),
       convergence,
     );
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
   });
 
   it("pushes a Status the team sets again in the inbox to a drifted Issue", async () => {
@@ -429,14 +429,14 @@ describe("convergeTracker on GitHub", () => {
   }
 
   it("closes the Issue as not planned for an Archived Feedback", async () => {
-    const convergence = seedGitHub("closed", "open", "in_progress");
+    const convergence = seedGitHub("archived", "open", "in_progress");
     const { writer, writes } = fakeGitHubWriter();
 
     await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
 
     expect(writes).toEqual([{ state: "closed", stateReason: "not_planned" }]);
     expect(convergence.links.get("link_1")).toMatchObject({
-      mirroredStatus: "closed",
+      mirroredStatus: "archived",
       issueState: { issueState: "closed" },
     });
 
@@ -453,17 +453,17 @@ describe("convergeTracker on GitHub", () => {
       },
       convergence,
     );
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
   });
 
   it("records a closed Issue as converged when Resolved becomes Archived", async () => {
-    const convergence = seedGitHub("closed", "closed", "resolved");
+    const convergence = seedGitHub("archived", "closed", "resolved");
     const { writer, writes } = fakeGitHubWriter();
 
     await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
 
     expect(writes).toEqual([]);
-    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("closed");
+    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("archived");
   });
 
   it("detaches the link when the Issue is gone", async () => {
@@ -511,7 +511,7 @@ describe("convergeTracker on Linear", () => {
   });
 
   it("moves a restored Feedback's issue to the Project link's default state", async () => {
-    const convergence = seedLinear("new", "state_done", "closed");
+    const convergence = seedLinear("new", "state_done", "archived");
     const { writer, writes } = fakeLinearWriter();
 
     await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
@@ -530,13 +530,13 @@ describe("convergeTracker on Linear", () => {
   });
 
   it("records the fallback state as converged on a team with no canceled state", async () => {
-    const convergence = seedLinear("closed", "state_done", "resolved");
+    const convergence = seedLinear("archived", "state_done", "resolved");
     const { writer, writes } = fakeLinearWriter();
 
     await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
 
     expect(writes).toEqual([]);
-    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("closed");
+    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("archived");
   });
 
   it("detaches the link when the issue is gone", async () => {
@@ -625,7 +625,7 @@ describe("convergeTracker on Trello", () => {
     const convergence = seedTrello(
       "in_progress",
       { listId: "list_new", archived: true },
-      "closed",
+      "archived",
     );
     const { writer, writes } = fakeTrelloWriter(withoutInProgress);
 

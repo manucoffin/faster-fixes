@@ -106,17 +106,16 @@ export const PLAN_LIMITS = {
 } as const;
 
 /**
- * Hourly ceilings for the agent API, per plan. This is an abuse/runaway-loop
- * backstop, not a monetization lever — see docs/adr/0007. Numbers are set so a
- * normal Claude Code session never hits them: Free covers several full passes
- * over its Feedback cap (about two writes per Feedback); Paid covers ~500
- * tickets/hour. Self-hosted is unlimited (the rate-limit check is skipped
- * entirely off cloud).
+ * The request budget of an Organization: two hourly counters, writes and
+ * reads, shared by API v1 and v2 and by every token of the Organization. An
+ * abuse backstop, not a pricing lever (ADR-0007 and its 2026-12-14
+ * amendment): Agency sits above Pro because it carries more Projects on the
+ * one counter. A self-hosted instance has no budget at all.
  */
-export const AGENT_API_RATE_LIMITS = {
-  [SubscriptionPlanName.Free]: { write: 120, read: 1000 },
-  [SubscriptionPlanName.Pro]: { write: 1000, read: 5000 },
-  [SubscriptionPlanName.Agency]: { write: 1000, read: 5000 },
+export const API_REQUEST_BUDGETS = {
+  [SubscriptionPlanName.Free]: { writes: 300, reads: 1_000 },
+  [SubscriptionPlanName.Pro]: { writes: 3_000, reads: 10_000 },
+  [SubscriptionPlanName.Agency]: { writes: 10_000, reads: 30_000 },
 } as const;
 
 export const PLAN_PRICES = {

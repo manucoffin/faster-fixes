@@ -83,7 +83,7 @@ function createdFeedbackRow(overrides: Record<string, unknown> = {}) {
   return {
     id: "feedback_narrated_1",
     status: "new",
-    comment: "",
+    description: "",
     pageUrl: validPayload.pageUrl,
     clickX: null,
     clickY: null,
@@ -302,7 +302,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     expect(data).toMatchObject({
       projectId: PROJECT_ID,
       reviewerId: REVIEWER_ID,
-      comment: "",
+      description: "",
       pageUrl: validPayload.pageUrl,
       browserName: "Chrome",
       viewportWidth: 1440,
@@ -517,7 +517,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     );
 
     const data = createdData();
-    expect(data.comment).toBe("Step 3 hangs.");
+    expect(data.description).toBe("Step 3 hangs.");
   });
 
   it("announces the Feedback once, saying it carries a narrated Recording", async () => {

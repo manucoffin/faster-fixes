@@ -100,7 +100,7 @@ export function feedbackRow(overrides: Row = {}): Row {
     videoId: VIDEO_ID,
     reviewerId: REVIEWER_ID,
     status: "new",
-    comment: "The logo jumps here",
+    description: "The logo jumps here",
     pageUrl: null,
     clickX: null,
     clickY: null,

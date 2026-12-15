@@ -14,7 +14,10 @@ WORKDIR /app
 
 FROM base AS build
 # The root `prepare` script installs Git hooks, which a build has no use for.
-ENV HUSKY=0
+# The default heap runs out once the API v2 app (Hono, its OpenAPI generator) is
+# in the build graph (ADR-0036).
+ENV HUSKY=0 \
+    NODE_OPTIONS=--max-old-space-size=4096
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 COPY . .

@@ -37,7 +37,7 @@ describe("updateStatus", () => {
     const convergence = inMemoryStatusConvergence({
       a: "new",
       b: "in_progress",
-      c: "closed",
+      c: "archived",
     });
 
     await updateStatus(
@@ -53,7 +53,7 @@ describe("updateStatus", () => {
     ).toEqual([
       { feedbackId: "a", previousStatus: "new" },
       { feedbackId: "b", previousStatus: "in_progress" },
-      { feedbackId: "c", previousStatus: "closed" },
+      { feedbackId: "c", previousStatus: "archived" },
     ]);
   });
 
@@ -155,7 +155,7 @@ describe("updateStatus", () => {
 
   it("leaves a Feedback no longer in the guarded Status untouched", async () => {
     const convergence = inMemoryStatusConvergence({
-      archived: "closed",
+      archived: "archived",
       movedOn: "in_progress",
     });
 
@@ -164,7 +164,7 @@ describe("updateStatus", () => {
         {
           feedbackIds: ["archived", "movedOn"],
           status: "new",
-          onlyFrom: "closed",
+          onlyFrom: "archived",
           actor: "user",
         },
         convergence,
@@ -179,7 +179,7 @@ describe("updateStatus", () => {
       {
         feedbackId: "archived",
         newStatus: "new",
-        previousStatus: "closed",
+        previousStatus: "archived",
         actor: "user",
       },
     ]);

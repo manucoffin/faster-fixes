@@ -194,11 +194,11 @@ Screenshot and frame URLs expire one hour after the call. List again to get fres
 
 ## Rate limits
 
-Limits are per hour and per Organization, shared by all its API tokens.
+Limits are per hour and per Organization, shared by all its API tokens and by API v1 and v2.
 
-| Operation                                             | Free  | Pro and Agency |
-| ----------------------------------------------------- | ----- | -------------- |
-| Read: `list_feedbacks`, `get_feedback`, `list_videos` | 1,000 | 5,000          |
-| Write: `update_feedback_status`, `create_feedbacks`   | 120   | 1,000          |
+| Operation                                             | Free  | Pro    | Agency |
+| ----------------------------------------------------- | ----- | ------ | ------ |
+| Read: `list_feedbacks`, `get_feedback`, `list_videos` | 1,000 | 10,000 | 30,000 |
+| Write: `update_feedback_status`, `create_feedbacks`   | 300   | 3,000  | 10,000 |
 
 A self-hosted instance has no rate limit.

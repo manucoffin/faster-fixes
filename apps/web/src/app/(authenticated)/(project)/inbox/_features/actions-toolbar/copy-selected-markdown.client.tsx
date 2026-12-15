@@ -18,12 +18,12 @@ export function CopySelectedMarkdown({ items }: CopySelectedMarkdownProps) {
       formatFeedbackListAsMarkdown(
         items.map((item) => ({
           ...item,
-          // An inbox item's comment is its title: only a note is quoted as one.
-          comment: item.titleSource === "note" ? item.comment : "",
+          // An inbox item's description is its title: only a note is quoted as one.
+          description: item.titleSource === "note" ? item.description : "",
           recording: item.recording && {
             ...item.recording,
             firstSentence:
-              item.titleSource === "firstSentence" ? item.comment : null,
+              item.titleSource === "firstSentence" ? item.description : null,
           },
           selection: readFeedbackSelection(item),
         })),

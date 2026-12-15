@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   try {
     const { projectId, videos } = await listVideos({
       project: parsed.data.project,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
     });
 
     console.info(

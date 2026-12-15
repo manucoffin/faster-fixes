@@ -10,6 +10,9 @@ import {
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
+  API_TOKEN,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   blockRateLimit,
   inngestSendDouble,
   PROJECT_ID,
@@ -147,7 +150,7 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(response.status).toBe(429);
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "retry-after": "1800",
-      "x-ratelimit-limit": "120",
+      "x-ratelimit-limit": "300",
       "x-ratelimit-remaining": "0",
       "x-ratelimit-reset": String(
         Math.floor(new Date("2026-01-01T00:30:00.000Z").getTime() / 1000),
@@ -155,9 +158,9 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     });
     await expect(response.json()).resolves.toEqual({
       error:
-        "Rate limit exceeded. 0 of 120 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
+        "Rate limit exceeded. 0 of 300 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
       code: "RATE_LIMITED",
-      limit: 120,
+      limit: 300,
       remaining: 0,
       retryAfterSeconds: 1800,
       resetAt: "2026-01-01T00:30:00.000Z",
@@ -222,6 +225,55 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
+  it("reports a feedback outside the token's Project coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("lets an `ff_api_` token holding `feedbacks:write` set the status", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:write"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await POST(
+      agentRequest(STATUS_URL, {
+        method: "POST",
+        token: API_TOKEN,
+        body: { status: "resolved" },
+      }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("answers 401 to an expired token and changes nothing", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(401);
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
   it("updates the status and reports the stored row", async () => {
     const response = await POST(
       statusRequest({ status: "resolved" }),
@@ -233,6 +285,23 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
       id: FEEDBACK_ID,
       status: "resolved",
       updatedAt: "2026-01-02T03:04:05.000Z",
+    });
+  });
+
+  it("accepts closed, stores the Archived Status and answers closed", async () => {
+    const response = await POST(
+      statusRequest({ status: "closed" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(agentApiPrisma.feedback.updateManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      status: "closed",
     });
   });
 

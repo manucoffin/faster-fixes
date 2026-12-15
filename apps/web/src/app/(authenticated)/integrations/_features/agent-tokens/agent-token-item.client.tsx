@@ -16,13 +16,21 @@ import {
 } from "@workspace/ui/components/alert-dialog";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
-import { ShieldOff, Trash2 } from "lucide-react";
+import { CircleOff, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import type { AgentTokenCoverage } from "../../_helpers/get-agent-token-coverage";
 import type { ListAgentTokensOutput } from "../../_services/list-agent-tokens";
+import { UpdateAgentTokenDialog } from "./update-agent-token-dialog.client";
 
 type AgentTokenItemProps = {
   token: ListAgentTokensOutput[number];
 };
+
+const STATE_BADGES = {
+  active: { label: "Active", variant: "default" },
+  expired: { label: "Expired", variant: "secondary" },
+  revoked: { label: "Revoked", variant: "destructive" },
+} as const;
 
 function formatDate(date: Date | string | null): string {
   if (!date) return "Never";
@@ -33,21 +41,10 @@ function formatDate(date: Date | string | null): string {
   });
 }
 
-function formatScopes(scopes: string[]): string {
-  return scopes
-    .map((s) => {
-      switch (s) {
-        case "feedbacks:read":
-          return "Read";
-        case "feedbacks:update_status":
-          return "Update status";
-        case "feedbacks:create":
-          return "Create";
-        default:
-          return s;
-      }
-    })
-    .join(", ");
+function formatCoverage(coverage: AgentTokenCoverage): string {
+  if (coverage.kind === "all") return "All projects";
+  if (coverage.kind === "none") return "No projects";
+  return coverage.projects.map((project) => project.name).join(", ");
 }
 
 export function AgentTokenItem({ token }: AgentTokenItemProps) {
@@ -66,7 +63,7 @@ export function AgentTokenItem({ token }: AgentTokenItemProps) {
     trpc.authenticated.integrations.agentToken.revoke.mutationOptions({
       onSuccess: async () => {
         await invalidateTokens();
-        toast.success("Token revoked");
+        toast.success("Token revoked.");
       },
       onError: (error) => toast.error(error.message),
     }),
@@ -76,7 +73,7 @@ export function AgentTokenItem({ token }: AgentTokenItemProps) {
     trpc.authenticated.integrations.agentToken.delete.mutationOptions({
       onSuccess: async () => {
         await invalidateTokens();
-        toast.success("Token deleted");
+        toast.success("Token deleted.");
       },
       onError: (error) => toast.error(error.message),
     }),
@@ -89,21 +86,42 @@ export function AgentTokenItem({ token }: AgentTokenItemProps) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">{token.name}</span>
         <code className="text-xs text-muted-foreground">
-          ff_agent_••••{token.tokenLastFour}
+          ••••{token.tokenLastFour}
         </code>
+        <div className="font-mono text-xs break-words text-muted-foreground">
+          {token.scopes.join(", ")}
+        </div>
+        <div className="text-xs break-words text-muted-foreground">
+          Projects: {formatCoverage(token.coverage)}
+        </div>
+        {token.coverage.kind === "none" && (
+          <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+            <CircleOff className="size-3.5 shrink-0" />
+            The projects this token covered were deleted. It reaches nothing.
+          </div>
+        )}
         <div className="text-xs text-muted-foreground">
-          {formatScopes(token.scopes)} · Last used{" "}
-          {formatDate(token.lastUsedAt)}
+          Created by {token.creatorName ?? "Unknown"} · Last used{" "}
+          {formatDate(token.lastUsedAt)} · Last v1 call{" "}
+          {formatDate(token.lastV1CallAt)} ·{" "}
+          {token.expiresAt
+            ? `${token.state === "expired" ? "Expired" : "Expires"} ${formatDate(token.expiresAt)}`
+            : "No expiration"}
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <Badge variant={token.isActive ? "default" : "destructive"}>
-          {token.isActive ? "Active" : "Revoked"}
+        <Badge variant={STATE_BADGES[token.state].variant}>
+          {STATE_BADGES[token.state].label}
         </Badge>
 
         <div className="flex shrink-0 gap-1">
-          {token.isActive && (
+          <UpdateAgentTokenDialog
+            organizationId={activeOrg.id}
+            tokenId={token.id}
+            name={token.name}
+          />
+          {token.state !== "revoked" && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" size="icon" className="size-8">

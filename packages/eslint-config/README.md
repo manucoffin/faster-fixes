@@ -182,14 +182,16 @@ reaches a runtime, where a type import is erased and so does not cross the
 boundary. Patterns are regular expressions over the posix path or the
 specifier, as in every other rule here.
 
-The ten rows today fall into two halves. Six scope themselves to one bucket
+The eleven rows today fall into two halves. Seven scope themselves to one folder
 and say what that bucket is for: a domain barrel exports capabilities and not
 services or routers (a type-only re-export of a service's output type stays
 free); a tRPC router does not import Prisma; a helper imports neither the
 database, nor Next.js, nor React; a service does not reach for the request or
 the response itself; root `_components/`, `_providers/` and `_constants/` do
-not import a domain; and `src/lib/` and `src/utils/` do not import the app
-tree. Four watch the whole source tree for a specifier that belongs to one
+not import a domain; `src/lib/` and `src/utils/` do not import the app
+tree; and the API v2 app in `src/server/api-v2/` imports nothing from
+`next/*`, type imports included, so it stays movable out of Next.js
+(ADR-0036). Four watch the whole source tree for a specifier that belongs to one
 layer only: `TRPCError` is confined to routers and `src/server/trpc/`; runtime
 database imports are confined to `_services/` and `src/server/`; the
 database package is reached through `@workspace/db`, `@workspace/db/types` and

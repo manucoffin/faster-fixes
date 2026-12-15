@@ -1,0 +1,324 @@
+/**
+ * Shared doubles for the API v2 tests, one level above the v1 doubles: the
+ * tests hand a `Request` to the whole app, so the middlewares run too.
+ *
+ * Test-only module: nothing under `src/` imports it at runtime.
+ */
+
+import { createHash } from "node:crypto";
+
+import { vi } from "vitest";
+
+export const API_TOKEN = "ff_api_v2characterization";
+export const LEGACY_API_TOKEN = "ff_agent_v2characterization";
+export const API_TOKEN_ID = "token_1";
+export const ORGANIZATION_ID = "organization_1";
+export const PROJECT_ID = "project_1";
+export const OTHER_PROJECT_ID = "project_2";
+
+const BASE_URL = "https://app.test/api/v2";
+
+export function tokenHashOf(rawToken: string) {
+  return createHash("sha256").update(rawToken).digest("hex");
+}
+
+type ApiTokenRowOverrides = {
+  expiresAt?: Date | null;
+  /** Omitted → the token covers every Project. */
+  chosenProjectIds?: string[];
+};
+
+/** The stored token, as the authentication lookup selects it. */
+export function apiTokenRow(
+  rawToken: string = API_TOKEN,
+  { expiresAt = null, chosenProjectIds }: ApiTokenRowOverrides = {},
+) {
+  return {
+    id: API_TOKEN_ID,
+    name: "Release bot",
+    scopes: ["feedbacks:read", "feedbacks:write"],
+    tokenHash: tokenHashOf(rawToken),
+    organizationId: ORGANIZATION_ID,
+    createdAt: new Date("2026-12-01T09:30:00.000Z"),
+    expiresAt,
+    coversAllProjects: chosenProjectIds === undefined,
+    projects: (chosenProjectIds ?? []).map((projectId) => ({ projectId })),
+    organization: {
+      projects: [
+        { id: PROJECT_ID, publicId: "proj_public_1" },
+        { id: OTHER_PROJECT_ID, publicId: "proj_public_2" },
+      ],
+    },
+  };
+}
+
+/** Makes the database return `row` for the default token's hash. */
+export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
+  apiV2Prisma.agentToken.findFirst.mockImplementation(
+    async ({ where }: { where: { tokenHash: string } }) =>
+      where.tokenHash === row.tokenHash ? row : null,
+  );
+}
+
+export const apiV2Prisma = {
+  agentToken: { findFirst: vi.fn(), update: vi.fn() },
+  feedback: {
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    update: vi.fn(),
+    updateManyAndReturn: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+  },
+  reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  video: { findFirst: vi.fn(), findMany: vi.fn() },
+  // No row: the Organization is on the Free Plan.
+  subscription: { findFirst: vi.fn() },
+  organization: { findUnique: vi.fn() },
+  project: { count: vi.fn() },
+  member: { count: vi.fn() },
+  rateLimit: { findMany: vi.fn() },
+  apiIdempotencyKey: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
+  // The limiter's atomic upsert, the one raw query of the app.
+  $queryRaw: vi.fn(),
+  $transaction: vi.fn(),
+};
+
+type IdempotencyKeyRow = Record<string, unknown> & {
+  tokenId: string;
+  key: string;
+  state: string;
+  expiresAt: Date;
+};
+
+/**
+ * The `Idempotency-Key` records the fake database holds. Seeded by the
+ * store's own writes; a test may push or edit a row to stage a state.
+ */
+export const idempotencyKeyRows: IdempotencyKeyRow[] = [];
+
+function whereMatches(row: IdempotencyKeyRow, where: Record<string, unknown>) {
+  return Object.entries(where).every(([field, condition]) => {
+    if (condition && typeof condition === "object" && "lte" in condition) {
+      return (
+        (row[field] as Date).getTime() <= (condition.lte as Date).getTime()
+      );
+    }
+    return row[field] === condition;
+  });
+}
+
+function findIdempotencyKeyRow(tokenId: string, key: string) {
+  return idempotencyKeyRows.find(
+    (row) => row.tokenId === tokenId && row.key === key,
+  );
+}
+
+/** Stands in for the table with its unique (token, key). */
+function fakeIdempotencyKeyTable() {
+  idempotencyKeyRows.length = 0;
+  const table = apiV2Prisma.apiIdempotencyKey;
+  table.deleteMany.mockImplementation(
+    async ({ where }: { where: Record<string, unknown> }) => {
+      const before = idempotencyKeyRows.length;
+      const kept = idempotencyKeyRows.filter(
+        (row) => !whereMatches(row, where),
+      );
+      idempotencyKeyRows.splice(0, before, ...kept);
+      return { count: before - kept.length };
+    },
+  );
+  table.createMany.mockImplementation(
+    async ({ data }: { data: IdempotencyKeyRow }) => {
+      if (findIdempotencyKeyRow(data.tokenId, data.key)) return { count: 0 };
+      idempotencyKeyRows.push({
+        responseStatus: null,
+        responseHeaders: null,
+        responseBody: null,
+        ...data,
+      });
+      return { count: 1 };
+    },
+  );
+  table.findUnique.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { tokenId_key: { tokenId: string; key: string } };
+    }) =>
+      findIdempotencyKeyRow(where.tokenId_key.tokenId, where.tokenId_key.key) ??
+      null,
+  );
+  table.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { tokenId_key: { tokenId: string; key: string } };
+      data: Record<string, unknown>;
+    }) => {
+      const row = findIdempotencyKeyRow(
+        where.tokenId_key.tokenId,
+        where.tokenId_key.key,
+      );
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data);
+      return row;
+    },
+  );
+}
+
+/** A request budget counter, as the limiter's raw upsert returns it. */
+function rateLimitRow(count: number, windowStartOffsetMs: number) {
+  return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
+}
+
+/** The request about to be charged is the counter's `count`th of the window. */
+export function allowRequestBudget(count = 1, windowStartOffsetMs = 0) {
+  apiV2Prisma.$queryRaw.mockResolvedValue(
+    rateLimitRow(count, windowStartOffsetMs),
+  );
+}
+
+/** Pushes the counter past any Plan's budget, 30 minutes into the window. */
+export function blockRequestBudget() {
+  apiV2Prisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
+}
+
+/** Replaces `seedApiToken`'s row with one holding only `scopes`. */
+export function seedApiTokenScopes(scopes: string[]) {
+  seedApiToken({ ...apiTokenRow(), scopes });
+}
+
+/**
+ * Defaults that let a well-formed request reach its handler: the database
+ * knows the token whose hash is asked for, and the `lastUsedAt` stamp
+ * succeeds. Each test narrows from there.
+ */
+export function resetApiV2Doubles() {
+  vi.clearAllMocks();
+
+  apiV2Prisma.agentToken.findFirst.mockImplementation(
+    async ({ where }: { where: { tokenHash: string } }) => {
+      for (const rawToken of [API_TOKEN, LEGACY_API_TOKEN]) {
+        if (where.tokenHash === tokenHashOf(rawToken)) {
+          return apiTokenRow(rawToken);
+        }
+      }
+      return null;
+    },
+  );
+  // Fire-and-forget write: the middleware only calls `.catch` on it.
+  apiV2Prisma.agentToken.update.mockResolvedValue(undefined);
+  apiV2Prisma.feedback.findFirst.mockResolvedValue(null);
+  apiV2Prisma.feedback.findMany.mockResolvedValue([]);
+  apiV2Prisma.feedback.update.mockResolvedValue(undefined);
+  apiV2Prisma.feedback.count.mockResolvedValue(0);
+  apiV2Prisma.video.findFirst.mockResolvedValue(null);
+  apiV2Prisma.video.findMany.mockResolvedValue([]);
+  apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
+  apiV2Prisma.organization.findUnique.mockResolvedValue({
+    id: ORGANIZATION_ID,
+    name: "Acme Studio",
+  });
+  apiV2Prisma.project.count.mockResolvedValue(0);
+  apiV2Prisma.member.count.mockResolvedValue(0);
+  apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
+  allowRequestBudget();
+  fakeIdempotencyKeyTable();
+  // Both forms: a list of queries, or an interactive callback run on the
+  // same fake client.
+  apiV2Prisma.$transaction.mockImplementation(
+    async (
+      operations: Promise<unknown>[] | ((tx: typeof apiV2Prisma) => unknown),
+    ) =>
+      typeof operations === "function"
+        ? operations(apiV2Prisma)
+        : Promise.all(operations),
+  );
+}
+
+type ApiV2RequestInit = {
+  method?: string;
+  /** `null` sends no `Authorization` header at all. */
+  token?: string | null;
+  body?: unknown;
+  /** Sent as-is, so a test can send unreadable JSON. */
+  rawBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
+};
+
+/** A request to `path` under `/api/v2`, authenticated by default. */
+export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
+  const { method = "GET", token = API_TOKEN, body, rawBody } = init;
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const payload =
+    rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
+  if (payload !== undefined) {
+    headers.set("Content-Type", init.contentType ?? "application/json");
+  }
+
+  return new Request(`${BASE_URL}${path}`, { method, headers, body: payload });
+}
+
+type Comparison = { lt?: unknown; gt?: unknown; in?: unknown[] };
+type Where = Record<string, unknown> & { OR?: Where[] };
+type FindManyArgs = {
+  where: Where;
+  orderBy: Record<string, "asc" | "desc">[];
+  take: number;
+};
+
+function compare(a: unknown, b: unknown) {
+  const left = a instanceof Date ? a.getTime() : String(a);
+  const right = b instanceof Date ? b.getTime() : String(b);
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+function matches(row: Record<string, unknown>, where: Where): boolean {
+  return Object.entries(where).every(([key, condition]) => {
+    if (key === "OR") {
+      return (condition as Where[]).some((branch) => matches(row, branch));
+    }
+    const value = row[key];
+    if (condition instanceof Date || typeof condition !== "object") {
+      return compare(value, condition) === 0;
+    }
+    const { lt, gt, in: among } = condition as Comparison;
+    if (among) return among.includes(value);
+    if (lt !== undefined) return compare(value, lt) < 0;
+    if (gt !== undefined) return compare(value, gt) > 0;
+    return true;
+  });
+}
+
+/**
+ * Stands in for Postgres on a list: applies the `where`, the `orderBy` and the
+ * `take` the service sends, so the keyset condition itself is exercised.
+ */
+export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
+  return async ({ where, orderBy, take }: FindManyArgs) =>
+    rows
+      .filter((row) => matches(row, where))
+      .sort((a, b) => {
+        for (const order of orderBy) {
+          const [[key, direction]] = Object.entries(order) as [
+            [string, "asc" | "desc"],
+          ];
+          const result = compare(a[key], b[key]);
+          if (result !== 0) return direction === "asc" ? result : -result;
+        }
+        return 0;
+      })
+      .slice(0, take);
+}

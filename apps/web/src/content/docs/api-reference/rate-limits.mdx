@@ -1,0 +1,82 @@
+---
+title: Rate limits
+description: The request budget of each Plan, the headers that publish it, and what a 429 tells you.
+metaTitle: Rate limits of the Faster Fixes API
+---
+
+Each Organization has a request budget: a number of reads and a number of writes per hour. A `GET` is a read. Any other method is a write.
+
+## Budget per Plan
+
+| Plan   | Reads per hour | Writes per hour |
+| ------ | -------------- | --------------- |
+| Free   | 1,000          | 300             |
+| Pro    | 10,000         | 3,000           |
+| Agency | 30,000         | 10,000          |
+
+The budget belongs to the Organization. Every API token of the Organization draws on it, and so does every call to [v1](/docs/api-reference/rest-api): creating more tokens does not raise it.
+
+Each counter runs for one hour from the first request it counts, then starts again from zero.
+
+A self-hosted instance has no request budget: nothing is counted, nothing is refused, and no rate-limit header is sent.
+
+## Headers
+
+Every authenticated response carries the state of the counter the request was charged to:
+
+| Header                  | Description                                                     |
+| ----------------------- | --------------------------------------------------------------- |
+| `X-RateLimit-Limit`     | The counter's limit for the hour.                               |
+| `X-RateLimit-Remaining` | The requests left on that counter until it resets.              |
+| `X-RateLimit-Reset`     | When the counter resets, in seconds since the Unix epoch (UTC). |
+
+A read reports the reads counter, a write the writes counter. Watch `X-RateLimit-Remaining` to slow down before you are refused.
+
+## Past the budget
+
+Once a counter is used up, requests charged to it answer `429` `rate_limited` until it resets. The other counter is not affected: reads still succeed when the writes are used up.
+
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 1800
+X-RateLimit-Limit: 3000
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1797238800
+
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "The Organization has used its 3000 writes for this hour. Retry after 1800 seconds, when the window resets at 2026-12-14T10:30:00.000Z.",
+  "code": "rate_limited",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "retry_after": 1800
+}
+```
+
+`retry_after` and the `Retry-After` header both give the seconds to wait. Wait that long, then retry the same request. A `POST` retried with the same [`Idempotency-Key`](/docs/api-reference/idempotency) is safe: a `429` never spends the key.
+
+## Read the budget
+
+`GET /organization` returns the Plan, each of its ceilings with what is used, and both counters of the request budget. Any token can call it, and it counts as a read like any `GET`. A tool can read it to warn before a ceiling or the budget is reached.
+
+```json
+{
+  "id": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+  "name": "Acme Studio",
+  "plan": "pro",
+  "projects": { "limit": 5, "used": 3 },
+  "members": { "limit": 5, "used": 2 },
+  "request_budget": {
+    "reads": {
+      "limit": 10000,
+      "used": 127,
+      "resets_at": "2026-12-14T10:30:00.000Z"
+    },
+    "writes": { "limit": 3000, "used": 0, "resets_at": null }
+  }
+}
+```
+
+`resets_at` is `null` when no request has opened the counter's current hour. `limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance.

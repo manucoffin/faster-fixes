@@ -4,6 +4,10 @@
  * `_services/` function below stays transport-agnostic.
  */
 
+import {
+  toLegacyFeedbackDescription,
+  toLegacyFeedbackStatus,
+} from "@/app/_domains/feedback";
 import { formatFeedbackAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
 import { getFeedback } from "@/app/_domains/feedback/_services/get-feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
@@ -23,7 +27,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -42,11 +46,19 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   try {
-    const { item, videoTitle, instanceTranscribes, narratedRecordingRemoved } =
-      await getFeedback({
-        feedbackId: idParsed.data,
-        projectIds: agentToken.organization.projects.map(({ id }) => id),
-      });
+    const {
+      item: domainItem,
+      videoTitle,
+      instanceTranscribes,
+      narratedRecordingRemoved,
+    } = await getFeedback({
+      feedbackId: idParsed.data,
+      projectIds: agentToken.projects.map(({ id }) => id),
+    });
+    const item = {
+      ...domainItem,
+      status: toLegacyFeedbackStatus(domainItem.status),
+    };
 
     console.info(
       `[agent-api] feedbacks:get tokenId=${agentToken.id} feedbackId=${item.id}`,
@@ -67,7 +79,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
-    return NextResponse.json(item);
+    return NextResponse.json(toLegacyFeedbackDescription(item));
   } catch (error) {
     const response = domainErrorResponse(error);
     if (!response) throw error;

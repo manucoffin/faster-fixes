@@ -1,0 +1,85 @@
+---
+title: Authentication
+description: Send an API token as a bearer token. Its scopes, its Project coverage and its expiry decide what it can do.
+metaTitle: Authenticate requests to the Faster Fixes API
+---
+
+Every request to the API sends an [API token](/docs/concepts/api-tokens) in the `Authorization` header, as a bearer token:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/token \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+Create a token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). An `owner` or `admin` of the Organization can create one. Tokens created before v2 start with `ff_agent_` and keep working on v1 and v2 alike.
+
+A request without a token, or with a token that is unknown, revoked or expired, answers `401` `unauthorized`. The only request that needs no token is `GET /openapi.json`.
+
+## Scopes
+
+A token holds scopes, chosen when it is created. Each operation of the reference names the scope it requires. A request whose token lacks it answers `403` `insufficient_scope`, and `detail` names the missing scope.
+
+Scopes come in one `read` / `write` pair per resource:
+
+| Resource  | Read             | Write             |
+| --------- | ---------------- | ----------------- |
+| Feedback  | `feedbacks:read` | `feedbacks:write` |
+| Projects  | `projects:read`  | `projects:write`  |
+| Reviewers | `reviewers:read` | `reviewers:write` |
+| Webhooks  | `webhooks:read`  | `webhooks:write`  |
+| Comments  | `comments:read`  | `comments:write`  |
+
+`comments:reply` lets a token reply to a Comment. It requires `comments:write`.
+
+`write` does not include `read`. A token that updates Feedback and also reads it needs both `feedbacks:write` and `feedbacks:read`.
+
+`feedbacks:read` also covers Videos.
+
+### Legacy scopes
+
+Tokens created before v2 may hold two narrower scopes, which can no longer be chosen:
+
+| Legacy scope              | What it allows on v2                                     |
+| ------------------------- | -------------------------------------------------------- |
+| `feedbacks:update_status` | `PATCH /feedbacks/{id}`, with `status` as the only field |
+| `feedbacks:create`        | `POST /feedbacks/batch`                                  |
+
+A legacy scope never grants more than it did on v1. `feedbacks:write` covers both, so a new token with `feedbacks:write` can call every write operation of v1 and v2.
+
+## Project coverage
+
+A token reaches either every Project of the Organization, including Projects created later, or a list of Projects chosen when it is created.
+
+A token restricted to a list:
+
+- Sees lists filtered to its Projects. `GET /feedbacks` without a `project` filter returns the Feedback of every Project it covers.
+- Answers `404` `not_found` for a resource outside its Projects, exactly as for a resource that does not exist, so it cannot learn that the resource exists.
+- Cannot hold `webhooks:read` or `webhooks:write`. A Webhook endpoint can cover every Project, so these scopes need a token that covers every Project too.
+
+The list never widens. Deleting a Project removes it from every token's list. A token whose list ends up empty stays valid and reaches nothing: the dashboard flags it.
+
+## Expiry
+
+A token expires after 30, 90 or 365 days, or never, as chosen when it is created. An expired token answers `401` `unauthorized`, like a revoked one. Its expiry cannot be extended: create a new token instead.
+
+## Read the calling token
+
+`GET /token` returns the token the request authenticates with, so a tool can check what it may do before it tries. Any token can call it, whatever its scopes.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/token \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+```json
+{
+  "id": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00",
+  "name": "Release bot",
+  "scopes": ["feedbacks:read", "feedbacks:write"],
+  "projects": ["9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"],
+  "expires_at": "2027-03-01T09:30:00.000Z",
+  "created_at": "2026-12-01T09:30:00.000Z"
+}
+```
+
+`projects` is `null` for a token that reaches every Project. `expires_at` is `null` for a token that never expires. The secret, and its last four characters, are never returned.

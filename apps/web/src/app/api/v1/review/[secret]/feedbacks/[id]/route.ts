@@ -20,7 +20,7 @@ import { deleteVideoFeedback } from "../../../_services/delete-video-feedback";
 import { findOwnNewVideoFeedback } from "../../../_services/find-own-new-video-feedback";
 import { findSharedVideo } from "../../../_services/find-shared-video";
 import { findVideoReviewer } from "../../../_services/find-video-reviewer";
-import { updateVideoFeedbackComment } from "../../../_services/update-video-feedback-comment";
+import { updateVideoFeedbackDescription } from "../../../_services/update-video-feedback-description";
 
 type RouteParams = { params: Promise<{ secret: string; id: string }> };
 
@@ -74,9 +74,9 @@ export async function PATCH(req: NextRequest, params: RouteParams) {
   );
   if (!parsed.success) return reviewInvalidRequest(parsed.error);
 
-  const updated = await updateVideoFeedbackComment({
+  const updated = await updateVideoFeedbackDescription({
     feedbackId: feedback.id,
-    comment: parsed.data.comment,
+    description: parsed.data.comment,
   });
 
   return NextResponse.json(updated);
