@@ -68,6 +68,10 @@ import {
 import { listVideosRoute, readVideoPage } from "./routes/list-videos-route";
 import { serializeProject } from "./routes/project-schema";
 import {
+  patchProject,
+  updateProjectRoute,
+} from "./routes/update-project-route";
+import {
   patchFeedback,
   updateFeedbackRoute,
 } from "./routes/update-feedback-route";
@@ -109,6 +113,15 @@ apiV2App.openapi(createProjectRoute, async (c) => {
   return c.json(serializeProject(project), 201, {
     Location: projectLocation(project.id),
   });
+});
+
+apiV2App.openapi(updateProjectRoute, async (c) => {
+  const project = await patchProject(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeProject(project), 200);
 });
 
 apiV2App.openapi(listFeedbacksRoute, async (c) => {

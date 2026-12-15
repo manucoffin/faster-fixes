@@ -51,7 +51,7 @@ import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
 import { regenerateApiKey } from "./settings/_services/regenerate-api-key";
 import { RegenerateApiKeySchema } from "./settings/_services/regenerate-api-key.schema";
-import { updateProject } from "./settings/_services/update-project";
+import { updateProject } from "@/app/_domains/project/_services/update-project";
 import { UpdateProjectSchema } from "./settings/_services/update-project.schema";
 import { getProjectGitHubLink } from "./settings/_services/get-project-github-link";
 import { GetProjectGitHubLinkSchema } from "./settings/_services/get-project-github-link.schema";
@@ -110,7 +110,6 @@ import { UpdateProjectGitHubLinkSchema } from "./settings/_services/update-proje
 import { updateProjectSlackLink } from "./settings/_services/update-project-slack-link";
 import { getProjectReviewerSettings } from "./settings/_services/get-project-reviewer-settings";
 import { GetProjectReviewerSettingsSchema } from "./settings/_services/get-project-reviewer-settings.schema";
-import { updateProjectReviewerSettings } from "./settings/_services/update-project-reviewer-settings";
 import { UpdateProjectReviewerSettingsSchema } from "./settings/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
@@ -194,7 +193,7 @@ export const projectsRouter = router({
         name: input.name,
         domain: input.domain,
         widgetEnabled: input.widgetEnabled,
-        userId: ctx.session.user.id,
+        actor: { kind: "user", userId: ctx.session.user.id },
       }),
     ),
   delete: protectedProcedure
@@ -911,10 +910,12 @@ export const projectsRouter = router({
     update: protectedProcedure
       .input(UpdateProjectReviewerSettingsSchema)
       .mutation(({ input, ctx }) =>
-        updateProjectReviewerSettings({
+        updateProject({
           projectId: input.projectId,
+          sharedReview: input.sharedReview,
           notifyReviewerOnReply: input.notifyReviewerOnReply,
-          userId: ctx.session.user.id,
+          notifyReviewerOnResolved: input.notifyReviewerOnResolved,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
   }),
