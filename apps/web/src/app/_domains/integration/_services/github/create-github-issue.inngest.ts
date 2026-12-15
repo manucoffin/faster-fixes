@@ -17,6 +17,8 @@ import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
+import { createIssueLink } from "../create-issue-link";
+import { toIssueLinkActor } from "../../_helpers/to-issue-link-actor";
 import { gitHubTrackerAdapter } from "./_github-tracker-adapter";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
@@ -141,18 +143,26 @@ export const createGitHubIssue = inngest.createFunction(
 
     const status = FeedbackStatusEnum.parse(feedback.status);
     const mirrored = isGitHubIssueStateMirroring("open", status);
-    await prisma.feedbackIssueLink.create({
-      data: {
-        feedbackId: feedback.id,
-        projectGitHubLinkId: gitHubLink.id,
-        issueNumber: issue.number,
-        issueUrl: issue.html_url,
-        issueState: "open",
-        issueNodeId: issue.node_id,
-        // A Feedback already Resolved or Archived gets an open Issue, so the
-        // link starts pending (ADR-0025).
-        mirroredStatus: mirrored ? status : null,
+    await createIssueLink({
+      link: {
+        tracker: "github",
+        data: {
+          feedbackId: feedback.id,
+          projectGitHubLinkId: gitHubLink.id,
+          issueNumber: issue.number,
+          issueUrl: issue.html_url,
+          issueState: "open",
+          issueNodeId: issue.node_id,
+          // A Feedback already Resolved or Archived gets an open Issue, so the
+          // link starts pending (ADR-0025).
+          mirroredStatus: mirrored ? status : null,
+        },
       },
+      actor: toIssueLinkActor(
+        event.name === "feedback/integration-issue-requested"
+          ? event.data.userId
+          : undefined,
+      ),
     });
 
     if (!mirrored) {

@@ -16,6 +16,14 @@ const COMMENT_KIND_BY_VISIBILITY = {
   reviewer: "Reply",
 } as const;
 
+// The word each Tracker uses for the Issue it holds.
+const ISSUE_BY_TRACKER = {
+  github: "GitHub issue",
+  linear: "Linear issue",
+  jira: "Jira issue",
+  trello: "Trello card",
+} as const;
+
 /** The system line of one Activity entry, naming its Actor. */
 export function describeActivityEntry(entry: ConversationActivityEntry) {
   return `${describeChange(entry)} ${describeActor(entry.actor)}`;
@@ -40,9 +48,38 @@ function describeChange(entry: ConversationActivityEntry) {
         ? `${kind} deleted`
         : `${kind} by ${author.name} deleted`;
     }
+    case "feedback.assignee_changed": {
+      const { previousAssignee, newAssignee } = entry.data;
+      if (newAssignee && previousAssignee) {
+        return `Reassigned from ${previousAssignee.name} to ${newAssignee.name}`;
+      }
+      if (newAssignee) return `Assigned to ${newAssignee.name}`;
+      return `Unassigned ${previousAssignee?.name ?? "the Feedback"}`;
+    }
+    case "feedback.description_edited":
+      return "Description edited";
+    case "feedback.issue_link_created":
+      return `${describeIssue(entry.data)} created`;
+    case "feedback.issue_link_removed":
+      return `${describeIssue(entry.data)} removed`;
+    case "feedback.recording_removed":
+      return "Recording removed";
     case "feedback.reply_not_needed":
       return "Marked as no reply needed";
   }
+}
+
+// A Trello card is named by its kind alone: its short link means nothing to a reader.
+function describeIssue({
+  tracker,
+  issue,
+}: {
+  tracker: keyof typeof ISSUE_BY_TRACKER;
+  issue: { key: string };
+}) {
+  return tracker === "trello"
+    ? ISSUE_BY_TRACKER.trello
+    : `${ISSUE_BY_TRACKER[tracker]} ${issue.key}`;
 }
 
 // A change through an API token names the token, so two integrations read apart.

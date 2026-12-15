@@ -61,6 +61,10 @@ export const requestTrelloCard = inngest.createFunction(
       buildEvent(trelloCardCreateRequestedEvent, {
         feedbackId,
         installationId: link.trelloInstallationId,
+        userId:
+          event.name === "feedback/integration-issue-requested"
+            ? event.data.userId
+            : undefined,
       }),
     );
 

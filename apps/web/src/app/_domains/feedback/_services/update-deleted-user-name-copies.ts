@@ -40,4 +40,24 @@ export async function updateDeletedUserNameCopies(
       },
     });
   }
+
+  for (const side of ["previousAssignee", "newAssignee"] as const) {
+    const citingAssignee = await db.activityEntry.findMany({
+      where: {
+        type: "feedback.assignee_changed",
+        data: { path: [side, "id"], equals: userId },
+      },
+      select: { id: true, data: true },
+    });
+
+    for (const entry of citingAssignee) {
+      const data = entry.data as Record<typeof side, object>;
+      await db.activityEntry.update({
+        where: { id: entry.id },
+        data: {
+          data: { ...data, [side]: { ...data[side], name: DELETED_USER_NAME } },
+        },
+      });
+    }
+  }
 }

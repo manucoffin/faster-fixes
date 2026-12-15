@@ -5,6 +5,10 @@ export {
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
 export type { ActorOf } from "./_types/actor";
+export type {
+  ActivityCitedIssue,
+  ActivityCitedUser,
+} from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";
 export {
   readFixedActorName,

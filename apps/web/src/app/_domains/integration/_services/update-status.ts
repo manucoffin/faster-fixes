@@ -107,8 +107,14 @@ export type StatusConvergenceStore = {
   recordConvergence(update: IssueLinkUpdate): Promise<void>;
   /** Records the Issue state of a link that is not pending, leaving its Mirrored Status. */
   refreshIssueState(refresh: IssueStateRefresh): Promise<void>;
-  /** Deletes the Issue link and leaves its Feedback alone. */
-  detachIssueLink(link: MirroredIssueLink): Promise<void>;
+  /**
+   * Deletes the Issue link and leaves its Feedback alone, recording its
+   * `feedback.issue_link_removed` entry, with the Tracker as Actor, in the
+   * same transaction.
+   */
+  detachIssueLink(
+    link: Pick<MirroredIssueLink, "tracker" | "id">,
+  ): Promise<void>;
 };
 
 export type StatusConvergence = {

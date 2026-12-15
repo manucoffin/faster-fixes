@@ -83,6 +83,85 @@ describe("describeActivityEntry", () => {
     ).toBe("Marked as no reply needed via API · Support agent");
   });
 
+  it("names the previous and new assignee", () => {
+    const assigneeChange = (
+      previousAssignee: { id: string | null; name: string } | null,
+      newAssignee: { id: string | null; name: string } | null,
+    ): ConversationActivityEntry => ({
+      id: "a",
+      type: "feedback.assignee_changed",
+      data: { previousAssignee, newAssignee },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+    const alex = { id: "user_2", name: "Alex Martin" };
+    const robin = { id: null, name: "Deleted user" };
+
+    expect(describeActivityEntry(assigneeChange(null, alex))).toBe(
+      "Assigned to Alex Martin by Sam Lee",
+    );
+    expect(describeActivityEntry(assigneeChange(alex, robin))).toBe(
+      "Reassigned from Alex Martin to Deleted user by Sam Lee",
+    );
+    expect(describeActivityEntry(assigneeChange(alex, null))).toBe(
+      "Unassigned Alex Martin by Sam Lee",
+    );
+  });
+
+  it("says the Description was edited, never what it says", () => {
+    expect(
+      describeActivityEntry({
+        id: "e",
+        type: "feedback.description_edited",
+        data: {},
+        createdAt,
+        actor: { kind: "reviewer", name: "Jane Client" },
+      }),
+    ).toBe("Description edited by Jane Client");
+  });
+
+  it.each([
+    ["github", "#12", "GitHub issue #12"],
+    ["linear", "ENG-4", "Linear issue ENG-4"],
+    ["jira", "PAY-7", "Jira issue PAY-7"],
+    ["trello", "aBc123", "Trello card"],
+  ] as const)(
+    "names the %s Issue an Issue link points to",
+    (tracker, key, named) => {
+      const issue = { key, url: "https://tracker.test/issue" };
+      expect(
+        describeActivityEntry({
+          id: "i",
+          type: "feedback.issue_link_created",
+          data: { tracker, issue },
+          createdAt,
+          actor: { kind: "system", name: "Faster Fixes" },
+        }),
+      ).toBe(`${named} created by Faster Fixes`);
+      expect(
+        describeActivityEntry({
+          id: "r",
+          type: "feedback.issue_link_removed",
+          data: { tracker, issue },
+          createdAt,
+          actor: { kind: "tracker", name: "Linear" },
+        }),
+      ).toBe(`${named} removed by Linear`);
+    },
+  );
+
+  it("says who removed the Recording", () => {
+    expect(
+      describeActivityEntry({
+        id: "x",
+        type: "feedback.recording_removed",
+        data: {},
+        createdAt,
+        actor: { kind: "user", name: "Sam Lee" },
+      }),
+    ).toBe("Recording removed by Sam Lee");
+  });
+
   it("says where a Feedback came from", () => {
     const created = (
       origin: "widget" | "video" | "import",

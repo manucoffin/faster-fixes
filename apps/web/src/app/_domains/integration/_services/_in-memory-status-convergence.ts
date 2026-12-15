@@ -18,7 +18,8 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
  * Status convergence over a map of Feedback Statuses, for tests: `statuses`
  * holds what was written, `issueLinks` the Issue link updates recorded with
  * it, `links` the stored Issue links, `actors` the Actor each write received,
- * `activityEntries` the Activity entries recorded with each write, and
+ * `activityEntries` the Activity entries recorded with each write,
+ * `detachedLinks` the Issue links detached, and
  * `events` what was emitted.
  */
 export function inMemoryStatusConvergence(
@@ -30,6 +31,7 @@ export function inMemoryStatusConvergence(
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
   const actors: StatusActor[] = [];
+  const detachedLinks: Pick<MirroredIssueLink, "tracker" | "id">[] = [];
   const activityEntries: (ReturnType<typeof toStatusChangedEntries>[number] & {
     actor: StatusActor;
   })[] = [];
@@ -106,7 +108,7 @@ export function inMemoryStatusConvergence(
         return Promise.resolve();
       },
       detachIssueLink(link) {
-        links.delete(link.id);
+        if (links.delete(link.id)) detachedLinks.push(link);
         return Promise.resolve();
       },
     },
@@ -123,5 +125,6 @@ export function inMemoryStatusConvergence(
     events,
     actors,
     activityEntries,
+    detachedLinks,
   };
 }

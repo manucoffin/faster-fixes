@@ -19,6 +19,10 @@ import type {
   WrittenStatus,
 } from "./update-status";
 import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
+import {
+  type IssueLinkIdentity,
+  toCitedIssue,
+} from "../_helpers/to-cited-issue";
 
 /**
  * The production dependencies of Status convergence: Prisma and Inngest.
@@ -166,21 +170,23 @@ export function prismaStatusConvergence(
             return;
         }
       },
-      async detachIssueLink({ tracker, id }) {
-        switch (tracker) {
-          case "jira":
-            await db.feedbackJiraIssueLink.delete({ where: { id } });
-            return;
-          case "github":
-            await db.feedbackIssueLink.delete({ where: { id } });
-            return;
-          case "linear":
-            await db.feedbackLinearIssueLink.delete({ where: { id } });
-            return;
-          case "trello":
-            await db.feedbackTrelloIssueLink.delete({ where: { id } });
-            return;
-        }
+      detachIssueLink({ tracker, id }) {
+        // The Tracker confirmed the Issue is gone, so it is the Actor.
+        return db.$transaction(async (tx) => {
+          const removed = await deleteIssueLinkRow(tx, { tracker, id });
+          const actor = { kind: "tracker" as const, tracker };
+          await tx.activityEntry.create({
+            data: {
+              feedbackId: removed.data.feedbackId,
+              ...toActivityEntryRow(
+                "feedback.issue_link_removed",
+                toCitedIssue(removed),
+                actor,
+                readFixedActorName(actor),
+              ),
+            },
+          });
+        });
       },
     },
     async sendEvents(events) {
@@ -349,5 +355,47 @@ function updateIssueLink(
       return db.feedbackJiraIssueLink.update({ where: { id }, data });
     case "trello":
       return db.feedbackTrelloIssueLink.update({ where: { id }, data });
+  }
+}
+
+/** Deletes an Issue link and answers which Issue it pointed to. */
+async function deleteIssueLinkRow(
+  tx: Prisma.TransactionClient,
+  { tracker, id }: Pick<MirroredIssueLink, "tracker" | "id">,
+): Promise<IssueLinkIdentity & { data: { feedbackId: string } }> {
+  const where = { id };
+  switch (tracker) {
+    case "github":
+      return {
+        tracker,
+        data: await tx.feedbackIssueLink.delete({
+          where,
+          select: { feedbackId: true, issueNumber: true, issueUrl: true },
+        }),
+      };
+    case "linear":
+      return {
+        tracker,
+        data: await tx.feedbackLinearIssueLink.delete({
+          where,
+          select: { feedbackId: true, issueIdentifier: true, issueUrl: true },
+        }),
+      };
+    case "jira":
+      return {
+        tracker,
+        data: await tx.feedbackJiraIssueLink.delete({
+          where,
+          select: { feedbackId: true, issueKey: true, issueUrl: true },
+        }),
+      };
+    case "trello":
+      return {
+        tracker,
+        data: await tx.feedbackTrelloIssueLink.delete({
+          where,
+          select: { feedbackId: true, cardShortLink: true, cardUrl: true },
+        }),
+      };
   }
 }

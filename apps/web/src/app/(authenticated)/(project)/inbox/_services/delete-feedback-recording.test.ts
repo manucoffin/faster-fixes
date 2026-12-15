@@ -46,7 +46,7 @@ function fakeDb({
 }: {
   feedback: FakeFeedback | null;
   assets: FakeAsset[];
-  membership: { id: string } | null;
+  membership: { user: { name: string; email: string } } | null;
   segments?: FakeSegment[];
   transcripts?: FakeTranscript[];
 }) {
@@ -55,6 +55,7 @@ function fakeDb({
     assets: [...assets],
     segments: [...segments],
     transcripts: [...transcripts],
+    activityEntries: [] as Record<string, unknown>[],
   };
   const db = {
     feedback: {
@@ -104,6 +105,11 @@ function fakeDb({
       }),
     },
     member: { findFirst: vi.fn(async () => membership) },
+    activityEntry: {
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        rows.activityEntries.push(data);
+      }),
+    },
   };
   return { db: db as unknown as FakeDb, rows };
 }
@@ -174,8 +180,11 @@ function setUpNarrated(feedback: FakeFeedback = withNarratedRecording) {
   });
 }
 
-const member = { id: "member_1" };
-const input = { feedbackId: "feedback_1", userId: "user_1" };
+const member = { user: { name: "Sam Lee", email: "sam@example.test" } };
+const input = {
+  feedbackId: "feedback_1",
+  actor: { kind: "user" as const, userId: "user_1" },
+};
 
 describe("deleteFeedbackRecording", () => {
   beforeEach(() => {
@@ -210,6 +219,27 @@ describe("deleteFeedbackRecording", () => {
       recordingSteps: Prisma.DbNull,
       recordingStepsVersion: null,
     });
+  });
+
+  it("records the removal with the Member who made it", async () => {
+    const { db, rows } = fakeDb({
+      feedback: withRecording,
+      assets,
+      membership: member,
+    });
+
+    await deleteFeedbackRecording(input, db);
+
+    expect(rows.activityEntries).toEqual([
+      expect.objectContaining({
+        feedbackId: "feedback_1",
+        type: "feedback.recording_removed",
+        data: {},
+        actorKind: "user",
+        actorUserId: "user_1",
+        actorName: "Sam Lee",
+      }),
+    ]);
   });
 
   it("works on an archived Feedback", async () => {
@@ -276,6 +306,7 @@ describe("deleteFeedbackRecording", () => {
     );
     expect(rows.feedback).toEqual(withoutRecording);
     expect(rows.assets).toEqual(assets);
+    expect(rows.activityEntries).toEqual([]);
   });
 
   it("reports an unknown Feedback as not found", async () => {

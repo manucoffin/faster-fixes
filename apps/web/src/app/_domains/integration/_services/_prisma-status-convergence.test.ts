@@ -148,3 +148,97 @@ describe("prismaStatusConvergence store", () => {
     expect(stored.get("feedback_2")?.awaitingReplySince).toBeNull();
   });
 });
+
+/** One stored Issue link per Tracker table, deleted through the store's detach. */
+function fakeLinkDb() {
+  const rows = {
+    links: new Map<string, Record<string, unknown>>([
+      [
+        "github_link",
+        {
+          feedbackId: "feedback_1",
+          issueNumber: 12,
+          issueUrl: "https://github.com/acme/site/issues/12",
+        },
+      ],
+      [
+        "linear_link",
+        {
+          feedbackId: "feedback_1",
+          issueIdentifier: "ENG-4",
+          issueUrl: "https://linear.app/acme/issue/ENG-4",
+        },
+      ],
+      [
+        "jira_link",
+        {
+          feedbackId: "feedback_1",
+          issueKey: "PAY-7",
+          issueUrl: "https://acme.atlassian.net/browse/PAY-7",
+        },
+      ],
+      [
+        "trello_link",
+        {
+          feedbackId: "feedback_1",
+          cardShortLink: "aBc123",
+          cardUrl: "https://trello.com/c/aBc123",
+        },
+      ],
+    ]),
+    activityEntries: [] as Record<string, unknown>[],
+  };
+  const table = {
+    delete: async ({ where }: { where: { id: string } }) => {
+      const row = rows.links.get(where.id);
+      rows.links.delete(where.id);
+      return row;
+    },
+  };
+  const tx = {
+    feedbackIssueLink: table,
+    feedbackLinearIssueLink: table,
+    feedbackJiraIssueLink: table,
+    feedbackTrelloIssueLink: table,
+    activityEntry: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        rows.activityEntries.push(data);
+      },
+    },
+  };
+  const db = {
+    $transaction: (fn: (client: unknown) => Promise<unknown>) => fn(tx),
+  };
+  return { db: db as unknown as FakeDb, rows };
+}
+
+describe("prismaStatusConvergence store detachIssueLink", () => {
+  it.each([
+    ["github", "GitHub", "#12", "https://github.com/acme/site/issues/12"],
+    ["linear", "Linear", "ENG-4", "https://linear.app/acme/issue/ENG-4"],
+    ["jira", "Jira", "PAY-7", "https://acme.atlassian.net/browse/PAY-7"],
+    ["trello", "Trello", "aBc123", "https://trello.com/c/aBc123"],
+  ] as const)(
+    "removes the %s Issue link and records it with the Tracker as Actor",
+    async (tracker, trackerName, key, url) => {
+      const { db, rows } = fakeLinkDb();
+
+      await prismaStatusConvergence(db).store.detachIssueLink({
+        tracker,
+        id: `${tracker}_link`,
+      });
+
+      expect(rows.links.has(`${tracker}_link`)).toBe(false);
+      expect(rows.activityEntries).toEqual([
+        expect.objectContaining({
+          feedbackId: "feedback_1",
+          type: "feedback.issue_link_removed",
+          data: { tracker, issue: { key, url } },
+          actorKind: "tracker",
+          actorTracker: tracker,
+          actorName: trackerName,
+        }),
+      ]);
+    },
+  );
+});

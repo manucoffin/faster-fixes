@@ -126,7 +126,14 @@ export const reviewApiTables: {
   reviewers: Row[];
   feedbacks: Row[];
   assets: Row[];
-} = { videos: [], reviewers: [], feedbacks: [], assets: [] };
+  activityEntries: Row[];
+} = {
+  videos: [],
+  reviewers: [],
+  feedbacks: [],
+  assets: [],
+  activityEntries: [],
+};
 
 // Scalar conditions only: a nested filter (`{ not: null }`, a relation) is not
 // interpreted and always matches, which is enough for the review routes.
@@ -233,6 +240,7 @@ export const reviewApiPrisma = {
   },
   feedback: {
     findFirst: findFirstIn(() => reviewApiTables.feedbacks),
+    findUnique: findFirstIn(() => reviewApiTables.feedbacks),
     findMany: findManyIn(() => reviewApiTables.feedbacks),
     count: vi.fn(),
     create: createFeedback,
@@ -243,6 +251,9 @@ export const reviewApiPrisma = {
     findUnique: findFirstIn(() => reviewApiTables.assets),
     create: createIn(() => reviewApiTables.assets, "asset"),
     delete: deleteIn(() => reviewApiTables.assets),
+  },
+  activityEntry: {
+    create: createIn(() => reviewApiTables.activityEntries, "activity_entry"),
   },
   subscription: { findFirst: vi.fn() },
   webhookEvent: { updateMany: vi.fn() },
@@ -277,6 +288,7 @@ export function resetReviewApiDoubles() {
   reviewApiTables.reviewers = [reviewerRow()];
   reviewApiTables.feedbacks = [];
   reviewApiTables.assets = [];
+  reviewApiTables.activityEntries = [];
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);

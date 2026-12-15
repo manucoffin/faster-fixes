@@ -58,6 +58,7 @@ export async function createGitHubIssueForFeedback(
     buildEvent(feedbackIntegrationIssueRequestedEvent, {
       feedbackId,
       target: "github",
+      userId,
     }),
   );
 

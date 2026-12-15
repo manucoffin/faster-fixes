@@ -16,6 +16,14 @@ import type { GetFeedbackConversationInput } from "./get-feedback-conversation.s
 const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
 const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
 
+const CitedUserSchema = z
+  .object({ id: z.string().nullable(), name: z.string() })
+  .nullable();
+const CitedIssueSchema = z.object({
+  tracker: z.enum(["github", "linear", "jira", "trello"]),
+  issue: z.object({ key: z.string(), url: z.string() }),
+});
+
 const ActivityEntryContentSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("feedback.created"),
@@ -38,6 +46,29 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
         name: z.string(),
       }),
     }),
+  }),
+  z.object({
+    type: z.literal("feedback.assignee_changed"),
+    data: z.object({
+      previousAssignee: CitedUserSchema,
+      newAssignee: CitedUserSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal("feedback.description_edited"),
+    data: z.object({}),
+  }),
+  z.object({
+    type: z.literal("feedback.issue_link_created"),
+    data: CitedIssueSchema,
+  }),
+  z.object({
+    type: z.literal("feedback.issue_link_removed"),
+    data: CitedIssueSchema,
+  }),
+  z.object({
+    type: z.literal("feedback.recording_removed"),
+    data: z.object({}),
   }),
   z.object({
     type: z.literal("feedback.reply_not_needed"),

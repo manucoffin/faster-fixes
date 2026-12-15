@@ -3,6 +3,21 @@ import type {
   CommentVisibility,
 } from "./comment-visibility";
 import type { FeedbackStatus } from "./feedback-status";
+import type { ActorOf } from "./actor";
+
+type Tracker = ActorOf<"tracker">["tracker"];
+
+/** A Member as an Activity entry cites them: their User, and a copy of the name. */
+export type ActivityCitedUser = { id: string | null; name: string };
+
+/**
+ * The Issue an Issue link points to: `key` as the Tracker shows it (`#12`,
+ * `ENG-4`, `PAY-7`, a Trello card's short link) and its URL.
+ */
+export type ActivityCitedIssue = {
+  tracker: Tracker;
+  issue: { key: string; url: string };
+};
 
 /** Where a Feedback came from, as stored on it. */
 export type FeedbackOrigin = "widget" | "video" | "import";
@@ -20,6 +35,16 @@ export type ActivityEntryDataByType = {
     visibility: CommentVisibility;
     author: { kind: CommentAuthorKind; id: string | null; name: string };
   };
+  // Null on either side for no assignee. `id` is the assignee's User.
+  "feedback.assignee_changed": {
+    previousAssignee: ActivityCitedUser | null;
+    newAssignee: ActivityCitedUser | null;
+  };
+  // The fact only, never the text.
+  "feedback.description_edited": Record<string, never>;
+  "feedback.issue_link_created": ActivityCitedIssue;
+  "feedback.issue_link_removed": ActivityCitedIssue;
+  "feedback.recording_removed": Record<string, never>;
   // The fact only: who said the Reviewer's Reply needed no answer.
   "feedback.reply_not_needed": Record<string, never>;
 };

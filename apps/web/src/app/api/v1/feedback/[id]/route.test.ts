@@ -16,6 +16,8 @@ import {
   feedbackRow,
   PROJECT_ID,
   resetWidgetApiDoubles,
+  REVIEWER_ID,
+  REVIEWER_NAME,
   widgetApiPrisma,
   widgetRequest,
 } from "../_helpers/widget-api-test-doubles";
@@ -281,6 +283,32 @@ describe("PUT /api/v1/feedback/:id", () => {
       where: { id: FEEDBACK_ID },
       data: { description: NEW_COMMENT },
     });
+  });
+
+  it("records the edit with the Reviewer of the token as Actor", async () => {
+    await PUT(editRequest(), routeParams);
+
+    expect(widgetApiPrisma.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        feedbackId: FEEDBACK_ID,
+        type: "feedback.description_edited",
+        data: {},
+        actorKind: "reviewer",
+        actorReviewerId: REVIEWER_ID,
+        actorName: REVIEWER_NAME,
+      }),
+    });
+  });
+
+  it("records nothing when the Description is sent unchanged", async () => {
+    widgetApiPrisma.feedback.findUnique.mockResolvedValue(
+      feedbackRow({ description: NEW_COMMENT }),
+    );
+
+    const response = await PUT(editRequest(), routeParams);
+
+    expect(response.status).toBe(200);
+    expect(widgetApiPrisma.activityEntry.create).not.toHaveBeenCalled();
   });
 
   // Any active Reviewer of the Project may edit any of its Feedback: the

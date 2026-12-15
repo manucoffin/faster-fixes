@@ -507,7 +507,7 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteFeedbackRecording({
           feedbackId: input.feedbackId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     requestTranscript: protectedProcedure
