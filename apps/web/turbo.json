@@ -33,6 +33,8 @@
         "EMAIL_FROM",
         "MAIL_FROM_DOMAIN",
         "COMMERCIAL_EMAIL_FROM",
+        "INSTANCE_NAME",
+        "REVIEWER_PRIVACY_NOTICE_URL",
         "SMTP_HOST",
         "SMTP_PORT",
         "SMTP_SECURE",

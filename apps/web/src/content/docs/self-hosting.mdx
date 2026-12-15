@@ -245,6 +245,19 @@ Some emails carry a reply address, custom headers and a plain-text part beside t
 
 If a provider drops a header, the email still leaves, and the link to stop the emails remains in its body.
 
+### Emails to Reviewers
+
+Emails to Reviewers come from your no-reply address with the display name `<Organization> via Faster Fixes`. Two optional variables adapt them to your instance:
+
+```bash
+# The name after "via", in place of "Faster Fixes"
+INSTANCE_NAME="Studio Feedback"
+# Your own privacy notice for Reviewers
+REVIEWER_PRIVACY_NOTICE_URL="https://your-company.com/privacy#reviewers"
+```
+
+Every email to a Reviewer links to a privacy notice. Without `REVIEWER_PRIVACY_NOTICE_URL`, it links to `/privacy-notice` on your instance, a neutral page that is not indexed and names no operator. As the operator, you are responsible for the notice your Reviewers receive, so point the variable to your own notice when you can.
+
 ### Transcription
 
 Transcription of a [narrated Recording](/docs/widget/narrated-recording)'s voice is optional and off by default. Skip this step unless you want transcripts. It is on once `TRANSCRIPTION_PROVIDER` is set:
