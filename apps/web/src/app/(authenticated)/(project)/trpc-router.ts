@@ -12,6 +12,8 @@ import { completeMemberAttachment } from "@/app/_domains/feedback/_services/comp
 import { CompleteMemberAttachmentSchema } from "@/app/_domains/feedback/_services/complete-member-attachment.schema";
 import { createMemberAttachment } from "@/app/_domains/feedback/_services/create-member-attachment";
 import { CreateMemberAttachmentSchema } from "@/app/_domains/feedback/_services/create-member-attachment.schema";
+import { deleteAttachment } from "@/app/_domains/feedback/_services/delete-attachment";
+import { DeleteAttachmentSchema } from "@/app/_domains/feedback/_services/delete-attachment.schema";
 import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
@@ -493,6 +495,7 @@ export const projectsRouter = router({
         updateComment({
           commentId: input.commentId,
           body: input.body,
+          attachmentIds: input.attachmentIds,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
@@ -502,6 +505,16 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteComment({
           commentId: input.commentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // One Attachment alone: of a Comment for its author, an owner or an
+    // admin; of the Feedback for an owner or an admin. The service decides.
+    deleteAttachment: protectedProcedure
+      .input(DeleteAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteAttachment({
+          attachmentId: input.attachmentId,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

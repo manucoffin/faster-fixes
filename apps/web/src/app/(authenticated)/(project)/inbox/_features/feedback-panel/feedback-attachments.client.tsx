@@ -1,15 +1,17 @@
 "use client";
 
+import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useQuery } from "@tanstack/react-query";
-import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
+import { AttachmentActions } from "./attachment-actions.client";
 
 type FeedbackAttachmentsProps = {
   feedbackId: string;
 };
 
 // The Attachments the Reviewer or the import sent with the Feedback, read with
-// the conversation, whose column already shows a failed read.
+// the conversation, whose column already shows a failed read. Nothing is
+// added here; an owner or an admin may take one out.
 export function FeedbackAttachments({ feedbackId }: FeedbackAttachmentsProps) {
   const trpc = useTRPC();
   const conversationQuery = useQuery(
@@ -17,7 +19,23 @@ export function FeedbackAttachments({ feedbackId }: FeedbackAttachmentsProps) {
       feedbackId,
     }),
   );
-  const attachments = conversationQuery.data?.feedback.attachments;
+  const feedback = conversationQuery.data?.feedback;
+  if (!feedback) return null;
 
-  return attachments ? <AttachmentList attachments={attachments} /> : null;
+  return (
+    <AttachmentList
+      attachments={feedback.attachments}
+      renderActions={
+        feedback.permissions.removeAttachment
+          ? (attachment) => (
+              <AttachmentActions
+                feedbackId={feedbackId}
+                attachment={attachment}
+                parent={{ kind: "feedback" }}
+              />
+            )
+          : undefined
+      }
+    />
+  );
 }

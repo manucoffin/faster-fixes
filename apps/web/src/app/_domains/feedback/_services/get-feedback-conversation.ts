@@ -11,6 +11,7 @@ import {
 import {
   canDeleteComment,
   canEditComment,
+  canRemoveFeedbackAttachment,
 } from "../_helpers/comment-permissions";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
@@ -76,6 +77,13 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("feedback.recording_removed"),
     data: z.object({}),
+  }),
+  z.object({
+    type: z.literal("feedback.attachment_removed"),
+    data: z.object({
+      filename: z.string(),
+      parent: z.enum(["feedback", "comment"]),
+    }),
   }),
   z.object({
     type: z.literal("feedback.reply_not_needed"),
@@ -204,6 +212,9 @@ export async function getFeedbackConversation(
       awaitingReplySince: feedback.awaitingReplySince,
       replyEmail,
       attachments: feedbackAttachments,
+      permissions: {
+        removeAttachment: canRemoveFeedbackAttachment(membership.role),
+      },
     },
     comments: comments.map((comment, index) => {
       const authorUser = readCurrentMember(comment.authorUser);
@@ -225,6 +236,11 @@ export async function getFeedbackConversation(
         permissions: {
           edit: canEditComment(comment, actor),
           delete: canDeleteComment(comment, { actor, role: membership.role }),
+          // Who may delete a Comment may take one of its files out alone.
+          removeAttachment: canDeleteComment(comment, {
+            actor,
+            role: membership.role,
+          }),
         },
         email: toReplyEmailMark(comment),
         notifiedAt: comment.notifiedAt,

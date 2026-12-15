@@ -102,6 +102,7 @@ describe("getFeedbackConversation", () => {
         awaitingReplySince: null,
         replyEmail: "will_email",
         attachments: [],
+        permissions: { removeAttachment: false },
       },
       comments: [
         {
@@ -116,7 +117,7 @@ describe("getFeedbackConversation", () => {
             image: "avatars/alex.png",
           },
           attachments: [],
-          permissions: { edit: true, delete: true },
+          permissions: { edit: true, delete: true, removeAttachment: true },
           email: null,
           notifiedAt: null,
         },
@@ -214,9 +215,10 @@ describe("getFeedbackConversation", () => {
       fakeDb({ comments: [storedNote, theirs] }),
     );
     expect(asMember.comments.map(({ permissions }) => permissions)).toEqual([
-      { edit: true, delete: true },
-      { edit: false, delete: false },
+      { edit: true, delete: true, removeAttachment: true },
+      { edit: false, delete: false, removeAttachment: false },
     ]);
+    expect(asMember.feedback.permissions.removeAttachment).toBe(false);
 
     const asAdmin = await getFeedbackConversation(
       input,
@@ -225,7 +227,9 @@ describe("getFeedbackConversation", () => {
     expect(asAdmin.comments[0]?.permissions).toEqual({
       edit: false,
       delete: true,
+      removeAttachment: true,
     });
+    expect(asAdmin.feedback.permissions.removeAttachment).toBe(true);
   });
 
   it("returns the deletion of a Comment with its kind and author", async () => {

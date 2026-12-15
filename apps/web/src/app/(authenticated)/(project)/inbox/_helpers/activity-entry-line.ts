@@ -64,6 +64,10 @@ function describeChange(entry: ConversationActivityEntry) {
       return `${describeIssue(entry.data)} removed`;
     case "feedback.recording_removed":
       return "Recording removed";
+    case "feedback.attachment_removed":
+      return entry.data.parent === "feedback"
+        ? `${entry.data.filename} removed from the Feedback`
+        : `${entry.data.filename} removed from a comment`;
     case "feedback.reply_not_needed":
       return "Marked as no reply needed";
   }

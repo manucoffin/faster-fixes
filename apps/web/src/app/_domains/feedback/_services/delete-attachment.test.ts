@@ -1,4 +1,4 @@
-import { NotFoundError } from "@/server/errors/domain-errors";
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CommentWouldBeEmptyError } from "../_helpers/attachment-refusal";
@@ -19,13 +19,16 @@ const base = {
   feedbackId: null as string | null,
   commentId: null as string | null,
   uploaderKind: "api",
-  uploaderUserId: null,
+  uploaderUserId: null as string | null,
   uploaderReviewerId: null,
   uploaderTokenId: "token_1",
   feedback: null as { projectId: string } | null,
   comment: null as {
     feedbackId: string;
     body: string;
+    authorKind: string;
+    authorUserId: string | null;
+    authorTokenId: string | null;
     feedback: { projectId: string };
   } | null,
 };
@@ -43,6 +46,9 @@ function ofComment(body = "See the log.") {
     comment: {
       feedbackId: "feedback_1",
       body,
+      authorKind: "user",
+      authorUserId: "user_author",
+      authorTokenId: null,
       feedback: { projectId: "project_1" },
     },
   };
@@ -51,6 +57,7 @@ function ofComment(body = "See the log.") {
 function fakeDb({
   row = ofFeedback as typeof base | null,
   attachmentsOnComment = 2,
+  role = "member" as string | null,
 } = {}) {
   let stored = row;
   const db = {
@@ -70,6 +77,15 @@ function fakeDb({
     asset: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
     agentToken: {
       findUnique: vi.fn().mockResolvedValue({ name: "Release bot" }),
+    },
+    member: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue(
+          role
+            ? { role, user: { name: "Sam Lee", email: "sam@example.com" } }
+            : null,
+        ),
     },
     activityEntry: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn(),
@@ -204,5 +220,96 @@ describe("deleteAttachment", () => {
 
     await expect(deleteAttachment(input, db)).rejects.toThrow(NotFoundError);
     expect(db.activityEntry.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteAttachment by a Member", () => {
+  const byMember = (userId: string) => ({
+    attachmentId: "attachment_1",
+    actor: { kind: "user" as const, userId },
+  });
+
+  it("lets the author of a Comment remove one of its files, named as Actor", async () => {
+    const db = fakeDb({ row: ofComment(), role: "member" });
+
+    await deleteAttachment(byMember("user_author"), db);
+
+    expect(db.member.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: "org_1", userId: "user_author" },
+      }),
+    );
+    expect(db.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        feedbackId: "feedback_1",
+        type: "feedback.attachment_removed",
+        data: { filename: "brief.pdf", parent: "comment" },
+        actorKind: "user",
+        actorUserId: "user_author",
+        actorName: "Sam Lee",
+      }) as unknown,
+    });
+    expect(deleteStorageObjects).toHaveBeenCalled();
+  });
+
+  it.each(["owner", "admin"])(
+    "lets an %s remove a file of another Member's Comment and of the Feedback",
+    async (role) => {
+      for (const row of [ofComment(), ofFeedback]) {
+        const db = fakeDb({ row, role });
+
+        await deleteAttachment(byMember("user_other"), db);
+
+        expect(db.attachment.deleteMany).toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("refuses a Member who is not the author a file of a Comment", async () => {
+    const db = fakeDb({ row: ofComment(), role: "member" });
+
+    await expect(deleteAttachment(byMember("user_other"), db)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(db.attachment.deleteMany).not.toHaveBeenCalled();
+    expect(deleteStorageObjects).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file of the Feedback to a Member who is not owner or admin", async () => {
+    const db = fakeDb({ row: ofFeedback, role: "member" });
+
+    await expect(deleteAttachment(byMember("user_author"), db)).rejects.toThrow(
+      new ForbiddenError("Only an owner or an admin can remove this file."),
+    );
+    expect(db.attachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone outside the Organization", async () => {
+    const db = fakeDb({ row: ofFeedback, role: null });
+
+    await expect(deleteAttachment(byMember("user_author"), db)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(db.attachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("answers an unattached Attachment of another uploader as missing", async () => {
+    const db = fakeDb({
+      row: { ...base, uploaderKind: "user", uploaderUserId: "user_2" },
+      role: "owner",
+    });
+
+    await expect(deleteAttachment(byMember("user_1"), db)).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+
+  it("keeps the last file of a Comment with no text, even for its author", async () => {
+    const db = fakeDb({ row: ofComment(""), attachmentsOnComment: 1 });
+
+    await expect(deleteAttachment(byMember("user_author"), db)).rejects.toThrow(
+      CommentWouldBeEmptyError,
+    );
+    expect(db.attachment.deleteMany).not.toHaveBeenCalled();
   });
 });

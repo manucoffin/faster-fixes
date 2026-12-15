@@ -10,9 +10,41 @@ export type AttachmentChip = ComposerAttachment & {
   size: number;
   /** 0 to 1 while the file uploads. */
   progress: number;
-  /** A local preview of an image, revoked with the chip. */
+  /**
+   * A preview of an image: a local object URL, revoked with the chip, or the
+   * signed read of an Attachment already stored.
+   */
   previewUrl: string | null;
 };
+
+function revokePreview(chip: AttachmentChip) {
+  if (chip.previewUrl?.startsWith("blob:")) {
+    URL.revokeObjectURL(chip.previewUrl);
+  }
+}
+
+/** A stored Attachment as a chip, so that an edit keeps or removes it. */
+export function toStoredAttachmentChip(attachment: {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  url: string;
+}): AttachmentChip {
+  return {
+    key: attachment.id,
+    filename: attachment.filename,
+    // Stored under the closed list, so its type is one of it.
+    contentType: attachment.contentType as AttachmentContentType,
+    size: attachment.size,
+    state: "ready",
+    attachmentId: attachment.id,
+    progress: 1,
+    previewUrl: attachment.contentType.startsWith("image/")
+      ? attachment.url
+      : null,
+  };
+}
 
 /**
  * How a surface reaches the two upload steps it owns. The bytes themselves
@@ -59,13 +91,17 @@ function putFile(
  * The files a person adds to a Comment before posting it: each is uploaded
  * in the three steps as soon as it is added, and shown as a chip until the
  * Comment leaves. The last refusal is kept, cleared at the next add or remove.
+ * An edit starts from the chips of the Attachments the Comment already has.
  */
-export function useAttachmentUploads(transport: AttachmentUploadTransport) {
-  const [chips, setChips] = React.useState<AttachmentChip[]>([]);
+export function useAttachmentUploads(
+  transport: AttachmentUploadTransport,
+  initialChips: AttachmentChip[] = [],
+) {
+  const [chips, setChips] = React.useState<AttachmentChip[]>(initialChips);
   const [refusal, setRefusal] = React.useState<string | null>(null);
   const uploads = React.useRef(new Map<string, AbortController>());
   // The count a pick is checked against, current even within one render.
-  const chipCount = React.useRef(0);
+  const chipCount = React.useRef(initialChips.length);
   // The latest transport, so a surface need not memoise the one it passes.
   const transportRef = React.useRef(transport);
   React.useEffect(() => {
@@ -87,7 +123,7 @@ export function useAttachmentUploads(transport: AttachmentUploadTransport) {
     uploads.current.delete(key);
     setChips((current) => {
       const chip = current.find((candidate) => candidate.key === key);
-      if (chip?.previewUrl) URL.revokeObjectURL(chip.previewUrl);
+      if (chip) revokePreview(chip);
       const rest = current.filter((candidate) => candidate.key !== key);
       chipCount.current = rest.length;
       return rest;
@@ -168,9 +204,7 @@ export function useAttachmentUploads(transport: AttachmentUploadTransport) {
   /** Forgets every chip once the Comment carrying them was posted. */
   const clear = React.useCallback(() => {
     setChips((current) => {
-      for (const chip of current) {
-        if (chip.previewUrl) URL.revokeObjectURL(chip.previewUrl);
-      }
+      for (const chip of current) revokePreview(chip);
       return [];
     });
     chipCount.current = 0;

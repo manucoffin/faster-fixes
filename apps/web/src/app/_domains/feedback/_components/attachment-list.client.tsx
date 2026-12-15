@@ -8,12 +8,15 @@ import { formatBytes } from "@/app/_domains/video";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Download, FileText } from "lucide-react";
+import type * as React from "react";
 import type { AttachmentLink } from "../_types/attachment-link";
 import { ImageViewerDialog } from "./image-viewer-dialog.client";
 
 type AttachmentListProps = {
   attachments: AttachmentLink[];
   className?: string;
+  /** A menu drawn on each Attachment, for a reader who may act on it. */
+  renderActions?: (attachment: AttachmentLink) => React.ReactNode;
 };
 
 // The Attachments of a Feedback or a Comment: images as previews that open
@@ -23,6 +26,7 @@ type AttachmentListProps = {
 export function AttachmentList({
   attachments,
   className,
+  renderActions,
 }: AttachmentListProps) {
   if (attachments.length === 0) return null;
   const { images, files } = splitAttachmentsForDisplay(attachments);
@@ -32,8 +36,13 @@ export function AttachmentList({
       {images.length > 0 && (
         <ul className="grid grid-cols-3 gap-1.5">
           {images.map((image) => (
-            <li key={image.id}>
+            <li key={image.id} className="relative">
               <AttachmentImage image={image} />
+              {renderActions && (
+                <div className="absolute top-1 right-1">
+                  {renderActions(image)}
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -41,8 +50,9 @@ export function AttachmentList({
       {files.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {files.map((file) => (
-            <li key={file.id}>
+            <li key={file.id} className="flex items-center gap-1.5">
               <AttachmentFileRow file={file} />
+              {renderActions?.(file)}
             </li>
           ))}
         </ul>
@@ -106,7 +116,7 @@ function AttachmentFileRow({ file }: AttachmentFileRowProps) {
     <a
       href={file.url}
       download={file.filename}
-      className="flex items-center gap-2.5 rounded-md border bg-background px-2.5 py-2 text-left transition-colors hover:bg-muted/50"
+      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md border bg-background px-2.5 py-2 text-left transition-colors hover:bg-muted/50"
     >
       <FileText className="size-4 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">

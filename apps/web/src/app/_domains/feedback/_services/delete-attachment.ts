@@ -1,68 +1,86 @@
-import { NotFoundError } from "@/server/errors/domain-errors";
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
+import type { Prisma } from "@workspace/db/types";
 
 import type { ActorOf } from "../_types/actor";
 import { toActivityEntryRow } from "../_helpers/activity-actor";
 import { CommentWouldBeEmptyError } from "../_helpers/attachment-refusal";
+import {
+  canDeleteComment,
+  canRemoveFeedbackAttachment,
+} from "../_helpers/comment-permissions";
 import { freeAttachmentFiles } from "./_attachment-files";
 import { isUploadedBy } from "./_attachment-read";
-import { readTokenName } from "./_comment-writer";
+import { readMembership, readTokenName } from "./_comment-writer";
 
-type DeleteAttachmentInput = {
-  attachmentId: string;
-  organizationId: string;
-  actor: ActorOf<"api">;
-  /** The Projects the token covers: outside them an Attachment is missing. */
-  projectIds: string[];
-  /** Whether the token writes the Feedback and the Comments of those Projects. */
-  writes: { feedbacks: boolean; comments: boolean };
-};
+/** Who asks to remove an Attachment, with the reach of their kind. */
+type AttachmentRemover =
+  | {
+      organizationId: string;
+      actor: ActorOf<"api">;
+      /** The Projects the token covers: outside them an Attachment is missing. */
+      projectIds: string[];
+      /** Whether the token writes the Feedback and the Comments of those Projects. */
+      writes: { feedbacks: boolean; comments: boolean };
+    }
+  | { actor: ActorOf<"user"> };
+
+type DeleteAttachmentInput = { attachmentId: string } & AttachmentRemover;
+
+const removableAttachmentSelect = {
+  id: true,
+  organizationId: true,
+  assetId: true,
+  filename: true,
+  feedbackId: true,
+  commentId: true,
+  uploaderKind: true,
+  uploaderUserId: true,
+  uploaderReviewerId: true,
+  uploaderTokenId: true,
+  feedback: { select: { projectId: true } },
+  comment: {
+    select: {
+      feedbackId: true,
+      body: true,
+      authorKind: true,
+      authorUserId: true,
+      authorTokenId: true,
+      feedback: { select: { projectId: true } },
+    },
+  },
+} as const;
 
 /**
- * Removes one Attachment for good and frees its file. One of a Comment is
- * removed by whoever writes Comments, one of a Feedback by whoever writes
- * Feedback, within the Projects covered, and an unattached one by its
- * uploader alone; to anyone else it does not exist. The last Attachment of a
- * Comment with no body stays: the Comment is deleted instead. Removing an
- * attached one writes a `feedback.attachment_removed` entry in the same
- * transaction.
+ * Removes one Attachment for good and frees its file, for whoever may delete
+ * its parent. One of a Comment: through a token, whoever writes Comments; in
+ * the dashboard, the Comment's author, an `owner` or an `admin`. One of a
+ * Feedback: through a token, whoever writes Feedback; in the dashboard, an
+ * `owner` or an `admin`. A token reaches only the Projects it covers, and an
+ * unattached Attachment is removed by its uploader alone; to anyone else out
+ * of reach it does not exist. The last Attachment of a Comment with no body
+ * stays: the Comment is deleted instead. Removing an attached one writes a
+ * `feedback.attachment_removed` entry in the same transaction.
  */
 export async function deleteAttachment(
-  {
-    attachmentId,
-    organizationId,
-    actor,
-    projectIds,
-    writes,
-  }: DeleteAttachmentInput,
+  { attachmentId, ...remover }: DeleteAttachmentInput,
   db: typeof prisma = prisma,
 ) {
   const row = await db.attachment.findFirst({
-    where: { id: attachmentId, organizationId },
-    select: {
-      id: true,
-      organizationId: true,
-      assetId: true,
-      filename: true,
-      feedbackId: true,
-      commentId: true,
-      uploaderKind: true,
-      uploaderUserId: true,
-      uploaderReviewerId: true,
-      uploaderTokenId: true,
-      feedback: { select: { projectId: true } },
-      comment: {
-        select: {
-          feedbackId: true,
-          body: true,
-          feedback: { select: { projectId: true } },
-        },
-      },
+    where: {
+      id: attachmentId,
+      ...("organizationId" in remover
+        ? { organizationId: remover.organizationId }
+        : {}),
     },
+    select: removableAttachmentSelect,
   });
-  if (!row || !isRemovable(row, { actor, projectIds, writes })) {
-    throw new NotFoundError("Attachment not found.");
-  }
+  if (!row) throw new NotFoundError("Attachment not found.");
+
+  const actorName =
+    "projectIds" in remover
+      ? await authorizeTokenRemoval(db, row, remover)
+      : await authorizeMemberRemoval(db, row, remover.actor);
 
   const parentFeedbackId = row.feedbackId ?? row.comment?.feedbackId ?? null;
   const entry =
@@ -74,8 +92,8 @@ export async function deleteAttachment(
             filename: row.filename,
             parent: row.comment ? "comment" : "feedback",
           },
-          actor,
-          await readTokenName(db, actor.apiTokenId),
+          remover.actor,
+          actorName,
         );
 
   await db.$transaction(async (tx) => {
@@ -107,16 +125,27 @@ export async function deleteAttachment(
   await freeAttachmentFiles([row], db);
 }
 
-function isRemovable(
-  row: {
-    feedback: { projectId: string } | null;
-    comment: { feedback: { projectId: string } } | null;
-  } & Parameters<typeof isUploadedBy>[0],
-  {
-    actor,
-    projectIds,
-    writes,
-  }: Pick<DeleteAttachmentInput, "actor" | "projectIds" | "writes">,
+type RemovableAttachment = Prisma.AttachmentGetPayload<{
+  select: typeof removableAttachmentSelect;
+}>;
+
+type TokenRemover = Extract<AttachmentRemover, { projectIds: string[] }>;
+
+/** A token's reach: its scopes, within its coverage. Returns its name. */
+async function authorizeTokenRemoval(
+  db: typeof prisma,
+  row: RemovableAttachment,
+  token: TokenRemover,
+) {
+  if (!isRemovableByToken(row, token)) {
+    throw new NotFoundError("Attachment not found.");
+  }
+  return readTokenName(db, token.actor.apiTokenId);
+}
+
+function isRemovableByToken(
+  row: RemovableAttachment,
+  { actor, projectIds, writes }: TokenRemover,
 ) {
   if (row.comment) {
     return (
@@ -127,4 +156,30 @@ function isRemovable(
     return writes.feedbacks && projectIds.includes(row.feedback.projectId);
   }
   return isUploadedBy(row, actor);
+}
+
+/**
+ * A Member's reach: the Organization's Attachments are theirs to read, so a
+ * Role that may not remove one is refused rather than told it is missing.
+ * Returns the Member's name.
+ */
+async function authorizeMemberRemoval(
+  db: typeof prisma,
+  row: RemovableAttachment,
+  actor: ActorOf<"user">,
+) {
+  const isAttached = row.comment !== null || row.feedback !== null;
+  if (!isAttached && !isUploadedBy(row, actor)) {
+    throw new NotFoundError("Attachment not found.");
+  }
+  const membership = await readMembership(db, row.organizationId, actor.userId);
+  if (row.comment && !canDeleteComment(row.comment, { actor, ...membership })) {
+    throw new ForbiddenError(
+      "Only the author, an owner or an admin can remove this file.",
+    );
+  }
+  if (row.feedback && !canRemoveFeedbackAttachment(membership.role)) {
+    throw new ForbiddenError("Only an owner or an admin can remove this file.");
+  }
+  return membership.name;
 }

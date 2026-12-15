@@ -16,8 +16,12 @@ type CommentBubbleProps = {
   comment: GetFeedbackConversationOutput["comments"][number];
   // The menu of what the reader may do to the Comment, beside its time.
   actions?: React.ReactNode;
-  // Stands in for the body while the Comment is being edited.
+  // Stands in for the body and the files while the Comment is being edited.
   editor?: React.ReactNode;
+  // The menu on each Attachment, for a reader who may remove it.
+  renderAttachmentActions?: React.ComponentProps<
+    typeof AttachmentList
+  >["renderActions"];
 };
 
 const AUTHOR_TAGS = { reviewer: "Reviewer", api: "API" } as const;
@@ -28,6 +32,7 @@ export function CommentBubble({
   comment,
   actions,
   editor,
+  renderAttachmentActions,
 }: CommentBubbleProps) {
   const isInternal = comment.visibility === "internal";
   const { author } = comment;
@@ -97,7 +102,12 @@ export function CommentBubble({
             (comment.body.trim().length > 0 && (
               <CommentMarkdown body={comment.body} />
             ))}
-          <AttachmentList attachments={comment.attachments} />
+          {!editor && (
+            <AttachmentList
+              attachments={comment.attachments}
+              renderActions={renderAttachmentActions}
+            />
+          )}
         </div>
         {comment.email && (
           <ReplyEmailMark

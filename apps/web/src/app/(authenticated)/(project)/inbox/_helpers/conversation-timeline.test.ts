@@ -13,6 +13,7 @@ const feedback = {
   awaitingReplySince: null,
   replyEmail: "will_email" as const,
   attachments: [],
+  permissions: { removeAttachment: false },
 };
 
 function at(time: string) {
@@ -28,7 +29,7 @@ function comment(id: string, time: string) {
     createdAt: at(time),
     author: { kind: "user" as const, name: "Alex Martin", image: null },
     attachments: [],
-    permissions: { edit: true, delete: true },
+    permissions: { edit: true, delete: true, removeAttachment: true },
     email: null,
     notifiedAt: null,
   };

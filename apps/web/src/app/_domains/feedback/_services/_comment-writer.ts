@@ -35,7 +35,8 @@ export async function readTokenName(db: typeof prisma, apiTokenId: string) {
   return token?.name ?? DELETED_TOKEN_NAME;
 }
 
-async function readMembership(
+/** The Member's Role and the name they write under; anyone else is refused. */
+export async function readMembership(
   db: typeof prisma,
   organizationId: string,
   userId: string,
