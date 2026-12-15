@@ -75,6 +75,15 @@ export const narratedRecordingLimitReachedEvent = eventType(
   { schema: z.object({ organizationId: z.string() }) },
 );
 
+// Emitted on the cloud when an email to a Reviewer brings the Organization to
+// its Email ceiling, or when one is dropped because the ceiling is reached.
+// The handler asks the ceiling again and claims the period's notice before
+// telling the `owner` and `admin` Members, so repeats send nothing.
+export const emailCeilingReachedEvent = eventType(
+  "subscription/email-ceiling-reached",
+  { schema: z.object({ organizationId: z.string() }) },
+);
+
 // Emitted once an Invite email was requested and counted, so the email leaves
 // with retries off the request's path. The handler rebuilds the Reviewer link
 // itself: the bare token never travels in an event.

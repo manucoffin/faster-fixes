@@ -19,6 +19,7 @@ import { deliverReviewerInviteEmail } from "@/app/_domains/project/_services/del
 import { sendReviewerNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-reviewer-notification.inngest";
 import { sendMemberReplyNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-member-reply-notification.inngest";
 import { notifyNarratedRecordingLimitReached } from "@/app/_domains/subscription/_services/notify-narrated-recording-limit-reached.inngest";
+import { notifyEmailCeilingReached } from "@/app/_domains/subscription/_services/notify-email-ceiling-reached.inngest";
 import { reapAbandonedVideoUploads } from "@/app/_domains/video/_services/reap-abandoned-video-uploads.inngest";
 import { sendWelcomeEmail } from "@/app/_domains/user/_services/send-welcome-email.inngest";
 import { syncFeedbackStatusToGitHub } from "@/app/_domains/integration/_services/github/sync-feedback-status-to-github.inngest";
@@ -74,6 +75,7 @@ export const { GET, POST, PUT } = serve({
     reapAbandonedVideoUploads,
     processNarratedRecording,
     notifyNarratedRecordingLimitReached,
+    notifyEmailCeilingReached,
     deliverReviewerInviteEmail,
     sendReviewerNotificationWhenWindowCloses,
     sendMemberReplyNotificationWhenWindowCloses,

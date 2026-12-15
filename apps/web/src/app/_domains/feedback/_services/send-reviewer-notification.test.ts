@@ -316,6 +316,7 @@ function fakeWorld({
     },
   };
   const units: string[] = [];
+  const announcements: string[] = [];
 
   const deps: SendReviewerNotificationDeps = {
     db,
@@ -324,6 +325,9 @@ function fakeWorld({
     readEmailCeiling: async () => ({ allowed: !state.emailCeilingReached }),
     recordUnit: async (organizationId) => {
       units.push(organizationId);
+    },
+    announceCeilingReached: async (organizationId) => {
+      announcements.push(organizationId);
     },
   };
 
@@ -335,6 +339,7 @@ function fakeWorld({
     sent,
     failures,
     units,
+    announcements,
     close: (feedbackId = "feedback_1") =>
       sendReviewerNotification({ feedbackId }, deps),
   };
@@ -601,6 +606,16 @@ describe("sendReviewerNotification", () => {
       });
       expect(world.sent).toEqual([]);
     });
+  });
+
+  it("announces the Email ceiling to the owners when it drops an email, and only then", async () => {
+    const reached = fakeWorld({ emailCeilingReached: true });
+    await reached.close();
+    expect(reached.announcements).toEqual(["org_1"]);
+
+    const unreachable = fakeWorld({ notifyReviewerOnReply: false });
+    await unreachable.close();
+    expect(unreachable.announcements).toEqual([]);
   });
 
   describe("a resolution", () => {

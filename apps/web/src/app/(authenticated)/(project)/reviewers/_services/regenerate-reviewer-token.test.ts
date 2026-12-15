@@ -118,6 +118,7 @@ function fakeWorld({
     recordUnit: async (organizationId) => {
       units.push(organizationId);
     },
+    announceCeilingReached: async () => {},
     sendEvent: async (data) => {
       events.push(data);
     },

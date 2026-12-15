@@ -21,12 +21,17 @@ const PERIOD_START = new Date("2026-12-03T08:00:00.000Z");
 function fakeWorld({
   subscription = null,
   units = [],
+  override = null,
 }: {
   subscription?: SubscriptionRow | null;
   units?: UnitRow[];
+  override?: number | null;
 } = {}) {
   const rows = [...units];
   const db = {
+    organization: {
+      findUnique: vi.fn(async () => ({ emailCeilingOverride: override })),
+    },
     subscription: {
       findFirst: vi.fn().mockImplementation(async () => subscription),
     },
@@ -165,6 +170,43 @@ describe("getEmailCeiling", () => {
     });
   });
 
+  it("replaces the Plan's level with the override, upward", async () => {
+    const { db } = fakeWorld({ units: sentAt(100, NOW), override: 300 });
+
+    await expect(getEmailCeiling("org_1", db)).resolves.toEqual({
+      allowed: true,
+      limit: 300,
+      used: 100,
+      resetsAt: new Date("2027-01-01T00:00:00.000Z"),
+    });
+  });
+
+  it("replaces the Plan's level with the override, downward", async () => {
+    const { db } = fakeWorld({
+      subscription: PRO,
+      units: sentAt(20, NOW),
+      override: 20,
+    });
+
+    await expect(getEmailCeiling("org_1", db)).resolves.toMatchObject({
+      allowed: false,
+      limit: 20,
+      used: 20,
+    });
+  });
+
+  it("keeps the override through a Plan change", async () => {
+    const { db } = fakeWorld({
+      subscription: { ...PRO, plan: "agency" },
+      units: sentAt(1, NOW),
+      override: 50,
+    });
+
+    await expect(getEmailCeiling("org_1", db)).resolves.toMatchObject({
+      limit: 50,
+    });
+  });
+
   it("has no ceiling off the cloud and always answers yes", async () => {
     vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
     const { db } = fakeWorld({ units: sentAt(500, NOW) });
@@ -222,6 +264,24 @@ describe("recordEmailCeilingUnit", () => {
     expect(rows).toEqual([
       { organizationId: "org_1", kind: "invite", createdAt: NOW },
     ]);
+  });
+
+  it("announces the ceiling with the unit that reaches it, and not before", async () => {
+    const { db } = fakeWorld({ units: sentAt(98, NOW) });
+    const announced: string[] = [];
+    const announce = async (organizationId: string) => {
+      announced.push(organizationId);
+    };
+
+    await recordEmailCeilingUnit("org_1", "invite", db, announce);
+    expect(announced).toEqual([]);
+    await recordEmailCeilingUnit(
+      "org_1",
+      "reviewer_notification",
+      db,
+      announce,
+    );
+    expect(announced).toEqual(["org_1"]);
   });
 
   it("records nothing off the cloud", async () => {

@@ -81,3 +81,19 @@ model EmailCeilingUnit {
   @@index([createdAt])
   @@map("email_ceiling_unit")
 }
+
+// The claim that the `owner` and `admin` Members were told the Organization
+// reached its Email ceiling in a period, keyed by the instant the period
+// resets. The unique pair is the claim, so one email leaves per period however
+// many emails are dropped after it.
+model EmailCeilingNotice {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  periodKey String
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, periodKey])
+  @@map("email_ceiling_notice")
+}

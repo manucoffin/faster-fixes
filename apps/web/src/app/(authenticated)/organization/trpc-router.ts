@@ -7,6 +7,8 @@ import { deleteInvitation } from "./_services/delete-invitation";
 import { DeleteInvitationSchema } from "./_services/delete-invitation.schema";
 import { deleteMember } from "./_services/delete-member";
 import { DeleteMemberSchema } from "./_services/delete-member.schema";
+import { getEmailCeilingBanner } from "./_services/get-email-ceiling-banner";
+import { GetEmailCeilingBannerSchema } from "./_services/get-email-ceiling-banner.schema";
 import { getEmailCeilings } from "./_services/get-email-ceilings";
 import { GetEmailCeilingsSchema } from "./_services/get-email-ceilings.schema";
 import { getNotificationPreferences } from "./_services/get-notification-preferences";
@@ -46,6 +48,14 @@ export const organizationRouter = router({
     .input(GetEmailCeilingsSchema)
     .query(({ input, ctx }) =>
       getEmailCeilings({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
+  getEmailCeilingBanner: protectedProcedure
+    .input(GetEmailCeilingBannerSchema)
+    .query(({ input, ctx }) =>
+      getEmailCeilingBanner({
         organizationId: input.organizationId,
         userId: ctx.session.user.id,
       }),

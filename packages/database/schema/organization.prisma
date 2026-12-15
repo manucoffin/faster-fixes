@@ -10,6 +10,10 @@ model Organization {
   isDefault        Boolean @default(false)
   stripeCustomerId String?
 
+  // An instance administrator's replacement for the Plan's Email ceiling, on
+  // any Plan and with no end date. Shown everywhere as the plain limit.
+  emailCeilingOverride Int?
+
   members     Member[]
   invitations Invitation[]
 
@@ -17,6 +21,7 @@ model Organization {
   narratedRecordingUsages       NarratedRecordingUsage[]
   narratedRecordingLimitNotices NarratedRecordingLimitNotice[]
   emailCeilingUnits             EmailCeilingUnit[]
+  emailCeilingNotices           EmailCeilingNotice[]
 
   projects    Project[]
   agentTokens AgentToken[]

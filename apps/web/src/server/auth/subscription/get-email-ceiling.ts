@@ -19,7 +19,8 @@ export type EmailCeiling = {
 /**
  * The Organization's Email ceiling and its use in the current period. Every
  * sender of an email to a Reviewer asks it first, and the composer line and the
- * settings read the same answer. Reaching the ceiling stops the emails and
+ * settings read the same answer. An Organization's override, set by an
+ * instance administrator, is the limit wherever it is shown. Reaching the ceiling stops the emails and
  * never refuses the request that would have sent one.
  */
 export async function getEmailCeiling(
@@ -40,10 +41,18 @@ export async function getEmailCeiling(
     subscription: isFreePlan ? null : subscription,
     now,
   });
-  const used = await prisma.emailCeilingUnit.count({
-    where: { organizationId, createdAt: { gte: period.startedAt } },
-  });
-  const limit = EMAIL_CEILINGS[planName];
+  const [used, organization] = await Promise.all([
+    prisma.emailCeilingUnit.count({
+      where: { organizationId, createdAt: { gte: period.startedAt } },
+    }),
+    prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { emailCeilingOverride: true },
+    }),
+  ]);
+  // An instance administrator's override replaces the Plan's level, upward or
+  // downward, and outlives a Plan change.
+  const limit = organization?.emailCeilingOverride ?? EMAIL_CEILINGS[planName];
 
   return {
     allowed: used < limit,

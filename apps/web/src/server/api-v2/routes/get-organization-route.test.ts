@@ -111,6 +111,25 @@ describe("GET /api/v2/organization", () => {
     });
   });
 
+  it("publishes an instance administrator's override as the plain limit", async () => {
+    apiV2Prisma.organization.findUnique.mockResolvedValue({
+      id: ORGANIZATION_ID,
+      name: "Acme Studio",
+      emailCeilingOverride: 750,
+    });
+    apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(120);
+
+    const response = await apiV2App.fetch(apiV2Request("/organization"));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.email_ceiling).toEqual({
+      limit: 750,
+      used: 120,
+      resets_at: "2027-01-01T00:00:00.000Z",
+    });
+    expect(JSON.stringify(body)).not.toMatch(/override/i);
+  });
+
   it("publishes null where the Plan has no ceiling", async () => {
     apiV2Prisma.subscription.findFirst.mockResolvedValue({
       plan: "agency",

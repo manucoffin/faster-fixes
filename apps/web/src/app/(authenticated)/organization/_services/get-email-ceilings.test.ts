@@ -12,11 +12,13 @@ function fakeDb({
   subscription = null,
   emailsSent = 0,
   inviteCounter = null,
+  override = null,
 }: {
   isMember?: boolean;
   subscription?: Record<string, unknown> | null;
   emailsSent?: number;
   inviteCounter?: { count: number; lastRequest: bigint } | null;
+  override?: number | null;
 } = {}) {
   return {
     member: {
@@ -25,6 +27,9 @@ function fakeDb({
         .mockResolvedValue(isMember ? { id: "member_1" } : null),
     },
     subscription: { findFirst: vi.fn().mockResolvedValue(subscription) },
+    organization: {
+      findUnique: vi.fn().mockResolvedValue({ emailCeilingOverride: override }),
+    },
     emailCeilingUnit: { count: vi.fn().mockResolvedValue(emailsSent) },
     rateLimit: { findUnique: vi.fn().mockResolvedValue(inviteCounter) },
   } as unknown as FakeDb;
@@ -82,6 +87,14 @@ describe("getEmailCeilings", () => {
         resetsAt: new Date("2027-01-01T00:00:00.000Z"),
       },
       inviteEmailCeiling: { limit: 20, used: 0, resetsAt: null },
+    });
+  });
+
+  it("shows an instance administrator's override as the plain limit", async () => {
+    await expect(
+      getEmailCeilings(INPUT, fakeDb({ emailsSent: 120, override: 2_000 })),
+    ).resolves.toMatchObject({
+      emailCeiling: { limit: 2_000, used: 120 },
     });
   });
 

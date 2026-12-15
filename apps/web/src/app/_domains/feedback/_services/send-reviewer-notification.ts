@@ -13,7 +13,10 @@ import {
   type ReviewerResolutionNotificationEmailProps,
 } from "@/lib/mailer/templates/reviewer-resolution-notification";
 import type { Mailer } from "@/lib/mailer/types";
-import { getEmailCeiling } from "@/server/auth/subscription";
+import {
+  announceEmailCeilingReached,
+  getEmailCeiling,
+} from "@/server/auth/subscription";
 import { recordEmailCeilingUnit } from "@/server/auth/subscription/record-email-ceiling-unit";
 import { prisma } from "@workspace/db";
 import { createElement } from "react";
@@ -31,6 +34,7 @@ export type SendReviewerNotificationDeps = {
   now?: () => Date;
   readEmailCeiling?: (organizationId: string) => Promise<{ allowed: boolean }>;
   recordUnit?: (organizationId: string) => Promise<void>;
+  announceCeilingReached?: (organizationId: string) => Promise<void>;
 };
 
 /** Why a closed window sent nothing. Its marks are cleared all the same. */
@@ -69,6 +73,7 @@ export async function sendReviewerNotification(
     readEmailCeiling = (organizationId) => getEmailCeiling(organizationId, db),
     recordUnit = (organizationId) =>
       recordEmailCeilingUnit(organizationId, "reviewer_notification", db),
+    announceCeilingReached = announceEmailCeilingReached,
   }: SendReviewerNotificationDeps = {},
 ) {
   const feedback = await db.feedback.findUnique({
@@ -133,6 +138,9 @@ export async function sendReviewerNotification(
     },
     readEmailCeiling,
   );
+  if (dropReason === "email_ceiling_reached") {
+    await announceCeilingReached(project.organizationId);
+  }
   if (dropReason) return { sent: false, reason: dropReason } as const;
 
   // Read after the claim, so a Reply edited up to now goes out in its last

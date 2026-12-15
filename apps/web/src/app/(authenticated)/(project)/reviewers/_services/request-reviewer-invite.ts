@@ -1,6 +1,9 @@
 import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { areReviewerEmailsStopped } from "@/app/_domains/project/_helpers/stop-link";
-import { getEmailCeiling } from "@/server/auth/subscription";
+import {
+  announceEmailCeilingReached,
+  getEmailCeiling,
+} from "@/server/auth/subscription";
 import { recordEmailCeilingUnit } from "@/server/auth/subscription/record-email-ceiling-unit";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { inngest } from "@/server/inngest";
@@ -35,6 +38,7 @@ export type RequestReviewerInviteDeps = {
   ) => Promise<{ allowed: boolean; resetsAt: Date | null }>;
   chargeInviteCeiling?: typeof chargeInviteEmailCeiling;
   recordUnit?: (organizationId: string) => Promise<void>;
+  announceCeilingReached?: (organizationId: string) => Promise<void>;
   sendEvent?: (data: {
     reviewerId: string;
     invitedByUserId?: string;
@@ -58,6 +62,7 @@ export async function requestReviewerInvite(
     chargeInviteCeiling = chargeInviteEmailCeiling,
     recordUnit = (organizationId) =>
       recordEmailCeilingUnit(organizationId, "invite", db),
+    announceCeilingReached = announceEmailCeilingReached,
     sendEvent = (data) =>
       inngest.send(buildEvent(reviewerInviteEmailRequestedEvent, data)),
   }: RequestReviewerInviteDeps = {},
@@ -114,6 +119,7 @@ export async function requestReviewerInvite(
   // leave moves neither ceiling.
   const emailCeiling = await readEmailCeiling(project.organizationId);
   if (!emailCeiling.allowed) {
+    await announceCeilingReached(project.organizationId);
     return {
       sent: false,
       reason: "email_ceiling_reached",

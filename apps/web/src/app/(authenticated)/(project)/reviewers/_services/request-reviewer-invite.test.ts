@@ -71,6 +71,7 @@ function fakeWorld({
         };
 
   const units: string[] = [];
+  const announcements: string[] = [];
   const inviteCharges: string[] = [];
   const events: { reviewerId: string; invitedByUserId?: string }[] = [];
 
@@ -135,12 +136,15 @@ function fakeWorld({
     recordUnit: async (organizationId) => {
       units.push(organizationId);
     },
+    announceCeilingReached: async (organizationId) => {
+      announcements.push(organizationId);
+    },
     sendEvent: async (data) => {
       events.push(data);
     },
   };
 
-  return { reviewer, db, deps, units, inviteCharges, events };
+  return { reviewer, db, deps, units, inviteCharges, events, announcements };
 }
 
 const input = { reviewerId: "reviewer_1", ...user };
@@ -345,6 +349,7 @@ describe("requestReviewerInvite", () => {
     expect(world.inviteCharges).toEqual([]);
     expect(world.units).toEqual([]);
     expect(world.events).toEqual([]);
+    expect(world.announcements).toEqual(["org_1"]);
   });
 
   it("records one invite when two sends race for the same link", async () => {
