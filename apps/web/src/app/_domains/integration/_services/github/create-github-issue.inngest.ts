@@ -11,7 +11,7 @@ import {
 } from "@/app/_domains/feedback";
 import type { CustomMetadata, DiagnosticTrail } from "@fasterfixes/core";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
-import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";

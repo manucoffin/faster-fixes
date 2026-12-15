@@ -3,6 +3,8 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
+import { inngest } from "@/server/inngest";
+import { buildEvent, commentCreatedEvent } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 
 import { commentBodyError } from "../_helpers/comment-visibility";
@@ -14,7 +16,8 @@ import { startAwaitingReply } from "./_awaiting-reply";
  * is always a Reply, and only the Feedback's own Reviewer writes as a
  * Reviewer. Whatever the Status, and never changing it. The Reply puts the
  * Feedback in the Awaiting reply state in the same transaction, Archived and
- * `resolved` included.
+ * `resolved` included. Once stored, the Reply opens or extends the window of
+ * the email to the Members who follow the Feedback.
  */
 export async function createReviewerReply(
   {
@@ -23,6 +26,13 @@ export async function createReviewerReply(
     actor,
   }: { feedbackId: string; body: string; actor: ActorOf<"reviewer"> },
   db: typeof prisma = prisma,
+  announceReply: (data: {
+    feedbackId: string;
+    commentId: string;
+  }) => Promise<unknown> = (data) =>
+    inngest.send(
+      buildEvent(commentCreatedEvent, { ...data, authorKind: "reviewer" }),
+    ),
 ) {
   const bodyError = commentBodyError(body);
   if (bodyError) throw new BadRequestError(bodyError);
@@ -40,7 +50,7 @@ export async function createReviewerReply(
     throw new ForbiddenError("Only the Reviewer of this Feedback can reply.");
   }
 
-  return db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     const comment = await tx.comment.create({
       data: {
         feedbackId,
@@ -57,4 +67,10 @@ export async function createReviewerReply(
 
     return { id: comment.id, createdAt: comment.createdAt };
   });
+
+  // A Reply stays posted when the event is lost: the next Reply of the
+  // Reviewer opens a window that takes it too.
+  await announceReply({ feedbackId, commentId: created.id }).catch(() => {});
+
+  return created;
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildReviewerSenderName,
+  formatInstanceSender,
   formatReviewerSender,
   getInstanceName,
 } from "./instance-name";
@@ -73,5 +74,21 @@ describe("formatReviewerSender", () => {
     );
     expect(sender).not.toMatch(/[\r\n]/);
     expect(sender.match(/"/g)).toHaveLength(2);
+  });
+});
+
+describe("formatInstanceSender", () => {
+  it("signs with the plain instance name", () => {
+    vi.stubEnv("INSTANCE_NAME", "");
+    expect(formatInstanceSender("Team <noreply@example.com>")).toBe(
+      '"Faster Fixes" <noreply@example.com>',
+    );
+  });
+
+  it("signs with the configured instance name", () => {
+    vi.stubEnv("INSTANCE_NAME", "Acme Feedback");
+    expect(formatInstanceSender("noreply@example.com")).toBe(
+      '"Acme Feedback" <noreply@example.com>',
+    );
   });
 });

@@ -24,9 +24,21 @@ export function formatReviewerSender(
   organizationName: string,
   noReplyEmail: string,
 ): string {
+  return formatSender(buildReviewerSenderName(organizationName), noReplyEmail);
+}
+
+/**
+ * The From header of an email the instance sends in its own name: its plain
+ * name, quoted, in front of the no-reply address.
+ */
+export function formatInstanceSender(noReplyEmail: string): string {
+  return formatSender(getInstanceName(), noReplyEmail);
+}
+
+function formatSender(displayName: string, noReplyEmail: string): string {
   // EMAIL_FROM may already be a full "Name <address>" sender.
   const address = /<([^<>]+)>/.exec(noReplyEmail)?.[1] ?? noReplyEmail;
-  return `"${buildReviewerSenderName(organizationName)}" <${address.trim()}>`;
+  return `"${displayName}" <${address.trim()}>`;
 }
 
 // Line breaks would inject headers, and quotes or backslashes would end the

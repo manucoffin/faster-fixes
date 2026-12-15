@@ -10,6 +10,7 @@ export type {
   ActivityCitedUser,
 } from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";
+export { buildFeedbackDashboardUrl } from "./_helpers/build-feedback-dashboard-url";
 export {
   becomesResolved,
   toResolutionNoticeOnStatusChange,

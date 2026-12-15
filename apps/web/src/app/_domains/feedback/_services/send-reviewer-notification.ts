@@ -21,14 +21,9 @@ import Markdown from "react-markdown";
 
 import { commentMarkdownOptions } from "../_helpers/comment-markdown-options";
 import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
-import {
-  FEEDBACK_TITLE_TRANSCRIPT_SELECT,
-  getFeedbackTitle,
-  readTitleFirstSentence,
-} from "../_helpers/get-feedback-title";
+import { toFeedbackReminder } from "../_helpers/feedback-reminder";
+import { FEEDBACK_TITLE_TRANSCRIPT_SELECT } from "../_helpers/get-feedback-title";
 import { reviewerReplySelect, toReviewerReplies } from "./_reviewer-reply";
-
-const REMINDER_MAX_LENGTH = 200;
 
 export type SendReviewerNotificationDeps = {
   db?: typeof prisma;
@@ -174,7 +169,7 @@ export async function sendReviewerNotification(
     const { html, text } = await renderEmail(
       createElement<ReviewerNotificationEmailProps>(ReviewerNotificationEmail, {
         ...common,
-        feedbackReminder: toReminder(feedback),
+        feedbackReminder: toFeedbackReminder(feedback),
         replies: replies.map((reply) => ({
           id: reply.id,
           authorName: reply.author.name,
@@ -199,7 +194,7 @@ export async function sendReviewerNotification(
     resolvedIds.push(...others.map((other) => other.id));
     const items = [feedback, ...others].map((item) => ({
       id: item.id,
-      reminder: toReminder(item),
+      reminder: toFeedbackReminder(item),
       feedbackLink: linkOf(item.id),
     }));
     const { html, text } = await renderEmail(
@@ -308,23 +303,6 @@ async function readDropReason(
   const ceiling = await readEmailCeiling(feedback.project.organizationId);
   if (!ceiling.allowed) return "email_ceiling_reached";
   return null;
-}
-
-function toReminder(feedback: {
-  description: string;
-  recordingDurationMs: number | null;
-  transcript: Parameters<typeof readTitleFirstSentence>[0];
-}) {
-  const flat = getFeedbackTitle({
-    description: feedback.description,
-    recordingDurationMs: feedback.recordingDurationMs,
-    firstSentence: readTitleFirstSentence(feedback.transcript),
-  })
-    .replace(/\s+/g, " ")
-    .trim();
-  return flat.length > REMINDER_MAX_LENGTH
-    ? `${flat.slice(0, REMINDER_MAX_LENGTH - 1).trimEnd()}…`
-    : flat;
 }
 
 export type SendReviewerNotificationOutput = Awaited<

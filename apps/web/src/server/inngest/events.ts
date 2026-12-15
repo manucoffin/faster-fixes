@@ -97,6 +97,17 @@ export const reviewerNotificationRequestedEvent = eventType(
   { schema: z.object({ reviewerId: z.string(), feedbackId: z.string() }) },
 );
 
+// Internal: emitted once a Comment is created, never published to Webhook
+// endpoints. Today only a Reply of the Feedback's Reviewer emits it, and the
+// email to the Members who follow the Feedback consumes it.
+export const commentCreatedEvent = eventType("comment/created", {
+  schema: z.object({
+    feedbackId: z.string(),
+    commentId: z.string(),
+    authorKind: z.enum(["reviewer", "user", "api"]),
+  }),
+});
+
 export const userEmailVerifiedEvent = eventType("user/email-verified", {
   schema: z.object({ userId: z.string() }),
 });

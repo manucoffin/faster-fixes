@@ -213,6 +213,11 @@ model Feedback {
   // The Reviewer notification claims it when its window closes.
   resolutionNoticePending Boolean @default(false)
 
+  // The last time the Members following this Feedback were emailed about its
+  // Reviewer's Replies: the time of the latest Reply a closed window took,
+  // moved forward whether or not anything was sent. Only moves forward.
+  membersNotifiedAt DateTime?
+
   issueLink       FeedbackIssueLink?
   linearIssueLink FeedbackLinearIssueLink?
   jiraIssueLink   FeedbackJiraIssueLink?
