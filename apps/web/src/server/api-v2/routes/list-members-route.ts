@@ -71,15 +71,15 @@ export function serializeMember(member: MemberRead): ApiV2Member {
   };
 }
 
-const SORT_FIELDS = ["created_at", "updated_at"] as const;
+export const MEMBER_SORT_FIELDS = ["created_at", "updated_at"] as const;
 
 const ListMembersQuerySchema = z
   .object({
     ...paginationQuery,
     sort: z
-      .enum(sortValues(SORT_FIELDS))
+      .enum(sortValues(MEMBER_SORT_FIELDS))
       .default("-created_at")
-      .openapi(sortParameter(SORT_FIELDS, "-created_at")),
+      .openapi(sortParameter(MEMBER_SORT_FIELDS, "-created_at")),
   })
   .strict();
 

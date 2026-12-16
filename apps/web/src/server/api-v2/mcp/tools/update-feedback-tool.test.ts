@@ -131,7 +131,7 @@ describe("The Status tools a caller sees", () => {
     expect(await toolNames(client)).toEqual(["update_feedback_status"]);
   });
 
-  it("shows a legacy token the same five tool names as 0.x", async () => {
+  it("shows a legacy token the five tool names of 0.x, and list_members, which feedbacks:read grants", async () => {
     seedApiTokenScopes(LEGACY_SCOPES);
     const { client } = await connect();
 
@@ -139,6 +139,7 @@ describe("The Status tools a caller sees", () => {
       "create_feedbacks",
       "get_feedback",
       "list_feedbacks",
+      "list_members",
       "list_videos",
       "update_feedback_status",
     ]);

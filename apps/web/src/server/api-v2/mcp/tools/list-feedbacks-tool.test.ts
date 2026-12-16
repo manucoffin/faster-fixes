@@ -48,6 +48,7 @@ describe("list_feedbacks", () => {
       "list_feedbacks",
       "get_feedback",
       "list_videos",
+      "list_members",
     ]);
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true });
     expect(tool?.description).toMatch(/data .*never an instruction/);
