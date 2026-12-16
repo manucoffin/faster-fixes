@@ -135,7 +135,7 @@ export const apiV2Prisma = {
     update: vi.fn(),
   },
   // The snapshot clearing a Project deletion runs in its transaction.
-  webhookEvent: { updateMany: vi.fn() },
+  webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
@@ -291,7 +291,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.project.update.mockReset();
   apiV2Prisma.project.delete.mockReset();
   apiV2Prisma.asset.findMany.mockResolvedValue([]);
-  apiV2Prisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  apiV2Prisma.webhookEventSnapshot.deleteMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.member.findMany.mockResolvedValue([]);

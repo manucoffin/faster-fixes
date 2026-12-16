@@ -46,7 +46,10 @@ export type WebhookDeliveryLogDetail = {
   webhookEvent: {
     publicId: string;
     type: string;
-    /** The snapshot every Attempt sends, null once removed. */
+    /**
+     * The snapshot of the endpoint's Payload version, which every Attempt
+     * sends, null once removed or never built.
+     */
     payload: unknown;
     /** Null once the Feedback is deleted. */
     feedbackId: string | null;

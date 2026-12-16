@@ -123,7 +123,7 @@ function setup({
       {
         id: "event_1",
         publicId: "evt_abc",
-        payload,
+        snapshots: payload === null ? {} : { 1: payload },
         feedbackId,
         projectId: "project_1",
       },

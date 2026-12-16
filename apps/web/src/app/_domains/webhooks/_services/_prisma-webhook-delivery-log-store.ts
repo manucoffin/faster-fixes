@@ -3,6 +3,7 @@ import { z } from "zod";
 import { WebhookDeliveryStatusEnum } from "../_helpers/webhook-delivery-status";
 import { WebhookDeliveryStopReasonEnum } from "../_helpers/webhook-delivery-stop-reason";
 import type { WebhookDeliveryLogStore } from "./_webhook-delivery-log-store";
+import { pickWebhookEventSnapshot } from "./_pick-webhook-event-snapshot";
 
 // The Attempt service stores the headers it sent as a flat string record.
 const RequestHeadersSchema = z.record(z.string(), z.string());
@@ -64,11 +65,12 @@ export function prismaWebhookDeliveryLogStore(
           completedAt: true,
           nextAttemptAt: true,
           stopReason: true,
+          endpoint: { select: { payloadVersion: true } },
           webhookEvent: {
             select: {
               publicId: true,
               type: true,
-              payload: true,
+              snapshots: { select: { payloadVersion: true, payload: true } },
               feedbackId: true,
               projectId: true,
             },
@@ -89,9 +91,18 @@ export function prismaWebhookDeliveryLogStore(
         },
       });
       if (!delivery) return null;
+      const {
+        endpoint,
+        webhookEvent: { snapshots, ...webhookEvent },
+        ...rest
+      } = delivery;
 
       return {
-        ...delivery,
+        ...rest,
+        webhookEvent: {
+          ...webhookEvent,
+          payload: pickWebhookEventSnapshot(snapshots, endpoint.payloadVersion),
+        },
         status: WebhookDeliveryStatusEnum.parse(delivery.status),
         stopReason: WebhookDeliveryStopReasonEnum.nullable().parse(
           delivery.stopReason,

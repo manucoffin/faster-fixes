@@ -11,9 +11,25 @@ import { prismaWebhookEventStore } from "./_prisma-webhook-event-store";
 import type {
   PublishableWebhookEndpoint,
   PublishedDelivery,
+  WebhookEventSnapshot,
   WebhookEventStore,
 } from "./_webhook-event-store";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
+
+type BuildSnapshotInput = Parameters<typeof buildWebhookEventPayload>[0];
+
+/** Builds the stored body of one Payload version, already under the ceiling. */
+type BuildWebhookEventSnapshot = (input: BuildSnapshotInput) => unknown;
+
+/**
+ * One builder per Payload version. An endpoint whose version has none matches
+ * nothing, so it is never sent a body built for another version.
+ */
+const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
+  Record<number, BuildWebhookEventSnapshot>
+> = {
+  1: (input) => reduceWebhookEventPayload(buildWebhookEventPayload(input)),
+};
 
 type PublishWebhookEventInput = {
   feedbackId: string;
@@ -40,6 +56,7 @@ type PublishWebhookEventDependencies = {
     expiresInSeconds: number,
   ) => Promise<string>;
   baseUrl: string;
+  snapshotBuilders: Partial<Record<number, BuildWebhookEventSnapshot>>;
 };
 
 function matchesWebhookEvent(
@@ -49,8 +66,10 @@ function matchesWebhookEvent(
     projectId,
     origin,
   }: { type: WebhookEventType; projectId: string; origin: string },
+  builders: PublishWebhookEventDependencies["snapshotBuilders"],
 ) {
   if (endpoint.disabledAt !== null) return false;
+  if (!(endpoint.payloadVersion in builders)) return false;
   if (!endpoint.eventTypes.includes(type)) return false;
   // Version 1's rules are frozen: a Feedback created through the API did not
   // exist when they were written, so its creation never reaches one.
@@ -67,9 +86,10 @@ function matchesWebhookEvent(
 
 /**
  * Publishes something that happened to a Feedback: stores the Webhook event,
- * its snapshot and one `pending` Delivery per endpoint that matches at this
- * moment, and returns each Delivery with its endpoint id. Sends nothing itself; each
- * check stops publication with nothing stored.
+ * one snapshot per Payload version the matching endpoints need, and one
+ * `pending` Delivery per endpoint that matches at this moment, and returns
+ * each Delivery with its endpoint id. Sends nothing itself; each check stops
+ * publication with nothing stored.
  */
 export async function publishWebhookEvent(
   { feedbackId, occurredAt, ...event }: PublishWebhookEventInput,
@@ -81,6 +101,7 @@ export async function publishWebhookEvent(
     generateId = generateWebhookEventId,
     signScreenshotUrl = getSignedAssetUrl,
     baseUrl = getAuthBaseUrl(),
+    snapshotBuilders = WEBHOOK_EVENT_SNAPSHOT_BUILDERS,
   }: Partial<PublishWebhookEventDependencies> = {},
 ): Promise<PublishedDelivery[]> {
   if (!isConfigured) return [];
@@ -102,17 +123,16 @@ export async function publishWebhookEvent(
   }
 
   const endpoints = await store.listEndpoints(organizationId);
-  const endpointIds = endpoints
-    .filter((endpoint) =>
-      matchesWebhookEvent(endpoint, {
-        type: event.type,
-        projectId,
-        origin: feedback.origin,
-      }),
-    )
-    .map((endpoint) => endpoint.id);
-  if (endpointIds.length === 0) return [];
+  const matching = endpoints.filter((endpoint) =>
+    matchesWebhookEvent(
+      endpoint,
+      { type: event.type, projectId, origin: feedback.origin },
+      snapshotBuilders,
+    ),
+  );
+  if (matching.length === 0) return [];
 
+  // Signed once, whatever the number of snapshots.
   const screenshotUrl = feedback.screenshot
     ? await signScreenshotUrl(
         feedback.screenshot,
@@ -120,13 +140,21 @@ export async function publishWebhookEvent(
       )
     : null;
   const publicId = generateId();
-  const payload = reduceWebhookEventPayload(
-    buildWebhookEventPayload({
-      feedback,
-      event: { ...event, id: publicId, occurredAt },
-      screenshotUrl,
-      baseUrl,
-    }),
+  const input: BuildSnapshotInput = {
+    feedback,
+    event: { ...event, id: publicId, occurredAt },
+    screenshotUrl,
+    baseUrl,
+  };
+  const versions = [
+    ...new Set(matching.map(({ payloadVersion }) => payloadVersion)),
+  ].sort((a, b) => a - b);
+  // Matching kept only the versions that have a builder.
+  const snapshots = versions.flatMap(
+    (payloadVersion): WebhookEventSnapshot[] => {
+      const build = snapshotBuilders[payloadVersion];
+      return build ? [{ payloadVersion, payload: build(input) }] : [];
+    },
   );
 
   return store.createWebhookEvent({
@@ -137,8 +165,8 @@ export async function publishWebhookEvent(
     feedbackId,
     occurredAt,
     createdAt: now(),
-    payload,
-    endpointIds,
+    snapshots,
+    endpointIds: matching.map(({ id }) => id),
   });
 }
 

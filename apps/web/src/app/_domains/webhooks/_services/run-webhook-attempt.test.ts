@@ -80,7 +80,7 @@ function setup({
       {
         id: "event_1",
         publicId: "evt_abc",
-        payload: PAYLOAD,
+        snapshots: { 1: PAYLOAD },
         feedbackId: "feedback_1",
         projectId: "project_1",
         ...event,
@@ -357,6 +357,30 @@ describe("runWebhookAttempt, automatic mode", () => {
     ).not.toThrow();
   });
 
+  it("sends the snapshot of the endpoint's Payload version", async () => {
+    const t = setup({
+      endpoint: { payloadVersion: 2 },
+      event: { snapshots: { 1: PAYLOAD, 2: { version: 2 } } },
+    });
+
+    await t.run();
+
+    expect(t.send.mock.calls[0]?.[0].body).toBe(JSON.stringify({ version: 2 }));
+  });
+
+  it("fails a Delivery whose endpoint's Payload version has no snapshot", async () => {
+    const t = setup({
+      endpoint: { payloadVersion: 2 },
+      event: { snapshots: { 1: PAYLOAD } },
+    });
+
+    await expect(t.run()).resolves.toMatchObject({
+      reason: "payloadDeleted",
+      deliveryStatus: "failed",
+    });
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
   it("stops a Delivery to a Disabled endpoint with its reason and no request", async () => {
     const t = setup({
       delivery: { status: "retrying", nextAttemptAt: NOW },
@@ -463,7 +487,7 @@ describe("runWebhookAttempt, automatic mode", () => {
         retryAt: null,
       });
       expect(t.send).not.toHaveBeenCalled();
-      expect(t.events[0]?.payload).toBeNull();
+      expect(t.events[0]?.snapshots).toEqual({});
       expect(t.delivery()).toMatchObject({
         status: "failed",
         stopReason: "payload_deleted",
@@ -474,7 +498,7 @@ describe("runWebhookAttempt, automatic mode", () => {
   );
 
   it("fails a Delivery whose snapshot was already removed", async () => {
-    const t = setup({ event: { payload: null } });
+    const t = setup({ event: { snapshots: {} } });
 
     await expect(t.run()).resolves.toMatchObject({
       reason: "payloadDeleted",
@@ -493,7 +517,7 @@ describe("runWebhookAttempt, automatic mode", () => {
       reason: "payloadDeleted",
       deliveryStatus: "succeeded",
     });
-    expect(t.events[0]?.payload).toBeNull();
+    expect(t.events[0]?.snapshots).toEqual({});
     expect(t.delivery()).toMatchObject({
       status: "succeeded",
       stopReason: null,
@@ -742,7 +766,7 @@ describe("runWebhookAttempt, endpoint health", () => {
       "a Disabled endpoint",
       { endpoint: { disabledAt: new Date(NOW.getTime() - HOUR) }, event: {} },
     ],
-    ["a missing payload", { endpoint: {}, event: { payload: null } }],
+    ["a missing payload", { endpoint: {}, event: { snapshots: {} } }],
     ["a deleted Feedback", { endpoint: {}, event: { feedbackId: null } }],
   ])(
     "leaves the health fields alone and requests nothing for a Delivery stopped by %s",
@@ -942,7 +966,7 @@ describe("runWebhookAttempt, manual mode", () => {
     ],
     [
       "a Delivery with no snapshot",
-      { delivery: { status: "failed" as const }, event: { payload: null } },
+      { delivery: { status: "failed" as const }, event: { snapshots: {} } },
       "payloadDeleted",
     ],
     [

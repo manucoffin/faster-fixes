@@ -21,7 +21,7 @@ function event(
     projectId: string | null;
   }> = {},
 ) {
-  return { id, publicId, payload: PAYLOAD, feedbackId, projectId };
+  return { id, publicId, snapshots: { 1: PAYLOAD }, feedbackId, projectId };
 }
 
 function delivery(id: string, webhookEventId: string, createdAt: Date) {
@@ -120,7 +120,9 @@ describe("purgeWebhookDeliveries", () => {
 
     await purgeWebhookDeliveries({ store: fixture.store, now: () => NOW });
 
-    expect(fixture.events.map(({ id, payload }) => [id, payload])).toEqual([
+    expect(
+      fixture.events.map(({ id, snapshots }) => [id, snapshots[1] ?? null]),
+    ).toEqual([
       ["no_feedback", null],
       ["no_project", null],
       ["intact", PAYLOAD],
@@ -135,7 +137,7 @@ describe("purgeWebhookDeliveries", () => {
 
     await purgeWebhookDeliveries({ store: fixture.store, now: () => NOW });
 
-    expect(fixture.events[0]?.payload).toEqual(PAYLOAD);
+    expect(fixture.events[0]?.snapshots).toEqual({ 1: PAYLOAD });
   });
 
   it("reports what it deleted and cleared", async () => {

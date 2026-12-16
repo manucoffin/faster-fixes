@@ -144,6 +144,102 @@ describe("publishWebhookEvent", () => {
     ]);
   });
 
+  describe("Payload versions", () => {
+    const buildVersion2 = vi.fn(
+      ({
+        event,
+        screenshotUrl,
+      }: {
+        event: { id: string };
+        screenshotUrl: string | null;
+      }) => ({
+        version: 2,
+        id: event.id,
+        screenshotUrl,
+      }),
+    );
+
+    function publishWithVersion2(
+      memory: ReturnType<typeof setup>,
+      input: Parameters<typeof publishWebhookEvent>[0],
+    ) {
+      return publishWebhookEvent(input, {
+        store: memory.store,
+        now: () => NOW,
+        hasWebhooksFeature: memory.hasWebhooksFeature,
+        isConfigured: true,
+        generateId: () => "evt_shared",
+        signScreenshotUrl: memory.signScreenshotUrl,
+        baseUrl: BASE_URL,
+        snapshotBuilders: {
+          1: (snapshotInput) =>
+            reduceWebhookEventPayload(buildWebhookEventPayload(snapshotInput)),
+          2: buildVersion2,
+        },
+      });
+    }
+
+    it("stores one Webhook event with one id and one snapshot per version when both match", async () => {
+      const memory = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
+          buildEndpoint({ id: "endpoint_v2_bis", payloadVersion: 2 }),
+        ],
+      });
+
+      await publishWithVersion2(memory, created);
+
+      expect(memory.events).toHaveLength(1);
+      expect(memory.events[0]?.publicId).toBe("evt_shared");
+      expect(memory.events[0]?.snapshots).toEqual([
+        {
+          payloadVersion: 1,
+          payload: expect.objectContaining({ id: "evt_shared" }),
+        },
+        {
+          payloadVersion: 2,
+          payload: { version: 2, id: "evt_shared", screenshotUrl: SIGNED_URL },
+        },
+      ]);
+      expect(memory.deliveries.map((d) => d.endpointId)).toEqual([
+        "endpoint_v1",
+        "endpoint_v2",
+        "endpoint_v2_bis",
+      ]);
+      expect(memory.signScreenshotUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it("stores only the snapshot of the version a matching endpoint needs", async () => {
+      const memory = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({
+            id: "endpoint_v2",
+            payloadVersion: 2,
+            disabledAt: NOW,
+          }),
+        ],
+      });
+
+      await publishWithVersion2(memory, created);
+
+      expect(
+        memory.events[0]?.snapshots.map(({ payloadVersion }) => payloadVersion),
+      ).toEqual([1]);
+    });
+
+    it("never matches an endpoint whose version has no builder", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 3 })],
+      });
+
+      expect(await publish(created)).toEqual([]);
+      expect(events).toEqual([]);
+      expect(deliveries).toEqual([]);
+    });
+  });
+
   it("matches an endpoint covering every Project for any Project of the Organization", async () => {
     const { publish, deliveries } = setup({
       feedbacks: [
@@ -346,16 +442,19 @@ describe("publishWebhookEvent", () => {
       { key: "screenshots/feedback_1.png" },
       WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS,
     );
-    expect(events[0]?.payload).toEqual(
-      reduceWebhookEventPayload(
-        buildWebhookEventPayload({
-          feedback: buildFeedback(),
-          event: { ...statusChanged, id: "evt_1" },
-          screenshotUrl: SIGNED_URL,
-          baseUrl: BASE_URL,
-        }),
-      ),
-    );
+    expect(events[0]?.snapshots).toEqual([
+      {
+        payloadVersion: 1,
+        payload: reduceWebhookEventPayload(
+          buildWebhookEventPayload({
+            feedback: buildFeedback(),
+            event: { ...statusChanged, id: "evt_1" },
+            screenshotUrl: SIGNED_URL,
+            baseUrl: BASE_URL,
+          }),
+        ),
+      },
+    ]);
   });
 
   it("stores a payload above the ceiling reduced", async () => {
@@ -369,7 +468,7 @@ describe("publishWebhookEvent", () => {
 
     await publish(created);
 
-    expect(events[0]?.payload).toMatchObject({
+    expect(events[0]?.snapshots[0]?.payload).toMatchObject({
       omitted: ["diagnosticTrail"],
       data: { feedback: { diagnosticTrail: null } },
     });
@@ -383,7 +482,7 @@ describe("publishWebhookEvent", () => {
     await publish(created);
 
     expect(signScreenshotUrl).not.toHaveBeenCalled();
-    expect(events[0]?.payload).toMatchObject({
+    expect(events[0]?.snapshots[0]?.payload).toMatchObject({
       data: { feedback: { screenshotUrl: null } },
     });
   });

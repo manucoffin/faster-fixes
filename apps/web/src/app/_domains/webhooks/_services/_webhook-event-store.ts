@@ -26,7 +26,10 @@ export type PublishableWebhookEndpoint = {
   payloadVersion: number;
 };
 
-/** A Webhook event as stored with its snapshot and its Deliveries. */
+/** The request body every Attempt to an endpoint of that Payload version sends. */
+export type WebhookEventSnapshot = { payloadVersion: number; payload: unknown };
+
+/** A Webhook event as stored with its snapshots and its Deliveries. */
 export type NewWebhookEvent = {
   publicId: string;
   type: WebhookEventType;
@@ -35,8 +38,8 @@ export type NewWebhookEvent = {
   feedbackId: string;
   occurredAt: Date;
   createdAt: Date;
-  /** The reduced payload, sent as is by every Attempt. */
-  payload: unknown;
+  /** One reduced payload per Payload version a matching endpoint needs. */
+  snapshots: WebhookEventSnapshot[];
   /** One `pending` Delivery each. */
   endpointIds: string[];
 };
@@ -59,7 +62,7 @@ export type WebhookEventStore = {
   /** Every endpoint of the Organization, Disabled ones included. */
   listEndpoints(organizationId: string): Promise<PublishableWebhookEndpoint[]>;
   /**
-   * Stores the Webhook event and its Deliveries together, or none of them,
+   * Stores the Webhook event, its snapshots and its Deliveries together, or none of them,
    * and returns each Delivery with its endpoint id.
    */
   createWebhookEvent(event: NewWebhookEvent): Promise<PublishedDelivery[]>;

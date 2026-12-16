@@ -140,7 +140,7 @@ describe("DELETE /api/v2/projects/{id}", () => {
         data: expect.objectContaining({ stopReason: "payload_deleted" }),
       }),
     );
-    expect(apiV2Prisma.webhookEvent.updateMany).toHaveBeenCalled();
+    expect(apiV2Prisma.webhookEventSnapshot.deleteMany).toHaveBeenCalled();
   });
 
   it("lets a restricted token delete the last Project of its list, after which it reaches nothing", async () => {

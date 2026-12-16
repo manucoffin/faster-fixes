@@ -12,6 +12,8 @@ export type NewTestWebhookEvent = {
   createdAt: Date;
   /** The builder's output for the fictitious Feedback. */
   payload: unknown;
+  /** The endpoint's, under which the payload is stored. */
+  payloadVersion: number;
   endpointId: string;
 };
 

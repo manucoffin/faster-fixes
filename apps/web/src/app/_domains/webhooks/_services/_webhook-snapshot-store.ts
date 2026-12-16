@@ -10,7 +10,7 @@ export type WebhookEventsAbout =
  * production, an in-memory fake in the tests.
  */
 export type WebhookSnapshotStore = {
-  /** Removes the snapshot of every Webhook event about them; the rows stay. */
+  /** Removes every snapshot of every Webhook event about them; the rows stay. */
   clearWebhookEventPayloads(about: WebhookEventsAbout): Promise<void>;
   /**
    * Fails every Delivery of those Webhook events still under way (`pending`
@@ -29,9 +29,9 @@ export type WebhookSnapshotStore = {
   /** Deletes every Webhook event left with no Delivery. Returns how many went. */
   deleteWebhookEventsWithoutDelivery(): Promise<number>;
   /**
-   * Clears the snapshot still left on a real Webhook event whose Feedback or
+   * Clears the snapshots still left on a real Webhook event whose Feedback or
    * Project reference is gone; a test event, told by its `evt_test_` id, keeps
-   * its own. Returns how many were cleared.
+   * its own. Returns how many Webhook events were cleared.
    */
   clearOrphanedWebhookEventPayloads(): Promise<number>;
 };

@@ -45,7 +45,7 @@ function event(overrides: Partial<FixtureEvent> = {}): FixtureEvent {
   return {
     id: "event_d1",
     publicId: "evt_d1",
-    payload: PAYLOAD,
+    snapshots: { 1: PAYLOAD },
     feedbackId: "feedback_1",
     projectId: "project_1",
     type: "feedback.created",
@@ -223,7 +223,7 @@ describe("getWebhookDelivery", () => {
   });
 
   it.each([
-    ["its snapshot is gone", { payload: null }],
+    ["its snapshot is gone", { snapshots: {} }],
     ["its Feedback was deleted", { feedbackId: null }],
     ["its Project was deleted", { projectId: null }],
   ])(
@@ -238,8 +238,8 @@ describe("getWebhookDelivery", () => {
         payload: null,
         redeliveryRefusal: "payloadDeleted",
       });
-      expect(storedEvents[0]?.payload).toEqual(
-        "payload" in overrides ? null : PAYLOAD,
+      expect(storedEvents[0]?.snapshots).toEqual(
+        "snapshots" in overrides ? {} : { 1: PAYLOAD },
       );
     },
   );
@@ -282,7 +282,7 @@ describe("getWebhookDelivery", () => {
         events: [event({ publicId: "evt_test_d1" })],
       },
     ],
-    ["payloadDeleted", { events: [event({ payload: null })] }],
+    ["payloadDeleted", { events: [event({ snapshots: {} })] }],
     ["endpointDisabled", { isEndpointDisabled: true }],
   ])("says %s when it cannot be redelivered", async (reason, fixture) => {
     const result = await get("owner_1", fixture).result;

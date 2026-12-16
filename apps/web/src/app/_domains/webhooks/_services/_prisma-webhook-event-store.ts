@@ -50,12 +50,17 @@ export function prismaWebhookEventStore(
         projectIds: projects.map(({ projectId }) => projectId),
       }));
     },
-    async createWebhookEvent({ endpointIds, payload, ...event }) {
+    async createWebhookEvent({ endpointIds, snapshots, ...event }) {
       // One nested write, so Prisma runs it in a single transaction.
       const created = await db.webhookEvent.create({
         data: {
           ...event,
-          payload: payload as Prisma.InputJsonValue,
+          snapshots: {
+            create: snapshots.map(({ payloadVersion, payload }) => ({
+              payloadVersion,
+              payload: payload as Prisma.InputJsonValue,
+            })),
+          },
           deliveries: {
             create: endpointIds.map((endpointId) => ({ endpointId })),
           },

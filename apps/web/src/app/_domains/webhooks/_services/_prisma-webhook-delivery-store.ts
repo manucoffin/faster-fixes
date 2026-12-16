@@ -1,8 +1,8 @@
 import { prisma } from "@workspace/db";
-import { Prisma } from "@workspace/db/types";
 import { WebhookDeliveryStatusEnum } from "../_helpers/webhook-delivery-status";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type { WebhookDeliveryStore } from "./_webhook-delivery-store";
+import { pickWebhookEventSnapshot } from "./_pick-webhook-event-snapshot";
 
 const UNDER_WAY: WebhookDeliveryStatus[] = ["pending", "retrying"];
 
@@ -23,7 +23,7 @@ export function prismaWebhookDeliveryStore(
             select: {
               id: true,
               publicId: true,
-              payload: true,
+              snapshots: { select: { payloadVersion: true, payload: true } },
               feedbackId: true,
               projectId: true,
             },
@@ -32,6 +32,7 @@ export function prismaWebhookDeliveryStore(
             select: {
               id: true,
               url: true,
+              payloadVersion: true,
               disabledAt: true,
               failingSince: true,
               failureEmailSent: true,
@@ -48,9 +49,18 @@ export function prismaWebhookDeliveryStore(
         },
       });
       if (!delivery) return null;
+      const {
+        webhookEvent: { snapshots, ...webhookEvent },
+        endpoint: { payloadVersion, ...endpoint },
+      } = delivery;
       return {
         ...delivery,
         status: WebhookDeliveryStatusEnum.parse(delivery.status),
+        webhookEvent: {
+          ...webhookEvent,
+          payload: pickWebhookEventSnapshot(snapshots, payloadVersion),
+        },
+        endpoint,
       };
     },
     countAutomaticAttempts(deliveryId) {
@@ -112,10 +122,7 @@ export function prismaWebhookDeliveryStore(
       });
     },
     async clearWebhookEventPayload(webhookEventId) {
-      await db.webhookEvent.update({
-        where: { id: webhookEventId },
-        data: { payload: Prisma.DbNull },
-      });
+      await db.webhookEventSnapshot.deleteMany({ where: { webhookEventId } });
     },
   };
 }

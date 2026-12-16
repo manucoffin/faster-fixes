@@ -77,6 +77,7 @@ export async function sendWebhookTestEvent(
     occurredAt,
     createdAt: occurredAt,
     payload,
+    payloadVersion: endpoint.payloadVersion,
     endpointId: endpoint.id,
   });
 
