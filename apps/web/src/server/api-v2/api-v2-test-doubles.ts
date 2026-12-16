@@ -633,8 +633,9 @@ type Comparison = {
   gt?: unknown;
   in?: unknown[];
   not?: unknown;
+  some?: Where;
 };
-type Where = Record<string, unknown> & { OR?: Where[] };
+type Where = Record<string, unknown> & { OR?: Where[]; AND?: Where[] };
 type Direction = "asc" | "desc";
 type Order = Direction | { sort: Direction; nulls: "first" | "last" };
 type FindManyArgs = {
@@ -643,9 +644,14 @@ type FindManyArgs = {
   take: number;
 };
 
+function comparable(value: unknown) {
+  if (value instanceof Date) return value.getTime();
+  return typeof value === "number" ? value : String(value);
+}
+
 function compare(a: unknown, b: unknown) {
-  const left = a instanceof Date ? a.getTime() : String(a);
-  const right = b instanceof Date ? b.getTime() : String(b);
+  const left = comparable(a);
+  const right = comparable(b);
   if (left === right) return 0;
   return left < right ? -1 : 1;
 }
@@ -655,19 +661,27 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     if (key === "OR") {
       return (condition as Where[]).some((branch) => matches(row, branch));
     }
+    if (key === "AND") {
+      return (condition as Where[]).every((branch) => matches(row, branch));
+    }
     const value = row[key] ?? null;
     if (condition === null) return value === null;
     if (condition instanceof Date || typeof condition !== "object") {
       return compare(value, condition) === 0;
     }
-    const { lt, gt, in: among, not } = condition as Comparison;
+    const { lt, gt, in: among, not, some } = condition as Comparison;
+    if (some) {
+      return (value as Record<string, unknown>[]).some((related) =>
+        matches(related, some),
+      );
+    }
     if (not === null) return value !== null;
     if (not !== undefined) return value !== null && compare(value, not) !== 0;
     if (among) return among.includes(value);
     // A comparison never matches a null, as in SQL.
     if (value === null) return false;
-    if (lt !== undefined) return compare(value, lt) < 0;
-    if (gt !== undefined) return compare(value, gt) > 0;
+    if (lt !== undefined && compare(value, lt) >= 0) return false;
+    if (gt !== undefined && compare(value, gt) <= 0) return false;
     return true;
   });
 }
@@ -1033,7 +1047,7 @@ export function feedbackRow(
           user: { name: assignee.name, email: "member@example.test" },
         }
       : null,
-    labels: labels.map((label) => ({ label })),
+    labels: labels.map((label) => ({ labelId: label.id, label })),
     priority: priority ?? null,
     dueDate: dueDate ? new Date(`${dueDate}T00:00:00.000Z`) : null,
     origin: videoId ? "video" : "widget",

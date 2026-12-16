@@ -5259,7 +5259,7 @@
           "Feedback"
         ],
         "summary": "List Feedback",
-        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL, Video, Reviewer or Awaiting reply. The Markdown list carries no conversation. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+        "description": "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL, Video, Reviewer, Awaiting reply, assignee, Labels, Priority or due date. The Markdown list carries no conversation. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
         "security": [
           {
             "bearerAuth": [
@@ -5302,14 +5302,18 @@
                 "updated_at",
                 "-updated_at",
                 "awaiting_reply_since",
-                "-awaiting_reply_since"
+                "-awaiting_reply_since",
+                "priority",
+                "-priority",
+                "due_date",
+                "-due_date"
               ],
               "default": "-created_at",
-              "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. Sorted on `awaiting_reply_since`, the Feedback not Awaiting reply come last in both directions.",
+              "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since` or `priority` or `due_date`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. `-priority` gives the most urgent first, `due_date` the closest due date first. Sorted on `awaiting_reply_since`, `priority` or `due_date`, the Feedback with no value come last in both directions.",
               "example": "-created_at"
             },
             "required": false,
-            "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. Sorted on `awaiting_reply_since`, the Feedback not Awaiting reply come last in both directions.",
+            "description": "The order of the list: `created_at` or `updated_at` or `awaiting_reply_since` or `priority` or `due_date`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`. `-priority` gives the most urgent first, `due_date` the closest due date first. Sorted on `awaiting_reply_since`, `priority` or `due_date`, the Feedback with no value come last in both directions.",
             "name": "sort",
             "in": "query"
           },
@@ -5381,6 +5385,62 @@
             "required": false,
             "description": "`true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.",
             "name": "awaiting_reply",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One Member id, from `listMembers`: the Feedback assigned to that Member. `none` keeps the Feedback assigned to nobody. A Member the Organization does not have matches nothing.",
+              "example": "4e6a8c0e-2b4d-4f6a-8c0e-1a3c5e7b9d1f"
+            },
+            "required": false,
+            "description": "One Member id, from `listMembers`: the Feedback assigned to that Member. `none` keeps the Feedback assigned to nobody. A Member the Organization does not have matches nothing.",
+            "name": "assignee",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Label ids, from `listLabels`, comma-separated. Unlike the other filters, the values add up: a Feedback must carry **every** Label given. A Label the Organization does not have matches nothing.",
+              "example": "2c4e6a8c-0e2b-4d6f-8a0c-3e5a7c9e1b3d,6a8c0e2b-4d6f-4a8c-9e1b-5c7e9a1b3d5f"
+            },
+            "required": false,
+            "description": "One or several Label ids, from `listLabels`, comma-separated. Unlike the other filters, the values add up: a Feedback must carry **every** Label given. A Label the Organization does not have matches nothing.",
+            "name": "label",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Priorities, comma-separated, any of: `urgent`, `high`, `medium`, `low`, `none`. `none` keeps the Feedback with no Priority.",
+              "example": "urgent,high"
+            },
+            "required": false,
+            "description": "One or several Priorities, comma-separated, any of: `urgent`, `high`, `medium`, `low`, `none`. `none` keeps the Feedback with no Priority.",
+            "name": "priority",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A date as `YYYY-MM-DD`: the Feedback due before it, that day excluded. A Feedback with no due date never matches. With today's date and `status=new,in_progress`, it lists the overdue Feedback.",
+              "example": "2026-12-16"
+            },
+            "required": false,
+            "description": "A date as `YYYY-MM-DD`: the Feedback due before it, that day excluded. A Feedback with no due date never matches. With today's date and `status=new,in_progress`, it lists the overdue Feedback.",
+            "name": "due_before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A date as `YYYY-MM-DD`: the Feedback due after it, that day excluded. A Feedback with no due date never matches.",
+              "example": "2026-12-16"
+            },
+            "required": false,
+            "description": "A date as `YYYY-MM-DD`: the Feedback due after it, that day excluded. A Feedback with no due date never matches.",
+            "name": "due_after",
             "in": "query"
           },
           {
@@ -5496,7 +5556,7 @@
             }
           },
           "400": {
-            "description": "A query parameter is unknown or invalid, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
+            "description": "A query parameter is unknown or invalid, such as an unknown Priority or an impossible date, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
