@@ -10,8 +10,16 @@ import {
   readStoredPriority,
   toStoredPriority,
 } from "../_helpers/feedback-priority";
-import { AssigneeNotFoundError } from "../_helpers/triage-refusal";
-import type { ActivityCitedUser } from "../_types/activity-entry";
+import { LABELS_PER_FEEDBACK } from "../_helpers/feedback-label";
+import {
+  AssigneeNotFoundError,
+  LabelNotFoundError,
+  TooManyLabelsError,
+} from "../_helpers/triage-refusal";
+import type {
+  ActivityCitedLabel,
+  ActivityCitedUser,
+} from "../_types/activity-entry";
 import {
   type CommentWriter,
   readMembership,
@@ -29,6 +37,7 @@ const triageSelect = {
   assignee: { select: assigneeSelect },
   priority: true,
   dueDate: true,
+  labels: { select: { label: { select: { id: true, name: true } } } },
   project: { select: { organizationId: true } },
 } as const;
 
@@ -39,6 +48,36 @@ function toCitedUser(member: {
   user: { name: string; email: string };
 }): ActivityCitedUser {
   return { id: member.userId, name: member.user.name || member.user.email };
+}
+
+/** Cited by name, so an entry lists its Labels in a stable order. */
+function byName(a: ActivityCitedLabel, b: ActivityCitedLabel) {
+  return a.name.localeCompare(b.name);
+}
+
+/**
+ * The Labels the list given asks for, read as a set, each checked against
+ * the Organization: an unknown id is designated by its place in the list.
+ */
+async function readRequestedLabels(
+  db: typeof prisma,
+  organizationId: string,
+  labelIds: string[],
+): Promise<ActivityCitedLabel[]> {
+  const distinctIds = [...new Set(labelIds)];
+  if (distinctIds.length > LABELS_PER_FEEDBACK) {
+    throw new TooManyLabelsError();
+  }
+  if (distinctIds.length === 0) return [];
+  // An id from another Organization reads as unknown, not as a denial.
+  const labels = await db.label.findMany({
+    where: { id: { in: distinctIds }, organizationId },
+    select: { id: true, name: true },
+  });
+  const found = new Set(labels.map((label) => label.id));
+  const unknownIndex = labelIds.findIndex((id) => !found.has(id));
+  if (unknownIndex !== -1) throw new LabelNotFoundError(unknownIndex);
+  return labels;
 }
 
 /** The Feedback as the writer may reach it: a token, in the Projects it covers. */
@@ -74,7 +113,8 @@ async function findTriagedFeedback(
 }
 
 /**
- * Sets the triage fields of a Feedback: whichever of them the input carries,
+ * Sets the triage fields of a Feedback (assignee, Priority, due date, Labels):
+ * whichever of them the input carries,
  * for a Member of its Organization or an API token covering its Project.
  * Every field is checked before anything is written, then the Feedback and
  * one Activity entry per changed field are written in one transaction. A
@@ -87,6 +127,7 @@ export async function updateFeedbackTriage(
     assigneeId,
     priority,
     dueDate,
+    labelIds,
     ...writer
   }: UpdateFeedbackTriageInput & CommentWriter,
   db: typeof prisma = prisma,
@@ -97,12 +138,18 @@ export async function updateFeedbackTriage(
     assigneeId?: string | null;
     priority?: number | null;
     dueDate?: Date | null;
+    labels?: {
+      deleteMany: { labelId: { in: string[] } };
+      create: { labelId: string }[];
+    };
+    updatedAt?: Date;
   } = {};
   const entries: ReturnType<
     typeof toActivityEntryRow<
       | "feedback.assignee_changed"
       | "feedback.priority_changed"
       | "feedback.due_date_changed"
+      | "feedback.labels_changed"
     >
   >[] = [];
 
@@ -160,6 +207,38 @@ export async function updateFeedbackTriage(
         name,
       ),
     );
+  }
+
+  if (labelIds !== undefined) {
+    const requested = await readRequestedLabels(
+      db,
+      feedback.project.organizationId,
+      labelIds,
+    );
+    const previous = feedback.labels.map(({ label }) => label);
+    const requestedIds = new Set(requested.map((label) => label.id));
+    const previousIds = new Set(previous.map((label) => label.id));
+    const added = requested.filter((label) => !previousIds.has(label.id));
+    const removed = previous.filter((label) => !requestedIds.has(label.id));
+    if (added.length > 0 || removed.length > 0) {
+      data.labels = {
+        deleteMany: { labelId: { in: removed.map((label) => label.id) } },
+        create: added.map((label) => ({ labelId: label.id })),
+      };
+      // Only join rows change, which would leave `updatedAt` where it was.
+      data.updatedAt = new Date();
+      entries.push(
+        toActivityEntryRow(
+          "feedback.labels_changed",
+          {
+            added: [...added].sort(byName),
+            removed: [...removed].sort(byName),
+          },
+          writer.actor,
+          name,
+        ),
+      );
+    }
   }
 
   // Nothing changed: no entry, and `updatedAt` stays where it was.

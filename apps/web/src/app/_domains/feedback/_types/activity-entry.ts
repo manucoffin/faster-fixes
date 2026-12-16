@@ -11,6 +11,9 @@ type Tracker = ActorOf<"tracker">["tracker"];
 /** A Member as an Activity entry cites them: their User, and a copy of the name. */
 export type ActivityCitedUser = { id: string | null; name: string };
 
+/** A Label as an Activity entry cites it: its id, and a copy of its name then. */
+export type ActivityCitedLabel = { id: string; name: string };
+
 /**
  * The Issue an Issue link points to: `key` as the Tracker shows it (`#12`,
  * `ENG-4`, `PAY-7`, a Trello card's short link) and its URL.
@@ -50,6 +53,12 @@ export type ActivityEntryDataByType = {
   "feedback.due_date_changed": {
     previousDueDate: string | null;
     newDueDate: string | null;
+  };
+  // What the change put on and took off, never the whole list. A later
+  // rename or deletion of a Label leaves these copies as they were.
+  "feedback.labels_changed": {
+    added: ActivityCitedLabel[];
+    removed: ActivityCitedLabel[];
   };
   // The fact only, never the text.
   "feedback.description_edited": Record<string, never>;

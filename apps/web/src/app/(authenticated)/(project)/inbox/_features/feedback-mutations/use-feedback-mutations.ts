@@ -4,6 +4,7 @@ import type { GetVideoOutput } from "@/app/(authenticated)/(project)/videos/[vid
 import { useOrgMembers } from "@/app/(authenticated)/(project)/inbox/_features/feedback-panel/use-org-members";
 import { useActiveProject } from "@/app/_domains/project/active-project/active-project-provider.client";
 import type { FeedbackPriority } from "@/app/_domains/feedback";
+import type { ListLabelsOutput } from "@/app/_domains/feedback/_services/list-labels";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -40,6 +41,9 @@ export function useFeedbackMutations() {
   // A Status change adds an Activity entry to the open conversation.
   const conversationQueryKey =
     trpc.authenticated.projects.feedback.getConversation.pathKey();
+  // The Organization's Labels, with the number of Feedback carrying each.
+  const labelListQueryKey =
+    trpc.authenticated.organization.label.list.pathKey();
 
   // The sidebar badge counts New and Awaiting reply Feedback, and a status
   // change can move Feedback into the Archive (or end Awaiting reply), so
@@ -142,12 +146,40 @@ export function useFeedbackMutations() {
     }),
   );
 
+  // The Labels shown at once come from those the Feedback carries and the
+  // Organization's list the picker read, by name like the server's answer.
+  const readCachedLabels = (
+    labelIds: string[],
+    current: FeedbackItem["labels"],
+  ) => {
+    const known = new Map(
+      [
+        ...current,
+        ...queryClient
+          .getQueriesData<ListLabelsOutput>({ queryKey: labelListQueryKey })
+          .flatMap(([, data]) => data ?? []),
+      ].map((label) => [label.id, label]),
+    );
+    return [...new Set(labelIds)]
+      .flatMap((id) => {
+        const label = known.get(id);
+        return label ? [{ id, name: label.name, color: label.color }] : [];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  };
+
   // A triage field shows at once on the board and the Video page; the
   // Activity entry the change writes appears in the open conversation once it
   // lands.
   const updateTriage = useMutation(
     trpc.authenticated.projects.feedback.updateTriage.mutationOptions({
-      onMutate: async ({ feedbackId, assigneeId, priority, dueDate }) => {
+      onMutate: async ({
+        feedbackId,
+        assigneeId,
+        priority,
+        dueDate,
+        labelIds,
+      }) => {
         const assignee =
           assigneeId === undefined
             ? undefined
@@ -166,6 +198,9 @@ export function useFeedbackMutations() {
                 }),
                 ...(priority !== undefined && { priority }),
                 ...(dueDate !== undefined && { dueDate }),
+                ...(labelIds !== undefined && {
+                  labels: readCachedLabels(labelIds, feedback.labels),
+                }),
               };
 
         await Promise.all([
@@ -202,6 +237,7 @@ export function useFeedbackMutations() {
           queryClient.invalidateQueries({ queryKey: feedbackQueryKey }),
           queryClient.invalidateQueries({ queryKey: videoQueryKey }),
           queryClient.invalidateQueries({ queryKey: conversationQueryKey }),
+          queryClient.invalidateQueries({ queryKey: labelListQueryKey }),
         ]),
     }),
   );
@@ -238,5 +274,8 @@ export function useFeedbackMutations() {
     /** `dueDate` is a calendar day as `YYYY-MM-DD`, never an instant. */
     updateDueDate: (feedbackId: string, dueDate: string | null) =>
       updateTriage.mutate({ feedbackId, dueDate }),
+    /** The whole list of the Feedback's Labels: it replaces the former one. */
+    updateLabels: (feedbackId: string, labelIds: string[]) =>
+      updateTriage.mutate({ feedbackId, labelIds }),
   };
 }

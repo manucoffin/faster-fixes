@@ -1,7 +1,11 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 
-import { AssigneeNotFoundError } from "../_helpers/triage-refusal";
+import {
+  AssigneeNotFoundError,
+  LabelNotFoundError,
+  TooManyLabelsError,
+} from "../_helpers/triage-refusal";
 import { updateFeedbackTriage } from "./update-feedback-triage";
 
 type FakeDb = NonNullable<Parameters<typeof updateFeedbackTriage>[1]>;
@@ -12,8 +16,10 @@ type StoredFeedback = {
   assignee: AssigneeRow | null;
   priority: number | null;
   dueDate: Date | null;
+  labels: { label: LabelRow }[];
   project: { organizationId: string };
 };
+type LabelRow = { id: string; name: string };
 
 /**
  * `members` answers the lookups of `member.findFirst` in order: the caller's
@@ -24,7 +30,11 @@ function fakeDb(
   members: unknown[],
   {
     coveredFeedback = feedback,
-  }: { coveredFeedback?: StoredFeedback | null } = {},
+    organizationLabels = [],
+  }: {
+    coveredFeedback?: StoredFeedback | null;
+    organizationLabels?: LabelRow[];
+  } = {},
 ) {
   const findFirst = vi.fn();
   members.forEach((member) => findFirst.mockResolvedValueOnce(member));
@@ -39,6 +49,14 @@ function fakeDb(
       update: vi.fn().mockResolvedValue({ id: "feedback_1" }),
     },
     member: { findFirst },
+    // The Organization's Labels: an id outside them is never found.
+    label: {
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(
+          organizationLabels.filter((label) => where.id.in.includes(label.id)),
+        ),
+      ),
+    },
     activityEntry: { create: vi.fn() },
     $transaction: vi.fn((run: (tx: unknown) => Promise<unknown>) => run(db)),
   };
@@ -48,6 +66,7 @@ function fakeDb(
       findFirst: ReturnType<typeof vi.fn>;
     };
     member: { findFirst: ReturnType<typeof vi.fn> };
+    label: { findMany: ReturnType<typeof vi.fn> };
     activityEntry: { create: ReturnType<typeof vi.fn> };
   };
 }
@@ -65,6 +84,7 @@ const feedback: StoredFeedback = {
   assignee: null,
   priority: null,
   dueDate: null,
+  labels: [],
   project: { organizationId: "org_1" },
 };
 const caller = {
@@ -427,6 +447,186 @@ describe("updateFeedbackTriage", () => {
         updateFeedbackTriage({ ...byMember, dueDate: "2026-12-18" }, db),
       ).rejects.toThrow(AssigneeNotFoundError);
       expect(db.feedback.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Labels", () => {
+    const bug = { id: "label_bug", name: "Bug" };
+    const checkout = { id: "label_checkout", name: "Checkout" };
+    const copy = { id: "label_copy", name: "Copy" };
+    const organizationLabels = [bug, checkout, copy];
+    const carrying = (...labels: LabelRow[]) => ({
+      ...feedback,
+      labels: labels.map((label) => ({ label })),
+    });
+    const setLabels = (labelIds: string[]) => ({
+      ...byMember,
+      assigneeId: undefined,
+      labelIds,
+    });
+    const now = expect.any(Date) as unknown as Date;
+
+    it("puts the Labels on the Feedback, moves its updatedAt and records them added", async () => {
+      const db = fakeDb(feedback, [caller], { organizationLabels });
+
+      await updateFeedbackTriage(
+        setLabels(["label_checkout", "label_bug"]),
+        db,
+      );
+
+      expect(db.label.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: ["label_checkout", "label_bug"] },
+            organizationId: "org_1",
+          },
+        }),
+      );
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: {
+          labels: {
+            deleteMany: { labelId: { in: [] } },
+            create: [{ labelId: "label_bug" }, { labelId: "label_checkout" }],
+          },
+          updatedAt: now,
+        },
+      });
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: "feedback_1",
+          type: "feedback.labels_changed",
+          data: { added: [bug, checkout], removed: [] },
+          actorKind: "user",
+          actorName: "Sam Lee",
+        }),
+      });
+    });
+
+    it("replaces the whole list, recording what was added and what was removed", async () => {
+      const db = fakeDb(carrying(bug, copy), [caller], { organizationLabels });
+
+      await updateFeedbackTriage(
+        setLabels(["label_bug", "label_checkout"]),
+        db,
+      );
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: {
+          labels: {
+            deleteMany: { labelId: { in: ["label_copy"] } },
+            create: [{ labelId: "label_checkout" }],
+          },
+          updatedAt: now,
+        },
+      });
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: { added: [checkout], removed: [copy] },
+        }),
+      });
+    });
+
+    it("removes every Label with an empty list, without looking any up", async () => {
+      const db = fakeDb(carrying(bug), [caller], { organizationLabels });
+
+      await updateFeedbackTriage(setLabels([]), db);
+
+      expect(db.label.findMany).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: { added: [], removed: [bug] },
+        }),
+      });
+    });
+
+    it("reads the list as a set: a repeated id counts once", async () => {
+      const db = fakeDb(feedback, [caller], { organizationLabels });
+
+      await updateFeedbackTriage(
+        setLabels(["label_bug", "label_bug", "label_bug"]),
+        db,
+      );
+
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: { added: [bug], removed: [] },
+        }),
+      });
+    });
+
+    it("writes nothing for the set the Feedback already carries, in any order", async () => {
+      const db = fakeDb(carrying(bug, checkout), [caller], {
+        organizationLabels,
+      });
+
+      await updateFeedbackTriage(
+        setLabels(["label_checkout", "label_bug", "label_checkout"]),
+        db,
+      );
+
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a Label of another Organization, designating its place, and writes nothing", async () => {
+      const db = fakeDb(feedback, [caller], { organizationLabels });
+
+      const refusal = updateFeedbackTriage(
+        { ...setLabels(["label_bug", "label_elsewhere"]), priority: "high" },
+        db,
+      );
+
+      await expect(refusal).rejects.toThrow(LabelNotFoundError);
+      await expect(refusal).rejects.toMatchObject({
+        reason: "label_not_found",
+        index: 1,
+      });
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses an eleventh Label and writes nothing", async () => {
+      const db = fakeDb(feedback, [caller], { organizationLabels });
+      const eleven = Array.from({ length: 11 }, (_, i) => `label_${i}`);
+
+      await expect(updateFeedbackTriage(setLabels(eleven), db)).rejects.toThrow(
+        TooManyLabelsError,
+      );
+      expect(db.label.findMany).not.toHaveBeenCalled();
+      expect(db.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts ten Labels given with repeats", async () => {
+      const ten = Array.from({ length: 10 }, (_, i) => ({
+        id: `label_${i}`,
+        name: `Label ${i}`,
+      }));
+      const db = fakeDb(feedback, [caller], { organizationLabels: ten });
+
+      await updateFeedbackTriage(
+        setLabels([...ten.map((label) => label.id), "label_0"]),
+        db,
+      );
+
+      expect(db.activityEntry.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes the Labels beside a Priority, one entry each, in one transaction", async () => {
+      const db = fakeDb(feedback, [caller], { organizationLabels });
+
+      await updateFeedbackTriage(
+        { ...setLabels(["label_bug"]), priority: "urgent" },
+        db,
+      );
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(
+        db.activityEntry.create.mock.calls.map(
+          (call) => (call[0] as { data: { type: string } }).data.type,
+        ),
+      ).toEqual(["feedback.priority_changed", "feedback.labels_changed"]);
     });
   });
 });

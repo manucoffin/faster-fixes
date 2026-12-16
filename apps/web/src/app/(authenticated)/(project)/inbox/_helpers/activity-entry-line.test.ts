@@ -154,6 +154,32 @@ describe("describeActivityEntry", () => {
     );
   });
 
+  it("says which Labels were added and removed, by the names they had then", () => {
+    const bug = { id: "label_bug", name: "Bug" };
+    const checkout = { id: "label_checkout", name: "Checkout" };
+    const copy = { id: "label_copy", name: "Copy" };
+    const labelsChange = (
+      added: { id: string; name: string }[],
+      removed: { id: string; name: string }[],
+    ): ConversationActivityEntry => ({
+      id: "l",
+      type: "feedback.labels_changed",
+      data: { added, removed },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(labelsChange([bug, checkout], []))).toBe(
+      "Labels added: Bug, Checkout by Sam Lee",
+    );
+    expect(describeActivityEntry(labelsChange([], [copy]))).toBe(
+      "Labels removed: Copy by Sam Lee",
+    );
+    expect(describeActivityEntry(labelsChange([bug], [copy]))).toBe(
+      "Labels added: Bug; Labels removed: Copy by Sam Lee",
+    );
+  });
+
   it("says the Description was edited, never what it says", () => {
     expect(
       describeActivityEntry({

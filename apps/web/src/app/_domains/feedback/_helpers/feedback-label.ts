@@ -24,6 +24,9 @@ export type LabelColor = z.infer<typeof LabelColorEnum>;
 /** On every Plan and on a self-hosted instance. */
 export const LABELS_PER_ORGANIZATION = 100;
 
+/** The most Labels one Feedback carries. */
+export const LABELS_PER_FEEDBACK = 10;
+
 export const LABEL_NAME_MAX_LENGTH = 50;
 
 /** The name as kept: trimmed, its inner spaces collapsed, its case untouched. */

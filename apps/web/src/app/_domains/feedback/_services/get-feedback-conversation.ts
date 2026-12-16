@@ -29,6 +29,9 @@ const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
 const CitedUserSchema = z
   .object({ id: z.string().nullable(), name: z.string() })
   .nullable();
+const CitedLabelsSchema = z.array(
+  z.object({ id: z.string(), name: z.string() }),
+);
 const CitedIssueSchema = z.object({
   tracker: z.enum(["github", "linear", "jira", "trello"]),
   issue: z.object({ key: z.string(), url: z.string() }),
@@ -77,6 +80,10 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
       previousDueDate: FeedbackDueDateSchema.nullable(),
       newDueDate: FeedbackDueDateSchema.nullable(),
     }),
+  }),
+  z.object({
+    type: z.literal("feedback.labels_changed"),
+    data: z.object({ added: CitedLabelsSchema, removed: CitedLabelsSchema }),
   }),
   z.object({
     type: z.literal("feedback.description_edited"),

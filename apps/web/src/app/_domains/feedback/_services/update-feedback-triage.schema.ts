@@ -11,6 +11,9 @@ export const UpdateFeedbackTriageSchema = z.object({
   priority: FeedbackPriorityEnum.nullable().optional(),
   // `YYYY-MM-DD`, never an instant. Absent leaves it unchanged; `null` removes it.
   dueDate: FeedbackDueDateSchema.nullable().optional(),
+  // Label ids, the whole list read as a set: it replaces the former one.
+  // Absent leaves the Labels unchanged; `[]` removes them all.
+  labelIds: z.array(z.string()).optional(),
 });
 
 export type UpdateFeedbackTriageInput = z.infer<

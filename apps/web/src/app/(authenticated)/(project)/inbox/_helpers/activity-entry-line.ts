@@ -76,6 +76,8 @@ function describeChange(entry: ConversationActivityEntry) {
       if (newDueDate) return `Due date set to ${formatDueDate(newDueDate)}`;
       return "Due date removed";
     }
+    case "feedback.labels_changed":
+      return describeLabelsChange(entry.data);
     case "feedback.description_edited":
       return "Description edited";
     case "feedback.issue_link_created":
@@ -91,6 +93,23 @@ function describeChange(entry: ConversationActivityEntry) {
     case "feedback.reply_not_needed":
       return "Marked as no reply needed";
   }
+}
+
+// Each Label by the name it had when the entry was written.
+function describeLabelsChange({
+  added,
+  removed,
+}: {
+  added: { name: string }[];
+  removed: { name: string }[];
+}) {
+  const names = (labels: { name: string }[]) =>
+    labels.map((label) => label.name).join(", ");
+  const parts = [
+    added.length > 0 && `Labels added: ${names(added)}`,
+    removed.length > 0 && `Labels removed: ${names(removed)}`,
+  ].filter(Boolean);
+  return parts.join("; ");
 }
 
 // A Trello card is named by its kind alone: its short link means nothing to a reader.

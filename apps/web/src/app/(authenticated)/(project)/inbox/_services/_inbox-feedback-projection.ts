@@ -52,6 +52,11 @@ export const inboxFeedbackInclude = {
       archived: true,
     },
   },
+  // By name, as the rail and the card show them.
+  labels: {
+    select: { label: { select: { id: true, name: true, color: true } } },
+    orderBy: { label: { normalizedName: "asc" } },
+  },
   rank: { select: { key: true } },
   // The stored first sentence only: a listing never loads the sentences.
   transcript: { select: { firstSentence: true } },
@@ -131,6 +136,7 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     priority: readStoredPriority(f.priority),
     // `YYYY-MM-DD`: the browser never turns it into an instant.
     dueDate: readStoredDueDate(f.dueDate),
+    labels: f.labels.map(({ label }) => label),
     screenshotUrl: f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
     metadata: f.metadata as Record<string, unknown> | null,
     customMetadata: f.customMetadata as CustomMetadata | null,
