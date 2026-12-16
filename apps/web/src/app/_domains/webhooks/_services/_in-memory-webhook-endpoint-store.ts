@@ -147,7 +147,7 @@ export function inMemoryWebhookEndpointStore({
         eventTypes: [...endpoint.eventTypes],
         coversAllProjects: endpoint.coversAllProjects,
         projects: projectsNamed(state.projects, endpoint.projectIds),
-        payloadVersion: 1,
+        payloadVersion: endpoint.payloadVersion,
         disabledAt: null,
         disabledCause: null,
         disabledBy: null,

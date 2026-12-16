@@ -1,6 +1,7 @@
 import { ConflictError } from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
+import { NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION } from "../_helpers/webhook-event-type";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
@@ -9,6 +10,7 @@ import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { CreateWebhookEndpointInput } from "./create-webhook-endpoint.schema";
 import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal";
 import { requireAcceptedWebhookEndpointUrl } from "./require-accepted-webhook-endpoint-url";
+import { requirePayloadVersionEventTypes } from "./require-payload-version-event-types";
 import { requireWebhookEndpointProjects } from "./require-webhook-endpoint-projects";
 import { requireWebhookManager } from "./require-webhook-manager";
 import { requireWebhooksConfigured } from "./require-webhooks-configured";
@@ -30,8 +32,8 @@ type CreateWebhookEndpointDependencies = {
 };
 
 /**
- * Registers a Webhook endpoint with its coverage and a first Signing secret,
- * and returns the secret's plain value: the only read besides reveal that
+ * Registers a Webhook endpoint in Payload version 2, with its coverage and a
+ * first Signing secret, and returns the secret's plain value: the only read besides reveal that
  * does. Checks run cheapest first, the URL check last since it may wait on DNS.
  */
 export async function createWebhookEndpoint(
@@ -59,6 +61,11 @@ export async function createWebhookEndpoint(
   await requireWebhooksFeature(organizationId, hasWebhooksFeature);
 
   requireWebhooksConfigured(isConfigured);
+
+  requirePayloadVersionEventTypes(
+    NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION,
+    eventTypes,
+  );
 
   // No lock: two concurrent creations may pass the ceiling by one (#654).
   if (
@@ -89,6 +96,7 @@ export async function createWebhookEndpoint(
     eventTypes,
     coversAllProjects,
     projectIds: chosenProjectIds,
+    payloadVersion: NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION,
     createdById: userId,
     createdAt: now(),
     secretEncrypted: cipher.encrypt(signingSecret),

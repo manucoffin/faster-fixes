@@ -5,6 +5,7 @@ import {
   type CreateWebhookEndpointInput,
 } from "@/app/_domains/webhooks/_services/create-webhook-endpoint.schema";
 import type { CreateWebhookEndpointOutput } from "@/app/_domains/webhooks/_services/create-webhook-endpoint";
+import { NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION } from "@/app/_domains/webhooks/_helpers/webhook-event-type";
 import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-event-type";
 import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
@@ -81,8 +82,9 @@ export function CreateWebhookEndpointDialog({
         );
       },
       onError: (error) => {
-        // Outside schema validation, the only BAD_REQUEST is a refused URL,
-        // whose message is the sentence for the URL field.
+        // Outside schema validation, the only BAD_REQUEST the form can meet is
+        // a refused URL, whose message is the sentence for the URL field: it
+        // offers only the types of version 2.
         if (error.data?.code === "BAD_REQUEST" && !error.data.zodError) {
           form.setError("url", { message: error.message });
           return;
@@ -148,6 +150,7 @@ export function CreateWebhookEndpointDialog({
               </p>
               <SendWebhookTestEventContent
                 endpointId={created.endpoint.id}
+                payloadVersion={NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION}
                 eventTypes={created.eventTypes}
               />
             </div>
@@ -180,7 +183,10 @@ export function CreateWebhookEndpointDialog({
                 onSubmit={form.handleSubmit(onSubmit)}
                 className="flex min-w-0 flex-col gap-6"
               >
-                <WebhookEndpointFields disabled={createEndpoint.isPending} />
+                <WebhookEndpointFields
+                  payloadVersion={NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION}
+                  disabled={createEndpoint.isPending}
+                />
 
                 <DialogFooter>
                   <Button

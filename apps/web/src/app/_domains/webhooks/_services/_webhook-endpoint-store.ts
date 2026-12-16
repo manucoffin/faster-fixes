@@ -34,6 +34,8 @@ export type NewWebhookEndpoint = {
   coversAllProjects: boolean;
   /** Empty when it covers every Project. */
   projectIds: string[];
+  /** The shape of the body it receives, fixed for the endpoint's life. */
+  payloadVersion: number;
   createdById: string;
   createdAt: Date;
   /** The first Signing secret, already encrypted. */

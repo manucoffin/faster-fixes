@@ -77,6 +77,7 @@ describe("listWebhookEndpoints", () => {
           kind: "projects",
           projects: [{ id: "project_1", name: "Storefront" }],
         },
+        payloadVersion: 1,
         health: { kind: "active" },
       },
     ]);

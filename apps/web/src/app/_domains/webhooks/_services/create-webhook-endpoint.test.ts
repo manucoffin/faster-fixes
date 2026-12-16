@@ -1,4 +1,5 @@
 import {
+  BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -7,6 +8,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -119,6 +121,29 @@ describe("createWebhookEndpoint", () => {
       disabledAt: null,
       createdAt: NOW,
     });
+  });
+
+  it("stores the endpoint in Payload version 2", async () => {
+    const { create, endpoints } = setup();
+
+    await create();
+
+    expect(endpoints[0]?.payloadVersion).toBe(2);
+  });
+
+  it("refuses a type outside the catalogue of version 2, storing nothing", async () => {
+    const { create, endpoints } = setup();
+
+    await expect(
+      create("owner_1", {
+        eventTypes: ["feedback.created", "unknown.type" as WebhookEventType],
+      }),
+    ).rejects.toThrow(
+      new BadRequestError(
+        "A version 2 endpoint does not receive unknown.type.",
+      ),
+    );
+    expect(endpoints).toHaveLength(0);
   });
 
   it("stores an empty description as none", async () => {

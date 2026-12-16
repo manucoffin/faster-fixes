@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getPayloadVersionEventTypes,
   isInPayloadVersionCatalogue,
+  NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION,
   WebhookEventTypeEnum,
 } from "./webhook-event-type";
 
@@ -43,5 +45,24 @@ describe("isInPayloadVersionCatalogue", () => {
     [3, "feedback.created"],
   ])("sends nothing to a version %i endpoint for %s", (version, type) => {
     expect(isInPayloadVersionCatalogue(version, type)).toBe(false);
+  });
+});
+
+describe("getPayloadVersionEventTypes", () => {
+  it("offers a version 1 endpoint its two types", () => {
+    expect(getPayloadVersionEventTypes(1)).toEqual([
+      "feedback.created",
+      "feedback.status_changed",
+    ]);
+  });
+
+  it("offers nothing to a version with no catalogue", () => {
+    expect(getPayloadVersionEventTypes(3)).toEqual([]);
+  });
+});
+
+describe("NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION", () => {
+  it("is version 2", () => {
+    expect(NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION).toBe(2);
   });
 });

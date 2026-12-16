@@ -1,6 +1,11 @@
-import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -235,6 +240,34 @@ describe("updateWebhookEndpoint", () => {
         expiresAt: null,
       },
     ]);
+  });
+
+  it("keeps the endpoint's Payload version", async () => {
+    const { update, endpoints } = setup();
+
+    await update({ eventTypes: ["feedback.status_changed"] });
+
+    expect(endpoints[0]?.payloadVersion).toBe(1);
+  });
+
+  it("refuses a type outside the catalogue of a version 1 endpoint, writing nothing", async () => {
+    const { update, endpoints } = setup();
+
+    await expect(
+      update({
+        url: "https://hooks.example.com/new",
+        // A type of version 2 only, as a later catalogue will hold.
+        eventTypes: ["feedback.created", "comment.created" as WebhookEventType],
+      }),
+    ).rejects.toThrow(
+      new BadRequestError(
+        "A version 1 endpoint does not receive comment.created.",
+      ),
+    );
+    expect(endpoints[0]).toMatchObject({
+      url: URL,
+      eventTypes: ["feedback.created"],
+    });
   });
 
   it("refuses a `member`", async () => {

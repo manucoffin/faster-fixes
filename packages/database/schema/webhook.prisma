@@ -25,10 +25,11 @@ model WebhookEndpoint {
   coversAllProjects Boolean                  @default(false)
   projects          WebhookEndpointProject[]
 
-  // The shape of the body it receives. Version 1 ends with REST API v1
-  // (ADR-0035): while `API_V1_ENABLED` is off, a version 1 endpoint is
-  // disabled and cannot be enabled.
-  payloadVersion Int @default(1)
+  // The shape of the body it receives, fixed for the endpoint's life: every
+  // new endpoint is version 2, rows created earlier keep version 1. Version 1
+  // ends with REST API v1 (ADR-0035): while `API_V1_ENABLED` is off, a version
+  // 1 endpoint is disabled and cannot be enabled.
+  payloadVersion Int @default(2)
 
   // Disabled when `disabledAt` is set. `disabledCause` is "member" or
   // "faster_fixes"; the User is kept for information only.

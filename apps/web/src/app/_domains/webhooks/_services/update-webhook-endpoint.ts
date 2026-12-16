@@ -5,6 +5,7 @@ import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal";
 import { requireAcceptedWebhookEndpointUrl } from "./require-accepted-webhook-endpoint-url";
+import { requirePayloadVersionEventTypes } from "./require-payload-version-event-types";
 import { requireWebhookEndpointManager } from "./require-webhook-endpoint-manager";
 import { requireWebhookEndpointProjects } from "./require-webhook-endpoint-projects";
 import { requireWebhooksFeature } from "./require-webhooks-feature";
@@ -19,8 +20,9 @@ type UpdateWebhookEndpointDependencies = {
 
 /**
  * Corrects an endpoint's URL, description, Webhook event types and coverage
- * with the input rules of registration. Leaves the Signing secret, the
- * Disabled state and the health fields as they are.
+ * with the input rules of registration, the types among those of its own
+ * Payload version. Leaves the Signing secret, the Disabled state, the health
+ * fields and the Payload version as they are.
  */
 export async function updateWebhookEndpoint(
   {
@@ -44,6 +46,8 @@ export async function updateWebhookEndpoint(
     store,
   );
   await requireWebhooksFeature(endpoint.organizationId, hasWebhooksFeature);
+
+  requirePayloadVersionEventTypes(endpoint.payloadVersion, eventTypes);
 
   const chosenProjectIds = await requireWebhookEndpointProjects(
     { organizationId: endpoint.organizationId, coversAllProjects, projectIds },

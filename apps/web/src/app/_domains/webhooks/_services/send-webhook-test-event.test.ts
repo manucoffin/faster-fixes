@@ -1,4 +1,5 @@
 import {
+  BadRequestError,
   ForbiddenError,
   NotFoundError,
   PreconditionFailedError,
@@ -6,8 +7,11 @@ import {
 import { Webhook } from "standardwebhooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTestWebhookEventInput } from "../_helpers/build-test-webhook-event-input";
+import { buildTestWebhookEventVersion2Input } from "../_helpers/build-test-webhook-event-version-2-input";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
+import { buildWebhookEventPayloadVersion2 } from "../_helpers/build-webhook-event-payload-version-2";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
   buildStoredWebhookEndpoint,
@@ -60,18 +64,21 @@ function setup({
   hasWebhooksFeature = true,
   isConfigured = true,
   answer = success,
+  payloadVersion = 1,
 }: {
   disabledAt?: Date | null;
   failingSince?: Date | null;
   hasWebhooksFeature?: boolean;
   isConfigured?: boolean;
   answer?: SendWebhookAttemptOutput;
+  payloadVersion?: number;
 } = {}) {
   const endpoint = {
     id: "endpoint_1",
     url: "https://example.com/hooks",
     disabledAt,
     failingSince,
+    payloadVersion,
   };
   const { store: endpointStore } = inMemoryWebhookEndpointStore({
     members,
@@ -105,7 +112,7 @@ function setup({
     type = "feedback.created",
   }: {
     userId?: string;
-    type?: "feedback.created" | "feedback.status_changed";
+    type?: WebhookEventType;
   } = {}) =>
     sendWebhookTestEvent(
       { endpointId: "endpoint_1", type, userId },
@@ -313,6 +320,43 @@ describe("sendWebhookTestEvent", () => {
       ).not.toThrow();
     },
   );
+
+  it.each(["feedback.created", "feedback.status_changed"] as const)(
+    "sends a version 2 endpoint the version 2 builder's output for %s, stored under version 2",
+    async (type) => {
+      const t = setup({ payloadVersion: 2 });
+
+      await t.run({ type });
+
+      const expected = buildWebhookEventPayloadVersion2(
+        buildTestWebhookEventVersion2Input({
+          type,
+          id: TEST_ID,
+          organizationId: "org_1",
+          baseUrl: BASE_URL,
+          now: NOW,
+        }),
+      );
+      const request = t.send.mock.calls[0]?.[0];
+      expect(JSON.parse(request?.body ?? "")).toEqual(
+        JSON.parse(JSON.stringify(expected)),
+      );
+      expect(Object.keys(t.events[0]?.snapshots ?? {})).toEqual(["2"]);
+    },
+  );
+
+  it("refuses a type outside the endpoint's Payload version and stores nothing", async () => {
+    const t = setup();
+
+    await expect(
+      t.run({ type: "comment.created" as WebhookEventType }),
+    ).rejects.toThrow(
+      new BadRequestError(
+        "A version 1 endpoint does not receive comment.created.",
+      ),
+    );
+    expectNothingStored(t);
+  });
 
   it("returns the response code and duration", async () => {
     const t = setup({ answer: serverError });

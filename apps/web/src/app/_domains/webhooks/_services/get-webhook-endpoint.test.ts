@@ -127,6 +127,7 @@ describe("getWebhookEndpoint", () => {
         kind: "projects",
         projects: [{ id: "project_1", name: "Storefront" }],
       },
+      payloadVersion: 1,
       health: { kind: "active" },
       disabled: null,
       canBeEnabled: true,

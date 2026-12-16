@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { WebhookEndpointBadge } from "./webhook-endpoint-badge";
+import { WebhookPayloadVersionBadge } from "./webhook-payload-version-badge";
 
 type WebhookEndpointRowProps = {
   endpoint: ListWebhookEndpointsOutput["endpoints"][number];
@@ -23,7 +24,10 @@ export function WebhookEndpointRow({ endpoint }: WebhookEndpointRowProps) {
           {getWebhookEndpointSummary(endpoint)}
         </span>
       </div>
-      <WebhookEndpointBadge health={endpoint.health.kind} />
+      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+        <WebhookPayloadVersionBadge payloadVersion={endpoint.payloadVersion} />
+        <WebhookEndpointBadge health={endpoint.health.kind} />
+      </div>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );

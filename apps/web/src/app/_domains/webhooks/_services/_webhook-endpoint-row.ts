@@ -21,6 +21,8 @@ export function toWebhookEndpointRow(
         WebhookEventTypeEnum.safeParse(type).success,
     ),
     coverage: getWebhookEndpointCoverage(endpoint),
+    /** Fixed for the endpoint's life; 1 marks an endpoint created before v2. */
+    payloadVersion: endpoint.payloadVersion,
     health: getWebhookEndpointHealth(endpoint, now),
   };
 }

@@ -40,6 +40,8 @@ import {
 
 type WebhookDeliveriesTabProps = {
   endpointId: string;
+  /** The endpoint's, which sets the types the test event offers. */
+  payloadVersion: number;
   /** The types the endpoint is registered for, to preselect the test event's. */
   eventTypes: WebhookEventType[];
   /** Why the endpoint's actions are unavailable (Plan, encryption key), null when they are not. */
@@ -49,6 +51,7 @@ type WebhookDeliveriesTabProps = {
 /** The Delivery log of an endpoint, newest first, a page at a time. */
 export function WebhookDeliveriesTab({
   endpointId,
+  payloadVersion,
   eventTypes,
   actionUnavailableReason,
 }: WebhookDeliveriesTabProps) {
@@ -133,6 +136,7 @@ export function WebhookDeliveriesTab({
       {/* Outside the empty state, which the refetch after a send replaces. */}
       <SendWebhookTestEventDialog
         endpointId={endpointId}
+        payloadVersion={payloadVersion}
         eventTypes={eventTypes}
         open={isTestEventOpen}
         onOpenChange={setTestEventOpen}
