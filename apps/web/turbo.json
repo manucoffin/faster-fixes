@@ -95,7 +95,10 @@
         "TRANSCRIPTION_PROVIDER",
         "TRANSCRIPTION_API_KEY",
         "TRANSCRIPTION_BASE_URL",
-        "TRANSCRIPTION_MODEL"
+        "TRANSCRIPTION_MODEL",
+
+        // REST API v1 is on unless this is "false".
+        "API_V1_ENABLED"
       ]
     }
   }

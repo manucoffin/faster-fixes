@@ -4,12 +4,13 @@ import {
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
-  fakeKeysetFindMany,
+  seedVideos,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
   seedApiTokenScopes,
+  videoRow,
 } from "../api-v2-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -18,47 +19,6 @@ vi.mock("@workspace/db", async () => {
 });
 
 const { apiV2App } = await import("../app");
-
-type VideoRowOverrides = {
-  projectId?: string;
-  state?: string;
-  createdAt?: string;
-  /** Omitted → the creation instant. */
-  updatedAt?: string;
-};
-
-function videoRow(
-  id: string,
-  {
-    projectId = PROJECT_ID,
-    state = "ready",
-    createdAt = "2026-11-04T09:00:00.000Z",
-    updatedAt,
-  }: VideoRowOverrides = {},
-) {
-  return {
-    id,
-    projectId,
-    state,
-    project: {
-      id: projectId,
-      name: projectId === PROJECT_ID ? "Marketing site" : "Shop",
-    },
-    title: `Video ${id}`,
-    filename: `${id}.mp4`,
-    durationMs: 92000,
-    width: 1920,
-    height: 1080,
-    annotationsOpen: true,
-    _count: { feedback: 2 },
-    createdAt: new Date(createdAt),
-    updatedAt: new Date(updatedAt ?? createdAt),
-  };
-}
-
-function seedVideos(rows: ReturnType<typeof videoRow>[]) {
-  apiV2Prisma.video.findMany.mockImplementation(fakeKeysetFindMany(rows));
-}
 
 type ListBody = {
   data: { id: string; project: { id: string } }[];

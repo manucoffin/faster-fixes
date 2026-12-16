@@ -947,3 +947,126 @@ function fakeAttachmentTable() {
     },
   );
 }
+
+type FeedbackRowOverrides = {
+  projectId?: string;
+  status?: string;
+  pageUrl?: string | null;
+  videoId?: string | null;
+  reviewerId?: string;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+  /** Omitted → not Awaiting reply. */
+  awaitingReplySince?: string;
+};
+
+/** A stored Feedback, as the list and read services select it. */
+export function feedbackRow(
+  id: string,
+  {
+    projectId = PROJECT_ID,
+    status = "new",
+    pageUrl = "https://client.test/settings",
+    videoId = null,
+    reviewerId = "reviewer_1",
+    createdAt = "2026-11-04T09:00:00.000Z",
+    updatedAt,
+    awaitingReplySince,
+  }: FeedbackRowOverrides = {},
+) {
+  return {
+    id,
+    projectId,
+    project: {
+      id: projectId,
+      name: projectId === PROJECT_ID ? "Marketing site" : "Shop",
+    },
+    status,
+    description: `Feedback ${id}`,
+    videoId,
+    pageUrl,
+    startMs: null,
+    endMs: null,
+    frameX: null,
+    frameY: null,
+    frameWidth: null,
+    frameHeight: null,
+    selector: null,
+    clickX: null,
+    clickY: null,
+    viewportWidth: null,
+    viewportHeight: null,
+    browserName: null,
+    browserVersion: null,
+    os: null,
+    screenshot: null,
+    metadata: null,
+    diagnosticTrail: null,
+    customMetadata: null,
+    reviewerId,
+    reviewer: { id: reviewerId, name: "Dana", linkGeneration: "gen_1" },
+    origin: videoId ? "video" : "widget",
+    awaitingReplySince: awaitingReplySince
+      ? new Date(awaitingReplySince)
+      : null,
+    video: null,
+    recording: null,
+    recordingId: null,
+    recordingDurationMs: null,
+    recordingFormatVersion: null,
+    recordingForm: null,
+    recordingSteps: null,
+    recordingStepsVersion: null,
+    attachments: [],
+    transcript: null,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+  };
+}
+
+export function seedFeedbacks(rows: ReturnType<typeof feedbackRow>[]) {
+  apiV2Prisma.feedback.findMany.mockImplementation(fakeKeysetFindMany(rows));
+}
+
+type VideoRowOverrides = {
+  projectId?: string;
+  state?: string;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+};
+
+/** A stored Video, as the list service selects it. */
+export function videoRow(
+  id: string,
+  {
+    projectId = PROJECT_ID,
+    state = "ready",
+    createdAt = "2026-11-04T09:00:00.000Z",
+    updatedAt,
+  }: VideoRowOverrides = {},
+) {
+  return {
+    id,
+    projectId,
+    state,
+    project: {
+      id: projectId,
+      name: projectId === PROJECT_ID ? "Marketing site" : "Shop",
+    },
+    title: `Video ${id}`,
+    filename: `${id}.mp4`,
+    durationMs: 92000,
+    width: 1920,
+    height: 1080,
+    annotationsOpen: true,
+    _count: { feedback: 2 },
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+  };
+}
+
+export function seedVideos(rows: ReturnType<typeof videoRow>[]) {
+  apiV2Prisma.video.findMany.mockImplementation(fakeKeysetFindMany(rows));
+}

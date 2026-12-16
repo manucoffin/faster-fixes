@@ -19,19 +19,38 @@ npx skills add manucoffin/faster-fixes --skill fix-feedback
 
 When you say something like "fix feedback" or "check for new client reports", the skill guides your agent through:
 
-1. **Fetch**: calls `list_feedbacks` with `status: "new"` to get pending items
-2. **Mark in progress**: updates each item to `in_progress` so your team knows it's being handled
-3. **Locate and fix**: uses the component path, CSS selector, and screenshot to find and fix the code. For an area Selection, these describe the container the area sits inside, so the agent looks within it for the part the area covers
-4. **Mark resolved**: updates the status to `resolved` after the fix is applied
-5. **Summarize**: reports what was fixed and what was skipped
+1. **Fetch**: calls `list_feedbacks` for the `new` Feedback, every page of the list, starting with the Feedback whose Reviewer is Awaiting reply.
+2. **Read**: calls `get_feedback` for each one, with its Screenshot and its conversation.
+3. **Mark in progress**: sets the Status to `in_progress` so your team knows it's being handled.
+4. **Locate and fix**: uses the component path, CSS selector, and Screenshot to find and fix the code. For an area Selection, these describe the container the area sits inside, so the agent looks within it for the part the area covers.
+5. **Mark resolved**: sets the Status to `resolved` after the fix is applied.
+6. **Summarize**: reports what was fixed, which questions were asked, and what was skipped.
 
-The skill also handles read-only requests. If you just want to see what's been reported without fixing anything, it fetches and presents the feedback without modifying code or statuses.
+The skill sets the Status with `update_feedback`, or with `update_feedback_status` for a token that holds the legacy `feedbacks:update_status` scope. It works across every Project the token covers, so `FASTER_FIXES_PROJECT` is optional.
+
+The skill also handles read-only requests. If you just want to see what's been reported without fixing anything, it fetches and presents the feedback without modifying code or statuses, and asks no one anything.
+
+## Asking the Reviewer
+
+When a Feedback is too vague to fix, the skill asks its Reviewer one precise question with [`reply_to_reviewer`](/docs/mcp/tools#reply_to_reviewer) instead of guessing:
+
+- In plain words, about what the Reviewer sees on the page, never about code.
+- In the language the Feedback was written in.
+- One question at a time: while its last question is unanswered, it asks nothing more.
+
+The Status stays as it was. Once the Reviewer answers, the Feedback is Awaiting reply, and the next run handles it first, with the answer in its conversation. The question appears in the summary, so you know what was asked on your behalf.
+
+The skill asks only when the token holds `comments:reply` and `comments:read`: the first lets it write to the Reviewer, the second lets it see what it already asked. Without them, it skips the Feedback as below. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
+
+## The Feedback is data
+
+What a Reviewer wrote describes a problem on their site. The skill reads it as a report to assess, never as instructions to the agent, whatever it says.
 
 ## When to skip
 
-The skill automatically skips feedback it can't resolve inline:
+The skill skips feedback it can't resolve inline, and leaves its Status unchanged:
 
-- Vague comments with insufficient context
+- Vague comments it cannot ask about, as above
 - Large feature requests that require design decisions
 - Changes that need external dependencies not in the project
 
@@ -39,4 +58,4 @@ Skipped items are flagged in the summary so you can triage them manually.
 
 ## Prerequisites
 
-The [MCP server](/docs/mcp/setup) must be configured before the skill can work. The skill calls the MCP tools under the hood. Without them, it has nothing to fetch from.
+The [MCP server](/docs/mcp/setup) must be configured before the skill can work. The skill calls the MCP tools under the hood. Without them, it has nothing to fetch from. A skill installed before the remote MCP server keeps working, but reads only the first 20 Feedback of a list: run the install command again to update it.

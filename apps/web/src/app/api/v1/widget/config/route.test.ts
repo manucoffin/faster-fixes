@@ -25,6 +25,15 @@ vi.mock("@workspace/db", async () => {
   return { prisma: widgetApiPrisma };
 });
 
+// The end of v1 dated, to prove the Widget's routes never announce it.
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getApiV1Deprecation: () => ({
+    deprecatedAt: new Date("2027-01-12T00:00:00.000Z"),
+    sunsetAt: new Date("2028-01-12T00:00:00.000Z"),
+  }),
+}));
+
 const { GET } = await import("./route");
 
 const ROUTE_URL = "https://app.test/api/v1/widget/config";
@@ -285,5 +294,27 @@ describe("GET /api/v1/widget/config", () => {
     );
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("GET /api/v1/widget/config once the end of v1 is dated", () => {
+  it("carries no Deprecation, Sunset or Link header", async () => {
+    const response = await GET(configRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("deprecation")).toBeNull();
+    expect(response.headers.get("sunset")).toBeNull();
+    expect(response.headers.get("link")).toBeNull();
+  });
+});
+
+describe("GET /api/v1/widget/config once v1 is turned off", () => {
+  it("answers as before with API_V1_ENABLED=false", async () => {
+    vi.stubEnv("API_V1_ENABLED", "false");
+
+    const response = await GET(configRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("deprecation")).toBeNull();
   });
 });

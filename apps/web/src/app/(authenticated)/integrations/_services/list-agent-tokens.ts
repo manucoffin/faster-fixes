@@ -1,7 +1,8 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { getAgentTokenCoverage } from "../_helpers/get-agent-token-coverage";
-import { getAgentTokenState } from "../_helpers/get-agent-token-state";
+import { getAgentTokenState } from "@/app/_domains/organization/_helpers/get-agent-token-state";
+import { isStillCallingApiV1 } from "@/app/_domains/organization/_helpers/is-still-calling-api-v1";
 import type { ListAgentTokensInput } from "./list-agent-tokens.schema";
 
 export async function listAgentTokens(
@@ -57,6 +58,8 @@ export async function listAgentTokens(
       // creator has left the Organization.
       creatorName: createdBy?.user.name ?? null,
       state: getAgentTokenState({ ...token, isActive }, now),
+      // The page marks it only once the end of v1 is dated.
+      stillCallsV1: isStillCallingApiV1({ ...token, isActive }, now),
     }),
   );
 }

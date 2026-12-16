@@ -53,7 +53,10 @@ function setup() {
   });
 }
 
-const allowed = { hasWebhooksFeature: () => Promise.resolve(true) };
+const allowed = {
+  hasWebhooksFeature: () => Promise.resolve(true),
+  isApiV1Enabled: true,
+};
 
 const ACTIVE = {
   disabledAt: null,
@@ -95,6 +98,37 @@ describe("enableWebhookEndpoint", () => {
       store.findEndpoint("endpoint_by_faster_fixes"),
     ).resolves.toMatchObject(ACTIVE);
     expect(signingSecrets).toEqual(before);
+  });
+
+  it("refuses a version 1 endpoint while v1 is off, and says to create a version 2 one", async () => {
+    const { store } = setup();
+
+    await expect(
+      enableWebhookEndpoint(
+        { endpointId: "endpoint_by_faster_fixes", userId: "owner_1" },
+        { store, ...allowed, isApiV1Enabled: false },
+      ),
+    ).rejects.toThrow(
+      new ConflictError(
+        "Payload version 1 has ended. Create a version 2 endpoint instead.",
+      ),
+    );
+    await expect(
+      store.findEndpoint("endpoint_by_faster_fixes"),
+    ).resolves.toMatchObject({ disabledAt: DISABLED_AT });
+  });
+
+  it("lets an owner enable a version 1 endpoint once v1 is back on", async () => {
+    const { store } = setup();
+
+    await enableWebhookEndpoint(
+      { endpointId: "endpoint_by_faster_fixes", userId: "owner_1" },
+      { store, ...allowed, isApiV1Enabled: true },
+    );
+
+    await expect(
+      store.findEndpoint("endpoint_by_faster_fixes"),
+    ).resolves.toMatchObject(ACTIVE);
   });
 
   it("refuses an endpoint that is not Disabled", async () => {

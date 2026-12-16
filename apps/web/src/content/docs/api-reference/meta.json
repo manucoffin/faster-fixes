@@ -2,6 +2,7 @@
   "title": "API Reference",
   "pages": [
     "overview",
+    "migrate-from-v1",
     "authentication",
     "pagination",
     "errors",
@@ -20,7 +21,7 @@
     "v2/video",
     "v2/token",
     "v2/organization",
-    "rest-api",
-    "widget-api"
+    "widget-api",
+    "rest-api"
   ]
 }

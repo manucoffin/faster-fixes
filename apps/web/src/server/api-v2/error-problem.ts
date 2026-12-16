@@ -5,7 +5,7 @@ import {
   type DomainErrorCode,
 } from "@/server/errors/domain-errors";
 
-import { problemResponse } from "./problem";
+import { type ProblemInit, problemResponse } from "./problem";
 import { ProblemError } from "./problem-error";
 
 /**
@@ -24,14 +24,17 @@ const PROBLEM_BY_DOMAIN_CODE: Record<
 };
 
 /**
- * Turns anything thrown below the app into a problem response: a
+ * Turns anything thrown below the app into the problem it answers: a
  * `ProblemError` as it states, a domain error at its mapped status, the
  * request-shape errors Hono raises (`400` unreadable JSON, `415` body not
  * JSON), and everything else as a `500` that says nothing of its cause.
  */
-export function errorProblem(error: unknown, requestId: string): Response {
+export function describeProblem(
+  error: unknown,
+  requestId: string,
+): ProblemInit {
   if (error instanceof ProblemError) {
-    return problemResponse({
+    return {
       status: error.status,
       code: error.code,
       detail: error.message,
@@ -39,41 +42,46 @@ export function errorProblem(error: unknown, requestId: string): Response {
       extensions: error.extensions,
       headers: error.headers,
       requestId,
-    });
+    };
   }
 
   if (error instanceof DomainError) {
     const { status, code } = PROBLEM_BY_DOMAIN_CODE[error.code];
-    return problemResponse({ status, code, detail: error.message, requestId });
+    return { status, code, detail: error.message, requestId };
   }
 
   if (error instanceof HTTPException && error.status === 415) {
-    return problemResponse({
+    return {
       status: 415,
       code: "unsupported_media_type",
       detail: "The request body must be JSON, sent as `application/json`.",
       requestId,
-    });
+    };
   }
 
   // Hono's body validator raises a 400 when the body cannot be parsed, or the
   // Content-Type header lists several types.
   if (error instanceof HTTPException && error.status === 400) {
-    return problemResponse({
+    return {
       status: 400,
       code: "invalid_json",
       detail: "The request body could not be read as JSON.",
       requestId,
-    });
+    };
   }
 
   // The error goes in its own argument: nested in an object, the dev log
   // serialises it as `{}` and loses its message and stack.
   console.error(`[api-v2] unhandled error, request ${requestId}:`, error);
-  return problemResponse({
+  return {
     status: 500,
     code: "internal_error",
     detail: `Something went wrong on our side. Quote request ${requestId} when contacting support.`,
     requestId,
-  });
+  };
+}
+
+/** The problem response of anything thrown below the app. */
+export function errorProblem(error: unknown, requestId: string): Response {
+  return problemResponse(describeProblem(error, requestId));
 }

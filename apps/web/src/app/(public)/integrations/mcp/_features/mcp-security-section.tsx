@@ -10,7 +10,7 @@ import Link from "next/link";
 const guarantees = [
   {
     title: "Scoped per capability",
-    body: "Read, update, and create are separate permissions on the API token. Grant only what the agent needs; no delete or admin operations are exposed through the MCP server.",
+    body: "The agent sees only the tools its token's scopes allow, and only the projects the token covers. Replying to a client is a permission of its own. No tool deletes anything.",
   },
   {
     title: "Revoke instantly",
@@ -18,7 +18,7 @@ const guarantees = [
   },
   {
     title: "Capped and rate-limited",
-    body: "Bulk creates are rate-limited and stop at your plan's feedback limit, so a runaway agent can't flood your project.",
+    body: "Each tool call counts against your organization's request budget, and bulk creates stop at your plan's feedback limit, so a runaway agent can't flood your project.",
   },
 ];
 

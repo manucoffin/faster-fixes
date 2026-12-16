@@ -18,7 +18,7 @@ The OpenAPI 3.1 document of the API is published at `/api/v2/openapi.json`. It n
 
 ## v2 beside v1
 
-v2 sits beside the [REST API v1](/docs/api-reference/rest-api), at `/api/v1/agent`. v1 is frozen: it gains no operation, and it keeps working for every token already issued. The same token works on both versions, and both draw on one [request budget](/docs/api-reference/rate-limits).
+v2 sits beside the [REST API v1](/docs/api-reference/rest-api), at `/api/v1/agent`. v1 is deprecated: it gains no operation, and it ends on <ApiV1Date of="sunset" />, when it starts answering `410`. To move a script, an integration or an MCP configuration, follow [Migrate from v1](/docs/api-reference/migrate-from-v1). Until then, the same token works on both versions, and both draw on one [request budget](/docs/api-reference/rate-limits).
 
 v2 covers everything v1 can do, with these differences:
 

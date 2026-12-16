@@ -41,12 +41,14 @@ function read(
     endpointId = "endpoint_read",
     isConfigured = true,
     webhookOrganizations = ["org_1", "org_2"],
+    isApiV1Enabled = true,
   }: {
     endpoint?: StoredWebhookEndpoint;
     signingSecrets?: StoredSigningSecret[];
     endpointId?: string;
     isConfigured?: boolean;
     webhookOrganizations?: string[];
+    isApiV1Enabled?: boolean;
   } = {},
 ) {
   const { store } = inMemoryWebhookEndpointStore({
@@ -60,6 +62,7 @@ function read(
       store,
       now: () => NOW,
       isConfigured,
+      isApiV1Enabled,
       hasWebhooksFeature: async (organizationId) =>
         webhookOrganizations.includes(organizationId),
     },
@@ -126,6 +129,7 @@ describe("getWebhookEndpoint", () => {
       },
       health: { kind: "active" },
       disabled: null,
+      canBeEnabled: true,
       signingSecret: { previousExpiresAt: null },
       isConfigured: true,
       hasWebhooksFeature: true,
@@ -160,8 +164,41 @@ describe("getWebhookEndpoint", () => {
     expect(result.disabled).toEqual({
       at: disabledAt,
       cause: "member",
+      reason: "member",
       byUserName: "Ada",
     });
+  });
+
+  it("reads a version 1 endpoint Faster Fixes disabled as ended while v1 is off, and not enableable", async () => {
+    const endpoint = buildStoredWebhookEndpoint({
+      id: "endpoint_read",
+      payloadVersion: 1,
+      disabledAt: NOW,
+      disabledCause: "faster_fixes",
+    });
+
+    const off = await read("owner_1", { endpoint, isApiV1Enabled: false });
+    expect(off.disabled).toMatchObject({ reason: "payload_version_ended" });
+    expect(off.canBeEnabled).toBe(false);
+
+    const on = await read("owner_1", { endpoint, isApiV1Enabled: true });
+    expect(on.disabled).toMatchObject({ reason: "failures" });
+    expect(on.canBeEnabled).toBe(true);
+  });
+
+  it("keeps the failures reason for a version 2 endpoint while v1 is off", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        payloadVersion: 2,
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+      }),
+      isApiV1Enabled: false,
+    });
+
+    expect(result.disabled).toMatchObject({ reason: "failures" });
+    expect(result.canBeEnabled).toBe(true);
   });
 
   it("reads a Faster Fixes cause, with no User", async () => {

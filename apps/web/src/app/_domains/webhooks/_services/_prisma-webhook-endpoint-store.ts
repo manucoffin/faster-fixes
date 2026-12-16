@@ -12,6 +12,7 @@ const STORED_ENDPOINT_SELECT = {
   description: true,
   eventTypes: true,
   coversAllProjects: true,
+  payloadVersion: true,
   disabledAt: true,
   disabledCause: true,
   disabledBy: { select: { id: true, name: true } },

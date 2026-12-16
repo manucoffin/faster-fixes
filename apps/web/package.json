@@ -34,6 +34,7 @@
     "@hono/zod-openapi": "^1.6.4",
     "@hookform/resolvers": "^5.2.2",
     "@linear/sdk": "^83.0.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@next/third-parties": "16.5.0",
     "@octokit/auth-app": "^8.2.0",
     "@octokit/core": "^7.0.6",
@@ -85,6 +86,7 @@
   "devDependencies": {
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@playwright/test": "^1.63.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",
     "@tailwindcss/postcss": "^4.3.5",

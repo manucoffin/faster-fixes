@@ -77,6 +77,7 @@ describe("listAgentTokens", () => {
         createdAt: new Date("2026-12-01T09:00:00Z"),
         revokedAt: null,
         state: "active",
+        stillCallsV1: true,
       },
     ]);
   });
@@ -113,6 +114,33 @@ describe("listAgentTokens", () => {
       ["active", "active"],
       ["expired", "expired"],
       ["revoked", "revoked"],
+    ]);
+  });
+
+  it("tells the tokens that still call v1 from those that moved or stopped", async () => {
+    const tokens = await listAgentTokens(
+      input,
+      fakeDb({ id: "member_1" }, [
+        tokenRow({ id: "recent" }),
+        tokenRow({ id: "never", lastV1CallAt: null }),
+        tokenRow({
+          id: "long-ago",
+          lastV1CallAt: new Date("2026-09-01T09:00:00Z"),
+        }),
+        tokenRow({
+          id: "revoked",
+          isActive: false,
+          revokedAt: new Date("2026-12-13T09:00:00Z"),
+        }),
+      ]),
+      now,
+    );
+
+    expect(tokens.map(({ id, stillCallsV1 }) => [id, stillCallsV1])).toEqual([
+      ["recent", true],
+      ["never", false],
+      ["long-ago", false],
+      ["revoked", false],
     ]);
   });
 

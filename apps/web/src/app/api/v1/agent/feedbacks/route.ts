@@ -23,8 +23,9 @@ import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../_services/require-agent-auth";
 import { resolveProjectId } from "../_helpers/resolve-project-id";
 import { listFeedbacks } from "./_services/list-feedbacks";
+import { withApiV1Deprecation } from "../_helpers/with-api-v1-deprecation";
 
-export async function GET(req: NextRequest) {
+async function listFeedbacksV1(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function createFeedbacksV1(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:create",
@@ -181,3 +182,6 @@ export async function POST(req: NextRequest) {
     return response;
   }
 }
+
+export const GET = withApiV1Deprecation(listFeedbacksV1);
+export const POST = withApiV1Deprecation(createFeedbacksV1);

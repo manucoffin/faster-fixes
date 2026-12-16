@@ -1,0 +1,106 @@
+---
+title: "API v2, a remote MCP server, and the end of v1"
+description: Faster Fixes ships API v2 and an MCP server at a URL, with tools for Replies, Projects and Reviewers. REST API v1 is deprecated and has an end date.
+metaTitle: "Faster Fixes API v2, the remote MCP server and the end of v1"
+metaDescription: "API v2, an MCP server your agent reaches at a URL with one token for every Project, and the end date of REST API v1: what changes and who has something to do."
+excerpt: The MCP server now runs on the instance and covers every Project a token covers. API v2 replaces v1, which ends in twelve months. Most installations have nothing to do today.
+date: "2026-12-16"
+draft: true
+tags:
+  - product
+  - MCP
+  - API
+keywords:
+  - faster fixes api v2
+  - remote mcp server
+  - faster fixes mcp
+  - rest api v1 deprecation
+---
+
+**TL;DR:** The Faster Fixes MCP server now runs on the instance, at `/api/mcp`. Your agent connects to it with a URL and an API token, installs nothing, and reaches every Project the token covers. It can now ask a Reviewer a question, leave an Internal note, and set up Projects and Reviewers. API v2 is the new REST API. REST API v1 is deprecated and ends on <ApiV1Date of="sunset" />. If your tokens do not call v1, you have nothing to do.
+
+## The MCP server, at a URL
+
+Until today, the MCP server was an npm package that your client launched on your machine. It served the one Project named in its configuration, and stopped without it. An agency with forty Projects configured it forty times. An agent running on a server, or a hosted client that cannot launch a process, could not use it at all.
+
+The server now runs on the instance:
+
+```txt
+https://www.faster-fixes.com/api/mcp
+```
+
+A client that speaks HTTP connects to it with an API token in an `Authorization` header. In Claude Code:
+
+```bash
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp \
+  --header "Authorization: Bearer ff_api_xxx"
+```
+
+One server covers every Project the token covers. Each Feedback names its Project, and `list_projects` lists them. In the repository of one client, add `?project=` to the URL to set a default Project, so that the agent reads that client's Feedback only. The default is a filter: the token's Projects remain the only boundary.
+
+A self-hosted instance serves the same endpoint on its own origin, with no extra process or setting.
+
+The [MCP Setup](/docs/mcp/setup) page has the configuration for Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI and Zed.
+
+## What your agent can do now
+
+The server had five tools. It now has sixteen, and the agent sees those its token's scopes allow:
+
+- **Ask the Reviewer.** `reply_to_reviewer` posts a Reply to the person who left the Feedback, and emails them. An agent that does not understand a Feedback asks one question instead of skipping it.
+- **Leave a note.** `add_internal_note` adds an Internal note that only the Organization reads, so the team knows what the agent found or changed.
+- **Work the queue.** `list_feedbacks` filters on Feedback that are Awaiting reply, and `update_feedback` marks that no reply is needed. Lists come in pages of 20, so a long queue does not fill the agent's context.
+- **Read the whole Feedback.** `get_feedback` returns the Screenshot as an image, the conversation and the Attachments, in one call.
+- **Set up a client.** `create_project` creates a Project and gives its public ID, so the agent can install the Widget in the repository it is in. `create_reviewer` adds a Reviewer and can send them the Invite email, and `update_project` turns the Widget off at the end of a review.
+- **Know the team.** `list_members` lists the Members, so the agent can name who should handle a Feedback.
+
+The [MCP Tools](/docs/mcp/tools) page documents each tool, its arguments and its scopes.
+
+## A token decides what an agent can do
+
+A narrow token is how you restrict an agent. A tool the token's scopes do not allow is not listed to the agent at all. `reply_to_reviewer` needs its own scope, `comments:reply`, since a Reply reaches someone outside your Organization: give it only to an agent you trust to write to your clients.
+
+No tool deletes anything, whatever the scopes. What an agent reads is written by people outside the Organization, and a deletion tool would let that text lead an agent to destroy your data. Deleting stays in the dashboard and the API.
+
+What a Reviewer wrote reaches the agent as a quotation, attributed to the Reviewer, with a sentence that says it is a report to assess and not an instruction to follow. This lowers the risk that an agent takes a Feedback for a command. The scopes remain the barrier.
+
+Each tool call counts as one request on your Organization's [request budget](/docs/api-reference/rate-limits), shared with the API.
+
+## The bridge, for clients that launch a process
+
+Some clients only launch local processes. For them, `@fasterfixes/mcp` 1.0 is a small bridge: it relays the server of the instance over stdio and defines no tool of its own, so a new tool on the instance needs no new release.
+
+An installed configuration keeps working after the upgrade: the same environment variables, and the five tool names of 0.x. `FASTER_FIXES_PROJECT` becomes optional. 1.0 requires Node.js 20 or later.
+
+## API v2
+
+API v2 is the REST API your scripts and integrations call, at `/api/v2`. Everything the MCP server does goes through it, with the same rules: an agent cannot do through MCP what the API refuses.
+
+It covers what v1 did and more: Comments, Attachments, Projects, Reviewers and Members. Names are `snake_case` everywhere, lists are paginated, errors are problem details with a stable `code`, and a `POST` accepts an `Idempotency-Key`. Its OpenAPI document is at `/api/v2/openapi.json`.
+
+The [API v2 overview](/docs/api-reference/overview) is the place to start.
+
+## The end of v1
+
+REST API v1 is deprecated from today and ends on <ApiV1Date of="sunset" />. From that date, its five operations answer `410`, with a sentence that says what to do.
+
+Until then, v1 keeps working, and you are told while you still depend on it:
+
+- Every v1 response carries `Deprecation`, `Sunset` and `Link` headers, so your tooling can warn you.
+- The API tokens section of the Integrations page marks each token that called v1 in the last 90 days.
+- The `owner` and `admin` of an Organization with such a token are emailed, with a reminder 6 months, 3 months, 1 month and 1 week before the end. The email names the tokens and their last call.
+
+Webhook endpoints created before v2 send Payload version 1, which ends on the same date. The same emails cover them.
+
+The [migration guide](/docs/api-reference/migrate-from-v1) maps each v1 operation, field and error to v2, and covers `@fasterfixes/mcp` and Webhook endpoints.
+
+## Who has nothing to do
+
+- **A token that does not call v1.** Nothing changes for it. The same token works on v2 and on the MCP server.
+- **An installed `@fasterfixes/mcp` 0.x configuration.** It keeps working until <ApiV1Date of="sunset" />. Upgrade to 1.x, or connect your client to the URL, before then.
+- **The Widget and Video review.** They are not part of v1's end, and keep working.
+
+## Self-hosted instances
+
+The MCP server ships with the instance: upgrading it is enough. Upgrade the instance before its users move to `@fasterfixes/mcp` 1.x, since the bridge needs `/api/mcp`.
+
+v1 stays on until the first release after <ApiV1Date of="sunset" />, which turns it off by default. `API_V1_ENABLED=true` turns it back on for a while. The [self-hosting guide](/docs/self-hosting#the-end-of-rest-api-v1) has the dates.

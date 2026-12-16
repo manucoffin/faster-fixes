@@ -1,5 +1,7 @@
+import { ApiV1Date } from "@/app/_components/mdx/api-v1-date";
 import { FaqList } from "@/app/_components/mdx/faq-list";
 import { HowTo } from "@/app/_components/mdx/how-to";
+import { Side, SideBySide } from "@/app/_components/mdx/side-by-side";
 import { YoutubeEmbed } from "@/app/_components/mdx/youtube-embed";
 import { AngularIcon } from "@workspace/ui/components/icons/angular-icon";
 import { JavascriptIcon } from "@workspace/ui/components/icons/javascript-icon";
@@ -34,6 +36,9 @@ export function getDocsMDXComponents(
     AngularIcon,
     SvelteIcon,
     JavascriptIcon,
+    ApiV1Date,
+    SideBySide,
+    Side,
     ...components,
   };
 }
@@ -53,6 +58,7 @@ export function getContentMDXComponents(
     FAQ: FaqList,
     HowTo,
     YoutubeEmbed,
+    ApiV1Date,
     ...components,
   };
 }

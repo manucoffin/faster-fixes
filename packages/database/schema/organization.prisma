@@ -40,6 +40,8 @@ model Organization {
 
   attachments Attachment[]
 
+  apiV1DeprecationNotices ApiV1DeprecationNotice[]
+
   @@unique([slug])
   @@map("organization")
 }
@@ -168,4 +170,20 @@ model ApiIdempotencyKey {
   @@unique([tokenId, key])
   @@index([expiresAt])
   @@map("api_idempotency_key")
+}
+
+// A reminder of the end of REST API v1 sent to an Organization (ADR-0035): one
+// per `Sunset` and per moment, so a retry sends nothing twice and a postponed
+// `Sunset` is announced again.
+model ApiV1DeprecationNotice {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  sunsetAt  DateTime
+  moment    String
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, sunsetAt, moment])
+  @@map("api_v1_deprecation_notice")
 }

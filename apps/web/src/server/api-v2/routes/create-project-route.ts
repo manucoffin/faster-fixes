@@ -18,13 +18,19 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
+/**
+ * A domain as both transports take it: a URL or a hostname, normalised. Built
+ * here so that the MCP tools reach the project domain through an exempt file.
+ */
+export const ProjectDomainInput = z.string().pipe(DomainSchema);
+
 const ProjectCreateSchema = z
   .object({
     name: z.string().trim().min(1).openapi({
       description: "The name the dashboard and the emails show. Not blank.",
       example: "Marketing site",
     }),
-    domain: z.string().pipe(DomainSchema).openapi({
+    domain: ProjectDomainInput.openapi({
       type: "string",
       description:
         "The site the Widget is installed on, as a URL or a hostname. It is stored normalised, as the dashboard stores it: lower case, without scheme, `www.`, port or path. Two Projects may share a domain.",

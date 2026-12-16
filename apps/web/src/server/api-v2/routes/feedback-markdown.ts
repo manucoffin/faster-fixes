@@ -25,11 +25,15 @@ export const FeedbackMarkdownSchema = z.string().openapi("FeedbackMarkdown", {
 export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
 /**
- * One Feedback as Markdown, from what the read service returns, its
- * Attachments listed after it with their signed reads.
+ * One Feedback as Markdown, from what the read service returns, with its
+ * Project, its Reviewer and Awaiting reply, its Attachments listed after it
+ * with their signed reads.
  */
 export function formatFeedbackMarkdown({
   item,
+  project,
+  reviewer,
+  awaitingReplySince,
   videoTitle,
   instanceTranscribes,
   narratedRecordingRemoved,
@@ -40,6 +44,7 @@ export function formatFeedbackMarkdown({
     videoTitle,
     instanceTranscribes,
     narratedRecordingRemoved,
+    context: { project, reviewer, awaitingReplySince },
   });
   const attachmentsSection = formatAttachmentsMarkdown(attachments);
   return attachmentsSection ? `${markdown}\n\n${attachmentsSection}` : markdown;

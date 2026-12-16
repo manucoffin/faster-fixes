@@ -4,12 +4,13 @@ import {
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
-  fakeKeysetFindMany,
+  feedbackRow,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
   seedApiTokenScopes,
+  seedFeedbacks,
 } from "../api-v2-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -22,88 +23,6 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 }));
 
 const { apiV2App } = await import("../app");
-
-type Row = ReturnType<typeof feedbackRow>;
-
-type FeedbackRowOverrides = {
-  projectId?: string;
-  status?: string;
-  pageUrl?: string | null;
-  videoId?: string | null;
-  reviewerId?: string;
-  createdAt?: string;
-  /** Omitted → the creation instant. */
-  updatedAt?: string;
-  /** Omitted → not Awaiting reply. */
-  awaitingReplySince?: string;
-};
-
-function feedbackRow(
-  id: string,
-  {
-    projectId = PROJECT_ID,
-    status = "new",
-    pageUrl = "https://client.test/settings",
-    videoId = null,
-    reviewerId = "reviewer_1",
-    createdAt = "2026-11-04T09:00:00.000Z",
-    updatedAt,
-    awaitingReplySince,
-  }: FeedbackRowOverrides = {},
-) {
-  return {
-    id,
-    projectId,
-    project: {
-      id: projectId,
-      name: projectId === PROJECT_ID ? "Marketing site" : "Shop",
-    },
-    status,
-    description: `Feedback ${id}`,
-    videoId,
-    pageUrl,
-    startMs: null,
-    endMs: null,
-    frameX: null,
-    frameY: null,
-    frameWidth: null,
-    frameHeight: null,
-    selector: null,
-    clickX: null,
-    clickY: null,
-    viewportWidth: null,
-    viewportHeight: null,
-    browserName: null,
-    browserVersion: null,
-    os: null,
-    screenshot: null,
-    metadata: null,
-    diagnosticTrail: null,
-    customMetadata: null,
-    reviewerId,
-    reviewer: { id: reviewerId, name: "Dana", linkGeneration: "gen_1" },
-    origin: videoId ? "video" : "widget",
-    awaitingReplySince: awaitingReplySince
-      ? new Date(awaitingReplySince)
-      : null,
-    video: null,
-    recording: null,
-    recordingId: null,
-    recordingDurationMs: null,
-    recordingFormatVersion: null,
-    recordingForm: null,
-    recordingSteps: null,
-    recordingStepsVersion: null,
-    attachments: [],
-    transcript: null,
-    createdAt: new Date(createdAt),
-    updatedAt: new Date(updatedAt ?? createdAt),
-  };
-}
-
-function seedFeedbacks(rows: Row[]) {
-  apiV2Prisma.feedback.findMany.mockImplementation(fakeKeysetFindMany(rows));
-}
 
 type ListBody = {
   data: { id: string; status: string; project: { id: string } }[];
@@ -419,6 +338,34 @@ describe("GET /api/v2/feedbacks", () => {
     expect(markdown).toContain("Feedback b");
     expect(markdown).not.toContain("Feedback a");
     expect(markdown).toMatch(/cursor=\S+/);
+  });
+
+  it("names each Feedback's Project and Reviewer in Markdown, and Awaiting reply", async () => {
+    seedFeedbacks([
+      feedbackRow("a", {
+        projectId: OTHER_PROJECT_ID,
+        createdAt: "2026-11-01T00:00:00.000Z",
+      }),
+      feedbackRow("b", {
+        createdAt: "2026-11-02T00:00:00.000Z",
+        awaitingReplySince: "2026-11-03T00:00:00.000Z",
+      }),
+    ]);
+
+    const response = await apiV2App.fetch(
+      apiV2Request("/feedbacks?format=markdown"),
+    );
+    const [first, second] = (await response.text()).split("\n\n---\n\n");
+
+    expect(first).toContain(
+      [
+        `**Project:** Marketing site (\`${PROJECT_ID}\`)`,
+        "**Reviewer:** `Dana`",
+        "**Awaiting reply:** since 2026-11-03T00:00:00.000Z",
+      ].join("\n"),
+    );
+    expect(second).toContain(`**Project:** Shop (\`${OTHER_PROJECT_ID}\`)`);
+    expect(second).not.toContain("Awaiting reply");
   });
 
   it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {

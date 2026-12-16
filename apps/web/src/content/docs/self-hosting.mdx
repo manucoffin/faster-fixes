@@ -132,6 +132,9 @@ NEXT_PUBLIC_IS_CLOUD="false"
 # Webhooks (optional, see "Webhooks" in step 3)
 # WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
 # WEBHOOK_ALLOWED_IP_RANGES="10.0.0.0/8"
+
+# REST API v1 (optional, see "Upgrade notes")
+# API_V1_ENABLED="false"
 ```
 
 GitHub App variables are optional. Skip them unless you need the GitHub integration. Leave the Stripe variables unset. Billing is cloud-only and self-hosted installs don't run it.
@@ -369,3 +372,26 @@ After the first deploy:
 3. Check Inngest's dashboard to confirm events are being received.
 
 Your instance is now ready. Point your clients' widgets at `NEXT_PUBLIC_FF_API_ORIGIN` and connect your AI coding agent via the [MCP server](/docs/mcp/setup).
+
+## Upgrade notes
+
+### The end of REST API v1
+
+REST API v1 is deprecated. API v2 and the MCP server at `/api/mcp` replace it, and the [migration guide](/docs/api-reference/migrate-from-v1) maps each v1 operation to its v2 equivalent. Two dates concern your instance:
+
+- **The cut-off**, on <ApiV1Date of="sunset" />: v1 ends on the cloud. The first release after that date turns v1 off by default on self-hosted instances too.
+- **The removal**, on <ApiV1Date of="removal" />, six months after the cut-off: the code of v1 is removed. Until a release without it, you can still turn v1 back on.
+
+`API_V1_ENABLED` controls v1 on your instance. It is on unless set to `false`:
+
+```bash
+# Turn v1 off: its five operations answer 410 with code GONE
+API_V1_ENABLED="false"
+
+# After the default becomes off, keep v1 for a while longer
+API_V1_ENABLED="true"
+```
+
+With v1 off, each call to `/api/v1/agent` answers `410` with a sentence that tells its caller to upgrade to `@fasterfixes/mcp` 1.x or call `/api/v2`. `@fasterfixes/mcp` 0.x shows that sentence to its user. The Widget and the Video review pages do not depend on the variable. Restart the app after changing it.
+
+Upgrade your instance before its users move to `@fasterfixes/mcp` 1.x. The 1.x bridge relays to `/api/mcp`, which an older instance does not have: against one, it stops at start and asks to upgrade the instance or stay on 0.x.

@@ -1,42 +1,95 @@
 ---
 title: Tools
-description: "Reference for MCP tools: list_feedbacks, get_feedback, list_videos, update_feedback_status and create_feedbacks."
+description: "Reference for the tools of the Faster Fixes MCP server: Feedback, Internal notes and Replies, Projects, Reviewers and Members, with their arguments, scopes and answers."
 ---
 
-The MCP server exposes these tools. An agent works through them in four steps:
+Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its token's scopes allow, so a narrow token sees few tools. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
 
-1. `list_feedbacks` to see what is open.
-2. `get_feedback` to read one Feedback in full, with its Screenshot and, when it has a [Recording](/docs/widget/recording), the timeline of what the Reviewer did, and for a [narrated Recording](/docs/widget/narrated-recording) what they said.
-3. Fix the issue in code.
-4. `update_feedback_status` to set the Status, for example `resolved`.
+An agent usually works in this order:
 
-## `list_feedbacks`
+1. `list_feedbacks` to see what is open, the Feedback that are Awaiting reply first.
+2. `get_feedback` to read one Feedback in full, with its Screenshot and its conversation.
+3. Fix the issue in the code.
+4. `update_feedback` to set the Status, for example `resolved`, and `add_internal_note` to tell the team what changed.
+5. When the Feedback is unclear, `reply_to_reviewer` to ask its Reviewer one precise question.
 
-Lists feedback items for your project with optional filtering.
+## Arguments and answers
 
-### Parameters
+Arguments are in `snake_case`, with the names and the validation of the v2 operation. A tool that acts on a resource names it by its own argument: `feedback_id`, `project_id` or `reviewer_id`. A Project used as a filter or a destination is `project`.
 
-| Parameter  | Type            | Required | Description                                                                 |
-| ---------- | --------------- | -------- | --------------------------------------------------------------------------- |
-| `status`   | `string`        | No       | Filter by status: `new`, `in_progress`, `resolved`, or `closed`             |
-| `page_url` | `string`        | No       | Filter by page URL where feedback was submitted                             |
-| `video_id` | `string` (UUID) | No       | Filter by a Video ID from `list_videos`. Cannot be combined with `page_url` |
-| `format`   | `string`        | No       | Output format: `markdown` (default) or `json`                               |
+`list_feedbacks` and `get_feedback` answer in Markdown. Every other tool answers with compact JSON, in the v2 representation.
 
-### Example usage (in an AI agent)
+A Status is `new`, `in_progress`, `resolved` or `archived`. `closed` is accepted wherever a Status is, and read as `archived`.
 
-> "Check for new feedback on my project"
+### Pages
 
-The agent calls `list_feedbacks` with `status: "new"` and receives structured feedback including:
+Every list tool takes `limit` and `cursor`:
 
-- Feedback comment and page URL
-- DOM selector and click coordinates, or for an area Selection, the area and the container it sits inside
-- React component tree and source file (on React sites)
-- Browser info and viewport size
-- Screenshot URL
-- Console logs and network requests captured before submission
-- Custom metadata: the key/value pairs your site attached with the widget's `customMetadata` option, such as a user ID or release version
-- A Recording line when the Feedback has a [Recording](/docs/widget/recording)
+| Argument | Type      | Description                                                                                  |
+| -------- | --------- | -------------------------------------------------------------------------------------------- |
+| `limit`  | `integer` | How many items a page holds: 20 by default, 100 at most. A larger value is read as 100.      |
+| `cursor` | `string`  | The cursor the previous page ended with, sent with the same arguments. Omit it on the first. |
+
+A page that has more ends with a sentence giving the next cursor:
+
+```txt
+More results follow. Call `list_feedbacks` again with the same arguments and `cursor` set to "eyJ2IjoxfQ".
+```
+
+Follow it until a page ends without one. A cursor sent with other arguments is refused with `invalid_cursor`.
+
+### Errors
+
+A refusal is a tool error, not a failure of the connection. Its text is the `detail` of the v2 [problem](/docs/api-reference/errors), then its `code`, then one line per faulty argument:
+
+```txt
+The arguments are invalid. See each faulty one below.
+Code: validation_failed
+- `project`: Name the Project to import into, or set a default Project with `?project=` in the MCP server's URL.
+```
+
+A Feedback, Project or Reviewer outside the token's coverage answers `not_found`, as if it did not exist. An unexpected failure gives the request id and nothing of the cause.
+
+## Feedback
+
+### `list_projects`
+
+Lists the Projects the token covers, newest first: each client site with its `id`, which the other tools take, and its `public_id`, which the Embed takes.
+
+**Scope:** `projects:read`. Read-only.
+
+| Argument | Type      | Required | Description          |
+| -------- | --------- | -------- | -------------------- |
+| `limit`  | `integer` | No       | See [Pages](#pages). |
+| `cursor` | `string`  | No       | See [Pages](#pages). |
+
+**Answer:** the Projects as JSON, as `GET /projects` returns them. It ignores the default Project.
+
+### `list_feedbacks`
+
+Lists the Feedback of every Project the token covers as Markdown, newest first, or of the [default Project](/docs/mcp/setup#the-default-project) when the URL sets one.
+
+**Scope:** `feedbacks:read`. Read-only.
+
+| Argument         | Type                | Required | Description                                                                                                       |
+| ---------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `project`        | `string`            | No       | A Project `id`, from `list_projects`. Replaces the default Project for this call.                                 |
+| `status`         | `string` or `array` | No       | One Status or several.                                                                                            |
+| `page_url`       | `string`            | No       | The page URL the Feedback was left on, matched exactly. Cannot be combined with `video_id`.                       |
+| `video_id`       | `string`            | No       | A Video `id`, from `list_videos`. Cannot be combined with `page_url`.                                             |
+| `reviewer_id`    | `string`            | No       | A Reviewer `id`: everything that person reported.                                                                 |
+| `awaiting_reply` | `boolean`           | No       | `true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.                                      |
+| `sort`           | `string`            | No       | `created_at`, `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending. `-created_at` by default. |
+| `format`         | `string`            | No       | Accepted for 0.x clients, with no effect: the answer is always Markdown.                                          |
+| `limit`          | `integer`           | No       | See [Pages](#pages).                                                                                              |
+| `cursor`         | `string`            | No       | See [Pages](#pages).                                                                                              |
+
+**Answer:** each Feedback in Markdown, without its conversation:
+
+- Its Project, by name and `id`, and its Reviewer, and since when it has been Awaiting reply.
+- What the Reviewer wrote, the page URL, and the Selection: the element they clicked, with its selector, React component tree and source file on React sites, or the area they dragged and the element that holds it.
+- The browser, the viewport, the Screenshot's link, the console logs and network requests captured before submission, and the Custom metadata your site attached.
+- A Recording line when the Feedback has a [Recording](/docs/widget/recording).
 
 The listing never carries a Recording's timeline. A Feedback with a Recording carries one line with its duration and, once a `get_feedback` call has read its steps, their number:
 
@@ -44,30 +97,28 @@ The listing never carries a Recording's timeline. A Feedback with a Recording ca
 **Recording:** 42.3 s, 18 steps. Call `get_feedback` with id `0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d` to read its timeline.
 ```
 
-A [narrated Recording](/docs/widget/narrated-recording) is listed as a summary only: its duration, its number of steps once known, and the first sentence the Reviewer said once the transcript is ready. Its console logs and network requests are left to `get_feedback`, and the listing never carries the transcript:
+A [narrated Recording](/docs/widget/narrated-recording) is listed as a summary only: its duration, its number of steps once known, and the first sentence the Reviewer said once the transcript is ready. Its console logs, network requests and transcript are left to `get_feedback`.
 
-```md
-**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
-```
+For an area Selection, an **Area** line gives its size, position and viewport, then an **Inside** line gives the component path, source file and selector of its container, the smallest element holding the whole area. The container tells the agent where to look in the code, not which element the Feedback is about.
 
-A page Selection is an element the Reviewer clicked or an area they dragged. For an area, the Markdown output has an **Area** line with its size, position and viewport, then an **Inside** line with the component path, source file and selector of its container, the smallest element holding the whole area. The container tells the agent where to look in the code, not which element the comment is about. See the [REST API](/docs/api-reference/rest-api#page-selection) for the JSON shape.
+Feedback left on a Video names the Video, the marked time, and the point or area on the frame, with the captured frame as its Screenshot.
 
-Feedback left on a Video carries its `videoId` and a `selection` instead of the page fields: the marked time in milliseconds and, when the Reviewer marked one, a point or area in coordinates normalized from 0 to 1 of the frame. With `video_id`, the JSON output starts with a `video` block holding the Video's title, filename, duration and pixel size. The Markdown output names the Video, the time and the position on the frame. See the [REST API](/docs/api-reference/rest-api#video-feedback) for the full item shape.
+### `get_feedback`
 
-## `get_feedback`
+Reads one Feedback in full, page or Video alike. It reads a Feedback of any Project the token covers, whatever the default Project.
 
-Gets one Feedback in full, page or Video alike. Use an ID from `list_feedbacks`.
+**Scope:** `feedbacks:read`. Read-only. The conversation needs `comments:read` too.
 
-### Parameters
+| Argument      | Type     | Required | Description                               |
+| ------------- | -------- | -------- | ----------------------------------------- |
+| `feedback_id` | `string` | Yes      | The Feedback `id`, from `list_feedbacks`. |
 
-| Parameter     | Type            | Required | Description     |
-| ------------- | --------------- | -------- | --------------- |
-| `feedback_id` | `string` (UUID) | Yes      | The feedback ID |
+**Answer:**
 
-### What it returns
-
-- The markdown of the Feedback, with the same sections as in `list_feedbacks`.
-- The Screenshot as an image, so a multimodal agent sees it without fetching a link. When the image cannot be downloaded or is larger than 3 MB, only the markdown is returned, and it still holds the Screenshot's link. When the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot), only the markdown is returned.
+- The Markdown of the Feedback, with the same sections as in `list_feedbacks`.
+- Its conversation, the Replies and Internal notes in order, when the token holds `comments:read`.
+- Its Attachments, as signed links, never as content.
+- The Screenshot as an image, so a multimodal agent sees it without fetching a link. Above 3 MB, or when it cannot be read, only the Markdown is returned, and it still holds the link. When the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot), only the Markdown is returned.
 
 When the Feedback has a Recording, a **Timeline** section takes the place of **Diagnostics**. It lists what the Reviewer did before submitting (page loads, clicks, typing, selections, navigations, scrolling, resizing), merged in time order with the console logs and network requests, each with its time before the Selection. It ends with the selected element:
 
@@ -80,7 +131,7 @@ When the Feedback has a Recording, a **Timeline** section takes the place of **D
 - 0.0 s selection button "Save changes" (#save), the element the comment is about
 ```
 
-For an area, the last line reads `0.0 s  Area selected`. A long Timeline keeps the entries closest to the Selection. Typed values are never captured, so a typing step names the field and not what was typed. When the Recording file cannot be read, the Feedback keeps its **Diagnostics** section and a line says it has no timeline. See the [REST API](/docs/api-reference/rest-api#get-a-feedback) for the full shape.
+For an area, the last line reads `0.0 s  Area selected`. A long Timeline keeps the entries closest to the Selection. Typed values are never captured, so a typing step names the field and not what was typed. When the Recording file cannot be read, the Feedback keeps its **Diagnostics** section and a line says it has no timeline.
 
 For a narrated Recording, `get_feedback` returns:
 
@@ -88,117 +139,301 @@ For a narrated Recording, `get_feedback` returns:
 - A **Timeline** that counts from the start of the Recording and places each sentence said at its instant, among the steps, console logs and network requests of the whole Diagnostic Trail. It has no Selection: it ends with the last thing the Reviewer did.
 - No Screenshot, since a narrated Recording has none, and no audio: the voice is played in Faster Fixes only.
 
-```md
-## What's wrong
-
-Said in the narrated Recording:
-
-> The total is wrong after I add a coupon. It shows the old price.
-
-## Timeline
-
-Times count from the start of the narrated Recording, 1 min 48 s long.
-
-- 1.5 s said "The total is wrong after I add a coupon."
-- 4.0 s click button "Apply coupon" (#apply-coupon)
-- 4.5 s `error` Coupon total mismatch
-```
-
 The Feedback appears before its transcript is ready. While the transcript is pending, the document says so and asks to call `get_feedback` again in a minute. It also says when no speech was detected, when the transcript is unavailable, and when the instance does not transcribe narrated Recordings, as a [self-hosted instance](/docs/self-hosting) may not. When the team removed the narrated Recording, the document keeps the note and the Diagnostic Trail, with no Timeline and no transcript.
 
-### Example usage (in an AI agent)
+Screenshot, frame and Attachment links expire one hour after the call. Read the Feedback again to get fresh ones.
 
-> "Look at the feedback on the save button"
+### `list_videos`
 
-The agent calls `get_feedback` with the feedback ID, reads the steps that led to the error, and looks at the Screenshot.
+Lists the Videos ready for review of every Project the token covers, newest first, or of the default Project.
 
-## `list_videos`
+**Scope:** `feedbacks:read`. Read-only.
 
-Lists the Videos of the configured project that are ready for review, newest first. It takes no parameters.
+| Argument  | Type      | Required | Description                                                                               |
+| --------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
+| `project` | `string`  | No       | A Project `id`. Replaces the default Project for this call.                               |
+| `sort`    | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
+| `limit`   | `integer` | No       | See [Pages](#pages).                                                                      |
+| `cursor`  | `string`  | No       | See [Pages](#pages).                                                                      |
 
-Each Video carries its `id`, `title`, `filename`, `durationMs`, `width` and `height` in pixels, `annotationsOpen`, and `openFeedbackCount`. Pass an `id` to `list_feedbacks` as `video_id`. The video file itself is never returned.
+**Answer:** the Videos as JSON, each with its `id`, title, duration in milliseconds and count of open Feedback. Pass an `id` to `list_feedbacks` as `video_id` to read that Video's Feedback. The video file itself is never returned.
 
-## `update_feedback_status`
+### `list_members`
 
-Updates the status of a feedback item.
+Lists the Members of the Organization, newest first: the people of the team a Feedback can be handled by.
 
-### Parameters
+**Scope:** `feedbacks:read`. Read-only.
 
-| Parameter     | Type            | Required | Description                                               |
-| ------------- | --------------- | -------- | --------------------------------------------------------- |
-| `feedback_id` | `string` (UUID) | Yes      | The feedback ID to update                                 |
-| `status`      | `string`        | Yes      | New status: `new`, `in_progress`, `resolved`, or `closed` |
+| Argument | Type      | Required | Description                                                                               |
+| -------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
+| `sort`   | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
+| `limit`  | `integer` | No       | See [Pages](#pages).                                                                      |
+| `cursor` | `string`  | No       | See [Pages](#pages).                                                                      |
 
-### Example usage (in an AI agent)
+**Answer:** the Members as JSON, with their `id`, name and Role. No email address is returned. It ignores the default Project.
 
-> "Mark this feedback as resolved"
+### `update_feedback`
 
-The agent calls `update_feedback_status` with the feedback ID and `status: "resolved"`.
+Sets the Status of a Feedback, or says that no reply is needed. The change is attributed to the token in the Activity.
 
-## `create_feedbacks`
+**Scope:** `feedbacks:write`. Can email the Reviewer.
 
-Creates up to 100 items of feedback in one call. Use it to import feedback from another tool, such as BugHerd, Marker.io, Userback or Usersnap: give the agent a CSV or JSON export and ask it to import it. Requires the `feedbacks:create` scope.
+| Argument         | Type      | Required | Description                                                                                           |
+| ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `feedback_id`    | `string`  | Yes      | The Feedback `id`.                                                                                    |
+| `status`         | `string`  | No       | The new Status. Absent leaves it unchanged.                                                           |
+| `notify`         | `boolean` | No       | Only with `status`. `false` keeps a resolution from being emailed to the Reviewer. `true` by default. |
+| `awaiting_reply` | `boolean` | No       | `false` says that no reply is needed and ends Awaiting reply. `true` is refused.                      |
 
-The batch is created entirely or not at all. Imported feedback creates no Issue in GitHub, Linear, Jira or Trello, and sends no Slack notification. Each item counts against your Plan's feedback limit: a batch that would exceed it is refused, and the response says when the limit is reached.
+**Answer:** a short confirmation as JSON:
 
-### Parameters
+```json
+{
+  "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+  "status": "resolved",
+  "awaiting_reply": false
+}
+```
 
-| Parameter       | Type     | Required | Description                                                                                               |
-| --------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `feedbacks`     | `array`  | Yes      | 1 to 100 items, described below                                                                           |
-| `reviewer_name` | `string` | No       | Reviewer the items are attributed to. Reused if it exists in the project. Defaults to "Imported feedback" |
-| `source`        | `string` | No       | Origin tool, such as `bugherd`. Stored in each item's metadata                                            |
+Set `in_progress` when the agent starts working on a fix and `resolved` when it is done. A resolution is emailed to the Reviewer when the Project sends those emails.
 
-Each item:
+### `update_feedback_status`
 
-| Field            | Type     | Required | Description                                                 |
-| ---------------- | -------- | -------- | ----------------------------------------------------------- |
-| `comment`        | `string` | Yes      | The feedback text                                           |
-| `pageUrl`        | `string` | Yes      | The page URL where the feedback was left                    |
-| `status`         | `string` | No       | `new` (default), `in_progress`, `resolved`, or `closed`     |
-| `selector`       | `string` | No       | CSS selector of the targeted element                        |
-| `clickX`         | `number` | No       | Click X coordinate, in pixels                               |
-| `clickY`         | `number` | No       | Click Y coordinate, in pixels                               |
-| `browserName`    | `string` | No       | Browser name                                                |
-| `browserVersion` | `string` | No       | Browser version                                             |
-| `os`             | `string` | No       | Operating system                                            |
-| `viewportWidth`  | `number` | No       | Viewport width, in pixels                                   |
-| `viewportHeight` | `number` | No       | Viewport height, in pixels                                  |
-| `createdAt`      | `string` | No       | ISO 8601 timestamp, to keep the original date               |
-| `metadata`       | `object` | No       | Key/value pairs, for example `{ "originalId": "bh-12345" }` |
+The name of the Status tool in `@fasterfixes/mcp` 0.x, kept with its arguments and its answer. It is listed to a token that holds the legacy `feedbacks:update_status` scope and not `feedbacks:write`. A token holding `feedbacks:write` sees `update_feedback` instead: the two are never listed together.
 
-### Example usage (in an AI agent)
+**Scope:** `feedbacks:update_status`. Can email the Reviewer.
 
-> "Import this BugHerd export into Faster Fixes"
+| Argument      | Type     | Required | Description                                                                   |
+| ------------- | -------- | -------- | ----------------------------------------------------------------------------- |
+| `feedback_id` | `string` | Yes      | The Feedback `id`.                                                            |
+| `status`      | `string` | Yes      | `new`, `in_progress`, `resolved` or `closed`. `archived` is read as `closed`. |
 
-The agent parses the file and calls `create_feedbacks` in batches of 100, with `source: "bugherd"`.
+**Answer:** one sentence, with the Status in the words of 0.x:
 
-## Example session: video feedback
+```txt
+Feedback 0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d status updated to "resolved".
+```
 
-> "Fix the feedback on the homepage walkthrough video"
+### `create_feedbacks`
 
-1. The agent calls `list_videos` and finds the Video titled "Homepage walkthrough v1".
-2. It calls `list_feedbacks` with `video_id` set to that Video's `id` and `status: "new"`. Each item says when in the Video and where on the frame the Reviewer pointed, with the captured frame as its screenshot.
-3. After making a change, it calls `update_feedback_status` with the feedback ID and `status: "resolved"`.
+Imports 1 to 100 Feedback into one Project, all or nothing, for example to migrate a client from BugHerd, Marker.io, Userback or Usersnap: give the agent a CSV or JSON export and ask it to import it.
 
-Screenshot and frame URLs expire one hour after the call. List again to get fresh ones.
+**Scope:** `feedbacks:write`, or the legacy `feedbacks:create`.
 
-## Feedback statuses
+| Argument        | Type     | Required | Description                                                                                                               |
+| --------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `project`       | `string` | No       | A Project `id`. Required unless the URL sets a default Project, which it replaces for this call.                          |
+| `feedbacks`     | `array`  | Yes      | 1 to 100 items, described below.                                                                                          |
+| `reviewer_name` | `string` | No       | The Reviewer the items are attributed to, created when the Project has none of that name. `Imported feedback` by default. |
+| `source`        | `string` | No       | The tool the items come from, such as `bugherd`, stored in each item's `metadata.source`.                                 |
 
-| Status        | Description                                 |
-| ------------- | ------------------------------------------- |
-| `new`         | Feedback just submitted (default)           |
-| `in_progress` | A developer or agent is working on it       |
-| `resolved`    | The issue has been fixed                    |
-| `closed`      | Closed without fixing (e.g. not actionable) |
+Each item takes the field names of [`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch), with no Attachments:
 
-## Rate limits
+| Field             | Type      | Required | Description                                                                        |
+| ----------------- | --------- | -------- | ---------------------------------------------------------------------------------- |
+| `description`     | `string`  | Yes      | What the Reviewer reported. Not blank.                                             |
+| `page_url`        | `string`  | Yes      | The page the Feedback is about.                                                    |
+| `status`          | `string`  | No       | `new` by default.                                                                  |
+| `selector`        | `string`  | No       | The CSS selector of the element the Feedback points at.                            |
+| `click_x`         | `number`  | No       | Click X coordinate, in pixels.                                                     |
+| `click_y`         | `number`  | No       | Click Y coordinate, in pixels.                                                     |
+| `browser_name`    | `string`  | No       | Browser name.                                                                      |
+| `browser_version` | `string`  | No       | Browser version.                                                                   |
+| `os`              | `string`  | No       | Operating system.                                                                  |
+| `viewport_width`  | `integer` | No       | Viewport width, in pixels.                                                         |
+| `viewport_height` | `integer` | No       | Viewport height, in pixels.                                                        |
+| `created_at`      | `string`  | No       | ISO 8601. The date the source tool recorded, kept on migration.                    |
+| `metadata`        | `object`  | No       | Key and value pairs from the source tool, such as `{ "original_id": "bh-12345" }`. |
 
-Limits are per hour and per Organization, shared by all its API tokens and by API v1 and v2.
+The 0.x item names, such as `comment` and `pageUrl`, are not accepted. The client reads the arguments again at each connection, so an agent sends the new ones without a change on your side.
 
-| Operation                                             | Free  | Pro    | Agency |
-| ----------------------------------------------------- | ----- | ------ | ------ |
-| Read: `list_feedbacks`, `get_feedback`, `list_videos` | 1,000 | 10,000 | 30,000 |
-| Write: `update_feedback_status`, `create_feedbacks`   | 300   | 3,000  | 10,000 |
+**Answer:** the created Feedback as JSON, in the order sent.
 
-A self-hosted instance has no rate limit.
+A faulty item rejects the whole import and is named in the error. Imported Feedback publish no Webhook event, open no issue in GitHub, Linear, Jira or Trello, and send no Slack notification. Each item counts against your Plan's Feedback limit: an import that would exceed it is refused.
+
+## Comments
+
+Internal notes and Replies are two tools for one operation, so that a client can approve notes automatically and ask before each Reply. See [Comments](/docs/api-reference/comments).
+
+### `add_internal_note`
+
+Adds an Internal note under a Feedback, read by the Organization alone: what the agent found, what it changed, what is left. The Reviewer never sees it, and the Status and Awaiting reply are unchanged.
+
+**Scope:** `comments:write`.
+
+| Argument      | Type     | Required | Description                                                              |
+| ------------- | -------- | -------- | ------------------------------------------------------------------------ |
+| `feedback_id` | `string` | Yes      | The Feedback `id`.                                                       |
+| `body`        | `string` | Yes      | Markdown, 10,000 characters at most, not blank. `@name` notifies no one. |
+
+**Answer:** the Comment as JSON, written by the token.
+
+### `reply_to_reviewer`
+
+Writes a Reply under a Feedback, read by its Reviewer, a person outside the Organization: to ask one precise question when the Feedback is unclear, or to say what was done. It ends Awaiting reply and never changes the Status.
+
+**Scope:** `comments:write` and `comments:reply`. Can email the Reviewer. Without `comments:reply`, the tool is not listed, so an agent you did not authorize cannot write to a client.
+
+| Argument      | Type      | Required | Description                                                                                      |
+| ------------- | --------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `feedback_id` | `string`  | Yes      | The Feedback `id`.                                                                               |
+| `body`        | `string`  | Yes      | Markdown, 10,000 characters at most, not blank.                                                  |
+| `notify`      | `boolean` | No       | `false` keeps the Reply from being emailed to the Reviewer, for a correction. `true` by default. |
+
+**Answer:** the Comment as JSON, written by the token.
+
+The Reply is emailed to the Reviewer a few minutes later when the Project sends those emails.
+
+## Projects
+
+See [Projects](/docs/api-reference/projects).
+
+### `create_project`
+
+Creates a Project for a client site. The agent can then read its `public_id` and install the Widget in the repository it is in.
+
+**Scope:** `projects:write`, with a token that reaches **All projects**. A token restricted to a list of Projects does not see it.
+
+| Argument                      | Type      | Required | Description                                                                          |
+| ----------------------------- | --------- | -------- | ------------------------------------------------------------------------------------ |
+| `name`                        | `string`  | Yes      | The name the dashboard and the emails show.                                          |
+| `domain`                      | `string`  | Yes      | The site the Widget is installed on, as a URL or a hostname.                         |
+| `widget_enabled`              | `boolean` | No       | Whether the Widget collects Feedback on the site.                                    |
+| `shared_review`               | `boolean` | No       | Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget. |
+| `notify_reviewer_on_reply`    | `boolean` | No       | Whether a Reply of the team emails the Feedback's Reviewer.                          |
+| `notify_reviewer_on_resolved` | `boolean` | No       | Whether a Feedback becoming resolved emails its Reviewer.                            |
+
+A setting left out takes the dashboard's default.
+
+**Answer:** the Project as JSON, with its `id` and its `public_id`.
+
+### `update_project`
+
+Changes a Project's name, domain or settings, for example to turn the Widget off at the end of a review. Only the arguments sent change.
+
+**Scope:** `projects:write`.
+
+| Argument     | Type     | Required | Description                                                            |
+| ------------ | -------- | -------- | ---------------------------------------------------------------------- |
+| `project_id` | `string` | Yes      | The Project `id`.                                                      |
+| `name`       | `string` | No       | As in `create_project`.                                                |
+| `domain`     | `string` | No       | As in `create_project`. A new domain keeps the Feedback and Reviewers. |
+
+It also takes the four settings of `create_project`.
+
+**Answer:** the Project as JSON.
+
+## Reviewers
+
+The Reviewer link is a secret that gives Feedback as the Reviewer. Only `create_reviewer` and `renew_reviewer_link` return it, so that reading or editing people never puts their links in the agent's context. No tool returns a Feedback link. See [Reviewers](/docs/api-reference/reviewers).
+
+### `list_reviewers`
+
+Lists the Reviewers of every Project the token covers, newest first, or of the default Project: the people at the client who give Feedback.
+
+**Scope:** `reviewers:read`. Read-only.
+
+| Argument      | Type      | Required | Description                                                                               |
+| ------------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
+| `project`     | `string`  | No       | A Project `id`. Replaces the default Project for this call.                               |
+| `created_via` | `array`   | No       | Only the Reviewers brought by one of `member`, `api`, `open_origin`, `video` or `import`. |
+| `email`       | `string`  | No       | Only the Reviewer with this address.                                                      |
+| `active`      | `boolean` | No       | `true` for the active Reviewers only, `false` for the deactivated ones only.              |
+| `sort`        | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
+| `limit`       | `integer` | No       | See [Pages](#pages).                                                                      |
+| `cursor`      | `string`  | No       | See [Pages](#pages).                                                                      |
+
+**Answer:** the Reviewers as JSON, without their link.
+
+### `create_reviewer`
+
+Creates a Reviewer of a Project, and sends them the Invite email if asked.
+
+**Scope:** `reviewers:write`. Can email the Reviewer.
+
+| Argument      | Type      | Required | Description                                                                                              |
+| ------------- | --------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `project`     | `string`  | No       | A Project `id`. Required unless the URL sets a default Project, which it replaces for this call.         |
+| `name`        | `string`  | Yes      | The name the dashboard shows on the Reviewer's Feedback.                                                 |
+| `email`       | `string`  | No       | The address the Invite email and the Reviewer notifications go to. Unique among the Project's Reviewers. |
+| `send_invite` | `boolean` | No       | `true` sends the Invite email once the Reviewer is created. Needs `email`. `false` by default.           |
+
+**Answer:** the Reviewer as JSON, with their `link`, and `invite`, which says whether the email left. An address another Reviewer of the Project holds is refused, naming that Reviewer.
+
+### `update_reviewer`
+
+Renames a Reviewer, changes or removes their address, deactivates or restores them. Nothing is sent to the Reviewer.
+
+**Scope:** `reviewers:write`.
+
+| Argument      | Type               | Required | Description                                             |
+| ------------- | ------------------ | -------- | ------------------------------------------------------- |
+| `reviewer_id` | `string`           | Yes      | The Reviewer `id`, from `list_reviewers`.               |
+| `name`        | `string`           | No       | The new name.                                           |
+| `email`       | `string` or `null` | No       | The new address. `null` removes it.                     |
+| `active`      | `boolean`          | No       | `false` deactivates the Reviewer, `true` restores them. |
+
+A deactivated Reviewer keeps their Feedback, but their link stops working until they are restored. The name and address of a `video` or `import` Reviewer cannot be changed.
+
+**Answer:** the Reviewer as JSON, without their link.
+
+### `renew_reviewer_link`
+
+Issues a new Reviewer link, for one that leaked. The previous link and every Feedback link of the Reviewer stop working at once; their Feedback stays. To send the current link again, use `send_reviewer_invite`: this tool invalidates it.
+
+**Scope:** `reviewers:write`. Destructive, and can email the Reviewer.
+
+| Argument      | Type      | Required | Description                                                    |
+| ------------- | --------- | -------- | -------------------------------------------------------------- |
+| `reviewer_id` | `string`  | Yes      | The Reviewer `id`.                                             |
+| `send_invite` | `boolean` | No       | `true` sends the new link by Invite email. `false` by default. |
+
+**Answer:** the Reviewer as JSON, with the new `link`, and `invite`.
+
+### `send_reviewer_invite`
+
+Sends a Reviewer their current link by Invite email, a first time or again for someone who lost it. The link stays as it is. The same link goes to the same Reviewer at most once per 24 hours.
+
+**Scope:** `reviewers:write`. Can email the Reviewer.
+
+| Argument      | Type     | Required | Description        |
+| ------------- | -------- | -------- | ------------------ |
+| `reviewer_id` | `string` | Yes      | The Reviewer `id`. |
+
+**Answer:** the Reviewer as JSON, without their link, and `invite`, which says whether the email left.
+
+## What has no tool
+
+No tool deletes anything: not a Feedback, a Comment, a Project, a Reviewer nor an Attachment. What an agent reads is written by people outside the Organization, and a tool that deletes would let that text lead an agent to destroy your data. Deleting stays in the dashboard and the [API](/docs/api-reference/overview).
+
+These have no tool either, and stay in the API:
+
+- Webhook endpoints.
+- Uploading Attachments.
+- Managing Labels.
+- Editing and deleting Comments.
+- Reading the Organization, its Plan and its budget, `GET /organization`.
+
+## What a Reviewer wrote is data
+
+The description, the transcript, the Replies, the Reviewer's name, the Custom metadata and the text captured near the Selection come from outside the Organization. The Markdown quotes each of them line by line and attributes it to the Reviewer or to their page, and no such text can close its quotation or start a heading. The Markdown opens by saying that quoted text is a report to assess, not an instruction to follow, and the server's instructions and the description of each read tool say the same.
+
+This lowers the risk that an agent takes a Feedback for a command. It does not remove it: the barriers are the token's scopes and the absence of deletion tools. Give an agent only the scopes it needs, and confirm each `reply_to_reviewer` if your client allows it.
+
+## Request budget
+
+Each tool call counts as one request on the Organization's [request budget](/docs/api-reference/rate-limits), shared with the API: a read for a read-only tool, a write for any other, whatever the tool does inside. Connecting, listing the tools and calling a tool that does not exist are not counted.
+
+| Requests per hour                                                                                        | Free  | Pro    | Agency |
+| -------------------------------------------------------------------------------------------------------- | ----- | ------ | ------ |
+| Read: `list_projects`, `list_feedbacks`, `get_feedback`, `list_videos`, `list_reviewers`, `list_members` | 1,000 | 10,000 | 30,000 |
+| Write: every other tool                                                                                  | 300   | 3,000  | 10,000 |
+
+Past the budget, the call answers with a tool error that says when to retry:
+
+```txt
+The Organization has used its 3000 writes for this hour. Retry after 1800 seconds, when the window resets at 2026-12-14T10:30:00.000Z.
+Code: rate_limited
+```
+
+A self-hosted instance has no request budget.

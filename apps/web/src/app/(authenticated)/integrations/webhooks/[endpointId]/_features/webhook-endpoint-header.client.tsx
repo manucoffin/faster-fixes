@@ -64,7 +64,10 @@ export function WebhookEndpointHeader({
             endpointId={endpoint.id}
             url={endpoint.url}
             isDisabled={endpoint.health.kind === "disabled"}
-            canToggle={endpoint.hasWebhooksFeature}
+            canToggle={
+              endpoint.hasWebhooksFeature &&
+              (endpoint.health.kind !== "disabled" || endpoint.canBeEnabled)
+            }
           />
         </div>
       </div>
@@ -73,7 +76,7 @@ export function WebhookEndpointHeader({
         <WebhookEndpointDisabledNotice
           endpointId={endpoint.id}
           disabled={endpoint.disabled}
-          canEnable={endpoint.hasWebhooksFeature}
+          canEnable={endpoint.hasWebhooksFeature && endpoint.canBeEnabled}
         />
       )}
 

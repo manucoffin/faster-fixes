@@ -60,6 +60,9 @@ export function CreateAgentTokenDialog() {
 
   const [open, setOpen] = React.useState(false);
   const [rawToken, setRawToken] = React.useState<string | null>(null);
+  // Read once a token exists, so never on the server: the dashboard is served
+  // from the instance's own origin, which is the MCP server's.
+  const mcpServerUrl = rawToken ? `${window.location.origin}/api/mcp` : "";
 
   const form = useForm<CreateAgentTokenInput>({
     resolver: zodResolver(CreateAgentTokenSchema),
@@ -123,6 +126,24 @@ export function CreateAgentTokenDialog() {
                 size="icon"
                 aria-label="Copy token"
               />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted-foreground">
+                Connect an MCP client to this URL, with the token in an{" "}
+                <code className="font-mono">Authorization: Bearer</code> header.
+              </p>
+              <div className="flex items-center gap-2 rounded-md border bg-muted/50 py-1.5 pr-1.5 pl-3">
+                <code className="min-w-0 flex-1 font-mono text-sm break-all">
+                  {mcpServerUrl}
+                </code>
+                <CopyButton
+                  content={mcpServerUrl}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy MCP server URL"
+                />
+              </div>
             </div>
 
             <DialogFooter>

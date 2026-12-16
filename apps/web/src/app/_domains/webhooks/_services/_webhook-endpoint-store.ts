@@ -12,6 +12,8 @@ export type StoredWebhookEndpoint = {
   coversAllProjects: boolean;
   /** The Projects of the chosen list, ignored when it covers every Project. */
   projects: { id: string; name: string }[];
+  /** The shape of the body it receives. Version 1 ends with REST API v1. */
+  payloadVersion: number;
   disabledAt: Date | null;
   disabledCause: string | null;
   /** The User who disabled it, null when not Disabled or when the User is gone. */

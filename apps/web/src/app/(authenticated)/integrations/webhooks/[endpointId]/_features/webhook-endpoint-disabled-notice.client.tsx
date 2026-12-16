@@ -13,7 +13,7 @@ import { useToggleWebhookEndpoint } from "./use-toggle-webhook-endpoint";
 type WebhookEndpointDisabledNoticeProps = {
   endpointId: string;
   disabled: NonNullable<GetWebhookEndpointOutput["disabled"]>;
-  /** False on a Plan without webhooks. */
+  /** False on a Plan without webhooks, or once payload version 1 has ended. */
   canEnable: boolean;
 };
 
@@ -38,11 +38,19 @@ export function WebhookEndpointDisabledNotice({
         Disabled by {by} on {on}.
       </AlertTitle>
       <AlertDescription>
-        <p>
-          Nothing is sent to this endpoint while it is disabled, and events from
-          this period are not sent later. You can still send a test event to
-          check a fix before enabling it.
-        </p>
+        {disabled.reason === "payload_version_ended" ? (
+          <p>
+            Payload version 1 has ended, together with REST API v1. Your
+            receiver did not fail. Nothing is sent to this endpoint from now on:
+            to keep receiving events, create a version 2 endpoint.
+          </p>
+        ) : (
+          <p>
+            Nothing is sent to this endpoint while it is disabled, and events
+            from this period are not sent later. You can still send a test event
+            to check a fix before enabling it.
+          </p>
+        )}
         {canEnable && (
           <Button
             variant="outline"

@@ -9,6 +9,7 @@ it("renders one template to an HTML body and a matching plain-text part", async 
     createElement(WebhookEndpointDisabledEmail, {
       endpointUrl: "https://example.com/hook",
       endpointLink: "https://app.example.com/webhooks/1",
+      reason: "failures",
     }),
   );
 

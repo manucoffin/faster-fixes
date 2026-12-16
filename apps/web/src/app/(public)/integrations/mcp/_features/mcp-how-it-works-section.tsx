@@ -9,7 +9,7 @@ type SetupStep = { label: string; body: string; content?: ReactNode };
 export const mcpSetupSteps: SetupStep[] = [
   {
     label: "Create an API token",
-    body: "On the Integrations page in your Faster Fixes account, create an API token under API tokens and grant the scopes the agent needs. Read, update, and create are separate permissions. Leave any unchecked to lock the agent out of that operation.",
+    body: "On the Integrations page in your Faster Fixes account, create an API token under API tokens and grant the scopes the agent needs. The agent sees only the tools those scopes allow.",
     content: (
       <p className="mt-2 leading-relaxed text-muted-foreground">
         On the{" "}
@@ -20,26 +20,24 @@ export const mcpSetupSteps: SetupStep[] = [
           Integrations page
         </Link>{" "}
         in your Faster Fixes account, create an API token under API tokens and
-        grant the scopes the agent needs. Read, update, and create are separate
-        permissions. Leave any unchecked to lock the agent out of that
-        operation.
+        grant the scopes the agent needs. The agent sees only the tools those
+        scopes allow.
       </p>
     ),
   },
   {
     label: "Add the server to your agent",
-    body: "One command, no global install. Point it at the token and your project ID. Config formats differ per editor: JSON for most, TOML for Codex. The setup docs cover each one.",
+    body: "Point your agent at the server's URL with the token, and install nothing. A project is optional: without one, the agent covers every project the token reaches. Clients that only launch a local process use the npm bridge. The setup docs cover each client.",
   },
   {
     label: "Fetch, fix, resolve",
-    body: 'Ask your agent to "fix feedback" and it runs the full loop: pull new items, fix the code, mark each resolved. Or call the three tools directly.',
+    body: 'Ask your agent to "fix feedback" and it runs the full loop: pull new items, fix the code, mark each resolved. Or call the tools directly.',
   },
 ];
 
-const installCommand = `claude mcp add faster-fixes -s project \\
-  --env FASTER_FIXES_TOKEN=ff_agent_xxx \\
-  --env FASTER_FIXES_PROJECT=proj_xxx \\
-  -- npx -y @fasterfixes/mcp`;
+const installCommand = `claude mcp add --transport http faster-fixes \\
+  https://www.faster-fixes.com/api/mcp \\
+  --header "Authorization: Bearer ff_api_xxx"`;
 
 export function McpHowItWorksSection() {
   return (

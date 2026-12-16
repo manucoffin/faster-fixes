@@ -28,16 +28,20 @@ function valueAt(input: unknown, path: PropertyKey[]): unknown {
   return value;
 }
 
-function fieldErrorsOf(
-  target: ValidationTarget,
+/**
+ * One entry per faulty field of `error`, each located by `pointer`: the
+ * reading of a path that suits the transport the input came through.
+ */
+export function zodFieldErrors(
   error: z.ZodError,
   input: unknown,
+  pointer: (path: PropertyKey[]) => string,
 ): ProblemFieldError[] {
   return error.issues.flatMap((issue) => {
     // One entry per unknown key, so each is pointed at on its own.
     if (issue.code === "unrecognized_keys") {
       return issue.keys.map((key) => ({
-        pointer: pointerOf(target, [...issue.path, key]),
+        pointer: pointer([...issue.path, key]),
         code: "unknown_field",
         detail: `\`${key}\` is not a known field.`,
       }));
@@ -52,7 +56,7 @@ function fieldErrorsOf(
         : undefined;
     return [
       {
-        pointer: pointerOf(target, issue.path),
+        pointer: pointer(issue.path),
         code: isMissing ? "required" : (refinementCode ?? issue.code),
         detail: isMissing ? "This field is required." : issue.message,
       },
@@ -74,7 +78,7 @@ export function validationProblem(
     status: 400,
     code: "validation_failed",
     detail: "The request is invalid. See `errors` for each faulty field.",
-    errors: fieldErrorsOf(target, error, input),
+    errors: zodFieldErrors(error, input, (path) => pointerOf(target, path)),
     requestId,
   });
 }

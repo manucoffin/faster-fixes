@@ -47,7 +47,9 @@ export function McpMigrationSection() {
         <p className="mx-auto mt-8 max-w-2xl text-center text-muted-foreground">
           Import details are in the{" "}
           <Link
-            href={"/docs/api-reference/rest-api" as Route}
+            href={
+              "/docs/api-reference/v2/feedback/create-feedback-batch" as Route
+            }
             className="text-foreground underline underline-offset-4 hover:no-underline"
           >
             API reference

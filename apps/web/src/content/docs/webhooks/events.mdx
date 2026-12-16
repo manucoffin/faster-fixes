@@ -13,7 +13,7 @@ Each request is a `POST` with a JSON body carrying one Webhook event.
 | `type`         | `string`   | `feedback.created` or `feedback.status_changed`                                                                    |
 | `createdAt`    | `string`   | When it happened, as an ISO 8601 date. Not when the request was sent                                               |
 | `organization` | `object`   | `{ id }` of the Organization                                                                                       |
-| `project`      | `object`   | `{ id, name }` of the Project. `id` works wherever the [REST API](/docs/api-reference/rest-api) takes a Project ID |
+| `project`      | `object`   | `{ id, name }` of the Project. `id` works wherever the [REST API](/docs/api-reference/overview) takes a Project ID |
 | `data`         | `object`   | `feedback`, plus `previousStatus` and `actor` on `feedback.status_changed`                                         |
 | `omitted`      | `string[]` | Fields removed to fit the [size limit](#size-limit). Almost always empty                                           |
 
@@ -29,8 +29,8 @@ Both types cover a Feedback left on a page and one left on a Video. An endpoint 
 `feedback.created`:
 
 - Sent once per Feedback.
-- Waits up to 30 seconds for a Recording and up to 2 minutes for a transcript, then is sent as is. It is never completed later: read the rest with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
-- Never sent for a Feedback created through the [REST API](/docs/api-reference/rest-api#create-feedbacks).
+- Waits up to 30 seconds for a Recording and up to 2 minutes for a transcript, then is sent as is. It is never completed later: read the rest with [Get a feedback](/docs/api-reference/v2/feedback/get-feedback).
+- Never sent for a Feedback created through the [REST API](/docs/api-reference/v2/feedback/create-feedback-batch).
 
 `feedback.status_changed`:
 
@@ -198,7 +198,7 @@ A Reviewer marked a point on a Video frame. There is no page context and no Reco
 </Tab>
 <Tab value="Status changed">
 
-A REST API caller resolved a [narrated Recording](/docs/widget/narrated-recording). It has no Selection or Screenshot, and its `diagnosticTrail` is left out for size: [Get a feedback](/docs/api-reference/rest-api#get-a-feedback) returns it.
+A REST API caller resolved a [narrated Recording](/docs/widget/narrated-recording). It has no Selection or Screenshot, and its `diagnosticTrail` is left out for size: [Get a feedback](/docs/api-reference/v2/feedback/get-feedback) returns it.
 
 ```json
 {
@@ -314,14 +314,14 @@ On `feedback.status_changed` only, `data.actor` says who changed the Status:
 | Value     | Changed by                                                                                                                                                        |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `user`    | A team member, in the dashboard                                                                                                                                   |
-| `api`     | A [REST API](/docs/api-reference/rest-api#update-feedback-status) caller, the MCP server included                                                                 |
+| `api`     | A [REST API](/docs/api-reference/v2/feedback/update-feedback) caller, the MCP server included                                                                     |
 | `tracker` | A two-way synced [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) |
 
 If your receiver sets Statuses through the REST API, ignore events where `actor` is `api` so it never reacts to its own changes.
 
 ## Size limit
 
-A Webhook event weighs at most 1 MiB. Above that, whole fields of `data.feedback` are removed in this order until it fits: `diagnosticTrail`, `metadata`, `recording.transcript.sentences`, then everything but `id`, `status` and `url`. Each removal is named in `omitted`, the last one as `feedback`. Read the missing fields with [Get a feedback](/docs/api-reference/rest-api#get-a-feedback).
+A Webhook event weighs at most 1 MiB. Above that, whole fields of `data.feedback` are removed in this order until it fits: `diagnosticTrail`, `metadata`, `recording.transcript.sentences`, then everything but `id`, `status` and `url`. Each removal is named in `omitted`, the last one as `feedback`. Read the missing fields with [Get a feedback](/docs/api-reference/v2/feedback/get-feedback).
 
 ```json
 {

@@ -40,6 +40,8 @@ export const blog = defineDocs({
       metaTitle: z.string().optional(),
       metaDescription: z.string().optional(),
       canonicalUrl: z.string().optional(),
+      // Hidden outside the dev server until the day the post goes out.
+      draft: z.boolean().optional(),
     }),
   },
 });

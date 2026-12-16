@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { LegacyFeedbackStatus } from "../_types/legacy-feedback-status";
 
 /**
- * The Status words published before Archived was stored as `archived`. Three
+ * The Status words published before Archived was stored as `archived`. Four
  * edges keep them, each translating with the two functions below: API v1, the
- * Widget routes and Webhook Payload version 1.
+ * Widget routes, Webhook Payload version 1 and the answer of the MCP tool
+ * `update_feedback_status`.
  */
 export const LegacyFeedbackStatusEnum = z.enum([
   "new",

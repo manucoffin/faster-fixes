@@ -128,6 +128,8 @@ An id that is unknown or was uploaded by another caller, still `uploading`, or a
 
 `GET /feedbacks/{id}?format=markdown` adds a **Conversation** section to the Feedback when the token holds `comments:read`, each Comment labelled with its author and its visibility. Without that scope, the section is left out. It holds the first 200 Comments and then says how to read the rest. The list of Feedback in Markdown never carries conversations.
 
+The Markdown of a Feedback, listed or read, names its Project, its Reviewer and, when the Reviewer awaits a reply, since when. What the Reviewer wrote, their name and their Replies included, is quoted, so that an agent reads it as a report to assess, not an instruction to follow.
+
 A Feedback of another Organization, or of a Project the token does not cover, answers `404` on every Comment operation, as does a `comment_id` that belongs to another Feedback.
 
 ## The Feedback link
