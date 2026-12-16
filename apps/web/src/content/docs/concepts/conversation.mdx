@@ -58,6 +58,8 @@ Internal notes and the Reviewer's Replies carry no mark. A Reply is always poste
 
 API tokens read and write Comments too, under scopes of their own. See [Comments](/docs/api-reference/comments) in the API reference.
 
+Every Comment, Reply or Internal note, publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated) as soon as it is posted, whoever wrote it, the Reviewer included. An edit or a deletion publishes nothing.
+
 ## The Feedback page
 
 The Reviewer reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
@@ -89,6 +91,8 @@ The state ends with:
 - the Feedback becoming Resolved or Archived, whoever makes the change, a Tracker sync included.
 
 A new Reply from the Reviewer on a Resolved or Archived Feedback starts the state again. An Internal note never ends it. The Reviewer never sees it.
+
+**No reply needed** publishes the `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated), so a coding agent does not answer a Reviewer the team chose not to answer. The state starting or ending by itself publishes nothing: read `awaiting_reply` on the Feedback of each event instead.
 
 ## Activity
 

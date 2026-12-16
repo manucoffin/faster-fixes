@@ -227,7 +227,7 @@ Sets the Status of a Feedback, says that no reply is needed, and sets its triage
 }
 ```
 
-Set `in_progress` when the agent starts working on a fix and `resolved` when it is done. A resolution is emailed to the Reviewer when the Project sends those emails. The triage fields notify no one.
+Set `in_progress` when the agent starts working on a fix and `resolved` when it is done. A resolution is emailed to the Reviewer when the Project sends those emails. The triage fields email no one; they publish the `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated).
 
 `labels` replaces the whole list. To add a Label, send the ones the Feedback already carries with the new one; to remove one, send the others. An argument absent leaves its field unchanged. The arguments are checked together before anything is written: an unknown Member answers `member_not_found` on `assignee`, an unknown Label `label_not_found` on its place, such as `labels.1`, and nothing changes, the Status included.
 
