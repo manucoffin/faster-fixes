@@ -232,6 +232,57 @@ export function inMemoryWebhookDeliveryStore({
         }),
       );
     },
+    listDeliveryPage({ endpointId, statuses, direction, after, take }) {
+      const sign = direction === "desc" ? -1 : 1;
+      const byKey = (
+        a: { createdAt: Date; id: string },
+        b: { createdAt: Date; id: string },
+      ) =>
+        sign *
+        (a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id));
+
+      return Promise.resolve(
+        state.deliveries
+          .filter(
+            (delivery) =>
+              delivery.endpointId === endpointId &&
+              (statuses === null || statuses.includes(delivery.status)),
+          )
+          .map((delivery) => ({
+            ...delivery,
+            createdAt: delivery.createdAt ?? new Date(0),
+          }))
+          .filter(
+            (delivery) =>
+              after === null ||
+              byKey(delivery, { createdAt: after.value, id: after.id }) > 0,
+          )
+          .sort(byKey)
+          .slice(0, take)
+          .map((delivery) => {
+            const event = state.events.find(
+              ({ id }) => id === delivery.webhookEventId,
+            );
+            return {
+              id: delivery.id,
+              status: delivery.status,
+              isTest: delivery.isTest,
+              webhookEvent: {
+                publicId: event?.publicId ?? "",
+                type: event?.type ?? "feedback.created",
+              },
+              attemptCount: state.attempts.filter(
+                (attempt) => attempt.deliveryId === delivery.id,
+              ).length,
+              stopReason: delivery.stopReason,
+              nextAttemptAt: delivery.nextAttemptAt,
+              completedAt: delivery.completedAt,
+              createdAt: delivery.createdAt,
+            };
+          }),
+      );
+    },
     findDelivery({ endpointId, deliveryId }) {
       const delivery = state.deliveries.find(
         ({ id, endpointId: owner }) =>

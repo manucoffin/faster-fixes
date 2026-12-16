@@ -164,6 +164,14 @@ import {
   expirePreviousWebhookSigningSecretRoute,
   removePreviousWebhookSigningSecret,
 } from "./routes/expire-previous-webhook-signing-secret-route";
+import {
+  listWebhookDeliveriesRoute,
+  readWebhookDeliveryPage,
+} from "./routes/list-webhook-deliveries-route";
+import {
+  getWebhookDeliveryRoute,
+  readWebhookDelivery,
+} from "./routes/get-webhook-delivery-route";
 import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -525,3 +533,21 @@ apiV2App.openapi(expirePreviousWebhookSigningSecretRoute, async (c) => {
   );
   return c.body(null, 204);
 });
+
+apiV2App.openapi(listWebhookDeliveriesRoute, async (c) =>
+  c.json(
+    await readWebhookDeliveryPage(
+      c.req.valid("param").id,
+      c.req.valid("query"),
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+apiV2App.openapi(getWebhookDeliveryRoute, async (c) =>
+  c.json(
+    await readWebhookDelivery(c.req.valid("param"), c.get("apiToken")),
+    200,
+  ),
+);

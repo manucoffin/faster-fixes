@@ -611,6 +611,8 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
       "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
       "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
+      "**/src/server/api-v2/routes/list-webhook-deliveries-route.ts",
+      "**/src/server/api-v2/routes/get-webhook-delivery-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");

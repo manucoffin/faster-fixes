@@ -54,6 +54,46 @@ export function prismaWebhookDeliveryLogStore(
         },
       );
     },
+    async listDeliveryPage({ endpointId, statuses, direction, after, take }) {
+      const past = direction === "desc" ? "lt" : "gt";
+      const deliveries = await db.webhookDelivery.findMany({
+        where: {
+          endpointId,
+          ...(statuses ? { status: { in: statuses } } : {}),
+          // Keyset: ties on the creation time broken by id, so none is skipped.
+          ...(after
+            ? {
+                OR: [
+                  { createdAt: { [past]: after.value } },
+                  { createdAt: after.value, id: { [past]: after.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ createdAt: direction }, { id: direction }],
+        take,
+        select: {
+          id: true,
+          status: true,
+          isTest: true,
+          stopReason: true,
+          nextAttemptAt: true,
+          completedAt: true,
+          createdAt: true,
+          webhookEvent: { select: { publicId: true, type: true } },
+          _count: { select: { attempts: true } },
+        },
+      });
+
+      return deliveries.map(({ _count, ...delivery }) => ({
+        ...delivery,
+        status: WebhookDeliveryStatusEnum.parse(delivery.status),
+        stopReason: WebhookDeliveryStopReasonEnum.nullable().parse(
+          delivery.stopReason,
+        ),
+        attemptCount: _count.attempts,
+      }));
+    },
     async findDelivery({ endpointId, deliveryId }) {
       const delivery = await db.webhookDelivery.findFirst({
         where: { id: deliveryId, endpointId },

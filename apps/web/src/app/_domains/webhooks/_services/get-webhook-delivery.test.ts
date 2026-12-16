@@ -1,5 +1,6 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
   buildStoredWebhookEndpoint,
@@ -288,5 +289,52 @@ describe("getWebhookDelivery", () => {
     const result = await get("owner_1", fixture).result;
 
     expect(result.redeliveryRefusal).toBe(reason);
+  });
+});
+
+describe("getWebhookDelivery for an API token", () => {
+  function getAs(
+    apiToken: { organizationId: string; coversEveryProject: boolean },
+    endpointId = "endpoint_log",
+  ) {
+    const { store: endpointStore } = inMemoryWebhookEndpointStore({
+      members,
+      endpoints: [buildStoredWebhookEndpoint({ id: "endpoint_log" })],
+    });
+    const { logStore } = inMemoryWebhookDeliveryStore({
+      deliveries: [delivery({ status: "retrying", nextAttemptAt: NOW })],
+      events: [event()],
+    });
+    return getWebhookDelivery(
+      {
+        endpointId,
+        deliveryId: "d1",
+        apiToken: { id: "token_1", name: "Release bot", ...apiToken },
+      },
+      { endpointStore, logStore },
+    );
+  }
+
+  it("lets a token covering every Project open a Delivery of its Organization", async () => {
+    await expect(
+      getAs({ organizationId: "org_1", coversEveryProject: true }),
+    ).resolves.toMatchObject({
+      id: "d1",
+      endpointId: "endpoint_log",
+      nextAttemptAt: NOW,
+      payload: PAYLOAD,
+    });
+  });
+
+  it("refuses a token restricted to some Projects", async () => {
+    await expect(
+      getAs({ organizationId: "org_1", coversEveryProject: false }),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+  });
+
+  it("answers a token of another Organization as not found", async () => {
+    await expect(
+      getAs({ organizationId: "org_2", coversEveryProject: true }),
+    ).rejects.toThrow(new NotFoundError("Endpoint not found."));
   });
 });
