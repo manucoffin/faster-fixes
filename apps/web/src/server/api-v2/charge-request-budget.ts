@@ -1,7 +1,10 @@
 import { defineMiddleware } from "hono/handler";
 
 import type { AuthenticatedApiToken } from "../api-tokens/find-api-token";
-import { chargeApiRequestBudget } from "../rate-limit/api-request-budget";
+import {
+  type ApiRequestKind,
+  chargeApiRequestBudget,
+} from "../rate-limit/api-request-budget";
 import type { RateLimitResult } from "../rate-limit/check-rate-limit";
 import type { ApiV2Env } from "./create-api-v2-app";
 import { problemResponse } from "./problem";
@@ -18,6 +21,15 @@ function rateLimitHeaders(result: RateLimitResult) {
     [RATE_LIMIT_HEADERS.remaining]: String(result.remaining),
     [RATE_LIMIT_HEADERS.reset]: String(Math.floor(result.resetAt / 1000)),
   };
+}
+
+/** Why a request past the budget is refused, and when to retry. */
+export function requestBudgetRefusal(
+  result: RateLimitResult,
+  kind: ApiRequestKind,
+) {
+  const resetsAt = new Date(result.resetAt).toISOString();
+  return `The Organization has used its ${result.limit} ${kind}s for this hour. Retry after ${result.retryAfterSeconds} seconds, when the window resets at ${resetsAt}.`;
 }
 
 /**
@@ -40,11 +52,10 @@ export const chargeRequestBudget = defineMiddleware<ApiV2Env>(
     if (!result) return next();
 
     if (!result.allowed) {
-      const resetsAt = new Date(result.resetAt).toISOString();
       return problemResponse({
         status: 429,
         code: "rate_limited",
-        detail: `The Organization has used its ${result.limit} ${kind}s for this hour. Retry after ${result.retryAfterSeconds} seconds, when the window resets at ${resetsAt}.`,
+        detail: requestBudgetRefusal(result, kind),
         extensions: { retry_after: result.retryAfterSeconds },
         requestId: c.get("requestId"),
         headers: {

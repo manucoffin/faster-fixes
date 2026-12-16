@@ -1,0 +1,17 @@
+import type { McpCaller } from "./authenticate-mcp-caller";
+import type { McpTool } from "./define-mcp-tool";
+import { listProjectsTool } from "./tools/list-projects-tool";
+
+/**
+ * Every tool of the MCP server, each exposing one v2 operation. It grows by
+ * additions only: a renamed tool keeps its old name as an alias (ADR-0041).
+ */
+export const MCP_CATALOGUE: readonly McpTool[] = [listProjectsTool];
+
+/**
+ * The tools `caller` may use, read on each request so a change of scopes
+ * takes effect on the next one. A tool left out is unknown to the caller.
+ */
+export function announcedToolsFor(caller: McpCaller) {
+  return MCP_CATALOGUE.filter((tool) => tool.isAnnouncedTo(caller));
+}

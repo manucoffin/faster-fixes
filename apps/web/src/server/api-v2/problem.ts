@@ -119,7 +119,7 @@ const TITLE_BY_STATUS: Record<number, string> = {
   500: "Internal Server Error",
 };
 
-type ProblemInit = {
+export type ProblemInit = {
   status: number;
   code: string;
   detail: string;

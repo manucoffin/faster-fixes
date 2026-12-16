@@ -51,6 +51,18 @@ function hasRouteHandler(c: Context) {
   return matchedRoutes(c).some((route) => route.method !== "ALL");
 }
 
+/** The `401` of a request without a usable API token, shared with MCP. */
+export function unauthorizedProblem(requestId: string) {
+  return problemResponse({
+    status: 401,
+    code: "unauthorized",
+    detail:
+      "The API token is missing, unknown, revoked or expired. Send it as `Authorization: Bearer <token>`.",
+    requestId,
+    headers: { "WWW-Authenticate": "Bearer" },
+  });
+}
+
 const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
   if (!hasRouteHandler(c)) return next();
   // The document is public: a client reads it before it holds a token.
@@ -60,14 +72,7 @@ const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
 
   const apiToken = await findApiToken(c.req.header("Authorization"));
   if (!apiToken) {
-    return problemResponse({
-      status: 401,
-      code: "unauthorized",
-      detail:
-        "The API token is missing, unknown, revoked or expired. Send it as `Authorization: Bearer <token>`.",
-      requestId: c.get("requestId"),
-      headers: { "WWW-Authenticate": "Bearer" },
-    });
+    return unauthorizedProblem(c.get("requestId"));
   }
 
   // Not awaited: the stamp is usage telemetry, and a slow or failing write on
