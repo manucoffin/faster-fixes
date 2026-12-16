@@ -56,6 +56,8 @@ describe("auditOpenApiDocument", () => {
     "completeAttachment",
     "rotateWebhookSigningSecret",
     "expirePreviousWebhookSigningSecret",
+    "testWebhookEndpoint",
+    "redeliverWebhookDelivery",
   ])("accepts the operation verb of %s", (operationId) => {
     expect(
       auditOpenApiDocument(

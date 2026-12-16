@@ -102,3 +102,14 @@ export class WebhookPreviousSigningSecretNotFoundError extends ConflictError {
     this.name = "WebhookPreviousSigningSecretNotFoundError";
   }
 }
+
+/**
+ * A test event type the endpoint is not registered for, asked through the
+ * API, which keeps to the endpoint's own types.
+ */
+export class WebhookTestEventTypeNotRegisteredError extends BadRequestError {
+  constructor(readonly type: string) {
+    super(`The Webhook endpoint is not registered for ${type}.`);
+    this.name = "WebhookTestEventTypeNotRegisteredError";
+  }
+}

@@ -172,6 +172,14 @@ import {
   getWebhookDeliveryRoute,
   readWebhookDelivery,
 } from "./routes/get-webhook-delivery-route";
+import {
+  postWebhookTestEvent,
+  testWebhookEndpointRoute,
+} from "./routes/send-webhook-test-event-route";
+import {
+  postWebhookRedelivery,
+  redeliverWebhookDeliveryRoute,
+} from "./routes/redeliver-webhook-delivery-route";
 import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -548,6 +556,26 @@ apiV2App.openapi(listWebhookDeliveriesRoute, async (c) =>
 apiV2App.openapi(getWebhookDeliveryRoute, async (c) =>
   c.json(
     await readWebhookDelivery(c.req.valid("param"), c.get("apiToken")),
+    200,
+  ),
+);
+
+apiV2App.openapi(testWebhookEndpointRoute, async (c) =>
+  c.json(
+    await postWebhookTestEvent(
+      c.req.valid("param").id,
+      c.req.valid("json"),
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+// Waits for the one manual Attempt, at most its 10 second timeout, outside
+// the durable Delivery function.
+apiV2App.openapi(redeliverWebhookDeliveryRoute, async (c) =>
+  c.json(
+    await postWebhookRedelivery(c.req.valid("param"), c.get("apiToken")),
     200,
   ),
 );

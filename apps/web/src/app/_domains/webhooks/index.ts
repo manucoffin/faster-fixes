@@ -8,6 +8,7 @@ export {
   WebhookPayloadVersionEndedError,
   WebhookPreviousSigningSecretNotFoundError,
   WebhookProjectNotFoundError,
+  WebhookTestEventTypeNotRegisteredError,
   WebhooksFeatureUnavailableError,
   WebhooksNotConfiguredError,
 } from "./_helpers/webhook-refusal-errors";
@@ -16,3 +17,4 @@ export {
   WEBHOOK_ENDPOINT_CEILING,
   WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH,
 } from "./_helpers/webhook-limits";
+export { WebhookRedeliveryRefusedError } from "./_helpers/webhook-redelivery-refused-error";

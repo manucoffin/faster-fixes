@@ -5,6 +5,8 @@ import {
   WebhookPayloadVersionEndedError,
   WebhookPreviousSigningSecretNotFoundError,
   WebhookProjectNotFoundError,
+  WebhookRedeliveryRefusedError,
+  WebhookTestEventTypeNotRegisteredError,
   WebhooksCoverageRequiredError,
   WebhooksFeatureUnavailableError,
   WebhooksNotConfiguredError,
@@ -18,6 +20,32 @@ const URL_REFUSAL_CODE = {
   credentials: "url_credentials_refused",
   privateAddress: "private_address",
 } as const satisfies Record<WebhookEndpointUrlRefusedError["reason"], string>;
+
+const REDELIVERY_REFUSAL = {
+  deliveryPending: {
+    code: "delivery_pending",
+    detail:
+      "The Delivery has not made its first Attempt yet. Its automatic Attempts are still to come.",
+  },
+  testDelivery: {
+    code: "test_delivery",
+    detail:
+      "A test Delivery is never sent again. Send another test event instead.",
+  },
+  payloadDeleted: {
+    code: "payload_deleted",
+    detail:
+      "The Delivery's payload was deleted with its Feedback, its Reviewer or its Project, so there is nothing to send.",
+  },
+  endpointDisabled: {
+    code: "webhook_endpoint_disabled",
+    detail:
+      "The Webhook endpoint is Disabled. Enable it to redeliver, or send a test event, which works while Disabled.",
+  },
+} as const satisfies Record<
+  WebhookRedeliveryRefusedError["reason"],
+  { code: string; detail: string }
+>;
 
 function fieldRefusal(pointer: string, code: string, detail: string) {
   return new ProblemError({
@@ -82,6 +110,15 @@ export function rethrowWebhookRefusal(error: unknown): never {
       detail:
         "No overlap is open, so the Webhook endpoint has no previous Signing secret to expire.",
     });
+  }
+  if (error instanceof WebhookRedeliveryRefusedError) {
+    throw new ProblemError({
+      status: 409,
+      ...REDELIVERY_REFUSAL[error.reason],
+    });
+  }
+  if (error instanceof WebhookTestEventTypeNotRegisteredError) {
+    throw fieldRefusal("#/type", "invalid_value", error.message);
   }
   if (error instanceof WebhookEndpointUrlRefusedError) {
     throw fieldRefusal("#/url", URL_REFUSAL_CODE[error.reason], error.message);

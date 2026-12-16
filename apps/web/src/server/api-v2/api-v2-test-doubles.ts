@@ -137,10 +137,14 @@ export const apiV2Prisma = {
   // The snapshot clearing a Project deletion runs in its transaction.
   webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: {
+    create: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
     updateMany: vi.fn(),
   },
+  webhookAttempt: { count: vi.fn(), create: vi.fn() },
   webhookEndpoint: {
     count: vi.fn(),
     create: vi.fn(),
@@ -1560,7 +1564,9 @@ export function webhookDeliveryRow(
     createdAt: new Date(createdAt),
     endpoint: { payloadVersion },
     webhookEvent: {
-      publicId: `evt_${id}`,
+      id: `event_${id}`,
+      // A test event is told by its prefix.
+      publicId: isTest ? `evt_test_${id}` : `evt_${id}`,
       type,
       snapshots: Object.entries(snapshots).map(([version, payload]) => ({
         payloadVersion: Number(version),
@@ -1574,13 +1580,44 @@ export function webhookDeliveryRow(
   };
 }
 
+type WebhookDeliveryRow = ReturnType<typeof webhookDeliveryRow>;
+
+/** What the test event store writes: one test Delivery with its event. */
+type NewTestWebhookDeliveryData = {
+  isTest: boolean;
+  endpoint: { connect: { id: string } };
+  webhookEvent: {
+    create: {
+      publicId: string;
+      type: string;
+      createdAt: Date;
+      snapshots: { create: { payloadVersion: number; payload: unknown } };
+    };
+  };
+};
+
 /**
- * Stands in for the Delivery table: a list page goes through the keyset fake,
- * a read finds the row by id within its endpoint.
+ * Stands in for the Delivery and Attempt tables: a list page goes through the
+ * keyset fake, the log reads a row by id within its endpoint, and an Attempt
+ * reads it with `endpoints` and `signingSecrets` as they are, then records
+ * into `rows`. A test event adds a `pending` row.
  */
 export function fakeWebhookDeliveryTable(
-  rows: ReturnType<typeof webhookDeliveryRow>[] = [],
+  rows: WebhookDeliveryRow[] = [],
+  {
+    endpoints = [],
+    signingSecrets = [],
+  }: {
+    endpoints?: ReturnType<typeof webhookEndpointRow>[];
+    signingSecrets?: WebhookSigningSecretRow[];
+  } = {},
 ) {
+  const rowOf = (id: string) => {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row) throw new Error(`No Delivery ${id}.`);
+    return row;
+  };
+
   apiV2Prisma.webhookDelivery.findMany.mockImplementation(
     fakeKeysetFindMany(rows),
   );
@@ -1589,5 +1626,88 @@ export function fakeWebhookDeliveryTable(
       rows.find(
         (row) => row.id === where.id && row.endpointId === where.endpointId,
       ) ?? null,
+  );
+  apiV2Prisma.webhookDelivery.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const row = rows.find((candidate) => candidate.id === where.id);
+      const endpoint = endpoints.find(({ id }) => id === row?.endpointId);
+      if (!row || !endpoint) return null;
+      const { type: _type, ...webhookEvent } = row.webhookEvent;
+      return {
+        id: row.id,
+        status: row.status,
+        isTest: row.isTest,
+        nextAttemptAt: row.nextAttemptAt,
+        webhookEvent,
+        endpoint: {
+          id: endpoint.id,
+          url: endpoint.url,
+          payloadVersion: endpoint.payloadVersion,
+          disabledAt: endpoint.disabledAt,
+          failingSince: endpoint.failingSince,
+          failureEmailSent: endpoint.failureEmailSent,
+          signingSecrets: signingSecrets.filter(
+            ({ endpointId }) => endpointId === endpoint.id,
+          ),
+        },
+      };
+    },
+  );
+  apiV2Prisma.webhookDelivery.create.mockImplementation(
+    async ({ data }: { data: NewTestWebhookDeliveryData }) => {
+      const event = data.webhookEvent.create;
+      const { payloadVersion, payload } = event.snapshots.create;
+      const row = webhookDeliveryRow(`delivery_new_${rows.length + 1}`, {
+        endpointId: data.endpoint.connect.id,
+        payloadVersion,
+        status: "pending",
+        isTest: data.isTest,
+        type: event.type,
+        snapshots: { [payloadVersion]: payload },
+        createdAt: event.createdAt.toISOString(),
+      });
+      row.webhookEvent.publicId = event.publicId;
+      rows.push(row);
+      return { id: row.id };
+    },
+  );
+  apiV2Prisma.webhookDelivery.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<
+        Pick<
+          WebhookDeliveryRow,
+          "status" | "nextAttemptAt" | "completedAt" | "stopReason"
+        >
+      >;
+    }) => {
+      const row = rowOf(where.id);
+      Object.assign(row, data);
+      return { endpointId: row.endpointId };
+    },
+  );
+  apiV2Prisma.webhookAttempt.count.mockImplementation(
+    async ({ where }: { where: { deliveryId: string; isManual: false } }) =>
+      rowOf(where.deliveryId).attempts.filter(({ isManual }) => !isManual)
+        .length,
+  );
+  apiV2Prisma.webhookAttempt.create.mockImplementation(
+    async ({
+      data: { deliveryId, ...attempt },
+    }: {
+      data: Omit<WebhookAttemptRow, "id"> & { deliveryId: string };
+    }) => {
+      const row = rowOf(deliveryId);
+      const created = {
+        id: `attempt_new_${row.attempts.length + 1}`,
+        ...attempt,
+      };
+      row.attempts.push(created);
+      row._count.attempts = row.attempts.length;
+      return created;
+    },
   );
 }

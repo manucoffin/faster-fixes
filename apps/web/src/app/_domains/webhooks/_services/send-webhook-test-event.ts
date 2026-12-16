@@ -16,7 +16,9 @@ import { requireWebhookEndpointManager } from "./require-webhook-endpoint-manage
 import { requireWebhooksConfigured } from "./require-webhooks-configured";
 import { requireWebhooksFeature } from "./require-webhooks-feature";
 import { runWebhookAttempt } from "./run-webhook-attempt";
-import type { SendWebhookTestEventInput } from "./send-webhook-test-event.schema";
+import type { WebhookManager } from "../_types/webhook-manager";
+import { WebhookTestEventTypeNotRegisteredError } from "../_helpers/webhook-refusal-errors";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
 
 type TestPayloadOptions = Parameters<
@@ -52,9 +54,17 @@ type SendWebhookTestEventDependencies = {
   attempt: NonNullable<Parameters<typeof runWebhookAttempt>[1]>;
 };
 
+type SendWebhookTestEventInput = {
+  endpointId: string;
+  /** The endpoint's first registered type when omitted. */
+  type?: WebhookEventType;
+} & WebhookManager;
+
 /**
  * Sends a sample Webhook event of the chosen type to an endpoint, Disabled or
- * not, among the types of its Payload version: builds the payload on the
+ * not, for a Member or an API token. A Member may pick any type of the
+ * endpoint's Payload version, to preview one before registering it; an API
+ * token only a type the endpoint is registered for. Builds the payload on the
  * fictitious Feedback with the real builder of that version,
  * stores it as a test Webhook event with one test Delivery, and runs its one
  * Attempt in test mode, which never touches the endpoint's health nor sends
@@ -64,7 +74,7 @@ type SendWebhookTestEventDependencies = {
  * Throws `WebhookAttemptSigningError` when the Attempt cannot be signed.
  */
 export async function sendWebhookTestEvent(
-  { endpointId, type, userId }: SendWebhookTestEventInput & { userId: string },
+  { endpointId, type: requestedType, ...manager }: SendWebhookTestEventInput,
   {
     endpointStore = prismaWebhookEndpointStore(),
     testEventStore = prismaWebhookTestEventStore(),
@@ -77,11 +87,16 @@ export async function sendWebhookTestEvent(
   }: Partial<SendWebhookTestEventDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
-    { endpointId, userId },
+    { endpointId, ...manager },
     endpointStore,
   );
   await requireWebhooksFeature(endpoint.organizationId, hasWebhooksFeature);
   requireWebhooksConfigured(isConfigured);
+  // An endpoint always has at least one type: creation and edits require one.
+  const type = requestedType ?? (endpoint.eventTypes[0] as WebhookEventType);
+  if ("apiToken" in manager && !endpoint.eventTypes.includes(type)) {
+    throw new WebhookTestEventTypeNotRegisteredError(type);
+  }
   requirePayloadVersionEventTypes(endpoint.payloadVersion, [type]);
 
   const occurredAt = now();
