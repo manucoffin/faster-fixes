@@ -8,6 +8,7 @@
     "errors",
     "idempotency",
     "rate-limits",
+    "feedback-and-triage",
     "comments",
     "attachments",
     "projects",

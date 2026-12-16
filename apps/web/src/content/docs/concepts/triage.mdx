@@ -1,0 +1,74 @@
+---
+title: Triage
+description: The assignee, Labels, Priority and due date of a Feedback, who sees them, and how the board filters by them.
+---
+
+The Status of a Feedback says where it stands, and its Rank where it sits in its column. Triage adds what neither says: who handles it, what it is about, how much it matters and when it is due.
+
+## The four fields
+
+| Field    | Holds                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------- |
+| Assignee | One Member of the Organization, or nobody.                                               |
+| Labels   | Up to 10 Labels from the Organization's list, such as "Bug" or "Copy".                   |
+| Priority | Urgent, High, Medium or Low, or no Priority.                                             |
+| Due date | A calendar date, with no time. It reads the same day in every time zone. It may be past. |
+
+Every field is optional. Set them in the rail of the Feedback's detail, under the Status, in this order: Assignee, Priority, Labels, Due date. The rail of a Video page holds the same fields. Each change shows at once, and is undone with a message if it fails.
+
+Any Role sets the four fields, on any Feedback, Resolved and Archived ones included. Setting a field notifies no one, by email or otherwise.
+
+## Who sees them
+
+The four fields are internal to the team. The Reviewer never sees them: not in the Widget, on the Feedback page, on the Share link page or in an email. They are not sent to a Tracker or a Slack message, and API v1 and Payload version 1 of the [Webhooks](/docs/webhooks/overview) do not carry them. API v2 and the [MCP server](/docs/mcp/tools) read and set them.
+
+## A Status change keeps them
+
+Resolving, archiving or restoring a Feedback leaves its four fields as they were, so they never need entering twice. When a Member leaves the Organization, the Feedback assigned to them become unassigned.
+
+## Priority and Rank
+
+The Priority says how much a Feedback matters. The Rank is the order of a column, set by dragging cards. The two are independent: setting a Priority never moves a card, and the board never sorts by Priority. Drag the urgent cards to the top yourself if you want them there.
+
+On a card and in the rail, each level has its icon: Urgent is an orange alert, the only coloured level, and High, Medium and Low show three bars, filled to their level.
+
+## Labels
+
+Labels are one list per Organization, shared by every Project, so one filter works across every client site. Rename or recolour a Label once, and every Feedback that carries it follows.
+
+- In the rail, **+ Label** opens a list to find a Label by typing. When no Label has the name typed, **Create** adds it without leaving the Feedback.
+- Names are compared whatever the case: "Bug" and "bug" are one Label. The case typed first is kept for display. A name is 1 to 50 characters, with spaces trimmed.
+- The colour is one of ten: red, orange, yellow, green, teal, blue, indigo, purple, pink and gray. A new Label takes the colour the Organization uses least.
+- A Feedback carries 10 Labels at most, and an Organization holds 100, on every Plan. At either limit, a line in the list says so.
+
+The **Labels** tab of the Organization page lists every Label with the number of Feedback that carry it. Every Role creates, renames and recolours a Label there. Only an `owner` or an `admin` deletes one. The confirmation gives the number of Feedback that carry it: the deletion removes it from all of them and cannot be undone. A deletion is not recorded in the Activity of each Feedback, and earlier entries keep the Label's name.
+
+## Overdue
+
+A Feedback is overdue when its due date is before today and it is neither Resolved nor Archived. Today is the date on the calendar of the person looking. The rail then shows the date in red with "Overdue", and the card reads "Overdue since" the date. A Resolved or Archived Feedback is never overdue, whatever its date.
+
+## On the board
+
+A card shows a line above its title when the Feedback has a Priority or a due date: the Priority on the left, and the due date on the right, in words, such as "Due today", "Due tomorrow" or "Due Dec 18". Its Labels show under the title, four at most, then "+N" for the others. A Feedback with no triage field looks as it did before.
+
+### Filters
+
+The **Filter** button, beside the source filter and the sort, shows the number of active filters. It holds:
+
+| Filter         | Choices                                    | Several at once                                |
+| -------------- | ------------------------------------------ | ---------------------------------------------- |
+| Awaiting reply | On or off.                                 | No.                                            |
+| Assignee       | Assigned to me, Unassigned, or one Member. | No.                                            |
+| Due date       | Overdue, or Due in the next 7 days.        | No.                                            |
+| Priority       | Urgent, High, Medium, Low, No priority.    | Yes: a Feedback matches any of them.           |
+| Labels         | Any Label of the Organization.             | Yes: a Feedback must carry every Label chosen. |
+
+"Due in the next 7 days" goes from today to the seventh day after it, both included, and leaves out Resolved Feedback, as "Overdue" does. The board has no free date range: the [API](/docs/api-reference/feedback-and-triage#the-overdue-feedback) has one.
+
+The active filters line up under the tabs, one chip per value, such as "Priority: High", each removable. The row also gives **Clear filters** and how many Feedback are shown out of the board under the source filter alone, so a filtered board is never mistaken for an empty one. The counts of the summary strip follow the filters.
+
+The filters live in the page address: a reload keeps them, and a shared address shows the same view. "Assigned to me" stays as such in the address, so whoever opens it sees their own work. A value that no longer exists, such as a deleted Label, is ignored. On a phone, the same filters open in one column.
+
+## Activity
+
+Each change of a field is recorded in the [Activity](/docs/concepts/conversation#activity) with its Actor, such as "Priority changed from High to Low" or "Labels added: Bug, Checkout". Values given when a Feedback is created or imported add no entry of their own. See [Feedback and triage](/docs/api-reference/feedback-and-triage) to set the fields through the API.

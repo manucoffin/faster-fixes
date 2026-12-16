@@ -92,7 +92,15 @@ A new Reply from the Reviewer on a Resolved or Archived Feedback starts the stat
 
 ## Activity
 
-The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, an edited Description, Issue links created and removed, a removed Recording, a removed Attachment with its file name, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
+The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, the Priority, the due date, the Labels added and removed, an edited Description, Issue links created and removed, a removed Recording, a removed Attachment with its file name, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
+
+The [triage fields](/docs/concepts/triage) read as:
+
+- "Priority set to High", "Priority changed from High to Low", "Priority removed",
+- "Due date set to Dec 18, 2026", "Due date changed from Dec 18, 2026 to Dec 22, 2026", "Due date removed",
+- "Labels added: Bug, Checkout", "Labels removed: Copy", or both in one line when a change adds and removes.
+
+A Label is named as it was when the entry was written: a later rename or deletion leaves the entry as it is. A change made at once to several fields writes one entry per field, folded together. The values given when a Feedback is created or imported write no entry of their own, and a Feedback created through API v2 starts with "Created through the API", naming the token.
 
 Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name.
 
