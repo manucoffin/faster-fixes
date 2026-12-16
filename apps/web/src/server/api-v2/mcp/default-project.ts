@@ -42,3 +42,23 @@ export function resolveProjectFilter(
     detail: `The default Project set by \`?${DEFAULT_PROJECT_PARAMETER}=${defaultProject}\` in the MCP server's URL names no Project this API token covers. Correct the \`${DEFAULT_PROJECT_PARAMETER}\` parameter of the URL, or remove it to cover every Project.`,
   });
 }
+
+/**
+ * The refusal of a tool that needs a Project when the call names none and
+ * the URL sets no default. `action` says what the Project is for, as in
+ * "Name the Project to import into".
+ */
+export function missingProjectProblem(action: string) {
+  return new ProblemError({
+    status: 400,
+    code: "validation_failed",
+    detail: "The arguments are invalid. See each faulty one below.",
+    errors: [
+      {
+        pointer: "project",
+        code: "required",
+        detail: `${action}, or set a default Project with \`?${DEFAULT_PROJECT_PARAMETER}=\` in the MCP server's URL.`,
+      },
+    ],
+  });
+}

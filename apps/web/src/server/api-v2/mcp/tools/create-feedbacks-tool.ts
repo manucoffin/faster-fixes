@@ -6,9 +6,8 @@ import {
   importFeedbackBatch,
 } from "../../routes/create-feedback-batch-route";
 import { feedbackSerializerFor } from "../../routes/feedback-schema";
-import { ProblemError } from "../../problem-error";
 import {
-  DEFAULT_PROJECT_PARAMETER,
+  missingProjectProblem,
   resolveProjectFilter,
 } from "../default-project";
 import { defineMcpTool } from "../define-mcp-tool";
@@ -53,22 +52,6 @@ const FeedbackItemInput = z
       ),
   })
   .strict();
-
-/** No Project named and no default to fill it: `project` is required. */
-function missingProjectProblem() {
-  return new ProblemError({
-    status: 400,
-    code: "validation_failed",
-    detail: "The arguments are invalid. See each faulty one below.",
-    errors: [
-      {
-        pointer: "project",
-        code: "required",
-        detail: `Name the Project to import into, or set a default Project with \`?${DEFAULT_PROJECT_PARAMETER}=\` in the MCP server's URL.`,
-      },
-    ],
-  });
-}
 
 export const createFeedbacksTool = defineMcpTool({
   name: "create_feedbacks",
@@ -121,7 +104,7 @@ export const createFeedbacksTool = defineMcpTool({
     { caller, defaultProject },
   ) => {
     const target = resolveProjectFilter(project, defaultProject, caller);
-    if (!target) throw missingProjectProblem();
+    if (!target) throw missingProjectProblem("Name the Project to import into");
 
     const created = await importFeedbackBatch(
       { project: target, reviewer_name, source, items: feedbacks },

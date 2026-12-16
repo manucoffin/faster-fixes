@@ -57,12 +57,21 @@ export function jsonPageResult(
 
 /**
  * A refusal as the tool error a client reads: the `detail` of the v2
- * problem, its `code`, and one line per faulty field.
+ * problem, its `code`, the retry delay and the other members the problem
+ * adds, and one line per faulty field.
  */
 export function toolErrorResult(problem: ProblemInit): CallToolResult {
+  const { retry_after: retryAfter, ...extensions } = problem.extensions ?? {};
   const lines = [
     problem.detail,
     `Code: ${problem.code}`,
+    ...(typeof retryAfter === "number"
+      ? [`Retry after: ${retryAfter} seconds`]
+      : []),
+    // A detail can point to a member, such as the Reviewer holding an address.
+    ...Object.entries(extensions).map(
+      ([name, value]) => `${name}: ${JSON.stringify(value)}`,
+    ),
     ...(problem.errors ?? []).map(
       ({ pointer, detail }) => `- \`${pointer}\`: ${detail}`,
     ),

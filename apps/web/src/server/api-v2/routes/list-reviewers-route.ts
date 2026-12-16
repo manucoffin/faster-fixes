@@ -26,15 +26,15 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
-const SORT_FIELDS = ["created_at", "updated_at"] as const;
+export const REVIEWER_SORT_FIELDS = ["created_at", "updated_at"] as const;
 
 const ListReviewersQuerySchema = z
   .object({
     ...paginationQuery,
     sort: z
-      .enum(sortValues(SORT_FIELDS))
+      .enum(sortValues(REVIEWER_SORT_FIELDS))
       .default("-created_at")
-      .openapi(sortParameter(SORT_FIELDS, "-created_at")),
+      .openapi(sortParameter(REVIEWER_SORT_FIELDS, "-created_at")),
     project: commaSeparated(z.string().min(1))
       .optional()
       .openapi({

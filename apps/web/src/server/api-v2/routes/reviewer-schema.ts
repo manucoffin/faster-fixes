@@ -9,7 +9,7 @@ import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { ProjectSummarySchema } from "./feedback-schema";
 
-const REVIEWER_CREATED_VIA = ReviewerCreatedViaEnum.options;
+export const REVIEWER_CREATED_VIA = ReviewerCreatedViaEnum.options;
 
 export const ReviewerCreatedViaSchema = z
   .enum(REVIEWER_CREATED_VIA)

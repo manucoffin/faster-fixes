@@ -11,6 +11,13 @@ import { listMembersTool } from "./tools/list-members-tool";
 import { listProjectsTool } from "./tools/list-projects-tool";
 import { listVideosTool } from "./tools/list-videos-tool";
 import { createProjectTool, updateProjectTool } from "./tools/project-tools";
+import {
+  createReviewerTool,
+  listReviewersTool,
+  renewReviewerLinkTool,
+  sendReviewerInviteTool,
+  updateReviewerTool,
+} from "./tools/reviewer-tools";
 import { updateFeedbackStatusTool } from "./tools/update-feedback-status-tool";
 import { updateFeedbackTool } from "./tools/update-feedback-tool";
 
@@ -23,6 +30,7 @@ export const MCP_CATALOGUE: readonly McpTool[] = [
   listFeedbacksTool,
   getFeedbackTool,
   listVideosTool,
+  listReviewersTool,
   listMembersTool,
   updateFeedbackTool,
   updateFeedbackStatusTool,
@@ -31,6 +39,10 @@ export const MCP_CATALOGUE: readonly McpTool[] = [
   replyToReviewerTool,
   createProjectTool,
   updateProjectTool,
+  createReviewerTool,
+  updateReviewerTool,
+  renewReviewerLinkTool,
+  sendReviewerInviteTool,
 ];
 
 /**
