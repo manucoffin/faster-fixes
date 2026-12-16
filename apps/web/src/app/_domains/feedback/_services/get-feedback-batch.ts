@@ -31,7 +31,7 @@ export async function getFeedbackBatch(
   const instanceTranscribes = isTranscriptionEnabled();
   return Promise.all(
     rows.map((row) =>
-      toFeedbackRead(row, db, instanceTranscribes, attachmentUrlExpiresIn),
+      toFeedbackRead(row, db, instanceTranscribes, { attachmentUrlExpiresIn }),
     ),
   );
 }

@@ -2,8 +2,11 @@ import type { FeedbackStatus } from "@/app/_domains/feedback";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
+import { buildWebhookEventPayloadVersion2 } from "../_helpers/build-webhook-event-payload-version-2";
 import { generateWebhookEventId } from "../_helpers/generate-webhook-event-id";
 import { reduceWebhookEventPayload } from "../_helpers/reduce-webhook-event-payload";
+import { reduceWebhookEventPayloadVersion2 } from "../_helpers/reduce-webhook-event-payload-version-2";
+import { isInPayloadVersionCatalogue } from "../_helpers/webhook-event-type";
 import { WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS } from "../_helpers/webhook-limits";
 import type { WebhookEventType } from "../_types/webhook-event-type";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
@@ -18,8 +21,41 @@ import { isWebhooksConfigured } from "./signing-secret-crypto";
 
 type BuildSnapshotInput = Parameters<typeof buildWebhookEventPayload>[0];
 
-/** Builds the stored body of one Payload version, already under the ceiling. */
-type BuildWebhookEventSnapshot = (input: BuildSnapshotInput) => unknown;
+/**
+ * Builds the stored body of one Payload version, already under the ceiling,
+ * reading from the store what that version needs. `null` when the Feedback is
+ * gone meanwhile: the publication then stores nothing.
+ */
+type BuildWebhookEventSnapshot = (
+  input: BuildSnapshotInput,
+  store: WebhookEventStore,
+) => unknown;
+
+async function buildVersion2Snapshot(
+  { feedback, event, screenshotUrl, baseUrl }: BuildSnapshotInput,
+  store: WebhookEventStore,
+) {
+  // The catalogue of version 2 holds no other type yet, so matching never
+  // asks for one.
+  if (event.type !== "feedback.created") return null;
+  const [apiFeedback, creationActor] = await Promise.all([
+    store.readApiFeedback({ feedbackId: feedback.id, screenshotUrl, baseUrl }),
+    store.findCreationActor(feedback.id),
+  ]);
+  if (!apiFeedback) return null;
+  return reduceWebhookEventPayloadVersion2(
+    buildWebhookEventPayloadVersion2({
+      feedback: apiFeedback,
+      organizationId: feedback.project.organizationId,
+      // A Feedback with no creation entry was given by its Reviewer.
+      actor: creationActor ?? {
+        type: "reviewer",
+        reviewer: apiFeedback.reviewer,
+      },
+      event: { id: event.id, type: event.type, occurredAt: event.occurredAt },
+    }),
+  );
+}
 
 /**
  * One builder per Payload version. An endpoint whose version has none matches
@@ -29,6 +65,7 @@ const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
   Record<number, BuildWebhookEventSnapshot>
 > = {
   1: (input) => reduceWebhookEventPayload(buildWebhookEventPayload(input)),
+  2: buildVersion2Snapshot,
 };
 
 type PublishWebhookEventInput = {
@@ -70,6 +107,8 @@ function matchesWebhookEvent(
 ) {
   if (endpoint.disabledAt !== null) return false;
   if (!(endpoint.payloadVersion in builders)) return false;
+  // A stored type outside the endpoint's version still sends nothing.
+  if (!isInPayloadVersionCatalogue(endpoint.payloadVersion, type)) return false;
   if (!endpoint.eventTypes.includes(type)) return false;
   // Version 1's rules are frozen: a Feedback created through the API did not
   // exist when they were written, so its creation never reaches one.
@@ -149,13 +188,15 @@ export async function publishWebhookEvent(
   const versions = [
     ...new Set(matching.map(({ payloadVersion }) => payloadVersion)),
   ].sort((a, b) => a - b);
-  // Matching kept only the versions that have a builder.
-  const snapshots = versions.flatMap(
-    (payloadVersion): WebhookEventSnapshot[] => {
-      const build = snapshotBuilders[payloadVersion];
-      return build ? [{ payloadVersion, payload: build(input) }] : [];
-    },
-  );
+  const snapshots: WebhookEventSnapshot[] = [];
+  for (const payloadVersion of versions) {
+    // Matching kept only the versions that have a builder.
+    const build = snapshotBuilders[payloadVersion];
+    if (!build) continue;
+    const payload = await build(input, store);
+    if (payload === null) return [];
+    snapshots.push({ payloadVersion, payload });
+  }
 
   return store.createWebhookEvent({
     publicId,

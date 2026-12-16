@@ -566,6 +566,7 @@ describe("the server folder import lock", () => {
       "**/src/server/trpc/routers/_app.ts",
       "**/src/server/auth/config/database-hooks.ts",
       "**/src/server/auth/plugins/organization.tsx",
+      "**/src/server/api-v2/get-published-api-feedback.ts",
       "**/src/server/api-v2/routes/get-feedback-route.ts",
       "**/src/server/api-v2/routes/list-feedbacks-route.ts",
       "**/src/server/api-v2/routes/create-feedback-batch-route.ts",

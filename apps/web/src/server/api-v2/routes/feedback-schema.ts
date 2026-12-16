@@ -347,6 +347,8 @@ function serializeRecording(
 type SerializeFeedbackOptions = {
   /** The token holds `comments:reply`: it may write as the Reviewer's peer. */
   withFeedbackLink: boolean;
+  /** The instance URL of `dashboard_url`, for a caller that reads no environment. */
+  baseUrl?: string;
 };
 
 /**
@@ -381,7 +383,7 @@ export function serializeFeedback(
     | "awaitingReplySince"
     | "feedbackLinkParts"
   >,
-  { withFeedbackLink }: SerializeFeedbackOptions,
+  { withFeedbackLink, baseUrl }: SerializeFeedbackOptions,
 ): ApiV2Feedback {
   return {
     id: item.id,
@@ -423,7 +425,7 @@ export function serializeFeedback(
       withFeedbackLink && feedbackLinkParts
         ? buildFeedbackLinkUrl(feedbackLinkParts)
         : null,
-    dashboard_url: buildFeedbackDashboardUrl(item),
+    dashboard_url: buildFeedbackDashboardUrl(item, { baseUrl }),
     created_at: item.createdAt.toISOString(),
     updated_at: updatedAt.toISOString(),
   };

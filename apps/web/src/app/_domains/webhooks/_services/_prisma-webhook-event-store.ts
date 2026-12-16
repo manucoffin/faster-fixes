@@ -1,5 +1,7 @@
 import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
+import { getPublishedApiFeedback } from "@/server/api-v2/get-published-api-feedback";
+import { toWebhookActor } from "../_helpers/to-webhook-actor";
 import type { WebhookEventStore } from "./_webhook-event-store";
 
 /** The production Webhook event store. */
@@ -25,6 +27,24 @@ export function prismaWebhookEventStore(
           },
         },
       });
+    },
+    readApiFeedback(input) {
+      return getPublishedApiFeedback(input);
+    },
+    async findCreationActor(feedbackId) {
+      const entry = await db.activityEntry.findFirst({
+        where: { feedbackId, type: "feedback.created" },
+        orderBy: { createdAt: "asc" },
+        select: {
+          actorKind: true,
+          actorUserId: true,
+          actorReviewerId: true,
+          actorTokenId: true,
+          actorTracker: true,
+          actorName: true,
+        },
+      });
+      return entry && toWebhookActor(entry);
     },
     async hasWebhookEvent({ feedbackId, type }) {
       const event = await db.webhookEvent.findFirst({

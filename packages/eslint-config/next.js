@@ -385,6 +385,9 @@ const serverDeepImportExemptions = [
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted.
   "**/src/server/auth/plugins/organization.tsx",
+  // Composition: Payload version 2 publishes the Feedback through the API's
+  // own read and serializer, so the resource and the payload cannot drift.
+  "**/src/server/api-v2/get-published-api-feedback.ts",
   // Composition: an API v2 route calls the domain service it publishes, which
   // a barrel never exports (ADR-0036: thin handlers over shared services).
   "**/src/server/api-v2/routes/get-feedback-route.ts",

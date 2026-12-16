@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
 import { reduceWebhookEventPayload } from "../_helpers/reduce-webhook-event-payload";
 import { WEBHOOK_SCREENSHOT_URL_LIFE_SECONDS } from "../_helpers/webhook-limits";
@@ -60,6 +62,44 @@ function buildFeedback(
   };
 }
 
+/** The same Feedback as API v2 returns it. */
+function buildApiFeedback(): ApiV2Feedback {
+  return {
+    id: "feedback_1",
+    status: "new",
+    description: "The submit button does nothing",
+    project: { id: "project_1", name: "Storefront" },
+    reviewer: { id: "reviewer_1", name: "Dana" },
+    video_id: null,
+    page_url: "https://client.test/checkout",
+    selection: null,
+    selector: "#submit",
+    click_x: 12,
+    click_y: 34,
+    viewport_width: 1280,
+    viewport_height: 800,
+    browser_name: "Chrome",
+    browser_version: "120",
+    os: "macOS",
+    screenshot_url: "https://assets.example.test/screenshot?short-lived",
+    metadata: { source: "widget" },
+    diagnostic_trail: { console: [], network: [], left_out: null },
+    custom_metadata: null,
+    recording: null,
+    attachments: [],
+    assignee: null,
+    labels: [],
+    priority: null,
+    due_date: null,
+    awaiting_reply: false,
+    awaiting_reply_since: null,
+    feedback_link: null,
+    dashboard_url: `${BASE_URL}/inbox?feedbackId=feedback_1`,
+    created_at: "2026-12-04T11:58:00.000Z",
+    updated_at: "2026-12-04T11:58:00.000Z",
+  };
+}
+
 function buildEndpoint(
   overrides: Partial<PublishableWebhookEndpoint & { organizationId: string }>,
 ) {
@@ -94,10 +134,18 @@ function setup({
   feedbacks = [buildFeedback()],
   endpoints = [buildEndpoint({})],
   events = [] as StoredWebhookEvent[],
+  apiFeedbacks = [buildApiFeedback()],
+  creationActors = {} as Record<string, ApiV2Actor>,
   hasFeature = true,
   isConfigured = true,
 } = {}) {
-  const memory = inMemoryWebhookEventStore({ feedbacks, endpoints, events });
+  const memory = inMemoryWebhookEventStore({
+    feedbacks,
+    endpoints,
+    events,
+    apiFeedbacks,
+    creationActors,
+  });
   const hasWebhooksFeature = vi.fn(() => Promise.resolve(hasFeature));
   const signScreenshotUrl = vi.fn(() => Promise.resolve(SIGNED_URL));
   let generated = 0;
@@ -232,6 +280,151 @@ describe("publishWebhookEvent", () => {
     it("never matches an endpoint whose version has no builder", async () => {
       const { publish, events, deliveries } = setup({
         endpoints: [buildEndpoint({ payloadVersion: 3 })],
+      });
+
+      expect(await publish(created)).toEqual([]);
+      expect(events).toEqual([]);
+      expect(deliveries).toEqual([]);
+    });
+  });
+
+  describe("Payload version 2", () => {
+    const RELEASE_BOT: ApiV2Actor = {
+      type: "api",
+      token: { id: "token_1", name: "Release bot" },
+    };
+
+    function snapshotOf(
+      events: StoredWebhookEvent[],
+      payloadVersion: number,
+    ): Record<string, unknown> | undefined {
+      return events[0]?.snapshots.find(
+        (snapshot) => snapshot.payloadVersion === payloadVersion,
+      )?.payload as Record<string, unknown> | undefined;
+    }
+
+    it("sends feedback.created in the version 2 envelope, naming the Reviewer", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+        creationActors: {
+          feedback_1: {
+            type: "reviewer",
+            reviewer: { id: "reviewer_1", name: "Dana" },
+          },
+        },
+      });
+
+      await publish(created);
+
+      expect(snapshotOf(events, 2)).toEqual({
+        id: "evt_1",
+        type: "feedback.created",
+        created_at: OCCURRED_AT.toISOString(),
+        organization: { id: "org_1" },
+        project: { id: "project_1", name: "Storefront" },
+        actor: {
+          type: "reviewer",
+          reviewer: { id: "reviewer_1", name: "Dana" },
+        },
+        data: {
+          feedback: { ...buildApiFeedback(), screenshot_url: SIGNED_URL },
+        },
+        omitted: [],
+      });
+    });
+
+    it("names the Reviewer of the Feedback when its creation has no Activity entry", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+      });
+
+      await publish(created);
+
+      expect(snapshotOf(events, 2)?.actor).toEqual({
+        type: "reviewer",
+        reviewer: { id: "reviewer_1", name: "Dana" },
+      });
+    });
+
+    it("sends a Feedback created through the API to version 2 endpoints only, naming the token", async () => {
+      const { publish, events, deliveries } = setup({
+        feedbacks: [buildFeedback({ origin: "api" })],
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
+        ],
+        creationActors: { feedback_1: RELEASE_BOT },
+      });
+
+      await publish(created);
+
+      expect(deliveries.map(({ endpointId }) => endpointId)).toEqual([
+        "endpoint_v2",
+      ]);
+      expect(
+        events[0]?.snapshots.map(({ payloadVersion }) => payloadVersion),
+      ).toEqual([2]);
+      expect(snapshotOf(events, 2)?.actor).toEqual(RELEASE_BOT);
+    });
+
+    it("stores one event with one id and a snapshot in each format when both versions match", async () => {
+      const { publish, events, signScreenshotUrl } = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
+        ],
+      });
+
+      await publish(created);
+
+      expect(events).toHaveLength(1);
+      expect(snapshotOf(events, 1)).toMatchObject({
+        id: "evt_1",
+        createdAt: OCCURRED_AT.toISOString(),
+      });
+      expect(snapshotOf(events, 2)).toMatchObject({
+        id: "evt_1",
+        created_at: OCCURRED_AT.toISOString(),
+      });
+      expect(signScreenshotUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends a version 2 endpoint no type outside its catalogue", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({
+            payloadVersion: 2,
+            eventTypes: ["feedback.status_changed"],
+          }),
+        ],
+      });
+
+      expect(await publish(statusChanged)).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it("sends a version 1 endpoint no type outside its two, even one stored on it", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ eventTypes: ["feedback.updated"] })],
+      });
+
+      // A type cast: the publication input only knows the catalogue.
+      expect(
+        await publish({
+          ...created,
+          type: "feedback.updated",
+        } as unknown as typeof created),
+      ).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it("stores nothing when the Feedback is gone before its version 2 read", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
+        ],
+        apiFeedbacks: [],
       });
 
       expect(await publish(created)).toEqual([]);

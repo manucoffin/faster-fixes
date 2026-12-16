@@ -1,3 +1,5 @@
+import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import type { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
 import type { WebhookEventType } from "../_types/webhook-event-type";
 
@@ -54,6 +56,20 @@ export type PublishedDelivery = { deliveryId: string; endpointId: string };
 export type WebhookEventStore = {
   /** The Feedback with its Project, Video and transcript, null when gone. */
   findFeedback(feedbackId: string): Promise<PublishableFeedback | null>;
+  /**
+   * The Feedback as API v2 returns it, with the Screenshot link the
+   * publication signed and `dashboard_url` on `baseUrl`; null when gone.
+   */
+  readApiFeedback(input: {
+    feedbackId: string;
+    screenshotUrl: string | null;
+    baseUrl: string;
+  }): Promise<ApiV2Feedback | null>;
+  /**
+   * Who created the Feedback, from its creation's Activity entry with the
+   * name of that time; null without one.
+   */
+  findCreationActor(feedbackId: string): Promise<ApiV2Actor | null>;
   /** Whether a Webhook event of the type already exists for the Feedback. */
   hasWebhookEvent(input: {
     feedbackId: string;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 
 // The catalogue of Webhook event types (CONTEXT.md). An endpoint chooses its
 // types from it explicitly: there is no "all" value, so a type added here
@@ -8,3 +9,27 @@ export const WebhookEventTypeEnum = z.enum([
   "feedback.created",
   "feedback.status_changed",
 ]);
+
+/**
+ * The types each Payload version sends. Version 1 is frozen at its two;
+ * version 2 grows as each type gets its version 2 body. A version with no
+ * entry sends nothing.
+ */
+const WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION: Partial<
+  Record<number, readonly WebhookEventType[]>
+> = {
+  1: ["feedback.created", "feedback.status_changed"],
+  2: ["feedback.created"],
+};
+
+/** Whether an endpoint of that Payload version may receive the type. */
+export function isInPayloadVersionCatalogue(
+  payloadVersion: number,
+  type: string,
+): boolean {
+  return (
+    WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION[payloadVersion]?.some(
+      (catalogued) => catalogued === type,
+    ) ?? false
+  );
+}

@@ -1,0 +1,86 @@
+import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
+
+type ApiV2Attachment = ApiV2Feedback["attachments"][number];
+type ApiV2Recording = NonNullable<ApiV2Feedback["recording"]>;
+
+/**
+ * The v2 `Feedback` as a payload carries it. A payload is stored and sent
+ * again for days, so the short-lived links are `null` (the API gives a fresh
+ * one) and the Feedback link, a secret, is never published.
+ */
+export type PublishedApiFeedback = Omit<
+  ApiV2Feedback,
+  "attachments" | "recording" | "feedback_link"
+> & {
+  attachments: (Omit<ApiV2Attachment, "url" | "url_expires_at"> & {
+    url: null;
+    url_expires_at: null;
+  })[];
+  recording: (Omit<ApiV2Recording, "url"> & { url: null }) | null;
+  feedback_link: null;
+};
+
+/**
+ * The API's Feedback with the four values a payload neutralises:
+ * `screenshot_url` is already signed for seven days by the publication; each
+ * Attachment's `url` and `url_expires_at`, the Recording's `url` and
+ * `feedback_link` are `null`.
+ */
+export function toPublishedApiFeedback(
+  feedback: ApiV2Feedback,
+): PublishedApiFeedback {
+  return {
+    ...feedback,
+    attachments: feedback.attachments.map((attachment) => ({
+      ...attachment,
+      url: null,
+      url_expires_at: null,
+    })),
+    recording: feedback.recording && { ...feedback.recording, url: null },
+    feedback_link: null,
+  };
+}
+
+type BuildWebhookEventPayloadVersion2Input = {
+  /** The Feedback as API v2 returns it, its Screenshot signed for the event. */
+  feedback: ApiV2Feedback;
+  organizationId: string;
+  /** Who made the change, with the name of that time. */
+  actor: ApiV2Actor;
+  event: {
+    /** The Webhook event's public id, `evt_…`. */
+    id: string;
+    type: "feedback.created";
+    /** When the thing happened, not when it is published or sent. */
+    occurredAt: Date;
+  };
+};
+
+/**
+ * The body of a Webhook event in Payload version 2: an envelope naming the
+ * Actor around the Feedback as API v2 returns it. Every key is always
+ * present, `null` without a value.
+ */
+export function buildWebhookEventPayloadVersion2({
+  feedback,
+  organizationId,
+  actor,
+  event,
+}: BuildWebhookEventPayloadVersion2Input) {
+  const omitted: string[] = [];
+  return {
+    id: event.id,
+    type: event.type,
+    created_at: event.occurredAt.toISOString(),
+    organization: { id: organizationId },
+    project: { id: feedback.project.id, name: feedback.project.name },
+    actor,
+    data: { feedback: toPublishedApiFeedback(feedback) },
+    omitted,
+  };
+}
+
+export type WebhookEventPayloadVersion2 = ReturnType<
+  typeof buildWebhookEventPayloadVersion2
+>;

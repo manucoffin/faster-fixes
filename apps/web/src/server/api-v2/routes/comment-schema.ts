@@ -87,7 +87,7 @@ export const ActorSchema = z
       "Who or what made a change: a Member (`user`), the Reviewer (`reviewer`), an API token (`api`), a Tracker sync (`tracker`) or Faster Fixes itself (`system`).",
   });
 
-type ApiV2Actor = z.infer<typeof ActorSchema>;
+export type ApiV2Actor = z.infer<typeof ActorSchema>;
 
 export const CommentVisibilitySchema = z
   .enum(["internal", "reviewer"])

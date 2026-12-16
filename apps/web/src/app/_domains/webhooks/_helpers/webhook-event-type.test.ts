@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { WebhookEventTypeEnum } from "./webhook-event-type";
+import {
+  isInPayloadVersionCatalogue,
+  WebhookEventTypeEnum,
+} from "./webhook-event-type";
 
 describe("WebhookEventTypeEnum", () => {
   it("holds the two Webhook event types of the catalogue", () => {
@@ -16,4 +19,26 @@ describe("WebhookEventTypeEnum", () => {
       expect(WebhookEventTypeEnum.safeParse(type).success).toBe(false);
     },
   );
+});
+
+describe("isInPayloadVersionCatalogue", () => {
+  it.each(["feedback.created", "feedback.status_changed"])(
+    "sends %s to a version 1 endpoint",
+    (type) => {
+      expect(isInPayloadVersionCatalogue(1, type)).toBe(true);
+    },
+  );
+
+  it("sends feedback.created to a version 2 endpoint", () => {
+    expect(isInPayloadVersionCatalogue(2, "feedback.created")).toBe(true);
+  });
+
+  it.each([
+    [1, "feedback.updated"],
+    [1, "comment.created"],
+    [2, "feedback.updated"],
+    [3, "feedback.created"],
+  ])("sends nothing to a version %i endpoint for %s", (version, type) => {
+    expect(isInPayloadVersionCatalogue(version, type)).toBe(false);
+  });
 });
