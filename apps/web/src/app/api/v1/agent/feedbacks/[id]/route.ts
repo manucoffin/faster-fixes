@@ -20,10 +20,11 @@ import {
   GetFeedbackQuerySchema,
 } from "../../_services/agent.schema";
 import { requireAgentAuth } from "../../_services/require-agent-auth";
+import { withApiV1Deprecation } from "../../_helpers/with-api-v1-deprecation";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, context: RouteContext) {
+async function getFeedbackV1(req: NextRequest, context: RouteContext) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
@@ -86,3 +87,5 @@ export async function GET(req: NextRequest, context: RouteContext) {
     return response;
   }
 }
+
+export const GET = withApiV1Deprecation(getFeedbackV1);

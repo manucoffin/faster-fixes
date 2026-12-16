@@ -7,6 +7,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
@@ -18,6 +22,15 @@ import {
   PROJECT_ID,
   resetAgentApiDoubles,
 } from "../../../_helpers/agent-api-test-doubles";
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../../../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } =
@@ -375,5 +388,22 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
         },
       },
     ]);
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/feedbacks/[id]/status", () => {
+  it("carries Deprecation, Sunset and the guide's Link once the dates are set", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+
+    const response = await POST(
+      agentRequest(STATUS_URL, {
+        method: "POST",
+        body: { status: "resolved" },
+      }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
   });
 });

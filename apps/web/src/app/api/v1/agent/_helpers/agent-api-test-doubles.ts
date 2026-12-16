@@ -147,6 +147,13 @@ export const videoFeedbackRow = {
 };
 
 export const getSignedAssetUrlDouble = vi.fn();
+/** The dates of the end of v1: unset unless a test sets them. */
+export const getApiV1DeprecationDouble = vi.fn();
+/** Dates a test sets to see what v1 announces once its end is dated. */
+export const API_V1_DEPRECATION = {
+  deprecatedAt: new Date("2027-01-12T00:00:00.000Z"),
+  sunsetAt: new Date("2028-01-12T00:00:00.000Z"),
+};
 export const inngestSendDouble = vi.fn();
 
 /**
@@ -176,6 +183,7 @@ export function resetAgentApiDoubles() {
   allowRateLimit();
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
+  getApiV1DeprecationDouble.mockReturnValue(null);
   inngestSendDouble.mockResolvedValue(undefined);
 
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -222,4 +230,20 @@ export function agentRequest(url: string, init: AgentRequestInit = {}) {
     headers,
     body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
+}
+
+/** The three headers every v1 response carries once `API_V1_DEPRECATION` is set. */
+export const API_V1_DEPRECATION_HEADERS = {
+  deprecation: "@1799712000",
+  sunset: "Wed, 12 Jan 2028 00:00:00 GMT",
+  link: '<https://www.faster-fixes.com/docs/api-reference/migrate-from-v1>; rel="deprecation"; type="text/html"',
+};
+
+/** The deprecation headers of a response, `null` for each one it lacks. */
+export function deprecationHeadersOf(response: Response) {
+  return {
+    deprecation: response.headers.get("deprecation"),
+    sunset: response.headers.get("sunset"),
+    link: response.headers.get("link"),
+  };
 }

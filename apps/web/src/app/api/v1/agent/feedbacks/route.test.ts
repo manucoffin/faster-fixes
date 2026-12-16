@@ -9,6 +9,10 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
   AGENT_TOKEN_ID,
   agentRequest,
@@ -31,6 +35,15 @@ import {
 
 const FREE_PLAN_FEEDBACK_LIMIT =
   PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } = await import("../_helpers/agent-api-test-doubles");
@@ -1029,5 +1042,75 @@ describe("/api/v1/agent/feedbacks under the token rules", () => {
     const response = await GET(agentRequest(LIST_URL));
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/feedbacks", () => {
+  beforeEach(() => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+  });
+
+  it("carries Deprecation, Sunset and the guide's Link on a success", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries them on a 401, with the body unchanged", async () => {
+    const response = await GET(agentRequest(LIST_URL, { token: null }));
+
+    expect(response.status).toBe(401);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("carries them on a 403", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:create"]),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(403);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries them on a 429, beside its retry headers", async () => {
+    blockRateLimit();
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(429);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+    expect(response.headers.get("retry-after")).not.toBeNull();
+  });
+
+  it("carries them on a refused creation", async () => {
+    const response = await POST(
+      agentRequest(CREATE_URL, { method: "POST", rawBody: "{" }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries none of them while the dates are unset", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(null);
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual({
+      deprecation: null,
+      sunset: null,
+      link: null,
+    });
   });
 });

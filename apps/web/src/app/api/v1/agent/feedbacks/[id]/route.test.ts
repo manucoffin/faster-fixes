@@ -5,6 +5,10 @@ import type { GetFeedbackOutput } from "@/app/_domains/feedback/_services/get-fe
 import type { toLegacyFeedbackDescription } from "@/app/_domains/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
@@ -17,6 +21,15 @@ import {
   VIDEO_ID,
   videoFeedbackRow,
 } from "../../_helpers/agent-api-test-doubles";
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } =
@@ -813,5 +826,16 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
       "This instance does not transcribe narrated Recordings.",
     );
     expect(markdown).not.toContain("said ");
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/feedbacks/[id]", () => {
+  it("carries Deprecation, Sunset and the guide's Link once the dates are set", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+
+    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
   });
 });

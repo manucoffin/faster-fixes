@@ -24,6 +24,8 @@ import { UpdateAgentTokenDialog } from "./update-agent-token-dialog.client";
 
 type AgentTokenItemProps = {
   token: ListAgentTokensOutput[number];
+  /** Set once the end of v1 is dated, for a token that still calls it. */
+  marksV1Call: boolean;
 };
 
 const STATE_BADGES = {
@@ -47,7 +49,7 @@ function formatCoverage(coverage: AgentTokenCoverage): string {
   return coverage.projects.map((project) => project.name).join(", ");
 }
 
-export function AgentTokenItem({ token }: AgentTokenItemProps) {
+export function AgentTokenItem({ token, marksV1Call }: AgentTokenItemProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: activeOrg } = useActiveOrganization();
@@ -111,6 +113,14 @@ export function AgentTokenItem({ token }: AgentTokenItemProps) {
       </div>
 
       <div className="flex items-center gap-2">
+        {marksV1Call && (
+          <Badge
+            variant="outline"
+            title="Called REST API v1 in the last 90 days."
+          >
+            Calls v1
+          </Badge>
+        )}
         <Badge variant={STATE_BADGES[token.state].variant}>
           {STATE_BADGES[token.state].label}
         </Badge>
