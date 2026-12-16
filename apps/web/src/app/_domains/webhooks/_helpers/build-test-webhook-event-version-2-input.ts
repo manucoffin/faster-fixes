@@ -98,6 +98,7 @@ function toEventFacts(
           due_date: { from: null, to: dueDate },
           labels: { added: ["label_sample"], removed: ["label_sample_old"] },
           awaiting_reply: { from: true, to: false },
+          description: true,
         },
         labelIds: ["label_sample"],
       };

@@ -92,6 +92,7 @@ describe("buildTestWebhookEventVersion2Input", () => {
         due_date: { from: null, to: payload.data.feedback.due_date },
         labels: { added: ["label_sample"], removed: ["label_sample_old"] },
         awaiting_reply: { from: true, to: false },
+        description: true,
       },
     });
     expect(payload.data.feedback).toMatchObject({

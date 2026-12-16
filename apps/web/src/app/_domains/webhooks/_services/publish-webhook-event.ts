@@ -14,7 +14,9 @@ import {
   type WebhookEventVersion2Facts,
 } from "../_helpers/build-webhook-event-payload-version-2";
 import {
+  type NamedFeedbackUpdateActor,
   type NamedStatusChangeActor,
+  toFeedbackUpdateWebhookActor,
   toStatusChangeWebhookActor,
 } from "../_helpers/to-webhook-actor";
 import { generateWebhookEventId } from "../_helpers/generate-webhook-event-id";
@@ -83,6 +85,7 @@ function toFeedbackChanges({
   dueDate,
   labels,
   awaitingReply,
+  description,
 }: FeedbackUpdateChanges): FeedbackChanges {
   return {
     ...(assignee && { assignee }),
@@ -92,6 +95,7 @@ function toFeedbackChanges({
       labels: { added: labels.added, removed: labels.removed },
     }),
     ...(awaitingReply && { awaiting_reply: awaitingReply }),
+    ...(description && { description }),
   };
 }
 
@@ -134,7 +138,7 @@ async function readVersion2Facts(
           changes: toFeedbackChanges(event.changes),
           labelIds: event.changes.labels?.labelIds,
         },
-        actor: toStatusChangeWebhookActor(event.changedBy),
+        actor: toFeedbackUpdateWebhookActor(event.changedBy),
       };
     case "comment.created": {
       const read = await store.readApiComment({
@@ -206,6 +210,7 @@ type FeedbackUpdateChanges = {
   dueDate?: FromTo<string | null>;
   labels?: { added: string[]; removed: string[]; labelIds: string[] };
   awaitingReply?: { from: true; to: false };
+  description?: true;
 };
 
 /** What happened to the Feedback, as the internal event reported it. */
@@ -227,7 +232,7 @@ type PublishedEventFacts = {
   | {
       type: "feedback.updated";
       /** Who made the change, with the name of that time. */
-      changedBy: Extract<NamedStatusChangeActor, { kind: "user" | "api" }>;
+      changedBy: NamedFeedbackUpdateActor;
       changes: FeedbackUpdateChanges;
     }
   | {

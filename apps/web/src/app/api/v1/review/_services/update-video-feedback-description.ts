@@ -1,5 +1,9 @@
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { type ActorOf, toActivityEntryRow } from "@/app/_domains/feedback";
+import {
+  announceFeedbackUpdate,
+  type FeedbackUpdate,
+} from "@/app/_domains/feedback/_services/_announce-feedback-update";
 import { prisma } from "@workspace/db";
 import {
   reviewFeedbackSelect,
@@ -18,15 +22,25 @@ type UpdateVideoFeedbackDescriptionInput = {
  * Rewrites the Description of a Feedback the route already resolved through
  * `findOwnNewVideoFeedback`, so this write applies no access rule of its own.
  * A changed Description records `feedback.description_edited`, the fact
- * only, in the same transaction; the same text records nothing.
+ * only, in the same transaction, and is announced for `feedback.updated`;
+ * the same text records nothing.
  */
-export async function updateVideoFeedbackDescription({
-  feedbackId,
-  description,
-  actor,
-  actorName,
-}: UpdateVideoFeedbackDescriptionInput) {
-  const { screenshot, ...row } = await prisma.$transaction(async (tx) => {
+export async function updateVideoFeedbackDescription(
+  {
+    feedbackId,
+    description,
+    actor,
+    actorName,
+  }: UpdateVideoFeedbackDescriptionInput,
+  db: typeof prisma = prisma,
+  announceUpdate: (
+    data: FeedbackUpdate,
+  ) => Promise<unknown> = announceFeedbackUpdate,
+) {
+  const {
+    updated: { screenshot, ...row },
+    descriptionEdited,
+  } = await db.$transaction(async (tx) => {
     const previous = await tx.feedback.findUnique({
       where: { id: feedbackId },
       select: { description: true },
@@ -36,7 +50,9 @@ export async function updateVideoFeedbackDescription({
       data: { description },
       select: reviewFeedbackSelect,
     });
-    if (previous && previous.description !== description) {
+    const descriptionEdited =
+      previous !== null && previous.description !== description;
+    if (descriptionEdited) {
       await tx.activityEntry.create({
         data: {
           feedbackId,
@@ -49,8 +65,17 @@ export async function updateVideoFeedbackDescription({
         },
       });
     }
-    return updated;
+    return { updated, descriptionEdited };
   });
+
+  if (descriptionEdited) {
+    // The write is done: a lost announcement never fails it.
+    await announceUpdate({
+      feedbackId,
+      changedBy: { ...actor, name: actorName },
+      changes: { description: true },
+    }).catch(() => {});
+  }
 
   return toReviewFeedbackItem(
     row,

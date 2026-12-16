@@ -115,6 +115,12 @@ export const feedbackUpdatedEvent = eventType("feedback/updated", {
         apiTokenId: z.string(),
         name: z.string(),
       }),
+      // A Reviewer edits the Description, from the Widget or a Video review.
+      z.object({
+        kind: z.literal("reviewer"),
+        reviewerId: z.string(),
+        name: z.string(),
+      }),
     ]),
     changes: z.object({
       // Member ids.
@@ -133,6 +139,8 @@ export const feedbackUpdatedEvent = eventType("feedback/updated", {
       awaitingReply: z
         .object({ from: z.literal(true), to: z.literal(false) })
         .optional(),
+      // The fact only: the new text is read with the Feedback.
+      description: z.literal(true).optional(),
     }),
   }),
 });

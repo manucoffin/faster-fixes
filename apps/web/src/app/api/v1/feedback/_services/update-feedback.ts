@@ -1,6 +1,10 @@
 import { type ActorOf, toActivityEntryRow } from "@/app/_domains/feedback";
 import { freeAttachmentFiles } from "@/server/storage/attachment-files";
 import { removeFeedbackAttachments } from "@/app/_domains/feedback/_services/_attachment-remove";
+import {
+  announceFeedbackUpdate,
+  type FeedbackUpdate,
+} from "@/app/_domains/feedback/_services/_announce-feedback-update";
 import { prisma } from "@workspace/db";
 
 type UpdateFeedbackInput = {
@@ -19,16 +23,27 @@ type UpdateFeedbackInput = {
  * Description and removes Attachments, nothing can be added. A changed
  * Description records `feedback.description_edited`, the fact only, and each
  * removed Attachment `feedback.attachment_removed`, in the same transaction;
- * the same text records nothing.
+ * the same text records nothing. A changed Description is announced for
+ * `feedback.updated`; a removed Attachment is not.
  */
-export async function updateFeedback({
-  feedbackId,
-  description,
-  removeAttachmentIds = [],
-  actor,
-  actorName,
-}: UpdateFeedbackInput) {
-  const { row: updated, removed } = await prisma.$transaction(async (tx) => {
+export async function updateFeedback(
+  {
+    feedbackId,
+    description,
+    removeAttachmentIds = [],
+    actor,
+    actorName,
+  }: UpdateFeedbackInput,
+  db: typeof prisma = prisma,
+  announceUpdate: (
+    data: FeedbackUpdate,
+  ) => Promise<unknown> = announceFeedbackUpdate,
+) {
+  const {
+    row: updated,
+    removed,
+    descriptionEdited,
+  } = await db.$transaction(async (tx) => {
     const previous = await tx.feedback.findUnique({
       where: { id: feedbackId },
       select: { description: true },
@@ -43,7 +58,9 @@ export async function updateFeedback({
       where: { id: feedbackId },
       data: { description },
     });
-    if (previous && previous.description !== description) {
+    const descriptionEdited =
+      previous !== null && previous.description !== description;
+    if (descriptionEdited) {
       await tx.activityEntry.create({
         data: {
           feedbackId,
@@ -56,10 +73,19 @@ export async function updateFeedback({
         },
       });
     }
-    return { row, removed };
+    return { row, removed, descriptionEdited };
   });
 
-  await freeAttachmentFiles(removed);
+  await freeAttachmentFiles(removed, db);
+
+  if (descriptionEdited) {
+    // The write is done: a lost announcement never fails it.
+    await announceUpdate({
+      feedbackId,
+      changedBy: { ...actor, name: actorName },
+      changes: { description: true },
+    }).catch(() => {});
+  }
 
   return {
     id: updated.id,

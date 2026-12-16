@@ -1,6 +1,4 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
-import { inngest } from "@/server/inngest";
-import { buildEvent, feedbackUpdatedEvent } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 
 import { toActivityEntryRow } from "../_helpers/activity-actor";
@@ -22,6 +20,10 @@ import type {
   ActivityCitedLabel,
   ActivityCitedUser,
 } from "../_types/activity-entry";
+import {
+  announceFeedbackUpdate,
+  type FeedbackUpdate,
+} from "./_announce-feedback-update";
 import { dismissAwaitingReplyState } from "./_awaiting-reply";
 import {
   type CommentWriter,
@@ -115,10 +117,6 @@ async function findTriagedFeedback(
   return { feedback, name };
 }
 
-type FeedbackUpdate = Parameters<
-  typeof buildEvent<typeof feedbackUpdatedEvent>
->[1];
-
 type FeedbackChanges = FeedbackUpdate["changes"];
 
 function toChangedBy(
@@ -152,8 +150,9 @@ export async function updateFeedbackTriage(
     ...writer
   }: UpdateFeedbackTriageInput & CommentWriter,
   db: typeof prisma = prisma,
-  announceUpdate: (data: FeedbackUpdate) => Promise<unknown> = (data) =>
-    inngest.send(buildEvent(feedbackUpdatedEvent, data)),
+  announceUpdate: (
+    data: FeedbackUpdate,
+  ) => Promise<unknown> = announceFeedbackUpdate,
 ) {
   const { feedback, name } = await findTriagedFeedback(db, feedbackId, writer);
   const changes: FeedbackChanges = {};

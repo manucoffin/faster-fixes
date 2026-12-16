@@ -72,3 +72,21 @@ export function toStatusChangeWebhookActor(
       return { type: "tracker", tracker: actor.tracker };
   }
 }
+
+/** The Actor of a `feedback.updated` as the internal event carries it. */
+export type NamedFeedbackUpdateActor = ActorOf<"user" | "api" | "reviewer"> & {
+  /** The display name at the change. */
+  name: string;
+};
+
+/** The v2 `Actor` of a `feedback.updated`, from the internal event's Actor. */
+export function toFeedbackUpdateWebhookActor(
+  actor: NamedFeedbackUpdateActor,
+): ApiV2Actor {
+  return actor.kind === "reviewer"
+    ? {
+        type: "reviewer",
+        reviewer: { id: actor.reviewerId, name: actor.name },
+      }
+    : toStatusChangeWebhookActor(actor);
+}

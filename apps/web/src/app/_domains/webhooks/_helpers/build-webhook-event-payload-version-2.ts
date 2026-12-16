@@ -86,6 +86,8 @@ export type FeedbackChanges = {
   labels?: { added: string[]; removed: string[] };
   /** "No reply needed". */
   awaiting_reply?: { from: true; to: false };
+  /** The Description was rewritten: the fact only, the text is in the Feedback. */
+  description?: true;
 };
 
 /** What happened, as the version 2 envelope reports it. */

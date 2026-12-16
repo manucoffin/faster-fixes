@@ -810,6 +810,38 @@ describe("publishWebhookEvent", () => {
       });
     });
 
+    it("names the Reviewer who edited the Description, the new text in the Feedback", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({
+            payloadVersion: 2,
+            eventTypes: ["feedback.updated"],
+          }),
+        ],
+      });
+
+      await publish({
+        ...feedbackUpdated,
+        changedBy: {
+          kind: "reviewer",
+          reviewerId: "reviewer_1",
+          name: "Dana",
+        },
+        changes: { description: true },
+      });
+
+      expect(events[0]?.snapshots[0]?.payload).toMatchObject({
+        actor: {
+          type: "reviewer",
+          reviewer: { id: "reviewer_1", name: "Dana" },
+        },
+        data: {
+          feedback: { description: buildApiFeedback().description },
+          changes: { description: true },
+        },
+      });
+    });
+
     it("never reaches a version 1 endpoint, even one storing the type", async () => {
       const { publish, events } = setup({
         endpoints: [
