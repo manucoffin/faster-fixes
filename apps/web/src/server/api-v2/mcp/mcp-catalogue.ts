@@ -1,5 +1,9 @@
 import type { McpCaller } from "./authenticate-mcp-caller";
 import type { McpTool } from "./define-mcp-tool";
+import {
+  addInternalNoteTool,
+  replyToReviewerTool,
+} from "./tools/comment-tools";
 import { createFeedbacksTool } from "./tools/create-feedbacks-tool";
 import { getFeedbackTool } from "./tools/get-feedback-tool";
 import { listFeedbacksTool } from "./tools/list-feedbacks-tool";
@@ -20,6 +24,8 @@ export const MCP_CATALOGUE: readonly McpTool[] = [
   updateFeedbackTool,
   updateFeedbackStatusTool,
   createFeedbacksTool,
+  addInternalNoteTool,
+  replyToReviewerTool,
 ];
 
 /**
