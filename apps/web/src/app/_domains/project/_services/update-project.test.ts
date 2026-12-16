@@ -229,6 +229,23 @@ describe("updateProject", () => {
     expect(project.updatedAt).toEqual(new Date("2026-09-14T08:00:00.000Z"));
   });
 
+  // Prisma moves `@updatedAt` only when a column of the Project itself is
+  // written, never for a nested write alone.
+  it("moves the update time when the Widget switch is the only change", async () => {
+    const db = fakeDb();
+
+    await updateProject(
+      { projectId: PROJECT_ID, widgetEnabled: false, ...apiToken },
+      db,
+    );
+
+    expect(db.project.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ updatedAt: expect.any(Date) }),
+      }),
+    );
+  });
+
   it("turns the Widget off on a Project with no stored Widget setting", async () => {
     const db = fakeDb({ widgetConfig: null });
 

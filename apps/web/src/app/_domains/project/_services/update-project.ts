@@ -67,6 +67,8 @@ export async function updateProject(
     where: { id: projectId },
     data: {
       ...data,
+      // Set by hand: a nested write alone does not move `@updatedAt`.
+      updatedAt: new Date(),
       // A Project may have no stored Widget setting yet, so the switch upserts.
       widgetConfig:
         widgetEnabled === undefined
