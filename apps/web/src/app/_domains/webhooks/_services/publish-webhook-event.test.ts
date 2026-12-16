@@ -40,6 +40,7 @@ function buildFeedback(
     browserName: "Chrome",
     browserVersion: "120",
     os: "macOS",
+    origin: "widget",
     metadata: { source: "widget" },
     diagnosticTrail: { console: [], network: [] },
     customMetadata: null,
@@ -69,6 +70,7 @@ function buildEndpoint(
     coversAllProjects: true,
     projectIds: [],
     disabledAt: null,
+    payloadVersion: 1,
     ...overrides,
   };
 }
@@ -198,6 +200,25 @@ describe("publishWebhookEvent", () => {
     await publish(created);
 
     expect(deliveries.map((d) => d.endpointId)).toEqual(["endpoint_enabled"]);
+  });
+
+  it("publishes the creation of a Feedback created through the API to no version 1 endpoint", async () => {
+    const { publish, events } = setup({
+      feedbacks: [buildFeedback({ origin: "api" })],
+    });
+
+    expect(await publish(created)).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it("still publishes the Status changes of a Feedback created through the API", async () => {
+    const { publish, deliveries } = setup({
+      feedbacks: [buildFeedback({ origin: "api" })],
+    });
+
+    await publish(statusChanged);
+
+    expect(deliveries.map((d) => d.endpointId)).toEqual(["endpoint_1"]);
   });
 
   it("shares one Webhook event and one snapshot between matching endpoints", async () => {

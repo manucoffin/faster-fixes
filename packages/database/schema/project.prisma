@@ -121,8 +121,9 @@ model Feedback {
 
   status      String  @default("new")
   description String
-  // Where the Feedback came from: "widget", "video" or "import". Set by every
-  // creation path, never changed. No default, so a new path must choose one.
+  // Where the Feedback came from: "widget", "video", "import" or "api" (one
+  // report created for a Reviewer through API v2). Set by every creation
+  // path, never changed. No default, so a new path must choose one.
   origin      String
   pageUrl     String?
 

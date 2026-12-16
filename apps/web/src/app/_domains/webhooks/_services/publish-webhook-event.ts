@@ -44,10 +44,23 @@ type PublishWebhookEventDependencies = {
 
 function matchesWebhookEvent(
   endpoint: PublishableWebhookEndpoint,
-  { type, projectId }: { type: WebhookEventType; projectId: string },
+  {
+    type,
+    projectId,
+    origin,
+  }: { type: WebhookEventType; projectId: string; origin: string },
 ) {
   if (endpoint.disabledAt !== null) return false;
   if (!endpoint.eventTypes.includes(type)) return false;
+  // Version 1's rules are frozen: a Feedback created through the API did not
+  // exist when they were written, so its creation never reaches one.
+  if (
+    type === "feedback.created" &&
+    origin === "api" &&
+    endpoint.payloadVersion === 1
+  ) {
+    return false;
+  }
   // A chosen list with no Project left matches nothing (ADR-0030).
   return endpoint.coversAllProjects || endpoint.projectIds.includes(projectId);
 }
@@ -91,7 +104,11 @@ export async function publishWebhookEvent(
   const endpoints = await store.listEndpoints(organizationId);
   const endpointIds = endpoints
     .filter((endpoint) =>
-      matchesWebhookEvent(endpoint, { type: event.type, projectId }),
+      matchesWebhookEvent(endpoint, {
+        type: event.type,
+        projectId,
+        origin: feedback.origin,
+      }),
     )
     .map((endpoint) => endpoint.id);
   if (endpointIds.length === 0) return [];

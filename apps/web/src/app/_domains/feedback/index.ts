@@ -116,3 +116,7 @@ export {
 export { formatConversationMarkdown } from "./_helpers/format-conversation-markdown";
 export { formatAttachmentsMarkdown } from "./_helpers/format-attachments-markdown";
 export { buildFeedbackLinkUrl } from "./_helpers/feedback-link";
+export {
+  FeedbackReviewerInactiveError,
+  FeedbackReviewerNotAllowedError,
+} from "./_helpers/feedback-reviewer-refusal";

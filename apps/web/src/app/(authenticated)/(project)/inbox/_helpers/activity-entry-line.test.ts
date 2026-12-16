@@ -260,7 +260,7 @@ describe("describeActivityEntry", () => {
 
   it("says where a Feedback came from", () => {
     const created = (
-      origin: "widget" | "video" | "import",
+      origin: "widget" | "video" | "import" | "api",
       actor: ConversationActivityEntry["actor"],
     ): ConversationActivityEntry => ({
       id: "c",
@@ -282,6 +282,11 @@ describe("describeActivityEntry", () => {
         created("import", { kind: "api", name: "Migration script" }),
       ),
     ).toBe("Imported via API · Migration script");
+    expect(
+      describeActivityEntry(
+        created("api", { kind: "api", name: "Support desk" }),
+      ),
+    ).toBe("Created through the API · Support desk");
   });
 });
 

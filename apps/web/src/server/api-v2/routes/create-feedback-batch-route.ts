@@ -17,6 +17,10 @@ import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import { CommentAttachmentIdsSchema } from "./create-comment-route";
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import { FeedbackSchema } from "./feedback-schema";
+import {
+  FEEDBACK_REPORT_FIELDS,
+  refineReportDescription,
+} from "./feedback-report-fields";
 
 const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
@@ -26,38 +30,16 @@ export const FEEDBACK_BATCH_MAX_ITEMS = 100;
 
 const FeedbackBatchItemSchema = z
   .object({
-    description: z.string().trim().openapi({
-      description:
-        "What the Reviewer reported. Required, and not blank, unless `attachments` names at least one Attachment.",
-      example: "The save button does nothing.",
-    }),
-    page_url: z.url().openapi({
-      description: "The page the Feedback is about.",
-      example: "https://client.example/settings",
-    }),
+    ...FEEDBACK_REPORT_FIELDS,
     // Rebuilt on this zod: the domain's enum lacks the `openapi` extension.
     status: z.enum(FeedbackStatusEnum.options).optional().openapi({
       description: "The Status to import it with. Defaults to `new`.",
       example: "new",
     }),
-    selector: z.string().optional().openapi({
-      description: "The CSS selector of the element the Feedback points at.",
-    }),
-    click_x: z.number().optional(),
-    click_y: z.number().optional(),
-    browser_name: z.string().optional(),
-    browser_version: z.string().optional(),
-    os: z.string().optional(),
-    viewport_width: z.number().int().optional(),
-    viewport_height: z.number().int().optional(),
     created_at: z.iso.datetime().optional().openapi({
       description:
         "ISO 8601. The date the source tool recorded, kept on migration. Defaults to now.",
       example: "2026-10-02T08:15:00.000Z",
-    }),
-    metadata: z.record(z.string(), z.unknown()).optional().openapi({
-      description:
-        "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only.",
     }),
     attachments: CommentAttachmentIdsSchema.optional().openapi({
       description:
@@ -66,17 +48,7 @@ const FeedbackBatchItemSchema = z
     }),
   })
   .strict()
-  .superRefine(({ description, attachments = [] }, ctx) => {
-    // The service holds the same rule; here it is pointed at the field.
-    if (attachments.length === 0 && description.length === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["description"],
-        message: "Write a description, or attach at least one Attachment.",
-        params: { code: "blank" },
-      });
-    }
-  })
+  .superRefine(refineReportDescription)
   .openapi("FeedbackBatchItem");
 
 const FeedbackBatchCreateSchema = z

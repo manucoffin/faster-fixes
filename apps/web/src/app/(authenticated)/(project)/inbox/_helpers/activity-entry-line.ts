@@ -11,6 +11,7 @@ const CREATION_BY_ORIGIN = {
   widget: "Sent from the Widget",
   video: "Left on the Video",
   import: "Imported",
+  api: "Created through the API",
 } as const;
 
 const COMMENT_KIND_BY_VISIBILITY = {
@@ -28,6 +29,10 @@ const ISSUE_BY_TRACKER = {
 
 /** The system line of one Activity entry, naming its Actor. */
 export function describeActivityEntry(entry: ConversationActivityEntry) {
+  // The line already says "through the API": "via API" would say it twice.
+  if (entry.type === "feedback.created" && entry.data.origin === "api") {
+    return `${describeChange(entry)} · ${entry.actor.name}`;
+  }
   return `${describeChange(entry)} ${describeActor(entry.actor)}`;
 }
 

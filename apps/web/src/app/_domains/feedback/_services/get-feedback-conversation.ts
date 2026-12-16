@@ -23,7 +23,7 @@ import type { GetFeedbackConversationInput } from "./get-feedback-conversation.s
 // Signed like the Screenshot: the inbox reads the conversation again as it is used.
 const INBOX_ATTACHMENT_URL_EXPIRES_IN = 3600;
 
-const FeedbackOriginEnum = z.enum(["widget", "video", "import"]);
+const FeedbackOriginEnum = z.enum(["widget", "video", "import", "api"]);
 const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
 
 const CitedUserSchema = z

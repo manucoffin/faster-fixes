@@ -15,6 +15,11 @@ import {
   postComment,
 } from "./routes/create-comment-route";
 import {
+  createFeedbackRoute,
+  feedbackLocation,
+  postFeedback,
+} from "./routes/create-feedback-route";
+import {
   createFeedbackBatchRoute,
   importFeedbackBatch,
 } from "./routes/create-feedback-batch-route";
@@ -269,6 +274,14 @@ apiV2App.openapi(updateFeedbackRoute, async (c) => {
     apiToken,
   );
   return c.json(feedbackSerializerFor(apiToken)(feedback), 200);
+});
+
+apiV2App.openapi(createFeedbackRoute, async (c) => {
+  const apiToken = c.get("apiToken");
+  const feedback = await postFeedback(c.req.valid("json"), apiToken);
+  return c.json(feedbackSerializerFor(apiToken)(feedback), 201, {
+    Location: feedbackLocation(feedback.item.id),
+  });
 });
 
 apiV2App.openapi(createFeedbackBatchRoute, async (c) => {

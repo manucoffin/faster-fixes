@@ -7,7 +7,11 @@ import type { WebhookEventType } from "../_types/webhook-event-type";
  */
 export type PublishableFeedback = Parameters<
   typeof buildWebhookEventPayload
->[0]["feedback"] & { screenshot: { key: string } | null };
+>[0]["feedback"] & {
+  /** Where the Feedback came from: one created through the API skips version 1. */
+  origin: string;
+  screenshot: { key: string } | null;
+};
 
 /** What matching needs of a Webhook endpoint. Never its health fields. */
 export type PublishableWebhookEndpoint = {
@@ -18,6 +22,8 @@ export type PublishableWebhookEndpoint = {
   /** The chosen list, ignored when it covers every Project. */
   projectIds: string[];
   disabledAt: Date | null;
+  /** The shape of the body it receives. */
+  payloadVersion: number;
 };
 
 /** A Webhook event as stored with its snapshot and its Deliveries. */

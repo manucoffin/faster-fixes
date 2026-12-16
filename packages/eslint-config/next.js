@@ -390,6 +390,7 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/get-feedback-route.ts",
   "**/src/server/api-v2/routes/list-feedbacks-route.ts",
   "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-route.ts",
   "**/src/server/api-v2/routes/get-organization-route.ts",
   "**/src/server/api-v2/routes/list-videos-route.ts",
   "**/src/server/api-v2/routes/get-video-route.ts",

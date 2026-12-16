@@ -64,12 +64,14 @@ export function inMemoryWebhookEventStore({
               coversAllProjects,
               projectIds,
               disabledAt,
+              payloadVersion,
             }) => ({
               id,
               eventTypes: [...eventTypes],
               coversAllProjects,
               projectIds: [...projectIds],
               disabledAt,
+              payloadVersion,
             }),
           ),
       );

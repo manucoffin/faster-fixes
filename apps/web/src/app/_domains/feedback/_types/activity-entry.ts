@@ -24,7 +24,7 @@ export type ActivityCitedIssue = {
 };
 
 /** Where a Feedback came from, as stored on it. */
-export type FeedbackOrigin = "widget" | "video" | "import";
+export type FeedbackOrigin = "widget" | "video" | "import" | "api";
 
 /** The data each Activity entry type carries, by type. */
 export type ActivityEntryDataByType = {

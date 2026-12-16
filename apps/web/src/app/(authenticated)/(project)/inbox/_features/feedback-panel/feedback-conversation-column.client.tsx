@@ -39,7 +39,8 @@ export function FeedbackConversationColumn({
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
         <h3 className="text-sm font-semibold">Conversation</h3>
         {/* A Video's Feedback has its Share link; an imported one no link. */}
-        {conversationQuery.data?.feedback.origin === "widget" && (
+        {(conversationQuery.data?.feedback.origin === "widget" ||
+          conversationQuery.data?.feedback.origin === "api") && (
           <CopyFeedbackLink feedbackId={feedbackId} kind="feedback" />
         )}
         {conversationQuery.data?.feedback.origin === "video" && (

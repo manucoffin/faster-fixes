@@ -1729,6 +1729,75 @@
         },
         "additionalProperties": false
       },
+      "FeedbackCreate": {
+        "type": "object",
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the Reviewer who gave the report. The Feedback goes into their Project. They must be active and come from the website: a Reviewer created by a Video or an import is refused.",
+            "example": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e"
+          },
+          "description": {
+            "type": "string",
+            "description": "What the Reviewer reported. Required, and not blank, unless `attachments` names at least one Attachment.",
+            "example": "The save button does nothing."
+          },
+          "page_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The page the Feedback is about.",
+            "example": "https://client.example/settings"
+          },
+          "selector": {
+            "type": "string",
+            "description": "The CSS selector of the element the Feedback points at."
+          },
+          "click_x": {
+            "type": "number"
+          },
+          "click_y": {
+            "type": "number"
+          },
+          "browser_name": {
+            "type": "string"
+          },
+          "browser_version": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "viewport_width": {
+            "type": "integer"
+          },
+          "viewport_height": {
+            "type": "integer"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Page context, stored as `metadata`. An area Selection is dropped: the API creates an element Selection only."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "description": "The ids of Attachments the calling token uploaded and completed, 5 at most, each attached once. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere `attachment_already_attached`; nothing is stored when one fails.",
+            "example": [
+              "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
+            ]
+          }
+        },
+        "required": [
+          "reviewer",
+          "description",
+          "page_url"
+        ],
+        "additionalProperties": false
+      },
       "FeedbackBatch": {
         "type": "object",
         "properties": {
@@ -1797,17 +1866,6 @@
             "description": "The page the Feedback is about.",
             "example": "https://client.example/settings"
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "new",
-              "in_progress",
-              "resolved",
-              "archived"
-            ],
-            "description": "The Status to import it with. Defaults to `new`.",
-            "example": "new"
-          },
           "selector": {
             "type": "string",
             "description": "The CSS selector of the element the Feedback points at."
@@ -1833,16 +1891,27 @@
           "viewport_height": {
             "type": "integer"
           },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Page context, stored as `metadata`. An area Selection is dropped: the API creates an element Selection only."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "resolved",
+              "archived"
+            ],
+            "description": "The Status to import it with. Defaults to `new`.",
+            "example": "new"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
             "description": "ISO 8601. The date the source tool recorded, kept on migration. Defaults to now.",
             "example": "2026-10-02T08:15:00.000Z"
-          },
-          "metadata": {
-            "type": "object",
-            "additionalProperties": {},
-            "description": "Page context, stored as `metadata`. An area Selection is dropped: an import creates an element Selection only."
           },
           "attachments": {
             "type": "array",
@@ -5459,6 +5528,295 @@
           },
           "403": {
             "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Create a Feedback",
+        "description": "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "reviewer": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                "description": "The save button does nothing.",
+                "page_url": "https://client.example/settings"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Feedback is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`, and creates nothing.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Feedback.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/feedbacks/11111111-1111-4111-8111-111111111111"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "status": "new",
+                  "description": "The save button does nothing.",
+                  "project": {
+                    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                    "name": "Marketing site"
+                  },
+                  "reviewer": {
+                    "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                    "name": "Dana"
+                  },
+                  "video_id": null,
+                  "page_url": "https://client.example/settings",
+                  "selection": null,
+                  "selector": "#save",
+                  "click_x": 412,
+                  "click_y": 230,
+                  "viewport_width": 1280,
+                  "viewport_height": 800,
+                  "browser_name": "Chrome",
+                  "browser_version": "142",
+                  "os": "macOS",
+                  "screenshot_url": "https://assets.example/screenshots/abc.png",
+                  "metadata": {
+                    "elementDescription": "button \"Save\""
+                  },
+                  "attachments": [],
+                  "diagnostic_trail": {
+                    "console": [
+                      {
+                        "level": "error",
+                        "message": "Save failed",
+                        "occurred_at": "2026-11-04T09:12:30.000Z",
+                        "count": 1
+                      }
+                    ],
+                    "network": [
+                      {
+                        "method": "POST",
+                        "url": "https://client.example/api/settings",
+                        "status": 500,
+                        "duration_ms": 120,
+                        "occurred_at": "2026-11-04T09:12:29.880Z"
+                      }
+                    ],
+                    "left_out": null
+                  },
+                  "custom_metadata": {
+                    "plan": "pro"
+                  },
+                  "recording": null,
+                  "assignee": null,
+                  "labels": [],
+                  "priority": null,
+                  "due_date": null,
+                  "awaiting_reply": false,
+                  "awaiting_reply_since": null,
+                  "feedback_link": null,
+                  "created_at": "2026-11-04T09:12:33.000Z",
+                  "updated_at": "2026-11-05T14:02:10.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field such as `status` or `created_at`, a blank `description` with no Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). A deactivated Reviewer answers `reviewer_inactive` on `reviewer`, one created by a Video or an import `reviewer_not_allowed`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:write` (`insufficient_scope`), or the creation would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Reviewer with this id in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
