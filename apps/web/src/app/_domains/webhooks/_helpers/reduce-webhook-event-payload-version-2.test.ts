@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ApiV2Comment } from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 
 import { buildWebhookEventPayloadVersion2 } from "./build-webhook-event-payload-version-2";
@@ -98,6 +99,34 @@ function payloadWith(sizes: Sizes) {
   });
 }
 
+/** A `comment.created` whose Feedback and Comment hold texts of the given sizes. */
+function commentPayloadWith(sizes: Sizes & { commentBody?: string }) {
+  const { commentBody = "Fixed on staging.", ...feedbackSizes } = sizes;
+  const comment: ApiV2Comment = {
+    id: "comment_1",
+    feedback_id: "feedback_1",
+    visibility: "internal",
+    body: commentBody,
+    author: { type: "user", user: { id: "member_1", name: "Alex Martin" } },
+    attachments: [],
+    edited_at: null,
+    notified_at: null,
+    created_at: "2026-03-04T05:06:07.000Z",
+    updated_at: "2026-03-04T05:06:07.000Z",
+  };
+  return buildWebhookEventPayloadVersion2({
+    feedback: apiFeedbackWith(feedbackSizes),
+    organizationId: "org_1",
+    actor: comment.author,
+    event: {
+      id: "evt_1",
+      type: "comment.created",
+      occurredAt: new Date("2026-03-04T05:06:07.000Z"),
+      comment,
+    },
+  });
+}
+
 function bytes(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
@@ -165,6 +194,55 @@ describe("reduceWebhookEventPayloadVersion2", () => {
     expect(reduced.actor).toEqual({
       type: "reviewer",
       reviewer: { id: "reviewer_1", name: "Dana" },
+    });
+  });
+
+  describe("comment.created", () => {
+    it("keeps the Comment whole while the Feedback is reduced", () => {
+      const reduced = reduceWebhookEventPayloadVersion2(
+        commentPayloadWith({ description: "x".repeat(CEILING) }),
+      );
+
+      expect(reduced.omitted).toEqual(["feedback"]);
+      expect(reduced.data).toMatchObject({
+        comment: { id: "comment_1", body: "Fixed on staging." },
+        feedback: { id: "feedback_1", status: "new" },
+      });
+    });
+
+    it("keeps the Comment through every Feedback stage", () => {
+      const reduced = reduceWebhookEventPayloadVersion2(
+        commentPayloadWith({
+          trail: "x".repeat(LARGE),
+          commentBody: "y".repeat(Math.ceil(CEILING * 0.5)),
+        }),
+      );
+
+      expect(reduced.omitted).toEqual(["diagnostic_trail"]);
+      expect(reduced.data).toMatchObject({
+        comment: { body: "y".repeat(Math.ceil(CEILING * 0.5)) },
+      });
+    });
+
+    it("removes the Comment last, leaving its id, Feedback and visibility, named comment", () => {
+      const reduced = reduceWebhookEventPayloadVersion2(
+        commentPayloadWith({ commentBody: "y".repeat(CEILING) }),
+      );
+
+      expect(reduced.omitted).toEqual(["feedback", "comment"]);
+      expect(reduced.data).toEqual({
+        comment: {
+          id: "comment_1",
+          feedback_id: "feedback_1",
+          visibility: "internal",
+        },
+        feedback: {
+          id: "feedback_1",
+          status: "new",
+          dashboard_url: "https://app.example.com/inbox?feedbackId=feedback_1",
+        },
+      });
+      expect(bytes(reduced)).toBeLessThanOrEqual(CEILING);
     });
   });
 });

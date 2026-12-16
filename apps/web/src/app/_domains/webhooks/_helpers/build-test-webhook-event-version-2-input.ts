@@ -1,5 +1,8 @@
 import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import type { WebhookEventType } from "../_types/webhook-event-type";
 import type {
@@ -32,10 +35,44 @@ function iso(at: number): string {
   return new Date(at).toISOString();
 }
 
+/** The Reviewer's Reply that starts Awaiting reply, with a file. */
+function buildSampleComment(baseUrl: string, at: number): ApiV2Comment {
+  const commentId = "comment_sample";
+  const repliedAt = iso(at - 4 * MINUTE);
+  return {
+    id: commentId,
+    feedback_id: SAMPLE_FEEDBACK_ID,
+    visibility: "reviewer",
+    body: "It still fails after a refresh. The console shows the same error.",
+    author: { type: "reviewer", reviewer: SAMPLE_REVIEWER },
+    attachments: [
+      {
+        id: "attachment_sample_reply",
+        filename: "console.png",
+        content_type: "image/png",
+        size: 48_211,
+        status: "ready",
+        feedback_id: SAMPLE_FEEDBACK_ID,
+        comment_id: commentId,
+        // Neutralised by the builder, as on the Feedback.
+        url: `${baseUrl}/logo.png`,
+        url_expires_at: iso(at + 5 * MINUTE),
+        created_at: repliedAt,
+        updated_at: repliedAt,
+      },
+    ],
+    edited_at: null,
+    notified_at: null,
+    created_at: repliedAt,
+    updated_at: repliedAt,
+  };
+}
+
 function toEventFacts(
   type: WebhookEventType,
   id: string,
   occurredAt: Date,
+  baseUrl: string,
 ): WebhookEventVersion2Facts {
   switch (type) {
     case "feedback.created":
@@ -48,12 +85,19 @@ function toEventFacts(
         status: "in_progress",
         previousStatus: "new",
       };
+    case "comment.created":
+      return {
+        id,
+        occurredAt,
+        type,
+        comment: buildSampleComment(baseUrl, occurredAt.getTime()),
+      };
   }
 }
 
-/** The Reviewer gives a Feedback; a Member changes everything after. */
+/** The Reviewer gives a Feedback and replies; a Member changes the rest. */
 function toSampleActor(type: WebhookEventType): ApiV2Actor {
-  return type === "feedback.created"
+  return type === "feedback.created" || type === "comment.created"
     ? { type: "reviewer", reviewer: SAMPLE_REVIEWER }
     : { type: "user", user: SAMPLE_MEMBER };
 }
@@ -188,6 +232,6 @@ export function buildTestWebhookEventVersion2Input({
     feedback,
     organizationId,
     actor: toSampleActor(type),
-    event: toEventFacts(type, id, now),
+    event: toEventFacts(type, id, now, baseUrl),
   };
 }

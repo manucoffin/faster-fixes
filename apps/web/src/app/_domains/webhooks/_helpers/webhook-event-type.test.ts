@@ -8,10 +8,11 @@ import {
 } from "./webhook-event-type";
 
 describe("WebhookEventTypeEnum", () => {
-  it("holds the two Webhook event types of the catalogue", () => {
+  it("holds the Webhook event types of the catalogue", () => {
     expect(WebhookEventTypeEnum.options).toEqual([
       "feedback.created",
       "feedback.status_changed",
+      "comment.created",
     ]);
   });
 
@@ -31,7 +32,7 @@ describe("isInPayloadVersionCatalogue", () => {
     },
   );
 
-  it.each(["feedback.created", "feedback.status_changed"])(
+  it.each(["feedback.created", "feedback.status_changed", "comment.created"])(
     "sends %s to a version 2 endpoint",
     (type) => {
       expect(isInPayloadVersionCatalogue(2, type)).toBe(true);
@@ -53,6 +54,14 @@ describe("getPayloadVersionEventTypes", () => {
     expect(getPayloadVersionEventTypes(1)).toEqual([
       "feedback.created",
       "feedback.status_changed",
+    ]);
+  });
+
+  it("offers a version 2 endpoint comment.created as well", () => {
+    expect(getPayloadVersionEventTypes(2)).toEqual([
+      "feedback.created",
+      "feedback.status_changed",
+      "comment.created",
     ]);
   });
 

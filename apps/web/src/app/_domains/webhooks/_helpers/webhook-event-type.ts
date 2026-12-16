@@ -8,6 +8,7 @@ import type { WebhookEventType } from "../_types/webhook-event-type";
 export const WebhookEventTypeEnum = z.enum([
   "feedback.created",
   "feedback.status_changed",
+  "comment.created",
 ]);
 
 /**
@@ -19,7 +20,7 @@ const WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION: Partial<
   Record<number, readonly WebhookEventType[]>
 > = {
   1: ["feedback.created", "feedback.status_changed"],
-  2: ["feedback.created", "feedback.status_changed"],
+  2: ["feedback.created", "feedback.status_changed", "comment.created"],
 };
 
 /**

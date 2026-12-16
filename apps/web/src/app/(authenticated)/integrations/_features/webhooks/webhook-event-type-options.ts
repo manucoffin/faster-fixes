@@ -5,6 +5,7 @@ import type { WebhookEventType } from "@/app/_domains/webhooks/_types/webhook-ev
 const WEBHOOK_EVENT_TYPE_OPTIONS = [
   { value: "feedback.created", label: "Feedback submitted" },
   { value: "feedback.status_changed", label: "Feedback status changed" },
+  { value: "comment.created", label: "Comment posted" },
 ] as const satisfies readonly { value: WebhookEventType; label: string }[];
 
 export type WebhookEventTypeOption =

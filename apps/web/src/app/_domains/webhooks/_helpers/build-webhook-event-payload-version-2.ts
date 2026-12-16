@@ -1,5 +1,8 @@
 import type { FeedbackStatus } from "@/app/_domains/feedback";
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 
 type ApiV2Attachment = ApiV2Feedback["attachments"][number];
@@ -43,6 +46,30 @@ export function toPublishedApiFeedback(
   };
 }
 
+type ApiV2CommentAttachment = ApiV2Comment["attachments"][number];
+
+/** The v2 `Comment` as a payload carries it: its Attachments with no link. */
+export type PublishedApiComment = Omit<ApiV2Comment, "attachments"> & {
+  attachments: (Omit<ApiV2CommentAttachment, "url" | "url_expires_at"> & {
+    url: null;
+    url_expires_at: null;
+  })[];
+};
+
+/** The API's Comment with each Attachment's `url` and `url_expires_at` `null`. */
+export function toPublishedApiComment(
+  comment: ApiV2Comment,
+): PublishedApiComment {
+  return {
+    ...comment,
+    attachments: comment.attachments.map((attachment) => ({
+      ...attachment,
+      url: null,
+      url_expires_at: null,
+    })),
+  };
+}
+
 /** What happened, as the version 2 envelope reports it. */
 export type WebhookEventVersion2Facts = {
   /** The Webhook event's public id, `evt_…`. */
@@ -57,6 +84,11 @@ export type WebhookEventVersion2Facts = {
       status: FeedbackStatus;
       previousStatus: FeedbackStatus;
     }
+  | {
+      type: "comment.created";
+      /** The Comment as API v2 returns it. */
+      comment: ApiV2Comment;
+    }
 );
 
 type BuildWebhookEventPayloadVersion2Input = {
@@ -70,7 +102,8 @@ type BuildWebhookEventPayloadVersion2Input = {
 
 type WebhookEventVersion2Data =
   | { feedback: PublishedApiFeedback }
-  | { feedback: PublishedApiFeedback; previous_status: FeedbackStatus };
+  | { feedback: PublishedApiFeedback; previous_status: FeedbackStatus }
+  | { comment: PublishedApiComment; feedback: PublishedApiFeedback };
 
 function toEventData(
   feedback: PublishedApiFeedback,
@@ -85,6 +118,8 @@ function toEventData(
         feedback: { ...feedback, status: event.status },
         previous_status: event.previousStatus,
       };
+    case "comment.created":
+      return { comment: toPublishedApiComment(event.comment), feedback };
   }
 }
 

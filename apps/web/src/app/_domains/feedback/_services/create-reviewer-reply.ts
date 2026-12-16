@@ -18,8 +18,9 @@ import { startAwaitingReply } from "./_awaiting-reply";
  * Reviewer. Whatever the Status, and never changing it. The Reply puts the
  * Feedback in the Awaiting reply state in the same transaction, Archived and
  * `resolved` included. The Reply carries the Attachments the Reviewer
- * uploaded and names by id, and may then have no text. Once stored, the Reply opens or extends the window of
- * the email to the Members who follow the Feedback.
+ * uploaded and names by id, and may then have no text. Once stored, the
+ * Reply is announced: that publishes it to Webhook endpoints, and opens or
+ * extends the window of the email to the Members who follow the Feedback.
  */
 export async function createReviewerReply(
   {
@@ -92,7 +93,7 @@ export async function createReviewerReply(
   });
 
   // A Reply stays posted when the event is lost: the next Reply of the
-  // Reviewer opens a window that takes it too.
+  // Reviewer opens a window that takes it too. Its Webhook event is lost.
   await announceReply({ feedbackId, commentId: created.id }).catch(() => {});
 
   return created;

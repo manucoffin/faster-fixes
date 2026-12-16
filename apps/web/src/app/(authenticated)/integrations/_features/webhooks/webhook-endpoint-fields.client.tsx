@@ -114,6 +114,12 @@ export function WebhookEndpointFields({
                 </div>
               ))}
             </div>
+            {field.value.includes("comment.created") && (
+              <p className="text-sm text-muted-foreground">
+                Comment posted includes Internal notes, which your Reviewers
+                never see.
+              </p>
+            )}
             <FormMessage />
           </FormItem>
         )}

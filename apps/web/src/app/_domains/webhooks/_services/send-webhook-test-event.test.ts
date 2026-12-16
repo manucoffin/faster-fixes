@@ -321,7 +321,11 @@ describe("sendWebhookTestEvent", () => {
     },
   );
 
-  it.each(["feedback.created", "feedback.status_changed"] as const)(
+  it.each([
+    "feedback.created",
+    "feedback.status_changed",
+    "comment.created",
+  ] as const)(
     "sends a version 2 endpoint the version 2 builder's output for %s, stored under version 2",
     async (type) => {
       const t = setup({ payloadVersion: 2 });
@@ -348,9 +352,7 @@ describe("sendWebhookTestEvent", () => {
   it("refuses a type outside the endpoint's Payload version and stores nothing", async () => {
     const t = setup();
 
-    await expect(
-      t.run({ type: "comment.created" as WebhookEventType }),
-    ).rejects.toThrow(
+    await expect(t.run({ type: "comment.created" })).rejects.toThrow(
       new BadRequestError(
         "A version 1 endpoint does not receive comment.created.",
       ),

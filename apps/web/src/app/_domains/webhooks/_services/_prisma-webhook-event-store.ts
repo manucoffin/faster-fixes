@@ -1,5 +1,6 @@
 import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
+import { getPublishedApiComment } from "@/server/api-v2/get-published-api-comment";
 import { getPublishedApiFeedback } from "@/server/api-v2/get-published-api-feedback";
 import { toWebhookActor } from "../_helpers/to-webhook-actor";
 import type { WebhookEventStore } from "./_webhook-event-store";
@@ -30,6 +31,21 @@ export function prismaWebhookEventStore(
     },
     readApiFeedback(input) {
       return getPublishedApiFeedback(input);
+    },
+    async readApiComment(input) {
+      const read = await getPublishedApiComment(input);
+      if (!read) return null;
+      const { kind, userId, reviewerId, tokenId, name } = read.authorColumns;
+      const actor = toWebhookActor({
+        actorKind: kind,
+        actorUserId: userId,
+        actorReviewerId: reviewerId,
+        actorTokenId: tokenId,
+        actorTracker: null,
+        actorName: name,
+      });
+      // Every author kind of a Comment is an Actor kind.
+      return actor && { comment: read.comment, actor };
     },
     async findCreationActor(feedbackId) {
       const entry = await db.activityEntry.findFirst({

@@ -5,7 +5,9 @@ import { buildWebhookEventPayloadVersion2 } from "./build-webhook-event-payload-
 const BASE_URL = "https://app.example.com";
 const NOW = new Date("2026-03-04T05:06:07.000Z");
 
-function build(type: "feedback.created" | "feedback.status_changed") {
+function build(
+  type: "feedback.created" | "feedback.status_changed" | "comment.created",
+) {
   // The body as a receiver reads it: JSON text, parsed.
   return JSON.parse(
     JSON.stringify(
@@ -75,5 +77,32 @@ describe("buildTestWebhookEventVersion2Input", () => {
     });
     expect(payload.data.feedback.status).toBe("in_progress");
     expect(payload.data.previous_status).toBe("new");
+  });
+
+  it("sends a Reply of the Reviewer with every key of the Comment filled", () => {
+    const payload = build("comment.created");
+    const comment = payload.data.comment as Record<string, unknown>;
+
+    expect(payload.actor).toEqual({
+      type: "reviewer",
+      reviewer: { id: "reviewer_sample", name: "Sample Reviewer" },
+    });
+    // Never edited, and a Reply of the Reviewer is never notified to them.
+    const nullKeys = Object.entries(comment)
+      .filter(([, value]) => value === null)
+      .map(([key]) => key);
+    expect(nullKeys.sort()).toEqual(["edited_at", "notified_at"]);
+    expect(comment).toMatchObject({
+      feedback_id: "feedback_sample",
+      visibility: "reviewer",
+      author: payload.actor,
+      attachments: [
+        { filename: "console.png", url: null, url_expires_at: null },
+      ],
+    });
+    expect(payload.data.feedback).toMatchObject({
+      id: "feedback_sample",
+      awaiting_reply: true,
+    });
   });
 });

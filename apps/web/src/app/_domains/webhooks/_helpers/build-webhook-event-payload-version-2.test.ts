@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CommentRead } from "@/app/_domains/feedback";
+import { serializeComment } from "@/server/api-v2/routes/comment-schema";
 import { serializeFeedback } from "@/server/api-v2/routes/feedback-schema";
 
 import {
@@ -253,4 +255,141 @@ describe("buildWebhookEventPayloadVersion2", () => {
       });
     },
   );
+
+  describe("comment.created", () => {
+    // The API's own read of a Comment, its Attachment signed for 5 minutes.
+    function buildCommentRead(
+      overrides: Partial<CommentRead> = {},
+    ): CommentRead {
+      return {
+        id: "comment_1",
+        feedbackId: "feedback_1",
+        visibility: "reviewer",
+        body: "Could you try again on the staging site?",
+        author: { kind: "user", id: "member_1", name: "Alex Martin" },
+        attachments: [
+          {
+            id: "attachment_2",
+            filename: "trace.har",
+            contentType: "application/json",
+            size: 2048,
+            state: "ready",
+            feedbackId: "feedback_1",
+            commentId: "comment_1",
+            url: "https://assets.example.test/trace.har?signed",
+            urlExpiresAt: new Date(Date.UTC(2026, 11, 4, 12, 5)),
+            createdAt: new Date(Date.UTC(2026, 11, 4, 11, 59)),
+            updatedAt: new Date(Date.UTC(2026, 11, 4, 11, 59)),
+          },
+        ],
+        editedAt: null,
+        notifiedAt: null,
+        createdAt: new Date(Date.UTC(2026, 11, 4, 11, 59)),
+        updatedAt: new Date(Date.UTC(2026, 11, 4, 11, 59)),
+        ...overrides,
+      };
+    }
+
+    function buildCommentCreated(
+      comment: CommentRead,
+      actor: Parameters<typeof buildWebhookEventPayloadVersion2>[0]["actor"],
+    ) {
+      return buildWebhookEventPayloadVersion2({
+        feedback: readAsApi(buildPageFeedbackRead()),
+        organizationId: "org_1",
+        actor,
+        event: {
+          id: "evt_1",
+          type: "comment.created",
+          occurredAt: OCCURRED_AT,
+          comment: serializeComment(comment),
+        },
+      });
+    }
+
+    it.each([
+      [
+        "a Member's Reply",
+        { kind: "user", id: "member_1", name: "Alex Martin" },
+        "reviewer",
+        { type: "user", user: { id: "member_1", name: "Alex Martin" } },
+      ],
+      [
+        "a token's Internal note",
+        { kind: "api", id: "token_1", name: "Release bot" },
+        "internal",
+        { type: "api", token: { id: "token_1", name: "Release bot" } },
+      ],
+      [
+        "the Reviewer's Reply",
+        { kind: "reviewer", id: "reviewer_1", name: "Dana" },
+        "reviewer",
+        { type: "reviewer", reviewer: { id: "reviewer_1", name: "Dana" } },
+      ],
+    ] as const)(
+      "publishes %s with the whole Feedback",
+      (_case, author, visibility, actor) => {
+        const payload = buildCommentCreated(
+          buildCommentRead({ author, visibility }),
+          actor,
+        );
+
+        expect(payload).toEqual({
+          id: "evt_1",
+          type: "comment.created",
+          created_at: "2026-12-04T11:59:00.000Z",
+          organization: { id: "org_1" },
+          project: { id: "project_1", name: "Storefront" },
+          actor,
+          data: {
+            comment: {
+              id: "comment_1",
+              feedback_id: "feedback_1",
+              visibility,
+              body: "Could you try again on the staging site?",
+              author: actor,
+              attachments: [
+                {
+                  id: "attachment_2",
+                  filename: "trace.har",
+                  content_type: "application/json",
+                  size: 2048,
+                  status: "ready",
+                  feedback_id: "feedback_1",
+                  comment_id: "comment_1",
+                  url: null,
+                  url_expires_at: null,
+                  created_at: "2026-12-04T11:59:00.000Z",
+                  updated_at: "2026-12-04T11:59:00.000Z",
+                },
+              ],
+              edited_at: null,
+              notified_at: null,
+              created_at: "2026-12-04T11:59:00.000Z",
+              updated_at: "2026-12-04T11:59:00.000Z",
+            },
+            feedback: build(buildPageFeedbackRead()).data.feedback,
+          },
+          omitted: [],
+        });
+      },
+    );
+
+    it("holds the Comment equal to the API's but for its Attachment links", () => {
+      const comment = serializeComment(buildCommentRead());
+
+      const payload = buildCommentCreated(buildCommentRead(), REVIEWER);
+
+      expect(payload.data).toMatchObject({
+        comment: {
+          ...comment,
+          attachments: comment.attachments.map((attachment) => ({
+            ...attachment,
+            url: null,
+            url_expires_at: null,
+          })),
+        },
+      });
+    });
+  });
 });

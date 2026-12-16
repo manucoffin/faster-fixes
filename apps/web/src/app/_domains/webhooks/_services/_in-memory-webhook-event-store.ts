@@ -1,4 +1,7 @@
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type {
@@ -30,12 +33,15 @@ export function inMemoryWebhookEventStore({
   endpoints = [],
   events = [],
   apiFeedbacks = [],
+  apiComments = [],
   creationActors = {},
 }: {
   /** Each with its `project.organizationId`, as the Prisma store reads it. */
   feedbacks?: PublishableFeedback[];
   /** The same Feedbacks as API v2 returns them. */
   apiFeedbacks?: ApiV2Feedback[];
+  /** The Comments as API v2 returns them, each with the Actor of its posting. */
+  apiComments?: { comment: ApiV2Comment; actor: ApiV2Actor }[];
   /** The Actor of each Feedback's creation, by Feedback id. */
   creationActors?: Record<string, ApiV2Actor>;
   endpoints?: (PublishableWebhookEndpoint & { organizationId: string })[];
@@ -59,6 +65,11 @@ export function inMemoryWebhookEventStore({
       // The read takes the link the publication signed, as the Prisma one does.
       return Promise.resolve(
         feedback ? { ...feedback, screenshot_url: screenshotUrl } : null,
+      );
+    },
+    readApiComment({ commentId }) {
+      return Promise.resolve(
+        apiComments.find(({ comment }) => comment.id === commentId) ?? null,
       );
     },
     findCreationActor(feedbackId) {

@@ -3,6 +3,7 @@ import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
 import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import {
   buildWebhookEventPayloadVersion2,
   type WebhookEventVersion2Facts,
@@ -45,53 +46,98 @@ type BuildWebhookEventSnapshot = (
   store: WebhookEventStore,
 ) => unknown;
 
-async function readVersion2Actor(
-  event: BuildSnapshotInput["event"],
+async function readCreationActor(
   feedbackId: string,
+  reviewer: ApiV2Feedback["reviewer"],
   store: WebhookEventStore,
-): Promise<ApiV2Actor | null> {
-  if (event.type === "feedback.status_changed") {
-    if (event.changedBy) return toStatusChangeWebhookActor(event.changedBy);
-    // An internal event sent before it carried the full Actor. No version 2
-    // endpoint existed then, so this only keeps the publication whole.
-    return event.origin
-      ? { type: "tracker", tracker: event.origin }
-      : { type: "system" };
-  }
-  return store.findCreationActor(feedbackId);
+): Promise<ApiV2Actor> {
+  // A Feedback with no creation entry was given by its Reviewer.
+  return (
+    (await store.findCreationActor(feedbackId)) ?? {
+      type: "reviewer",
+      reviewer,
+    }
+  );
 }
 
-function toVersion2Facts(
+function toStatusChangeActor(
+  event: Extract<PublishedEventFacts, { type: "feedback.status_changed" }>,
+): ApiV2Actor {
+  if (event.changedBy) return toStatusChangeWebhookActor(event.changedBy);
+  // An internal event sent before it carried the full Actor. No version 2
+  // endpoint existed then, so this only keeps the publication whole.
+  return event.origin
+    ? { type: "tracker", tracker: event.origin }
+    : { type: "system" };
+}
+
+/**
+ * What the version 2 envelope reports, with its Actor. `null` when the
+ * Comment of a `comment.created` is gone: a deleted Comment publishes nothing.
+ */
+async function readVersion2Facts(
   event: BuildSnapshotInput["event"],
-): WebhookEventVersion2Facts {
+  {
+    feedback,
+    organizationId,
+  }: { feedback: ApiV2Feedback; organizationId: string },
+  store: WebhookEventStore,
+): Promise<{ facts: WebhookEventVersion2Facts; actor: ApiV2Actor } | null> {
   const { id, occurredAt } = event;
-  return event.type === "feedback.created"
-    ? { id, occurredAt, type: event.type }
-    : {
-        id,
-        occurredAt,
-        type: event.type,
-        status: event.status,
-        previousStatus: event.previousStatus,
+  switch (event.type) {
+    case "feedback.created":
+      return {
+        facts: { id, occurredAt, type: event.type },
+        actor: await readCreationActor(feedback.id, feedback.reviewer, store),
       };
+    case "feedback.status_changed":
+      return {
+        facts: {
+          id,
+          occurredAt,
+          type: event.type,
+          status: event.status,
+          previousStatus: event.previousStatus,
+        },
+        actor: toStatusChangeActor(event),
+      };
+    case "comment.created": {
+      const read = await store.readApiComment({
+        commentId: event.commentId,
+        organizationId,
+      });
+      if (!read) return null;
+      return {
+        facts: { id, occurredAt, type: event.type, comment: read.comment },
+        actor: read.actor,
+      };
+    }
+  }
 }
 
 async function buildVersion2Snapshot(
   { feedback, event, screenshotUrl, baseUrl }: BuildSnapshotInput,
   store: WebhookEventStore,
 ) {
-  const [apiFeedback, actor] = await Promise.all([
-    store.readApiFeedback({ feedbackId: feedback.id, screenshotUrl, baseUrl }),
-    readVersion2Actor(event, feedback.id, store),
-  ]);
+  const apiFeedback = await store.readApiFeedback({
+    feedbackId: feedback.id,
+    screenshotUrl,
+    baseUrl,
+  });
   if (!apiFeedback) return null;
+  const organizationId = feedback.project.organizationId;
+  const read = await readVersion2Facts(
+    event,
+    { feedback: apiFeedback, organizationId },
+    store,
+  );
+  if (!read) return null;
   return reduceWebhookEventPayloadVersion2(
     buildWebhookEventPayloadVersion2({
       feedback: apiFeedback,
-      organizationId: feedback.project.organizationId,
-      // A Feedback with no creation entry was given by its Reviewer.
-      actor: actor ?? { type: "reviewer", reviewer: apiFeedback.reviewer },
-      event: toVersion2Facts(event),
+      organizationId,
+      actor: read.actor,
+      event: read.facts,
     }),
   );
 }
@@ -103,7 +149,14 @@ async function buildVersion2Snapshot(
 const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
   Record<number, BuildWebhookEventSnapshot>
 > = {
-  1: (input) => reduceWebhookEventPayload(buildWebhookEventPayload(input)),
+  // Matching never sends version 1 a type outside its catalogue, so the
+  // `null` branch only narrows the input.
+  1: ({ event, ...input }) =>
+    event.type === "comment.created"
+      ? null
+      : reduceWebhookEventPayload(
+          buildWebhookEventPayload({ ...input, event }),
+        ),
   2: buildVersion2Snapshot,
 };
 
@@ -124,6 +177,11 @@ type PublishedEventFacts = {
       origin?: ActorOf<"tracker">["tracker"];
       /** The full Actor; absent from an internal event sent before it existed. */
       changedBy?: NamedStatusChangeActor;
+    }
+  | {
+      type: "comment.created";
+      /** The Comment posted, read when publishing. */
+      commentId: string;
     }
 );
 
@@ -169,7 +227,7 @@ function matchesWebhookEvent(
 }
 
 /**
- * Publishes something that happened to a Feedback: stores the Webhook event,
+ * Publishes something that happened to a Feedback or in its conversation: stores the Webhook event,
  * one snapshot per Payload version the matching endpoints need, and one
  * `pending` Delivery per endpoint that matches at this moment, and returns
  * each Delivery with its endpoint id. Sends nothing itself; each check stops

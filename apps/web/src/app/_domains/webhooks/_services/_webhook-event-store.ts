@@ -1,4 +1,7 @@
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import type { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
 import type { WebhookEventType } from "../_types/webhook-event-type";
@@ -65,6 +68,15 @@ export type WebhookEventStore = {
     screenshotUrl: string | null;
     baseUrl: string;
   }): Promise<ApiV2Feedback | null>;
+  /**
+   * The Comment as API v2 returns it, its Attachments unsigned, with its
+   * author as the Actor of its posting under the name of that time; null when
+   * gone.
+   */
+  readApiComment(input: {
+    commentId: string;
+    organizationId: string;
+  }): Promise<{ comment: ApiV2Comment; actor: ApiV2Actor } | null>;
   /**
    * Who created the Feedback, from its creation's Activity entry with the
    * name of that time; null without one.

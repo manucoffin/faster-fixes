@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
 import { reduceWebhookEventPayload } from "../_helpers/reduce-webhook-event-payload";
@@ -135,6 +138,7 @@ function setup({
   endpoints = [buildEndpoint({})],
   events = [] as StoredWebhookEvent[],
   apiFeedbacks = [buildApiFeedback()],
+  apiComments = [] as { comment: ApiV2Comment; actor: ApiV2Actor }[],
   creationActors = {} as Record<string, ApiV2Actor>,
   hasFeature = true,
   isConfigured = true,
@@ -144,6 +148,7 @@ function setup({
     endpoints,
     events,
     apiFeedbacks,
+    apiComments,
     creationActors,
   });
   const hasWebhooksFeature = vi.fn(() => Promise.resolve(hasFeature));
@@ -220,8 +225,12 @@ describe("publishWebhookEvent", () => {
         signScreenshotUrl: memory.signScreenshotUrl,
         baseUrl: BASE_URL,
         snapshotBuilders: {
-          1: (snapshotInput) =>
-            reduceWebhookEventPayload(buildWebhookEventPayload(snapshotInput)),
+          1: ({ event, ...snapshotInput }) =>
+            event.type === "comment.created"
+              ? null
+              : reduceWebhookEventPayload(
+                  buildWebhookEventPayload({ ...snapshotInput, event }),
+                ),
           2: buildVersion2,
         },
       });
@@ -528,6 +537,179 @@ describe("publishWebhookEvent", () => {
       expect(await publish(created)).toEqual([]);
       expect(events).toEqual([]);
       expect(deliveries).toEqual([]);
+    });
+  });
+
+  describe("comment.created", () => {
+    const REVIEWER: ApiV2Actor = {
+      type: "reviewer",
+      reviewer: { id: "reviewer_1", name: "Dana" },
+    };
+
+    function buildApiComment(
+      overrides: Partial<ApiV2Comment> = {},
+    ): ApiV2Comment {
+      return {
+        id: "comment_1",
+        feedback_id: "feedback_1",
+        visibility: "reviewer",
+        body: "Still broken on my phone.",
+        author: REVIEWER,
+        attachments: [],
+        edited_at: null,
+        notified_at: null,
+        created_at: OCCURRED_AT.toISOString(),
+        updated_at: OCCURRED_AT.toISOString(),
+        ...overrides,
+      };
+    }
+
+    const commentCreated = {
+      type: "comment.created" as const,
+      feedbackId: "feedback_1",
+      occurredAt: OCCURRED_AT,
+      commentId: "comment_1",
+    };
+
+    it("sends the Comment and the whole Feedback, naming its author", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [
+          buildEndpoint({ payloadVersion: 2, eventTypes: ["comment.created"] }),
+        ],
+        apiComments: [{ comment: buildApiComment(), actor: REVIEWER }],
+      });
+
+      await publish(commentCreated);
+
+      expect(deliveries).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        type: "comment.created",
+        feedbackId: "feedback_1",
+      });
+      expect(events[0]?.snapshots).toEqual([
+        {
+          payloadVersion: 2,
+          payload: {
+            id: "evt_1",
+            type: "comment.created",
+            created_at: OCCURRED_AT.toISOString(),
+            organization: { id: "org_1" },
+            project: { id: "project_1", name: "Storefront" },
+            actor: REVIEWER,
+            data: {
+              comment: buildApiComment(),
+              feedback: { ...buildApiFeedback(), screenshot_url: SIGNED_URL },
+            },
+            omitted: [],
+          },
+        },
+      ]);
+    });
+
+    it("names the author under the name of the posting", async () => {
+      const actor: ApiV2Actor = {
+        type: "user",
+        user: { id: "user_1", name: "Alex M." },
+      };
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({ payloadVersion: 2, eventTypes: ["comment.created"] }),
+        ],
+        apiComments: [
+          {
+            comment: buildApiComment({
+              visibility: "internal",
+              author: { type: "user", user: { id: "user_1", name: "Alex" } },
+            }),
+            actor,
+          },
+        ],
+      });
+
+      await publish(commentCreated);
+
+      expect(events[0]?.snapshots[0]?.payload).toMatchObject({
+        actor,
+        data: { comment: { visibility: "internal" } },
+      });
+    });
+
+    it("never reaches a version 1 endpoint, even one storing the type", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({
+            id: "endpoint_v1",
+            eventTypes: ["feedback.created", "comment.created"],
+          }),
+        ],
+        apiComments: [{ comment: buildApiComment(), actor: REVIEWER }],
+      });
+
+      expect(await publish(commentCreated)).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it("stores only the version 2 snapshot beside a version 1 endpoint", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({
+            id: "endpoint_v2",
+            payloadVersion: 2,
+            eventTypes: ["comment.created"],
+          }),
+        ],
+        apiComments: [{ comment: buildApiComment(), actor: REVIEWER }],
+      });
+
+      await publish(commentCreated);
+
+      expect(deliveries.map(({ endpointId }) => endpointId)).toEqual([
+        "endpoint_v2",
+      ]);
+      expect(
+        events[0]?.snapshots.map(({ payloadVersion }) => payloadVersion),
+      ).toEqual([2]);
+    });
+
+    it("stores nothing for a Comment deleted before publication", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [
+          buildEndpoint({ payloadVersion: 2, eventTypes: ["comment.created"] }),
+        ],
+        apiComments: [],
+      });
+
+      expect(await publish(commentCreated)).toEqual([]);
+      expect(events).toEqual([]);
+      expect(deliveries).toEqual([]);
+    });
+
+    it("publishes every Comment of the same Feedback", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({ payloadVersion: 2, eventTypes: ["comment.created"] }),
+        ],
+        apiComments: [
+          { comment: buildApiComment(), actor: REVIEWER },
+          { comment: buildApiComment({ id: "comment_2" }), actor: REVIEWER },
+        ],
+      });
+
+      await publish(commentCreated);
+      await publish({ ...commentCreated, commentId: "comment_2" });
+
+      expect(events).toHaveLength(2);
+    });
+
+    it("sends nothing to an endpoint registered for other types", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+        apiComments: [{ comment: buildApiComment(), actor: REVIEWER }],
+      });
+
+      expect(await publish(commentCreated)).toEqual([]);
+      expect(events).toEqual([]);
     });
   });
 

@@ -19,18 +19,23 @@ import { runWebhookAttempt } from "./run-webhook-attempt";
 import type { SendWebhookTestEventInput } from "./send-webhook-test-event.schema";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
 
-type TestPayloadOptions = Parameters<typeof buildTestWebhookEventInput>[0];
+type TestPayloadOptions = Parameters<
+  typeof buildTestWebhookEventVersion2Input
+>[0];
 
 /**
  * The body of a test Webhook event in the endpoint's Payload version, by that
  * version's own builder. Only called with a version whose catalogue holds the
- * type, so 1 or 2.
+ * type, so 1 or 2, and version 1 never with a type outside its two.
  */
-function buildTestPayload(payloadVersion: number, options: TestPayloadOptions) {
-  return payloadVersion === 1
-    ? buildWebhookEventPayload(buildTestWebhookEventInput(options))
+function buildTestPayload(
+  payloadVersion: number,
+  { type, ...options }: TestPayloadOptions,
+) {
+  return payloadVersion === 1 && type !== "comment.created"
+    ? buildWebhookEventPayload(buildTestWebhookEventInput({ type, ...options }))
     : buildWebhookEventPayloadVersion2(
-        buildTestWebhookEventVersion2Input(options),
+        buildTestWebhookEventVersion2Input({ type, ...options }),
       );
 }
 
