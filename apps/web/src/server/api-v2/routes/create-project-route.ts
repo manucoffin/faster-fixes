@@ -24,7 +24,7 @@ const ProjectCreateSchema = z
       description: "The name the dashboard and the emails show. Not blank.",
       example: "Marketing site",
     }),
-    domain: DomainSchema.openapi({
+    domain: z.string().pipe(DomainSchema).openapi({
       type: "string",
       description:
         "The site the Widget is installed on, as a URL or a hostname. It is stored normalised, as the dashboard stores it: lower case, without scheme, `www.`, port or path. Two Projects may share a domain.",

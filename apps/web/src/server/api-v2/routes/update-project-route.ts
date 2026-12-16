@@ -20,7 +20,7 @@ const ProjectUpdateSchema = z
       description: "The name the dashboard and the emails show. Not blank.",
       example: "Marketing site",
     }),
-    domain: DomainSchema.optional().openapi({
+    domain: z.string().pipe(DomainSchema).optional().openapi({
       type: "string",
       description:
         "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working.",
