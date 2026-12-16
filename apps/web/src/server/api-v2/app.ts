@@ -144,6 +144,14 @@ import {
   postWebhookEndpoint,
   webhookEndpointLocation,
 } from "./routes/create-webhook-endpoint-route";
+import {
+  patchWebhookEndpoint,
+  updateWebhookEndpointRoute,
+} from "./routes/update-webhook-endpoint-route";
+import {
+  deleteWebhookEndpointRoute,
+  removeWebhookEndpoint,
+} from "./routes/delete-webhook-endpoint-route";
 import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -465,4 +473,18 @@ apiV2App.openapi(createWebhookEndpointRoute, async (c) => {
     201,
     { Location: webhookEndpointLocation(endpoint.id) },
   );
+});
+
+apiV2App.openapi(updateWebhookEndpointRoute, async (c) => {
+  const endpoint = await patchWebhookEndpoint(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeWebhookEndpoint(endpoint), 200);
+});
+
+apiV2App.openapi(deleteWebhookEndpointRoute, async (c) => {
+  await removeWebhookEndpoint(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
 });

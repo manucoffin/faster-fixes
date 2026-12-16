@@ -140,8 +140,10 @@ export const apiV2Prisma = {
   webhookEndpoint: {
     count: vi.fn(),
     create: vi.fn(),
+    delete: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    update: vi.fn(),
   },
   webhookSigningSecret: { findMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
@@ -1359,7 +1361,43 @@ export function fakeWebhookEndpointTable(
       return row;
     },
   );
+  apiV2Prisma.webhookEndpoint.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: UpdatedWebhookEndpointData;
+    }) => {
+      const row = rows.find((candidate) => candidate.id === where.id);
+      if (!row) throw new Error(`No Webhook endpoint ${where.id}.`);
+      const { projects, ...fields } = data;
+      Object.assign(row, fields, { updatedAt: new Date() });
+      if (projects) {
+        row.projects = projects.create.map(({ projectId }) => ({
+          project: { id: projectId, name: "Project" },
+        }));
+      }
+      return row;
+    },
+  );
+  apiV2Prisma.webhookEndpoint.delete.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = rows.findIndex((row) => row.id === where.id);
+      if (index === -1) throw new Error(`No Webhook endpoint ${where.id}.`);
+      return rows.splice(index, 1)[0];
+    },
+  );
 }
+
+/** What the webhook store writes to edit an endpoint. */
+type UpdatedWebhookEndpointData = {
+  url?: string;
+  description?: string | null;
+  eventTypes?: string[];
+  coversAllProjects?: boolean;
+  projects?: { create: { projectId: string }[] };
+};
 
 /** What the webhook store writes to create an endpoint. */
 type NewWebhookEndpointData = {

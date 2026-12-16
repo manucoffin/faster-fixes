@@ -1,8 +1,13 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { WebhookEventTypeRefusedError } from "../_helpers/webhook-refusal-errors";
+import {
+  WebhookEventTypeRefusedError,
+  WebhooksFeatureUnavailableError,
+} from "../_helpers/webhook-refusal-errors";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { describe, expect, it, vi } from "vitest";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import type { WebhookEventType } from "../_types/webhook-event-type";
+import type { WebhookManager } from "../_types/webhook-manager";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -29,6 +34,19 @@ const projects = [
 const URL = "https://hooks.example.com/ff";
 const DISABLED_AT = new Date(Date.UTC(2026, 11, 3));
 const FAILING_SINCE = new Date(Date.UTC(2026, 10, 28));
+const NOW = new Date(Date.UTC(2026, 11, 16));
+
+/** What an API caller sends: only the fields that change. */
+type PatchInput = {
+  url?: string;
+  description?: string | null;
+  eventTypes?: WebhookEventType[];
+  coversAllProjects?: boolean;
+  projectIds?: string[];
+} & WebhookManager;
+const token = {
+  apiToken: { organizationId: "org_1", coversEveryProject: true },
+};
 
 const unchanged: UpdateWebhookEndpointInput = {
   endpointId: "endpoint_1",
@@ -70,20 +88,21 @@ function setup({
     ],
   });
   const getUrlRefusal = vi.fn(() => Promise.resolve(refusal));
+  const dependencies = {
+    store: memory.store,
+    now: () => NOW,
+    hasWebhooksFeature: () => Promise.resolve(hasFeature),
+    getUrlRefusal,
+    isCloud,
+    isApiV1Enabled: true,
+  };
   const update = (
     input: Partial<UpdateWebhookEndpointInput> = {},
     userId = "owner_1",
-  ) =>
-    updateWebhookEndpoint(
-      { ...unchanged, ...input, userId },
-      {
-        store: memory.store,
-        hasWebhooksFeature: () => Promise.resolve(hasFeature),
-        getUrlRefusal,
-        isCloud,
-      },
-    );
-  return { ...memory, getUrlRefusal, update };
+  ) => updateWebhookEndpoint({ ...unchanged, ...input, userId }, dependencies);
+  const patch = (input: PatchInput) =>
+    updateWebhookEndpoint({ endpointId: "endpoint_1", ...input }, dependencies);
+  return { ...memory, getUrlRefusal, update, patch };
 }
 
 describe("updateWebhookEndpoint", () => {
@@ -303,5 +322,117 @@ describe("updateWebhookEndpoint", () => {
       ForbiddenError,
     );
     expect(endpoints[0]?.description).toBe("Support desk");
+  });
+
+  describe("as a patch", () => {
+    it("changes only the given fields and returns the endpoint as a read shows it", async () => {
+      const { patch, getUrlRefusal } = setup();
+
+      const result = await patch({ ...token, description: "Dashboard" });
+
+      expect(result).toMatchObject({
+        id: "endpoint_1",
+        url: URL,
+        description: "Dashboard",
+        eventTypes: ["feedback.created"],
+        coverage: { kind: "all" },
+        payloadVersion: 1,
+        disabled: { at: DISABLED_AT, cause: "faster_fixes" },
+        failingSince: FAILING_SINCE,
+      });
+      expect(getUrlRefusal).not.toHaveBeenCalled();
+    });
+
+    it("clears the description with null", async () => {
+      const { patch, endpoints } = setup();
+
+      await patch({ ...token, description: null });
+
+      expect(endpoints[0]?.description).toBeNull();
+    });
+
+    it("keeps a chosen list when the coverage is not given", async () => {
+      const { patch, endpoints } = setup();
+      await patch({
+        ...token,
+        coversAllProjects: false,
+        projectIds: ["project_2"],
+      });
+
+      await patch({ ...token, eventTypes: ["feedback.status_changed"] });
+
+      expect(endpoints[0]).toMatchObject({
+        coversAllProjects: false,
+        projects: [{ id: "project_2", name: "Admin" }],
+        eventTypes: ["feedback.status_changed"],
+      });
+    });
+
+    it("writes nothing when one given field is refused", async () => {
+      const { patch, endpoints } = setup();
+
+      await expect(
+        patch({
+          ...token,
+          description: "Dashboard",
+          coversAllProjects: false,
+          projectIds: ["project_1", "project_other"],
+        }),
+      ).rejects.toMatchObject({ index: 1 });
+      expect(endpoints[0]).toMatchObject({
+        description: "Support desk",
+        coversAllProjects: true,
+      });
+    });
+  });
+
+  describe("for an API token", () => {
+    it("lets a token of the Organization covering every Project edit it", async () => {
+      const { patch, endpoints } = setup();
+
+      await patch({ ...token, url: "https://hooks.example.com/new" });
+
+      expect(endpoints[0]?.url).toBe("https://hooks.example.com/new");
+    });
+
+    it("refuses a token restricted to some Projects", async () => {
+      const { patch, endpoints } = setup();
+
+      await expect(
+        patch({
+          apiToken: { organizationId: "org_1", coversEveryProject: false },
+          description: "Dashboard",
+        }),
+      ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+      expect(endpoints[0]?.description).toBe("Support desk");
+    });
+
+    it("answers a token of another Organization as not found", async () => {
+      const { patch } = setup();
+
+      await expect(
+        patch({
+          apiToken: { organizationId: "org_2", coversEveryProject: true },
+          description: "Dashboard",
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("refuses a token on a Plan without webhooks, writing nothing", async () => {
+      const { patch, endpoints } = setup({ hasFeature: false });
+
+      await expect(
+        patch({ ...token, description: "Dashboard" }),
+      ).rejects.toBeInstanceOf(WebhooksFeatureUnavailableError);
+      expect(endpoints[0]?.description).toBe("Support desk");
+    });
+
+    it("refuses a type outside the catalogue of a version 1 endpoint", async () => {
+      const { patch } = setup();
+
+      await expect(
+        patch({ ...token, eventTypes: ["feedback.updated"] }),
+      ).rejects.toBeInstanceOf(WebhookEventTypeRefusedError);
+    });
   });
 });
