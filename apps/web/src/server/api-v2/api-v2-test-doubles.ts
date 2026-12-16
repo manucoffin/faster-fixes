@@ -137,7 +137,12 @@ export const apiV2Prisma = {
   // The snapshot clearing a Project deletion runs in its transaction.
   webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
-  webhookEndpoint: { findMany: vi.fn(), findUnique: vi.fn() },
+  webhookEndpoint: {
+    count: vi.fn(),
+    create: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+  },
   webhookSigningSecret: { findMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
@@ -1328,4 +1333,44 @@ export function fakeWebhookEndpointTable(
   apiV2Prisma.webhookEndpoint.findMany.mockImplementation(
     fakeKeysetFindMany(rows),
   );
+  apiV2Prisma.webhookEndpoint.count.mockImplementation(
+    async ({ where }: { where: { organizationId: string } }) =>
+      rows.filter((row) => row.organizationId === where.organizationId).length,
+  );
+  apiV2Prisma.webhookEndpoint.create.mockImplementation(
+    async ({ data }: { data: NewWebhookEndpointData }) => {
+      const row = {
+        ...webhookEndpointRow(`endpoint_new_${rows.length + 1}`, {
+          organizationId: data.organizationId,
+          payloadVersion: data.payloadVersion,
+          projects: data.coversAllProjects
+            ? null
+            : data.projects.create.map(({ projectId }) => ({
+                id: projectId,
+                name: "Project",
+              })),
+          createdAt: data.createdAt.toISOString(),
+        }),
+        url: data.url,
+        description: data.description,
+        eventTypes: data.eventTypes,
+      };
+      rows.push(row);
+      return row;
+    },
+  );
 }
+
+/** What the webhook store writes to create an endpoint. */
+type NewWebhookEndpointData = {
+  organizationId: string;
+  url: string;
+  description: string | null;
+  eventTypes: string[];
+  coversAllProjects: boolean;
+  payloadVersion: number;
+  createdById: string | null;
+  createdAt: Date;
+  projects: { create: { projectId: string }[] };
+  signingSecrets: { create: { secretEncrypted: string; createdAt: Date } };
+};

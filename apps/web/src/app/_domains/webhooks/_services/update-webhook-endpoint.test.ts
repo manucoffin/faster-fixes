@@ -1,8 +1,5 @@
-import {
-  BadRequestError,
-  ForbiddenError,
-  NotFoundError,
-} from "@/server/errors/domain-errors";
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { WebhookEventTypeRefusedError } from "../_helpers/webhook-refusal-errors";
 import { describe, expect, it, vi } from "vitest";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import type { WebhookEventType } from "../_types/webhook-event-type";
@@ -14,7 +11,7 @@ import { getWebhookEndpoint } from "./get-webhook-endpoint";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
 import { updateWebhookEndpoint } from "./update-webhook-endpoint";
 import type { UpdateWebhookEndpointInput } from "./update-webhook-endpoint.schema";
-import { WebhookEndpointUrlRefusedError } from "./webhook-endpoint-url-refused-error";
+import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
 
 const members = [
   { organizationId: "org_1", userId: "owner_1", role: "owner" },
@@ -260,7 +257,8 @@ describe("updateWebhookEndpoint", () => {
         eventTypes: ["feedback.created", "comment.created" as WebhookEventType],
       }),
     ).rejects.toThrow(
-      new BadRequestError(
+      new WebhookEventTypeRefusedError(
+        1,
         "A version 1 endpoint does not receive comment.created.",
       ),
     );

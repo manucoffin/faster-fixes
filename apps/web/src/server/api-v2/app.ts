@@ -139,6 +139,11 @@ import {
   listWebhookEndpointsRoute,
   readWebhookEndpointPage,
 } from "./routes/list-webhook-endpoints-route";
+import {
+  createWebhookEndpointRoute,
+  postWebhookEndpoint,
+  webhookEndpointLocation,
+} from "./routes/create-webhook-endpoint-route";
 import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -448,4 +453,16 @@ apiV2App.openapi(getWebhookEndpointRoute, async (c) => {
     c.get("apiToken"),
   );
   return c.json(serializeWebhookEndpoint(endpoint), 200);
+});
+
+apiV2App.openapi(createWebhookEndpointRoute, async (c) => {
+  const { endpoint, signingSecret } = await postWebhookEndpoint(
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { ...serializeWebhookEndpoint(endpoint), signing_secret: signingSecret },
+    201,
+    { Location: webhookEndpointLocation(endpoint.id) },
+  );
 });

@@ -1,5 +1,5 @@
-import { BadRequestError } from "@/server/errors/domain-errors";
 import { isInPayloadVersionCatalogue } from "../_helpers/webhook-event-type";
+import { WebhookEventTypeRefusedError } from "../_helpers/webhook-refusal-errors";
 
 /**
  * Refuses a Webhook event type outside the catalogue of the endpoint's
@@ -10,12 +10,13 @@ export function requirePayloadVersionEventTypes(
   payloadVersion: number,
   eventTypes: readonly string[],
 ) {
-  const refused = eventTypes.find(
+  const index = eventTypes.findIndex(
     (type) => !isInPayloadVersionCatalogue(payloadVersion, type),
   );
-  if (refused !== undefined) {
-    throw new BadRequestError(
-      `A version ${payloadVersion} endpoint does not receive ${refused}.`,
+  if (index !== -1) {
+    throw new WebhookEventTypeRefusedError(
+      index,
+      `A version ${payloadVersion} endpoint does not receive ${eventTypes[index]}.`,
     );
   }
 }

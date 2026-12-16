@@ -47,7 +47,8 @@ export type NewWebhookEndpoint = {
   projectIds: string[];
   /** The shape of the body it receives, fixed for the endpoint's life. */
   payloadVersion: number;
-  createdById: string;
+  /** The Member who registered it; `null` through the API. */
+  createdById: string | null;
   createdAt: Date;
   /** The first Signing secret, already encrypted. */
   secretEncrypted: string;

@@ -1,11 +1,12 @@
-import { ConflictError } from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION } from "../_helpers/webhook-event-type";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
+import type { WebhookManager } from "../_types/webhook-manager";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
+import { toWebhookEndpointRead } from "./_webhook-endpoint-row";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { CreateWebhookEndpointInput } from "./create-webhook-endpoint.schema";
 import { getWebhookEndpointUrlRefusal } from "./get-webhook-endpoint-url-refusal";
@@ -20,6 +21,7 @@ import {
   signingSecretCipher,
   type SigningSecretCipher,
 } from "./signing-secret-crypto";
+import { WebhookEndpointLimitReachedError } from "../_helpers/webhook-refusal-errors";
 
 type CreateWebhookEndpointDependencies = {
   store: WebhookEndpointStore;
@@ -35,6 +37,7 @@ type CreateWebhookEndpointDependencies = {
  * Registers a Webhook endpoint in Payload version 2, with its coverage and a
  * first Signing secret, and returns the secret's plain value: the only read besides reveal that
  * does. Checks run cheapest first, the URL check last since it may wait on DNS.
+ * A Member is recorded as its creator; a token leaves it unrecorded.
  */
 export async function createWebhookEndpoint(
   {
@@ -44,8 +47,8 @@ export async function createWebhookEndpoint(
     eventTypes,
     coversAllProjects,
     projectIds,
-    userId,
-  }: CreateWebhookEndpointInput & { userId: string },
+    ...manager
+  }: CreateWebhookEndpointInput & WebhookManager,
   {
     store = prismaWebhookEndpointStore(),
     now = () => new Date(),
@@ -56,7 +59,7 @@ export async function createWebhookEndpoint(
     isCloud: onCloud = isCloud(),
   }: Partial<CreateWebhookEndpointDependencies> = {},
 ) {
-  await requireWebhookManager({ organizationId, userId }, store);
+  await requireWebhookManager({ organizationId, ...manager }, store);
 
   await requireWebhooksFeature(organizationId, hasWebhooksFeature);
 
@@ -68,13 +71,14 @@ export async function createWebhookEndpoint(
   );
 
   // No lock: two concurrent creations may pass the ceiling by one (#654).
-  if (
-    onCloud &&
-    (await store.countEndpoints(organizationId)) >= WEBHOOK_ENDPOINT_CEILING
-  ) {
-    throw new ConflictError(
-      "This organization has the maximum number of webhook endpoints. Delete one before adding another.",
-    );
+  if (onCloud) {
+    const current = await store.countEndpoints(organizationId);
+    if (current >= WEBHOOK_ENDPOINT_CEILING) {
+      throw new WebhookEndpointLimitReachedError(
+        WEBHOOK_ENDPOINT_CEILING,
+        current,
+      );
+    }
   }
 
   const chosenProjectIds = await requireWebhookEndpointProjects(
@@ -88,6 +92,7 @@ export async function createWebhookEndpoint(
   });
 
   const signingSecret = generateSigningSecret();
+  const at = now();
 
   const endpoint = await store.createEndpoint({
     organizationId,
@@ -97,12 +102,16 @@ export async function createWebhookEndpoint(
     coversAllProjects,
     projectIds: chosenProjectIds,
     payloadVersion: NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION,
-    createdById: userId,
-    createdAt: now(),
+    createdById: "userId" in manager ? manager.userId : null,
+    createdAt: at,
     secretEncrypted: cipher.encrypt(signingSecret),
   });
 
-  return { endpoint: { id: endpoint.id, url: endpoint.url }, signingSecret };
+  return {
+    // A new endpoint is enabled, so the API v1 switch decides nothing here.
+    endpoint: toWebhookEndpointRead(endpoint, at, true),
+    signingSecret,
+  };
 }
 
 export type CreateWebhookEndpointOutput = Awaited<

@@ -2,3 +2,15 @@
 export { WebhookEventTypeEnum } from "./_helpers/webhook-event-type";
 export type { WebhookManager } from "./_types/webhook-manager";
 export { WebhooksCoverageRequiredError } from "./_helpers/webhooks-coverage-required-error";
+export {
+  WebhookEndpointLimitReachedError,
+  WebhookEventTypeRefusedError,
+  WebhookProjectNotFoundError,
+  WebhooksFeatureUnavailableError,
+  WebhooksNotConfiguredError,
+} from "./_helpers/webhook-refusal-errors";
+export { WebhookEndpointUrlRefusedError } from "./_helpers/webhook-endpoint-url-refused-error";
+export {
+  WEBHOOK_ENDPOINT_CEILING,
+  WEBHOOK_ENDPOINT_DESCRIPTION_MAX_LENGTH,
+} from "./_helpers/webhook-limits";

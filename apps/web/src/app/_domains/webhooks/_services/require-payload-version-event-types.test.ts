@@ -1,4 +1,5 @@
 import { BadRequestError } from "@/server/errors/domain-errors";
+import { WebhookEventTypeRefusedError } from "../_helpers/webhook-refusal-errors";
 import { describe, expect, it } from "vitest";
 import { requirePayloadVersionEventTypes } from "./require-payload-version-event-types";
 
@@ -19,7 +20,8 @@ describe("requirePayloadVersionEventTypes", () => {
         "comment.created",
       ]),
     ).toThrow(
-      new BadRequestError(
+      new WebhookEventTypeRefusedError(
+        1,
         "A version 1 endpoint does not receive comment.created.",
       ),
     );

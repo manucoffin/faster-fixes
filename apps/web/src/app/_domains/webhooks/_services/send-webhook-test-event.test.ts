@@ -1,10 +1,10 @@
 import {
-  BadRequestError,
   ForbiddenError,
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { Webhook } from "standardwebhooks";
+import { WebhookEventTypeRefusedError } from "../_helpers/webhook-refusal-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTestWebhookEventInput } from "../_helpers/build-test-webhook-event-input";
 import { buildTestWebhookEventVersion2Input } from "../_helpers/build-test-webhook-event-version-2-input";
@@ -353,7 +353,8 @@ describe("sendWebhookTestEvent", () => {
     const t = setup();
 
     await expect(t.run({ type: "comment.created" })).rejects.toThrow(
-      new BadRequestError(
+      new WebhookEventTypeRefusedError(
+        0,
         "A version 1 endpoint does not receive comment.created.",
       ),
     );
