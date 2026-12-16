@@ -87,14 +87,27 @@ function fakeWorld({
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     reviewer: {
       findUnique: vi.fn(async () => (reviewer ? { ...reviewer } : null)),
-      // Applies the claim's condition as the database would.
+      // Applies the claim's condition, or the release's, as the database would.
       updateMany: vi.fn(
         async ({
+          where,
           data,
         }: {
-          data: { invitedAt: Date; invitedLinkGeneration: string };
+          where: { invitedAt?: unknown; invitedLinkGeneration?: unknown };
+          data: {
+            invitedAt: Date | null;
+            invitedLinkGeneration: string | null;
+          };
         }) => {
           if (!reviewer) return { count: 0 };
+          if (where.invitedAt instanceof Date) {
+            const held =
+              reviewer.invitedAt?.getTime() === where.invitedAt.getTime() &&
+              reviewer.invitedLinkGeneration === where.invitedLinkGeneration;
+            if (!held) return { count: 0 };
+            Object.assign(reviewer, data);
+            return { count: 1 };
+          }
           const cutoff = NOW.getTime() - 24 * HOUR;
           const free =
             reviewer.invitedAt === null ||
@@ -370,6 +383,30 @@ describe("requestReviewerInvite", () => {
     expect(world.units).toEqual([]);
     expect(world.events).toEqual([]);
     expect(world.announcements).toEqual(["org_1"]);
+  });
+
+  it("leaves the link free to send and counts no Email ceiling unit when the email cannot be handed on", async () => {
+    const previous = new Date(NOW.getTime() - 25 * HOUR);
+    const world = fakeWorld({
+      reviewer: { invitedAt: previous, invitedLinkGeneration: "gen_0" },
+    });
+    const outage = new Error("Inngest is unreachable");
+
+    await expect(
+      requestReviewerInvite(input, {
+        ...world.deps,
+        sendEvent: async () => {
+          throw outage;
+        },
+      }),
+    ).rejects.toBe(outage);
+
+    expect(world.reviewer?.invitedAt).toEqual(previous);
+    expect(world.reviewer?.invitedLinkGeneration).toBe("gen_0");
+    expect(world.units).toEqual([]);
+
+    const retry = await requestReviewerInvite(input, world.deps);
+    expect(retry.sent).toBe(true);
   });
 
   it("records one invite when two sends race for the same link", async () => {

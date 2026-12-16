@@ -155,12 +155,29 @@ export async function requestReviewerInvite(
     throw new InviteRecentlySentError(new Date(at.getTime() + RESEND_DELAY_MS));
   }
 
+  try {
+    await sendEvent({
+      reviewerId,
+      invitedByUserId:
+        writer.actor.kind === "user" ? writer.actor.userId : undefined,
+    });
+  } catch (error) {
+    // No email left: release the claim so the next send is not refused as
+    // recent. The Invite email ceiling keeps the charge, as for any attempt.
+    await db.reviewer.updateMany({
+      where: {
+        id: reviewerId,
+        invitedAt: at,
+        invitedLinkGeneration: reviewer.linkGeneration,
+      },
+      data: {
+        invitedAt: reviewer.invitedAt,
+        invitedLinkGeneration: reviewer.invitedLinkGeneration,
+      },
+    });
+    throw error;
+  }
   await recordUnit(project.organizationId);
-  await sendEvent({
-    reviewerId,
-    invitedByUserId:
-      writer.actor.kind === "user" ? writer.actor.userId : undefined,
-  });
 
   return { sent: true, invitedAt: at } as const;
 }
