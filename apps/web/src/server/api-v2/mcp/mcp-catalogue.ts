@@ -1,5 +1,6 @@
 import type { McpCaller } from "./authenticate-mcp-caller";
 import type { McpTool } from "./define-mcp-tool";
+import { getFeedbackTool } from "./tools/get-feedback-tool";
 import { listFeedbacksTool } from "./tools/list-feedbacks-tool";
 import { listProjectsTool } from "./tools/list-projects-tool";
 import { listVideosTool } from "./tools/list-videos-tool";
@@ -11,6 +12,7 @@ import { listVideosTool } from "./tools/list-videos-tool";
 export const MCP_CATALOGUE: readonly McpTool[] = [
   listProjectsTool,
   listFeedbacksTool,
+  getFeedbackTool,
   listVideosTool,
 ];
 

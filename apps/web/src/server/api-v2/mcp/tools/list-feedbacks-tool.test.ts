@@ -46,6 +46,7 @@ describe("list_feedbacks", () => {
 
     expect(tools.map(({ name }) => name)).toEqual([
       "list_feedbacks",
+      "get_feedback",
       "list_videos",
     ]);
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true });

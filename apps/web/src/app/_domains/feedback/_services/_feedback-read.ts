@@ -17,7 +17,15 @@ export const feedbackReadInclude = {
   project: { select: { id: true, name: true } },
   reviewer: { select: { id: true, name: true, linkGeneration: true } },
   video: { select: { title: true } },
-  screenshot: { select: { key: true, provider: true, bucket: true } },
+  screenshot: {
+    select: {
+      key: true,
+      provider: true,
+      bucket: true,
+      mimeType: true,
+      size: true,
+    },
+  },
   recording: { select: { key: true } },
   transcript: { select: { state: true, language: true, sentences: true } },
   attachments: parentAttachmentsSelect,
@@ -74,6 +82,14 @@ export async function toFeedbackRead(
             linkGeneration: feedback.reviewer.linkGeneration,
           }
         : null,
+    // Nor this: MCP reads the Screenshot's bytes from storage to show it.
+    screenshot: feedback.screenshot
+      ? {
+          key: feedback.screenshot.key,
+          contentType: feedback.screenshot.mimeType,
+          size: Number(feedback.screenshot.size),
+        }
+      : null,
     // Not part of the JSON item: the Markdown rendering names the Video.
     videoTitle: feedback.video?.title ?? null,
     // Not part of the JSON item either: the Markdown rendering tells an
