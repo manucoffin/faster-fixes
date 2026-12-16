@@ -3,7 +3,7 @@ title: Overview
 description: Add a Webhook endpoint, write a receiver that verifies each request, and send a test event.
 ---
 
-Webhooks send a signed `POST` to your server when a Feedback is created or its Status changes. They only notify: to read a Feedback in full or change its Status, call the [REST API](/docs/api-reference/rest-api) with an [API token](/docs/concepts/api-tokens).
+Webhooks send a signed `POST` to your server when a Feedback is created or its Status changes. They only notify: to read a Feedback in full or change its Status, call the [REST API](/docs/api-reference/overview) with an [API token](/docs/concepts/api-tokens).
 
 Webhooks require a Pro or Agency Plan, and the `owner` or `admin` role in the Organization.
 
@@ -106,7 +106,7 @@ Click **Send test event** at the end of **Add endpoint**, or from the endpoint's
 - An Attempt succeeds on any `2xx` response within 10 seconds. A `3xx` is a failure.
 - A failed Attempt is retried, up to 8 Attempts over about 27 hours: after 5 s, 5 min, 30 min, 2 h, 5 h, 10 h and 10 h.
 - Delivery is at least once: deduplicate on `id`, which stays the same on every retry.
-- Order is not guaranteed: use `createdAt`, or read the Feedback through the [REST API](/docs/api-reference/rest-api#get-a-feedback).
+- Order is not guaranteed: use `createdAt`, or read the Feedback through the [REST API](/docs/api-reference/v2/feedback/get-feedback).
 - An endpoint whose Attempts fail for 5 days is disabled, and the Organization's owners and admins are emailed.
 - Webhook events that happen while an endpoint is disabled are never sent later.
 

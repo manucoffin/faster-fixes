@@ -55,7 +55,11 @@ export const mcpFaqs: RichFaqItem[] = [
         <code>create_feedbacks</code> with up to 100 items per call. The batch
         is atomic and skips integration fan-out. Tag the source tool for
         traceability. Full instructions are in the{" "}
-        <DocLink href={"/docs/api-reference/rest-api" as Route}>
+        <DocLink
+          href={
+            "/docs/api-reference/v2/feedback/create-feedback-batch" as Route
+          }
+        >
           API reference
         </DocLink>
         .

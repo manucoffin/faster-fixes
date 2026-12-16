@@ -5,8 +5,11 @@ import {
 } from "@/app/_constants/api-v1-deprecation";
 
 type ApiV1DateProps = {
-  /** `sunset`: v1 is turned off by default. `removal`: its code is removed. */
-  of: "sunset" | "removal";
+  /**
+   * `deprecation`: v1 is announced as deprecated. `sunset`: v1 is turned off
+   * by default. `removal`: its code is removed.
+   */
+  of: "deprecation" | "sunset" | "removal";
 };
 
 /**
@@ -17,7 +20,10 @@ export function ApiV1Date({ of }: ApiV1DateProps) {
   const deprecation = getApiV1Deprecation();
   if (!deprecation) return <>a date not announced yet</>;
 
-  const date =
-    of === "sunset" ? deprecation.sunsetAt : getApiV1RemovalDate(deprecation);
+  const date = {
+    deprecation: deprecation.deprecatedAt,
+    sunset: deprecation.sunsetAt,
+    removal: getApiV1RemovalDate(deprecation),
+  }[of];
   return <time dateTime={date.toISOString()}>{formatApiV1Day(date)}</time>;
 }

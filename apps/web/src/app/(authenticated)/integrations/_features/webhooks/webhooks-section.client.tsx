@@ -4,7 +4,6 @@ import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dash
 import { canManageWebhooks } from "@/app/_domains/webhooks/_helpers/can-manage-webhooks";
 import { useActiveMemberRole } from "@/lib/auth";
 import { Webhook } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { WebhookEndpointList } from "./webhook-endpoint-list.client";
 
@@ -28,7 +27,7 @@ export function WebhooksSection() {
           or its status changes. To read or update feedback in return, use the
           REST API with an API token.{" "}
           <Link
-            href={"/docs/api-reference/rest-api" as Route}
+            href="/docs/api-reference/overview"
             className="text-primary underline underline-offset-4 hover:text-primary/80"
           >
             REST API docs

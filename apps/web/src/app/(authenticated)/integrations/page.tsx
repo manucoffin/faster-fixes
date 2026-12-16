@@ -4,7 +4,6 @@ import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
 import { KeyRound } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
@@ -116,7 +115,7 @@ export default async function IntegrationsPage({
               </Link>
               {" · "}
               <Link
-                href={"/docs/api-reference/rest-api" as Route}
+                href="/docs/api-reference/overview"
                 className="text-primary underline underline-offset-4 hover:text-primary/80"
               >
                 REST API docs
