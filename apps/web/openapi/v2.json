@@ -1094,6 +1094,14 @@
             "description": "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
             "example": null
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Labels the team put on the Feedback, as `listLabels` gives them; empty when there is none. Their order means nothing. Internal to the team: a Reviewer never sees them.",
+            "example": []
+          },
           "priority": {
             "type": [
               "string",
@@ -1174,6 +1182,7 @@
           "recording",
           "attachments",
           "assignee",
+          "labels",
           "priority",
           "due_date",
           "awaiting_reply",
@@ -1673,6 +1682,16 @@
             ],
             "description": "The id of the Member to hand the Feedback to, as `listMembers` gives it, or `null` to assign it to nobody. Absent leaves it unchanged.",
             "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Labels the Feedback carries, as `listLabels` gives them. Replaces the whole list: a Label left out is removed, `[]` removes them all, and `null` is refused. A repeated id counts once; 10 Labels at most. Absent leaves them unchanged.",
+            "example": [
+              "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+            ]
           },
           "priority": {
             "type": [
@@ -5192,6 +5211,7 @@
                       },
                       "recording": null,
                       "assignee": null,
+                      "labels": [],
                       "priority": null,
                       "due_date": null,
                       "awaiting_reply": false,
@@ -5411,6 +5431,7 @@
                   },
                   "recording": null,
                   "assignee": null,
+                  "labels": [],
                   "priority": null,
                   "due_date": null,
                   "awaiting_reply": false,
@@ -5540,7 +5561,7 @@
           "Feedback"
         ],
         "summary": "Update a Feedback",
-        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee`, `priority` and `due_date` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `priority` sets the Priority, or removes it with `null`; `due_date` sets the due date, or removes it with `null`. None of them notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee`, `labels`, `priority` and `due_date` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `labels` replaces the whole list of Labels, emptied with `[]`; `priority` sets the Priority, or removes it with `null`; `due_date` sets the due date, or removes it with `null`. None of them notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -5648,6 +5669,7 @@
                   },
                   "recording": null,
                   "assignee": null,
+                  "labels": [],
                   "priority": null,
                   "due_date": null,
                   "awaiting_reply": false,
@@ -5663,7 +5685,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, a `priority` that is no Priority, a `due_date` that is no calendar date as `YYYY-MM-DD`, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
+            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, a `priority` that is no Priority, a `due_date` that is no calendar date as `YYYY-MM-DD`, `labels` set to `null` or holding more than 10 distinct ids, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`), or an id of `labels` is no Label of the Organization (`label_not_found`, on its pointer such as `#/labels/1`). Nothing is written.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5694,7 +5716,7 @@
             }
           },
           "403": {
-            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee`, `priority` or `due_date` (`insufficient_scope`).",
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee`, `labels`, `priority` or `due_date` (`insufficient_scope`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5903,6 +5925,7 @@
                       },
                       "recording": null,
                       "assignee": null,
+                      "labels": [],
                       "priority": null,
                       "due_date": null,
                       "awaiting_reply": false,

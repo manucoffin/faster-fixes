@@ -118,6 +118,7 @@ export const apiV2Prisma = {
     delete: vi.fn(),
   },
   member: { count: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
+  label: { findMany: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
@@ -965,6 +966,8 @@ type FeedbackRowOverrides = {
   priority?: number;
   /** As `YYYY-MM-DD`. Omitted → no due date. */
   dueDate?: string;
+  /** Omitted → no Label. */
+  labels?: { id: string; name: string }[];
 };
 
 /** A stored Feedback, as the list and read services select it. */
@@ -982,6 +985,7 @@ export function feedbackRow(
     assignee,
     priority,
     dueDate,
+    labels = [],
   }: FeedbackRowOverrides = {},
 ) {
   return {
@@ -1022,6 +1026,7 @@ export function feedbackRow(
           user: { name: assignee.name, email: "member@example.test" },
         }
       : null,
+    labels: labels.map((label) => ({ label })),
     priority: priority ?? null,
     dueDate: dueDate ? new Date(`${dueDate}T00:00:00.000Z`) : null,
     origin: videoId ? "video" : "widget",

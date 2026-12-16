@@ -89,6 +89,7 @@ function storedRow(id: string, data: Record<string, unknown>) {
     recordingSteps: null,
     recordingStepsVersion: null,
     attachments: [],
+    labels: [],
     transcript: null,
     createdAt: (data.createdAt as Date | undefined) ?? new Date(),
     updatedAt: new Date("2026-12-14T10:00:00.000Z"),

@@ -226,6 +226,11 @@ export const FeedbackSchema = z
         "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
       example: null,
     }),
+    labels: z.array(z.string()).openapi({
+      description:
+        "The ids of the Labels the team put on the Feedback, as `listLabels` gives them; empty when there is none. Their order means nothing. Internal to the team: a Reviewer never sees them.",
+      example: [],
+    }),
     priority: z.enum(FEEDBACK_PRIORITIES).nullable().openapi({
       description:
         "How urgent the team judges the Feedback, most urgent first: `urgent`, `high`, `medium` or `low`; `null` when it has none. Independent of the order of its column on the board. Internal to the team: a Reviewer never sees it.",
@@ -348,6 +353,7 @@ export function serializeFeedback(
     project,
     reviewer,
     assignee,
+    labels,
     priority,
     dueDate,
     updatedAt,
@@ -360,6 +366,7 @@ export function serializeFeedback(
     | "attachments"
     | "dueDate"
     | "item"
+    | "labels"
     | "priority"
     | "project"
     | "reviewer"
@@ -400,6 +407,7 @@ export function serializeFeedback(
     recording: serializeRecording(item.recording),
     attachments: attachments.map(serializeAttachment),
     assignee: assignee?.id ?? null,
+    labels: labels.map((label) => label.id),
     priority,
     due_date: dueDate,
     awaiting_reply: awaitingReplySince != null,

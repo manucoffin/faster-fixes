@@ -139,6 +139,20 @@ describe("get_feedback", () => {
     expect(texts(await callGetFeedback())[0]).not.toContain("Priority");
   });
 
+  it("gives the Labels by name and id in the Markdown when the Feedback has some, and nothing when it has none", async () => {
+    seedFeedback(
+      pageFeedback({
+        labels: [{ label: { id: "label_1", name: "Bug" } }],
+      }),
+    );
+    expect(texts(await callGetFeedback())[0]).toContain(
+      "**Labels:** Bug (`label_1`)",
+    );
+
+    seedFeedback(pageFeedback());
+    expect(texts(await callGetFeedback())[0]).not.toContain("Labels");
+  });
+
   it("gives the due date in the Markdown when the Feedback has one, and nothing when it has none", async () => {
     seedFeedback(
       pageFeedback({ dueDate: new Date("2026-12-18T00:00:00.000Z") }),

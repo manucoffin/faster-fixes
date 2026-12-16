@@ -46,7 +46,11 @@ export {
   ATTACHMENTS_PER_PARENT,
   attachmentFileErrors,
 } from "./_helpers/attachment-types";
-export { AssigneeNotFoundError } from "./_helpers/triage-refusal";
+export {
+  AssigneeNotFoundError,
+  LabelNotFoundError,
+  TooManyLabelsError,
+} from "./_helpers/triage-refusal";
 export { COMMENT_BODY_MAX_LENGTH } from "./_helpers/comment-visibility";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {

@@ -86,6 +86,7 @@ const pageFeedbackRow = {
   origin: "widget",
   priority: null as number | null,
   dueDate: null as Date | null,
+  labels: [] as { label: { id: string; name: string } }[],
   awaitingReplySince: null,
   video: null,
   recording: { key: "recording.json.gz" },
@@ -187,6 +188,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       custom_metadata: { plan: "pro" },
       attachments: [],
       assignee: null,
+      labels: [],
       priority: null,
       due_date: null,
       recording: {
@@ -410,6 +412,52 @@ describe("GET /api/v2/feedbacks/{id}", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  const labelledRow = {
+    ...assignedRow,
+    labels: [
+      { label: { id: "label_2", name: "Checkout" } },
+      { label: { id: "label_1", name: "Bug\nfix" } },
+    ],
+  };
+
+  it("publishes the Labels by id", async () => {
+    seedFeedback(labelledRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(
+      ((await response.json()) as { labels: string[] }).labels.sort(),
+    ).toEqual(["label_1", "label_2"]);
+  });
+
+  it("names the Labels with their ids in Markdown after the assignee, on one line", async () => {
+    seedFeedback(labelledRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Assignee:** Alex Martin (`member_2`)",
+        "**Labels:** Bug fix (`label_1`), Checkout (`label_2`)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("writes no Labels line in Markdown when the Feedback has none", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).not.toContain("**Labels:**");
   });
 
   it("publishes the Priority by its word, never its stored number", async () => {

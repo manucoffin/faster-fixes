@@ -21,6 +21,7 @@ export const feedbackReadInclude = {
   assignee: {
     select: { id: true, user: { select: { name: true, email: true } } },
   },
+  labels: { select: { label: { select: { id: true, name: true } } } },
   video: { select: { title: true } },
   screenshot: {
     select: {
@@ -80,6 +81,11 @@ export async function toFeedbackRead(
       id: feedback.assignee.id,
       name: feedback.assignee.user.name || feedback.assignee.user.email,
     },
+    // Nor these: v2 publishes the Labels by id and names them in its
+    // Markdown, by name so the order is stable.
+    labels: feedback.labels
+      .map(({ label }) => label)
+      .sort((a, b) => a.name.localeCompare(b.name)),
     // Nor this: v2 publishes the Priority as its word.
     priority: readStoredPriority(feedback.priority),
     // Nor this: v2 publishes the due date as `YYYY-MM-DD`.

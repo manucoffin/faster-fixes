@@ -66,6 +66,7 @@ function storedRow(status: string) {
     origin: "widget",
     priority: null as number | null,
     dueDate: null as Date | null,
+    labels: [] as { label: { id: string; name: string } }[],
     awaitingReplySince: null as Date | null,
     replyAnsweredAt: null as Date | null,
     video: null,
@@ -876,6 +877,215 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
       expect(body.code).toBe("insufficient_scope");
       expect(body.detail).toContain("`due_date`");
       expect(stored.dueDate).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+  });
+
+  describe("labels", () => {
+    const BUG = { id: "label_bug", name: "Bug" };
+    const COPY = { id: "label_copy", name: "Copy" };
+    /** Eleven Labels of the Organization, one more than a Feedback carries. */
+    const MANY = Array.from({ length: 11 }, (_, index) => ({
+      id: `label_${index}`,
+      name: `Label ${index}`,
+    }));
+    const ORGANIZATION_LABELS = [BUG, COPY, ...MANY];
+
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.label.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID
+            ? ORGANIZATION_LABELS.filter((label) =>
+                where.id.in.includes(label.id),
+              )
+            : [],
+      );
+      // The nested write on the join rows, applied to the stored Feedback.
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({
+          data: { labels, ...data },
+        }: {
+          data: Record<string, unknown> & {
+            labels?: {
+              deleteMany: { labelId: { in: string[] } };
+              create: { labelId: string }[];
+            };
+          };
+        }) => {
+          const current = stored.labels as { label: { id: string } }[];
+          const kept = labels
+            ? current.filter(
+                ({ label }) => !labels.deleteMany.labelId.in.includes(label.id),
+              )
+            : current;
+          const added = (labels?.create ?? []).map(({ labelId }) => ({
+            label: ORGANIZATION_LABELS.find((label) => label.id === labelId)!,
+          }));
+          stored = { ...stored, ...data, labels: [...kept, ...added] };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    function storedLabelIds() {
+      return (stored.labels as { label: { id: string } }[])
+        .map(({ label }) => label.id)
+        .sort();
+    }
+
+    it("replaces the whole list and answers the Labels by id", async () => {
+      stored = { ...stored, labels: [{ label: COPY }] };
+
+      const response = await patchRequest({ labels: [BUG.id] });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([BUG.id]);
+      expect(storedLabelIds()).toEqual([BUG.id]);
+    });
+
+    it("records what was added and removed in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, labels: [{ label: COPY }] };
+
+      await patchRequest({ labels: [BUG.id] });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.labels_changed",
+          data: { added: [BUG], removed: [COPY] },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes them all with []", async () => {
+      stored = { ...stored, labels: [{ label: BUG }, { label: COPY }] };
+
+      const response = await patchRequest({ labels: [] });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([]);
+      expect(storedLabelIds()).toEqual([]);
+    });
+
+    it("counts a repeated id once", async () => {
+      const response = await patchRequest({
+        labels: [BUG.id, BUG.id, COPY.id],
+      });
+
+      expect(response.status).toBe(200);
+      expect(storedLabelIds()).toEqual([BUG.id, COPY.id]);
+    });
+
+    it("writes nothing when the Feedback already carries the same Labels", async () => {
+      stored = { ...stored, labels: [{ label: BUG }, { label: COPY }] };
+
+      const response = await patchRequest({ labels: [COPY.id, BUG.id] });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses null with 400 on #/labels, and changes nothing", async () => {
+      stored = { ...stored, labels: [{ label: BUG }] };
+
+      const response = await patchRequest({ labels: null });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/labels" })],
+      });
+      expect(storedLabelIds()).toEqual([BUG.id]);
+    });
+
+    it("refuses an id that is no Label of the Organization with label_not_found on its pointer, and changes nothing, Status included", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        labels: [BUG.id, "label_elsewhere"],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/labels/1",
+            code: "label_not_found",
+          }),
+        ],
+      });
+      expect(storedLabelIds()).toEqual([]);
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("refuses an eleventh Label with 400 on #/labels, and changes nothing, Status included", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        labels: MANY.map((label) => label.id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/labels" })],
+      });
+      expect(storedLabelIds()).toEqual([]);
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts ten Labels", async () => {
+      const ten = MANY.slice(0, 10).map((label) => label.id);
+
+      const response = await patchRequest({ labels: ten });
+
+      expect(response.status).toBe(200);
+      expect(storedLabelIds()).toEqual([...ten].sort());
+    });
+
+    it("keeps the Labels when the Status changes", async () => {
+      stored = { ...stored, labels: [{ label: BUG }] };
+
+      const response = await patchRequest({ status: "resolved" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([BUG.id]);
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        labels: [BUG.id],
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`labels`");
+      expect(storedLabelIds()).toEqual([]);
       expect(stored.status).toBe("new");
     });
   });

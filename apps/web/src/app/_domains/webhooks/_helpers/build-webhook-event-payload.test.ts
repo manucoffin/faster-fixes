@@ -263,6 +263,22 @@ describe("buildWebhookEventPayload", () => {
     });
   });
 
+  it("publishes none of the triage fields of a Feedback that has them", () => {
+    const triaged = {
+      ...pageFeedback,
+      assigneeId: "member_2",
+      priority: 4,
+      dueDate: new Date("2026-12-11T00:00:00.000Z"),
+      labels: [{ label: { id: "label_1", name: "Bug" } }],
+    };
+    expect(build(triaged, createdEvent)).toStrictEqual(
+      build(pageFeedback, createdEvent),
+    );
+    expect(build(triaged, statusChangedEvent())).toStrictEqual(
+      build(pageFeedback, statusChangedEvent()),
+    );
+  });
+
   it("carries no previous Status and no actor on a Feedback created", () => {
     const payload = buildWebhookEventPayload({
       feedback: pageFeedback,

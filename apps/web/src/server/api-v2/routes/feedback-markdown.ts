@@ -26,15 +26,15 @@ export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
 /**
  * One Feedback as Markdown, from what the read service returns, with its
- * Project, its Reviewer, its assignee, its Priority, its due date and
- * Awaiting reply, its
- * Attachments listed after it with their signed reads.
+ * Project, its Reviewer, its assignee, its Labels, its Priority, its due date
+ * and Awaiting reply, its Attachments listed after it with their signed reads.
  */
 export function formatFeedbackMarkdown({
   item,
   project,
   reviewer,
   assignee,
+  labels,
   priority,
   dueDate,
   awaitingReplySince,
@@ -52,6 +52,7 @@ export function formatFeedbackMarkdown({
       project,
       reviewer,
       assignee,
+      labels,
       priority,
       dueDate,
       awaitingReplySince,

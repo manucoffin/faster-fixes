@@ -101,6 +101,8 @@ export type FeedbackMarkdownContext = {
   reviewer: { name: string };
   /** The Member the Feedback is assigned to; absent or `null` for nobody. */
   assignee?: { id: string; name: string } | null;
+  /** The Labels on the Feedback; absent or empty for none. */
+  labels?: { id: string; name: string }[];
   /** The Priority; absent or `null` for none. */
   priority?: FeedbackPriority | null;
   /** The due date as `YYYY-MM-DD`; absent or `null` for none. */
@@ -481,6 +483,7 @@ function contextLines({
   project,
   reviewer,
   assignee,
+  labels,
   priority,
   dueDate,
   awaitingReplySince,
@@ -494,6 +497,12 @@ function contextLines({
     lines.push(
       `**Assignee:** ${collapseWhitespace(assignee.name)} (\`${assignee.id}\`)`,
     );
+  }
+  if (labels && labels.length > 0) {
+    const named = labels.map(
+      (label) => `${collapseWhitespace(label.name)} (\`${label.id}\`)`,
+    );
+    lines.push(`**Labels:** ${named.join(", ")}`);
   }
   if (priority) {
     lines.push(`**Priority:** ${getFeedbackPriorityLabel(priority)}`);

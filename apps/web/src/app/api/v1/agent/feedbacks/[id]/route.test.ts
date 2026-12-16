@@ -106,6 +106,8 @@ const feedbackRow = {
   priority: 4,
   // Nor a due date.
   dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  // Nor its Labels.
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
   video: null,
   recording: null,
   recordingDurationMs: null,
