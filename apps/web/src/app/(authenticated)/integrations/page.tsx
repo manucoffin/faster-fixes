@@ -7,6 +7,7 @@ import { KeyRound } from "lucide-react";
 import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
+import { APP_URL } from "@/app/_constants/app";
 import { isApiV1Enabled } from "@/server/api-tokens/is-api-v1-enabled";
 import { AgentTokensSection } from "./_features/agent-tokens/agent-tokens-section.client";
 import { GitHubIntegrationSection } from "./_features/github/github-integration-section.client";
@@ -15,6 +16,8 @@ import { LinearIntegrationSection } from "./_features/linear/linear-integration-
 import { SlackIntegrationSection } from "./_features/slack/slack-integration-section.client";
 import { TrelloIntegrationSection } from "./_features/trello/trello-integration-section.client";
 import { WebhooksSection } from "./_features/webhooks/webhooks-section.client";
+
+const MCP_SERVER_URL = `${APP_URL}/api/mcp`;
 
 export default async function IntegrationsPage({
   searchParams,
@@ -106,7 +109,11 @@ export default async function IntegrationsPage({
           description={
             <>
               Tokens that authenticate the Faster Fixes MCP server and the REST
-              API.{" "}
+              API. Connect an MCP client to{" "}
+              <code className="font-mono text-sm break-all">
+                {MCP_SERVER_URL}
+              </code>{" "}
+              with a token.{" "}
               <Link
                 href="/docs/mcp/setup"
                 className="text-primary underline underline-offset-4 hover:text-primary/80"

@@ -13,13 +13,23 @@ type Tool = {
 const tools: Tool[] = [
   {
     name: "list_feedbacks",
-    body: "Fetch feedback items from your project. Filter by status, by page URL, or both. Returns agent-readable markdown by default, with the full repro bundle on every item.",
-    code: 'list_feedbacks(\n  status="new",\n  page_url="https://staging.acme.com/checkout"\n)',
+    body: "Fetch the feedback of every project the token covers, or of one. Filter by status, page URL or reviewer, and start with the people awaiting a reply. Each item comes as agent-readable Markdown with the full repro bundle.",
+    code: 'list_feedbacks(\n  status="new",\n  sort="-awaiting_reply_since"\n)',
   },
   {
-    name: "update_feedback_status",
-    body: "Move an item through its lifecycle, new → in progress → resolved → closed, so your dashboard reflects real progress as the agent works.",
-    code: 'update_feedback_status(\n  feedback_id="2a4f8c1e-9b3d-4c7a-8e21-5f6b0d9c1a2e",\n  status="resolved"\n)',
+    name: "get_feedback",
+    body: "Read one item in full: the screenshot as an image, the timeline of what the client did, and the conversation with the team.",
+    code: 'get_feedback(\n  feedback_id="2a4f8c1e-9b3d-4c7a-8e21-5f6b0d9c1a2e"\n)',
+  },
+  {
+    name: "update_feedback",
+    body: "Move an item from new to in progress to resolved, so your dashboard reflects real progress as the agent works. A resolution can be emailed to the client, or kept silent.",
+    code: 'update_feedback(\n  feedback_id="2a4f8c1e-9b3d-4c7a-8e21-5f6b0d9c1a2e",\n  status="resolved"\n)',
+  },
+  {
+    name: "reply_to_reviewer",
+    body: "When an item is too vague to fix, ask the client one precise question instead of guessing. Internal notes for the team are a separate tool, so you can approve those and confirm each reply.",
+    code: 'reply_to_reviewer(\n  feedback_id="2a4f8c1e-9b3d-4c7a-8e21-5f6b0d9c1a2e",\n  body="Which button do you mean, Save or Publish?"\n)',
   },
   {
     name: "create_feedbacks",
@@ -34,7 +44,7 @@ export function McpToolsSection() {
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-2xl text-center">
           <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Three MCP tools
+            MCP tools
           </p>
           <h2 className="text-3xl font-bold md:text-4xl">
             Enough surface to run the whole loop
@@ -61,14 +71,15 @@ export function McpToolsSection() {
         </div>
 
         <p className="mx-auto mt-8 max-w-2xl text-center text-muted-foreground">
-          See the{" "}
+          Other tools list the projects and the team, create a project for a new
+          client site, and invite its reviewers. See the{" "}
           <Link
             href={"/docs/mcp/tools" as Route}
             className="text-foreground underline underline-offset-4 hover:no-underline"
           >
             tool reference
           </Link>{" "}
-          for every parameter.
+          for every tool and parameter.
         </p>
       </div>
     </section>

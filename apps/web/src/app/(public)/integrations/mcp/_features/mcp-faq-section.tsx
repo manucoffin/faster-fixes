@@ -28,7 +28,12 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Which AI coding agents does the MCP server support?",
     answer:
-      "Claude Code, Cursor, Windsurf, VS Code (GitHub Copilot), Zed, Codex, and any other agent that speaks the Model Context Protocol. The server runs over standard MCP via stdio, so there's no custom integration per editor.",
+      "Claude Code, Cursor, Windsurf, VS Code (GitHub Copilot), Zed, Codex, Gemini CLI, and any other agent that speaks the Model Context Protocol. A client that connects to a URL reaches the server over HTTP with your API token and installs nothing. A client that only launches a local process uses the @fasterfixes/mcp bridge over stdio.",
+  },
+  {
+    question: "Do I have to set a project?",
+    answer:
+      "No. Without a project, the agent works across every project the token covers, and each feedback item names its project. In the repository of one client, add ?project= to the server's URL, or set FASTER_FIXES_PROJECT for the bridge, so the agent reads that client's feedback first. It is a default, not a restriction: to keep an agent out of other projects, restrict the token.",
   },
   {
     question: "Do my clients need an account to use the MCP server?",
@@ -38,12 +43,12 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Can I point the MCP server at a self-hosted instance?",
     answer:
-      "Yes. The server talks to whatever the FASTER_FIXES_URL environment variable points at. It defaults to the cloud; set it to your self-hosted instance URL (alongside FASTER_FIXES_TOKEN and FASTER_FIXES_PROJECT) and the agent works against your own deployment.",
+      "Yes. A self-hosted instance serves the MCP server at /api/mcp on its own address, with no extra process or setting. Connect your agent to that URL, or set FASTER_FIXES_URL for the bridge, and the agent works against your own deployment with the tools of your instance's version.",
   },
   {
     question: "Is the MCP server available on the free plan?",
     answer:
-      "Yes. API tokens and all three tools are available on every plan, including the free Community edition. The tools are list_feedbacks, update_feedback_status, and create_feedbacks. Bulk create is capped at your plan's feedback limit.",
+      "Yes. API tokens and every tool are available on every plan, including the free Community edition. Each tool call counts against your plan's request budget, and bulk create is capped at your plan's feedback limit.",
   },
   {
     question: "How do I migrate existing feedback from another tool?",
@@ -69,10 +74,12 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Is the MCP server open source?",
     answer:
-      "Yes. The server is open source under the MIT license and published as @fasterfixes/mcp on npm. Inspect the source, fork it, or contribute. There are no proprietary dependencies in the server itself.",
+      "Yes. The server ships with the Faster Fixes app, open source under the AGPLv3 license, and the stdio bridge is published under the MIT license as @fasterfixes/mcp on npm. Inspect the source, fork it, or contribute.",
     content: (
       <p className="text-lg text-muted-foreground md:text-xl">
-        Yes. The server is open source under the MIT license and published as{" "}
+        Yes. The server ships with the Faster Fixes app, open source under the
+        AGPLv3 license, and the stdio bridge is published under the MIT license
+        as{" "}
         <a
           href="https://www.npmjs.com/package/@fasterfixes/mcp"
           target="_blank"
@@ -81,8 +88,7 @@ export const mcpFaqs: RichFaqItem[] = [
         >
           @fasterfixes/mcp on npm
         </a>
-        . Inspect the source, fork it, or contribute. There are no proprietary
-        dependencies in the server itself.
+        . Inspect the source, fork it, or contribute.
       </p>
     ),
   },

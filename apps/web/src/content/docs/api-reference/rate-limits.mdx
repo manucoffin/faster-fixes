@@ -22,6 +22,12 @@ Each counter runs for one hour from the first request it counts, then starts aga
 
 A self-hosted instance has no request budget: nothing is counted, nothing is refused, and no rate-limit header is sent.
 
+## MCP tool calls
+
+The [MCP server](/docs/mcp/setup) draws on the same budget. Each tool call counts as one request: a read for a read-only tool, such as `list_feedbacks` or `get_feedback`, and a write for any other, whatever the tool does inside. Connecting, listing the tools and calling a tool that does not exist are not counted.
+
+Past the budget, the tool call answers with a tool error that carries the sentence of the `429` below, retry delay included. The HTTP response stays a success, since MCP reports a tool's failure in its result, and it carries no rate-limit header. See [Tools](/docs/mcp/tools#request-budget).
+
 ## Feedback page
 
 The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Reviewer reads the Replies and answers, has three counters per Feedback, on every instance, self-hosted included:
