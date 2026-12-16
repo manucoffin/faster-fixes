@@ -45,6 +45,8 @@ export function toWebhookEndpointDisabled(
         : ("faster_fixes" as const),
     reason: getWebhookEndpointDisabledReason(endpoint, isApiV1Enabled),
     byUserName: endpoint.disabledBy?.name ?? null,
+    /** Set when an API token disabled it, kept once the token is deleted. */
+    byTokenName: endpoint.disabledByToken?.name ?? null,
   };
 }
 

@@ -116,7 +116,12 @@ describe("createWebhookEndpoint", () => {
 
   describe("API token", () => {
     const token = (organizationId: string, coversEveryProject = true) => ({
-      apiToken: { organizationId, coversEveryProject },
+      apiToken: {
+        id: "token_1",
+        name: "Release bot",
+        organizationId,
+        coversEveryProject,
+      },
     });
 
     it("lets a token of the Organization covering every Project register an endpoint in version 2", async () => {

@@ -18,6 +18,11 @@ export type StoredWebhookEndpoint = {
   disabledCause: string | null;
   /** The User who disabled it, null when not Disabled or when the User is gone. */
   disabledBy: { id: string; name: string } | null;
+  /**
+   * The API token that disabled it, null when not Disabled or disabled
+   * otherwise. `id` is null once the token is deleted; the name is a copy.
+   */
+  disabledByToken: { id: string | null; name: string } | null;
   /** Health: the start of the current failure streak, null when not failing. */
   failingSince: Date | null;
   /** Health: whether the "first failed Delivery" email went out for the streak. */
@@ -54,7 +59,14 @@ export type NewWebhookEndpoint = {
   secretEncrypted: string;
 };
 
-/** What an edit replaces: the destination, never the secret nor the state. */
+/** Disabled on purpose, by a Member or an API token, with a copy of its name. */
+export type WebhookEndpointDisabling = {
+  disabledAt: Date;
+  disabledById: string | null;
+  disabledByToken: { id: string; name: string } | null;
+};
+
+/** What an edit replaces: the destination, never the secret. */
 export type WebhookEndpointChanges = {
   url: string;
   description: string | null;
@@ -62,6 +74,11 @@ export type WebhookEndpointChanges = {
   coversAllProjects: boolean;
   /** Replaces the chosen list. Empty when it covers every Project. */
   projectIds: string[];
+  /**
+   * Absent to leave the Disabled state; `enabled` clears it and resets the
+   * health fields, as `enableEndpoint` does.
+   */
+  state?: WebhookEndpointDisabling | "enabled";
 };
 
 /**
@@ -125,8 +142,9 @@ export type WebhookEndpointStore = {
    */
   createEndpoint(endpoint: NewWebhookEndpoint): Promise<StoredWebhookEndpoint>;
   /**
-   * Replaces the endpoint's destination and its chosen list together, or
-   * neither. Leaves the Signing secrets, the Disabled and the health fields.
+   * Replaces the endpoint's destination, its chosen list and, when `state`
+   * is given, its Disabled state together, or none of them. Leaves the
+   * Signing secrets, and the health fields unless it enables.
    */
   updateEndpoint(
     input: WebhookEndpointChanges & { endpointId: string },

@@ -57,6 +57,11 @@ const WebhookEndpointUpdateSchema = z
         "`null` covers every Project of the Organization, future ones included; a list replaces the chosen Projects. An empty list is refused; an id that is no Project of the Organization is pointed at on its item with `project_not_found`.",
       example: null,
     }),
+    disabled: z.boolean().optional().openapi({
+      description:
+        '`true` disables it: it receives no Webhook event, none is sent later, and it reads `disabled_reason: "manual"`. `false` enables it, whoever disabled it, and restarts its health: its next failure starts a new streak. The value it already has changes nothing and succeeds. A version 1 endpoint cannot be enabled once API v1 is off (`409` `payload_version_ended`).',
+      example: true,
+    }),
   })
   .strict()
   .openapi("WebhookEndpointUpdate");
@@ -70,7 +75,7 @@ export const updateWebhookEndpointRoute = createApiV2Route({
   tags: ["Webhook endpoints"],
   summary: "Update a Webhook endpoint",
   description:
-    "Changes a Webhook endpoint's URL, description, event types or Project coverage with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. The whole body is checked before anything is written. The Signing secret, the Disabled state, the health and the Payload version are left as they are; a version 1 endpoint can be edited within its own catalogue. The token must cover every Project of the Organization, and the Plan must include webhooks. `application/json` is accepted as well.",
+    "Changes a Webhook endpoint's URL, description, event types, Project coverage or Disabled state with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. The whole body is checked before anything is written. Disabling records the token, which the dashboard shows. The Signing secret and the Payload version are left as they are; a version 1 endpoint can be edited within its own catalogue. The token must cover every Project of the Organization, and the Plan must include webhooks. `application/json` is accepted as well.",
   scopes: ["webhooks:write"],
   request: {
     params: z.object({
@@ -122,6 +127,11 @@ export const updateWebhookEndpointRoute = createApiV2Route({
       description: "No Webhook endpoint of the Organization has this id.",
       content: problemContent,
     },
+    409: {
+      description:
+        "`disabled: false` on a version 1 endpoint once API v1 is off (`payload_version_ended`): Payload version 1 has ended, so create a version 2 endpoint instead. Nothing is written.",
+      content: problemContent,
+    },
   },
 });
 
@@ -140,6 +150,7 @@ export function patchWebhookEndpoint(
       coversAllProjects: body.projects === null,
       projectIds: body.projects ?? [],
     }),
+    disabled: body.disabled,
     ...toWebhookManager(apiToken),
   }).catch(rethrowWebhookRefusal);
 }

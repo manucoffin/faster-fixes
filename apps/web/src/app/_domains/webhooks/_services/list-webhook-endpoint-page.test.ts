@@ -27,7 +27,14 @@ const NEWEST_FIRST: WebhookEndpointPageSort = {
 
 type Manager =
   | { userId: string }
-  | { apiToken: { organizationId: string; coversEveryProject: boolean } };
+  | {
+      apiToken: {
+        id: string;
+        name: string;
+        organizationId: string;
+        coversEveryProject: boolean;
+      };
+    };
 
 function page(
   manager: Manager,
@@ -52,7 +59,12 @@ function page(
 }
 
 const token = (organizationId = "org_1", coversEveryProject = true) => ({
-  apiToken: { organizationId, coversEveryProject },
+  apiToken: {
+    id: "token_1",
+    name: "Release bot",
+    organizationId,
+    coversEveryProject,
+  },
 });
 
 describe("listWebhookEndpointPage", () => {

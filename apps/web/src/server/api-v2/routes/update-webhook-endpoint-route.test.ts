@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
+  API_TOKEN_ID,
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
@@ -266,6 +267,108 @@ describe("PATCH /api/v2/webhook_endpoints/{id}", () => {
           code: "project_not_found",
         }),
       ]);
+    });
+  });
+
+  describe("disabled", () => {
+    it("disables an endpoint with disabled_reason manual and records the token", async () => {
+      const [, legacy] = seedEndpoints();
+
+      const response = await patch("legacy", { disabled: true });
+
+      expect(response.status).toBe(200);
+      expect(await bodyOf(response)).toMatchObject({
+        disabled: true,
+        disabled_reason: "manual",
+        disabled_at: expect.any(String),
+      });
+      expect(legacy).toMatchObject({
+        disabledCause: "member",
+        disabledById: null,
+        disabledByTokenId: API_TOKEN_ID,
+        disabledByTokenName: "Release bot",
+      });
+    });
+
+    it("enables an endpoint Faster Fixes disabled and restarts the health clock", async () => {
+      const [mine] = seedEndpoints();
+
+      const response = await patch("mine", { disabled: false });
+
+      expect(response.status).toBe(200);
+      expect(await bodyOf(response)).toMatchObject({
+        disabled: false,
+        disabled_reason: null,
+        disabled_at: null,
+        failing_since: null,
+      });
+      expect(mine).toMatchObject({ failureEmailSent: false });
+    });
+
+    it("applies it with other fields", async () => {
+      seedEndpoints();
+
+      const response = await patch("legacy", {
+        description: "Paused for the release",
+        disabled: true,
+      });
+
+      expect(await bodyOf(response)).toMatchObject({
+        description: "Paused for the release",
+        disabled: true,
+      });
+    });
+
+    it("succeeds and writes nothing when it already has the value", async () => {
+      seedEndpoints();
+
+      const response = await patch("mine", { disabled: true });
+
+      expect(response.status).toBe(200);
+      expect(await bodyOf(response)).toMatchObject({
+        disabled: true,
+        disabled_reason: "failing",
+      });
+      expect(apiV2Prisma.webhookEndpoint.update).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when another field is refused", async () => {
+      seedEndpoints();
+
+      const response = await patch("legacy", {
+        disabled: true,
+        event_types: ["comment.created"],
+      });
+
+      expect(response.status).toBe(400);
+      expect(apiV2Prisma.webhookEndpoint.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses to enable a version 1 endpoint once API v1 is off with payload_version_ended", async () => {
+      vi.stubEnv("API_V1_ENABLED", "false");
+      const [, legacy] = seedEndpoints();
+      if (legacy) {
+        legacy.disabledAt = new Date("2026-12-05T09:00:00.000Z");
+        legacy.disabledCause = "faster_fixes";
+      }
+
+      const response = await patch("legacy", {
+        description: "Back",
+        disabled: false,
+      });
+
+      expect(response.status).toBe(409);
+      expect((await bodyOf(response)).code).toBe("payload_version_ended");
+      expect(apiV2Prisma.webhookEndpoint.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a value that is not a boolean", async () => {
+      seedEndpoints();
+
+      const response = await patch("legacy", { disabled: "yes" });
+
+      expect(response.status).toBe(400);
+      expect((await bodyOf(response)).errors?.[0]?.pointer).toBe("#/disabled");
     });
   });
 

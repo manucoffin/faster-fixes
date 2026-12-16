@@ -174,6 +174,7 @@ export function inMemoryWebhookEndpointStore({
         disabledAt: null,
         disabledCause: null,
         disabledBy: null,
+        disabledByToken: null,
         failingSince: null,
         failureEmailSent: false,
         createdAt: endpoint.createdAt,
@@ -189,7 +190,7 @@ export function inMemoryWebhookEndpointStore({
       });
       return Promise.resolve({ ...stored });
     },
-    updateEndpoint({ endpointId, projectIds, ...changes }) {
+    updateEndpoint({ endpointId, projectIds, state: next, ...changes }) {
       // In place, so the arrays handed to the test see the change.
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       if (endpoint) {
@@ -198,6 +199,18 @@ export function inMemoryWebhookEndpointStore({
           eventTypes: [...changes.eventTypes],
           projects: projectsNamed(state.projects, projectIds),
         });
+        if (next === "enabled") Object.assign(endpoint, ENABLED);
+        else if (next) {
+          const user = state.users.find((u) => u.id === next.disabledById);
+          Object.assign(endpoint, {
+            disabledAt: next.disabledAt,
+            disabledCause: "member",
+            disabledBy: user ? { ...user } : null,
+            disabledByToken: next.disabledByToken
+              ? { ...next.disabledByToken }
+              : null,
+          });
+        }
       }
       return Promise.resolve();
     },
@@ -226,13 +239,7 @@ export function inMemoryWebhookEndpointStore({
     enableEndpoint(endpointId) {
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       if (endpoint) {
-        Object.assign(endpoint, {
-          disabledAt: null,
-          disabledCause: null,
-          disabledBy: null,
-          failingSince: null,
-          failureEmailSent: false,
-        });
+        Object.assign(endpoint, ENABLED);
       }
       return Promise.resolve();
     },
@@ -240,6 +247,15 @@ export function inMemoryWebhookEndpointStore({
 
   return { store, ...state };
 }
+
+const ENABLED = {
+  disabledAt: null,
+  disabledCause: null,
+  disabledBy: null,
+  disabledByToken: null,
+  failingSince: null,
+  failureEmailSent: false,
+} satisfies Partial<StoredWebhookEndpoint>;
 
 // Ordered by name, as the Prisma store reads them.
 function projectsNamed(projects: Project[], projectIds: string[]) {
@@ -275,6 +291,7 @@ export function buildStoredWebhookEndpoint(
     disabledAt: null,
     disabledCause: null,
     disabledBy: null,
+    disabledByToken: null,
     failingSince: null,
     failureEmailSent: false,
     createdAt,

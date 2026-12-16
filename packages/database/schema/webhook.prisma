@@ -31,12 +31,17 @@ model WebhookEndpoint {
   // 1 endpoint is disabled and cannot be enabled.
   payloadVersion Int @default(2)
 
-  // Disabled when `disabledAt` is set. `disabledCause` is "member" or
-  // "faster_fixes"; the User is kept for information only.
-  disabledAt    DateTime?
-  disabledCause String?
-  disabledById  String?
-  disabledBy    User?     @relation("WebhookEndpointDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+  // Disabled when `disabledAt` is set. `disabledCause` is "member" (on
+  // purpose, by a Member or an API token) or "faster_fixes". Who did it is
+  // kept for information only: the User, or the API token with a copy of its
+  // name taken when it acted, so the page stays readable once it is deleted.
+  disabledAt          DateTime?
+  disabledCause       String?
+  disabledById        String?
+  disabledBy          User?       @relation("WebhookEndpointDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+  disabledByTokenId   String?
+  disabledByToken     AgentToken? @relation("WebhookEndpointDisabledByToken", fields: [disabledByTokenId], references: [id], onDelete: SetNull)
+  disabledByTokenName String?
 
   // Health: written by delivery, reset by enabling. The start of the current
   // failure streak, null while the last Delivery succeeded, and whether the
@@ -52,6 +57,7 @@ model WebhookEndpoint {
   deliveries     WebhookDelivery[]
 
   @@index([organizationId])
+  @@index([disabledByTokenId])
   @@map("webhook_endpoint")
 }
 

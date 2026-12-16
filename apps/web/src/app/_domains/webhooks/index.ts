@@ -5,6 +5,7 @@ export { WebhooksCoverageRequiredError } from "./_helpers/webhooks-coverage-requ
 export {
   WebhookEndpointLimitReachedError,
   WebhookEventTypeRefusedError,
+  WebhookPayloadVersionEndedError,
   WebhookProjectNotFoundError,
   WebhooksFeatureUnavailableError,
   WebhooksNotConfiguredError,

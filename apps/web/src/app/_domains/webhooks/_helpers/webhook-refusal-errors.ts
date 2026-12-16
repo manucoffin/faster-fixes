@@ -5,6 +5,7 @@ import {
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
+import { WEBHOOK_PAYLOAD_VERSION_ENDED_MESSAGE } from "./is-webhook-payload-version-ended";
 
 /**
  * The refusals of the webhook management services an API caller tells apart.
@@ -74,5 +75,18 @@ export class WebhookEventTypeRefusedError extends BadRequestError {
   ) {
     super(message);
     this.name = "WebhookEventTypeRefusedError";
+  }
+}
+
+/**
+ * `payload_version_ended`: a version 1 endpoint cannot be enabled while
+ * REST API v1 is turned off.
+ */
+export class WebhookPayloadVersionEndedError extends ConflictError {
+  readonly reason = "payload_version_ended" as const;
+
+  constructor() {
+    super(WEBHOOK_PAYLOAD_VERSION_ENDED_MESSAGE);
+    this.name = "WebhookPayloadVersionEndedError";
   }
 }

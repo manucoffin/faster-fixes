@@ -109,7 +109,12 @@ describe("deleteWebhookEndpoint", () => {
     await deleteWebhookEndpoint(
       {
         endpointId: "endpoint_doomed",
-        apiToken: { organizationId: "org_1", coversEveryProject: true },
+        apiToken: {
+          id: "token_1",
+          name: "Release bot",
+          organizationId: "org_1",
+          coversEveryProject: true,
+        },
       },
       { store },
     );
@@ -124,7 +129,12 @@ describe("deleteWebhookEndpoint", () => {
       deleteWebhookEndpoint(
         {
           endpointId: "endpoint_doomed",
-          apiToken: { organizationId: "org_1", coversEveryProject: false },
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_1",
+            coversEveryProject: false,
+          },
         },
         { store },
       ),
@@ -139,7 +149,12 @@ describe("deleteWebhookEndpoint", () => {
       deleteWebhookEndpoint(
         {
           endpointId: "endpoint_doomed",
-          apiToken: { organizationId: "org_2", coversEveryProject: true },
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_2",
+            coversEveryProject: true,
+          },
         },
         { store },
       ),

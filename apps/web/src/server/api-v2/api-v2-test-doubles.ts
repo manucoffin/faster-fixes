@@ -1312,7 +1312,10 @@ export function webhookEndpointRow(
     payloadVersion,
     disabledAt: disabledAt ? new Date(disabledAt) : null,
     disabledCause,
-    disabledBy: null,
+    disabledById: null as string | null,
+    disabledBy: null as { id: string; name: string } | null,
+    disabledByTokenId: null as string | null,
+    disabledByTokenName: null as string | null,
     failingSince: failingSince ? new Date(failingSince) : null,
     failureEmailSent: false,
     createdAt: new Date(createdAt),
@@ -1397,6 +1400,13 @@ type UpdatedWebhookEndpointData = {
   eventTypes?: string[];
   coversAllProjects?: boolean;
   projects?: { create: { projectId: string }[] };
+  disabledAt?: Date | null;
+  disabledCause?: string | null;
+  disabledById?: string | null;
+  disabledByTokenId?: string | null;
+  disabledByTokenName?: string | null;
+  failingSince?: Date | null;
+  failureEmailSent?: boolean;
 };
 
 /** What the webhook store writes to create an endpoint. */

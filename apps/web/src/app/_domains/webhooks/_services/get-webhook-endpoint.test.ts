@@ -173,6 +173,7 @@ describe("getWebhookEndpoint", () => {
       cause: "member",
       reason: "member",
       byUserName: "Ada",
+      byTokenName: null,
     });
   });
 
@@ -220,6 +221,7 @@ describe("getWebhookEndpoint", () => {
     expect(result.disabled).toMatchObject({
       cause: "faster_fixes",
       byUserName: null,
+      byTokenName: null,
     });
   });
 
@@ -327,7 +329,10 @@ describe("getWebhookEndpoint for an API token", () => {
       endpoints: [endpoint],
     });
     return getWebhookEndpoint(
-      { endpointId: "endpoint_read", apiToken },
+      {
+        endpointId: "endpoint_read",
+        apiToken: { id: "token_1", name: "Release bot", ...apiToken },
+      },
       {
         store,
         now: () => NOW,

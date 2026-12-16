@@ -2,6 +2,7 @@ import {
   WebhookEndpointLimitReachedError,
   WebhookEndpointUrlRefusedError,
   WebhookEventTypeRefusedError,
+  WebhookPayloadVersionEndedError,
   WebhookProjectNotFoundError,
   WebhooksCoverageRequiredError,
   WebhooksFeatureUnavailableError,
@@ -63,6 +64,14 @@ export function rethrowWebhookRefusal(error: unknown): never {
       code: error.reason,
       detail:
         "Webhooks are not configured on this instance: the Signing secret encryption key is missing. The instance's operator sets `WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` to enable them.",
+    });
+  }
+  if (error instanceof WebhookPayloadVersionEndedError) {
+    throw new ProblemError({
+      status: 409,
+      code: error.reason,
+      detail:
+        "Payload version 1 ended with API v1, so this endpoint cannot be enabled. Create a version 2 endpoint instead.",
     });
   }
   if (error instanceof WebhookEndpointUrlRefusedError) {

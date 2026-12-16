@@ -1,6 +1,7 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import {
   WebhookEventTypeRefusedError,
+  WebhookPayloadVersionEndedError,
   WebhooksFeatureUnavailableError,
 } from "../_helpers/webhook-refusal-errors";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
@@ -16,6 +17,7 @@ import { getWebhookEndpoint } from "./get-webhook-endpoint";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
 import { updateWebhookEndpoint } from "./update-webhook-endpoint";
 import type { UpdateWebhookEndpointInput } from "./update-webhook-endpoint.schema";
+import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
 
 const members = [
@@ -43,9 +45,15 @@ type PatchInput = {
   eventTypes?: WebhookEventType[];
   coversAllProjects?: boolean;
   projectIds?: string[];
+  disabled?: boolean;
 } & WebhookManager;
 const token = {
-  apiToken: { organizationId: "org_1", coversEveryProject: true },
+  apiToken: {
+    id: "token_1",
+    name: "Release bot",
+    organizationId: "org_1",
+    coversEveryProject: true,
+  },
 };
 
 const unchanged: UpdateWebhookEndpointInput = {
@@ -61,6 +69,8 @@ function setup({
   hasFeature = true,
   isCloud = true,
   refusal = null as WebhookEndpointUrlRefusal | null,
+  apiV1Enabled = true,
+  endpoint = {} as Partial<StoredWebhookEndpoint>,
 } = {}) {
   const memory = inMemoryWebhookEndpointStore({
     members,
@@ -75,6 +85,7 @@ function setup({
         disabledCause: "faster_fixes",
         failingSince: FAILING_SINCE,
         failureEmailSent: true,
+        ...endpoint,
       }),
     ],
     signingSecrets: [
@@ -94,7 +105,7 @@ function setup({
     hasWebhooksFeature: () => Promise.resolve(hasFeature),
     getUrlRefusal,
     isCloud,
-    isApiV1Enabled: true,
+    isApiV1Enabled: apiV1Enabled,
   };
   const update = (
     input: Partial<UpdateWebhookEndpointInput> = {},
@@ -400,7 +411,12 @@ describe("updateWebhookEndpoint", () => {
 
       await expect(
         patch({
-          apiToken: { organizationId: "org_1", coversEveryProject: false },
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_1",
+            coversEveryProject: false,
+          },
           description: "Dashboard",
         }),
       ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
@@ -412,7 +428,12 @@ describe("updateWebhookEndpoint", () => {
 
       await expect(
         patch({
-          apiToken: { organizationId: "org_2", coversEveryProject: true },
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_2",
+            coversEveryProject: true,
+          },
           description: "Dashboard",
         }),
       ).rejects.toBeInstanceOf(NotFoundError);
@@ -433,6 +454,159 @@ describe("updateWebhookEndpoint", () => {
       await expect(
         patch({ ...token, eventTypes: ["feedback.updated"] }),
       ).rejects.toBeInstanceOf(WebhookEventTypeRefusedError);
+    });
+  });
+
+  describe("disabled", () => {
+    const enabled = {
+      disabledAt: null,
+      disabledCause: null,
+      failingSince: FAILING_SINCE,
+      failureEmailSent: true,
+      payloadVersion: 2,
+    };
+
+    it("lets a token disable an endpoint and records the token", async () => {
+      const { patch, endpoints } = setup({ endpoint: enabled });
+
+      const read = await patch({ ...token, disabled: true });
+
+      expect(endpoints[0]).toMatchObject({
+        disabledAt: NOW,
+        disabledCause: "member",
+        disabledBy: null,
+        disabledByToken: { id: "token_1", name: "Release bot" },
+        failingSince: FAILING_SINCE,
+      });
+      expect(read.disabled).toEqual({
+        at: NOW,
+        cause: "member",
+        reason: "member",
+        byUserName: null,
+        byTokenName: "Release bot",
+      });
+    });
+
+    it("lets a Member disable an endpoint and records the Member", async () => {
+      const { patch, endpoints } = setup({ endpoint: enabled });
+
+      await patch({ userId: "owner_1", disabled: true });
+
+      expect(endpoints[0]).toMatchObject({
+        disabledAt: NOW,
+        disabledCause: "member",
+        disabledBy: { id: "owner_1", name: "Olivia Owner" },
+        disabledByToken: null,
+      });
+    });
+
+    it.each([
+      ["a token", token],
+      ["a Member", { userId: "owner_1" }],
+    ])(
+      "lets %s enable an endpoint Faster Fixes disabled, restarting the health clock",
+      async (_, manager) => {
+        const { patch, endpoints } = setup();
+
+        const read = await patch({ ...manager, disabled: false });
+
+        expect(endpoints[0]).toMatchObject({
+          disabledAt: null,
+          disabledCause: null,
+          disabledByToken: null,
+          failingSince: null,
+          failureEmailSent: false,
+        });
+        expect(read.disabled).toBeNull();
+      },
+    );
+
+    it("lets a token enable an endpoint another token disabled", async () => {
+      const { patch, endpoints } = setup({
+        endpoint: {
+          disabledCause: "member",
+          disabledByToken: { id: "token_2", name: "Deploy script" },
+        },
+      });
+
+      await patch({ ...token, disabled: false });
+
+      expect(endpoints[0]?.disabledAt).toBeNull();
+      expect(endpoints[0]?.disabledByToken).toBeNull();
+    });
+
+    it.each([
+      ["disabled", true, {}],
+      ["enabled", false, enabled],
+    ])(
+      "changes nothing when it is already %s",
+      async (_, disabled, endpoint) => {
+        const { patch, endpoints } = setup({ endpoint });
+        const before = { ...endpoints[0] };
+
+        await patch({ ...token, disabled });
+
+        expect(endpoints[0]).toEqual(before);
+      },
+    );
+
+    it("applies other fields with it in the same write", async () => {
+      const { patch, endpoints } = setup({ endpoint: enabled });
+
+      await patch({ ...token, description: "Paused", disabled: true });
+
+      expect(endpoints[0]).toMatchObject({
+        description: "Paused",
+        disabledAt: NOW,
+      });
+    });
+
+    it("writes nothing when another field is refused", async () => {
+      const { patch, endpoints } = setup({
+        endpoint: enabled,
+        refusal: "privateAddress",
+      });
+
+      await expect(
+        patch({
+          ...token,
+          disabled: true,
+          url: "https://hooks.example.com/new",
+        }),
+      ).rejects.toBeInstanceOf(WebhookEndpointUrlRefusedError);
+      expect(endpoints[0]?.disabledAt).toBeNull();
+    });
+
+    it("refuses to enable a version 1 endpoint once API v1 is off, writing nothing", async () => {
+      const { patch, endpoints } = setup({ apiV1Enabled: false });
+
+      await expect(
+        patch({ ...token, description: "Back", disabled: false }),
+      ).rejects.toBeInstanceOf(WebhookPayloadVersionEndedError);
+      expect(endpoints[0]).toMatchObject({
+        description: "Support desk",
+        disabledAt: DISABLED_AT,
+      });
+    });
+
+    it("lets a version 1 endpoint be disabled once API v1 is off", async () => {
+      const { patch, endpoints } = setup({
+        apiV1Enabled: false,
+        endpoint: { ...enabled, payloadVersion: 1 },
+      });
+
+      await patch({ ...token, disabled: true });
+
+      expect(endpoints[0]?.disabledAt).toEqual(NOW);
+    });
+
+    it("refuses a `member` of the Organization", async () => {
+      const { patch, endpoints } = setup({ endpoint: enabled });
+
+      await expect(
+        patch({ userId: "member_1", disabled: true }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(endpoints[0]?.disabledAt).toBeNull();
     });
   });
 });

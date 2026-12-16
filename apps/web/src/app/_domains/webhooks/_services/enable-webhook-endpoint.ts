@@ -1,9 +1,7 @@
 import { isApiV1Enabled as readApiV1Switch } from "@/server/api-tokens/is-api-v1-enabled";
 import { ConflictError } from "@/server/errors/domain-errors";
-import {
-  isWebhookPayloadVersionEnded,
-  WEBHOOK_PAYLOAD_VERSION_ENDED_MESSAGE,
-} from "../_helpers/is-webhook-payload-version-ended";
+import { isWebhookPayloadVersionEnded } from "../_helpers/is-webhook-payload-version-ended";
+import { WebhookPayloadVersionEndedError } from "../_helpers/webhook-refusal-errors";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
@@ -41,7 +39,7 @@ export async function enableWebhookEndpoint(
     throw new ConflictError("This endpoint is not disabled.");
   }
   if (isWebhookPayloadVersionEnded(endpoint.payloadVersion, isApiV1Enabled)) {
-    throw new ConflictError(WEBHOOK_PAYLOAD_VERSION_ENDED_MESSAGE);
+    throw new WebhookPayloadVersionEndedError();
   }
 
   await store.enableEndpoint(endpoint.id);

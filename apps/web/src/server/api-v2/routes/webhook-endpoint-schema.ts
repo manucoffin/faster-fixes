@@ -153,6 +153,8 @@ export function toWebhookManager(
 ): WebhookManager {
   return {
     apiToken: {
+      id: apiToken.id,
+      name: apiToken.name,
       organizationId: apiToken.organizationId,
       coversEveryProject: apiToken.coveredProjectIds === null,
     },
