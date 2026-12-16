@@ -117,7 +117,7 @@ export const apiV2Prisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
-  member: { count: vi.fn(), findMany: vi.fn() },
+  member: { count: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
@@ -959,6 +959,8 @@ type FeedbackRowOverrides = {
   updatedAt?: string;
   /** Omitted → not Awaiting reply. */
   awaitingReplySince?: string;
+  /** Omitted → assigned to nobody. */
+  assignee?: { id: string; name: string };
 };
 
 /** A stored Feedback, as the list and read services select it. */
@@ -973,6 +975,7 @@ export function feedbackRow(
     createdAt = "2026-11-04T09:00:00.000Z",
     updatedAt,
     awaitingReplySince,
+    assignee,
   }: FeedbackRowOverrides = {},
 ) {
   return {
@@ -1006,6 +1009,13 @@ export function feedbackRow(
     customMetadata: null,
     reviewerId,
     reviewer: { id: reviewerId, name: "Dana", linkGeneration: "gen_1" },
+    assigneeId: assignee?.id ?? null,
+    assignee: assignee
+      ? {
+          id: assignee.id,
+          user: { name: assignee.name, email: "member@example.test" },
+        }
+      : null,
     origin: videoId ? "video" : "widget",
     awaitingReplySince: awaitingReplySince
       ? new Date(awaitingReplySince)

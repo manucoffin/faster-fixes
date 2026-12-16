@@ -220,6 +220,11 @@ export const FeedbackSchema = z
       description:
         "The files the Feedback was submitted with, oldest first, each with a signed `url` valid 5 minutes. Empty when there is none. Those of its Comments are on each Comment.",
     }),
+    assignee: z.string().nullable().openapi({
+      description:
+        "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
     awaiting_reply: z.boolean().openapi({
       description:
         "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -330,12 +335,14 @@ export function serializeFeedback(
     item,
     project,
     reviewer,
+    assignee,
     updatedAt,
     awaitingReplySince,
     feedbackLinkParts,
     attachments,
   }: Pick<
     GetFeedbackOutput,
+    | "assignee"
     | "attachments"
     | "item"
     | "project"
@@ -376,6 +383,7 @@ export function serializeFeedback(
     custom_metadata: item.customMetadata,
     recording: serializeRecording(item.recording),
     attachments: attachments.map(serializeAttachment),
+    assignee: assignee?.id ?? null,
     awaiting_reply: awaitingReplySince != null,
     awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
     feedback_link:

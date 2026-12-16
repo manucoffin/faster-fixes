@@ -97,6 +97,12 @@ const feedbackRow = {
   diagnosticTrail: null,
   customMetadata: { userId: "user_42", beta: true },
   reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
   recordingId: null,
   recordingDurationMs: null,

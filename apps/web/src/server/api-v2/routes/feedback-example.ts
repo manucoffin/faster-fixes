@@ -49,6 +49,7 @@ export const FEEDBACK_EXAMPLE: ApiV2Feedback = {
   },
   custom_metadata: { plan: "pro" },
   recording: null,
+  assignee: null,
   awaiting_reply: false,
   awaiting_reply_since: null,
   feedback_link: null,

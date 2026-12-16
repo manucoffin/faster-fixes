@@ -15,6 +15,8 @@ import { CreateMemberAttachmentSchema } from "@/app/_domains/feedback/_services/
 import { deleteAttachment } from "@/app/_domains/feedback/_services/delete-attachment";
 import { DeleteAttachmentSchema } from "@/app/_domains/feedback/_services/delete-attachment.schema";
 import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
+import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
+import { UpdateFeedbackTriageSchema } from "@/app/_domains/feedback/_services/update-feedback-triage.schema";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
 import { DismissAwaitingReplySchema } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply.schema";
@@ -149,8 +151,6 @@ import { moveFeedback } from "./inbox/_services/move-feedback";
 import { MoveFeedbackSchema } from "./inbox/_services/move-feedback.schema";
 import { restoreFeedbacks } from "./inbox/_services/restore-feedbacks";
 import { RestoreFeedbacksSchema } from "./inbox/_services/restore-feedbacks.schema";
-import { updateFeedbackAssignee } from "./inbox/_services/update-feedback-assignee";
-import { UpdateFeedbackAssigneeSchema } from "./inbox/_services/update-feedback-assignee.schema";
 import { updateFeedbackStatus } from "./inbox/_services/update-feedback-status";
 import { UpdateFeedbackStatusSchema } from "./inbox/_services/update-feedback-status.schema";
 import { updateFeedbacksStatus } from "./inbox/_services/update-feedbacks-status";
@@ -524,12 +524,11 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    updateAssignee: protectedProcedure
-      .input(UpdateFeedbackAssigneeSchema)
+    updateTriage: protectedProcedure
+      .input(UpdateFeedbackTriageSchema)
       .mutation(({ input, ctx }) =>
-        updateFeedbackAssignee({
-          feedbackId: input.feedbackId,
-          assigneeId: input.assigneeId,
+        updateFeedbackTriage({
+          ...input,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

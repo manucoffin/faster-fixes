@@ -96,6 +96,12 @@ const feedbackRow = {
   },
   customMetadata: null,
   reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
   video: null,
   recording: null,
   recordingDurationMs: null,

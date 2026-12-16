@@ -184,6 +184,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       },
       custom_metadata: { plan: "pro" },
       attachments: [],
+      assignee: null,
       recording: {
         form: "automatic",
         duration_ms: 8000,
@@ -368,6 +369,42 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     const markdown = await response.text();
     expect(markdown).toContain("**Reviewer:** `Dana`\n\n");
     expect(markdown).not.toContain("Awaiting reply");
+    expect(markdown).not.toContain("Assignee");
+  });
+
+  const assignedRow = {
+    ...pageFeedbackRow,
+    assigneeId: "member_2",
+    assignee: {
+      id: "member_2",
+      user: { name: "Alex\nMartin", email: "alex@example.test" },
+    },
+  };
+
+  it("publishes the assignee by Member id", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ assignee: "member_2" });
+  });
+
+  it("names the assignee with their id in Markdown, on one line", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Reviewer:** `Dana`",
+        "**Assignee:** Alex Martin (`member_2`)",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("quotes a Reviewer's name that tries to leave its quotation", async () => {

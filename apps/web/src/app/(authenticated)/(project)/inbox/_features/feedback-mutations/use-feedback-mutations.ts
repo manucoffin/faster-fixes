@@ -1,9 +1,13 @@
 import type { ListFeedbackOutput } from "@/app/(authenticated)/(project)/inbox/_services/list-feedback";
 import { planRankPlacement } from "@/app/(authenticated)/(project)/inbox/_helpers/feedback-rank-placement";
+import type { GetVideoOutput } from "@/app/(authenticated)/(project)/videos/[videoId]/_services/get-video";
+import { useOrgMembers } from "@/app/(authenticated)/(project)/inbox/_features/feedback-panel/use-org-members";
 import { useActiveProject } from "@/app/_domains/project/active-project/active-project-provider.client";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+
+type FeedbackItem = ListFeedbackOutput[number];
 
 // Mirrors the database trigger (ADR-0017): a Status change clears the Rank, so
 // the card lands on top of its new column before the list refetches.
@@ -20,6 +24,7 @@ export function useFeedbackMutations() {
   const projectId = activeProject.id;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { members } = useOrgMembers();
 
   const feedbackQueryKey = trpc.authenticated.projects.feedback.list.queryKey({
     projectId,
@@ -136,16 +141,62 @@ export function useFeedbackMutations() {
     }),
   );
 
-  const updateAssignee = useMutation(
-    trpc.authenticated.projects.feedback.updateAssignee.mutationOptions({
-      onSuccess: () =>
+  // The assignee shows at once on the board and the Video page; the Activity
+  // entry the change writes appears in the open conversation once it lands.
+  const updateTriage = useMutation(
+    trpc.authenticated.projects.feedback.updateTriage.mutationOptions({
+      onMutate: async ({ feedbackId, assigneeId }) => {
+        const assignee =
+          assigneeId === undefined
+            ? undefined
+            : (members.find((member) => member.id === assigneeId) ?? null);
+        const withTriage = (feedback: FeedbackItem) =>
+          feedback.id !== feedbackId || assignee === undefined
+            ? feedback
+            : {
+                ...feedback,
+                assignee: assignee && {
+                  id: assignee.id,
+                  name: assignee.name ?? "",
+                  image: assignee.image,
+                },
+              };
+
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: feedbackQueryKey }),
+          queryClient.cancelQueries({ queryKey: videoQueryKey }),
+        ]);
+        const previous = queryClient.getQueryData(feedbackQueryKey);
+        const previousVideos = queryClient.getQueriesData<GetVideoOutput>({
+          queryKey: videoQueryKey,
+        });
+
+        queryClient.setQueryData(
+          feedbackQueryKey,
+          (old: ListFeedbackOutput | undefined) => old?.map(withTriage),
+        );
+        queryClient.setQueriesData<GetVideoOutput>(
+          { queryKey: videoQueryKey },
+          (old) => old && { ...old, feedback: old.feedback.map(withTriage) },
+        );
+
+        return { previous, previousVideos };
+      },
+      onError: (_err, _vars, context) => {
+        if (context?.previous) {
+          queryClient.setQueryData(feedbackQueryKey, context.previous);
+        }
+        context?.previousVideos.forEach(([queryKey, data]) =>
+          queryClient.setQueryData(queryKey, data),
+        );
+        toast.error("Failed to update the Feedback.");
+      },
+      onSettled: () =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: feedbackQueryKey }),
           queryClient.invalidateQueries({ queryKey: videoQueryKey }),
+          queryClient.invalidateQueries({ queryKey: conversationQueryKey }),
         ]),
-      onError: () => {
-        toast.error("Failed to update assignee.");
-      },
     }),
   );
 
@@ -175,6 +226,6 @@ export function useFeedbackMutations() {
         afterId,
       }),
     updateAssignee: (feedbackId: string, assigneeId: string | null) =>
-      updateAssignee.mutate({ feedbackId, assigneeId }),
+      updateTriage.mutate({ feedbackId, assigneeId }),
   };
 }

@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { FeedbackStatusEnum } from "@/app/_domains/feedback";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
+import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
 import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
@@ -15,6 +16,7 @@ import { ProblemError } from "../problem-error";
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import { FeedbackSchema } from "./feedback-schema";
 import { readFeedback } from "./get-feedback-route";
+import { rethrowTriageRefusal } from "./triage-refusal";
 
 const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
@@ -39,6 +41,11 @@ const FeedbackUpdateSchema = z
           "`false` says no reply is needed: it ends Awaiting reply and records the token in the Activity. On a Feedback that is not Awaiting reply it changes nothing. `true` is refused: only a Reply of the Reviewer starts it.",
         example: false,
       }),
+    assignee: z.string().nullable().optional().openapi({
+      description:
+        "The id of the Member to hand the Feedback to, as `listMembers` gives it, or `null` to assign it to nobody. Absent leaves it unchanged.",
+      example: "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f",
+    }),
     notify: z.boolean().optional().openapi({
       description:
         "Only with `status`. `false` keeps this change silent: a Feedback it resolves is not announced to its Reviewer. `true` (the default) lets a resolution reach the Reviewer when the Project emails them. A directive for this request, never returned.",
@@ -76,7 +83,7 @@ export const updateFeedbackRoute = createApiV2Route({
   tags: ["Feedback"],
   summary: "Update a Feedback",
   description:
-    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status` and `awaiting_reply` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.',
+    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply` and `assignee` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. `assignee` hands the Feedback to a Member, or to nobody with `null`, and notifies no one. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.',
   scopes: ["feedbacks:write", "feedbacks:update_status"],
   request: {
     params: z.object({
@@ -108,7 +115,7 @@ export const updateFeedbackRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, or `notify` without `status`.",
+        "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
       content: problemContent,
     },
     401: {
@@ -117,7 +124,7 @@ export const updateFeedbackRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`.",
+        "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee` (`insufficient_scope`).",
       content: problemContent,
     },
     404: {
@@ -160,6 +167,17 @@ export async function patchFeedback(
 ) {
   assertFieldsWithinScope(update, apiToken);
   const projectIds = apiToken.projects.map((project) => project.id);
+
+  // First: it checks every triage field before writing any, so a faulty one
+  // stops the request before the Status or Awaiting reply changes.
+  if (update.assignee !== undefined) {
+    await updateFeedbackTriage({
+      feedbackId: id,
+      assigneeId: update.assignee,
+      actor: { kind: "api", apiTokenId: apiToken.id },
+      projectIds,
+    }).catch(rethrowTriageRefusal);
+  }
 
   if (update.awaiting_reply === false) {
     await dismissAwaitingReply({

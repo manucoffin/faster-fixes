@@ -94,6 +94,8 @@ export type FeedbackForMarkdown = {
 export type FeedbackMarkdownContext = {
   project: { id: string; name: string };
   reviewer: { name: string };
+  /** The Member the Feedback is assigned to; absent or `null` for nobody. */
+  assignee?: { id: string; name: string } | null;
   awaitingReplySince: Date | null;
 };
 
@@ -469,12 +471,19 @@ function renderFeedbackMarkdown(
 function contextLines({
   project,
   reviewer,
+  assignee,
   awaitingReplySince,
 }: FeedbackMarkdownContext): string[] {
   const lines = [
     `**Project:** ${collapseWhitespace(project.name)} (\`${project.id}\`)`,
     `**Reviewer:** ${quoteMarkdownInline(reviewer.name)}`,
   ];
+  // The team names its Members, so the name is not quoted, only kept on one line.
+  if (assignee) {
+    lines.push(
+      `**Assignee:** ${collapseWhitespace(assignee.name)} (\`${assignee.id}\`)`,
+    );
+  }
   if (awaitingReplySince) {
     lines.push(`**Awaiting reply:** since ${awaitingReplySince.toISOString()}`);
   }

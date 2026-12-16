@@ -6,6 +6,7 @@ import {
   apiV2Prisma,
   apiV2Request,
   LEGACY_API_TOKEN,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -493,6 +494,166 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(404);
       expect(stored.awaitingReplySince).not.toBeNull();
+    });
+  });
+
+  describe("assignee", () => {
+    const ALEX = {
+      id: "member_2",
+      userId: "user_2",
+      user: { name: "Alex Martin", email: "alex@example.test" },
+    };
+
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      // Only Alex is a Member of the token's Organization.
+      apiV2Prisma.member.findFirst.mockImplementation(
+        async ({ where }: { where: { id: string; organizationId: string } }) =>
+          where.id === ALEX.id && where.organizationId === ORGANIZATION_ID
+            ? ALEX
+            : null,
+      );
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: { assigneeId: string | null } }) => {
+          stored = {
+            ...stored,
+            ...data,
+            assignee: data.assigneeId === ALEX.id ? ALEX : null,
+          };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("hands the Feedback to a Member and answers it with its assignee", async () => {
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).assignee).toBe(ALEX.id);
+      expect(stored.assigneeId).toBe(ALEX.id);
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      await patchRequest({ assignee: ALEX.id });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.assignee_changed",
+          data: {
+            previousAssignee: null,
+            newAssignee: { id: "user_2", name: "Alex Martin" },
+          },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("assigns the Feedback to nobody with null", async () => {
+      stored = { ...stored, assigneeId: ALEX.id, assignee: ALEX };
+
+      const response = await patchRequest({ assignee: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).assignee).toBeNull();
+      expect(stored.assigneeId).toBeNull();
+    });
+
+    it("writes nothing when the Member is already the assignee", async () => {
+      stored = { ...stored, assigneeId: ALEX.id, assignee: ALEX };
+
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses an id that is no Member of the Organization with member_not_found on #/assignee", async () => {
+      const response = await patchRequest({ assignee: "member_elsewhere" });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/assignee",
+            code: "member_not_found",
+          }),
+        ],
+      });
+      expect(stored.assigneeId).toBeNull();
+    });
+
+    it("changes nothing, Status and Awaiting reply included, when the assignee is refused", async () => {
+      stored = {
+        ...stored,
+        awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
+      };
+
+      const response = await patchRequest({
+        status: "resolved",
+        awaiting_reply: false,
+        assignee: "member_elsewhere",
+      });
+
+      expect(response.status).toBe(400);
+      expect(stored.status).toBe("new");
+      expect(stored.awaitingReplySince).not.toBeNull();
+      expect(apiV2Prisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("sets the assignee and the Status in one request", async () => {
+      const response = await patchRequest({
+        status: "in_progress",
+        assignee: ALEX.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await readBody(response)).toMatchObject({
+        status: "in_progress",
+        assignee: ALEX.id,
+      });
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        assignee: ALEX.id,
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`assignee`");
+      expect(stored.assigneeId).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+
+    it("answers 404 for a Feedback outside the token's coverage", async () => {
+      seedApiToken(
+        apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+      );
+
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(404);
+      expect(stored.assigneeId).toBeNull();
     });
   });
 });
