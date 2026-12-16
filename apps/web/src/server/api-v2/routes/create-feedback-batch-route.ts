@@ -22,7 +22,7 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
-const FEEDBACK_BATCH_MAX_ITEMS = 100;
+export const FEEDBACK_BATCH_MAX_ITEMS = 100;
 
 const FeedbackBatchItemSchema = z
   .object({

@@ -1,9 +1,12 @@
 import type { McpCaller } from "./authenticate-mcp-caller";
 import type { McpTool } from "./define-mcp-tool";
+import { createFeedbacksTool } from "./tools/create-feedbacks-tool";
 import { getFeedbackTool } from "./tools/get-feedback-tool";
 import { listFeedbacksTool } from "./tools/list-feedbacks-tool";
 import { listProjectsTool } from "./tools/list-projects-tool";
 import { listVideosTool } from "./tools/list-videos-tool";
+import { updateFeedbackStatusTool } from "./tools/update-feedback-status-tool";
+import { updateFeedbackTool } from "./tools/update-feedback-tool";
 
 /**
  * Every tool of the MCP server, each exposing one v2 operation. It grows by
@@ -14,6 +17,9 @@ export const MCP_CATALOGUE: readonly McpTool[] = [
   listFeedbacksTool,
   getFeedbackTool,
   listVideosTool,
+  updateFeedbackTool,
+  updateFeedbackStatusTool,
+  createFeedbacksTool,
 ];
 
 /**
