@@ -21,3 +21,12 @@ export async function findLabelTakingName(
     select: { id: true, name: true },
   });
 }
+
+/** A Label as every caller reads it. */
+export const labelReadSelect = {
+  id: true,
+  name: true,
+  color: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;

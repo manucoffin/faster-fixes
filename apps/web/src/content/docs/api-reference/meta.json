@@ -17,6 +17,7 @@
     "v2/attachments",
     "v2/project",
     "v2/reviewer",
+    "v2/label",
     "v2/member",
     "v2/video",
     "v2/token",

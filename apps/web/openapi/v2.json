@@ -19,6 +19,10 @@
       "description": "What a Reviewer reported on a page or a Video, and its Status."
     },
     {
+      "name": "Label",
+      "description": "A named, coloured mark the team puts on a Feedback. One list per Organization, shared by its Projects, 100 Labels at most."
+    },
+    {
       "name": "Member",
       "description": "A person of the Organization, with their Role: who a Feedback can be assigned to, and who wrote a Comment."
     },
@@ -1856,6 +1860,193 @@
           "description",
           "page_url"
         ],
+        "additionalProperties": false
+      },
+      "LabelList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id a Feedback's `labels` takes, and the `{id}` of the Label operations.",
+            "example": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+          },
+          "name": {
+            "type": "string",
+            "description": "In the case it was given, unique whatever the case.",
+            "example": "Bug"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "indigo",
+              "purple",
+              "pink",
+              "gray"
+            ],
+            "description": "One of `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `gray`.",
+            "example": "red"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-02T10:15:00.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC. Moves on a rename or a recolour only.",
+            "example": "2026-12-02T10:15:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "LimitProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "On `limit_reached`: the limit reached, such as `labels`.",
+                "example": "labels"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "On `limit_reached`: the limit.",
+                "example": 100
+              },
+              "current": {
+                "type": "integer",
+                "description": "On `limit_reached`: how much of it is used.",
+                "example": 100
+              }
+            }
+          }
+        ]
+      },
+      "LabelNameTakenProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "example": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Bug"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "description": "On `label_name_taken`: the Label that holds the name."
+              }
+            }
+          }
+        ]
+      },
+      "LabelCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Trimmed, its inner spaces collapsed, 1 to 50 characters. The case sent is kept for display, but two Labels cannot share a name whatever the case: `Bug` and `bug` are one Label.",
+            "example": "Bug"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "indigo",
+              "purple",
+              "pink",
+              "gray"
+            ],
+            "description": "One of the palette. Left out, the Label takes the colour the Organization's Labels use least, the first of the palette on a tie.",
+            "example": "red"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "LabelUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Trimmed, its inner spaces collapsed, 1 to 50 characters. The case sent is kept for display, but two Labels cannot share a name whatever the case: `Bug` and `bug` are one Label.",
+            "example": "Bug"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "indigo",
+              "purple",
+              "pink",
+              "gray"
+            ],
+            "description": "One of `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `gray`. Each renders in a light and a dark tint that keep the text readable.",
+            "example": "red"
+          }
+        },
         "additionalProperties": false
       },
       "MemberList": {
@@ -6038,6 +6229,873 @@
           },
           "422": {
             "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/labels": {
+      "get": {
+        "operationId": "listLabels",
+        "tags": [
+          "Label"
+        ],
+        "summary": "List Labels",
+        "description": "Returns a page of the Organization's Labels, newest first by default. The Organization has one list, shared by its Projects, so the list is the same whatever Projects the token covers. It has no filter: the Organization holds 100 Labels at most, which fit in one page of `limit=100`. Read the next page by sending `next_cursor` as `cursor` with the same `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Labels.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+                      "name": "Bug",
+                      "color": "red",
+                      "created_at": "2026-12-02T10:15:00.000Z",
+                      "updated_at": "2026-12-02T10:15:00.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LabelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createLabel",
+        "tags": [
+          "Label"
+        ],
+        "summary": "Create a Label",
+        "description": "Creates a Label in the token's Organization and returns it. Only `name` is required. The Labels are shared by every Project, so the token must cover every Project of the Organization: a token restricted to some Projects answers `403` `full_project_coverage_required`. A name another Label has, whatever the case, answers `409` `label_name_taken` with that Label. An Organization that holds 100 Labels answers `403` `limit_reached`, on every Plan and on a self-hosted instance.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Bug",
+                "color": "red"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LabelCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Label is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Label.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/labels/5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+                  "name": "Bug",
+                  "color": "red",
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-02T10:15:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown field, a missing, blank or too long `name`, `null` on a field, or a `color` outside the palette. Each faulty field is pointed at in `errors`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), or the Organization holds 100 Labels (`limit_reached`, with `resource`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Label has this name, whatever the case (`label_name_taken`, with `label`), or a request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelNameTakenProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/labels/{id}": {
+      "get": {
+        "operationId": "getLabel",
+        "tags": [
+          "Label"
+        ],
+        "summary": "Read a Label",
+        "description": "Returns one Label of the Organization, whatever Projects the token covers. A Label of another Organization answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Label.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Label.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Label.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+                  "name": "Bug",
+                  "color": "red",
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-02T10:15:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Label of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateLabel",
+        "tags": [
+          "Label"
+        ],
+        "summary": "Update a Label",
+        "description": "Renames or recolours a Label with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. Neither field can be cleared, so `null` is refused on it. Every Feedback that carries the Label follows, and none of them changes. Another case of the Label's own name is allowed; a name another Label has, whatever the case, answers `409` `label_name_taken`. The token must cover every Project of the Organization. `application/json` is accepted as well.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Label.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Label.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "example": {
+                "color": "orange"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LabelUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Label, after the change.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+                  "name": "Bug",
+                  "color": "orange",
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-09T14:30:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown or read-only field, `null` on a field, a blank or too long `name`, or a `color` outside the palette. Each faulty field is pointed at in `errors`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:write` (`insufficient_scope`), or does not cover every Project (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Label of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another Label has this name, whatever the case (`label_name_taken`, with `label`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelNameTakenProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteLabel",
+        "tags": [
+          "Label"
+        ],
+        "summary": "Delete a Label",
+        "description": "Deletes a Label for good and removes it from every Feedback that carries it. No confirmation is asked. No Activity entry is written and no Feedback's `updated_at` moves; the entries that already cite the Label keep its name. The token must cover every Project of the Organization. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Label.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"
+            },
+            "required": true,
+            "description": "The id of the Label.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Label is deleted, and gone from every Feedback.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:write` (`insufficient_scope`), or does not cover every Project (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Label of the Organization has this id.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

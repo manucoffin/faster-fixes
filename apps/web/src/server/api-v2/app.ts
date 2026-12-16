@@ -74,6 +74,16 @@ import {
   postReviewerLink,
 } from "./routes/create-reviewer-link-route";
 import { getReviewerRoute, readReviewer } from "./routes/get-reviewer-route";
+import { getLabelRoute, readLabel } from "./routes/get-label-route";
+import {
+  createLabelRoute,
+  labelLocation,
+  postLabel,
+} from "./routes/create-label-route";
+import { deleteLabelRoute, removeLabel } from "./routes/delete-label-route";
+import { serializeLabel } from "./routes/label-schema";
+import { listLabelsRoute, readLabelPage } from "./routes/list-labels-route";
+import { patchLabel, updateLabelRoute } from "./routes/update-label-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
 import {
   listCommentsRoute,
@@ -265,6 +275,43 @@ apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
   const apiToken = c.get("apiToken");
   const feedbacks = await importFeedbackBatch(c.req.valid("json"), apiToken);
   return c.json({ data: feedbacks.map(feedbackSerializerFor(apiToken)) }, 201);
+});
+
+apiV2App.openapi(listLabelsRoute, async (c) => {
+  const { labels, nextCursor } = await readLabelPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: labels.map(serializeLabel), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getLabelRoute, async (c) => {
+  const label = await readLabel(c.req.valid("param").id, c.get("apiToken"));
+  return c.json(serializeLabel(label), 200);
+});
+
+apiV2App.openapi(createLabelRoute, async (c) => {
+  const label = await postLabel(c.req.valid("json"), c.get("apiToken"));
+  return c.json(serializeLabel(label), 201, {
+    Location: labelLocation(label.id),
+  });
+});
+
+apiV2App.openapi(updateLabelRoute, async (c) => {
+  const label = await patchLabel(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeLabel(label), 200);
+});
+
+apiV2App.openapi(deleteLabelRoute, async (c) => {
+  await removeLabel(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
 });
 
 apiV2App.openapi(listMembersRoute, async (c) => {

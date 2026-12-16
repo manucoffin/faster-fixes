@@ -28,3 +28,18 @@ export class LabelLimitReachedError extends ForbiddenError {
     this.name = "LabelLimitReachedError";
   }
 }
+
+/**
+ * `full_project_coverage_required`: an API token restricted to some Projects
+ * asks to change the list every Project shares.
+ */
+export class LabelsCoverageRequiredError extends ForbiddenError {
+  readonly reason = "full_project_coverage_required" as const;
+
+  constructor() {
+    super(
+      "Changing the Labels requires an API token that covers every Project of the Organization.",
+    );
+    this.name = "LabelsCoverageRequiredError";
+  }
+}

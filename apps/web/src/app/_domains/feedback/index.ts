@@ -51,6 +51,17 @@ export {
   LabelNotFoundError,
   TooManyLabelsError,
 } from "./_helpers/triage-refusal";
+export {
+  LABEL_COLORS,
+  LABEL_NAME_MAX_LENGTH,
+  LabelNameSchema,
+  LABELS_PER_ORGANIZATION,
+} from "./_helpers/feedback-label";
+export {
+  LabelLimitReachedError,
+  LabelNameTakenError,
+  LabelsCoverageRequiredError,
+} from "./_helpers/label-refusal";
 export { COMMENT_BODY_MAX_LENGTH } from "./_helpers/comment-visibility";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {

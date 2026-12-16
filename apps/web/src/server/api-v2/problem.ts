@@ -92,6 +92,37 @@ export const ReviewerEmailTakenProblemSchema = ProblemSchema.extend({
     }),
 }).openapi("ReviewerEmailTakenProblem");
 
+/** The `403` past a limit that holds on every Plan, such as 100 Labels. */
+export const LimitProblemSchema = ProblemSchema.extend({
+  resource: z.string().optional().openapi({
+    description: "On `limit_reached`: the limit reached, such as `labels`.",
+    example: "labels",
+  }),
+  limit: z.number().int().optional().openapi({
+    description: "On `limit_reached`: the limit.",
+    example: 100,
+  }),
+  current: z.number().int().optional().openapi({
+    description: "On `limit_reached`: how much of it is used.",
+    example: 100,
+  }),
+}).openapi("LimitProblem");
+
+/** The `409` of a name another Label of the Organization holds. */
+export const LabelNameTakenProblemSchema = ProblemSchema.extend({
+  label: z
+    .object({
+      id: z
+        .string()
+        .openapi({ example: "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f" }),
+      name: z.string().openapi({ example: "Bug" }),
+    })
+    .optional()
+    .openapi({
+      description: "On `label_name_taken`: the Label that holds the name.",
+    }),
+}).openapi("LabelNameTakenProblem");
+
 export type ProblemFieldError = z.infer<typeof ProblemFieldErrorSchema>;
 
 type ProblemScalar = string | number | boolean | null;

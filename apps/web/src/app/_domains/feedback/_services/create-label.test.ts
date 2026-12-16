@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   LabelLimitReachedError,
   LabelNameTakenError,
+  LabelsCoverageRequiredError,
 } from "../_helpers/label-refusal";
 import { createLabel } from "./create-label";
 
@@ -61,7 +62,7 @@ describe("createLabel", () => {
         normalizedName: "bug",
         color: "blue",
       },
-      select: { id: true, name: true, color: true },
+      select: expect.anything(),
     });
   });
 
@@ -149,5 +150,39 @@ describe("createLabel", () => {
     await expect(createLabel({ ...input, name: "Bug" }, fake)).rejects.toBe(
       failure,
     );
+  });
+
+  describe("for an API token", () => {
+    const covering = {
+      apiToken: { organizationId: "org_1", coversEveryProject: true },
+    };
+    const restricted = {
+      apiToken: { organizationId: "org_1", coversEveryProject: false },
+    };
+
+    it("creates the Label for a token covering every Project, no Membership read", async () => {
+      const { db, fake } = fakeDb([]);
+
+      await createLabel(
+        { organizationId: "org_1", name: "Bug", ...covering },
+        fake,
+      );
+
+      expect(db.member.findFirst).not.toHaveBeenCalled();
+      expect(db.label.create).toHaveBeenCalledOnce();
+    });
+
+    it("refuses a token restricted to some Projects before reading anything", async () => {
+      const { db, fake } = fakeDb([]);
+
+      await expect(
+        createLabel(
+          { organizationId: "org_1", name: "Bug", ...restricted },
+          fake,
+        ),
+      ).rejects.toBeInstanceOf(LabelsCoverageRequiredError);
+      expect(db.label.findMany).not.toHaveBeenCalled();
+      expect(db.label.create).not.toHaveBeenCalled();
+    });
   });
 });

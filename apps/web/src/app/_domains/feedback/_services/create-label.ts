@@ -9,25 +9,21 @@ import {
   LabelLimitReachedError,
   LabelNameTakenError,
 } from "../_helpers/label-refusal";
-import { readMembership } from "./_comment-writer";
-import { findLabelTakingName } from "./_label-name";
+import { authorizeLabelEditor, type LabelEditor } from "./_label-editor";
+import { findLabelTakingName, labelReadSelect } from "./_label-name";
 import type { CreateLabelInput } from "./create-label.schema";
 
 /**
- * Creates a Label of the Organization, for any of its Members. The name is
+ * Creates a Label of the Organization, for any of its Members or a token
+ * covering every Project. The name is
  * unique whatever the case, and the Organization holds 100 Labels at most.
  * With no colour given, it takes the one its Labels use least.
  */
 export async function createLabel(
-  {
-    organizationId,
-    name,
-    color,
-    userId,
-  }: CreateLabelInput & { userId: string },
+  { organizationId, name, color, ...editor }: CreateLabelInput & LabelEditor,
   db: typeof prisma = prisma,
 ) {
-  await readMembership(db, organizationId, userId);
+  await authorizeLabelEditor(db, organizationId, editor);
 
   // 100 rows at most: the count, the colours and the names in one read.
   const existing = await db.label.findMany({
@@ -51,7 +47,7 @@ export async function createLabel(
         normalizedName,
         color: color ?? pickDefaultLabelColor(existing.map((l) => l.color)),
       },
-      select: { id: true, name: true, color: true },
+      select: labelReadSelect,
     });
   } catch (error) {
     // Another request created the same name between the read and the write:

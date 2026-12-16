@@ -1,7 +1,10 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 
-import { LabelNameTakenError } from "../_helpers/label-refusal";
+import {
+  LabelNameTakenError,
+  LabelsCoverageRequiredError,
+} from "../_helpers/label-refusal";
 import { updateLabel } from "./update-label";
 
 type FakeDb = NonNullable<Parameters<typeof updateLabel>[1]>;
@@ -92,5 +95,43 @@ describe("updateLabel", () => {
       updateLabel({ ...input, color: "teal" }, fake),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(db.label.update).not.toHaveBeenCalled();
+  });
+
+  describe("for an API token", () => {
+    const covering = {
+      apiToken: { organizationId: "org_1", coversEveryProject: true },
+    };
+    const restricted = {
+      apiToken: { organizationId: "org_1", coversEveryProject: false },
+    };
+
+    it("recolours a Label of its Organization, no Membership read", async () => {
+      const { db, fake } = fakeDb({ membership: null });
+
+      await updateLabel(
+        { labelId: "label_1", color: "teal", ...covering },
+        fake,
+      );
+
+      expect(db.label.update).toHaveBeenCalledOnce();
+    });
+
+    it("refuses a restricted token before reading the Label", async () => {
+      const { db, fake } = fakeDb();
+
+      await expect(
+        updateLabel({ labelId: "label_1", color: "teal", ...restricted }, fake),
+      ).rejects.toBeInstanceOf(LabelsCoverageRequiredError);
+      expect(db.label.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("answers a Label of another Organization as not found", async () => {
+      const { db, fake } = fakeDb({ label: { organizationId: "org_2" } });
+
+      await expect(
+        updateLabel({ labelId: "label_1", color: "teal", ...covering }, fake),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(db.label.update).not.toHaveBeenCalled();
+    });
   });
 });

@@ -118,7 +118,14 @@ export const apiV2Prisma = {
     delete: vi.fn(),
   },
   member: { count: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
-  label: { findMany: vi.fn() },
+  label: {
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
@@ -1092,4 +1099,154 @@ export function videoRow(
 
 export function seedVideos(rows: ReturnType<typeof videoRow>[]) {
   apiV2Prisma.video.findMany.mockImplementation(fakeKeysetFindMany(rows));
+}
+
+/** A stored Label of the default Organization unless said otherwise. */
+export function labelRow(
+  name: string,
+  {
+    id = `label_${name.toLowerCase()}`,
+    color = "red",
+    organizationId = ORGANIZATION_ID,
+    createdAt = "2026-12-01T09:00:00.000Z",
+    updatedAt = createdAt,
+  }: {
+    id?: string;
+    color?: string;
+    organizationId?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  } = {},
+) {
+  return {
+    id,
+    organizationId,
+    name,
+    normalizedName: name.toLowerCase(),
+    color,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt),
+  };
+}
+
+type StoredLabelRow = ReturnType<typeof labelRow>;
+
+/** The Labels the fake database holds, written by the Label services. */
+export const labelRows: StoredLabelRow[] = [];
+
+/** Every equality and `not` of a Label `where`, as Postgres would read it. */
+function labelMatches(row: StoredLabelRow, where: Record<string, unknown>) {
+  return Object.entries(where).every(([key, condition]) => {
+    const value = row[key as keyof StoredLabelRow];
+    if (condition && typeof condition === "object" && "not" in condition) {
+      return value !== condition.not;
+    }
+    return value === condition;
+  });
+}
+
+/** The Label's columns a service selected. */
+function pickLabel(row: StoredLabelRow, select?: Record<string, boolean>) {
+  if (!select) return { ...row };
+  return Object.fromEntries(
+    Object.keys(select).map((key) => [key, row[key as keyof StoredLabelRow]]),
+  );
+}
+
+/**
+ * Stands in for the Label table: reads filter `labelRows`, a list page goes
+ * through the keyset fake, and writes change the rows in place.
+ */
+export function fakeLabelTable(rows: StoredLabelRow[] = []) {
+  labelRows.splice(0, labelRows.length, ...rows);
+  let created = 0;
+
+  apiV2Prisma.label.findMany.mockImplementation(
+    async (args: {
+      where: Record<string, unknown>;
+      orderBy?: Record<string, "asc" | "desc">[];
+      take?: number;
+      select?: Record<string, boolean>;
+    }) => {
+      if (args.orderBy && args.take !== undefined) {
+        const page = await fakeKeysetFindMany(labelRows)({
+          where: args.where,
+          orderBy: args.orderBy,
+          take: args.take,
+        });
+        return page.map((row) => pickLabel(row as StoredLabelRow, args.select));
+      }
+      return labelRows
+        .filter((row) => labelMatches(row, args.where))
+        .map((row) => pickLabel(row, args.select));
+    },
+  );
+  apiV2Prisma.label.findFirst.mockImplementation(
+    async ({
+      where,
+      select,
+    }: {
+      where: Record<string, unknown>;
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => labelMatches(label, where));
+      return row ? pickLabel(row, select) : null;
+    },
+  );
+  apiV2Prisma.label.findUnique.mockImplementation(
+    async ({
+      where,
+      select,
+    }: {
+      where: { id: string };
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => label.id === where.id);
+      return row ? pickLabel(row, select) : null;
+    },
+  );
+  apiV2Prisma.label.create.mockImplementation(
+    async ({
+      data,
+      select,
+    }: {
+      data: Omit<StoredLabelRow, "id" | "createdAt" | "updatedAt">;
+      select?: Record<string, boolean>;
+    }) => {
+      created += 1;
+      const row = labelRow(data.name, {
+        ...data,
+        id: `label_new_${created}`,
+        createdAt: "2026-12-16T10:00:00.000Z",
+      });
+      labelRows.push(row);
+      return pickLabel(row, select);
+    },
+  );
+  apiV2Prisma.label.update.mockImplementation(
+    async ({
+      where,
+      data,
+      select,
+    }: {
+      where: { id: string };
+      data: Partial<StoredLabelRow>;
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => label.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data, {
+        updatedAt: new Date("2026-12-16T11:00:00.000Z"),
+      });
+      return pickLabel(row, select);
+    },
+  );
+  apiV2Prisma.label.deleteMany.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = labelRows.findIndex((label) => label.id === where.id);
+      if (index === -1) return { count: 0 };
+      labelRows.splice(index, 1);
+      return { count: 1 };
+    },
+  );
 }

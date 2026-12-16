@@ -23,6 +23,11 @@ export const API_V2_TAGS = [
       "What a Reviewer reported on a page or a Video, and its Status.",
   },
   {
+    name: "Label",
+    description:
+      "A named, coloured mark the team puts on a Feedback. One list per Organization, shared by its Projects, 100 Labels at most.",
+  },
+  {
     name: "Member",
     description:
       "A person of the Organization, with their Role: who a Feedback can be assigned to, and who wrote a Comment.",
