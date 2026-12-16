@@ -24,6 +24,10 @@ import {
   type BoardSource,
   matchesBoardSource,
 } from "../../_helpers/board-source";
+import { toLocalCalendarDay } from "@/app/_domains/feedback/_helpers/feedback-due-date";
+import { matchesBoardFilters } from "../../_helpers/board-filters";
+import { AppliedBoardFilters } from "../filters/applied-board-filters.client";
+import type { BoardFiltersState } from "../filters/use-board-filters";
 import { BulkActionToolbar } from "../actions-toolbar/bulk-action-toolbar.client";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { readDropStatus } from "../../_helpers/board-drop-target";
@@ -39,8 +43,7 @@ type KanbanBoardProps = {
   feedback: FeedbackItem[];
   source: BoardSource;
   sort: BoardSort;
-  isAwaitingReplyOnly: boolean;
-  onAwaitingReplyOnlyChange: (isAwaitingReplyOnly: boolean) => void;
+  boardFilters: BoardFiltersState;
   onSelectFeedback: (id: string) => void;
 };
 
@@ -73,10 +76,10 @@ export function KanbanBoard({
   feedback,
   source,
   sort,
-  isAwaitingReplyOnly,
-  onAwaitingReplyOnlyChange,
+  boardFilters,
   onSelectFeedback,
 }: KanbanBoardProps) {
+  const { filters, setFilters, currentMemberId } = boardFilters;
   const { updateStatus, bulkUpdateStatus, moveFeedback } =
     useFeedbackMutations();
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
@@ -95,8 +98,7 @@ export function KanbanBoard({
     }),
   );
 
-  // The board under every filter but Awaiting reply: the summary cell counts
-  // from it, so its count holds still while its own filter toggles.
+  // The board under the source filter alone: the "N of M shown" total.
   const onBoard = React.useMemo(
     () =>
       feedback.filter(
@@ -104,12 +106,28 @@ export function KanbanBoard({
       ),
     [feedback, source],
   );
+  const today = toLocalCalendarDay(new Date());
   const filtered = React.useMemo(
     () =>
-      isAwaitingReplyOnly
-        ? onBoard.filter((f) => f.awaitingReplySince !== null)
-        : onBoard,
-    [onBoard, isAwaitingReplyOnly],
+      onBoard.filter((f) =>
+        matchesBoardFilters(f, filters, { today, currentMemberId }),
+      ),
+    [onBoard, filters, today, currentMemberId],
+  );
+  // The board under every filter but Awaiting reply: the summary cell counts
+  // from it, so its count holds still while its own filter toggles.
+  const awaitingReply = React.useMemo(
+    () =>
+      getAwaitingReplySummary(
+        onBoard.filter((f) =>
+          matchesBoardFilters(
+            f,
+            { ...filters, isAwaitingReplyOnly: false },
+            { today, currentMemberId },
+          ),
+        ),
+      ),
+    [onBoard, filters, today, currentMemberId],
   );
 
   const grouped = React.useMemo(() => {
@@ -150,7 +168,7 @@ export function KanbanBoard({
     }
     if (over.id === feedbackId) return;
 
-    // Under the source filter these are the visible cards, so the card lands
+    // Under the filters these are the visible cards, so the card lands
     // between its visible neighbours.
     const columnIds = (grouped[newStatus] ?? []).map((f) => f.id);
     const overIndex = columnIds.indexOf(over.id as string);
@@ -228,13 +246,21 @@ export function KanbanBoard({
 
   return (
     <div className="flex flex-col gap-4">
+      <AppliedBoardFilters
+        state={boardFilters}
+        shownCount={filtered.length}
+        totalCount={onBoard.length}
+      />
+
       <div className="hidden lg:block">
         <BoardSummaryStrip
           columns={COLUMNS}
           feedback={filtered}
-          awaitingReply={getAwaitingReplySummary(onBoard)}
-          isAwaitingReplyOnly={isAwaitingReplyOnly}
-          onAwaitingReplyOnlyChange={onAwaitingReplyOnlyChange}
+          awaitingReply={awaitingReply}
+          isAwaitingReplyOnly={filters.isAwaitingReplyOnly}
+          onAwaitingReplyOnlyChange={(isAwaitingReplyOnly) =>
+            setFilters({ ...filters, isAwaitingReplyOnly })
+          }
           selectedIds={selectedIds}
           onToggleSelectAll={handleToggleSelectAll}
         />
