@@ -1,8 +1,8 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import { getAgentTokenCoverage } from "../_helpers/get-agent-token-coverage";
-import { getAgentTokenState } from "../_helpers/get-agent-token-state";
-import { isStillCallingApiV1 } from "../_helpers/is-still-calling-api-v1";
+import { getAgentTokenState } from "@/app/_domains/organization/_helpers/get-agent-token-state";
+import { isStillCallingApiV1 } from "@/app/_domains/organization/_helpers/is-still-calling-api-v1";
 import type { ListAgentTokensInput } from "./list-agent-tokens.schema";
 
 export async function listAgentTokens(

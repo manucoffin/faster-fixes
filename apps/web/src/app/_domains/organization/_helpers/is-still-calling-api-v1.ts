@@ -1,6 +1,6 @@
 import { getAgentTokenState } from "./get-agent-token-state";
 
-const RECENT_V1_CALL_MS = 90 * 24 * 60 * 60 * 1000;
+export const RECENT_V1_CALL_MS = 90 * 24 * 60 * 60 * 1000;
 
 type StillCallingApiV1Input = Parameters<typeof getAgentTokenState>[0] & {
   lastV1CallAt: Date | null;
