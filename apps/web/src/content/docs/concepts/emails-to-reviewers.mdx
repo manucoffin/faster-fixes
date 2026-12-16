@@ -13,7 +13,7 @@ An `owner` or `admin` adds an address when creating a reviewer, or later with **
 - It is never an identity and never a way to sign in: the reviewer still reaches the widget through their [review link](/docs/concepts/reviewer-tokens).
 - One address belongs to one reviewer per project, whatever its letter case. The same address can be used in another project.
 - Changing an address sends nothing and leaves the review link as it is. If the previous address belonged to someone else, use **New link** so they cannot keep using the link they were sent.
-- A revoked reviewer keeps their address. Deleting the reviewer frees it.
+- A deactivated reviewer keeps their address. Deleting the reviewer frees it.
 
 ## The Invite email
 
@@ -35,7 +35,7 @@ Every Invite email carries a [Stop link](#stopping-the-emails) and a link to a p
 
 | Situation                                                                                         | What happens                                                                         |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The reviewer is revoked                                                                           | Refused. Restore them first.                                                         |
+| The reviewer is deactivated                                                                       | Refused. Restore them first.                                                         |
 | The reviewer has no email address                                                                 | Refused. Add one first.                                                              |
 | The reviewer stopped the emails                                                                   | Refused. Share their link another way.                                               |
 | The link cannot be shown again (reviewers created before links were copyable)                     | Refused. Use **New link** first.                                                     |
@@ -45,7 +45,9 @@ Every Invite email carries a [Stop link](#stopping-the-emails) and a link to a p
 
 A resend always carries the same link as the first email, so both work. The link only changes with **New link**.
 
-When the email goes with a creation or a **New link**, the reviewer is created or the link replaced whatever happens to the email: if it cannot leave, the dashboard says why. An Invite email sent with **New link** carries a new link, so the 24-hour rule does not apply to it, but it still counts against both ceilings.
+When the email goes with a creation or a **New link**, a ceiling never stops the action: the reviewer is created or the link replaced, and the dashboard says the email did not leave and when the ceiling resets.
+
+A **New link** whose email could never leave is refused instead, before anything is replaced: when the reviewer is deactivated, has no email address or stopped the emails. Their current link keeps working, so nobody is cut off by mistake. The **New link** confirmation disables **Send the link by email** in those cases and says why. Through the API, the same request answers `400`: see [Reviewers](/docs/api-reference/reviewers#issue-a-new-link). An Invite email sent with **New link** carries a new link, so the 24-hour rule does not apply to it, but it still counts against both ceilings.
 
 ## When the team replies
 
@@ -59,7 +61,7 @@ The email does not leave at once. It waits 10 minutes after the last Reply on th
 
 ### When nothing is sent
 
-When the window closes, nothing is sent if the reviewer is revoked, has no email address or stopped the emails; if the feedback was deleted, imported, or is about a video; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
+When the window closes, nothing is sent if the reviewer is deactivated, has no email address or stopped the emails; if the feedback was deleted, imported, or is about a video; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
 
 Each email counts once against the Email ceiling, however many Replies it holds.
 

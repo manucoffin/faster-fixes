@@ -9,6 +9,7 @@ export class ProblemError extends Error {
   readonly code: string;
   readonly errors?: ProblemFieldError[];
   readonly extensions?: ProblemExtensions;
+  readonly headers?: Record<string, string>;
 
   constructor({
     status,
@@ -16,6 +17,7 @@ export class ProblemError extends Error {
     detail,
     errors,
     extensions,
+    headers,
   }: {
     status: number;
     code: string;
@@ -23,6 +25,8 @@ export class ProblemError extends Error {
     errors?: ProblemFieldError[];
     /** Members the body carries beside `code`, such as a Plan's figures. */
     extensions?: ProblemExtensions;
+    /** Response headers the refusal needs, such as `Retry-After`. */
+    headers?: Record<string, string>;
   }) {
     super(detail);
     this.name = "ProblemError";
@@ -30,5 +34,6 @@ export class ProblemError extends Error {
     this.code = code;
     this.errors = errors;
     this.extensions = extensions;
+    this.headers = headers;
   }
 }

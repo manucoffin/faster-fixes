@@ -1,7 +1,7 @@
 "use client";
 
-import type { CreateReviewerInput } from "@/app/(authenticated)/(project)/reviewers/_services/create-reviewer.schema";
-import { CreateReviewerSchema } from "@/app/(authenticated)/(project)/reviewers/_services/create-reviewer.schema";
+import type { CreateReviewerInput } from "@/app/_domains/project/_services/create-reviewer.schema";
+import { CreateReviewerSchema } from "@/app/_domains/project/_services/create-reviewer.schema";
 import { describeUnsentInvite } from "@/app/(authenticated)/(project)/reviewers/_helpers/describe-unsent-invite";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";

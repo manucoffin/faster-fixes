@@ -134,6 +134,49 @@ describe("Idempotency-Key on a v2 POST", () => {
     expect(created).toHaveLength(1);
   });
 
+  it("keeps the stored answer unreadable in the database, and replays it identically", async () => {
+    const first = await app.fetch(
+      apiV2Request("/notes", {
+        method: "POST",
+        body: { title: "https://acme.com?ff_token=a1b2c3 for jane@acme.com" },
+        headers: { "Idempotency-Key": KEY },
+      }),
+    );
+    const firstBody = await first.text();
+
+    const stored = String(idempotencyKeyRows[0]!.responseBody);
+    expect(stored).not.toContain("ff_token");
+    expect(stored).not.toContain("jane@acme.com");
+    expect(stored).not.toContain(firstBody);
+
+    const retry = await app.fetch(
+      apiV2Request("/notes", {
+        method: "POST",
+        body: { title: "https://acme.com?ff_token=a1b2c3 for jane@acme.com" },
+        headers: { "Idempotency-Key": KEY },
+      }),
+    );
+    expect(retry.status).toBe(201);
+    expect(await retry.text()).toBe(firstBody);
+    expect(retry.headers.get("Location")).toBe("/notes/note_1");
+    expect(created).toHaveLength(1);
+  });
+
+  it("answers 409 idempotency_request_in_progress for a stored answer that no longer decrypts, never running twice", async () => {
+    await postNote("Fix the save button");
+    // The auth secret was rotated after the answer was stored.
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-rotated-auth-secret");
+
+    const retry = await postNote("Fix the save button");
+
+    expect(retry.status).toBe(409);
+    expect(await retry.json()).toMatchObject({
+      status: 409,
+      code: "idempotency_request_in_progress",
+    });
+    expect(created).toHaveLength(1);
+  });
+
   it("gives the replay its own X-Request-Id", async () => {
     const first = await postNote("Fix the save button");
     const retry = await postNote("Fix the save button");

@@ -5,9 +5,12 @@
  * Test-only module: nothing under `src/` imports it at runtime.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, hkdfSync, randomBytes } from "node:crypto";
 
 import { vi } from "vitest";
+
+import { fingerprintReviewerEmail } from "@/app/_domains/project";
+import { encryptWithKey } from "@/utils/crypto/aes-gcm";
 
 export const API_TOKEN = "ff_api_v2characterization";
 export const LEGACY_API_TOKEN = "ff_agent_v2characterization";
@@ -74,7 +77,7 @@ export const apiV2Prisma = {
     count: vi.fn(),
     groupBy: vi.fn(),
   },
-  asset: { deleteMany: vi.fn() },
+  asset: { deleteMany: vi.fn(), findMany: vi.fn() },
   comment: {
     findFirst: vi.fn(),
     findMany: vi.fn(),
@@ -93,21 +96,39 @@ export const apiV2Prisma = {
     count: vi.fn(),
     create: vi.fn(),
   },
-  reviewer: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  reviewer: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+  },
   video: { findFirst: vi.fn(), findMany: vi.fn() },
   // No row: the Organization is on the Free Plan.
   subscription: { findFirst: vi.fn() },
   organization: { findUnique: vi.fn() },
-  project: { count: vi.fn() },
-  member: { count: vi.fn() },
+  project: {
+    count: vi.fn(),
+    create: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  member: { count: vi.fn(), findMany: vi.fn() },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
-  emailCeilingUnit: { count: vi.fn() },
+  emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
     deleteMany: vi.fn(),
     createMany: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
   },
+  // The snapshot clearing a Project deletion runs in its transaction.
+  webhookEvent: { updateMany: vi.fn() },
+  webhookDelivery: { updateMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -226,6 +247,8 @@ export function seedApiTokenScopes(scopes: string[]) {
  */
 export function resetApiV2Doubles() {
   vi.clearAllMocks();
+  // The idempotency store encrypts each answer under a key derived from it.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   apiV2Prisma.agentToken.findFirst.mockImplementation(
     async ({ where }: { where: { tokenHash: string } }) => {
@@ -245,6 +268,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.feedback.count.mockResolvedValue(0);
   apiV2Prisma.comment.findFirst.mockResolvedValue(null);
   apiV2Prisma.comment.findMany.mockResolvedValue([]);
+  apiV2Prisma.reviewer.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
@@ -253,7 +277,16 @@ export function resetApiV2Doubles() {
     name: "Acme Studio",
   });
   apiV2Prisma.project.count.mockResolvedValue(0);
+  apiV2Prisma.project.findMany.mockResolvedValue([]);
+  apiV2Prisma.project.findUnique.mockResolvedValue(null);
+  apiV2Prisma.project.create.mockReset();
+  apiV2Prisma.project.update.mockReset();
+  apiV2Prisma.project.delete.mockReset();
+  apiV2Prisma.asset.findMany.mockResolvedValue([]);
+  apiV2Prisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  apiV2Prisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.member.count.mockResolvedValue(0);
+  apiV2Prisma.member.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findUnique.mockResolvedValue(null);
   apiV2Prisma.emailCeilingUnit.count.mockResolvedValue(0);
@@ -270,6 +303,228 @@ export function resetApiV2Doubles() {
         ? operations(apiV2Prisma)
         : Promise.all(operations),
   );
+}
+
+type ProjectRowOverrides = {
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+  /** `null` → no stored Widget setting. */
+  widgetEnabled?: boolean | null;
+};
+
+/**
+ * A stored Project, legacy key included, so a test proves the read leaves it
+ * out.
+ */
+export function projectRow(
+  id: string,
+  {
+    createdAt = "2026-09-14T08:00:00.000Z",
+    updatedAt,
+    widgetEnabled = true,
+  }: ProjectRowOverrides = {},
+) {
+  return {
+    id,
+    publicId: `proj_public_${id}`,
+    name: `Project ${id}`,
+    domain: `https://${id}.example.com`,
+    apiKeyHash: "legacy_key_hash",
+    apiKeyLastFour: "a1b2",
+    organizationId: ORGANIZATION_ID,
+    sharedReview: true,
+    notifyReviewerOnReply: true,
+    notifyReviewerOnResolved: false,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    widgetConfig: widgetEnabled === null ? null : { enabled: widgetEnabled },
+  };
+}
+
+/**
+ * Stands in for the Project table: the list through the keyset fake, the
+ * single read by id.
+ */
+export function seedProjects(rows: ReturnType<typeof projectRow>[]) {
+  apiV2Prisma.project.findMany.mockImplementation(fakeKeysetFindMany(rows));
+  apiV2Prisma.project.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      rows.find((row) => row.id === where.id) ?? null,
+  );
+}
+
+type ReviewerRowOverrides = {
+  projectId?: string;
+  createdVia?: "member" | "api" | "open_origin" | "video" | "import";
+  email?: string | null;
+  isActive?: boolean;
+  /** `false` → a Reviewer created before the token was stored encrypted. */
+  withEncryptedToken?: boolean;
+  /** Whether `email` used the Stop link. */
+  emailsStopped?: boolean;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+};
+
+/**
+ * A Reviewer token stored the way the Reviewer services store it (ADR-0040),
+ * so the read rebuilds a real link from it.
+ */
+function storedReviewerToken() {
+  const raw = randomBytes(24).toString("hex");
+  const key = Buffer.from(
+    hkdfSync(
+      "sha256",
+      process.env.BETTER_AUTH_SECRET ?? "",
+      "",
+      "fasterfixes:reviewer-token",
+      32,
+    ),
+  );
+  return { raw, hash: tokenHashOf(raw), encrypted: encryptWithKey(raw, key) };
+}
+
+/**
+ * A stored Reviewer with its Project and Video, token hash and fingerprints
+ * included, so a test proves the read leaves them out. `rawToken` is the
+ * token the link carries, kept on the row for the assertions only.
+ */
+export function reviewerRow(
+  id: string,
+  {
+    projectId = PROJECT_ID,
+    createdVia = "member",
+    email = null,
+    isActive = true,
+    withEncryptedToken = true,
+    emailsStopped = false,
+    createdAt = "2026-10-20T09:00:00.000Z",
+    updatedAt,
+  }: ReviewerRowOverrides = {},
+) {
+  const token = storedReviewerToken();
+  const videoId = createdVia === "video" ? `video_of_${id}` : null;
+  return {
+    id,
+    projectId,
+    videoId,
+    name: `Reviewer ${id}`,
+    createdVia,
+    token: token.hash,
+    tokenEncrypted: withEncryptedToken ? token.encrypted : null,
+    rawToken: token.raw,
+    isActive,
+    linkGeneration: `generation_${id}`,
+    email,
+    stoppedEmailFingerprints:
+      emailsStopped && email ? [fingerprintReviewerEmail(email)] : [],
+    invitedAt: null as Date | null,
+    invitedLinkGeneration: null,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+    project: {
+      id: projectId,
+      name: `Project ${projectId}`,
+      domain: `${projectId}.example.com`,
+    },
+    video: videoId ? { id: videoId, title: `Video of ${id}` } : null,
+  };
+}
+
+/**
+ * Stands in for the Reviewer table: the list through the keyset fake, the
+ * single read by id among the given Projects.
+ */
+export function seedReviewers(rows: ReturnType<typeof reviewerRow>[]) {
+  const findMany = fakeKeysetFindMany(rows);
+  apiV2Prisma.reviewer.findMany.mockImplementation(findMany);
+  apiV2Prisma.reviewer.findFirst.mockImplementation(
+    async ({ where }: { where: Where }) =>
+      (await findMany({ where, orderBy: [], take: 1 }))[0] ?? null,
+  );
+}
+
+type StoredReviewerRow = ReturnType<typeof reviewerRow>;
+
+/**
+ * Stands in for the Reviewer table on a write: the rows the Reviewer services
+ * create, look up by address or id, and claim an invite on, read back by the
+ * same list and single read as `seedReviewers`. Seeds `rows` as stored.
+ */
+export function fakeReviewerTable(rows: StoredReviewerRow[] = []) {
+  const stored = [...rows];
+  seedReviewers(stored);
+  apiV2Prisma.reviewer.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      stored.find((row) => row.id === where.id) ?? null,
+  );
+  apiV2Prisma.reviewer.create.mockImplementation(
+    async ({
+      data,
+    }: {
+      data: Record<string, unknown> & { projectId: string };
+    }) => {
+      const at = new Date();
+      const row: StoredReviewerRow = {
+        ...reviewerRow(`reviewer_created_${stored.length + 1}`, {
+          projectId: data.projectId,
+        }),
+        name: data.name as string,
+        createdVia: data.createdVia as StoredReviewerRow["createdVia"],
+        email: (data.email as string | null) ?? null,
+        token: data.token as string,
+        tokenEncrypted: data.tokenEncrypted as string,
+        rawToken: "",
+        createdAt: at,
+        updatedAt: at,
+      };
+      stored.push(row);
+      return row;
+    },
+  );
+  // A write by id, the fields Prisma would leave alone left undefined.
+  apiV2Prisma.reviewer.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown>;
+    }) => {
+      const row = stored.find((candidate) => candidate.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      const written = Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== undefined),
+      );
+      Object.assign(row, written, { updatedAt: new Date() });
+      return row;
+    },
+  );
+  // The deletion by id: the row leaves the table, its Feedback with it.
+  apiV2Prisma.reviewer.delete.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = stored.findIndex((candidate) => candidate.id === where.id);
+      if (index === -1) throw new Error("Record to delete does not exist.");
+      return stored.splice(index, 1)[0];
+    },
+  );
+  // The invite's conditional claim, by id: the tests stage the state it reads.
+  apiV2Prisma.reviewer.updateMany.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<StoredReviewerRow>;
+    }) => {
+      const row = stored.find((candidate) => candidate.id === where.id);
+      if (row) Object.assign(row, data);
+      return { count: row ? 1 : 0 };
+    },
+  );
+  return stored;
 }
 
 type CommentRowOverrides = {
@@ -399,6 +654,7 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     }
     const { lt, gt, in: among, not } = condition as Comparison;
     if (not === null) return value !== null;
+    if (not !== undefined) return value !== null && compare(value, not) !== 0;
     if (among) return among.includes(value);
     // A comparison never matches a null, as in SQL.
     if (value === null) return false;

@@ -9,10 +9,22 @@ import { problemResponse } from "./problem";
 
 type SecurityRequirement = Record<string, string[]>;
 
+/** Names what the token lacks: one scope, scopes needed together, or alternatives. */
+function describeMissing(alternatives: ApiTokenScope[][]) {
+  if (alternatives.length > 1) {
+    return `one of the scopes ${alternatives.map((required) => `\`${required.join(" and ")}\``).join(", ")}`;
+  }
+  const required = alternatives[0] ?? [];
+  if (required.length > 1) {
+    return `the scopes ${required.map((scope) => `\`${scope}\``).join(" and ")} together`;
+  }
+  return `the \`${required[0]}\` scope`;
+}
+
 /**
  * The scope check of a v2 route, built from the operation's `security`, the
  * declaration the OpenAPI document publishes: the token passes when it holds
- * the scope of any one requirement, and any token passes a requirement that
+ * every scope of any one requirement, and any token passes a requirement that
  * names no scope.
  */
 export function requireApiTokenScope(security: SecurityRequirement[]) {
@@ -27,14 +39,10 @@ export function requireApiTokenScope(security: SecurityRequirement[]) {
     );
     if (allowed) return next();
 
-    const missing = alternatives.map((required) => required.join(" and "));
     return problemResponse({
       status: 403,
       code: "insufficient_scope",
-      detail:
-        missing.length === 1
-          ? `This operation requires the \`${missing[0]}\` scope, which the API token does not hold.`
-          : `This operation requires one of the scopes ${missing.map((scope) => `\`${scope}\``).join(", ")}, which the API token does not hold.`,
+      detail: `This operation requires ${describeMissing(alternatives)}, which the API token does not hold.`,
       requestId: c.get("requestId"),
     });
   });

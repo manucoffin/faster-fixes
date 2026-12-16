@@ -23,9 +23,24 @@ export const API_V2_TAGS = [
       "What a Reviewer reported on a page or a Video, and its Status.",
   },
   {
+    name: "Member",
+    description:
+      "A person of the Organization, with their Role: who a Feedback can be assigned to, and who wrote a Comment.",
+  },
+  {
     name: "Organization",
     description:
       "The Organization a token belongs to, its Plan, its ceilings and its request budget.",
+  },
+  {
+    name: "Project",
+    description:
+      "One client's scope: at most one website with its Widget, its Videos, its Reviewers and their Feedback.",
+  },
+  {
+    name: "Reviewer",
+    description:
+      "A person, or the import, giving Feedback on a Project: who they are, what brought them, and their Reviewer link.",
   },
   {
     name: "Token",
@@ -87,6 +102,20 @@ const rateLimitedResponse = {
   },
 };
 
+/**
+ * The request budget's `429`, preceded by the route's own `429` when it has
+ * one: a single status documents both, and both carry `retry_after`.
+ */
+function tooManyRequestsResponse(
+  own: RouteConfig["responses"][string] | undefined,
+) {
+  if (!own || "$ref" in own) return rateLimitedResponse;
+  return {
+    ...rateLimitedResponse,
+    description: `${own.description} Otherwise \`rate_limited\`: ${rateLimitedResponse.description}`,
+  };
+}
+
 /** Adds the rate-limit headers to every response but the `401`, which is never charged. */
 function withRateLimitHeaders(responses: RouteConfig["responses"]) {
   return Object.fromEntries(
@@ -112,12 +141,24 @@ type ApiV2RouteConfig = Omit<
   tags: [ApiV2Tag];
   /**
    * Any one of these lets a token call the operation; an empty list lets any
-   * token call it. The only declaration of the route's scopes: it becomes the
-   * operation's `security` in the OpenAPI document, which the scope check
-   * reads back from the route.
+   * token call it, and `{ all }` asks for every scope it lists at once. The
+   * only declaration of the route's scopes: it becomes the operation's
+   * `security` in the OpenAPI document, which the scope check reads back from
+   * the route.
    */
-  scopes: readonly ApiTokenScope[];
+  scopes: readonly ApiTokenScope[] | { all: readonly ApiTokenScope[] };
 };
+
+/**
+ * The operation's `security`. OpenAPI 3.1 lets a non-OAuth scheme list the
+ * roles it requires: the roles of one requirement object are all needed, and
+ * alternative requirement objects mean "any one of".
+ */
+function securityOf(scopes: ApiV2RouteConfig["scopes"]) {
+  if ("all" in scopes) return [{ [BEARER_AUTH_SCHEME]: [...scopes.all] }];
+  if (scopes.length === 0) return [{ [BEARER_AUTH_SCHEME]: [] }];
+  return scopes.map((scope) => ({ [BEARER_AUTH_SCHEME]: [scope] }));
+}
 
 /**
  * Declares a v2 route. The metadata the reference needs (`operationId`,
@@ -128,19 +169,14 @@ export function createApiV2Route<
   P extends string,
   R extends ApiV2RouteConfig & { path: P },
 >({ scopes, ...route }: R) {
-  // OpenAPI 3.1 lets a non-OAuth scheme list the roles it requires, and
-  // alternative requirement objects mean "any one of".
-  const security =
-    scopes.length === 0
-      ? [{ [BEARER_AUTH_SCHEME]: [] }]
-      : scopes.map((scope) => ({ [BEARER_AUTH_SCHEME]: [scope] }));
+  const security = securityOf(scopes);
 
   return createRoute({
     ...route,
     // Typed as declared: the documentation-only additions change no body.
     responses: {
       ...withRateLimitHeaders(route.responses),
-      429: rateLimitedResponse,
+      429: tooManyRequestsResponse(route.responses[429]),
     } as R["responses"],
     security,
     middleware: [requireApiTokenScope(security)] as const,

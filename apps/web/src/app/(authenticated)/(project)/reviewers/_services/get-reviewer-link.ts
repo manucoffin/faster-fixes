@@ -5,9 +5,9 @@ import { prisma } from "@workspace/db";
 import {
   authorizeReviewerWrite,
   type ReviewerWriter,
-} from "./_reviewer-writer";
+} from "@/app/_domains/project/_services/_reviewer-writer";
 import type { GetReviewerLinkInput } from "./get-reviewer-link.schema";
-import { ReviewerLinkUnavailableError } from "./reviewer-link-unavailable-error";
+import { ReviewerLinkUnavailableError } from "@/app/_domains/project/_helpers/reviewer-link-unavailable-error";
 
 /**
  * The Reviewer link of a Widget Reviewer, rebuilt on its Project's domain.

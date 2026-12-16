@@ -21,12 +21,14 @@ type DeleteReviewerButtonProps = {
   projectId: string;
   reviewerId: string;
   reviewerName: string;
+  feedbackCount: number;
 };
 
 export function DeleteReviewerButton({
   projectId,
   reviewerId,
   reviewerName,
+  feedbackCount,
 }: DeleteReviewerButtonProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -37,7 +39,7 @@ export function DeleteReviewerButton({
         await queryClient.invalidateQueries(
           trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
         );
-        toast.success("Reviewer deleted");
+        toast.success("Reviewer deleted.");
       },
       onError: (error) => {
         toast.error(error.message);
@@ -61,9 +63,9 @@ export function DeleteReviewerButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete reviewer</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to permanently delete{" "}
-            <span className="font-medium">{reviewerName}</span>? This action
-            cannot be undone and all associated feedback will be lost.
+            Deleting <span className="font-medium">{reviewerName}</span> also
+            deletes their {feedbackCount} feedback, with its comments and files.
+            This cannot be undone. Deactivating keeps the feedback.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

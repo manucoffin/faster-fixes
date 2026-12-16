@@ -27,31 +27,28 @@ import { GetFeedbackConversationSchema } from "@/app/_domains/feedback/_services
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
-import { createReviewer } from "./reviewers/_services/create-reviewer";
-import { CreateReviewerSchema } from "./reviewers/_services/create-reviewer.schema";
-import { deleteReviewer } from "./reviewers/_services/delete-reviewer";
+import { createReviewer } from "@/app/_domains/project/_services/create-reviewer";
+import { CreateReviewerSchema } from "@/app/_domains/project/_services/create-reviewer.schema";
+import { deleteReviewer } from "@/app/_domains/project/_services/delete-reviewer";
 import { getReviewerLink } from "./reviewers/_services/get-reviewer-link";
 import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.schema";
-import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
+import { DeleteReviewerSchema } from "@/app/_domains/project/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
-import { restoreReviewer } from "./reviewers/_services/restore-reviewer";
-import { RestoreReviewerSchema } from "./reviewers/_services/restore-reviewer.schema";
-import { requestReviewerInvite } from "./reviewers/_services/request-reviewer-invite";
-import { RequestReviewerInviteSchema } from "./reviewers/_services/request-reviewer-invite.schema";
-import { revokeReviewer } from "./reviewers/_services/revoke-reviewer";
-import { regenerateReviewerToken } from "./reviewers/_services/regenerate-reviewer-token";
-import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-reviewer-token.schema";
-import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
-import { updateReviewerEmail } from "./reviewers/_services/update-reviewer-email";
-import { UpdateReviewerEmailSchema } from "./reviewers/_services/update-reviewer-email.schema";
-import { deleteProject } from "./settings/_services/delete-project";
+import { requestReviewerInvite } from "@/app/_domains/project/_services/request-reviewer-invite";
+import { RequestReviewerInviteSchema } from "@/app/_domains/project/_services/request-reviewer-invite.schema";
+import { regenerateReviewerToken } from "@/app/_domains/project/_services/regenerate-reviewer-token";
+import { RegenerateReviewerTokenSchema } from "@/app/_domains/project/_services/regenerate-reviewer-token.schema";
+import { updateReviewer } from "@/app/_domains/project/_services/update-reviewer";
+import { UpdateReviewerSchema } from "@/app/_domains/project/_services/update-reviewer.schema";
+import { deleteProject } from "@/app/_domains/project/_services/delete-project";
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
 import { regenerateApiKey } from "./settings/_services/regenerate-api-key";
 import { RegenerateApiKeySchema } from "./settings/_services/regenerate-api-key.schema";
-import { updateProject } from "./settings/_services/update-project";
+import { updateProject } from "@/app/_domains/project/_services/update-project";
 import { UpdateProjectSchema } from "./settings/_services/update-project.schema";
 import { getProjectGitHubLink } from "./settings/_services/get-project-github-link";
 import { GetProjectGitHubLinkSchema } from "./settings/_services/get-project-github-link.schema";
@@ -110,7 +107,6 @@ import { UpdateProjectGitHubLinkSchema } from "./settings/_services/update-proje
 import { updateProjectSlackLink } from "./settings/_services/update-project-slack-link";
 import { getProjectReviewerSettings } from "./settings/_services/get-project-reviewer-settings";
 import { GetProjectReviewerSettingsSchema } from "./settings/_services/get-project-reviewer-settings.schema";
-import { updateProjectReviewerSettings } from "./settings/_services/update-project-reviewer-settings";
 import { UpdateProjectReviewerSettingsSchema } from "./settings/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
 import { listProjects } from "./_services/list-projects";
@@ -194,16 +190,19 @@ export const projectsRouter = router({
         name: input.name,
         domain: input.domain,
         widgetEnabled: input.widgetEnabled,
-        userId: ctx.session.user.id,
+        actor: { kind: "user", userId: ctx.session.user.id },
       }),
     ),
   delete: protectedProcedure
     .input(DeleteProjectSchema)
     .mutation(({ input, ctx }) =>
-      deleteProject({
-        projectId: input.projectId,
-        userId: ctx.session.user.id,
-      }),
+      deleteProject(
+        {
+          projectId: input.projectId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        },
+        { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+      ),
     ),
   // The key names the API key, not the Project the router already carries, so
   // it keeps the full service name.
@@ -243,12 +242,14 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    updateEmail: protectedProcedure
-      .input(UpdateReviewerEmailSchema)
+    update: protectedProcedure
+      .input(UpdateReviewerSchema)
       .mutation(({ input, ctx }) =>
-        updateReviewerEmail({
+        updateReviewer({
           reviewerId: input.reviewerId,
+          name: input.name,
           email: input.email,
+          active: input.active,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
@@ -260,14 +261,6 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    revoke: protectedProcedure
-      .input(RevokeReviewerSchema)
-      .mutation(({ input, ctx }) =>
-        revokeReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
-      ),
     regenerateToken: protectedProcedure
       .input(RegenerateReviewerTokenSchema)
       .mutation(({ input, ctx }) =>
@@ -277,21 +270,16 @@ export const projectsRouter = router({
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    restore: protectedProcedure
-      .input(RestoreReviewerSchema)
-      .mutation(({ input, ctx }) =>
-        restoreReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
-      ),
     delete: protectedProcedure
       .input(DeleteReviewerSchema)
       .mutation(({ input, ctx }) =>
-        deleteReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
+        deleteReviewer(
+          {
+            reviewerId: input.reviewerId,
+            actor: { kind: "user", userId: ctx.session.user.id },
+          },
+          { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+        ),
       ),
   }),
   video: router({
@@ -911,10 +899,12 @@ export const projectsRouter = router({
     update: protectedProcedure
       .input(UpdateProjectReviewerSettingsSchema)
       .mutation(({ input, ctx }) =>
-        updateProjectReviewerSettings({
+        updateProject({
           projectId: input.projectId,
+          sharedReview: input.sharedReview,
           notifyReviewerOnReply: input.notifyReviewerOnReply,
-          userId: ctx.session.user.id,
+          notifyReviewerOnResolved: input.notifyReviewerOnResolved,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
   }),

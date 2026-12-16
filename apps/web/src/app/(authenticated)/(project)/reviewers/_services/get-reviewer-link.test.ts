@@ -2,7 +2,7 @@ import { generateReviewerToken } from "@/app/_domains/project/_helpers/reviewer-
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getReviewerLink } from "./get-reviewer-link";
-import { ReviewerLinkUnavailableError } from "./reviewer-link-unavailable-error";
+import { ReviewerLinkUnavailableError } from "@/app/_domains/project/_helpers/reviewer-link-unavailable-error";
 
 type FakeDb = NonNullable<Parameters<typeof getReviewerLink>[1]>;
 

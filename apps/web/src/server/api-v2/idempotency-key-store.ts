@@ -1,7 +1,35 @@
+import { hkdfSync } from "node:crypto";
+
+import { decryptWithKey, encryptWithKey } from "@/utils/crypto/aes-gcm";
+import { requireEnv } from "@/utils/environment/require-env";
 import { prisma } from "@workspace/db";
 
 /** How long a key is remembered after the request that first used it. */
 const IDEMPOTENCY_KEY_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+// A stored answer can hold a Reviewer link or an email address, so its body is
+// kept under the ADR-0003 cipher with a key derived from the auth secret and a
+// purpose label of its own, as ADR-0040 does for the Reviewer token.
+function getStoredResponseKey() {
+  return Buffer.from(
+    hkdfSync(
+      "sha256",
+      requireEnv("BETTER_AUTH_SECRET", process.env.BETTER_AUTH_SECRET),
+      "",
+      "fasterfixes:idempotent-response",
+      32,
+    ),
+  );
+}
+
+/** The stored body in clear, or `null` when it no longer decrypts. */
+function decryptStoredBody(encrypted: string) {
+  try {
+    return decryptWithKey(encrypted, getStoredResponseKey());
+  } catch {
+    return null;
+  }
+}
 
 export type StoredResponse = {
   status: number;
@@ -58,7 +86,14 @@ export async function claimIdempotencyKey({
   // this one may take the key on its next try.
   if (!row) return claimIdempotencyKey({ tokenId, key, fingerprint, now });
 
-  if (row.state !== "completed" || row.responseStatus === null) {
+  const body =
+    row.state === "completed" && row.responseBody !== null
+      ? decryptStoredBody(row.responseBody)
+      : null;
+  // A body that no longer decrypts, after a rotation of the auth secret, is
+  // answered like a request still running until it expires: the request has
+  // acted once and must not run again.
+  if (row.responseStatus === null || body === null) {
     return {
       claimed: false,
       record: { state: "running", fingerprint: row.fingerprint },
@@ -72,7 +107,7 @@ export async function claimIdempotencyKey({
       response: {
         status: row.responseStatus,
         headers: (row.responseHeaders ?? {}) as Record<string, string>,
-        body: row.responseBody ?? "",
+        body,
       },
     },
   };
@@ -90,7 +125,7 @@ export async function completeIdempotencyKey(
       state: "completed",
       responseStatus: response.status,
       responseHeaders: response.headers,
-      responseBody: response.body,
+      responseBody: encryptWithKey(response.body, getStoredResponseKey()),
     },
   });
 }

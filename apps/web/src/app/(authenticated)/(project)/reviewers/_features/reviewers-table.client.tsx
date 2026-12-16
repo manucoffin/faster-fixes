@@ -14,11 +14,19 @@ import type { ListReviewersOutput } from "../_services/list-reviewers";
 import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
 import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
 import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
+import { DeactivateReviewerButton } from "./deactivate/deactivate-reviewer-button.client";
 import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
+import { RenameReviewerDialog } from "./rename/rename-reviewer-dialog.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
-import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
 import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
+
+const SOURCE_LABELS: Record<ListReviewersOutput[number]["createdVia"], string> =
+  {
+    member: "Dashboard",
+    api: "API",
+    open_origin: "Open origin",
+  };
 
 type ReviewersTableProps = {
   projectId: string;
@@ -37,6 +45,7 @@ export function ReviewersTable({
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Email</TableHead>
+          <TableHead>Source</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
           <TableHead />
@@ -59,24 +68,30 @@ export function ReviewersTable({
                 </div>
               )}
             </TableCell>
+            <TableCell className="text-muted-foreground">
+              {SOURCE_LABELS[reviewer.createdVia]}
+            </TableCell>
             <TableCell>
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
               ) : (
-                <Badge variant="secondary">Revoked</Badge>
+                <Badge variant="secondary">Deactivated</Badge>
               )}
             </TableCell>
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
               <div className="flex items-center gap-1">
-                {reviewer.canHoldEmail && (
-                  <EditReviewerEmailDialog
-                    projectId={projectId}
-                    reviewerId={reviewer.id}
-                    reviewerName={reviewer.name}
-                    email={reviewer.email}
-                  />
-                )}
+                <RenameReviewerDialog
+                  projectId={projectId}
+                  reviewerId={reviewer.id}
+                  reviewerName={reviewer.name}
+                />
+                <EditReviewerEmailDialog
+                  projectId={projectId}
+                  reviewerId={reviewer.id}
+                  reviewerName={reviewer.name}
+                  email={reviewer.email}
+                />
                 {reviewer.isActive ? (
                   <>
                     {reviewer.hasLink ? (
@@ -96,10 +111,11 @@ export function ReviewersTable({
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       email={reviewer.email}
+                      emailsStopped={reviewer.emailsStopped}
                       reviewerName={reviewer.name}
                       onRegenerated={onTokenRegenerated}
                     />
-                    <RevokeReviewerButton
+                    <DeactivateReviewerButton
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       reviewerName={reviewer.name}
@@ -115,6 +131,7 @@ export function ReviewersTable({
                       projectId={projectId}
                       reviewerId={reviewer.id}
                       reviewerName={reviewer.name}
+                      feedbackCount={reviewer.feedbackCount}
                     />
                   </>
                 )}

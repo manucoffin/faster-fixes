@@ -72,10 +72,38 @@ export const RateLimitProblemSchema = ProblemSchema.extend({
   }),
 }).openapi("RateLimitProblem");
 
+/** The `409` of an address another Reviewer of the Project holds. */
+export const ReviewerEmailTakenProblemSchema = ProblemSchema.extend({
+  reviewer: z
+    .object({
+      id: z
+        .string()
+        .openapi({ example: "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e" }),
+      name: z.string().openapi({ example: "Dana Whitfield" }),
+      active: z.boolean().openapi({
+        description: "`false`: restore this Reviewer rather than create one.",
+        example: true,
+      }),
+    })
+    .optional()
+    .openapi({
+      description:
+        "On `reviewer_email_taken`: the Reviewer who holds the address.",
+    }),
+}).openapi("ReviewerEmailTakenProblem");
+
 export type ProblemFieldError = z.infer<typeof ProblemFieldErrorSchema>;
 
-/** RFC 9457 extension members a refusal adds beside `code` and `errors`. */
-export type ProblemExtensions = Record<string, string | number | boolean>;
+type ProblemScalar = string | number | boolean | null;
+
+/**
+ * RFC 9457 extension members a refusal adds beside `code` and `errors`: a
+ * scalar, or an object of scalars such as the Reviewer a `409` names.
+ */
+export type ProblemExtensions = Record<
+  string,
+  ProblemScalar | Record<string, ProblemScalar>
+>;
 
 const TITLE_BY_STATUS: Record<number, string> = {
   400: "Bad Request",

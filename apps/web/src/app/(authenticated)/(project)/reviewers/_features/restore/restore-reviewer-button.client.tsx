@@ -19,12 +19,12 @@ export function RestoreReviewerButton({
   const queryClient = useQueryClient();
 
   const restoreReviewer = useMutation(
-    trpc.authenticated.projects.reviewer.restore.mutationOptions({
+    trpc.authenticated.projects.reviewer.update.mutationOptions({
       onSuccess: async () => {
         await queryClient.invalidateQueries(
           trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
         );
-        toast.success("Reviewer restored");
+        toast.success("Reviewer restored.");
       },
       onError: (error) => {
         toast.error(error.message);
@@ -37,7 +37,7 @@ export function RestoreReviewerButton({
       variant="ghost"
       size="sm"
       disabled={restoreReviewer.isPending}
-      onClick={() => restoreReviewer.mutate({ reviewerId })}
+      onClick={() => restoreReviewer.mutate({ reviewerId, active: true })}
     >
       <RotateCcw className="size-4" />
       Restore

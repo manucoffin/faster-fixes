@@ -1,5 +1,5 @@
 import { type ActorOf, toActivityEntryRow } from "@/app/_domains/feedback";
-import { freeAttachmentFiles } from "@/app/_domains/feedback/_services/_attachment-files";
+import { freeAttachmentFiles } from "@/server/storage/attachment-files";
 import { removeFeedbackAttachments } from "@/app/_domains/feedback/_services/_attachment-remove";
 import { prisma } from "@workspace/db";
 

@@ -1,4 +1,4 @@
-import type { InviteWithActionOutcome } from "../_services/_invite-with-action";
+import type { InviteWithActionOutcome } from "@/app/_domains/project/_services/_invite-with-action";
 
 type UnsentInvite = Extract<InviteWithActionOutcome, { sent: false }>;
 
