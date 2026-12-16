@@ -1,8 +1,16 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
+import type { ActorOf, FeedbackStatus } from "@/app/_domains/feedback";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
-import { buildWebhookEventPayloadVersion2 } from "../_helpers/build-webhook-event-payload-version-2";
+import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import {
+  buildWebhookEventPayloadVersion2,
+  type WebhookEventVersion2Facts,
+} from "../_helpers/build-webhook-event-payload-version-2";
+import {
+  type NamedStatusChangeActor,
+  toStatusChangeWebhookActor,
+} from "../_helpers/to-webhook-actor";
 import { generateWebhookEventId } from "../_helpers/generate-webhook-event-id";
 import { reduceWebhookEventPayload } from "../_helpers/reduce-webhook-event-payload";
 import { reduceWebhookEventPayloadVersion2 } from "../_helpers/reduce-webhook-event-payload-version-2";
@@ -19,7 +27,13 @@ import type {
 } from "./_webhook-event-store";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
 
-type BuildSnapshotInput = Parameters<typeof buildWebhookEventPayload>[0];
+type BuildSnapshotInput = Omit<
+  Parameters<typeof buildWebhookEventPayload>[0],
+  "event"
+> & {
+  /** What happened, with the Webhook event's public id. */
+  event: PublishedEventFacts & { id: string };
+};
 
 /**
  * Builds the stored body of one Payload version, already under the ceiling,
@@ -31,16 +45,44 @@ type BuildWebhookEventSnapshot = (
   store: WebhookEventStore,
 ) => unknown;
 
+async function readVersion2Actor(
+  event: BuildSnapshotInput["event"],
+  feedbackId: string,
+  store: WebhookEventStore,
+): Promise<ApiV2Actor | null> {
+  if (event.type === "feedback.status_changed") {
+    if (event.changedBy) return toStatusChangeWebhookActor(event.changedBy);
+    // An internal event sent before it carried the full Actor. No version 2
+    // endpoint existed then, so this only keeps the publication whole.
+    return event.origin
+      ? { type: "tracker", tracker: event.origin }
+      : { type: "system" };
+  }
+  return store.findCreationActor(feedbackId);
+}
+
+function toVersion2Facts(
+  event: BuildSnapshotInput["event"],
+): WebhookEventVersion2Facts {
+  const { id, occurredAt } = event;
+  return event.type === "feedback.created"
+    ? { id, occurredAt, type: event.type }
+    : {
+        id,
+        occurredAt,
+        type: event.type,
+        status: event.status,
+        previousStatus: event.previousStatus,
+      };
+}
+
 async function buildVersion2Snapshot(
   { feedback, event, screenshotUrl, baseUrl }: BuildSnapshotInput,
   store: WebhookEventStore,
 ) {
-  // The catalogue of version 2 holds no other type yet, so matching never
-  // asks for one.
-  if (event.type !== "feedback.created") return null;
-  const [apiFeedback, creationActor] = await Promise.all([
+  const [apiFeedback, actor] = await Promise.all([
     store.readApiFeedback({ feedbackId: feedback.id, screenshotUrl, baseUrl }),
-    store.findCreationActor(feedback.id),
+    readVersion2Actor(event, feedback.id, store),
   ]);
   if (!apiFeedback) return null;
   return reduceWebhookEventPayloadVersion2(
@@ -48,11 +90,8 @@ async function buildVersion2Snapshot(
       feedback: apiFeedback,
       organizationId: feedback.project.organizationId,
       // A Feedback with no creation entry was given by its Reviewer.
-      actor: creationActor ?? {
-        type: "reviewer",
-        reviewer: apiFeedback.reviewer,
-      },
-      event: { id: event.id, type: event.type, occurredAt: event.occurredAt },
+      actor: actor ?? { type: "reviewer", reviewer: apiFeedback.reviewer },
+      event: toVersion2Facts(event),
     }),
   );
 }
@@ -68,8 +107,10 @@ const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
   2: buildVersion2Snapshot,
 };
 
-type PublishWebhookEventInput = {
-  feedbackId: string;
+type PublishWebhookEventInput = { feedbackId: string } & PublishedEventFacts;
+
+/** What happened to the Feedback, as the internal event reported it. */
+type PublishedEventFacts = {
   /** When the thing happened: the time of the internal event that reported it. */
   occurredAt: Date;
 } & (
@@ -79,6 +120,10 @@ type PublishWebhookEventInput = {
       status: FeedbackStatus;
       previousStatus: FeedbackStatus;
       actor: "user" | "agent" | "tracker";
+      /** Set when a Tracker sync drove the change. */
+      origin?: ActorOf<"tracker">["tracker"];
+      /** The full Actor; absent from an internal event sent before it existed. */
+      changedBy?: NamedStatusChangeActor;
     }
 );
 

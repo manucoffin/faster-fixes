@@ -107,6 +107,7 @@ describe("updateFeedbackStatusAsAgent", () => {
         newStatus: "in_progress",
         previousStatus: "new",
         actor: "agent",
+        changedBy: { kind: "api", apiTokenId: "token_1", name: "token_1" },
       },
     ]);
   });

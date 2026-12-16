@@ -67,6 +67,9 @@ export function prismaStatusConvergence(
 
           const written: WrittenStatus[] = [];
           const now = new Date();
+          // Read once, before the writes, and only when one may happen.
+          const actorName =
+            current.length > 0 ? await readStatusActorName(tx, actor) : "";
           for (const [previous, previousIds] of idsByStatus) {
             const previousStatus = FeedbackStatusEnum.parse(previous);
             const ids = await tx.feedback.updateManyAndReturn({
@@ -93,13 +96,13 @@ export function prismaStatusConvergence(
                 id,
                 previousStatus,
                 reviewerId,
+                actorName,
               })),
             );
           }
 
           const entries = toStatusChangedEntries(written, status);
           if (entries.length > 0) {
-            const actorName = await readStatusActorName(tx, actor);
             await tx.activityEntry.createMany({
               data: entries.map(({ feedbackId, type, data }) => ({
                 feedbackId,

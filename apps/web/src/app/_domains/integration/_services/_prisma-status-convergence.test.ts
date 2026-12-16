@@ -168,6 +168,7 @@ describe("prismaStatusConvergence store", () => {
           id: "feedback_1",
           previousStatus: "in_progress",
           reviewerId: "reviewer_7",
+          actorName: actor.kind === "user" ? "Alex Martin" : "Linear",
         },
       ]);
       expect(stored.get("feedback_1")?.resolutionNoticePending).toBe(true);

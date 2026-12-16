@@ -1,5 +1,6 @@
 import {
   type FeedbackStatus,
+  readFixedActorName,
   toResolutionNoticeOnStatusChange,
 } from "@/app/_domains/feedback";
 import type {
@@ -27,11 +28,18 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
  * whose resolution notice is pending, `events` what was emitted and
  * `notificationRequests` the Reviewer notification windows opened. Every
  * Feedback's Reviewer is `reviewer_1` unless `reviewerIds` names another.
+ * A Member or a token is named by `actorNames`, keyed by its id, or by its id.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
   initialLinks: InMemoryIssueLink[] = [],
-  { reviewerIds = {} }: { reviewerIds?: Record<string, string> } = {},
+  {
+    reviewerIds = {},
+    actorNames = {},
+  }: {
+    reviewerIds?: Record<string, string>;
+    actorNames?: Record<string, string>;
+  } = {},
 ) {
   const statuses = new Map(Object.entries(initial));
   const resolutionNotices = new Set<string>();
@@ -51,6 +59,12 @@ export function inMemoryStatusConvergence(
     const { mirroredStatus, ...issueState } = data;
     stored.mirroredStatus = mirroredStatus;
     stored.issueState = issueState;
+  }
+
+  function readActorName(actor: StatusActor) {
+    if (actor.kind === "tracker") return readFixedActorName(actor);
+    const id = actor.kind === "user" ? actor.userId : actor.apiTokenId;
+    return actorNames[id] ?? id;
   }
 
   function withFeedbackStatus(
@@ -79,7 +93,12 @@ export function inMemoryStatusConvergence(
             return [];
           }
           return [
-            { id, previousStatus, reviewerId: reviewerIds[id] ?? "reviewer_1" },
+            {
+              id,
+              previousStatus,
+              reviewerId: reviewerIds[id] ?? "reviewer_1",
+              actorName: readActorName(actor),
+            },
           ];
         });
         for (const { id, previousStatus } of written) {

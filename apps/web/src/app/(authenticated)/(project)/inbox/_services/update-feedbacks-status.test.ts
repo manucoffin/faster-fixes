@@ -70,6 +70,7 @@ describe("updateFeedbacksStatus", () => {
         newStatus: "resolved",
         previousStatus: "new",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });

@@ -29,9 +29,12 @@ describe("isInPayloadVersionCatalogue", () => {
     },
   );
 
-  it("sends feedback.created to a version 2 endpoint", () => {
-    expect(isInPayloadVersionCatalogue(2, "feedback.created")).toBe(true);
-  });
+  it.each(["feedback.created", "feedback.status_changed"])(
+    "sends %s to a version 2 endpoint",
+    (type) => {
+      expect(isInPayloadVersionCatalogue(2, type)).toBe(true);
+    },
+  );
 
   it.each([
     [1, "feedback.updated"],

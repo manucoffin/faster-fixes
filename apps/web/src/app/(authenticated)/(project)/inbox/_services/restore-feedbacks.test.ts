@@ -78,12 +78,14 @@ describe("restoreFeedbacks", () => {
         newStatus: "new",
         previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
       {
         feedbackId: "feedback_2",
         newStatus: "new",
         previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });
@@ -109,6 +111,7 @@ describe("restoreFeedbacks", () => {
         newStatus: "new",
         previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });

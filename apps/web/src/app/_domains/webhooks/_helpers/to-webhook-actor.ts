@@ -1,3 +1,4 @@
+import type { ActorOf } from "@/app/_domains/feedback";
 import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
 
 /** The Actor columns of an Activity entry, as stored. */
@@ -46,5 +47,28 @@ export function toWebhookActor(
       return { type: "system" };
     default:
       return null;
+  }
+}
+
+/** The Actor of a Status change as the internal event carries it. */
+export type NamedStatusChangeActor = ActorOf<"user" | "api" | "tracker"> & {
+  /** The display name at the change. */
+  name: string;
+};
+
+/** The v2 `Actor` of a Status change, from the internal event's Actor. */
+export function toStatusChangeWebhookActor(
+  actor: NamedStatusChangeActor,
+): ApiV2Actor {
+  switch (actor.kind) {
+    case "user":
+      return { type: "user", user: { id: actor.userId, name: actor.name } };
+    case "api":
+      return {
+        type: "api",
+        token: { id: actor.apiTokenId, name: actor.name },
+      };
+    case "tracker":
+      return { type: "tracker", tracker: actor.tracker };
   }
 }

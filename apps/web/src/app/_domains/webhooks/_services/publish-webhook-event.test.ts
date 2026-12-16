@@ -389,18 +389,116 @@ describe("publishWebhookEvent", () => {
       expect(signScreenshotUrl).toHaveBeenCalledTimes(1);
     });
 
-    it("sends a version 2 endpoint no type outside its catalogue", async () => {
+    it.each([
+      [
+        "a Member",
+        { kind: "user", userId: "user_1", name: "Alex Martin" },
+        { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+      ],
+      [
+        "an API token",
+        { kind: "api", apiTokenId: "token_1", name: "Release bot" },
+        RELEASE_BOT,
+      ],
+      [
+        "a Tracker",
+        { kind: "tracker", tracker: "linear", name: "Linear" },
+        { type: "tracker", tracker: "linear" },
+      ],
+    ] as const)(
+      "sends feedback.status_changed in the version 2 envelope, naming %s",
+      async (_kind, changedBy, actor) => {
+        const { publish, events } = setup({
+          endpoints: [buildEndpoint({ payloadVersion: 2 })],
+        });
+
+        await publish({ ...statusChanged, changedBy });
+
+        expect(snapshotOf(events, 2)).toEqual({
+          id: "evt_1",
+          type: "feedback.status_changed",
+          created_at: OCCURRED_AT.toISOString(),
+          organization: { id: "org_1" },
+          project: { id: "project_1", name: "Storefront" },
+          actor,
+          data: {
+            feedback: {
+              ...buildApiFeedback(),
+              status: "resolved",
+              screenshot_url: SIGNED_URL,
+            },
+            previous_status: "new",
+          },
+          omitted: [],
+        });
+      },
+    );
+
+    it("reports archived for the Archived Status, whatever the Feedback holds now", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+      });
+
+      // The stored Feedback is still `new`: it changed again before publication.
+      await publish({
+        ...statusChanged,
+        status: "archived",
+        previousStatus: "in_progress",
+        changedBy: { kind: "user", userId: "user_1", name: "Alex Martin" },
+      });
+
+      expect(snapshotOf(events, 2)?.data).toMatchObject({
+        feedback: { status: "archived" },
+        previous_status: "in_progress",
+      });
+    });
+
+    it("sends one status change to both versions under one id, version 1 unchanged", async () => {
       const { publish, events } = setup({
         endpoints: [
-          buildEndpoint({
-            payloadVersion: 2,
-            eventTypes: ["feedback.status_changed"],
-          }),
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
         ],
       });
 
-      expect(await publish(statusChanged)).toEqual([]);
-      expect(events).toEqual([]);
+      await publish({
+        ...statusChanged,
+        status: "archived",
+        changedBy: { kind: "api", apiTokenId: "token_1", name: "Release bot" },
+      });
+
+      expect(events).toHaveLength(1);
+      expect(snapshotOf(events, 1)).toEqual(
+        reduceWebhookEventPayload(
+          buildWebhookEventPayload({
+            feedback: buildFeedback(),
+            event: {
+              ...statusChanged,
+              status: "archived",
+              id: "evt_1",
+            },
+            screenshotUrl: SIGNED_URL,
+            baseUrl: BASE_URL,
+          }),
+        ),
+      );
+      expect(snapshotOf(events, 2)).toMatchObject({
+        id: "evt_1",
+        actor: RELEASE_BOT,
+      });
+    });
+
+    it("names the Tracker of a status change sent before the event carried the full Actor", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+      });
+
+      await publish({ ...statusChanged, actor: "tracker", origin: "jira" });
+
+      expect(snapshotOf(events, 2)?.actor).toEqual({
+        type: "tracker",
+        tracker: "jira",
+      });
     });
 
     it("sends a version 1 endpoint no type outside its two, even one stored on it", async () => {

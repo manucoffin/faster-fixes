@@ -1,3 +1,4 @@
+import type { FeedbackStatus } from "@/app/_domains/feedback";
 import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 
@@ -42,20 +43,50 @@ export function toPublishedApiFeedback(
   };
 }
 
+/** What happened, as the version 2 envelope reports it. */
+export type WebhookEventVersion2Facts = {
+  /** The Webhook event's public id, `evt_…`. */
+  id: string;
+  /** When the thing happened, not when it is published or sent. */
+  occurredAt: Date;
+} & (
+  | { type: "feedback.created" }
+  | {
+      type: "feedback.status_changed";
+      /** The Status the change set, whatever the Feedback holds now. */
+      status: FeedbackStatus;
+      previousStatus: FeedbackStatus;
+    }
+);
+
 type BuildWebhookEventPayloadVersion2Input = {
   /** The Feedback as API v2 returns it, its Screenshot signed for the event. */
   feedback: ApiV2Feedback;
   organizationId: string;
   /** Who made the change, with the name of that time. */
   actor: ApiV2Actor;
-  event: {
-    /** The Webhook event's public id, `evt_…`. */
-    id: string;
-    type: "feedback.created";
-    /** When the thing happened, not when it is published or sent. */
-    occurredAt: Date;
-  };
+  event: WebhookEventVersion2Facts;
 };
+
+type WebhookEventVersion2Data =
+  | { feedback: PublishedApiFeedback }
+  | { feedback: PublishedApiFeedback; previous_status: FeedbackStatus };
+
+function toEventData(
+  feedback: PublishedApiFeedback,
+  event: WebhookEventVersion2Facts,
+): WebhookEventVersion2Data {
+  switch (event.type) {
+    case "feedback.created":
+      return { feedback };
+    case "feedback.status_changed":
+      return {
+        // The Status this event reports, not a later one the row may hold.
+        feedback: { ...feedback, status: event.status },
+        previous_status: event.previousStatus,
+      };
+  }
+}
 
 /**
  * The body of a Webhook event in Payload version 2: an envelope naming the
@@ -76,7 +107,7 @@ export function buildWebhookEventPayloadVersion2({
     organization: { id: organizationId },
     project: { id: feedback.project.id, name: feedback.project.name },
     actor,
-    data: { feedback: toPublishedApiFeedback(feedback) },
+    data: toEventData(toPublishedApiFeedback(feedback), event),
     omitted,
   };
 }

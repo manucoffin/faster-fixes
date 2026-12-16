@@ -64,6 +64,29 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
     // Set when a Tracker webhook drove the change, so that Tracker is not echoed back.
     origin: z.enum(["github", "linear", "jira", "trello"]).optional(),
     actor: z.enum(["user", "agent", "tracker"]),
+    // The full Actor with its name at the change, which Payload version 2
+    // publishes. Optional because an event already in flight at release has
+    // none; `actor` and `origin` stay for version 1 and the Notification
+    // channels.
+    changedBy: z
+      .discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal("user"),
+          userId: z.string(),
+          name: z.string(),
+        }),
+        z.object({
+          kind: z.literal("api"),
+          apiTokenId: z.string(),
+          name: z.string(),
+        }),
+        z.object({
+          kind: z.literal("tracker"),
+          tracker: z.enum(["github", "linear", "jira", "trello"]),
+          name: z.string(),
+        }),
+      ])
+      .optional(),
   }),
 });
 

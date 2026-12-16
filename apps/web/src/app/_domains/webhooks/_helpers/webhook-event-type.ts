@@ -19,7 +19,7 @@ const WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION: Partial<
   Record<number, readonly WebhookEventType[]>
 > = {
   1: ["feedback.created", "feedback.status_changed"],
-  2: ["feedback.created"],
+  2: ["feedback.created", "feedback.status_changed"],
 };
 
 /** Whether an endpoint of that Payload version may receive the type. */

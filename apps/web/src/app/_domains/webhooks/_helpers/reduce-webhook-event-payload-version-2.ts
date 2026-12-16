@@ -14,7 +14,9 @@ type ReducedWebhookEventPayloadVersion2 = Omit<
   WebhookEventPayloadVersion2,
   "data"
 > & {
-  data: { feedback: PublishedApiFeedback | FeedbackReference };
+  data: Omit<WebhookEventPayloadVersion2["data"], "feedback"> & {
+    feedback: PublishedApiFeedback | FeedbackReference;
+  };
 };
 
 type Stage = {

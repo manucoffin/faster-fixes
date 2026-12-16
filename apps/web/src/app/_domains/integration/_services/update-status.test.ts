@@ -26,12 +26,14 @@ describe("updateStatus", () => {
         newStatus: "in_progress",
         previousStatus: "new",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
       {
         feedbackId: "b",
         newStatus: "in_progress",
         previousStatus: "resolved",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });
@@ -76,6 +78,7 @@ describe("updateStatus", () => {
         newStatus: "resolved",
         previousStatus: "resolved",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });
@@ -96,7 +99,23 @@ describe("updateStatus", () => {
         newStatus: "resolved",
         previousStatus: "new",
         actor: "agent",
+        changedBy: { kind: "api", apiTokenId: "token_1", name: "token_1" },
       },
+    ]);
+  });
+
+  it("carries the full Actor with the name it has at the change", async () => {
+    const convergence = inMemoryStatusConvergence({ a: "new" }, [], {
+      actorNames: { token_1: "Release bot" },
+    });
+
+    await updateStatus(
+      { feedbackIds: ["a"], status: "archived", actor: API },
+      convergence,
+    );
+
+    expect(convergence.events.map(({ changedBy }) => changedBy)).toEqual([
+      { kind: "api", apiTokenId: "token_1", name: "Release bot" },
     ]);
   });
 
@@ -120,6 +139,7 @@ describe("updateStatus", () => {
         previousStatus: "new",
         origin: "jira",
         actor: "tracker",
+        changedBy: { kind: "tracker", tracker: "jira", name: "Jira" },
       },
     ]);
   });
@@ -198,6 +218,7 @@ describe("updateStatus", () => {
         newStatus: "new",
         previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });

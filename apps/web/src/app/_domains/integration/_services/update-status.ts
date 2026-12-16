@@ -14,6 +14,9 @@ type Tracker = ActorOf<"tracker">["tracker"];
 /** The Actor of a Status change: a User in the inbox, an API token, or a Tracker sync. */
 export type StatusActor = ActorOf<"user" | "api" | "tracker">;
 
+/** The Actor of a Status change with the display name it had at the change. */
+export type NamedStatusActor = StatusActor & { name: string };
+
 /** The data of one `feedback/status-changed` event. */
 export type StatusChangedEventData = {
   feedbackId: string;
@@ -21,6 +24,8 @@ export type StatusChangedEventData = {
   previousStatus: FeedbackStatus;
   origin?: Tracker;
   actor: "user" | "agent" | "tracker";
+  /** The full Actor, which Payload version 2 publishes. */
+  changedBy: NamedStatusActor;
 };
 
 /** The Issue state an Issue link records at its last convergence, per Tracker. */
@@ -84,6 +89,8 @@ export type WrittenStatus = {
   id: string;
   previousStatus: FeedbackStatus;
   reviewerId: string;
+  /** The Actor's display name, as the write's Activity entry keeps it. */
+  actorName: string;
 };
 
 /** Opens or extends the window of a Reviewer notification. */
@@ -191,11 +198,12 @@ export async function updateStatus(
 
   if (written.length > 0) {
     await sendEvents(
-      written.map(({ id, previousStatus }) => ({
+      written.map(({ id, previousStatus, actorName }) => ({
         feedbackId: id,
         newStatus: status,
         previousStatus,
         ...toEventActor(actor),
+        changedBy: { ...actor, name: actorName },
       })),
     );
   }

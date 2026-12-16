@@ -185,6 +185,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
   });
 
   it("fans a real change out as one status-changed event attributed to the calling API token", async () => {
+    apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
     await patchRequest({ status: "archived" });
 
     expect(inngestSend).toHaveBeenCalledOnce();
@@ -196,6 +197,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
           newStatus: "archived",
           previousStatus: "new",
           actor: "agent",
+          changedBy: { kind: "api", apiTokenId: API_TOKEN_ID, name: "CI bot" },
         },
       }),
     ]);
