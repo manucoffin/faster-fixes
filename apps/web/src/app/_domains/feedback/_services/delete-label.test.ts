@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { LabelsCoverageRequiredError } from "../_helpers/label-refusal";
 import { deleteLabel } from "./delete-label";
 
+const inngestSend = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
 type FakeDb = NonNullable<Parameters<typeof deleteLabel>[1]>;
 
 function fakeDb({
@@ -48,6 +51,15 @@ describe("deleteLabel", () => {
 
     expect(db.activityEntry.create).not.toHaveBeenCalled();
     expect(db.feedback.update).not.toHaveBeenCalled();
+  });
+
+  // Deleting a Label used by hundreds of Feedback must not burst `feedback.updated`.
+  it("announces no Feedback update, so no Webhook event is published", async () => {
+    const { fake } = fakeDb({ deleted: 1 });
+
+    await deleteLabel(input, fake);
+
+    expect(inngestSend).not.toHaveBeenCalled();
   });
 
   it("refuses a plain member", async () => {
