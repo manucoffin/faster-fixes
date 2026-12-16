@@ -1094,6 +1094,21 @@
             "description": "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
             "example": null
           },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "urgent",
+              "high",
+              "medium",
+              "low",
+              null
+            ],
+            "description": "How urgent the team judges the Feedback, most urgent first: `urgent`, `high`, `medium` or `low`; `null` when it has none. Independent of the order of its column on the board. Internal to the team: a Reviewer never sees it.",
+            "example": null
+          },
           "awaiting_reply": {
             "type": "boolean",
             "description": "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -1150,6 +1165,7 @@
           "recording",
           "attachments",
           "assignee",
+          "priority",
           "awaiting_reply",
           "awaiting_reply_since",
           "feedback_link",
@@ -1647,6 +1663,21 @@
             ],
             "description": "The id of the Member to hand the Feedback to, as `listMembers` gives it, or `null` to assign it to nobody. Absent leaves it unchanged.",
             "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "urgent",
+              "high",
+              "medium",
+              "low",
+              null
+            ],
+            "description": "The Priority to set, `urgent`, `high`, `medium` or `low`, or `null` to remove it. Absent leaves it unchanged. It never changes the order of the Feedback in its column.",
+            "example": "high"
           },
           "notify": {
             "type": "boolean",
@@ -5142,6 +5173,7 @@
                       },
                       "recording": null,
                       "assignee": null,
+                      "priority": null,
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,
@@ -5359,6 +5391,7 @@
                   },
                   "recording": null,
                   "assignee": null,
+                  "priority": null,
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
@@ -5486,7 +5519,7 @@
           "Feedback"
         ],
         "summary": "Update a Feedback",
-        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply` and `assignee` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`, and notifies no one. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee` and `priority` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `priority` sets the Priority, or removes it with `null`. Neither notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -5594,6 +5627,7 @@
                   },
                   "recording": null,
                   "assignee": null,
+                  "priority": null,
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
@@ -5607,7 +5641,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
+            "description": "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, a `priority` that is no Priority, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5638,7 +5672,7 @@
             }
           },
           "403": {
-            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee` (`insufficient_scope`).",
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee` or `priority` (`insufficient_scope`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5847,6 +5881,7 @@
                       },
                       "recording": null,
                       "assignee": null,
+                      "priority": null,
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,

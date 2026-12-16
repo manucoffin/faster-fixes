@@ -84,6 +84,7 @@ const pageFeedbackRow = {
   customMetadata: { plan: "pro" },
   reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
   origin: "widget",
+  priority: null as number | null,
   awaitingReplySince: null,
   video: null,
   recording: { key: "recording.json.gz" },
@@ -185,6 +186,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       custom_metadata: { plan: "pro" },
       attachments: [],
       assignee: null,
+      priority: null,
       recording: {
         form: "automatic",
         duration_ms: 8000,
@@ -370,6 +372,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     expect(markdown).toContain("**Reviewer:** `Dana`\n\n");
     expect(markdown).not.toContain("Awaiting reply");
     expect(markdown).not.toContain("Assignee");
+    expect(markdown).not.toContain("Priority");
   });
 
   const assignedRow = {
@@ -404,6 +407,30 @@ describe("GET /api/v2/feedbacks/{id}", () => {
         "**Assignee:** Alex Martin (`member_2`)",
         "",
       ].join("\n"),
+    );
+  });
+
+  it("publishes the Priority by its word, never its stored number", async () => {
+    seedFeedback({ ...pageFeedbackRow, priority: 4 });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ priority: "urgent" });
+  });
+
+  it("gives the Priority in Markdown after the assignee", async () => {
+    seedFeedback({ ...assignedRow, priority: 3 });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      ["**Assignee:** Alex Martin (`member_2`)", "**Priority:** High", ""].join(
+        "\n",
+      ),
     );
   });
 

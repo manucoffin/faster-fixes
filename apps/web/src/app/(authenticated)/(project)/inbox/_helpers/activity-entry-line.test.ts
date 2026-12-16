@@ -108,6 +108,29 @@ describe("describeActivityEntry", () => {
     );
   });
 
+  it("says how the Priority changed, by its words", () => {
+    const priorityChange = (
+      previousPriority: "urgent" | "high" | "medium" | "low" | null,
+      newPriority: "urgent" | "high" | "medium" | "low" | null,
+    ): ConversationActivityEntry => ({
+      id: "p",
+      type: "feedback.priority_changed",
+      data: { previousPriority, newPriority },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(priorityChange(null, "high"))).toBe(
+      "Priority set to High by Sam Lee",
+    );
+    expect(describeActivityEntry(priorityChange("high", "low"))).toBe(
+      "Priority changed from High to Low by Sam Lee",
+    );
+    expect(describeActivityEntry(priorityChange("urgent", null))).toBe(
+      "Priority removed by Sam Lee",
+    );
+  });
+
   it("says the Description was edited, never what it says", () => {
     expect(
       describeActivityEntry({

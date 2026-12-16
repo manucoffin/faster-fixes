@@ -37,6 +37,9 @@ const schemaPurityOptions = {
     // The Comment visibility enum and body limit: the module imports nothing
     // but `zod`.
     "/_domains/feedback/_helpers/comment-visibility$",
+    // The Priority vocabulary and its translation to the stored number: the
+    // module imports nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-priority$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",

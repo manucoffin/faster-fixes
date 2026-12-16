@@ -2,6 +2,7 @@ import type {
   CommentAuthorKind,
   CommentVisibility,
 } from "./comment-visibility";
+import type { FeedbackPriority } from "../_helpers/feedback-priority";
 import type { FeedbackStatus } from "./feedback-status";
 import type { ActorOf } from "./actor";
 
@@ -39,6 +40,11 @@ export type ActivityEntryDataByType = {
   "feedback.assignee_changed": {
     previousAssignee: ActivityCitedUser | null;
     newAssignee: ActivityCitedUser | null;
+  };
+  // Null on either side for no Priority. The word, never the stored number.
+  "feedback.priority_changed": {
+    previousPriority: FeedbackPriority | null;
+    newPriority: FeedbackPriority | null;
   };
   // The fact only, never the text.
   "feedback.description_edited": Record<string, never>;

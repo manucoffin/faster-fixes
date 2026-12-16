@@ -59,6 +59,8 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     reviewerId: REVIEWER_ID,
     origin: "widget",
     description: "The submit button does nothing",
+    // Urgent: no answer to the Widget may carry the team's Priority.
+    priority: 4,
     ...overrides,
   };
 }

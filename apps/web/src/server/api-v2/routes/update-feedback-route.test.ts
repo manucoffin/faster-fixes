@@ -64,6 +64,7 @@ function storedRow(status: string) {
     customMetadata: null,
     reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
     origin: "widget",
+    priority: null as number | null,
     awaitingReplySince: null as Date | null,
     replyAnsweredAt: null as Date | null,
     video: null,
@@ -654,6 +655,120 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(404);
       expect(stored.assigneeId).toBeNull();
+    });
+  });
+
+  describe("priority", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          stored = { ...stored, ...data };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("sets the Priority and answers it by its word", async () => {
+      const response = await patchRequest({ priority: "urgent" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).priority).toBe("urgent");
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, priority: 3 };
+
+      await patchRequest({ priority: "low" });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.priority_changed",
+          data: { previousPriority: "high", newPriority: "low" },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes the Priority with null", async () => {
+      stored = { ...stored, priority: 3 };
+
+      const response = await patchRequest({ priority: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).priority).toBeNull();
+      expect(stored.priority).toBeNull();
+    });
+
+    it("writes nothing when the Feedback already has the Priority", async () => {
+      stored = { ...stored, priority: 2 };
+
+      const response = await patchRequest({ priority: "medium" });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a value that is no Priority with 400 on #/priority, and changes nothing", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        priority: "critical",
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/priority" })],
+      });
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("sets the Priority and the Status in one request, writing only the Priority as a triage field", async () => {
+      const response = await patchRequest({
+        status: "in_progress",
+        priority: "high",
+      });
+
+      expect(response.status).toBe(200);
+      expect(await readBody(response)).toMatchObject({
+        status: "in_progress",
+        priority: "high",
+      });
+      expect(apiV2Prisma.feedback.update).toHaveBeenCalledWith({
+        where: { id: FEEDBACK_ID },
+        data: { priority: 3 },
+      });
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        priority: "high",
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`priority`");
+      expect(stored.priority).toBeNull();
+      expect(stored.status).toBe("new");
     });
   });
 });

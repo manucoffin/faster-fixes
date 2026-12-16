@@ -961,6 +961,8 @@ type FeedbackRowOverrides = {
   awaitingReplySince?: string;
   /** Omitted → assigned to nobody. */
   assignee?: { id: string; name: string };
+  /** The stored number, 1 low to 4 urgent. Omitted → no Priority. */
+  priority?: number;
 };
 
 /** A stored Feedback, as the list and read services select it. */
@@ -976,6 +978,7 @@ export function feedbackRow(
     updatedAt,
     awaitingReplySince,
     assignee,
+    priority,
   }: FeedbackRowOverrides = {},
 ) {
   return {
@@ -1016,6 +1019,7 @@ export function feedbackRow(
           user: { name: assignee.name, email: "member@example.test" },
         }
       : null,
+    priority: priority ?? null,
     origin: videoId ? "video" : "widget",
     awaitingReplySince: awaitingReplySince
       ? new Date(awaitingReplySince)

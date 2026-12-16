@@ -102,6 +102,8 @@ const feedbackRow = {
     id: "member_2",
     user: { name: "Alex Martin", email: "alex@example.test" },
   },
+  // Urgent: the v1 answer carries no Priority either.
+  priority: 4,
   video: null,
   recording: null,
   recordingDurationMs: null,

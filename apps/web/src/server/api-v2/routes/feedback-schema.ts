@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import {
   buildFeedbackLinkUrl,
+  FEEDBACK_PRIORITIES,
   FeedbackStatusEnum,
   type GetFeedbackOutput,
 } from "@/app/_domains/feedback";
@@ -225,6 +226,11 @@ export const FeedbackSchema = z
         "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
       example: null,
     }),
+    priority: z.enum(FEEDBACK_PRIORITIES).nullable().openapi({
+      description:
+        "How urgent the team judges the Feedback, most urgent first: `urgent`, `high`, `medium` or `low`; `null` when it has none. Independent of the order of its column on the board. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
     awaiting_reply: z.boolean().openapi({
       description:
         "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -336,6 +342,7 @@ export function serializeFeedback(
     project,
     reviewer,
     assignee,
+    priority,
     updatedAt,
     awaitingReplySince,
     feedbackLinkParts,
@@ -345,6 +352,7 @@ export function serializeFeedback(
     | "assignee"
     | "attachments"
     | "item"
+    | "priority"
     | "project"
     | "reviewer"
     | "updatedAt"
@@ -384,6 +392,7 @@ export function serializeFeedback(
     recording: serializeRecording(item.recording),
     attachments: attachments.map(serializeAttachment),
     assignee: assignee?.id ?? null,
+    priority,
     awaiting_reply: awaitingReplySince != null,
     awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
     feedback_link:

@@ -129,6 +129,7 @@ describe("the schema rules wiring", () => {
       "^@/app/_domains/feedback$",
       "/_domains/project/_helpers/normalize-domain$",
       "/_domains/feedback/_helpers/comment-visibility$",
+      "/_domains/feedback/_helpers/feedback-priority$",
       "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
       "^@/app/_domains/subscription$",
     ]);
@@ -176,6 +177,10 @@ describe("the schema rules wiring", () => {
       [
         "src/app/_domains/feedback/_services/create-comment.schema.ts",
         "../_helpers/comment-visibility",
+      ],
+      [
+        "src/app/_domains/feedback/_services/update-feedback-triage.schema.ts",
+        "../_helpers/feedback-priority",
       ],
       [
         "src/app/_domains/webhooks/_services/create-webhook-endpoint.schema.ts",

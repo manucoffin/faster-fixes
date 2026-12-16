@@ -26,14 +26,15 @@ export const MARKDOWN_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
 /**
  * One Feedback as Markdown, from what the read service returns, with its
- * Project, its Reviewer, its assignee and Awaiting reply, its Attachments listed after it
- * with their signed reads.
+ * Project, its Reviewer, its assignee, its Priority and Awaiting reply, its
+ * Attachments listed after it with their signed reads.
  */
 export function formatFeedbackMarkdown({
   item,
   project,
   reviewer,
   assignee,
+  priority,
   awaitingReplySince,
   videoTitle,
   instanceTranscribes,
@@ -45,7 +46,7 @@ export function formatFeedbackMarkdown({
     videoTitle,
     instanceTranscribes,
     narratedRecordingRemoved,
-    context: { project, reviewer, assignee, awaitingReplySince },
+    context: { project, reviewer, assignee, priority, awaitingReplySince },
   });
   const attachmentsSection = formatAttachmentsMarkdown(attachments);
   return attachmentsSection ? `${markdown}\n\n${attachmentsSection}` : markdown;

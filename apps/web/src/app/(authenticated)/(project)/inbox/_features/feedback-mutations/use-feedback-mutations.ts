@@ -3,6 +3,7 @@ import { planRankPlacement } from "@/app/(authenticated)/(project)/inbox/_helper
 import type { GetVideoOutput } from "@/app/(authenticated)/(project)/videos/[videoId]/_services/get-video";
 import { useOrgMembers } from "@/app/(authenticated)/(project)/inbox/_features/feedback-panel/use-org-members";
 import { useActiveProject } from "@/app/_domains/project/active-project/active-project-provider.client";
+import type { FeedbackPriority } from "@/app/_domains/feedback";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -141,25 +142,29 @@ export function useFeedbackMutations() {
     }),
   );
 
-  // The assignee shows at once on the board and the Video page; the Activity
-  // entry the change writes appears in the open conversation once it lands.
+  // A triage field shows at once on the board and the Video page; the
+  // Activity entry the change writes appears in the open conversation once it
+  // lands.
   const updateTriage = useMutation(
     trpc.authenticated.projects.feedback.updateTriage.mutationOptions({
-      onMutate: async ({ feedbackId, assigneeId }) => {
+      onMutate: async ({ feedbackId, assigneeId, priority }) => {
         const assignee =
           assigneeId === undefined
             ? undefined
             : (members.find((member) => member.id === assigneeId) ?? null);
         const withTriage = (feedback: FeedbackItem) =>
-          feedback.id !== feedbackId || assignee === undefined
+          feedback.id !== feedbackId
             ? feedback
             : {
                 ...feedback,
-                assignee: assignee && {
-                  id: assignee.id,
-                  name: assignee.name ?? "",
-                  image: assignee.image,
-                },
+                ...(assignee !== undefined && {
+                  assignee: assignee && {
+                    id: assignee.id,
+                    name: assignee.name ?? "",
+                    image: assignee.image,
+                  },
+                }),
+                ...(priority !== undefined && { priority }),
               };
 
         await Promise.all([
@@ -227,5 +232,7 @@ export function useFeedbackMutations() {
       }),
     updateAssignee: (feedbackId: string, assigneeId: string | null) =>
       updateTriage.mutate({ feedbackId, assigneeId }),
+    updatePriority: (feedbackId: string, priority: FeedbackPriority | null) =>
+      updateTriage.mutate({ feedbackId, priority }),
   };
 }

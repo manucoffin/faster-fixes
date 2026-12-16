@@ -2,6 +2,7 @@ import type { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 
 import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
+import { readStoredPriority } from "../_helpers/feedback-priority";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import {
   parentAttachmentsSelect,
@@ -78,6 +79,8 @@ export async function toFeedbackRead(
       id: feedback.assignee.id,
       name: feedback.assignee.user.name || feedback.assignee.user.email,
     },
+    // Nor this: v2 publishes the Priority as its word.
+    priority: readStoredPriority(feedback.priority),
     updatedAt: feedback.updatedAt,
     // Nor these: v2 publishes Awaiting reply, the oldest unanswered Reply.
     awaitingReplySince: feedback.awaitingReplySince,

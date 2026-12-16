@@ -4,6 +4,10 @@ export {
   OPEN_FEEDBACK_STATUSES,
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
+export {
+  FEEDBACK_PRIORITIES,
+  type FeedbackPriority,
+} from "./_helpers/feedback-priority";
 export type { ActorOf } from "./_types/actor";
 export type { ActivityCitedIssue } from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";

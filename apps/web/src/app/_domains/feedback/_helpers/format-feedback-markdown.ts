@@ -32,6 +32,10 @@ import {
   readPageSelection,
 } from "./read-page-selection";
 import type { RecordingStep } from "./read-recording-steps";
+import {
+  type FeedbackPriority,
+  getFeedbackPriorityLabel,
+} from "./feedback-priority";
 import { quoteMarkdownInline, quoteMarkdownLines } from "./quote-markdown";
 
 // About 15,000 tokens: wider than an Issue's block, and under the output
@@ -96,6 +100,8 @@ export type FeedbackMarkdownContext = {
   reviewer: { name: string };
   /** The Member the Feedback is assigned to; absent or `null` for nobody. */
   assignee?: { id: string; name: string } | null;
+  /** The Priority; absent or `null` for none. */
+  priority?: FeedbackPriority | null;
   awaitingReplySince: Date | null;
 };
 
@@ -472,6 +478,7 @@ function contextLines({
   project,
   reviewer,
   assignee,
+  priority,
   awaitingReplySince,
 }: FeedbackMarkdownContext): string[] {
   const lines = [
@@ -483,6 +490,9 @@ function contextLines({
     lines.push(
       `**Assignee:** ${collapseWhitespace(assignee.name)} (\`${assignee.id}\`)`,
     );
+  }
+  if (priority) {
+    lines.push(`**Priority:** ${getFeedbackPriorityLabel(priority)}`);
   }
   if (awaitingReplySince) {
     lines.push(`**Awaiting reply:** since ${awaitingReplySince.toISOString()}`);

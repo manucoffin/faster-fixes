@@ -1,3 +1,4 @@
+import { getFeedbackPriorityLabel } from "@/app/_domains/feedback/_helpers/feedback-priority";
 import { getFeedbackStatusLabel } from "@/app/_domains/feedback/_helpers/feedback-status-label";
 
 import {
@@ -55,6 +56,16 @@ function describeChange(entry: ConversationActivityEntry) {
       }
       if (newAssignee) return `Assigned to ${newAssignee.name}`;
       return `Unassigned ${previousAssignee?.name ?? "the Feedback"}`;
+    }
+    case "feedback.priority_changed": {
+      const { previousPriority, newPriority } = entry.data;
+      if (newPriority && previousPriority) {
+        return `Priority changed from ${getFeedbackPriorityLabel(previousPriority)} to ${getFeedbackPriorityLabel(newPriority)}`;
+      }
+      if (newPriority) {
+        return `Priority set to ${getFeedbackPriorityLabel(newPriority)}`;
+      }
+      return "Priority removed";
     }
     case "feedback.description_edited":
       return "Description edited";

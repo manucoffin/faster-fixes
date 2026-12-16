@@ -13,6 +13,7 @@ import {
   canEditComment,
   canRemoveFeedbackAttachment,
 } from "../_helpers/comment-permissions";
+import { FeedbackPriorityEnum } from "../_helpers/feedback-priority";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
 import { parentAttachmentsSelect, toAttachmentLinks } from "./_attachment-read";
@@ -60,6 +61,13 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
     data: z.object({
       previousAssignee: CitedUserSchema,
       newAssignee: CitedUserSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal("feedback.priority_changed"),
+    data: z.object({
+      previousPriority: FeedbackPriorityEnum.nullable(),
+      newPriority: FeedbackPriorityEnum.nullable(),
     }),
   }),
   z.object({

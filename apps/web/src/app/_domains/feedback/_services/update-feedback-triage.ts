@@ -2,6 +2,10 @@ import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 import { toActivityEntryRow } from "../_helpers/activity-actor";
+import {
+  readStoredPriority,
+  toStoredPriority,
+} from "../_helpers/feedback-priority";
 import { AssigneeNotFoundError } from "../_helpers/triage-refusal";
 import type { ActivityCitedUser } from "../_types/activity-entry";
 import {
@@ -19,6 +23,7 @@ const assigneeSelect = {
 const triageSelect = {
   assigneeId: true,
   assignee: { select: assigneeSelect },
+  priority: true,
   project: { select: { organizationId: true } },
 } as const;
 
@@ -75,15 +80,18 @@ export async function updateFeedbackTriage(
   {
     feedbackId,
     assigneeId,
+    priority,
     ...writer
   }: UpdateFeedbackTriageInput & CommentWriter,
   db: typeof prisma = prisma,
 ) {
   const { feedback, name } = await findTriagedFeedback(db, feedbackId, writer);
 
-  const data: { assigneeId?: string | null } = {};
+  const data: { assigneeId?: string | null; priority?: number | null } = {};
   const entries: ReturnType<
-    typeof toActivityEntryRow<"feedback.assignee_changed">
+    typeof toActivityEntryRow<
+      "feedback.assignee_changed" | "feedback.priority_changed"
+    >
   >[] = [];
 
   if (assigneeId !== undefined && assigneeId !== feedback.assigneeId) {
@@ -110,6 +118,19 @@ export async function updateFeedbackTriage(
           previousAssignee: feedback.assignee && toCitedUser(feedback.assignee),
           newAssignee,
         },
+        writer.actor,
+        name,
+      ),
+    );
+  }
+
+  const previousPriority = readStoredPriority(feedback.priority);
+  if (priority !== undefined && priority !== previousPriority) {
+    data.priority = toStoredPriority(priority);
+    entries.push(
+      toActivityEntryRow(
+        "feedback.priority_changed",
+        { previousPriority, newPriority: priority },
         writer.actor,
         name,
       ),

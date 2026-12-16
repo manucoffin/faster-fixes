@@ -131,6 +131,14 @@ describe("get_feedback", () => {
     expect(getStorageObject).toHaveBeenCalledWith({ key: SCREENSHOT.key });
   });
 
+  it("gives the Priority in the Markdown when the Feedback has one, and nothing when it has none", async () => {
+    seedFeedback(pageFeedback({ priority: 1 }));
+    expect(texts(await callGetFeedback())[0]).toContain("**Priority:** Low");
+
+    seedFeedback(pageFeedback());
+    expect(texts(await callGetFeedback())[0]).not.toContain("Priority");
+  });
+
   it("answers the Markdown alone, still linking the Screenshot, above 3 MB", async () => {
     seedFeedback(
       pageFeedback({

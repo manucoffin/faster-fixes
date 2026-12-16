@@ -10,6 +10,7 @@ type AssigneeRow = { userId: string; user: { name: string; email: string } };
 type StoredFeedback = {
   assigneeId: string | null;
   assignee: AssigneeRow | null;
+  priority: number | null;
   project: { organizationId: string };
 };
 
@@ -61,6 +62,7 @@ const robin: AssigneeRow = {
 const feedback: StoredFeedback = {
   assigneeId: null,
   assignee: null,
+  priority: null,
   project: { organizationId: "org_1" },
 };
 const caller = {
@@ -228,5 +230,98 @@ describe("updateFeedbackTriage", () => {
 
     expect(db.feedback.update).not.toHaveBeenCalled();
     expect(db.activityEntry.create).not.toHaveBeenCalled();
+  });
+
+  describe("Priority", () => {
+    const setPriority = (
+      priority: "urgent" | "high" | "medium" | "low" | null,
+    ) => ({ ...byMember, assigneeId: undefined, priority });
+
+    it("stores the Priority as its ordered number", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await updateFeedbackTriage(setPriority("high"), db);
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { priority: 3 },
+      });
+    });
+
+    it("records the change with the previous and new Priority, by their words", async () => {
+      const db = fakeDb({ ...feedback, priority: 3 }, [caller]);
+
+      await updateFeedbackTriage(setPriority("low"), db);
+
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: "feedback_1",
+          type: "feedback.priority_changed",
+          data: { previousPriority: "high", newPriority: "low" },
+          actorKind: "user",
+          actorName: "Sam Lee",
+        }),
+      });
+    });
+
+    it("removes the Priority with null, and records it", async () => {
+      const db = fakeDb({ ...feedback, priority: 4 }, [caller]);
+
+      await updateFeedbackTriage(setPriority(null), db);
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { priority: null },
+      });
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: { previousPriority: "urgent", newPriority: null },
+        }),
+      });
+    });
+
+    it("writes nothing when the Feedback already has the Priority", async () => {
+      const db = fakeDb({ ...feedback, priority: 2 }, [caller]);
+
+      await updateFeedbackTriage(setPriority("medium"), db);
+
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when a Feedback with no Priority is given none", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await updateFeedbackTriage(setPriority(null), db);
+
+      expect(db.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("writes the assignee and the Priority together, one entry each, in one transaction", async () => {
+      const db = fakeDb(feedback, [caller, alex]);
+
+      await updateFeedbackTriage({ ...byMember, priority: "urgent" }, db);
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { assigneeId: "member_2", priority: 4 },
+      });
+      expect(
+        db.activityEntry.create.mock.calls.map(
+          (call) => (call[0] as { data: { type: string } }).data.type,
+        ),
+      ).toEqual(["feedback.assignee_changed", "feedback.priority_changed"]);
+    });
+
+    it("sets no Priority when the assignee beside it is refused", async () => {
+      const db = fakeDb(feedback, [caller, null]);
+
+      await expect(
+        updateFeedbackTriage({ ...byMember, priority: "high" }, db),
+      ).rejects.toThrow(AssigneeNotFoundError);
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
   });
 });
