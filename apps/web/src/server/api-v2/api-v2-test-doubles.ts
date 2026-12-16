@@ -257,6 +257,8 @@ export function resetApiV2Doubles() {
   vi.clearAllMocks();
   // The idempotency store encrypts each answer under a key derived from it.
   vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+  // The origin a Feedback's `dashboard_url` is built on.
+  vi.stubEnv("BETTER_AUTH_URL", "https://app.test");
 
   apiV2Prisma.agentToken.findFirst.mockImplementation(
     async ({ where }: { where: { tokenHash: string } }) => {

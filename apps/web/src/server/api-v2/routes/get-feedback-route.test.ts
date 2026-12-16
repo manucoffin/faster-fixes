@@ -214,6 +214,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       awaiting_reply: false,
       awaiting_reply_since: null,
       feedback_link: null,
+      dashboard_url: `https://app.test/inbox?feedbackId=${FEEDBACK_ID}`,
       created_at: "2026-11-04T09:12:33.000Z",
       updated_at: "2026-11-05T14:02:10.000Z",
     });
@@ -254,6 +255,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       diagnostic_trail: null,
       custom_metadata: null,
       recording: null,
+      dashboard_url: `https://app.test/videos/video_1?feedbackId=${FEEDBACK_ID}`,
     });
   });
 

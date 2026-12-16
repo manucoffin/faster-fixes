@@ -139,7 +139,7 @@ Follow `next_cursor` until it is `null` to read every Feedback. A list filtered 
 
 ### Get a feedback
 
-The path keeps its shape. The Feedback has the fields of the list, renamed the same way, and adds its Attachments, whether it is Awaiting reply, and `feedback_link` for a token that may read it.
+The path keeps its shape. The Feedback has the fields of the list, renamed the same way, and adds its Attachments, whether it is Awaiting reply, `dashboard_url`, the link that opens it in the dashboard, and `feedback_link` for a token that may read it.
 
 <SideBySide>
 <Side title="v1">
@@ -185,7 +185,8 @@ curl "https://www.faster-fixes.com/api/v2/feedbacks/1111..." \
   },
   "awaiting_reply": false,
   "awaiting_reply_since": null,
-  "feedback_link": null
+  "feedback_link": null,
+  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=1111..."
 }
 ```
 

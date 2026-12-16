@@ -1151,6 +1151,11 @@
             "description": "The Feedback link: a secret URL where the Reviewer reads the Replies and answers, with no account. Returned only to a token holding `comments:reply`; `null` for any other token, for a video Feedback and for an imported Feedback.",
             "example": null
           },
+          "dashboard_url": {
+            "type": "string",
+            "description": "The link that opens the Feedback in the dashboard, for a Member: the inbox for a page Feedback, the Video page for a video Feedback. A Member must sign in to follow it.",
+            "example": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111"
+          },
           "created_at": {
             "type": "string",
             "description": "ISO 8601, UTC.",
@@ -1192,6 +1197,7 @@
           "awaiting_reply",
           "awaiting_reply_since",
           "feedback_link",
+          "dashboard_url",
           "created_at",
           "updated_at"
         ]
@@ -5621,6 +5627,7 @@
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,
+                      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
@@ -5856,6 +5863,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6130,6 +6138,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6368,6 +6377,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6624,6 +6634,7 @@
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,
+                      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
