@@ -307,3 +307,14 @@ describe("GET /api/v1/widget/config once the end of v1 is dated", () => {
     expect(response.headers.get("link")).toBeNull();
   });
 });
+
+describe("GET /api/v1/widget/config once v1 is turned off", () => {
+  it("answers as before with API_V1_ENABLED=false", async () => {
+    vi.stubEnv("API_V1_ENABLED", "false");
+
+    const response = await GET(configRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("deprecation")).toBeNull();
+  });
+});

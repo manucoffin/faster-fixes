@@ -20,7 +20,12 @@ import { AgentTokenItem } from "./agent-token-item.client";
 import { ApiV1DeprecationBanner } from "./api-v1-deprecation-banner";
 import { CreateAgentTokenDialog } from "./create-agent-token-dialog.client";
 
-export function AgentTokensSection() {
+type AgentTokensSectionProps = {
+  /** Read on the server: `API_V1_ENABLED` is not exposed to the client. */
+  apiV1Ended: boolean;
+};
+
+export function AgentTokensSection({ apiV1Ended }: AgentTokensSectionProps) {
   const trpc = useTRPC();
   const { data: activeOrg } = useActiveOrganization();
   const apiV1Deprecation = getApiV1Deprecation();
@@ -71,7 +76,10 @@ export function AgentTokensSection() {
     Success: ({ data: tokens }) => (
       <div className="flex flex-col">
         {apiV1Deprecation && tokens.some((token) => token.stillCallsV1) && (
-          <ApiV1DeprecationBanner sunsetAt={apiV1Deprecation.sunsetAt} />
+          <ApiV1DeprecationBanner
+            sunsetAt={apiV1Deprecation.sunsetAt}
+            ended={apiV1Ended}
+          />
         )}
         {tokens.map((token, index) => (
           <Fragment key={token.id}>

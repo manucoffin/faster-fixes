@@ -1,3 +1,4 @@
+import { ApiV1Date } from "@/app/_components/mdx/api-v1-date";
 import { FaqList } from "@/app/_components/mdx/faq-list";
 import { HowTo } from "@/app/_components/mdx/how-to";
 import { YoutubeEmbed } from "@/app/_components/mdx/youtube-embed";
@@ -34,6 +35,7 @@ export function getDocsMDXComponents(
     AngularIcon,
     SvelteIcon,
     JavascriptIcon,
+    ApiV1Date,
     ...components,
   };
 }

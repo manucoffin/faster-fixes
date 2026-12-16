@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN,
@@ -19,6 +19,20 @@ const { apiV2App } = await import("./app");
 
 beforeEach(() => {
   resetApiV2Doubles();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("API v2 once v1 is turned off", () => {
+  it("answers GET /token as before with API_V1_ENABLED=false", async () => {
+    vi.stubEnv("API_V1_ENABLED", "false");
+
+    const response = await apiV2App.fetch(apiV2Request("/token"));
+
+    expect(response.status).toBe(200);
+  });
 });
 
 describe("GET /api/v2/token", () => {

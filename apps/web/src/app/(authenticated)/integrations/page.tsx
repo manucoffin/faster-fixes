@@ -8,6 +8,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
+import { isApiV1Enabled } from "@/server/api-tokens/is-api-v1-enabled";
 import { AgentTokensSection } from "./_features/agent-tokens/agent-tokens-section.client";
 import { GitHubIntegrationSection } from "./_features/github/github-integration-section.client";
 import { JiraIntegrationSection } from "./_features/jira/jira-integration-section.client";
@@ -125,7 +126,7 @@ export default async function IntegrationsPage({
           cardTitle="API tokens"
           cardClassName="lg:max-w-lg"
         >
-          <AgentTokensSection />
+          <AgentTokensSection apiV1Ended={!isApiV1Enabled()} />
         </DashboardSection>
 
         <WebhooksSection />

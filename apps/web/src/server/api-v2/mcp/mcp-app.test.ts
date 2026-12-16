@@ -161,6 +161,16 @@ describe("Connecting to /api/mcp", () => {
   });
 });
 
+describe("/api/mcp once v1 is turned off", () => {
+  it("connects and lists the same tools with API_V1_ENABLED=false", async () => {
+    vi.stubEnv("API_V1_ENABLED", "false");
+
+    const { client } = await connect();
+
+    expect(await toolNames(client)).toEqual(["list_projects"]);
+  });
+});
+
 describe("The tools a caller sees", () => {
   it("announces list_projects only to a token holding projects:read", async () => {
     seedApiTokenScopes(["feedbacks:read"]);
