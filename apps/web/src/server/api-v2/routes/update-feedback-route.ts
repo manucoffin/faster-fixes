@@ -6,7 +6,6 @@ import {
   FeedbackStatusEnum,
   isCalendarDay,
 } from "@/app/_domains/feedback";
-import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
 import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
 import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 
@@ -198,12 +197,14 @@ export async function patchFeedback(
   const projectIds = apiToken.projects.map((project) => project.id);
 
   // First: it checks every triage field before writing any, so a faulty one
-  // stops the request before the Status or Awaiting reply changes.
+  // stops the request before the Status changes. The triage fields and "No
+  // reply needed" are one write, announced once.
   if (
     update.assignee !== undefined ||
     update.labels !== undefined ||
     update.priority !== undefined ||
-    update.due_date !== undefined
+    update.due_date !== undefined ||
+    update.awaiting_reply === false
   ) {
     await updateFeedbackTriage({
       feedbackId: id,
@@ -211,17 +212,10 @@ export async function patchFeedback(
       labelIds: update.labels,
       priority: update.priority,
       dueDate: update.due_date,
+      awaitingReply: update.awaiting_reply,
       actor: { kind: "api", apiTokenId: apiToken.id },
       projectIds,
     }).catch(rethrowTriageRefusal);
-  }
-
-  if (update.awaiting_reply === false) {
-    await dismissAwaitingReply({
-      feedbackId: id,
-      actor: { kind: "api", apiTokenId: apiToken.id },
-      projectIds,
-    });
   }
 
   if (update.status !== undefined) {

@@ -1,4 +1,7 @@
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_PRIORITIES,
+  FeedbackStatusEnum,
+} from "@/app/_domains/feedback";
 import { eventType, type EventType, type StandardSchemaV1 } from "inngest";
 import { z } from "zod";
 
@@ -87,6 +90,50 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
         }),
       ])
       .optional(),
+  }),
+});
+
+const fromToSchema = <TValue extends z.ZodType>(value: TValue) =>
+  z.object({ from: value, to: value });
+
+// Emitted once a write by a Member or an API token changed the triage fields
+// of a Feedback or chose "No reply needed": one per write, whatever the number
+// of fields. `changes` holds only what changed, with the values the write set.
+// It publishes `feedback.updated` to Webhook endpoints.
+export const feedbackUpdatedEvent = eventType("feedback/updated", {
+  schema: z.object({
+    feedbackId: z.string(),
+    // The Actor with its name at the change.
+    changedBy: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("user"),
+        userId: z.string(),
+        name: z.string(),
+      }),
+      z.object({
+        kind: z.literal("api"),
+        apiTokenId: z.string(),
+        name: z.string(),
+      }),
+    ]),
+    changes: z.object({
+      // Member ids.
+      assignee: fromToSchema(z.string().nullable()).optional(),
+      priority: fromToSchema(z.enum(FEEDBACK_PRIORITIES).nullable()).optional(),
+      // `YYYY-MM-DD`.
+      dueDate: fromToSchema(z.string().nullable()).optional(),
+      labels: z
+        .object({
+          added: z.array(z.string()),
+          removed: z.array(z.string()),
+          // Every Label id the write left on the Feedback, by Label name.
+          labelIds: z.array(z.string()),
+        })
+        .optional(),
+      awaitingReply: z
+        .object({ from: z.literal(true), to: z.literal(false) })
+        .optional(),
+    }),
   }),
 });
 

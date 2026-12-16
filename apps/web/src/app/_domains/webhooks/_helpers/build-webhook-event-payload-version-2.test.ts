@@ -256,6 +256,113 @@ describe("buildWebhookEventPayloadVersion2", () => {
     },
   );
 
+  describe("feedback.updated", () => {
+    const TOKEN = {
+      type: "api" as const,
+      token: { id: "token_1", name: "Release bot" },
+    };
+
+    function buildUpdated(
+      changes: Extract<
+        Parameters<typeof buildWebhookEventPayloadVersion2>[0]["event"],
+        { type: "feedback.updated" }
+      >["changes"],
+      labelIds?: string[],
+    ) {
+      return buildWebhookEventPayloadVersion2({
+        feedback: readAsApi(buildPageFeedbackRead()),
+        organizationId: "org_1",
+        actor: TOKEN,
+        event: {
+          id: "evt_2",
+          type: "feedback.updated",
+          occurredAt: OCCURRED_AT,
+          changes,
+          labelIds,
+        },
+      });
+    }
+
+    it("publishes the Feedback and only what changed, naming the token", () => {
+      const payload = buildUpdated(
+        {
+          priority: { from: "high", to: "urgent" },
+          labels: { added: ["label_2"], removed: ["label_1"] },
+        },
+        ["label_2"],
+      );
+
+      expect(payload).toMatchObject({
+        id: "evt_2",
+        type: "feedback.updated",
+        created_at: "2026-12-04T11:59:00.000Z",
+        organization: { id: "org_1" },
+        project: { id: "project_1", name: "Storefront" },
+        actor: {
+          type: "api",
+          token: { id: "token_1", name: "Release bot" },
+        },
+        omitted: [],
+      });
+      expect(Object.keys(payload.data)).toEqual(["feedback", "changes"]);
+      expect(payload.data).toMatchObject({
+        changes: {
+          priority: { from: "high", to: "urgent" },
+          labels: { added: ["label_2"], removed: ["label_1"] },
+        },
+      });
+    });
+
+    it("carries the values the write set, even if the Feedback changed again since", () => {
+      // The row read at publication still holds assignee `member_1`,
+      // Priority `high`, due date `2026-12-20` and Label `label_1`.
+      const payload = buildUpdated(
+        {
+          assignee: { from: "member_1", to: null },
+          priority: { from: "high", to: "low" },
+          due_date: { from: "2026-12-20", to: "2027-01-05" },
+          labels: { added: ["label_2"], removed: ["label_1"] },
+          awaiting_reply: { from: true, to: false },
+        },
+        ["label_2", "label_3"],
+      );
+      const api = readAsApi(buildPageFeedbackRead());
+
+      expect(payload.data.feedback).toEqual({
+        ...api,
+        assignee: null,
+        priority: "low",
+        due_date: "2027-01-05",
+        labels: ["label_2", "label_3"],
+        awaiting_reply: false,
+        awaiting_reply_since: null,
+        attachments: api.attachments.map((attachment) => ({
+          ...attachment,
+          url: null,
+          url_expires_at: null,
+        })),
+        feedback_link: null,
+      });
+    });
+
+    it("leaves the fields it did not change as the Feedback holds them", () => {
+      const payload = buildUpdated({
+        awaiting_reply: { from: true, to: false },
+      });
+
+      expect(payload.data.feedback).toMatchObject({
+        assignee: "member_1",
+        labels: ["label_1"],
+        priority: "high",
+        due_date: "2026-12-20",
+        awaiting_reply: false,
+      });
+      expect(payload.data).toMatchObject({
+        changes: { awaiting_reply: { from: true, to: false } },
+      });
+    });
+  });
+
   describe("comment.created", () => {
     // The API's own read of a Comment, its Attachment signed for 5 minutes.
     function buildCommentRead(

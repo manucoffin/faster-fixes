@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildTestWebhookEventVersion2Input } from "./build-test-webhook-event-version-2-input";
 import { buildWebhookEventPayloadVersion2 } from "./build-webhook-event-payload-version-2";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 
 const BASE_URL = "https://app.example.com";
 const NOW = new Date("2026-03-04T05:06:07.000Z");
 
-function build(
-  type: "feedback.created" | "feedback.status_changed" | "comment.created",
-) {
+function build(type: WebhookEventType) {
   // The body as a receiver reads it: JSON text, parsed.
   return JSON.parse(
     JSON.stringify(
@@ -77,6 +76,31 @@ describe("buildTestWebhookEventVersion2Input", () => {
     });
     expect(payload.data.feedback.status).toBe("in_progress");
     expect(payload.data.previous_status).toBe("new");
+  });
+
+  it("names a Member as the Actor of an update, with every key of changes set", () => {
+    const payload = build("feedback.updated");
+
+    expect(payload.actor).toEqual({
+      type: "user",
+      user: { id: "member_sample", name: "Sample Member" },
+    });
+    expect(payload.data).toMatchObject({
+      changes: {
+        assignee: { from: null, to: "member_sample" },
+        priority: { from: "medium", to: "high" },
+        due_date: { from: null, to: payload.data.feedback.due_date },
+        labels: { added: ["label_sample"], removed: ["label_sample_old"] },
+        awaiting_reply: { from: true, to: false },
+      },
+    });
+    expect(payload.data.feedback).toMatchObject({
+      assignee: "member_sample",
+      priority: "high",
+      labels: ["label_sample"],
+      awaiting_reply: false,
+      awaiting_reply_since: null,
+    });
   });
 
   it("sends a Reply of the Reviewer with every key of the Comment filled", () => {

@@ -1,4 +1,6 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
+import { inngest } from "@/server/inngest";
+import { buildEvent, feedbackUpdatedEvent } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 
 import { toActivityEntryRow } from "../_helpers/activity-actor";
@@ -20,6 +22,7 @@ import type {
   ActivityCitedLabel,
   ActivityCitedUser,
 } from "../_types/activity-entry";
+import { dismissAwaitingReplyState } from "./_awaiting-reply";
 import {
   type CommentWriter,
   readMembership,
@@ -112,14 +115,31 @@ async function findTriagedFeedback(
   return { feedback, name };
 }
 
+type FeedbackUpdate = Parameters<
+  typeof buildEvent<typeof feedbackUpdatedEvent>
+>[1];
+
+type FeedbackChanges = FeedbackUpdate["changes"];
+
+function toChangedBy(
+  writer: CommentWriter,
+  name: string,
+): FeedbackUpdate["changedBy"] {
+  return writer.actor.kind === "user"
+    ? { kind: "user", userId: writer.actor.userId, name }
+    : { kind: "api", apiTokenId: writer.actor.apiTokenId, name };
+}
+
 /**
- * Sets the triage fields of a Feedback (assignee, Priority, due date, Labels):
- * whichever of them the input carries,
- * for a Member of its Organization or an API token covering its Project.
- * Every field is checked before anything is written, then the Feedback and
- * one Activity entry per changed field are written in one transaction. A
- * field given the value it already has writes nothing. Nothing here touches
- * the Status, the Rank, Awaiting reply or a Tracker.
+ * Sets the triage fields of a Feedback (assignee, Priority, due date, Labels)
+ * and "No reply needed": whichever of them the input carries, for a Member of
+ * its Organization or an API token covering its Project. Every field is
+ * checked before anything is written, then the Feedback and one Activity
+ * entry per changed field are written in one transaction. A field given the
+ * value it already has writes nothing; "No reply needed" on a Feedback that is
+ * not Awaiting reply changes nothing. A write that changed something is
+ * announced once, with every change, for `feedback.updated`. Nothing here
+ * touches the Status, the Rank or a Tracker.
  */
 export async function updateFeedbackTriage(
   {
@@ -128,11 +148,15 @@ export async function updateFeedbackTriage(
     priority,
     dueDate,
     labelIds,
+    awaitingReply,
     ...writer
   }: UpdateFeedbackTriageInput & CommentWriter,
   db: typeof prisma = prisma,
+  announceUpdate: (data: FeedbackUpdate) => Promise<unknown> = (data) =>
+    inngest.send(buildEvent(feedbackUpdatedEvent, data)),
 ) {
   const { feedback, name } = await findTriagedFeedback(db, feedbackId, writer);
+  const changes: FeedbackChanges = {};
 
   const data: {
     assigneeId?: string | null;
@@ -170,6 +194,7 @@ export async function updateFeedbackTriage(
       newAssignee = toCitedUser(assignee);
     }
     data.assigneeId = assigneeId;
+    changes.assignee = { from: feedback.assigneeId, to: assigneeId };
     entries.push(
       toActivityEntryRow(
         "feedback.assignee_changed",
@@ -186,6 +211,7 @@ export async function updateFeedbackTriage(
   const previousPriority = readStoredPriority(feedback.priority);
   if (priority !== undefined && priority !== previousPriority) {
     data.priority = toStoredPriority(priority);
+    changes.priority = { from: previousPriority, to: priority };
     entries.push(
       toActivityEntryRow(
         "feedback.priority_changed",
@@ -199,6 +225,7 @@ export async function updateFeedbackTriage(
   const previousDueDate = readStoredDueDate(feedback.dueDate);
   if (dueDate !== undefined && dueDate !== previousDueDate) {
     data.dueDate = toStoredDueDate(dueDate);
+    changes.dueDate = { from: previousDueDate, to: dueDate };
     entries.push(
       toActivityEntryRow(
         "feedback.due_date_changed",
@@ -227,6 +254,13 @@ export async function updateFeedbackTriage(
       };
       // Only join rows change, which would leave `updatedAt` where it was.
       data.updatedAt = new Date();
+      const toIds = (labels: ActivityCitedLabel[]) =>
+        [...labels].sort(byName).map((label) => label.id);
+      changes.labels = {
+        added: toIds(added),
+        removed: toIds(removed),
+        labelIds: toIds(requested),
+      };
       entries.push(
         toActivityEntryRow(
           "feedback.labels_changed",
@@ -242,14 +276,47 @@ export async function updateFeedbackTriage(
   }
 
   // Nothing changed: no entry, and `updatedAt` stays where it was.
-  if (entries.length === 0) return { id: feedbackId };
+  if (entries.length === 0 && awaitingReply === undefined) {
+    return { id: feedbackId };
+  }
 
   await db.$transaction(async (tx) => {
-    await tx.feedback.update({ where: { id: feedbackId }, data });
-    for (const entry of entries) {
-      await tx.activityEntry.create({ data: { feedbackId, ...entry } });
+    if (entries.length > 0) {
+      await tx.feedback.update({ where: { id: feedbackId }, data });
+      for (const entry of entries) {
+        await tx.activityEntry.create({ data: { feedbackId, ...entry } });
+      }
+    }
+    if (awaitingReply === false) {
+      const ended = await dismissAwaitingReplyState(tx, {
+        feedbackId,
+        at: new Date(),
+      });
+      if (ended) {
+        changes.awaitingReply = { from: true, to: false };
+        await tx.activityEntry.create({
+          data: {
+            feedbackId,
+            ...toActivityEntryRow(
+              "feedback.reply_not_needed",
+              {},
+              writer.actor,
+              name,
+            ),
+          },
+        });
+      }
     }
   });
+
+  if (Object.keys(changes).length > 0) {
+    // The write is done: a lost announcement never fails it.
+    await announceUpdate({
+      feedbackId,
+      changedBy: toChangedBy(writer, name),
+      changes,
+    }).catch(() => {});
+  }
 
   return { id: feedbackId };
 }

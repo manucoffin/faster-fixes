@@ -502,6 +502,100 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     });
   });
 
+  describe("one feedback.updated per write", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+        awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          stored = { ...stored, ...data };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    /** The events sent, across every `inngest.send`. */
+    function sentEvents() {
+      type SentEvent = { name: string; data: Record<string, unknown> };
+      return inngestSend.mock.calls.flatMap(([events]: unknown[]) =>
+        (Array.isArray(events) ? events : [events]).map(
+          (event) => event as SentEvent,
+        ),
+      );
+    }
+
+    it("announces a triage field and No reply needed once, with both changes and the token", async () => {
+      const response = await patchRequest({
+        priority: "high",
+        awaiting_reply: false,
+      });
+
+      expect(response.status).toBe(200);
+      expect(sentEvents()).toEqual([
+        {
+          name: "feedback/updated",
+          data: {
+            feedbackId: FEEDBACK_ID,
+            changedBy: {
+              kind: "api",
+              apiTokenId: API_TOKEN_ID,
+              name: "CI bot",
+            },
+            changes: {
+              priority: { from: null, to: "high" },
+              awaitingReply: { from: true, to: false },
+            },
+          },
+        },
+      ]);
+      expect(
+        apiV2Prisma.activityEntry.create.mock.calls.map(
+          (call) => (call[0] as { data: { type: string } }).data.type,
+        ),
+      ).toEqual(["feedback.priority_changed", "feedback.reply_not_needed"]);
+    });
+
+    it("also announces the Status change of the same PATCH", async () => {
+      await patchRequest({ priority: "high", status: "in_progress" });
+
+      expect(sentEvents().map((event) => event.name)).toEqual([
+        "feedback/updated",
+        "feedback/status-changed",
+      ]);
+    });
+
+    it("announces nothing for a value the Feedback already has", async () => {
+      stored = { ...stored, priority: 3, awaitingReplySince: null };
+
+      const response = await patchRequest({
+        priority: "high",
+        awaiting_reply: false,
+      });
+
+      expect(response.status).toBe(200);
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("keeps the write when the announcement fails", async () => {
+      inngestSend.mockRejectedValue(new Error("Inngest is down"));
+
+      const response = await patchRequest({ priority: "urgent" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).priority).toBe("urgent");
+    });
+  });
+
   describe("assignee", () => {
     const ALEX = {
       id: "member_2",

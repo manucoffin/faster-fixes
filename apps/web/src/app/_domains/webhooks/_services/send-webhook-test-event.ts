@@ -32,7 +32,8 @@ function buildTestPayload(
   payloadVersion: number,
   { type, ...options }: TestPayloadOptions,
 ) {
-  return payloadVersion === 1 && type !== "comment.created"
+  return payloadVersion === 1 &&
+    (type === "feedback.created" || type === "feedback.status_changed")
     ? buildWebhookEventPayload(buildTestWebhookEventInput({ type, ...options }))
     : buildWebhookEventPayloadVersion2(
         buildTestWebhookEventVersion2Input({ type, ...options }),

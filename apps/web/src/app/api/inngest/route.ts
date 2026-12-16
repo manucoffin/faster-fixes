@@ -33,6 +33,7 @@ import { syncJiraIssueStatus } from "@/app/_domains/integration/_services/jira/s
 import { syncLinearIssueStatus } from "@/app/_domains/integration/_services/linear/sync-linear-issue-status.inngest";
 import { updateSlackFeedbackMessage } from "@/app/_domains/integration/_services/slack/update-slack-feedback-message.inngest";
 import { publishCommentCreated } from "@/app/_domains/webhooks/_services/publish-comment-created.inngest";
+import { publishFeedbackUpdated } from "@/app/_domains/webhooks/_services/publish-feedback-updated.inngest";
 import { publishFeedbackCreated } from "@/app/_domains/webhooks/_services/publish-feedback-created.inngest";
 import { publishFeedbackStatusChanged } from "@/app/_domains/webhooks/_services/publish-feedback-status-changed.inngest";
 import { deliverWebhookDelivery } from "@/app/_domains/webhooks/_services/deliver-webhook-delivery.inngest";
@@ -86,6 +87,7 @@ export const { GET, POST, PUT } = serve({
     sendMemberReplyNotificationWhenWindowCloses,
     publishFeedbackCreated,
     publishCommentCreated,
+    publishFeedbackUpdated,
     publishFeedbackStatusChanged,
     deliverWebhookDelivery,
     purgeExpiredWebhookDeliveries,

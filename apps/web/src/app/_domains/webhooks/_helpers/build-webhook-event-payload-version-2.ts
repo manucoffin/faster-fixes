@@ -1,4 +1,4 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
+import type { FeedbackPriority, FeedbackStatus } from "@/app/_domains/feedback";
 import type {
   ApiV2Actor,
   ApiV2Comment,
@@ -70,6 +70,24 @@ export function toPublishedApiComment(
   };
 }
 
+type FromTo<TValue> = { from: TValue; to: TValue };
+
+/**
+ * What a `feedback.updated` reports changed, only the keys that did, with the
+ * values the write set.
+ */
+export type FeedbackChanges = {
+  /** Member ids. */
+  assignee?: FromTo<string | null>;
+  priority?: FromTo<FeedbackPriority | null>;
+  /** `YYYY-MM-DD`. */
+  due_date?: FromTo<string | null>;
+  /** Label ids. */
+  labels?: { added: string[]; removed: string[] };
+  /** "No reply needed". */
+  awaiting_reply?: { from: true; to: false };
+};
+
 /** What happened, as the version 2 envelope reports it. */
 export type WebhookEventVersion2Facts = {
   /** The Webhook event's public id, `evt_…`. */
@@ -83,6 +101,12 @@ export type WebhookEventVersion2Facts = {
       /** The Status the change set, whatever the Feedback holds now. */
       status: FeedbackStatus;
       previousStatus: FeedbackStatus;
+    }
+  | {
+      type: "feedback.updated";
+      changes: FeedbackChanges;
+      /** Every Label id the write left, set when it changed the Labels. */
+      labelIds?: string[];
     }
   | {
       type: "comment.created";
@@ -103,6 +127,7 @@ type BuildWebhookEventPayloadVersion2Input = {
 type WebhookEventVersion2Data =
   | { feedback: PublishedApiFeedback }
   | { feedback: PublishedApiFeedback; previous_status: FeedbackStatus }
+  | { feedback: PublishedApiFeedback; changes: FeedbackChanges }
   | { comment: PublishedApiComment; feedback: PublishedApiFeedback };
 
 function toEventData(
@@ -118,9 +143,35 @@ function toEventData(
         feedback: { ...feedback, status: event.status },
         previous_status: event.previousStatus,
       };
+    case "feedback.updated":
+      return {
+        feedback: withValuesSet(feedback, event),
+        changes: event.changes,
+      };
     case "comment.created":
       return { comment: toPublishedApiComment(event.comment), feedback };
   }
+}
+
+/** The Feedback with the values the write set, whatever the row holds now. */
+function withValuesSet(
+  feedback: PublishedApiFeedback,
+  {
+    changes,
+    labelIds,
+  }: Extract<WebhookEventVersion2Facts, { type: "feedback.updated" }>,
+): PublishedApiFeedback {
+  return {
+    ...feedback,
+    ...(changes.assignee && { assignee: changes.assignee.to }),
+    ...(changes.priority && { priority: changes.priority.to }),
+    ...(changes.due_date && { due_date: changes.due_date.to }),
+    ...(labelIds && { labels: labelIds }),
+    ...(changes.awaiting_reply && {
+      awaiting_reply: false,
+      awaiting_reply_since: null,
+    }),
+  };
 }
 
 /**

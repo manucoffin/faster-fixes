@@ -12,11 +12,12 @@ describe("WebhookEventTypeEnum", () => {
     expect(WebhookEventTypeEnum.options).toEqual([
       "feedback.created",
       "feedback.status_changed",
+      "feedback.updated",
       "comment.created",
     ]);
   });
 
-  it.each(["all", "*", "feedback.updated", "feedback/created"])(
+  it.each(["all", "*", "comment.updated", "feedback/created"])(
     "refuses %s, which is not in the catalogue",
     (type) => {
       expect(WebhookEventTypeEnum.safeParse(type).success).toBe(false);
@@ -32,17 +33,19 @@ describe("isInPayloadVersionCatalogue", () => {
     },
   );
 
-  it.each(["feedback.created", "feedback.status_changed", "comment.created"])(
-    "sends %s to a version 2 endpoint",
-    (type) => {
-      expect(isInPayloadVersionCatalogue(2, type)).toBe(true);
-    },
-  );
+  it.each([
+    "feedback.created",
+    "feedback.status_changed",
+    "feedback.updated",
+    "comment.created",
+  ])("sends %s to a version 2 endpoint", (type) => {
+    expect(isInPayloadVersionCatalogue(2, type)).toBe(true);
+  });
 
   it.each([
     [1, "feedback.updated"],
     [1, "comment.created"],
-    [2, "feedback.updated"],
+    [2, "comment.updated"],
     [3, "feedback.created"],
   ])("sends nothing to a version %i endpoint for %s", (version, type) => {
     expect(isInPayloadVersionCatalogue(version, type)).toBe(false);
@@ -57,10 +60,11 @@ describe("getPayloadVersionEventTypes", () => {
     ]);
   });
 
-  it("offers a version 2 endpoint comment.created as well", () => {
+  it("offers a version 2 endpoint feedback.updated and comment.created as well", () => {
     expect(getPayloadVersionEventTypes(2)).toEqual([
       "feedback.created",
       "feedback.status_changed",
+      "feedback.updated",
       "comment.created",
     ]);
   });

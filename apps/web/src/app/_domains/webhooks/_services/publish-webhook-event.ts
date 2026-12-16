@@ -1,4 +1,8 @@
-import type { ActorOf, FeedbackStatus } from "@/app/_domains/feedback";
+import type {
+  ActorOf,
+  FeedbackPriority,
+  FeedbackStatus,
+} from "@/app/_domains/feedback";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
@@ -6,6 +10,7 @@ import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
 import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import {
   buildWebhookEventPayloadVersion2,
+  type FeedbackChanges,
   type WebhookEventVersion2Facts,
 } from "../_helpers/build-webhook-event-payload-version-2";
 import {
@@ -71,6 +76,25 @@ function toStatusChangeActor(
     : { type: "system" };
 }
 
+/** The changes of the internal event, in the payload's words. */
+function toFeedbackChanges({
+  assignee,
+  priority,
+  dueDate,
+  labels,
+  awaitingReply,
+}: FeedbackUpdateChanges): FeedbackChanges {
+  return {
+    ...(assignee && { assignee }),
+    ...(priority && { priority }),
+    ...(dueDate && { due_date: dueDate }),
+    ...(labels && {
+      labels: { added: labels.added, removed: labels.removed },
+    }),
+    ...(awaitingReply && { awaiting_reply: awaitingReply }),
+  };
+}
+
 /**
  * What the version 2 envelope reports, with its Actor. `null` when the
  * Comment of a `comment.created` is gone: a deleted Comment publishes nothing.
@@ -100,6 +124,17 @@ async function readVersion2Facts(
           previousStatus: event.previousStatus,
         },
         actor: toStatusChangeActor(event),
+      };
+    case "feedback.updated":
+      return {
+        facts: {
+          id,
+          occurredAt,
+          type: event.type,
+          changes: toFeedbackChanges(event.changes),
+          labelIds: event.changes.labels?.labelIds,
+        },
+        actor: toStatusChangeWebhookActor(event.changedBy),
       };
     case "comment.created": {
       const read = await store.readApiComment({
@@ -152,7 +187,7 @@ const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
   // Matching never sends version 1 a type outside its catalogue, so the
   // `null` branch only narrows the input.
   1: ({ event, ...input }) =>
-    event.type === "comment.created"
+    event.type === "comment.created" || event.type === "feedback.updated"
       ? null
       : reduceWebhookEventPayload(
           buildWebhookEventPayload({ ...input, event }),
@@ -161,6 +196,17 @@ const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
 };
 
 type PublishWebhookEventInput = { feedbackId: string } & PublishedEventFacts;
+
+type FromTo<TValue> = { from: TValue; to: TValue };
+
+/** What a write changed, as the internal event reports it. */
+type FeedbackUpdateChanges = {
+  assignee?: FromTo<string | null>;
+  priority?: FromTo<FeedbackPriority | null>;
+  dueDate?: FromTo<string | null>;
+  labels?: { added: string[]; removed: string[]; labelIds: string[] };
+  awaitingReply?: { from: true; to: false };
+};
 
 /** What happened to the Feedback, as the internal event reported it. */
 type PublishedEventFacts = {
@@ -177,6 +223,12 @@ type PublishedEventFacts = {
       origin?: ActorOf<"tracker">["tracker"];
       /** The full Actor; absent from an internal event sent before it existed. */
       changedBy?: NamedStatusChangeActor;
+    }
+  | {
+      type: "feedback.updated";
+      /** Who made the change, with the name of that time. */
+      changedBy: Extract<NamedStatusChangeActor, { kind: "user" | "api" }>;
+      changes: FeedbackUpdateChanges;
     }
   | {
       type: "comment.created";

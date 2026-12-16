@@ -18,7 +18,6 @@ import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment"
 import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
 import { UpdateFeedbackTriageSchema } from "@/app/_domains/feedback/_services/update-feedback-triage.schema";
 import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
-import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
 import { DismissAwaitingReplySchema } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply.schema";
 import { updateComment } from "@/app/_domains/feedback/_services/update-comment";
 import { UpdateCommentSchema } from "@/app/_domains/feedback/_services/update-comment.schema";
@@ -510,8 +509,9 @@ export const projectsRouter = router({
     dismissAwaitingReply: protectedProcedure
       .input(DismissAwaitingReplySchema)
       .mutation(({ input, ctx }) =>
-        dismissAwaitingReply({
+        updateFeedbackTriage({
           feedbackId: input.feedbackId,
+          awaitingReply: false,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

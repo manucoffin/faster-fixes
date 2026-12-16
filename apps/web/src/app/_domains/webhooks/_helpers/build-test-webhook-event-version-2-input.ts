@@ -73,6 +73,7 @@ function toEventFacts(
   id: string,
   occurredAt: Date,
   baseUrl: string,
+  dueDate: string,
 ): WebhookEventVersion2Facts {
   switch (type) {
     case "feedback.created":
@@ -84,6 +85,21 @@ function toEventFacts(
         type,
         status: "in_progress",
         previousStatus: "new",
+      };
+    case "feedback.updated":
+      // Every key of `changes` set, so a no-code tool learns them all.
+      return {
+        id,
+        occurredAt,
+        type,
+        changes: {
+          assignee: { from: null, to: SAMPLE_MEMBER.id },
+          priority: { from: "medium", to: "high" },
+          due_date: { from: null, to: dueDate },
+          labels: { added: ["label_sample"], removed: ["label_sample_old"] },
+          awaiting_reply: { from: true, to: false },
+        },
+        labelIds: ["label_sample"],
       };
     case "comment.created":
       return {
@@ -119,6 +135,7 @@ export function buildTestWebhookEventVersion2Input({
 }: BuildTestWebhookEventVersion2InputOptions): BuildWebhookEventPayloadVersion2Input {
   const at = now.getTime();
   const createdAt = at - 5 * MINUTE;
+  const dueDate = iso(at + 7 * DAY).slice(0, "YYYY-MM-DD".length);
   const feedback: ApiV2Feedback = {
     id: SAMPLE_FEEDBACK_ID,
     status: "new",
@@ -216,7 +233,7 @@ export function buildTestWebhookEventVersion2Input({
     assignee: SAMPLE_MEMBER.id,
     labels: ["label_sample"],
     priority: "high",
-    due_date: iso(at + 7 * DAY).slice(0, "YYYY-MM-DD".length),
+    due_date: dueDate,
     awaiting_reply: true,
     awaiting_reply_since: iso(createdAt + MINUTE),
     feedback_link: null,
@@ -232,6 +249,6 @@ export function buildTestWebhookEventVersion2Input({
     feedback,
     organizationId,
     actor: toSampleActor(type),
-    event: toEventFacts(type, id, now, baseUrl),
+    event: toEventFacts(type, id, now, baseUrl, dueDate),
   };
 }

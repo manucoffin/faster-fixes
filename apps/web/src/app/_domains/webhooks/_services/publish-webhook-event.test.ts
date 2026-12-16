@@ -226,7 +226,8 @@ describe("publishWebhookEvent", () => {
         baseUrl: BASE_URL,
         snapshotBuilders: {
           1: ({ event, ...snapshotInput }) =>
-            event.type === "comment.created"
+            event.type === "comment.created" ||
+            event.type === "feedback.updated"
               ? null
               : reduceWebhookEventPayload(
                   buildWebhookEventPayload({ ...snapshotInput, event }),
@@ -709,6 +710,126 @@ describe("publishWebhookEvent", () => {
       });
 
       expect(await publish(commentCreated)).toEqual([]);
+      expect(events).toEqual([]);
+    });
+  });
+
+  describe("feedback.updated", () => {
+    const feedbackUpdated = {
+      type: "feedback.updated" as const,
+      feedbackId: "feedback_1",
+      occurredAt: OCCURRED_AT,
+      changedBy: {
+        kind: "api" as const,
+        apiTokenId: "token_1",
+        name: "Release bot",
+      },
+      changes: {
+        priority: { from: null, to: "urgent" as const },
+        dueDate: { from: null, to: "2026-12-31" },
+        labels: {
+          added: ["label_2"],
+          removed: [],
+          labelIds: ["label_1", "label_2"],
+        },
+        awaitingReply: { from: true as const, to: false as const },
+      },
+    };
+
+    it("sends the Feedback with the values the write set and what changed, naming the token", async () => {
+      const { publish, events, deliveries } = setup({
+        endpoints: [
+          buildEndpoint({
+            payloadVersion: 2,
+            eventTypes: ["feedback.updated"],
+          }),
+        ],
+      });
+
+      await publish(feedbackUpdated);
+
+      expect(deliveries).toHaveLength(1);
+      expect(events[0]?.snapshots).toEqual([
+        {
+          payloadVersion: 2,
+          payload: {
+            id: "evt_1",
+            type: "feedback.updated",
+            created_at: OCCURRED_AT.toISOString(),
+            organization: { id: "org_1" },
+            project: { id: "project_1", name: "Storefront" },
+            actor: {
+              type: "api",
+              token: { id: "token_1", name: "Release bot" },
+            },
+            data: {
+              feedback: {
+                ...buildApiFeedback(),
+                screenshot_url: SIGNED_URL,
+                priority: "urgent",
+                due_date: "2026-12-31",
+                labels: ["label_1", "label_2"],
+                awaiting_reply: false,
+                awaiting_reply_since: null,
+              },
+              changes: {
+                priority: { from: null, to: "urgent" },
+                due_date: { from: null, to: "2026-12-31" },
+                labels: { added: ["label_2"], removed: [] },
+                awaiting_reply: { from: true, to: false },
+              },
+            },
+            omitted: [],
+          },
+        },
+      ]);
+    });
+
+    it("names a Member under the name of the change", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({
+            payloadVersion: 2,
+            eventTypes: ["feedback.updated"],
+          }),
+        ],
+      });
+
+      await publish({
+        ...feedbackUpdated,
+        changedBy: { kind: "user", userId: "user_1", name: "Alex M." },
+        changes: { assignee: { from: null, to: "member_2" } },
+      });
+
+      expect(events[0]?.snapshots[0]?.payload).toMatchObject({
+        actor: { type: "user", user: { id: "user_1", name: "Alex M." } },
+        data: {
+          feedback: { assignee: "member_2" },
+          changes: { assignee: { from: null, to: "member_2" } },
+        },
+      });
+    });
+
+    it("never reaches a version 1 endpoint, even one storing the type", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({
+            id: "endpoint_v1",
+            eventTypes: ["feedback.created", "feedback.updated"],
+          }),
+        ],
+      });
+
+      expect(await publish(feedbackUpdated)).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it("sends nothing to an endpoint registered for other types", async () => {
+      const { publish, events } = setup({
+        endpoints: [buildEndpoint({ payloadVersion: 2 })],
+      });
+
+      expect(await publish(feedbackUpdated)).toEqual([]);
       expect(events).toEqual([]);
     });
   });
