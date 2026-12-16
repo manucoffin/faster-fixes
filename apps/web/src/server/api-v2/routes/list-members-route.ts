@@ -33,7 +33,7 @@ export const MemberSchema = z
       example: "Kq7vX2mP9sT4wY1zB3nR6cF8",
     }),
     name: z.string().openapi({ example: "Camille Martin" }),
-    role: MemberRoleEnum.openapi({
+    role: z.enum(MemberRoleEnum.options).openapi({
       description: "The Member's Role in the Organization.",
       example: "admin",
     }),
