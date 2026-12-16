@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select";
 import { Minus } from "lucide-react";
-import { PriorityIcon } from "./priority-icon";
+import { PriorityIcon } from "../../_components/priority-icon";
 
 // The Select needs a string for "no Priority".
 const NO_PRIORITY = "none";
