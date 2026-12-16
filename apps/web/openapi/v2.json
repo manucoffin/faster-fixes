@@ -1789,6 +1789,48 @@
             "example": [
               "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
             ]
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the Member the Feedback is assigned to, as `listMembers` gives it. Absent or `null`, it is assigned to nobody. An id that is no Member of the Organization answers `member_not_found`.",
+            "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Labels the Feedback carries, as `listLabels` gives them. A repeated id counts once; 10 Labels at most. An id that is no Label of the Organization answers `label_not_found` on its pointer. No Label is created.",
+            "example": [
+              "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "urgent",
+              "high",
+              "medium",
+              "low",
+              null
+            ],
+            "description": "The Priority, `urgent`, `high`, `medium` or `low`. Absent or `null`, it has none.",
+            "example": "high"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The due date, as `YYYY-MM-DD`: a calendar date with no time and no time zone. A date in the past is accepted. Absent or `null`, it has none.",
+            "example": "2026-12-18"
           }
         },
         "required": [
@@ -1923,6 +1965,48 @@
             "example": [
               "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"
             ]
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the Member the Feedback is assigned to, as `listMembers` gives it. Absent or `null`, it is assigned to nobody. An id that is no Member of the Organization answers `member_not_found`.",
+            "example": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the Labels the Feedback carries, as `listLabels` gives them. A repeated id counts once; 10 Labels at most. An id that is no Label of the Organization answers `label_not_found` on its pointer. No Label is created.",
+            "example": [
+              "7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "urgent",
+              "high",
+              "medium",
+              "low",
+              null
+            ],
+            "description": "The Priority, `urgent`, `high`, `medium` or `low`. Absent or `null`, it has none.",
+            "example": "high"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The due date, as `YYYY-MM-DD`: a calendar date with no time and no time zone. A date in the past is accepted. Absent or `null`, it has none.",
+            "example": "2026-12-18"
           }
         },
         "required": [
@@ -5643,7 +5727,7 @@
           "Feedback"
         ],
         "summary": "Create a Feedback",
-        "description": "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
+        "description": "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. It may start with its triage fields, `assignee`, `labels`, `priority` and `due_date`, which write no Activity entry beside `feedback.created`. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
         "security": [
           {
             "bearerAuth": [
@@ -5782,7 +5866,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field such as `status` or `created_at`, a blank `description` with no Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). A deactivated Reviewer answers `reviewer_inactive` on `reviewer`, one created by a Video or an import `reviewer_not_allowed`.",
+            "description": "The body is invalid: an unknown field such as `status` or `created_at`, a blank `description` with no Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). A `priority` that is no Priority, a `due_date` that is no calendar date as `YYYY-MM-DD`, or `labels` holding more than 10 distinct ids. A deactivated Reviewer answers `reviewer_inactive` on `reviewer`, one created by a Video or an import `reviewer_not_allowed`; an `assignee` that is no Member of the Organization `member_not_found` on `#/assignee`, an id of `labels` that is no Label of the Organization `label_not_found` on its pointer such as `#/labels/1`. Nothing is written.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -6404,7 +6488,7 @@
           "Feedback"
         ],
         "summary": "Import Feedback",
-        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Each item may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in its `attachments`; its `description` may then be empty. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
+        "description": "Imports 1 to 100 Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and `errors` points at it. Each item may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in its `attachments`; its `description` may then be empty. Each item may also start with its triage fields, `assignee`, `labels`, `priority` and `due_date`, so a migration keeps the triage done in the former tool; they write no Activity entry beside `feedback.created`, and an import creates no Label. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.",
         "security": [
           {
             "bearerAuth": [
@@ -6552,7 +6636,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, or an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). Each faulty item is pointed at in `errors`; nothing is imported.",
+            "description": "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer), a `priority` is no Priority, a `due_date` is no calendar date as `YYYY-MM-DD`, or `labels` holds more than 10 distinct ids. Or an `assignee` is no Member of the Organization (`member_not_found`, on a pointer such as `#/items/3/assignee`), or an id of `labels` is no Label of the Organization (`label_not_found`, on a pointer such as `#/items/3/labels/1`). Each faulty item is pointed at in `errors`; nothing is imported.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -6583,7 +6667,7 @@
             }
           },
           "403": {
-            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "description": "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments`, `assignee`, `labels`, `priority` or `due_date` (`insufficient_scope`, and nothing is imported), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

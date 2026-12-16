@@ -40,3 +40,31 @@ export class TooManyLabelsError extends BadRequestError {
     this.name = "TooManyLabelsError";
   }
 }
+
+/** A refusal of a triage field the services tell apart. */
+export type TriageRefusal =
+  | AssigneeNotFoundError
+  | LabelNotFoundError
+  | TooManyLabelsError;
+
+export function isTriageRefusal(error: unknown): error is TriageRefusal {
+  return (
+    error instanceof AssigneeNotFoundError ||
+    error instanceof LabelNotFoundError ||
+    error instanceof TooManyLabelsError
+  );
+}
+
+/**
+ * A triage field of one item of a batch that cannot take the value given:
+ * `itemIndex` says which item, `refusal` why.
+ */
+export class BatchItemTriageError extends BadRequestError {
+  constructor(
+    readonly refusal: TriageRefusal,
+    readonly itemIndex: number,
+  ) {
+    super(refusal.message);
+    this.name = "BatchItemTriageError";
+  }
+}

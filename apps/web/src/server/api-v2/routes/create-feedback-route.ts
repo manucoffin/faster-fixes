@@ -3,6 +3,7 @@ import { z } from "@hono/zod-openapi";
 import {
   FeedbackReviewerInactiveError,
   FeedbackReviewerNotAllowedError,
+  isTriageRefusal,
 } from "@/app/_domains/feedback";
 import { createApiFeedback } from "@/app/_domains/feedback/_services/create-api-feedback";
 
@@ -18,10 +19,13 @@ import {
 import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import {
   FEEDBACK_REPORT_FIELDS,
+  FEEDBACK_TRIAGE_FIELDS,
   refineReportDescription,
+  toTriageAtCreation,
 } from "./feedback-report-fields";
 import { FeedbackSchema } from "./feedback-schema";
 import { readFeedback } from "./get-feedback-route";
+import { rethrowTriageRefusal } from "./triage-refusal";
 
 const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
@@ -36,6 +40,7 @@ const FeedbackCreateSchema = z
     }),
     ...FEEDBACK_REPORT_FIELDS,
     attachments: CommentAttachmentIdsSchema.optional(),
+    ...FEEDBACK_TRIAGE_FIELDS,
   })
   .strict()
   .superRefine(refineReportDescription)
@@ -50,7 +55,7 @@ export const createFeedbackRoute = createApiV2Route({
   tags: ["Feedback"],
   summary: "Create a Feedback",
   description:
-    "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
+    "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. It may start with its triage fields, `assignee`, `labels`, `priority` and `due_date`, which write no Activity entry beside `feedback.created`. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
   scopes: ["feedbacks:write"],
   request: {
     headers: IdempotencyKeyHeaderSchema,
@@ -95,7 +100,7 @@ export const createFeedbackRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field such as `status` or `created_at`, a blank `description` with no Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). A deactivated Reviewer answers `reviewer_inactive` on `reviewer`, one created by a Video or an import `reviewer_not_allowed`.",
+        "The body is invalid: an unknown field such as `status` or `created_at`, a blank `description` with no Attachment, more than 5 `attachments`, or an id of `attachments` that cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). A `priority` that is no Priority, a `due_date` that is no calendar date as `YYYY-MM-DD`, or `labels` holding more than 10 distinct ids. A deactivated Reviewer answers `reviewer_inactive` on `reviewer`, one created by a Video or an import `reviewer_not_allowed`; an `assignee` that is no Member of the Organization `member_not_found` on `#/assignee`, an id of `labels` that is no Label of the Organization `label_not_found` on its pointer such as `#/labels/1`. Nothing is written.",
       content: problemContent,
     },
     401: {
@@ -131,7 +136,15 @@ export const createFeedbackRoute = createApiV2Route({
  * and reads it back.
  */
 export async function postFeedback(
-  { reviewer, attachments, ...fields }: FeedbackCreate,
+  {
+    reviewer,
+    attachments,
+    assignee,
+    labels,
+    priority,
+    due_date,
+    ...fields
+  }: FeedbackCreate,
   apiToken: AuthenticatedApiToken,
 ) {
   const result = await createApiFeedback({
@@ -151,6 +164,7 @@ export async function postFeedback(
     viewportHeight: fields.viewport_height,
     metadata: fields.metadata,
     attachmentIds: attachments,
+    ...toTriageAtCreation({ assignee, labels, priority, due_date }),
   }).catch(rethrowCreationRefusal);
 
   if (result.limitExceeded) {
@@ -171,7 +185,8 @@ export async function postFeedback(
 
 /**
  * The one place the refusals of the creation become a status and a code
- * (ADR-0012): the Reviewer on its field, an Attachment on its pointer.
+ * (ADR-0012): the Reviewer and a triage field on their field, an Attachment
+ * or a Label on its pointer.
  */
 function rethrowCreationRefusal(error: unknown): never {
   if (
@@ -191,6 +206,7 @@ function rethrowCreationRefusal(error: unknown): never {
       ],
     });
   }
+  if (isTriageRefusal(error)) rethrowTriageRefusal(error);
   return rethrowAttachmentRefusal(error);
 }
 

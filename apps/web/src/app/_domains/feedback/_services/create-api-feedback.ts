@@ -12,8 +12,13 @@ import {
 } from "../_helpers/feedback-reviewer-refusal";
 import { readPageSelection } from "../_helpers/read-page-selection";
 import { assertAttachable, attachAttachments } from "./_attachment-attach";
+import {
+  type FeedbackTriageAtCreation,
+  readTriageReferences,
+  toTriageCreateData,
+} from "./_triage-at-creation";
 
-type CreateApiFeedbackInput = {
+type CreateApiFeedbackInput = FeedbackTriageAtCreation & {
   /** The Reviewer who gave the report: the Project is theirs. */
   reviewerId: string;
   /** The Projects the API token's coverage reaches: the write's whole scope. */
@@ -60,6 +65,10 @@ export async function createApiFeedback(
     organizationId,
     apiToken,
     attachmentIds = [],
+    assigneeId,
+    labelIds,
+    priority,
+    dueDate,
     ...fields
   }: CreateApiFeedbackInput,
   {
@@ -99,6 +108,12 @@ export async function createApiFeedback(
   };
   await assertAttachable(db, attaching);
 
+  const triageValues = { assigneeId, labelIds, priority, dueDate };
+  const triage = toTriageCreateData(
+    triageValues,
+    await readTriageReferences(db, organizationId, [triageValues]),
+  );
+
   const plan = await resolveOrganizationPlan(organizationId, db);
   const limit = plan.limits.feedbacks;
   if (limit !== Infinity) {
@@ -129,6 +144,8 @@ export async function createApiFeedback(
         viewportWidth: fields.viewportWidth,
         viewportHeight: fields.viewportHeight,
         metadata,
+        // No entry of their own: `feedback.created` is enough.
+        ...triage,
         activityEntries: {
           create: toActivityEntryRow(
             "feedback.created",

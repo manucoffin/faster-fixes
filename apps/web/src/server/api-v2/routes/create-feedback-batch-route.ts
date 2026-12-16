@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import {
   BatchItemAttachmentError,
+  BatchItemTriageError,
   FeedbackStatusEnum,
 } from "@/app/_domains/feedback";
 import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
@@ -19,8 +20,11 @@ import { FEEDBACK_EXAMPLE } from "./feedback-example";
 import { FeedbackSchema } from "./feedback-schema";
 import {
   FEEDBACK_REPORT_FIELDS,
+  FEEDBACK_TRIAGE_FIELDS,
   refineReportDescription,
+  toTriageAtCreation,
 } from "./feedback-report-fields";
+import { rethrowTriageRefusal } from "./triage-refusal";
 
 const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
@@ -46,6 +50,8 @@ const FeedbackBatchItemSchema = z
         "The ids of Attachments the calling token uploaded and completed, 5 at most, attached to this Feedback in the import. An id may appear once in the whole batch. An id that is unknown or uploaded by another caller answers `attachment_not_found` on its pointer, one still uploading `attachment_not_ready`, one attached elsewhere or named by an earlier item `attachment_already_attached`; nothing is imported when one fails. Needs `feedbacks:write`: a token holding only the legacy `feedbacks:create` that sends the field gets `403`.",
       example: ["8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"],
     }),
+    // Each needs `feedbacks:write`, as `attachments` does.
+    ...FEEDBACK_TRIAGE_FIELDS,
   })
   .strict()
   .superRefine(refineReportDescription)
@@ -79,6 +85,7 @@ const FeedbackBatchCreateSchema = z
   .openapi("FeedbackBatchCreate");
 
 type FeedbackBatchCreate = z.infer<typeof FeedbackBatchCreateSchema>;
+type FeedbackBatchItem = z.infer<typeof FeedbackBatchItemSchema>;
 
 const FeedbackBatchSchema = z
   .object({
@@ -94,7 +101,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
   operationId: "createFeedbackBatch",
   tags: ["Feedback"],
   summary: "Import Feedback",
-  description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Each item may carry up to 5 Attachments, uploaded first through \`createAttachment\` and \`completeAttachment\` by the same token and named in its \`attachments\`; its \`description\` may then be empty. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
+  description: `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing: one invalid item rejects the whole batch, and \`errors\` points at it. Each item may carry up to 5 Attachments, uploaded first through \`createAttachment\` and \`completeAttachment\` by the same token and named in its \`attachments\`; its \`description\` may then be empty. Each item may also start with its triage fields, \`assignee\`, \`labels\`, \`priority\` and \`due_date\`, so a migration keeps the triage done in the former tool; they write no Activity entry beside \`feedback.created\`, and an import creates no Label. Meant for migrating from another tool, an import publishes no Webhook event and opens no issue in a Tracker. A batch that would take the Organization past its Plan's Feedback ceiling is refused whole.`,
   scopes: ["feedbacks:write", "feedbacks:create"],
   request: {
     headers: IdempotencyKeyHeaderSchema,
@@ -139,7 +146,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, or an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer). Each faulty item is pointed at in `errors`; nothing is imported.",
+        "The body is invalid, has no item or more than 100, an item has a blank `description` and no Attachment or more than 5 `attachments`, an id of `attachments` cannot be attached (`attachment_not_found`, `attachment_not_ready`, `attachment_already_attached` on its pointer), a `priority` is no Priority, a `due_date` is no calendar date as `YYYY-MM-DD`, or `labels` holds more than 10 distinct ids. Or an `assignee` is no Member of the Organization (`member_not_found`, on a pointer such as `#/items/3/assignee`), or an id of `labels` is no Label of the Organization (`label_not_found`, on a pointer such as `#/items/3/labels/1`). Each faulty item is pointed at in `errors`; nothing is imported.",
       content: problemContent,
     },
     401: {
@@ -148,7 +155,7 @@ export const createFeedbackBatchRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments` (`insufficient_scope`), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+        "The token holds neither `feedbacks:write` nor `feedbacks:create`, or holds only `feedbacks:create` and an item sends `attachments`, `assignee`, `labels`, `priority` or `due_date` (`insufficient_scope`, and nothing is imported), or the batch would take the Organization past its Plan's Feedback ceiling (`plan_limit_reached`, with `resource`, `limit` and `current`).",
       content: {
         "application/problem+json": { schema: PlanLimitProblemSchema },
       },
@@ -178,18 +185,7 @@ export async function importFeedbackBatch(
   { project, reviewer_name, source, items }: FeedbackBatchCreate,
   apiToken: AuthenticatedApiToken,
 ) {
-  // A legacy scope never gains a right: Attachments need the write pair.
-  if (
-    items.some((item) => item.attachments !== undefined) &&
-    !hasApiTokenScope(apiToken.scopes, "feedbacks:write")
-  ) {
-    throw new ProblemError({
-      status: 403,
-      code: "insufficient_scope",
-      detail:
-        "Importing Feedback with `attachments` requires the `feedbacks:write` scope, which the API token does not hold.",
-    });
-  }
+  assertItemFieldsWithinScope(items, apiToken);
 
   const projectIds = apiToken.projects.map(({ id }) => id);
 
@@ -215,8 +211,9 @@ export async function importFeedbackBatch(
       createdAt: item.created_at,
       metadata: item.metadata,
       attachmentIds: item.attachments,
+      ...toTriageAtCreation(item),
     })),
-  }).catch(rethrowItemAttachmentRefusal);
+  }).catch(rethrowItemRefusal);
 
   if (result.limitExceeded) {
     const room = Math.max(result.limit - result.current, 0);
@@ -239,11 +236,46 @@ export async function importFeedbackBatch(
   });
 }
 
+/** The fields of an item that only `feedbacks:write` may send. */
+const WRITE_ONLY_ITEM_FIELDS = [
+  "attachments",
+  "assignee",
+  "labels",
+  "priority",
+  "due_date",
+] as const satisfies readonly (keyof FeedbackBatchItem)[];
+
 /**
- * An id of one item's `attachments` that cannot be attached, answered as a
- * field error on its pointer within that item.
+ * Refuses an item field a token holding only the legacy `feedbacks:create`
+ * sends: a legacy scope never gains a right.
  */
-function rethrowItemAttachmentRefusal(error: unknown): never {
+function assertItemFieldsWithinScope(
+  items: FeedbackBatchItem[],
+  apiToken: AuthenticatedApiToken,
+) {
+  if (hasApiTokenScope(apiToken.scopes, "feedbacks:write")) return;
+
+  const refused = WRITE_ONLY_ITEM_FIELDS.filter((field) =>
+    items.some((item) => item[field] !== undefined),
+  );
+  if (refused.length === 0) return;
+
+  throw new ProblemError({
+    status: 403,
+    code: "insufficient_scope",
+    detail: `Importing Feedback with ${refused.map((field) => `\`${field}\``).join(", ")} requires the \`feedbacks:write\` scope, which the API token does not hold.`,
+  });
+}
+
+/**
+ * An id of one item's `attachments` that cannot be attached, or a triage
+ * field of one item that cannot take its value, answered as a field error on
+ * its pointer within that item.
+ */
+function rethrowItemRefusal(error: unknown): never {
+  if (error instanceof BatchItemTriageError) {
+    rethrowTriageRefusal(error.refusal, `#/items/${error.itemIndex}`);
+  }
   if (error instanceof BatchItemAttachmentError) {
     throw new ProblemError({
       status: 400,

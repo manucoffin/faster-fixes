@@ -48,6 +48,8 @@ export {
 } from "./_helpers/attachment-types";
 export {
   AssigneeNotFoundError,
+  BatchItemTriageError,
+  isTriageRefusal,
   LabelNotFoundError,
   TooManyLabelsError,
 } from "./_helpers/triage-refusal";

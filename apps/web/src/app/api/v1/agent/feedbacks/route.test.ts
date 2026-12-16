@@ -893,6 +893,40 @@ describe("POST /api/v1/agent/feedbacks", () => {
     });
   });
 
+  it("neither accepts nor answers the triage fields of v2", async () => {
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        body: {
+          ...validCreateBody,
+          feedbacks: [
+            {
+              ...validCreateBody.feedbacks[0],
+              assignee: "member_2",
+              labels: ["label_bug"],
+              priority: "high",
+              due_date: "2026-12-18",
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const [{ data }] = agentApiPrisma.feedback.create.mock.calls[0] as [
+      { data: Record<string, unknown> },
+    ];
+    for (const column of ["assigneeId", "labels", "priority", "dueDate"]) {
+      expect(data[column]).toBeUndefined();
+    }
+    const body = (await response.json()) as {
+      feedbacks: Record<string, unknown>[];
+    };
+    for (const field of ["assignee", "labels", "priority", "due_date"]) {
+      expect(body.feedbacks[0]).not.toHaveProperty(field);
+    }
+  });
+
   it("reports the caller as at the cap once the batch fills the plan", async () => {
     agentApiPrisma.feedback.count
       .mockResolvedValueOnce(FREE_PLAN_FEEDBACK_LIMIT - 1)

@@ -44,8 +44,21 @@ const FREE_PLAN_FEEDBACK_LIMIT =
 
 type StoredFeedback = Omit<
   ReturnType<typeof feedbackRow>,
-  "status" | "origin" | "selector" | "metadata"
+  | "status"
+  | "origin"
+  | "selector"
+  | "metadata"
+  | "assigneeId"
+  | "assignee"
+  | "priority"
+  | "dueDate"
+  | "labels"
 > & {
+  assigneeId: unknown;
+  assignee: unknown;
+  priority: unknown;
+  dueDate: unknown;
+  labels: unknown;
   status: string;
   origin: string;
   selector: string | null;
@@ -75,6 +88,28 @@ type ResponseBody = Record<string, unknown> & {
 
 async function readBody(response: Response) {
   return (await response.json()) as ResponseBody;
+}
+
+const ALEX = { id: "member_2", name: "Alex Martin" };
+const BUG = { id: "label_bug", name: "Bug" };
+const COPY = { id: "label_copy", name: "Copy" };
+
+/** The triage columns of a created row, as the read selects them. */
+function storedTriage(data: Record<string, unknown>) {
+  const labels = data.labels as { create: { labelId: string }[] } | undefined;
+  return {
+    assigneeId: data.assigneeId ?? null,
+    assignee:
+      data.assigneeId === ALEX.id
+        ? { id: ALEX.id, user: { name: ALEX.name, email: "a@example.test" } }
+        : null,
+    priority: data.priority ?? null,
+    dueDate: data.dueDate ?? null,
+    labels: (labels?.create ?? []).map(({ labelId }) => ({
+      labelId,
+      label: [BUG, COPY].find((label) => label.id === labelId),
+    })),
+  };
 }
 
 const report = {
@@ -115,6 +150,7 @@ beforeEach(() => {
         metadata:
           (data.metadata as Record<string, unknown> | undefined) ?? null,
         activityEntries: data.activityEntries,
+        ...storedTriage(data),
       };
       stored.push(row);
       return { id };
@@ -335,6 +371,129 @@ describe("POST /api/v2/feedbacks", () => {
       });
       expect(stored).toEqual([]);
       expect(inngestSend).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("triage fields", () => {
+    beforeEach(() => {
+      // Alex is the Organization's one Member; Bug and Copy its Labels.
+      apiV2Prisma.member.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID &&
+          where.id.in.includes(ALEX.id)
+            ? [{ id: ALEX.id }]
+            : [],
+      );
+      apiV2Prisma.label.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID
+            ? [BUG, COPY]
+                .filter((label) => where.id.in.includes(label.id))
+                .map(({ id }) => ({ id }))
+            : [],
+      );
+    });
+
+    it("creates the Feedback with its assignee, Labels, Priority and due date", async () => {
+      const response = await createRequest({
+        ...report,
+        assignee: ALEX.id,
+        labels: [COPY.id, BUG.id],
+        priority: "urgent",
+        due_date: "2026-12-11",
+      });
+
+      expect(response.status).toBe(201);
+      const body = await readBody(response);
+      expect(body).toMatchObject({
+        assignee: ALEX.id,
+        priority: "urgent",
+        due_date: "2026-12-11",
+      });
+      expect([...(body.labels as string[])].sort()).toEqual([BUG.id, COPY.id]);
+    });
+
+    it("writes no Activity entry beside feedback.created", async () => {
+      await createRequest({ ...report, priority: "low", labels: [BUG.id] });
+
+      expect(stored[0]!.activityEntries).toMatchObject({
+        create: { type: "feedback.created" },
+      });
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("accepts null for each field, as none", async () => {
+      const response = await createRequest({
+        ...report,
+        assignee: null,
+        priority: null,
+        due_date: null,
+        labels: [],
+      });
+
+      expect(response.status).toBe(201);
+      expect(await readBody(response)).toMatchObject({
+        assignee: null,
+        labels: [],
+        priority: null,
+        due_date: null,
+      });
+    });
+
+    it("refuses an assignee who is no Member with member_not_found, and writes and sends nothing", async () => {
+      const response = await createRequest({
+        ...report,
+        assignee: "member_gone",
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/assignee",
+            code: "member_not_found",
+          }),
+        ],
+      });
+      expect(stored).toEqual([]);
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("refuses a Label of another Organization with label_not_found on its pointer", async () => {
+      const response = await createRequest({
+        ...report,
+        labels: [BUG.id, "label_elsewhere"],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        errors: [
+          expect.objectContaining({
+            pointer: "#/labels/1",
+            code: "label_not_found",
+          }),
+        ],
+      });
+      expect(stored).toEqual([]);
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("refuses labels set to null on the field", async () => {
+      const response = await createRequest({ ...report, labels: null });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        errors: [expect.objectContaining({ pointer: "#/labels" })],
+      });
     });
   });
 });
