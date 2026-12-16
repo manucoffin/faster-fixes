@@ -52,13 +52,14 @@ describe("auditOpenApiDocument", () => {
     expect(auditOpenApiDocument(documentWith(completeOperation()))).toEqual([]);
   });
 
-  it("accepts `complete` as an operation verb", () => {
+  it.each([
+    "completeAttachment",
+    "rotateWebhookSigningSecret",
+    "expirePreviousWebhookSigningSecret",
+  ])("accepts the operation verb of %s", (operationId) => {
     expect(
       auditOpenApiDocument(
-        documentWith({
-          ...completeOperation(),
-          operationId: "completeAttachment",
-        }),
+        documentWith({ ...completeOperation(), operationId }),
       ),
     ).toEqual([]);
   });

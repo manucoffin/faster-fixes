@@ -6,6 +6,7 @@ export {
   WebhookEndpointLimitReachedError,
   WebhookEventTypeRefusedError,
   WebhookPayloadVersionEndedError,
+  WebhookPreviousSigningSecretNotFoundError,
   WebhookProjectNotFoundError,
   WebhooksFeatureUnavailableError,
   WebhooksNotConfiguredError,

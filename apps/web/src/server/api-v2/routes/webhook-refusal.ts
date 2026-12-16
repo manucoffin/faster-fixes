@@ -3,6 +3,7 @@ import {
   WebhookEndpointUrlRefusedError,
   WebhookEventTypeRefusedError,
   WebhookPayloadVersionEndedError,
+  WebhookPreviousSigningSecretNotFoundError,
   WebhookProjectNotFoundError,
   WebhooksCoverageRequiredError,
   WebhooksFeatureUnavailableError,
@@ -72,6 +73,14 @@ export function rethrowWebhookRefusal(error: unknown): never {
       code: error.reason,
       detail:
         "Payload version 1 ended with API v1, so this endpoint cannot be enabled. Create a version 2 endpoint instead.",
+    });
+  }
+  if (error instanceof WebhookPreviousSigningSecretNotFoundError) {
+    throw new ProblemError({
+      status: 404,
+      code: "not_found",
+      detail:
+        "No overlap is open, so the Webhook endpoint has no previous Signing secret to expire.",
     });
   }
   if (error instanceof WebhookEndpointUrlRefusedError) {

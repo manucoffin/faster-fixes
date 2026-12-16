@@ -145,7 +145,13 @@ export const apiV2Prisma = {
     findUnique: vi.fn(),
     update: vi.fn(),
   },
-  webhookSigningSecret: { findMany: vi.fn() },
+  webhookSigningSecret: {
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
+  },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -304,7 +310,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.asset.findMany.mockResolvedValue([]);
   apiV2Prisma.webhookEventSnapshot.deleteMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
-  apiV2Prisma.webhookSigningSecret.findMany.mockResolvedValue([]);
+  fakeWebhookSigningSecretTable();
   fakeWebhookEndpointTable();
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.member.findMany.mockResolvedValue([]);
@@ -1422,3 +1428,74 @@ type NewWebhookEndpointData = {
   projects: { create: { projectId: string }[] };
   signingSecrets: { create: { secretEncrypted: string; createdAt: Date } };
 };
+
+/** A stored Signing secret, `expiresAt` null for the current one. */
+export type WebhookSigningSecretRow = {
+  id: string;
+  endpointId: string;
+  secretEncrypted: string;
+  createdAt: Date;
+  expiresAt: Date | null;
+};
+
+/**
+ * Stands in for the Signing secret table: reads filter by endpoint, a
+ * rotation and an expiry write to `rows`.
+ */
+export function fakeWebhookSigningSecretTable(
+  rows: WebhookSigningSecretRow[] = [],
+) {
+  type Where = { endpointId: string; id?: string | { in: string[] } };
+  const matches = (row: WebhookSigningSecretRow, where: Where) =>
+    row.endpointId === where.endpointId &&
+    (where.id === undefined ||
+      (typeof where.id === "string"
+        ? row.id === where.id
+        : where.id.in.includes(row.id)));
+
+  apiV2Prisma.webhookSigningSecret.findMany.mockImplementation(
+    async ({ where }: { where: Where }) =>
+      rows.filter((row) => matches(row, where)),
+  );
+  apiV2Prisma.webhookSigningSecret.findFirst.mockImplementation(
+    async ({ where }: { where: Where & { expiresAt?: null } }) =>
+      rows
+        .filter(
+          (row) =>
+            matches(row, where) &&
+            (where.expiresAt !== null || row.expiresAt === null),
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ??
+      null,
+  );
+  apiV2Prisma.webhookSigningSecret.deleteMany.mockImplementation(
+    async ({ where }: { where: Where }) => {
+      const kept = rows.filter((row) => !matches(row, where));
+      const count = rows.length - kept.length;
+      rows.splice(0, rows.length, ...kept);
+      return { count };
+    },
+  );
+  apiV2Prisma.webhookSigningSecret.updateMany.mockImplementation(
+    async ({ where, data }: { where: Where; data: { expiresAt: Date } }) => {
+      const updated = rows.filter((row) => matches(row, where));
+      for (const row of updated) row.expiresAt = data.expiresAt;
+      return { count: updated.length };
+    },
+  );
+  apiV2Prisma.webhookSigningSecret.create.mockImplementation(
+    async ({
+      data,
+    }: {
+      data: { endpointId: string; secretEncrypted: string; createdAt: Date };
+    }) => {
+      const row = {
+        id: `secret_new_${rows.length + 1}`,
+        ...data,
+        expiresAt: null,
+      };
+      rows.push(row);
+      return row;
+    },
+  );
+}

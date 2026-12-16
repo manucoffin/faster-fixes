@@ -90,3 +90,15 @@ export class WebhookPayloadVersionEndedError extends ConflictError {
     this.name = "WebhookPayloadVersionEndedError";
   }
 }
+
+/**
+ * No overlap is open, so there is no previous Signing secret to expire. A
+ * conflict for the dashboard; the API answers `404`, the resource being
+ * absent.
+ */
+export class WebhookPreviousSigningSecretNotFoundError extends ConflictError {
+  constructor() {
+    super("There is no previous signing secret to expire.");
+    this.name = "WebhookPreviousSigningSecretNotFoundError";
+  }
+}

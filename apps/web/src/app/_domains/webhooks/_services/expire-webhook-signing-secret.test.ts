@@ -1,9 +1,7 @@
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "@/server/errors/domain-errors";
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WebhookPreviousSigningSecretNotFoundError } from "../_helpers/webhook-refusal-errors";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -50,7 +48,51 @@ const allowed = (hours: number) => ({
   hasWebhooksFeature: () => Promise.resolve(true),
 });
 
+const token = (
+  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
+) => ({
+  apiToken: {
+    id: "token_1",
+    name: "Release bot",
+    organizationId: "org_1",
+    coversEveryProject: true,
+    ...overrides,
+  },
+});
+
 describe("expireWebhookSigningSecret", () => {
+  it("lets a token of the Organization covering every Project drop the previous secret", async () => {
+    const { store, signingSecrets } = setup();
+
+    await expect(
+      expireWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token() },
+        { store, ...allowed(2) },
+      ),
+    ).resolves.toEqual({ id: "endpoint_1" });
+    expect(signingSecrets.map((secret) => secret.id)).toEqual([
+      "secret_current",
+    ]);
+  });
+
+  it("refuses a restricted token, and answers a token of another Organization as not found", async () => {
+    const { store, signingSecrets } = setup();
+
+    await expect(
+      expireWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ coversEveryProject: false }) },
+        { store, ...allowed(2) },
+      ),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+    await expect(
+      expireWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ organizationId: "org_2" }) },
+        { store, ...allowed(2) },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(signingSecrets).toHaveLength(2);
+  });
+
   it.each(["owner_1", "admin_1"])(
     "lets %s drop the previous secret during the overlap, leaving one",
     async (userId) => {
@@ -76,7 +118,7 @@ describe("expireWebhookSigningSecret", () => {
         { endpointId: "endpoint_1", userId: "owner_1" },
         { store, ...allowed(2) },
       ),
-    ).rejects.toBeInstanceOf(ConflictError);
+    ).rejects.toBeInstanceOf(WebhookPreviousSigningSecretNotFoundError);
   });
 
   it("is refused once the previous secret is past its expiry", async () => {
@@ -87,7 +129,7 @@ describe("expireWebhookSigningSecret", () => {
         { endpointId: "endpoint_1", userId: "owner_1" },
         { store, ...allowed(26) },
       ),
-    ).rejects.toBeInstanceOf(ConflictError);
+    ).rejects.toBeInstanceOf(WebhookPreviousSigningSecretNotFoundError);
     expect(signingSecrets).toHaveLength(2);
   });
 

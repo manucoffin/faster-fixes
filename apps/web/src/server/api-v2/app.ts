@@ -152,6 +152,18 @@ import {
   deleteWebhookEndpointRoute,
   removeWebhookEndpoint,
 } from "./routes/delete-webhook-endpoint-route";
+import {
+  getWebhookSigningSecretRoute,
+  readWebhookSigningSecret,
+} from "./routes/get-webhook-signing-secret-route";
+import {
+  postWebhookSigningSecretRotation,
+  rotateWebhookSigningSecretRoute,
+} from "./routes/rotate-webhook-signing-secret-route";
+import {
+  expirePreviousWebhookSigningSecretRoute,
+  removePreviousWebhookSigningSecret,
+} from "./routes/expire-previous-webhook-signing-secret-route";
 import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
@@ -486,5 +498,30 @@ apiV2App.openapi(updateWebhookEndpointRoute, async (c) => {
 
 apiV2App.openapi(deleteWebhookEndpointRoute, async (c) => {
   await removeWebhookEndpoint(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
+});
+
+apiV2App.openapi(getWebhookSigningSecretRoute, async (c) =>
+  c.json(
+    await readWebhookSigningSecret(c.req.valid("param").id, c.get("apiToken")),
+    200,
+  ),
+);
+
+apiV2App.openapi(rotateWebhookSigningSecretRoute, async (c) =>
+  c.json(
+    await postWebhookSigningSecretRotation(
+      c.req.valid("param").id,
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+apiV2App.openapi(expirePreviousWebhookSigningSecretRoute, async (c) => {
+  await removePreviousWebhookSigningSecret(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
   return c.body(null, 204);
 });

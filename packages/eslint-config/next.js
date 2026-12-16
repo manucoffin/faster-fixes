@@ -432,6 +432,9 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/create-webhook-endpoint-route.ts",
   "**/src/server/api-v2/routes/update-webhook-endpoint-route.ts",
   "**/src/server/api-v2/routes/delete-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",
