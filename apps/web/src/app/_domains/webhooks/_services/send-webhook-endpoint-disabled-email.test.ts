@@ -12,7 +12,7 @@ describe("sendWebhookEndpointDisabledEmail", () => {
     });
 
     const result = await sendWebhookEndpointDisabledEmail(
-      { endpointId: "endpoint_1" },
+      { endpointId: "endpoint_1", apiV1Enabled: true },
       world.db,
       world.mail,
     );
@@ -22,6 +22,44 @@ describe("sendWebhookEndpointDisabledEmail", () => {
     expect(body).toContain("https://hooks.acme.test/faster-fixes");
     expect(body).toContain("Support desk");
     expect(body).toContain("/integrations/webhooks/endpoint_1");
+    expect(body).toContain("after 5 days of failed");
+  });
+
+  it("says that payload version 1 has ended, without blaming failures nor inviting to enable it, while v1 is off", async () => {
+    const world = fakeWebhookEndpointEmailWorld({
+      disabledAt: new Date(),
+      disabledCause: "faster_fixes",
+      payloadVersion: 1,
+    });
+
+    await sendWebhookEndpointDisabledEmail(
+      { endpointId: "endpoint_1", apiV1Enabled: false },
+      world.db,
+      world.mail,
+    );
+
+    const body = world.sent[0]?.body ?? "";
+    expect(body).toContain("payload version");
+    expect(body).toContain("has ended");
+    expect(body).toContain("create a version 2 endpoint");
+    expect(body).not.toContain("failed");
+    expect(body).not.toContain("enable the endpoint");
+  });
+
+  it("keeps the failures wording for a version 2 endpoint while v1 is off", async () => {
+    const world = fakeWebhookEndpointEmailWorld({
+      disabledAt: new Date(),
+      disabledCause: "faster_fixes",
+      payloadVersion: 2,
+    });
+
+    await sendWebhookEndpointDisabledEmail(
+      { endpointId: "endpoint_1", apiV1Enabled: false },
+      world.db,
+      world.mail,
+    );
+
+    expect(world.sent[0]?.body ?? "").toContain("after 5 days of failed");
   });
 
   it("sends nothing for an endpoint deleted since", async () => {

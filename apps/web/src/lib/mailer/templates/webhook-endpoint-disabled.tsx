@@ -16,12 +16,15 @@ export type WebhookEndpointDisabledEmailProps = {
   endpointUrl: string;
   endpointDescription?: string;
   endpointLink: string;
+  /** Why Faster Fixes disabled it, which decides what the reader can do. */
+  reason: "failures" | "payload_version_ended";
 };
 
 export function WebhookEndpointDisabledEmail({
   endpointUrl,
   endpointDescription,
   endpointLink,
+  reason,
 }: WebhookEndpointDisabledEmailProps) {
   return (
     <Html lang="en" dir="ltr">
@@ -43,16 +46,33 @@ export function WebhookEndpointDisabledEmail({
                 </Text>
               ) : null}
 
-              <Text className="mt-[16px] mb-[24px] text-[16px] leading-[24px] text-foreground">
-                Faster Fixes disabled this endpoint after 5 days of failed
-                attempts.
-              </Text>
+              {reason === "payload_version_ended" ? (
+                <>
+                  <Text className="mt-[16px] mb-[24px] text-[16px] leading-[24px] text-foreground">
+                    Faster Fixes disabled this endpoint because payload version
+                    1 has ended, together with REST API v1. Your receiver did
+                    not fail.
+                  </Text>
 
-              <Text className="mt-0 mb-[32px] text-[16px] leading-[24px] text-foreground">
-                Nothing is sent to it while it is disabled, and the events of
-                that period are not sent later. Once your receiver is fixed,
-                enable the endpoint from its page.
-              </Text>
+                  <Text className="mt-0 mb-[32px] text-[16px] leading-[24px] text-foreground">
+                    Nothing is sent to it from now on. To keep receiving events,
+                    create a version 2 endpoint.
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text className="mt-[16px] mb-[24px] text-[16px] leading-[24px] text-foreground">
+                    Faster Fixes disabled this endpoint after 5 days of failed
+                    attempts.
+                  </Text>
+
+                  <Text className="mt-0 mb-[32px] text-[16px] leading-[24px] text-foreground">
+                    Nothing is sent to it while it is disabled, and the events
+                    of that period are not sent later. Once your receiver is
+                    fixed, enable the endpoint from its page.
+                  </Text>
+                </>
+              )}
 
               <Section className="mb-[32px] text-center">
                 <Button

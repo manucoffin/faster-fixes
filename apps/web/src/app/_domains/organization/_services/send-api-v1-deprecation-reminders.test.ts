@@ -22,6 +22,12 @@ type Token = {
   expiresAt: Date | null;
 };
 type Notice = { organizationId: string; sunsetAt: Date; moment: string };
+type Endpoint = {
+  organizationId: string;
+  url: string;
+  payloadVersion: number;
+  disabledAt: Date | null;
+};
 
 function token(overrides: Partial<Token> = {}): Token {
   return {
@@ -61,9 +67,10 @@ const organizations: Record<
 
 // The state the fake reads and writes, so a test can change the tokens
 // between runs and read the notices the service claimed.
-function fakeWorld(tokens: Token[]) {
+function fakeWorld(tokens: Token[], endpoints: Endpoint[] = []) {
   const world = {
     tokens,
+    endpoints,
     notices: [] as Notice[],
     sent: [] as MailOptions[],
   };
@@ -79,6 +86,22 @@ function fakeWorld(tokens: Token[]) {
               !candidate.revokedAt &&
               candidate.isActive,
           ),
+      ),
+    },
+    webhookEndpoint: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { payloadVersion: number; disabledAt: null };
+        }) =>
+          world.endpoints
+            .filter(
+              (endpoint) =>
+                endpoint.payloadVersion === where.payloadVersion &&
+                endpoint.disabledAt === null,
+            )
+            .map(({ organizationId, url }) => ({ organizationId, url })),
       ),
     },
     organization: {
@@ -247,6 +270,65 @@ describe("sendApiV1DeprecationReminders", () => {
     expect(text).toContain("https://app.test/integrations");
     expect(email?.body).not.toContain("secret-hash-never-sent");
     expect(text).not.toMatch(/stop these emails|unsubscribe/i);
+  });
+
+  it("emails an Organization with an enabled version 1 endpoint and no token calling v1, naming each endpoint by its URL", async () => {
+    const now = "2027-03-01T09:00:00.000Z";
+    const { world, run } = fakeWorld(
+      [],
+      [
+        {
+          organizationId: "org_globex",
+          url: "https://hooks.globex.test/v1",
+          payloadVersion: 1,
+          disabledAt: null,
+        },
+        // Disabled, or in version 2: nothing to tell.
+        {
+          organizationId: "org_globex",
+          url: "https://hooks.globex.test/disabled",
+          payloadVersion: 1,
+          disabledAt: daysBefore(now, 3),
+        },
+        {
+          organizationId: "org_acme",
+          url: "https://hooks.acme.test/v2",
+          payloadVersion: 2,
+          disabledAt: null,
+        },
+      ],
+    );
+
+    await run(now);
+
+    expect(world.sent.map(({ to }) => to)).toEqual(["hank@globex.test"]);
+    const text = world.sent[0]?.text ?? "";
+    expect(text).toContain("https://hooks.globex.test/v1");
+    expect(text).not.toContain("https://hooks.globex.test/disabled");
+    expect(text).toContain("payload version 1");
+    expect(text).not.toContain("Tokens that called v1");
+  });
+
+  it("names the tokens and the endpoints of an Organization in one email", async () => {
+    const now = "2027-03-01T09:00:00.000Z";
+    const { world, run } = fakeWorld(
+      [token({ lastV1CallAt: daysBefore(now, 1) })],
+      [
+        {
+          organizationId: "org_acme",
+          url: "https://hooks.acme.test/v1",
+          payloadVersion: 1,
+          disabledAt: null,
+        },
+      ],
+    );
+
+    await run(now);
+
+    expect(world.sent).toHaveLength(2);
+    const text = world.sent[0]?.text ?? "";
+    expect(text).toContain("CI deploy (••••a1b2)");
+    expect(text).toContain("https://hooks.acme.test/v1");
   });
 
   it("sends each moment once across retries and runs", async () => {

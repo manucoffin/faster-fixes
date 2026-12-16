@@ -38,6 +38,7 @@ import { deliverWebhookDelivery } from "@/app/_domains/webhooks/_services/delive
 import { purgeExpiredWebhookDeliveries } from "@/app/_domains/webhooks/_services/purge-expired-webhook-deliveries.inngest";
 import { notifyWebhookEndpointDeliveryFailed } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-delivery-failed.inngest";
 import { notifyWebhookEndpointDisabled } from "@/app/_domains/webhooks/_services/notify-webhook-endpoint-disabled.inngest";
+import { disablePayloadVersion1Endpoints } from "@/app/_domains/webhooks/_services/disable-payload-version-1-endpoints.inngest";
 import { remindApiV1Callers } from "@/app/_domains/organization/_services/remind-api-v1-callers.inngest";
 import { purgeExpiredIdempotencyKeys } from "@/app/_domains/organization/_services/purge-expired-idempotency-keys.inngest";
 import { purgeExpiredEmailCeilingUnits } from "@/app/_domains/subscription/_services/purge-expired-email-ceiling-units.inngest";
@@ -88,6 +89,7 @@ export const { GET, POST, PUT } = serve({
     purgeExpiredWebhookDeliveries,
     notifyWebhookEndpointDeliveryFailed,
     notifyWebhookEndpointDisabled,
+    disablePayloadVersion1Endpoints,
     purgeExpiredIdempotencyKeys,
     remindApiV1Callers,
     purgeExpiredEmailCeilingUnits,

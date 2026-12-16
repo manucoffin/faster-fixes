@@ -1,4 +1,7 @@
+import { isApiV1Enabled as readApiV1Switch } from "@/server/api-tokens/is-api-v1-enabled";
 import { getValidSigningSecrets } from "../_helpers/get-valid-signing-secrets";
+import { getWebhookEndpointDisabledReason } from "../_helpers/get-webhook-endpoint-disabled-reason";
+import { isWebhookPayloadVersionEnded } from "../_helpers/is-webhook-payload-version-ended";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import { toWebhookEndpointRow } from "./_webhook-endpoint-row";
@@ -12,6 +15,7 @@ type GetWebhookEndpointDependencies = {
   now: () => Date;
   isConfigured: boolean;
   hasWebhooksFeature: (organizationId: string) => Promise<boolean>;
+  isApiV1Enabled: boolean;
 };
 
 /**
@@ -27,6 +31,7 @@ export async function getWebhookEndpoint(
     now = () => new Date(),
     isConfigured = isWebhooksConfigured(),
     hasWebhooksFeature = hasWebhooksFeatureInPlan,
+    isApiV1Enabled = readApiV1Switch(),
   }: Partial<GetWebhookEndpointDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
@@ -50,9 +55,15 @@ export async function getWebhookEndpoint(
             endpoint.disabledCause === "member"
               ? ("member" as const)
               : ("faster_fixes" as const),
+          reason: getWebhookEndpointDisabledReason(endpoint, isApiV1Enabled),
           byUserName: endpoint.disabledBy?.name ?? null,
         }
       : null,
+    /** False for a version 1 endpoint while REST API v1 is turned off. */
+    canBeEnabled: !isWebhookPayloadVersionEnded(
+      endpoint.payloadVersion,
+      isApiV1Enabled,
+    ),
     signingSecret: {
       previousExpiresAt: previous?.expiresAt ?? null,
     },

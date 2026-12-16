@@ -24,6 +24,7 @@ export async function findWebhookEndpointForEmail(
       disabledAt: true,
       disabledCause: true,
       failingSince: true,
+      payloadVersion: true,
       organization: {
         select: {
           members: {

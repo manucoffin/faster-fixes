@@ -43,10 +43,17 @@ type CallingToken = {
   lastV1CallAt: Date;
 };
 
+/** What makes an Organization depend on v1: its tokens and its endpoints. */
+type ApiV1Usage = {
+  tokens: CallingToken[];
+  /** The URLs of its enabled version 1 Webhook endpoints. */
+  endpointUrls: string[];
+};
+
 /**
  * The daily reminder of the end of REST API v1 (ADR-0035): each Organization
- * with a token that still calls v1 receives the latest moment that has
- * passed, once per `Sunset`, at its `owner` and `admin` Members. A moment is
+ * with a token that still calls v1, or an enabled Webhook endpoint in Payload
+ * version 1, which ends with it, receives the latest moment that has passed, once per `Sunset`, at its `owner` and `admin` Members. A moment is
  * claimed before the send, so a retry or a second run sends nothing twice and
  * a failed send is not retried. These are service emails to Members: outside
  * the Email ceiling and with no Stop link.
@@ -63,13 +70,13 @@ export async function sendApiV1DeprecationReminders(
   const moment = getApiV1DeprecationMoment(deprecation, now);
   if (!moment) return { moment: null, organizations: [] } as const;
 
-  const tokensByOrganization = await listTokensCallingApiV1(now, db);
+  const usageByOrganization = await listApiV1Usage(now, db);
   const organizations = [];
-  for (const [organizationId, tokens] of tokensByOrganization) {
+  for (const [organizationId, usage] of usageByOrganization) {
     organizations.push({
       organizationId,
       ...(await sendReminder(
-        { organizationId, tokens, moment, deprecation },
+        { organizationId, usage, moment, deprecation },
         db,
         mail,
       )),
@@ -78,8 +85,42 @@ export async function sendApiV1DeprecationReminders(
   return { moment, organizations } as const;
 }
 
-async function listTokensCallingApiV1(now: Date, db: typeof prisma) {
-  const candidates = await db.agentToken.findMany({
+async function listApiV1Usage(now: Date, db: typeof prisma) {
+  const [candidates, endpoints] = await Promise.all([
+    listTokenCandidates(now, db),
+    db.webhookEndpoint.findMany({
+      where: { payloadVersion: 1, disabledAt: null },
+      select: { organizationId: true, url: true },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+
+  const byOrganization = new Map<string, ApiV1Usage>();
+  const usageOf = (organizationId: string) => {
+    const usage = byOrganization.get(organizationId) ?? {
+      tokens: [],
+      endpointUrls: [],
+    };
+    byOrganization.set(organizationId, usage);
+    return usage;
+  };
+  for (const token of candidates) {
+    // The query narrows; the shared definition decides, expiry included.
+    if (!token.lastV1CallAt || !isStillCallingApiV1(token, now)) continue;
+    usageOf(token.organizationId).tokens.push({
+      name: token.name,
+      tokenLastFour: token.tokenLastFour,
+      lastV1CallAt: token.lastV1CallAt,
+    });
+  }
+  for (const endpoint of endpoints) {
+    usageOf(endpoint.organizationId).endpointUrls.push(endpoint.url);
+  }
+  return byOrganization;
+}
+
+function listTokenCandidates(now: Date, db: typeof prisma) {
+  return db.agentToken.findMany({
     where: {
       lastV1CallAt: { gte: new Date(now.getTime() - RECENT_V1_CALL_MS) },
       revokedAt: null,
@@ -96,31 +137,17 @@ async function listTokensCallingApiV1(now: Date, db: typeof prisma) {
     },
     orderBy: { lastV1CallAt: "desc" },
   });
-
-  const byOrganization = new Map<string, CallingToken[]>();
-  for (const token of candidates) {
-    // The query narrows; the shared definition decides, expiry included.
-    if (!token.lastV1CallAt || !isStillCallingApiV1(token, now)) continue;
-    const tokens = byOrganization.get(token.organizationId) ?? [];
-    tokens.push({
-      name: token.name,
-      tokenLastFour: token.tokenLastFour,
-      lastV1CallAt: token.lastV1CallAt,
-    });
-    byOrganization.set(token.organizationId, tokens);
-  }
-  return byOrganization;
 }
 
 async function sendReminder(
   {
     organizationId,
-    tokens,
+    usage,
     moment,
     deprecation,
   }: {
     organizationId: string;
-    tokens: CallingToken[];
+    usage: ApiV1Usage;
     moment: ApiV1DeprecationMoment;
     deprecation: ApiV1Deprecation;
   },
@@ -171,11 +198,12 @@ async function sendReminder(
         title: subject,
         organizationName: organization.name,
         sunsetDay,
-        tokens: tokens.map((token) => ({
+        tokens: usage.tokens.map((token) => ({
           name: token.name,
           lastFour: token.tokenLastFour,
           lastV1CallDay: formatApiV1Day(token.lastV1CallAt),
         })),
+        endpointUrls: usage.endpointUrls,
         guideLink: API_V1_MIGRATION_GUIDE_URL,
         tokensLink: `${getAppUrl()}/integrations`,
       },
