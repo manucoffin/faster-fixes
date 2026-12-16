@@ -131,6 +131,15 @@ import {
   updateReviewerRoute,
 } from "./routes/update-reviewer-route";
 import { serializeVideo } from "./routes/video-schema";
+import {
+  getWebhookEndpointRoute,
+  readWebhookEndpoint,
+} from "./routes/get-webhook-endpoint-route";
+import {
+  listWebhookEndpointsRoute,
+  readWebhookEndpointPage,
+} from "./routes/list-webhook-endpoints-route";
+import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
 export const apiV2App = createApiV2App();
@@ -420,4 +429,23 @@ apiV2App.openapi(getAttachmentRoute, async (c) =>
 apiV2App.openapi(deleteAttachmentRoute, async (c) => {
   await removeAttachment(c.req.valid("param").id, c.get("apiToken"));
   return c.body(null, 204);
+});
+
+apiV2App.openapi(listWebhookEndpointsRoute, async (c) => {
+  const { endpoints, nextCursor } = await readWebhookEndpointPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: endpoints.map(serializeWebhookEndpoint), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getWebhookEndpointRoute, async (c) => {
+  const endpoint = await readWebhookEndpoint(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
+  return c.json(serializeWebhookEndpoint(endpoint), 200);
 });

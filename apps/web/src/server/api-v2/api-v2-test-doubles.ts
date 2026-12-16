@@ -137,6 +137,8 @@ export const apiV2Prisma = {
   // The snapshot clearing a Project deletion runs in its transaction.
   webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
+  webhookEndpoint: { findMany: vi.fn(), findUnique: vi.fn() },
+  webhookSigningSecret: { findMany: vi.fn() },
   // The limiter's atomic upsert, the one raw query of the app.
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -295,6 +297,8 @@ export function resetApiV2Doubles() {
   apiV2Prisma.asset.findMany.mockResolvedValue([]);
   apiV2Prisma.webhookEventSnapshot.deleteMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
+  apiV2Prisma.webhookSigningSecret.findMany.mockResolvedValue([]);
+  fakeWebhookEndpointTable();
   apiV2Prisma.member.count.mockResolvedValue(0);
   apiV2Prisma.member.findMany.mockResolvedValue([]);
   apiV2Prisma.rateLimit.findMany.mockResolvedValue([]);
@@ -1264,5 +1268,64 @@ export function fakeLabelTable(rows: StoredLabelRow[] = []) {
       labelRows.splice(index, 1);
       return { count: 1 };
     },
+  );
+}
+
+/** A stored Webhook endpoint, as the webhook services select it. */
+export function webhookEndpointRow(
+  id: string,
+  {
+    organizationId = ORGANIZATION_ID,
+    payloadVersion = 2,
+    projects = null,
+    disabledAt = null,
+    disabledCause = null,
+    failingSince = null,
+    createdAt = "2026-12-01T09:00:00.000Z",
+    updatedAt = createdAt,
+  }: {
+    organizationId?: string;
+    payloadVersion?: number;
+    /** `null` → every Project; otherwise the chosen Projects. */
+    projects?: { id: string; name: string }[] | null;
+    disabledAt?: string | null;
+    disabledCause?: string | null;
+    failingSince?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
+  } = {},
+) {
+  return {
+    id,
+    organizationId,
+    url: `https://hooks.example.com/${id}`,
+    description: null as string | null,
+    eventTypes: ["feedback.created", "comment.created"],
+    coversAllProjects: projects === null,
+    payloadVersion,
+    disabledAt: disabledAt ? new Date(disabledAt) : null,
+    disabledCause,
+    disabledBy: null,
+    failingSince: failingSince ? new Date(failingSince) : null,
+    failureEmailSent: false,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt),
+    projects: (projects ?? []).map((project) => ({ project })),
+  };
+}
+
+/**
+ * Stands in for the Webhook endpoint table: a read by id finds the row, a
+ * list page goes through the keyset fake.
+ */
+export function fakeWebhookEndpointTable(
+  rows: ReturnType<typeof webhookEndpointRow>[] = [],
+) {
+  apiV2Prisma.webhookEndpoint.findUnique.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      rows.find((row) => row.id === where.id) ?? null,
+  );
+  apiV2Prisma.webhookEndpoint.findMany.mockImplementation(
+    fakeKeysetFindMany(rows),
   );
 }

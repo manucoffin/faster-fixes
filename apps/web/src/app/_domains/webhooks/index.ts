@@ -1,3 +1,4 @@
-// Public surface of the webhooks domain. Empty until another domain imports
-// from it.
-export {};
+// Public surface of the webhooks domain.
+export { WebhookEventTypeEnum } from "./_helpers/webhook-event-type";
+export type { WebhookManager } from "./_types/webhook-manager";
+export { WebhooksCoverageRequiredError } from "./_helpers/webhooks-coverage-required-error";

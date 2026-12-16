@@ -23,7 +23,18 @@ export type StoredWebhookEndpoint = {
   /** Health: whether the "first failed Delivery" email went out for the streak. */
   failureEmailSent: boolean;
   createdAt: Date;
+  /** Moves on any write to the row, health included. */
+  updatedAt: Date;
 };
+
+/** The order of a page of endpoints, tie-broken by id. */
+export type WebhookEndpointPageSort = {
+  field: "createdAt" | "updatedAt";
+  direction: "asc" | "desc";
+};
+
+/** Where the previous page stopped: the last row's sort value and id. */
+export type WebhookEndpointPagePosition = { value: Date; id: string };
 
 /** What a new endpoint is stored with, its first Signing secret included. */
 export type NewWebhookEndpoint = {
@@ -64,6 +75,16 @@ export type WebhookEndpointStore = {
   }): Promise<string | null>;
   /** Every endpoint of the Organization, Disabled ones included, oldest first. */
   listEndpoints(organizationId: string): Promise<StoredWebhookEndpoint[]>;
+  /**
+   * Up to `take` endpoints of the Organization after `after` in `sort`'s
+   * order, Disabled ones included.
+   */
+  listEndpointPage(input: {
+    organizationId: string;
+    sort: WebhookEndpointPageSort;
+    after: WebhookEndpointPagePosition | null;
+    take: number;
+  }): Promise<StoredWebhookEndpoint[]>;
   /** One endpoint by id, whatever its Organization, null when it does not exist. */
   findEndpoint(endpointId: string): Promise<StoredWebhookEndpoint | null>;
   /** The endpoint's Signing secrets, without their values. */

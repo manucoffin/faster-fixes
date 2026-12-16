@@ -58,6 +58,29 @@ export function inMemoryWebhookEndpointStore({
           .map((endpoint) => ({ ...endpoint })),
       );
     },
+    listEndpointPage({ organizationId, sort, after, take }) {
+      const sign = sort.direction === "asc" ? 1 : -1;
+      const compare = (
+        a: { value: Date; id: string },
+        b: { value: Date; id: string },
+      ) =>
+        sign *
+        (a.value.getTime() - b.value.getTime() || a.id.localeCompare(b.id));
+      const positionOf = (endpoint: StoredWebhookEndpoint) => ({
+        value: endpoint[sort.field],
+        id: endpoint.id,
+      });
+      return Promise.resolve(
+        state.endpoints
+          .filter((endpoint) => endpoint.organizationId === organizationId)
+          .filter(
+            (endpoint) => !after || compare(positionOf(endpoint), after) > 0,
+          )
+          .sort((a, b) => compare(positionOf(a), positionOf(b)))
+          .slice(0, take)
+          .map((endpoint) => ({ ...endpoint })),
+      );
+    },
     findEndpoint(endpointId) {
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       return Promise.resolve(endpoint ? { ...endpoint } : null);
@@ -154,6 +177,7 @@ export function inMemoryWebhookEndpointStore({
         failingSince: null,
         failureEmailSent: false,
         createdAt: endpoint.createdAt,
+        updatedAt: endpoint.createdAt,
       };
       state.endpoints.push(stored);
       state.signingSecrets.push({
@@ -238,6 +262,7 @@ export function buildStoredWebhookEndpoint(
   overrides: Partial<StoredWebhookEndpoint> = {},
 ): StoredWebhookEndpoint {
   sequence += 1;
+  const createdAt = new Date(Date.UTC(2026, 11, 1, 0, sequence));
   return {
     id: `endpoint_${sequence}`,
     organizationId: "org_1",
@@ -252,7 +277,8 @@ export function buildStoredWebhookEndpoint(
     disabledBy: null,
     failingSince: null,
     failureEmailSent: false,
-    createdAt: new Date(Date.UTC(2026, 11, 1, 0, sequence)),
+    createdAt,
     ...overrides,
+    updatedAt: overrides.updatedAt ?? overrides.createdAt ?? createdAt,
   };
 }

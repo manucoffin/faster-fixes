@@ -19,6 +19,7 @@ const STORED_ENDPOINT_SELECT = {
   failingSince: true,
   failureEmailSent: true,
   createdAt: true,
+  updatedAt: true,
   projects: {
     select: { project: { select: { id: true, name: true } } },
     orderBy: { project: { name: "asc" } },
@@ -50,6 +51,27 @@ export function prismaWebhookEndpointStore(
       const endpoints = await db.webhookEndpoint.findMany({
         where: { organizationId },
         orderBy: { createdAt: "asc" },
+        select: STORED_ENDPOINT_SELECT,
+      });
+      return endpoints.map(toStoredEndpoint);
+    },
+    async listEndpointPage({ organizationId, sort, after, take }) {
+      const past = sort.direction === "desc" ? "lt" : "gt";
+      const endpoints = await db.webhookEndpoint.findMany({
+        where: {
+          organizationId,
+          // Keyset: ties on the sort value broken by id, so none is skipped.
+          ...(after
+            ? {
+                OR: [
+                  { [sort.field]: { [past]: after.value } },
+                  { [sort.field]: after.value, id: { [past]: after.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ [sort.field]: sort.direction }, { id: sort.direction }],
+        take,
         select: STORED_ENDPOINT_SELECT,
       });
       return endpoints.map(toStoredEndpoint);

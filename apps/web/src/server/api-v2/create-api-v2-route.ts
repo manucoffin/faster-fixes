@@ -56,6 +56,11 @@ export const API_V2_TAGS = [
     description:
       "A file uploaded into a Project for Reviewers to give Feedback on.",
   },
+  {
+    name: "Webhook endpoints",
+    description:
+      "A URL of the Organization that receives Webhook events, signed with its Signing secret.",
+  },
 ] as const;
 
 type ApiV2Tag = (typeof API_V2_TAGS)[number]["name"];
