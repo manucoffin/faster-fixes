@@ -5,6 +5,9 @@
  * `null` until the commit of the production day sets both: until then nothing
  * announces the end. `sunsetAt` is `deprecatedAt` plus twelve months, and a
  * postponement only ever moves it later, three months at a time.
+ *
+ * The same commit publishes the blog post that announces the end:
+ * `src/api-v1-deprecation-post.test.ts` fails until it does.
  */
 export type ApiV1Deprecation = {
   deprecatedAt: Date;

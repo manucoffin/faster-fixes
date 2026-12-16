@@ -58,6 +58,7 @@ export function getContentMDXComponents(
     FAQ: FaqList,
     HowTo,
     YoutubeEmbed,
+    ApiV1Date,
     ...components,
   };
 }
