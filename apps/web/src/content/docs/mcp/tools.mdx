@@ -1,16 +1,16 @@
 ---
 title: Tools
-description: "Reference for the tools of the Faster Fixes MCP server: Feedback, Internal notes and Replies, Projects, Reviewers and Members, with their arguments, scopes and answers."
+description: "Reference for the tools of the Faster Fixes MCP server: Feedback and its triage, Internal notes and Replies, Projects, Reviewers, Members and Labels, with their arguments, scopes and answers."
 ---
 
 Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its token's scopes allow, so a narrow token sees few tools. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
 
 An agent usually works in this order:
 
-1. `list_feedbacks` to see what is open, the Feedback that are Awaiting reply first.
+1. `list_feedbacks` to see what is open, the most urgent or the Feedback that are Awaiting reply first.
 2. `get_feedback` to read one Feedback in full, with its Screenshot and its conversation.
 3. Fix the issue in the code.
-4. `update_feedback` to set the Status, for example `resolved`, and `add_internal_note` to tell the team what changed.
+4. `update_feedback` to set the Status, for example `resolved`, and the triage fields, and `add_internal_note` to tell the team what changed.
 5. When the Feedback is unclear, `reply_to_reviewer` to ask its Reviewer one precise question.
 
 ## Arguments and answers
@@ -40,13 +40,15 @@ Follow it until a page ends without one. A cursor sent with other arguments is r
 
 ### Errors
 
-A refusal is a tool error, not a failure of the connection. Its text is the `detail` of the v2 [problem](/docs/api-reference/errors), then its `code`, then one line per faulty argument:
+A refusal is a tool error, not a failure of the connection. Its text is the `detail` of the v2 [problem](/docs/api-reference/errors), then its `code`, then one line per faulty argument, with the argument's own code:
 
 ```txt
-The arguments are invalid. See each faulty one below.
+The request is invalid. See `errors` for each faulty field.
 Code: validation_failed
-- `project`: Name the Project to import into, or set a default Project with `?project=` in the MCP server's URL.
+- `labels.1`: No Label of the Organization has this id. (`label_not_found`)
 ```
+
+An argument inside a list is named by its place, counted from 0: `labels.1` is the second Label, `feedbacks.3.assignee` the assignee of the fourth item.
 
 A Feedback, Project or Reviewer outside the token's coverage answers `not_found`, as if it did not exist. An unexpected failure gives the request id and nothing of the cause.
 
@@ -71,22 +73,28 @@ Lists the Feedback of every Project the token covers as Markdown, newest first, 
 
 **Scope:** `feedbacks:read`. Read-only.
 
-| Argument         | Type                | Required | Description                                                                                                       |
-| ---------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `project`        | `string`            | No       | A Project `id`, from `list_projects`. Replaces the default Project for this call.                                 |
-| `status`         | `string` or `array` | No       | One Status or several.                                                                                            |
-| `page_url`       | `string`            | No       | The page URL the Feedback was left on, matched exactly. Cannot be combined with `video_id`.                       |
-| `video_id`       | `string`            | No       | A Video `id`, from `list_videos`. Cannot be combined with `page_url`.                                             |
-| `reviewer_id`    | `string`            | No       | A Reviewer `id`: everything that person reported.                                                                 |
-| `awaiting_reply` | `boolean`           | No       | `true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.                                      |
-| `sort`           | `string`            | No       | `created_at`, `updated_at` or `awaiting_reply_since`, prefixed with `-` for descending. `-created_at` by default. |
-| `format`         | `string`            | No       | Accepted for 0.x clients, with no effect: the answer is always Markdown.                                          |
-| `limit`          | `integer`           | No       | See [Pages](#pages).                                                                                              |
-| `cursor`         | `string`            | No       | See [Pages](#pages).                                                                                              |
+| Argument         | Type                | Required | Description                                                                                                                               |
+| ---------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`        | `string`            | No       | A Project `id`, from `list_projects`. Replaces the default Project for this call.                                                         |
+| `status`         | `string` or `array` | No       | One Status or several.                                                                                                                    |
+| `page_url`       | `string`            | No       | The page URL the Feedback was left on, matched exactly. Cannot be combined with `video_id`.                                               |
+| `video_id`       | `string`            | No       | A Video `id`, from `list_videos`. Cannot be combined with `page_url`.                                                                     |
+| `reviewer_id`    | `string`            | No       | A Reviewer `id`: everything that person reported.                                                                                         |
+| `awaiting_reply` | `boolean`           | No       | `true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.                                                              |
+| `assignee`       | `string`            | No       | A Member `id`, from `list_members`: the Feedback assigned to that Member. `none` keeps the Feedback assigned to nobody.                   |
+| `label`          | `string` or `array` | No       | One Label `id` or several, from `list_labels`. A Feedback must carry every Label given.                                                   |
+| `priority`       | `string` or `array` | No       | One Priority or several, any of: `urgent`, `high`, `medium`, `low`, or `none` for the Feedback with no Priority.                          |
+| `due_before`     | `string`            | No       | A date as `YYYY-MM-DD`: the Feedback due before it, that day excluded.                                                                    |
+| `due_after`      | `string`            | No       | A date as `YYYY-MM-DD`: the Feedback due after it, that day excluded.                                                                     |
+| `sort`           | `string`            | No       | `created_at`, `updated_at`, `awaiting_reply_since`, `priority` or `due_date`, prefixed with `-` for descending. `-created_at` by default. |
+| `format`         | `string`            | No       | Accepted for 0.x clients, with no effect: the answer is always Markdown.                                                                  |
+| `limit`          | `integer`           | No       | See [Pages](#pages).                                                                                                                      |
+| `cursor`         | `string`            | No       | See [Pages](#pages).                                                                                                                      |
 
 **Answer:** each Feedback in Markdown, without its conversation:
 
 - Its Project, by name and `id`, and its Reviewer, and since when it has been Awaiting reply.
+- Its assignee, Labels, Priority and due date, each on one line when it has a value. The assignee and the Labels come with their `id`.
 - What the Reviewer wrote, the page URL, and the Selection: the element they clicked, with its selector, React component tree and source file on React sites, or the area they dragged and the element that holds it.
 - The browser, the viewport, the Screenshot's link, the console logs and network requests captured before submission, and the Custom metadata your site attached.
 - A Recording line when the Feedback has a [Recording](/docs/widget/recording).
@@ -102,6 +110,8 @@ A [narrated Recording](/docs/widget/narrated-recording) is listed as a summary o
 For an area Selection, an **Area** line gives its size, position and viewport, then an **Inside** line gives the component path, source file and selector of its container, the smallest element holding the whole area. The container tells the agent where to look in the code, not which element the Feedback is about.
 
 Feedback left on a Video names the Video, the marked time, and the point or area on the frame, with the captured frame as its Screenshot.
+
+`-priority` lists the most urgent first and `due_date` the closest due date first. In both directions, the Feedback with no value come last. The server has no notion of today, since a due date has no time zone: to list the overdue Feedback, send today's date as `due_before` with `status` set to `["new", "in_progress"]`.
 
 ### `get_feedback`
 
@@ -172,9 +182,23 @@ Lists the Members of the Organization, newest first: the people of the team a Fe
 
 **Answer:** the Members as JSON, with their `id`, name and Role. No email address is returned. It ignores the default Project.
 
+### `list_labels`
+
+Lists the Organization's Labels, newest first: the team's own words to sort Feedback, such as `Bug` or `Copy`. The Organization has one list, shared by its Projects.
+
+**Scope:** `feedbacks:read`. Read-only.
+
+| Argument | Type      | Required | Description                                                                               |
+| -------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
+| `sort`   | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
+| `limit`  | `integer` | No       | See [Pages](#pages).                                                                      |
+| `cursor` | `string`  | No       | See [Pages](#pages).                                                                      |
+
+**Answer:** the Labels as JSON, with their `id`, name and colour. It ignores the default Project, and gives the same list whatever Projects the token covers. The Organization holds 100 Labels at most, so `limit: 100` reads them all at once.
+
 ### `update_feedback`
 
-Sets the Status of a Feedback, or says that no reply is needed. The change is attributed to the token in the Activity.
+Sets the Status of a Feedback, says that no reply is needed, and sets its triage fields: the assignee, the Labels, the Priority and the due date. Each change is attributed to the token in the Activity.
 
 **Scope:** `feedbacks:write`. Can email the Reviewer.
 
@@ -184,6 +208,10 @@ Sets the Status of a Feedback, or says that no reply is needed. The change is at
 | `status`         | `string`  | No       | The new Status. Absent leaves it unchanged.                                                           |
 | `notify`         | `boolean` | No       | Only with `status`. `false` keeps a resolution from being emailed to the Reviewer. `true` by default. |
 | `awaiting_reply` | `boolean` | No       | `false` says that no reply is needed and ends Awaiting reply. `true` is refused.                      |
+| `assignee`       | `string`  | No       | A Member `id`, from `list_members`, or `null` to assign the Feedback to nobody.                       |
+| `labels`         | `array`   | No       | Label `id`s, from `list_labels`, 10 at most. Replaces the whole list: `[]` removes them all.          |
+| `priority`       | `string`  | No       | `urgent`, `high`, `medium` or `low`, or `null` to remove it.                                          |
+| `due_date`       | `string`  | No       | A date as `YYYY-MM-DD`, or `null` to remove it. A date in the past is accepted.                       |
 
 **Answer:** a short confirmation as JSON:
 
@@ -191,15 +219,21 @@ Sets the Status of a Feedback, or says that no reply is needed. The change is at
 {
   "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
   "status": "resolved",
-  "awaiting_reply": false
+  "awaiting_reply": false,
+  "assignee": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f",
+  "labels": ["7a1c3e5f-2b4d-4f6a-8c0e-1d3f5a7b9c2e"],
+  "priority": "high",
+  "due_date": "2026-12-18"
 }
 ```
 
-Set `in_progress` when the agent starts working on a fix and `resolved` when it is done. A resolution is emailed to the Reviewer when the Project sends those emails.
+Set `in_progress` when the agent starts working on a fix and `resolved` when it is done. A resolution is emailed to the Reviewer when the Project sends those emails. The triage fields notify no one.
+
+`labels` replaces the whole list. To add a Label, send the ones the Feedback already carries with the new one; to remove one, send the others. An argument absent leaves its field unchanged. The arguments are checked together before anything is written: an unknown Member answers `member_not_found` on `assignee`, an unknown Label `label_not_found` on its place, such as `labels.1`, and nothing changes, the Status included.
 
 ### `update_feedback_status`
 
-The name of the Status tool in `@fasterfixes/mcp` 0.x, kept with its arguments and its answer. It is listed to a token that holds the legacy `feedbacks:update_status` scope and not `feedbacks:write`. A token holding `feedbacks:write` sees `update_feedback` instead: the two are never listed together.
+The name of the Status tool in `@fasterfixes/mcp` 0.x, kept with its arguments and its answer. It sets none of the triage fields. It is listed to a token that holds the legacy `feedbacks:update_status` scope and not `feedbacks:write`. A token holding `feedbacks:write` sees `update_feedback` instead: the two are never listed together.
 
 **Scope:** `feedbacks:update_status`. Can email the Reviewer.
 
@@ -244,8 +278,12 @@ Each item takes the field names of [`POST /feedbacks/batch`](/docs/api-reference
 | `viewport_height` | `integer` | No       | Viewport height, in pixels.                                                        |
 | `created_at`      | `string`  | No       | ISO 8601. The date the source tool recorded, kept on migration.                    |
 | `metadata`        | `object`  | No       | Key and value pairs from the source tool, such as `{ "original_id": "bh-12345" }`. |
+| `assignee`        | `string`  | No       | A Member `id`, from `list_members`.                                                |
+| `labels`          | `array`   | No       | Label `id`s, from `list_labels`, 10 at most. No Label is created.                  |
+| `priority`        | `string`  | No       | `urgent`, `high`, `medium` or `low`.                                               |
+| `due_date`        | `string`  | No       | A date as `YYYY-MM-DD`.                                                            |
 
-The 0.x item names, such as `comment` and `pageUrl`, are not accepted. The client reads the arguments again at each connection, so an agent sends the new ones without a change on your side.
+The four triage fields keep the triage done in the former tool. They need `feedbacks:write`: a token holding only the legacy `feedbacks:create` that sends one is refused with `insufficient_scope`, and nothing is imported. The 0.x item names, such as `comment` and `pageUrl`, are not accepted. The client reads the arguments again at each connection, so an agent sends the new ones without a change on your side.
 
 **Answer:** the created Feedback as JSON, in the order sent.
 
@@ -410,7 +448,7 @@ These have no tool either, and stay in the API:
 
 - Webhook endpoints.
 - Uploading Attachments.
-- Managing Labels.
+- Managing Labels: an agent reads them with `list_labels`, but the list is shared by every Project, so creating, renaming and deleting stay with the team.
 - Editing and deleting Comments.
 - Reading the Organization, its Plan and its budget, `GET /organization`.
 
@@ -424,10 +462,10 @@ This lowers the risk that an agent takes a Feedback for a command. It does not r
 
 Each tool call counts as one request on the Organization's [request budget](/docs/api-reference/rate-limits), shared with the API: a read for a read-only tool, a write for any other, whatever the tool does inside. Connecting, listing the tools and calling a tool that does not exist are not counted.
 
-| Requests per hour                                                                                        | Free  | Pro    | Agency |
-| -------------------------------------------------------------------------------------------------------- | ----- | ------ | ------ |
-| Read: `list_projects`, `list_feedbacks`, `get_feedback`, `list_videos`, `list_reviewers`, `list_members` | 1,000 | 10,000 | 30,000 |
-| Write: every other tool                                                                                  | 300   | 3,000  | 10,000 |
+| Requests per hour                                                                                                       | Free  | Pro    | Agency |
+| ----------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ------ |
+| Read: `list_projects`, `list_feedbacks`, `get_feedback`, `list_videos`, `list_reviewers`, `list_members`, `list_labels` | 1,000 | 10,000 | 30,000 |
+| Write: every other tool                                                                                                 | 300   | 3,000  | 10,000 |
 
 Past the budget, the call answers with a tool error that says when to retry:
 

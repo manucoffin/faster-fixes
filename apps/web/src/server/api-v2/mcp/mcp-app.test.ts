@@ -343,7 +343,7 @@ describe("list_projects", () => {
     expect(lines.slice(2)).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^- `limit`: /),
-        "- `colour`: `colour` is not a known field.",
+        "- `colour`: `colour` is not a known field. (`unknown_field`)",
       ]),
     );
   });

@@ -5,6 +5,7 @@ import {
   FEEDBACK_BATCH_MAX_ITEMS,
   importFeedbackBatch,
 } from "../../routes/create-feedback-batch-route";
+import { ProblemError } from "../../problem-error";
 import { feedbackSerializerFor } from "../../routes/feedback-schema";
 import {
   missingProjectProblem,
@@ -12,6 +13,7 @@ import {
 } from "../default-project";
 import { defineMcpTool } from "../define-mcp-tool";
 import { mcpStatusInput } from "../mcp-status-input";
+import { mcpTriageItemInput } from "../mcp-triage-input";
 
 /** An item of the import, as `createFeedbackBatch` takes it, with no Attachments. */
 const FeedbackItemInput = z
@@ -50,8 +52,28 @@ const FeedbackItemInput = z
       .describe(
         "Key and value pairs from the source tool, such as its own id.",
       ),
+    ...mcpTriageItemInput,
   })
   .strict();
+
+/**
+ * A refusal of the import as the tool's arguments name it: REST's `items` is
+ * this tool's `feedbacks`.
+ */
+function rethrowAsToolArguments(error: unknown): never {
+  if (!(error instanceof ProblemError) || !error.errors) throw error;
+  throw new ProblemError({
+    status: error.status,
+    code: error.code,
+    detail: error.message,
+    extensions: error.extensions,
+    headers: error.headers,
+    errors: error.errors.map((fieldError) => ({
+      ...fieldError,
+      pointer: fieldError.pointer.replace(/^#\/items\//, "#/feedbacks/"),
+    })),
+  });
+}
 
 export const createFeedbacksTool = defineMcpTool({
   name: "create_feedbacks",
@@ -59,6 +81,7 @@ export const createFeedbacksTool = defineMcpTool({
     `Imports 1 to ${FEEDBACK_BATCH_MAX_ITEMS} Feedback into one Project, all or nothing, for example to migrate a client from another tool (BugHerd, Marker.io, Userback).`,
     "A faulty item rejects the whole import and is named in the error. An import publishes no Webhook event and opens no issue in a Tracker.",
     "`source` tags the origin in each item's metadata; `reviewer_name` groups the items under one Reviewer.",
+    "An item can keep the triage done in the former tool with `assignee`, `labels`, `priority` and `due_date`; an import creates no Label.",
     "Answers the created Feedback as JSON, in the order sent.",
   ].join(" "),
   operation: createFeedbackBatchRoute,
@@ -109,7 +132,7 @@ export const createFeedbacksTool = defineMcpTool({
     const created = await importFeedbackBatch(
       { project: target, reviewer_name, source, items: feedbacks },
       caller,
-    );
+    ).catch(rethrowAsToolArguments);
     return {
       content: [
         {

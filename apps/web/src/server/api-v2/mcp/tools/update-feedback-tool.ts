@@ -9,6 +9,7 @@ import {
 import type { McpCaller } from "../authenticate-mcp-caller";
 import { defineMcpTool } from "../define-mcp-tool";
 import { mcpStatusInput } from "../mcp-status-input";
+import { mcpTriageUpdateInput } from "../mcp-triage-input";
 
 /**
  * Whether `caller` sees `update_feedback`, else `update_feedback_status`: the
@@ -21,9 +22,10 @@ export function holdsFeedbackWrite(caller: McpCaller) {
 export const updateFeedbackTool = defineMcpTool({
   name: "update_feedback",
   description: [
-    "Changes a Feedback: sets its Status, or says that no reply is needed with `awaiting_reply: false`. Each change is attributed to the API token in the Activity.",
+    "Changes a Feedback: sets its Status, says that no reply is needed with `awaiting_reply: false`, and triages it with `assignee`, `labels`, `priority` and `due_date`. Each change is attributed to the API token in the Activity.",
     "Set `in_progress` when you start working on a fix and `resolved` when it is done. A resolution can be emailed to the Reviewer; `notify: false` keeps it silent.",
-    "Answers the Feedback's `id`, `status` and `awaiting_reply`.",
+    "`labels` replaces the whole list of Labels: send the ones to keep with the one to add. The arguments are checked together: one faulty argument changes nothing.",
+    "Answers the Feedback's `id`, `status`, `awaiting_reply`, `assignee`, `labels`, `priority` and `due_date`.",
   ].join(" "),
   operation: updateFeedbackRoute,
   hints: { openWorld: true },
@@ -54,6 +56,7 @@ export const updateFeedbackTool = defineMcpTool({
         .describe(
           "`false` says that no reply is needed and ends Awaiting reply. `true` is refused.",
         ),
+      ...mcpTriageUpdateInput,
     })
     .strict()
     .refine(({ notify, status }) => notify === undefined || status, {
@@ -61,12 +64,24 @@ export const updateFeedbackTool = defineMcpTool({
       message: "`notify` is accepted only together with `status`.",
     }),
   call: async ({ feedback_id, ...update }, { caller }) => {
-    const { id, status, awaiting_reply } = feedbackSerializerFor(caller)(
-      await patchFeedback(feedback_id, update, caller),
-    );
+    const { id, status, awaiting_reply, assignee, labels, priority, due_date } =
+      feedbackSerializerFor(caller)(
+        await patchFeedback(feedback_id, update, caller),
+      );
     return {
       content: [
-        { type: "text", text: JSON.stringify({ id, status, awaiting_reply }) },
+        {
+          type: "text",
+          text: JSON.stringify({
+            id,
+            status,
+            awaiting_reply,
+            assignee,
+            labels,
+            priority,
+            due_date,
+          }),
+        },
       ],
     };
   },

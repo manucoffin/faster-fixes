@@ -21,15 +21,15 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
-const SORT_FIELDS = ["created_at", "updated_at"] as const;
+export const LABEL_SORT_FIELDS = ["created_at", "updated_at"] as const;
 
 const ListLabelsQuerySchema = z
   .object({
     ...paginationQuery,
     sort: z
-      .enum(sortValues(SORT_FIELDS))
+      .enum(sortValues(LABEL_SORT_FIELDS))
       .default("-created_at")
-      .openapi(sortParameter(SORT_FIELDS, "-created_at")),
+      .openapi(sortParameter(LABEL_SORT_FIELDS, "-created_at")),
   })
   .strict();
 

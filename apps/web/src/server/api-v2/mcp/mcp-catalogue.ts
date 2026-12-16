@@ -7,6 +7,7 @@ import {
 import { createFeedbacksTool } from "./tools/create-feedbacks-tool";
 import { getFeedbackTool } from "./tools/get-feedback-tool";
 import { listFeedbacksTool } from "./tools/list-feedbacks-tool";
+import { listLabelsTool } from "./tools/list-labels-tool";
 import { listMembersTool } from "./tools/list-members-tool";
 import { listProjectsTool } from "./tools/list-projects-tool";
 import { listVideosTool } from "./tools/list-videos-tool";
@@ -32,6 +33,7 @@ export const MCP_CATALOGUE: readonly McpTool[] = [
   listVideosTool,
   listReviewersTool,
   listMembersTool,
+  listLabelsTool,
   updateFeedbackTool,
   updateFeedbackStatusTool,
   createFeedbacksTool,
