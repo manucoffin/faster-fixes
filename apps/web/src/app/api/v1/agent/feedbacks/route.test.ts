@@ -291,7 +291,7 @@ describe("GET /api/v1/agent/feedbacks", () => {
 
     const markdown = await response.text();
     expect(markdown).toContain(
-      "## Custom metadata\n\n- userId: user_42\n- beta: true",
+      "## Custom metadata\n\nSent by the Reviewer's page:\n\n> - userId: user_42\n> - beta: true",
     );
   });
 
@@ -504,7 +504,13 @@ describe("GET /api/v1/agent/feedbacks with a Recording", () => {
 
       const markdown = await response.text();
       expect(markdown).toContain(
-        '**Narrated recording:** 1 min 48 s, 2 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `feedback_narrated` to read its timeline and transcript.',
+        [
+          "**Narrated recording:** 1 min 48 s, 2 steps. Call `get_feedback` with id `feedback_narrated` to read its timeline and transcript.",
+          "",
+          "Its first sentence:",
+          "",
+          "> The total is wrong after I add a coupon.",
+        ].join("\n"),
       );
       expect(markdown).toContain(
         "The narrated Recording was removed and the Reviewer wrote no note.",

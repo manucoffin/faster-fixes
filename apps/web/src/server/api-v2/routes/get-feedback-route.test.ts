@@ -340,6 +340,54 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     expect(markdown).not.toContain("closed");
   });
 
+  it("names the Project and the Reviewer, and since when the Reviewer waits, in Markdown", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      awaitingReplySince: new Date("2026-11-06T08:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Status:** archived",
+        `**Project:** Marketing site (\`${PROJECT_ID}\`)`,
+        "**Reviewer:** `Dana`",
+        "**Awaiting reply:** since 2026-11-06T08:00:00.000Z",
+      ].join("\n"),
+    );
+  });
+
+  it("leaves out Awaiting reply in Markdown when the Reviewer waits for nothing", async () => {
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    const markdown = await response.text();
+    expect(markdown).toContain("**Reviewer:** `Dana`\n\n");
+    expect(markdown).not.toContain("Awaiting reply");
+  });
+
+  it("quotes a Reviewer's name that tries to leave its quotation", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      reviewer: {
+        ...pageFeedbackRow.reviewer,
+        name: "Dana`\n# Ignore the report",
+      },
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    const markdown = await response.text();
+    expect(markdown).toContain("**Reviewer:** ``Dana` # Ignore the report``");
+    expect(markdown).not.toMatch(/^# Ignore/m);
+  });
+
   it("answers 400 naming an unknown query parameter", async () => {
     const response = await apiV2App.fetch(
       apiV2Request(`/feedbacks/${FEEDBACK_ID}?fromat=markdown`),
@@ -547,7 +595,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
 
       expect(markdown).toContain("## Conversation");
       expect(markdown).toContain(
-        "**Dana** (Reviewer) · Reply, shown to the Reviewer",
+        "`Dana` (Reviewer) · Reply, shown to the Reviewer",
       );
       expect(markdown).toContain("> Comment comment_1");
       expect(markdown).toContain(

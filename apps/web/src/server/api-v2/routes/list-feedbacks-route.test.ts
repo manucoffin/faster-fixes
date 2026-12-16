@@ -421,6 +421,34 @@ describe("GET /api/v2/feedbacks", () => {
     expect(markdown).toMatch(/cursor=\S+/);
   });
 
+  it("names each Feedback's Project and Reviewer in Markdown, and Awaiting reply", async () => {
+    seedFeedbacks([
+      feedbackRow("a", {
+        projectId: OTHER_PROJECT_ID,
+        createdAt: "2026-11-01T00:00:00.000Z",
+      }),
+      feedbackRow("b", {
+        createdAt: "2026-11-02T00:00:00.000Z",
+        awaitingReplySince: "2026-11-03T00:00:00.000Z",
+      }),
+    ]);
+
+    const response = await apiV2App.fetch(
+      apiV2Request("/feedbacks?format=markdown"),
+    );
+    const [first, second] = (await response.text()).split("\n\n---\n\n");
+
+    expect(first).toContain(
+      [
+        `**Project:** Marketing site (\`${PROJECT_ID}\`)`,
+        "**Reviewer:** `Dana`",
+        "**Awaiting reply:** since 2026-11-03T00:00:00.000Z",
+      ].join("\n"),
+    );
+    expect(second).toContain(`**Project:** Shop (\`${OTHER_PROJECT_ID}\`)`);
+    expect(second).not.toContain("Awaiting reply");
+  });
+
   it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
     seedApiTokenScopes(["feedbacks:write"]);
 

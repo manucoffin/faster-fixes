@@ -47,7 +47,11 @@ The listing never carries a Recording's timeline. A Feedback with a Recording ca
 A [narrated Recording](/docs/widget/narrated-recording) is listed as a summary only: its duration, its number of steps once known, and the first sentence the Reviewer said once the transcript is ready. Its console logs and network requests are left to `get_feedback`, and the listing never carries the transcript:
 
 ```md
-**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+**Narrated recording:** 1 min 48 s, 14 steps. Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+
+Its first sentence:
+
+> The total is wrong after I add a coupon.
 ```
 
 A page Selection is an element the Reviewer clicked or an area they dragged. For an area, the Markdown output has an **Area** line with its size, position and viewport, then an **Inside** line with the component path, source file and selector of its container, the smallest element holding the whole area. The container tells the agent where to look in the code, not which element the comment is about. See the [REST API](/docs/api-reference/rest-api#page-selection) for the JSON shape.
@@ -99,7 +103,7 @@ Said in the narrated Recording:
 
 Times count from the start of the narrated Recording, 1 min 48 s long.
 
-- 1.5 s said "The total is wrong after I add a coupon."
+- 1.5 s said `The total is wrong after I add a coupon.`
 - 4.0 s click button "Apply coupon" (#apply-coupon)
 - 4.5 s `error` Coupon total mismatch
 ```

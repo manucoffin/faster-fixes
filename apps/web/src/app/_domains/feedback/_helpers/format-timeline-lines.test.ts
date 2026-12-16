@@ -234,7 +234,7 @@ describe("formatTimelineLines of a sentence said", () => {
         droppedCount: 0,
         afterSelectionCount: 0,
       }),
-    ).toEqual(['- -4.0 s  said "It fails here."']);
+    ).toEqual(["- -4.0 s  said `It fails here.`"]);
   });
 });
 
@@ -326,7 +326,7 @@ describe("formatTimelineLines on the narrated clock", () => {
 
     expect(lines).toEqual([
       "- 0.0 s  click (#buy)",
-      '- 4.2 s  said "This button does nothing."',
+      "- 4.2 s  said `This button does nothing.`",
       "- 75.3 s  click (#buy)",
     ]);
   });

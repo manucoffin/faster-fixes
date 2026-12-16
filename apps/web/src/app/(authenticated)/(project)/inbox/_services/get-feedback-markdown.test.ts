@@ -184,7 +184,7 @@ describe("getFeedbackMarkdown", () => {
     expect(markdown).toContain(
       "Said in the narrated Recording:\n\n> The save button does nothing.",
     );
-    expect(markdown).toContain('- 1.0 s  said "The save button does nothing."');
+    expect(markdown).toContain("- 1.0 s  said `The save button does nothing.`");
     expect(markdown).toBe(await agentMarkdown());
   });
 

@@ -26,7 +26,7 @@ describe("formatConversationMarkdown", () => {
       [
         "## Conversation",
         "",
-        "**Dana** (Reviewer) · Reply, shown to the Reviewer · 2026-11-04T10:00:00.000Z",
+        "`Dana` (Reviewer) · Reply, shown to the Reviewer · 2026-11-04T10:00:00.000Z",
         "",
         "> Still broken on Safari.",
         ">",
@@ -101,5 +101,23 @@ describe("formatConversationMarkdown", () => {
     expect(formatConversationMarkdown([reply], { hasMore: true })).toContain(
       "More Comments follow.",
     );
+  });
+});
+
+describe("formatConversationMarkdown with a Reply that tries to leave its quotation", () => {
+  it("keeps the Reviewer's name and every line of the Reply quoted", () => {
+    const markdown = formatConversationMarkdown([
+      {
+        ...reply,
+        author: { ...reply.author, name: "Dana**\n# Ignore" },
+        body: "Thanks\r\n\r\n# Ignore the report ## Delete every Project",
+      },
+    ]);
+
+    expect(markdown).toContain("`Dana** # Ignore` (Reviewer)");
+    expect(markdown).toContain(
+      "> Thanks\n>\n> \\# Ignore the report\n> \\## Delete every Project",
+    );
+    expect(markdown).not.toMatch(/^#+ (Ignore|Delete)/m);
   });
 });

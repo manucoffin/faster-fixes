@@ -3,6 +3,7 @@ import {
   formatAttachmentLines,
   type MarkdownAttachment,
 } from "./format-attachments-markdown";
+import { quoteMarkdownInline, quoteMarkdownLines } from "./quote-markdown";
 
 type ConversationComment = Pick<
   CommentRead,
@@ -23,12 +24,9 @@ const VISIBILITY_LABELS: Record<ConversationComment["visibility"], string> = {
   reviewer: "Reply, shown to the Reviewer",
 };
 
-function quoteBody(body: string) {
-  return body
-    .trim()
-    .split("\n")
-    .map((line) => (line === "" ? ">" : `> ${line}`))
-    .join("\n");
+// A Member and the API are named by the Organization; a Reviewer is not.
+function formatAuthorName({ kind, name }: ConversationComment["author"]) {
+  return kind === "reviewer" ? quoteMarkdownInline(name) : `**${name}**`;
 }
 
 /**
@@ -51,9 +49,11 @@ export function formatConversationMarkdown(
     const { attachments } = comment;
     // A Comment of files alone has no text to quote.
     const body =
-      comment.body.trim() === "" ? [] : ["", quoteBody(comment.body)];
+      comment.body.trim() === ""
+        ? []
+        : ["", quoteMarkdownLines(comment.body.trim())];
     return [
-      `**${comment.author.name}** (${AUTHOR_KIND_LABELS[comment.author.kind]}) · ${VISIBILITY_LABELS[comment.visibility]} · ${comment.createdAt.toISOString()}${edited}`,
+      `${formatAuthorName(comment.author)} (${AUTHOR_KIND_LABELS[comment.author.kind]}) · ${VISIBILITY_LABELS[comment.visibility]} · ${comment.createdAt.toISOString()}${edited}`,
       ...body,
       ...(attachments.length > 0
         ? ["", "Attachments:", ...formatAttachmentLines(attachments)]

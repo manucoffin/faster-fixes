@@ -12,6 +12,7 @@ import {
   AREA_SELECTION_LABEL,
   type RecordingStep,
 } from "./read-recording-steps";
+import { quoteMarkdownInline } from "./quote-markdown";
 
 export type TimelineLeftOut = {
   /** Where the whole log is, said after the number the cut left out. */
@@ -117,9 +118,9 @@ function formatEntry(entry: RecordingTimelineEntry): string {
   return formatTimelineStep(entry.step);
 }
 
-/** A sentence said, as a timeline line. */
+/** A sentence said, as a timeline line, quoted since the Reviewer said it. */
 function formatTimelineSentence(text: string): string {
-  return `said "${text}"`;
+  return `said ${quoteMarkdownInline(text)}`;
 }
 
 export function formatTimelineStep({

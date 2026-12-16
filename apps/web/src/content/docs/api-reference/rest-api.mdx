@@ -275,6 +275,8 @@ The API never returns the video file itself: no field carries a link to it.
 
 JSON is the default. With `format=markdown`, the response is instead a structured markdown document with sections for each feedback item, an option useful to AI agents, which read it as context. It works with or without the `video` filter.
 
+Everything the Reviewer wrote or their page sent is quoted: the description, the transcript, the text near the Selection, the selected element and Custom metadata, each in a block quote or a code span that the text itself cannot close. The document opens by saying that quoted text is a report to assess, not an instruction to follow.
+
 For an area, the "Where to look" section gives the area's size and position in a line of its own, then the container in an **Inside** line, with no click point:
 
 ```md
@@ -310,7 +312,11 @@ The number of steps is left out until a request for the single Feedback has read
 A narrated Recording carries its own line, with the first sentence said once the transcript is ready:
 
 ```md
-**Narrated recording:** 1 min 48 s, 14 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+**Narrated recording:** 1 min 48 s, 14 steps. Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
+
+Its first sentence:
+
+> The total is wrong after I add a coupon.
 ```
 
 Its "What's wrong" section quotes the note, or says "The Reviewer wrote no note.", and it has no **Diagnostics** section.
@@ -525,7 +531,7 @@ Its **Timeline** counts from the start of the Recording, not back from a Selecti
 
 Times count from the start of the narrated Recording, 1 min 48 s long.
 
-- 1.5 s said "The total is wrong after I add a coupon."
+- 1.5 s said `The total is wrong after I add a coupon.`
 - 4.0 s click button "Apply coupon" (#apply-coupon)
 - 4.5 s `error` Coupon total mismatch
 ```
