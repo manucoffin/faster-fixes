@@ -242,6 +242,7 @@ model Feedback {
   comments        Comment[]
   activityEntries ActivityEntry[]
   attachments     Attachment[]
+  labels          FeedbackLabel[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])

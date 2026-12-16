@@ -12,6 +12,7 @@ import {
 import { parseAsString, useQueryState } from "nuqs";
 import { OrganizationGeneralTab } from "./general/organization-general-tab.client";
 import { LeaveOrganizationSection } from "./leave-organization/leave-organization-section.client";
+import { OrganizationLabelsTab } from "./labels/organization-labels-tab.client";
 import { InviteMemberButton } from "./members/invite-member-button.client";
 import { OrganizationMembersTab } from "./members/organization-members-tab.client";
 import { NotificationPreferences } from "./notification-preferences.client";
@@ -25,45 +26,61 @@ export function OrganizationTabs() {
 
   const showManagementTabs = canManageMembers(memberRole?.role ?? "");
 
-  if (!showManagementTabs) {
-    return (
-      <div className="flex flex-col gap-12">
-        <NotificationPreferences />
-
-        <DashboardSection
-          title="Leave organization"
-          description="Leave this organization if you no longer wish to be a member"
-          cardTitle="Leave organization"
-          cardClassName="lg:max-w-md"
-        >
-          <LeaveOrganizationSection />
-        </DashboardSection>
-      </div>
-    );
-  }
+  // A plain member has no Members or Notifications tab: their General tab
+  // holds their own notification settings and the way out. An address naming
+  // a tab they lack opens General.
+  const shownTab = showManagementTabs || tab === "labels" ? tab : "general";
 
   return (
-    <Tabs value={tab} onValueChange={setTab}>
+    <Tabs value={shownTab} onValueChange={setTab}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
+          {showManagementTabs && (
+            <TabsTrigger value="members">Members</TabsTrigger>
+          )}
+          {showManagementTabs && (
+            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+          )}
+          <TabsTrigger value="labels">Labels</TabsTrigger>
         </TabsList>
 
-        {tab === "members" && <InviteMemberButton />}
+        {shownTab === "members" && <InviteMemberButton />}
       </div>
 
       <TabsContent value="general" className="mt-6">
-        <OrganizationGeneralTab />
+        {showManagementTabs ? (
+          <OrganizationGeneralTab />
+        ) : (
+          <div className="flex flex-col gap-12">
+            <NotificationPreferences />
+
+            <DashboardSection
+              title="Leave organization"
+              description="Leave this organization if you no longer wish to be a member"
+              cardTitle="Leave organization"
+              cardClassName="lg:max-w-md"
+            >
+              <LeaveOrganizationSection />
+            </DashboardSection>
+          </div>
+        )}
       </TabsContent>
 
-      <TabsContent value="members" className="mt-6">
-        <OrganizationMembersTab />
-      </TabsContent>
+      {showManagementTabs && (
+        <TabsContent value="members" className="mt-6">
+          <OrganizationMembersTab />
+        </TabsContent>
+      )}
 
-      <TabsContent value="notifications" className="mt-6">
-        <NotificationPreferences />
+      {showManagementTabs && (
+        <TabsContent value="notifications" className="mt-6">
+          <NotificationPreferences />
+        </TabsContent>
+      )}
+
+      <TabsContent value="labels" className="mt-6">
+        <OrganizationLabelsTab />
       </TabsContent>
     </Tabs>
   );

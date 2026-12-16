@@ -39,6 +39,7 @@ model Organization {
   webhookEvents    WebhookEvent[]
 
   attachments Attachment[]
+  labels      Label[]
 
   apiV1DeprecationNotices ApiV1DeprecationNotice[]
 

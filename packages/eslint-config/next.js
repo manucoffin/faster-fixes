@@ -43,6 +43,9 @@ const schemaPurityOptions = {
     // The due date's calendar-day schema and its translation to the stored
     // value: the module imports nothing but `zod`.
     "/_domains/feedback/_helpers/feedback-due-date$",
+    // The Label palette, the name rule and the limits: the module imports
+    // nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-label$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
