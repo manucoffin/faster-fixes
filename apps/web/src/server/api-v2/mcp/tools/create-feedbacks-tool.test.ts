@@ -80,6 +80,7 @@ function storedRow(id: string, data: Record<string, unknown>) {
     recordingSteps: null,
     recordingStepsVersion: null,
     attachments: [],
+    labels: [],
     transcript: null,
     createdAt: (data.createdAt as Date | undefined) ?? new Date(),
     updatedAt: new Date("2026-12-14T10:00:00.000Z"),
@@ -281,6 +282,91 @@ describe("create_feedbacks", () => {
     const [text] = texts(result);
     expect(text).toMatch(/`feedbacks\.0\.comment`/);
     expect(text).toMatch(/`feedbacks\.0\.attachments`/);
+  });
+
+  describe("the triage fields of an item", () => {
+    const ALEX = { id: "member_alex" };
+    const BUG = { id: "label_bug" };
+
+    beforeEach(() => {
+      // Alex is the one Member, and Bug the one Label, of the Organization.
+      apiV2Prisma.member.findMany.mockImplementation(
+        async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.includes(ALEX.id) ? [ALEX] : [],
+      );
+      apiV2Prisma.label.findMany.mockImplementation(
+        async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.includes(BUG.id) ? [BUG] : [],
+      );
+    });
+
+    it("imports an item with its assignee, Labels, Priority and due date", async () => {
+      const result = await callCreate({
+        project: PROJECT_ID,
+        feedbacks: [
+          {
+            ...item(1),
+            assignee: ALEX.id,
+            labels: [BUG.id],
+            priority: "high",
+            due_date: "2026-12-18",
+          },
+        ],
+      });
+
+      expect(result.isError).toBeFalsy();
+      expect(apiV2Prisma.feedback.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            assigneeId: ALEX.id,
+            priority: 3,
+            dueDate: new Date("2026-12-18T00:00:00.000Z"),
+            labels: { create: [{ labelId: BUG.id }] },
+          }) as unknown,
+        }),
+      );
+    });
+
+    it("refuses an unknown Label on its item and place, with label_not_found, and imports nothing", async () => {
+      const result = await callCreate({
+        project: PROJECT_ID,
+        feedbacks: [item(1), { ...item(2), labels: [BUG.id, "label_x"] }],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(texts(result)[0]).toMatch(
+        /^- `feedbacks\.1\.labels\.1`: .*\(`label_not_found`\)$/m,
+      );
+      expect(stored).toHaveLength(0);
+    });
+
+    it("refuses an unknown Member on its item with member_not_found", async () => {
+      const result = await callCreate({
+        project: PROJECT_ID,
+        feedbacks: [{ ...item(1), assignee: "member_x" }],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(texts(result)[0]).toMatch(
+        /^- `feedbacks\.0\.assignee`: .*\(`member_not_found`\)$/m,
+      );
+      expect(stored).toHaveLength(0);
+    });
+
+    it("refuses a legacy token that sends one with insufficient_scope, and imports nothing", async () => {
+      seedApiTokenScopes(["feedbacks:create"]);
+
+      const result = await callCreate({
+        project: PROJECT_ID,
+        feedbacks: [{ ...item(1), priority: "urgent" }],
+      });
+
+      expect(result.isError).toBe(true);
+      const [text] = texts(result);
+      expect(text).toMatch(/Code: insufficient_scope/);
+      expect(text).toMatch(/`priority`/);
+      expect(stored).toHaveLength(0);
+    });
   });
 
   it("refuses more than 100 items", async () => {

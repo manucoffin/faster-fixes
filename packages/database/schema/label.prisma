@@ -1,0 +1,39 @@
+// A Label is a named, coloured mark the team puts on a Feedback (CONTEXT.md).
+// One list per Organization, shared by its Projects, 100 Labels at most: the
+// feedback domain's Label services hold that limit and the rules on the name.
+model Label {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // Trimmed, inner spaces collapsed, in the case the Member typed.
+  name           String
+  // `name` in lower case: unique per Organization, so "Bug" and "bug" are one
+  // Label even when two requests create them at once.
+  normalizedName String
+  // One name of the closed palette of the feedback domain, never a hex code.
+  color          String
+
+  feedbacks FeedbackLabel[]
+
+  @@unique([organizationId, normalizedName])
+  @@map("label")
+}
+
+// A Label put on a Feedback, 10 per Feedback at most. Removed with either
+// side: deleting a Label takes it off every Feedback without touching them.
+model FeedbackLabel {
+  createdAt DateTime @default(now())
+
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  labelId    String
+  label      Label    @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([feedbackId, labelId])
+  @@index([labelId])
+  @@map("feedback_label")
+}

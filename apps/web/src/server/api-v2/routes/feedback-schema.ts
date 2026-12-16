@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import {
   buildFeedbackLinkUrl,
+  FEEDBACK_PRIORITIES,
   FeedbackStatusEnum,
   type GetFeedbackOutput,
 } from "@/app/_domains/feedback";
@@ -220,6 +221,27 @@ export const FeedbackSchema = z
       description:
         "The files the Feedback was submitted with, oldest first, each with a signed `url` valid 5 minutes. Empty when there is none. Those of its Comments are on each Comment.",
     }),
+    assignee: z.string().nullable().openapi({
+      description:
+        "The id of the Member who handles the Feedback, as `listMembers` gives it; `null` when nobody does. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
+    labels: z.array(z.string()).openapi({
+      description:
+        "The ids of the Labels the team put on the Feedback, as `listLabels` gives them; empty when there is none. Their order means nothing. Internal to the team: a Reviewer never sees them.",
+      example: [],
+    }),
+    priority: z.enum(FEEDBACK_PRIORITIES).nullable().openapi({
+      description:
+        "How urgent the team judges the Feedback, most urgent first: `urgent`, `high`, `medium` or `low`; `null` when it has none. Independent of the order of its column on the board. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
+    due_date: z.string().nullable().openapi({
+      format: "date",
+      description:
+        "The day the team means to finish the Feedback by, as `YYYY-MM-DD`; `null` when it has none. A calendar date with no time and no time zone: it reads the same everywhere. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
     awaiting_reply: z.boolean().openapi({
       description:
         "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -330,14 +352,22 @@ export function serializeFeedback(
     item,
     project,
     reviewer,
+    assignee,
+    labels,
+    priority,
+    dueDate,
     updatedAt,
     awaitingReplySince,
     feedbackLinkParts,
     attachments,
   }: Pick<
     GetFeedbackOutput,
+    | "assignee"
     | "attachments"
+    | "dueDate"
     | "item"
+    | "labels"
+    | "priority"
     | "project"
     | "reviewer"
     | "updatedAt"
@@ -376,6 +406,10 @@ export function serializeFeedback(
     custom_metadata: item.customMetadata,
     recording: serializeRecording(item.recording),
     attachments: attachments.map(serializeAttachment),
+    assignee: assignee?.id ?? null,
+    labels: labels.map((label) => label.id),
+    priority,
+    due_date: dueDate,
     awaiting_reply: awaitingReplySince != null,
     awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
     feedback_link:

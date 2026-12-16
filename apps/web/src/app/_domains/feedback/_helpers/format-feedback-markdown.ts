@@ -32,6 +32,11 @@ import {
   readPageSelection,
 } from "./read-page-selection";
 import type { RecordingStep } from "./read-recording-steps";
+import { formatDueDate } from "./feedback-due-date";
+import {
+  type FeedbackPriority,
+  getFeedbackPriorityLabel,
+} from "./feedback-priority";
 import { quoteMarkdownInline, quoteMarkdownLines } from "./quote-markdown";
 
 // About 15,000 tokens: wider than an Issue's block, and under the output
@@ -94,6 +99,14 @@ export type FeedbackForMarkdown = {
 export type FeedbackMarkdownContext = {
   project: { id: string; name: string };
   reviewer: { name: string };
+  /** The Member the Feedback is assigned to; absent or `null` for nobody. */
+  assignee?: { id: string; name: string } | null;
+  /** The Labels on the Feedback; absent or empty for none. */
+  labels?: { id: string; name: string }[];
+  /** The Priority; absent or `null` for none. */
+  priority?: FeedbackPriority | null;
+  /** The due date as `YYYY-MM-DD`; absent or `null` for none. */
+  dueDate?: string | null;
   awaitingReplySince: Date | null;
 };
 
@@ -469,12 +482,34 @@ function renderFeedbackMarkdown(
 function contextLines({
   project,
   reviewer,
+  assignee,
+  labels,
+  priority,
+  dueDate,
   awaitingReplySince,
 }: FeedbackMarkdownContext): string[] {
   const lines = [
     `**Project:** ${collapseWhitespace(project.name)} (\`${project.id}\`)`,
     `**Reviewer:** ${quoteMarkdownInline(reviewer.name)}`,
   ];
+  // The team names its Members, so the name is not quoted, only kept on one line.
+  if (assignee) {
+    lines.push(
+      `**Assignee:** ${collapseWhitespace(assignee.name)} (\`${assignee.id}\`)`,
+    );
+  }
+  if (labels && labels.length > 0) {
+    const named = labels.map(
+      (label) => `${collapseWhitespace(label.name)} (\`${label.id}\`)`,
+    );
+    lines.push(`**Labels:** ${named.join(", ")}`);
+  }
+  if (priority) {
+    lines.push(`**Priority:** ${getFeedbackPriorityLabel(priority)}`);
+  }
+  if (dueDate) {
+    lines.push(`**Due date:** ${formatDueDate(dueDate)} (\`${dueDate}\`)`);
+  }
   if (awaitingReplySince) {
     lines.push(`**Awaiting reply:** since ${awaitingReplySince.toISOString()}`);
   }

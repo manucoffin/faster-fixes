@@ -84,6 +84,9 @@ const pageFeedbackRow = {
   customMetadata: { plan: "pro" },
   reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
   origin: "widget",
+  priority: null as number | null,
+  dueDate: null as Date | null,
+  labels: [] as { label: { id: string; name: string } }[],
   awaitingReplySince: null,
   video: null,
   recording: { key: "recording.json.gz" },
@@ -184,6 +187,10 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       },
       custom_metadata: { plan: "pro" },
       attachments: [],
+      assignee: null,
+      labels: [],
+      priority: null,
+      due_date: null,
       recording: {
         form: "automatic",
         duration_ms: 8000,
@@ -368,6 +375,146 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     const markdown = await response.text();
     expect(markdown).toContain("**Reviewer:** `Dana`\n\n");
     expect(markdown).not.toContain("Awaiting reply");
+    expect(markdown).not.toContain("Assignee");
+    expect(markdown).not.toContain("Priority");
+  });
+
+  const assignedRow = {
+    ...pageFeedbackRow,
+    assigneeId: "member_2",
+    assignee: {
+      id: "member_2",
+      user: { name: "Alex\nMartin", email: "alex@example.test" },
+    },
+  };
+
+  it("publishes the assignee by Member id", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ assignee: "member_2" });
+  });
+
+  it("names the assignee with their id in Markdown, on one line", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Reviewer:** `Dana`",
+        "**Assignee:** Alex Martin (`member_2`)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  const labelledRow = {
+    ...assignedRow,
+    labels: [
+      { label: { id: "label_2", name: "Checkout" } },
+      { label: { id: "label_1", name: "Bug\nfix" } },
+    ],
+  };
+
+  it("publishes the Labels by id", async () => {
+    seedFeedback(labelledRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(
+      ((await response.json()) as { labels: string[] }).labels.sort(),
+    ).toEqual(["label_1", "label_2"]);
+  });
+
+  it("names the Labels with their ids in Markdown after the assignee, on one line", async () => {
+    seedFeedback(labelledRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Assignee:** Alex Martin (`member_2`)",
+        "**Labels:** Bug fix (`label_1`), Checkout (`label_2`)",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("writes no Labels line in Markdown when the Feedback has none", async () => {
+    seedFeedback(assignedRow);
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).not.toContain("**Labels:**");
+  });
+
+  it("publishes the Priority by its word, never its stored number", async () => {
+    seedFeedback({ ...pageFeedbackRow, priority: 4 });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ priority: "urgent" });
+  });
+
+  it("gives the Priority in Markdown after the assignee", async () => {
+    seedFeedback({ ...assignedRow, priority: 3 });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      ["**Assignee:** Alex Martin (`member_2`)", "**Priority:** High", ""].join(
+        "\n",
+      ),
+    );
+  });
+
+  it("publishes the due date as a calendar date, never an instant", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      dueDate: new Date("2026-12-18T00:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ due_date: "2026-12-18" });
+  });
+
+  it("gives the due date in Markdown after the Priority", async () => {
+    seedFeedback({
+      ...assignedRow,
+      priority: 3,
+      dueDate: new Date("2026-12-18T00:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Priority:** High",
+        "**Due date:** Dec 18, 2026 (`2026-12-18`)",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("quotes a Reviewer's name that tries to leave its quotation", async () => {

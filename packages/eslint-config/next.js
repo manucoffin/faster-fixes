@@ -37,6 +37,15 @@ const schemaPurityOptions = {
     // The Comment visibility enum and body limit: the module imports nothing
     // but `zod`.
     "/_domains/feedback/_helpers/comment-visibility$",
+    // The Priority vocabulary and its translation to the stored number: the
+    // module imports nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-priority$",
+    // The due date's calendar-day schema and its translation to the stored
+    // value: the module imports nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-due-date$",
+    // The Label palette, the name rule and the limits: the module imports
+    // nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-label$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
@@ -381,6 +390,7 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/get-feedback-route.ts",
   "**/src/server/api-v2/routes/list-feedbacks-route.ts",
   "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-route.ts",
   "**/src/server/api-v2/routes/get-organization-route.ts",
   "**/src/server/api-v2/routes/list-videos-route.ts",
   "**/src/server/api-v2/routes/get-video-route.ts",
@@ -407,6 +417,11 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/update-reviewer-route.ts",
   "**/src/server/api-v2/routes/create-reviewer-link-route.ts",
   "**/src/server/api-v2/routes/create-reviewer-invite-route.ts",
+  "**/src/server/api-v2/routes/list-labels-route.ts",
+  "**/src/server/api-v2/routes/get-label-route.ts",
+  "**/src/server/api-v2/routes/create-label-route.ts",
+  "**/src/server/api-v2/routes/update-label-route.ts",
+  "**/src/server/api-v2/routes/delete-label-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

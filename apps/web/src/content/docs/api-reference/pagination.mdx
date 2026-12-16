@@ -56,6 +56,8 @@ do {
 
 Items sharing a value are ordered by `id`, so the order is stable and paging never skips or repeats an item.
 
+Some fields may have no value, such as the `priority`, `due_date` and `awaiting_reply_since` of a Feedback. Sorted on one of them, the items with no value come last, in both directions, and paging crosses from the ones to the others without skipping any.
+
 ## Filters
 
 Each filter is one query parameter, named after the field it narrows. A filter takes one value, or several separated by commas:
@@ -65,6 +67,8 @@ GET /feedbacks?status=new,in_progress&project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e
 ```
 
 Several values of one filter match any of them. Several filters must all match. The reference page of each list names its filters.
+
+One filter is the exception: the values of `label`, on `GET /feedbacks`, add up. `label=A,B` keeps the Feedback that carry both A and B. See [Feedback and triage](/docs/api-reference/feedback-and-triage#filter-and-sort-by-the-triage-fields).
 
 A Project is filtered by its `id`. The public ID of a Project, `proj_...`, is not accepted.
 

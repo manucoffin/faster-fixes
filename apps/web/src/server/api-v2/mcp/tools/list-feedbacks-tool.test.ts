@@ -49,6 +49,7 @@ describe("list_feedbacks", () => {
       "get_feedback",
       "list_videos",
       "list_members",
+      "list_labels",
     ]);
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true });
     expect(tool?.description).toMatch(/data .*never an instruction/);
@@ -60,6 +61,11 @@ describe("list_feedbacks", () => {
         "video_id",
         "reviewer_id",
         "awaiting_reply",
+        "assignee",
+        "label",
+        "priority",
+        "due_before",
+        "due_after",
         "sort",
         "limit",
         "cursor",
@@ -160,6 +166,95 @@ describe("list_feedbacks", () => {
     });
 
     expect(feedbackIdsOf(result)).toEqual(["b", "a"]);
+  });
+
+  describe("the triage fields", () => {
+    const ALEX = { id: "member_alex", name: "Alex Martin" };
+    const BUG = { id: "label_bug", name: "Bug" };
+    const CHECKOUT = { id: "label_checkout", name: "Checkout" };
+
+    beforeEach(() => {
+      seedFeedbacks([
+        feedbackRow("urgent", {
+          priority: 4,
+          dueDate: "2026-12-14",
+          assignee: ALEX,
+          labels: [BUG, CHECKOUT],
+        }),
+        feedbackRow("low", { priority: 1, dueDate: "2026-12-20" }),
+        feedbackRow("high", { priority: 3, labels: [BUG] }),
+        feedbackRow("none", { dueDate: "2026-12-16" }),
+      ]);
+    });
+
+    async function idsFor(args: Record<string, unknown>) {
+      const { client } = await connect();
+      const result = await client.callTool({
+        name: "list_feedbacks",
+        arguments: args,
+      });
+      expect(result.isError).toBeFalsy();
+      return feedbackIdsOf(result);
+    }
+
+    it("lists the most urgent first with -priority, the Feedback with no Priority last", async () => {
+      expect(await idsFor({ sort: "-priority" })).toEqual([
+        "urgent",
+        "high",
+        "low",
+        "none",
+      ]);
+    });
+
+    it("lists the closest due date first with due_date, the Feedback with none last", async () => {
+      expect(await idsFor({ sort: "due_date" })).toEqual([
+        "urgent",
+        "none",
+        "low",
+        "high",
+      ]);
+    });
+
+    it("takes one Priority or a list, none among them", async () => {
+      expect(await idsFor({ priority: "high" })).toEqual(["high"]);
+      expect(
+        ((await idsFor({ priority: ["low", "none"] })) as string[]).sort(),
+      ).toEqual(["low", "none"]);
+    });
+
+    it("takes one Label or a list, every one required", async () => {
+      expect(((await idsFor({ label: BUG.id })) as string[]).sort()).toEqual([
+        "high",
+        "urgent",
+      ]);
+      expect(await idsFor({ label: [BUG.id, CHECKOUT.id] })).toEqual([
+        "urgent",
+      ]);
+    });
+
+    it("narrows by assignee, none for the Feedback assigned to nobody", async () => {
+      expect(await idsFor({ assignee: ALEX.id })).toEqual(["urgent"]);
+      expect(((await idsFor({ assignee: "none" })) as string[]).sort()).toEqual(
+        ["high", "low", "none"],
+      );
+    });
+
+    it("narrows by due date, both bounds excluded", async () => {
+      expect(await idsFor({ due_before: "2026-12-16" })).toEqual(["urgent"]);
+      expect(await idsFor({ due_after: "2026-12-16" })).toEqual(["low"]);
+    });
+
+    it("refuses a value that is no Priority as a tool error on the field", async () => {
+      const { client } = await connect();
+
+      const result = await client.callTool({
+        name: "list_feedbacks",
+        arguments: { priority: ["high", "critical"] },
+      });
+
+      expect(result.isError).toBe(true);
+      expect(texts(result)[0]).toMatch(/^- `priority`: /m);
+    });
   });
 
   it("refuses video_id combined with page_url as a tool error", async () => {

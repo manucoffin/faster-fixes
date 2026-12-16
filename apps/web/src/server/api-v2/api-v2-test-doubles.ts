@@ -117,7 +117,15 @@ export const apiV2Prisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
-  member: { count: vi.fn(), findMany: vi.fn() },
+  member: { count: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
+  label: {
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
   rateLimit: { findMany: vi.fn(), findUnique: vi.fn() },
   emailCeilingUnit: { count: vi.fn(), create: vi.fn() },
   apiIdempotencyKey: {
@@ -625,8 +633,9 @@ type Comparison = {
   gt?: unknown;
   in?: unknown[];
   not?: unknown;
+  some?: Where;
 };
-type Where = Record<string, unknown> & { OR?: Where[] };
+type Where = Record<string, unknown> & { OR?: Where[]; AND?: Where[] };
 type Direction = "asc" | "desc";
 type Order = Direction | { sort: Direction; nulls: "first" | "last" };
 type FindManyArgs = {
@@ -635,9 +644,14 @@ type FindManyArgs = {
   take: number;
 };
 
+function comparable(value: unknown) {
+  if (value instanceof Date) return value.getTime();
+  return typeof value === "number" ? value : String(value);
+}
+
 function compare(a: unknown, b: unknown) {
-  const left = a instanceof Date ? a.getTime() : String(a);
-  const right = b instanceof Date ? b.getTime() : String(b);
+  const left = comparable(a);
+  const right = comparable(b);
   if (left === right) return 0;
   return left < right ? -1 : 1;
 }
@@ -647,19 +661,27 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     if (key === "OR") {
       return (condition as Where[]).some((branch) => matches(row, branch));
     }
+    if (key === "AND") {
+      return (condition as Where[]).every((branch) => matches(row, branch));
+    }
     const value = row[key] ?? null;
     if (condition === null) return value === null;
     if (condition instanceof Date || typeof condition !== "object") {
       return compare(value, condition) === 0;
     }
-    const { lt, gt, in: among, not } = condition as Comparison;
+    const { lt, gt, in: among, not, some } = condition as Comparison;
+    if (some) {
+      return (value as Record<string, unknown>[]).some((related) =>
+        matches(related, some),
+      );
+    }
     if (not === null) return value !== null;
     if (not !== undefined) return value !== null && compare(value, not) !== 0;
     if (among) return among.includes(value);
     // A comparison never matches a null, as in SQL.
     if (value === null) return false;
-    if (lt !== undefined) return compare(value, lt) < 0;
-    if (gt !== undefined) return compare(value, gt) > 0;
+    if (lt !== undefined && compare(value, lt) >= 0) return false;
+    if (gt !== undefined && compare(value, gt) <= 0) return false;
     return true;
   });
 }
@@ -959,6 +981,14 @@ type FeedbackRowOverrides = {
   updatedAt?: string;
   /** Omitted → not Awaiting reply. */
   awaitingReplySince?: string;
+  /** Omitted → assigned to nobody. */
+  assignee?: { id: string; name: string };
+  /** The stored number, 1 low to 4 urgent. Omitted → no Priority. */
+  priority?: number;
+  /** As `YYYY-MM-DD`. Omitted → no due date. */
+  dueDate?: string;
+  /** Omitted → no Label. */
+  labels?: { id: string; name: string }[];
 };
 
 /** A stored Feedback, as the list and read services select it. */
@@ -973,6 +1003,10 @@ export function feedbackRow(
     createdAt = "2026-11-04T09:00:00.000Z",
     updatedAt,
     awaitingReplySince,
+    assignee,
+    priority,
+    dueDate,
+    labels = [],
   }: FeedbackRowOverrides = {},
 ) {
   return {
@@ -1006,6 +1040,16 @@ export function feedbackRow(
     customMetadata: null,
     reviewerId,
     reviewer: { id: reviewerId, name: "Dana", linkGeneration: "gen_1" },
+    assigneeId: assignee?.id ?? null,
+    assignee: assignee
+      ? {
+          id: assignee.id,
+          user: { name: assignee.name, email: "member@example.test" },
+        }
+      : null,
+    labels: labels.map((label) => ({ labelId: label.id, label })),
+    priority: priority ?? null,
+    dueDate: dueDate ? new Date(`${dueDate}T00:00:00.000Z`) : null,
     origin: videoId ? "video" : "widget",
     awaitingReplySince: awaitingReplySince
       ? new Date(awaitingReplySince)
@@ -1069,4 +1113,154 @@ export function videoRow(
 
 export function seedVideos(rows: ReturnType<typeof videoRow>[]) {
   apiV2Prisma.video.findMany.mockImplementation(fakeKeysetFindMany(rows));
+}
+
+/** A stored Label of the default Organization unless said otherwise. */
+export function labelRow(
+  name: string,
+  {
+    id = `label_${name.toLowerCase()}`,
+    color = "red",
+    organizationId = ORGANIZATION_ID,
+    createdAt = "2026-12-01T09:00:00.000Z",
+    updatedAt = createdAt,
+  }: {
+    id?: string;
+    color?: string;
+    organizationId?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  } = {},
+) {
+  return {
+    id,
+    organizationId,
+    name,
+    normalizedName: name.toLowerCase(),
+    color,
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt),
+  };
+}
+
+type StoredLabelRow = ReturnType<typeof labelRow>;
+
+/** The Labels the fake database holds, written by the Label services. */
+export const labelRows: StoredLabelRow[] = [];
+
+/** Every equality and `not` of a Label `where`, as Postgres would read it. */
+function labelMatches(row: StoredLabelRow, where: Record<string, unknown>) {
+  return Object.entries(where).every(([key, condition]) => {
+    const value = row[key as keyof StoredLabelRow];
+    if (condition && typeof condition === "object" && "not" in condition) {
+      return value !== condition.not;
+    }
+    return value === condition;
+  });
+}
+
+/** The Label's columns a service selected. */
+function pickLabel(row: StoredLabelRow, select?: Record<string, boolean>) {
+  if (!select) return { ...row };
+  return Object.fromEntries(
+    Object.keys(select).map((key) => [key, row[key as keyof StoredLabelRow]]),
+  );
+}
+
+/**
+ * Stands in for the Label table: reads filter `labelRows`, a list page goes
+ * through the keyset fake, and writes change the rows in place.
+ */
+export function fakeLabelTable(rows: StoredLabelRow[] = []) {
+  labelRows.splice(0, labelRows.length, ...rows);
+  let created = 0;
+
+  apiV2Prisma.label.findMany.mockImplementation(
+    async (args: {
+      where: Record<string, unknown>;
+      orderBy?: Record<string, "asc" | "desc">[];
+      take?: number;
+      select?: Record<string, boolean>;
+    }) => {
+      if (args.orderBy && args.take !== undefined) {
+        const page = await fakeKeysetFindMany(labelRows)({
+          where: args.where,
+          orderBy: args.orderBy,
+          take: args.take,
+        });
+        return page.map((row) => pickLabel(row as StoredLabelRow, args.select));
+      }
+      return labelRows
+        .filter((row) => labelMatches(row, args.where))
+        .map((row) => pickLabel(row, args.select));
+    },
+  );
+  apiV2Prisma.label.findFirst.mockImplementation(
+    async ({
+      where,
+      select,
+    }: {
+      where: Record<string, unknown>;
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => labelMatches(label, where));
+      return row ? pickLabel(row, select) : null;
+    },
+  );
+  apiV2Prisma.label.findUnique.mockImplementation(
+    async ({
+      where,
+      select,
+    }: {
+      where: { id: string };
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => label.id === where.id);
+      return row ? pickLabel(row, select) : null;
+    },
+  );
+  apiV2Prisma.label.create.mockImplementation(
+    async ({
+      data,
+      select,
+    }: {
+      data: Omit<StoredLabelRow, "id" | "createdAt" | "updatedAt">;
+      select?: Record<string, boolean>;
+    }) => {
+      created += 1;
+      const row = labelRow(data.name, {
+        ...data,
+        id: `label_new_${created}`,
+        createdAt: "2026-12-16T10:00:00.000Z",
+      });
+      labelRows.push(row);
+      return pickLabel(row, select);
+    },
+  );
+  apiV2Prisma.label.update.mockImplementation(
+    async ({
+      where,
+      data,
+      select,
+    }: {
+      where: { id: string };
+      data: Partial<StoredLabelRow>;
+      select?: Record<string, boolean>;
+    }) => {
+      const row = labelRows.find((label) => label.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      Object.assign(row, data, {
+        updatedAt: new Date("2026-12-16T11:00:00.000Z"),
+      });
+      return pickLabel(row, select);
+    },
+  );
+  apiV2Prisma.label.deleteMany.mockImplementation(
+    async ({ where }: { where: { id: string } }) => {
+      const index = labelRows.findIndex((label) => label.id === where.id);
+      if (index === -1) return { count: 0 };
+      labelRows.splice(index, 1);
+      return { count: 1 };
+    },
+  );
 }

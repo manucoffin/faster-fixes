@@ -6,6 +6,7 @@ import {
   apiV2Prisma,
   apiV2Request,
   LEGACY_API_TOKEN,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -63,6 +64,9 @@ function storedRow(status: string) {
     customMetadata: null,
     reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
     origin: "widget",
+    priority: null as number | null,
+    dueDate: null as Date | null,
+    labels: [] as { label: { id: string; name: string } }[],
     awaitingReplySince: null as Date | null,
     replyAnsweredAt: null as Date | null,
     video: null,
@@ -493,6 +497,596 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(404);
       expect(stored.awaitingReplySince).not.toBeNull();
+    });
+  });
+
+  describe("assignee", () => {
+    const ALEX = {
+      id: "member_2",
+      userId: "user_2",
+      user: { name: "Alex Martin", email: "alex@example.test" },
+    };
+
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      // Only Alex is a Member of the token's Organization.
+      apiV2Prisma.member.findFirst.mockImplementation(
+        async ({ where }: { where: { id: string; organizationId: string } }) =>
+          where.id === ALEX.id && where.organizationId === ORGANIZATION_ID
+            ? ALEX
+            : null,
+      );
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: { assigneeId: string | null } }) => {
+          stored = {
+            ...stored,
+            ...data,
+            assignee: data.assigneeId === ALEX.id ? ALEX : null,
+          };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("hands the Feedback to a Member and answers it with its assignee", async () => {
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).assignee).toBe(ALEX.id);
+      expect(stored.assigneeId).toBe(ALEX.id);
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      await patchRequest({ assignee: ALEX.id });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.assignee_changed",
+          data: {
+            previousAssignee: null,
+            newAssignee: { id: "user_2", name: "Alex Martin" },
+          },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("assigns the Feedback to nobody with null", async () => {
+      stored = { ...stored, assigneeId: ALEX.id, assignee: ALEX };
+
+      const response = await patchRequest({ assignee: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).assignee).toBeNull();
+      expect(stored.assigneeId).toBeNull();
+    });
+
+    it("writes nothing when the Member is already the assignee", async () => {
+      stored = { ...stored, assigneeId: ALEX.id, assignee: ALEX };
+
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses an id that is no Member of the Organization with member_not_found on #/assignee", async () => {
+      const response = await patchRequest({ assignee: "member_elsewhere" });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/assignee",
+            code: "member_not_found",
+          }),
+        ],
+      });
+      expect(stored.assigneeId).toBeNull();
+    });
+
+    it("changes nothing, Status and Awaiting reply included, when the assignee is refused", async () => {
+      stored = {
+        ...stored,
+        awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
+      };
+
+      const response = await patchRequest({
+        status: "resolved",
+        awaiting_reply: false,
+        assignee: "member_elsewhere",
+      });
+
+      expect(response.status).toBe(400);
+      expect(stored.status).toBe("new");
+      expect(stored.awaitingReplySince).not.toBeNull();
+      expect(apiV2Prisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("sets the assignee and the Status in one request", async () => {
+      const response = await patchRequest({
+        status: "in_progress",
+        assignee: ALEX.id,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await readBody(response)).toMatchObject({
+        status: "in_progress",
+        assignee: ALEX.id,
+      });
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        assignee: ALEX.id,
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`assignee`");
+      expect(stored.assigneeId).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+
+    it("answers 404 for a Feedback outside the token's coverage", async () => {
+      seedApiToken(
+        apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
+      );
+
+      const response = await patchRequest({ assignee: ALEX.id });
+
+      expect(response.status).toBe(404);
+      expect(stored.assigneeId).toBeNull();
+    });
+  });
+
+  describe("priority", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          stored = { ...stored, ...data };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("sets the Priority and answers it by its word", async () => {
+      const response = await patchRequest({ priority: "urgent" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).priority).toBe("urgent");
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, priority: 3 };
+
+      await patchRequest({ priority: "low" });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.priority_changed",
+          data: { previousPriority: "high", newPriority: "low" },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes the Priority with null", async () => {
+      stored = { ...stored, priority: 3 };
+
+      const response = await patchRequest({ priority: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).priority).toBeNull();
+      expect(stored.priority).toBeNull();
+    });
+
+    it("writes nothing when the Feedback already has the Priority", async () => {
+      stored = { ...stored, priority: 2 };
+
+      const response = await patchRequest({ priority: "medium" });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a value that is no Priority with 400 on #/priority, and changes nothing", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        priority: "critical",
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/priority" })],
+      });
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("sets the Priority and the Status in one request, writing only the Priority as a triage field", async () => {
+      const response = await patchRequest({
+        status: "in_progress",
+        priority: "high",
+      });
+
+      expect(response.status).toBe(200);
+      expect(await readBody(response)).toMatchObject({
+        status: "in_progress",
+        priority: "high",
+      });
+      expect(apiV2Prisma.feedback.update).toHaveBeenCalledWith({
+        where: { id: FEEDBACK_ID },
+        data: { priority: 3 },
+      });
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        priority: "high",
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`priority`");
+      expect(stored.priority).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+  });
+
+  describe("due_date", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          stored = { ...stored, ...data };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("sets the due date and answers it as YYYY-MM-DD", async () => {
+      const response = await patchRequest({ due_date: "2026-12-18" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2026-12-18");
+      expect(stored.dueDate).toEqual(new Date("2026-12-18T00:00:00.000Z"));
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      await patchRequest({ due_date: "2026-12-18" });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.due_date_changed",
+          data: { previousDueDate: "2026-12-11", newDueDate: "2026-12-18" },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes the due date with null", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      const response = await patchRequest({ due_date: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBeNull();
+      expect(stored.dueDate).toBeNull();
+    });
+
+    it("accepts a date in the past", async () => {
+      const response = await patchRequest({ due_date: "2020-01-31" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2020-01-31");
+    });
+
+    it.each(["2026-02-30", "2026-12-18T10:00:00Z", "18/12/2026", 20261218])(
+      "refuses %s with 400 on #/due_date, and changes nothing",
+      async (dueDate) => {
+        const response = await patchRequest({
+          status: "resolved",
+          due_date: dueDate,
+        });
+
+        expect(response.status).toBe(400);
+        expect(await readBody(response)).toMatchObject({
+          code: "validation_failed",
+          errors: [expect.objectContaining({ pointer: "#/due_date" })],
+        });
+        expect(stored.status).toBe("new");
+        expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps the due date when the Status changes", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      const response = await patchRequest({ status: "resolved" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2026-12-11");
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        due_date: "2026-12-18",
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`due_date`");
+      expect(stored.dueDate).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+  });
+
+  describe("labels", () => {
+    const BUG = { id: "label_bug", name: "Bug" };
+    const COPY = { id: "label_copy", name: "Copy" };
+    /** Eleven Labels of the Organization, one more than a Feedback carries. */
+    const MANY = Array.from({ length: 11 }, (_, index) => ({
+      id: `label_${index}`,
+      name: `Label ${index}`,
+    }));
+    const ORGANIZATION_LABELS = [BUG, COPY, ...MANY];
+
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.label.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID
+            ? ORGANIZATION_LABELS.filter((label) =>
+                where.id.in.includes(label.id),
+              )
+            : [],
+      );
+      // The nested write on the join rows, applied to the stored Feedback.
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({
+          data: { labels, ...data },
+        }: {
+          data: Record<string, unknown> & {
+            labels?: {
+              deleteMany: { labelId: { in: string[] } };
+              create: { labelId: string }[];
+            };
+          };
+        }) => {
+          const current = stored.labels as { label: { id: string } }[];
+          const kept = labels
+            ? current.filter(
+                ({ label }) => !labels.deleteMany.labelId.in.includes(label.id),
+              )
+            : current;
+          const added = (labels?.create ?? []).map(({ labelId }) => ({
+            label: ORGANIZATION_LABELS.find((label) => label.id === labelId)!,
+          }));
+          stored = { ...stored, ...data, labels: [...kept, ...added] };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    function storedLabelIds() {
+      return (stored.labels as { label: { id: string } }[])
+        .map(({ label }) => label.id)
+        .sort();
+    }
+
+    it("replaces the whole list and answers the Labels by id", async () => {
+      stored = { ...stored, labels: [{ label: COPY }] };
+
+      const response = await patchRequest({ labels: [BUG.id] });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([BUG.id]);
+      expect(storedLabelIds()).toEqual([BUG.id]);
+    });
+
+    it("records what was added and removed in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, labels: [{ label: COPY }] };
+
+      await patchRequest({ labels: [BUG.id] });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.labels_changed",
+          data: { added: [BUG], removed: [COPY] },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes them all with []", async () => {
+      stored = { ...stored, labels: [{ label: BUG }, { label: COPY }] };
+
+      const response = await patchRequest({ labels: [] });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([]);
+      expect(storedLabelIds()).toEqual([]);
+    });
+
+    it("counts a repeated id once", async () => {
+      const response = await patchRequest({
+        labels: [BUG.id, BUG.id, COPY.id],
+      });
+
+      expect(response.status).toBe(200);
+      expect(storedLabelIds()).toEqual([BUG.id, COPY.id]);
+    });
+
+    it("writes nothing when the Feedback already carries the same Labels", async () => {
+      stored = { ...stored, labels: [{ label: BUG }, { label: COPY }] };
+
+      const response = await patchRequest({ labels: [COPY.id, BUG.id] });
+
+      expect(response.status).toBe(200);
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses null with 400 on #/labels, and changes nothing", async () => {
+      stored = { ...stored, labels: [{ label: BUG }] };
+
+      const response = await patchRequest({ labels: null });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/labels" })],
+      });
+      expect(storedLabelIds()).toEqual([BUG.id]);
+    });
+
+    it("refuses an id that is no Label of the Organization with label_not_found on its pointer, and changes nothing, Status included", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        labels: [BUG.id, "label_elsewhere"],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/labels/1",
+            code: "label_not_found",
+          }),
+        ],
+      });
+      expect(storedLabelIds()).toEqual([]);
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("refuses an eleventh Label with 400 on #/labels, and changes nothing, Status included", async () => {
+      const response = await patchRequest({
+        status: "resolved",
+        labels: MANY.map((label) => label.id),
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "#/labels" })],
+      });
+      expect(storedLabelIds()).toEqual([]);
+      expect(stored.status).toBe("new");
+      expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts ten Labels", async () => {
+      const ten = MANY.slice(0, 10).map((label) => label.id);
+
+      const response = await patchRequest({ labels: ten });
+
+      expect(response.status).toBe(200);
+      expect(storedLabelIds()).toEqual([...ten].sort());
+    });
+
+    it("keeps the Labels when the Status changes", async () => {
+      stored = { ...stored, labels: [{ label: BUG }] };
+
+      const response = await patchRequest({ status: "resolved" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).labels).toEqual([BUG.id]);
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        labels: [BUG.id],
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`labels`");
+      expect(storedLabelIds()).toEqual([]);
+      expect(stored.status).toBe("new");
     });
   });
 });

@@ -5,6 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { cn } from "@workspace/ui/lib/utils";
 import { formatDistanceToNow } from "date-fns";
+import { toLocalCalendarDay } from "@/app/_domains/feedback/_helpers/feedback-due-date";
 import { getWaitingDays, isWaitingTooLong } from "../../_helpers/board-summary";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
@@ -16,6 +17,7 @@ import {
   TrackerChips,
   WaitingChip,
 } from "./kanban-card-parts";
+import { CardLabels, CardTriageHead } from "./kanban-card-triage";
 
 type FeedbackItem = ListFeedbackOutput[number];
 
@@ -117,6 +119,8 @@ function KanbanCardView({
         />
 
         <div className="min-w-0 flex-1">
+          <CardTriageHead feedback={feedback} today={toLocalCalendarDay(now)} />
+
           <FeedbackTitleText
             className="line-clamp-3 text-sm leading-snug"
             text={feedback.description}
@@ -137,6 +141,8 @@ function KanbanCardView({
               </p>
             )
           )}
+
+          <CardLabels labels={feedback.labels} />
 
           {(isWaiting || hasTracker || narratedDurationMs !== null) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">

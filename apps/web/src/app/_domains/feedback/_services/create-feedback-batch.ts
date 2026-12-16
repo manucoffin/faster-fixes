@@ -13,15 +13,27 @@ import {
   BatchItemAttachmentError,
 } from "../_helpers/attachment-refusal";
 import { readPageSelection } from "../_helpers/read-page-selection";
+import {
+  BatchItemTriageError,
+  isTriageRefusal,
+} from "../_helpers/triage-refusal";
 import type { FeedbackStatus } from "../_types/feedback-status";
 import { assertAttachable, attachAttachments } from "./_attachment-attach";
+import {
+  type FeedbackTriageAtCreation,
+  readTriageReferences,
+  toTriageCreateData,
+} from "./_triage-at-creation";
 import {
   DEFAULT_IMPORT_REVIEWER_NAME,
   upsertImportReviewer,
 } from "./upsert-import-reviewer";
 
-/** One imported Feedback, as v1 and v2 both hand it over once parsed. */
-export type FeedbackBatchItem = {
+/**
+ * One imported Feedback, as v1 and v2 both hand it over once parsed. Only v2
+ * carries the triage fields.
+ */
+export type FeedbackBatchItem = FeedbackTriageAtCreation & {
   /** May be empty when the item carries at least one Attachment. */
   description: string;
   pageUrl: string;
@@ -96,6 +108,7 @@ export async function createFeedbackBatch(
 
   const uploader = { kind: "api" as const, apiTokenId: apiToken.id };
   await assertBatchAttachable(db, { items, uploader, organizationId });
+  const triageData = await readBatchTriage(db, organizationId, items);
 
   // Reject the whole batch upfront if it would cross the plan limit, so the
   // caller can split or upgrade rather than landing in a half-imported state.
@@ -126,8 +139,9 @@ export async function createFeedbackBatch(
   const created = await db.$transaction(
     async (tx) => {
       const rows = [];
-      for (const item of items) {
+      for (const [itemIndex, item] of items.entries()) {
         const row = await createImportedFeedback(tx, item, {
+          triage: triageData[itemIndex],
           projectId,
           reviewerId: reviewer.id,
           source,
@@ -166,11 +180,13 @@ function createImportedFeedback(
   tx: Pick<Prisma.TransactionClient, "feedback">,
   item: FeedbackBatchItem,
   {
+    triage,
     projectId,
     reviewerId,
     source,
     apiToken,
   }: {
+    triage: ReturnType<typeof toTriageCreateData> | undefined;
     projectId: string;
     reviewerId: string;
     source: string | undefined;
@@ -201,6 +217,8 @@ function createImportedFeedback(
       viewportHeight: item.viewportHeight,
       metadata: hasMetadata ? metadata : undefined,
       createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
+      // No entry of their own: `feedback.created` is enough.
+      ...triage,
       activityEntries: {
         create: {
           ...toActivityEntryRow(
@@ -221,6 +239,28 @@ function createImportedFeedback(
       pageUrl: true,
       createdAt: true,
     },
+  });
+}
+
+/**
+ * Checks every item's triage fields against the Organization before anything
+ * is written, so one bad value rejects the whole batch, pointed at by item.
+ */
+async function readBatchTriage(
+  db: Pick<typeof prisma, "member" | "label">,
+  organizationId: string,
+  items: FeedbackBatchItem[],
+) {
+  const references = await readTriageReferences(db, organizationId, items);
+  return items.map((item, itemIndex) => {
+    try {
+      return toTriageCreateData(item, references);
+    } catch (error) {
+      if (isTriageRefusal(error)) {
+        throw new BatchItemTriageError(error, itemIndex);
+      }
+      throw error;
+    }
   });
 }
 

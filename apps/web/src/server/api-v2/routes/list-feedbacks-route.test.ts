@@ -472,4 +472,227 @@ describe("GET /api/v2/feedbacks", () => {
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
     });
   });
+
+  describe("triage fields", () => {
+    const BUG = { id: "label_bug", name: "Bug" };
+    const CHECKOUT = { id: "label_checkout", name: "Checkout" };
+    const COPY = { id: "label_copy", name: "Copy" };
+    const ALEX = { id: "member_alex", name: "Alex" };
+    const SAM = { id: "member_sam", name: "Sam" };
+
+    // Priorities as stored: 1 low to 4 urgent.
+    const rows = () => [
+      feedbackRow("urgent_due_10", {
+        priority: 4,
+        dueDate: "2026-12-10",
+        assignee: ALEX,
+        labels: [BUG, CHECKOUT],
+      }),
+      feedbackRow("low_due_20", {
+        priority: 1,
+        dueDate: "2026-12-20",
+        assignee: SAM,
+        labels: [BUG],
+      }),
+      feedbackRow("high_due_16", {
+        priority: 3,
+        dueDate: "2026-12-16",
+        labels: [CHECKOUT, COPY],
+      }),
+      feedbackRow("untriaged_a"),
+      feedbackRow("medium_undated", { priority: 2, assignee: ALEX }),
+      feedbackRow("untriaged_b"),
+    ];
+
+    async function readAll(query: string) {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const { response, body }: { response: Response; body: ListBody } =
+          await list(`${query}&limit=2${cursor ? `&cursor=${cursor}` : ""}`);
+        expect(response.status).toBe(200);
+        seen.push(...ids(body));
+        cursor = body.next_cursor;
+      } while (cursor);
+      return seen;
+    }
+
+    beforeEach(() => {
+      seedFeedbacks(rows());
+    });
+
+    it("narrows to the Feedback of one Member, or of nobody with none", async () => {
+      expect(
+        ids((await list(`?assignee=${ALEX.id}&sort=created_at`)).body).sort(),
+      ).toEqual(["medium_undated", "urgent_due_10"]);
+      expect(
+        ids((await list("?assignee=none&sort=created_at")).body).sort(),
+      ).toEqual(["high_due_16", "untriaged_a", "untriaged_b"]);
+    });
+
+    it("requires every Label given, not any of them", async () => {
+      expect(ids((await list(`?label=${BUG.id}`)).body).sort()).toEqual([
+        "low_due_20",
+        "urgent_due_10",
+      ]);
+      expect(ids((await list(`?label=${BUG.id},${CHECKOUT.id}`)).body)).toEqual(
+        ["urgent_due_10"],
+      );
+    });
+
+    it("matches nothing for an unknown Member or Label, without an error", async () => {
+      const member = await list("?assignee=member_elsewhere");
+      expect(member.response.status).toBe(200);
+      expect(ids(member.body)).toEqual([]);
+
+      const label = await list(`?label=${BUG.id},label_elsewhere`);
+      expect(label.response.status).toBe(200);
+      expect(ids(label.body)).toEqual([]);
+    });
+
+    it("takes several Priorities, any of, none included", async () => {
+      expect(ids((await list("?priority=urgent,high")).body).sort()).toEqual([
+        "high_due_16",
+        "urgent_due_10",
+      ]);
+      expect(ids((await list("?priority=low,none")).body).sort()).toEqual([
+        "low_due_20",
+        "untriaged_a",
+        "untriaged_b",
+      ]);
+    });
+
+    it("answers 400 on the parameter to an unknown Priority", async () => {
+      expect(await problemCode("?priority=high,critical")).toMatchObject({
+        status: 400,
+        code: "validation_failed",
+        errors: [expect.objectContaining({ pointer: "?priority.1" })],
+      });
+    });
+
+    it("excludes the given days, and never matches a Feedback with no due date", async () => {
+      expect(ids((await list("?due_before=2026-12-16")).body)).toEqual([
+        "urgent_due_10",
+      ]);
+      expect(ids((await list("?due_after=2026-12-16")).body)).toEqual([
+        "low_due_20",
+      ]);
+      expect(
+        ids((await list("?due_after=2026-12-09&due_before=2026-12-20")).body),
+      ).toEqual(expect.arrayContaining(["urgent_due_10", "high_due_16"]));
+      expect(
+        ids((await list("?due_after=2026-12-09&due_before=2026-12-20")).body),
+      ).toHaveLength(2);
+    });
+
+    it("answers 400 on the parameter to an impossible date or a time", async () => {
+      for (const query of [
+        "?due_before=2026-02-30",
+        "?due_after=2026-12-16T00:00:00Z",
+      ]) {
+        const parameter = query.slice(0, query.indexOf("="));
+        expect(await problemCode(query)).toMatchObject({
+          status: 400,
+          code: "validation_failed",
+          errors: [expect.objectContaining({ pointer: parameter })],
+        });
+      }
+    });
+
+    it("combines the triage filters with the Status", async () => {
+      seedFeedbacks([
+        ...rows(),
+        feedbackRow("resolved_late", {
+          status: "resolved",
+          dueDate: "2026-12-01",
+        }),
+      ]);
+
+      expect(
+        ids((await list("?due_before=2026-12-16&status=new,in_progress")).body),
+      ).toEqual(["urgent_due_10"]);
+    });
+
+    it("sorts the most urgent first with -priority, the Feedback with no Priority last", async () => {
+      const { body } = await list("?sort=-priority");
+
+      expect(ids(body)).toEqual([
+        "urgent_due_10",
+        "high_due_16",
+        "medium_undated",
+        "low_due_20",
+        "untriaged_b",
+        "untriaged_a",
+      ]);
+    });
+
+    it("sorts the least urgent first with priority, the Feedback with no Priority still last", async () => {
+      const { body } = await list("?sort=priority");
+
+      expect(ids(body)).toEqual([
+        "low_due_20",
+        "medium_undated",
+        "high_due_16",
+        "urgent_due_10",
+        "untriaged_a",
+        "untriaged_b",
+      ]);
+    });
+
+    it("sorts the closest due date first, the Feedback with no due date last in both directions", async () => {
+      expect(ids((await list("?sort=due_date")).body)).toEqual([
+        "urgent_due_10",
+        "high_due_16",
+        "low_due_20",
+        "medium_undated",
+        "untriaged_a",
+        "untriaged_b",
+      ]);
+      expect(ids((await list("?sort=-due_date")).body)).toEqual([
+        "low_due_20",
+        "high_due_16",
+        "urgent_due_10",
+        "untriaged_b",
+        "untriaged_a",
+        "medium_undated",
+      ]);
+    });
+
+    it("pages through both sorts in both directions, across the Feedback with no value", async () => {
+      for (const sort of ["priority", "-priority", "due_date", "-due_date"]) {
+        seedFeedbacks(rows());
+        const whole = ids((await list(`?sort=${sort}`)).body);
+
+        expect(await readAll(`?sort=${sort}`)).toEqual(whole);
+      }
+    });
+
+    it("carries no stored number in the cursor", async () => {
+      const { body } = await list("?sort=-priority&limit=1");
+      const payload = JSON.parse(
+        Buffer.from(body.next_cursor ?? "", "base64url").toString("utf8"),
+      ) as { v: string };
+
+      expect(payload.v).toBe("urgent");
+    });
+
+    it("answers invalid_cursor to a cursor sent with other values of the triage filters", async () => {
+      for (const [first, second] of [
+        [`assignee=${ALEX.id}`, "assignee=none"],
+        [`label=${BUG.id}`, `label=${BUG.id},${CHECKOUT.id}`],
+        ["priority=high,urgent", "priority=urgent"],
+        ["due_before=2026-12-20", "due_before=2026-12-21"],
+        ["due_after=2026-12-01", "due_after=2026-12-02"],
+        ["sort=priority", "sort=due_date"],
+      ]) {
+        seedFeedbacks(rows());
+        const { body } = await list(`?${first}&limit=1`);
+        expect(body.next_cursor).not.toBeNull();
+
+        expect(
+          await problemCode(`?${second}&limit=1&cursor=${body.next_cursor}`),
+        ).toMatchObject({ status: 400, code: "invalid_cursor" });
+      }
+    });
+  });
 });

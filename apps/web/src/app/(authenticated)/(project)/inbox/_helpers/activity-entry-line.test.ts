@@ -108,6 +108,78 @@ describe("describeActivityEntry", () => {
     );
   });
 
+  it("says how the Priority changed, by its words", () => {
+    const priorityChange = (
+      previousPriority: "urgent" | "high" | "medium" | "low" | null,
+      newPriority: "urgent" | "high" | "medium" | "low" | null,
+    ): ConversationActivityEntry => ({
+      id: "p",
+      type: "feedback.priority_changed",
+      data: { previousPriority, newPriority },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(priorityChange(null, "high"))).toBe(
+      "Priority set to High by Sam Lee",
+    );
+    expect(describeActivityEntry(priorityChange("high", "low"))).toBe(
+      "Priority changed from High to Low by Sam Lee",
+    );
+    expect(describeActivityEntry(priorityChange("urgent", null))).toBe(
+      "Priority removed by Sam Lee",
+    );
+  });
+
+  it("says how the due date changed, as a calendar date", () => {
+    const dueDateChange = (
+      previousDueDate: string | null,
+      newDueDate: string | null,
+    ): ConversationActivityEntry => ({
+      id: "d",
+      type: "feedback.due_date_changed",
+      data: { previousDueDate, newDueDate },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(dueDateChange(null, "2026-12-16"))).toBe(
+      "Due date set to Dec 16, 2026 by Sam Lee",
+    );
+    expect(
+      describeActivityEntry(dueDateChange("2026-12-16", "2027-01-08")),
+    ).toBe("Due date changed from Dec 16, 2026 to Jan 8, 2027 by Sam Lee");
+    expect(describeActivityEntry(dueDateChange("2026-12-16", null))).toBe(
+      "Due date removed by Sam Lee",
+    );
+  });
+
+  it("says which Labels were added and removed, by the names they had then", () => {
+    const bug = { id: "label_bug", name: "Bug" };
+    const checkout = { id: "label_checkout", name: "Checkout" };
+    const copy = { id: "label_copy", name: "Copy" };
+    const labelsChange = (
+      added: { id: string; name: string }[],
+      removed: { id: string; name: string }[],
+    ): ConversationActivityEntry => ({
+      id: "l",
+      type: "feedback.labels_changed",
+      data: { added, removed },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(labelsChange([bug, checkout], []))).toBe(
+      "Labels added: Bug, Checkout by Sam Lee",
+    );
+    expect(describeActivityEntry(labelsChange([], [copy]))).toBe(
+      "Labels removed: Copy by Sam Lee",
+    );
+    expect(describeActivityEntry(labelsChange([bug], [copy]))).toBe(
+      "Labels added: Bug; Labels removed: Copy by Sam Lee",
+    );
+  });
+
   it("says the Description was edited, never what it says", () => {
     expect(
       describeActivityEntry({
@@ -188,7 +260,7 @@ describe("describeActivityEntry", () => {
 
   it("says where a Feedback came from", () => {
     const created = (
-      origin: "widget" | "video" | "import",
+      origin: "widget" | "video" | "import" | "api",
       actor: ConversationActivityEntry["actor"],
     ): ConversationActivityEntry => ({
       id: "c",
@@ -210,6 +282,11 @@ describe("describeActivityEntry", () => {
         created("import", { kind: "api", name: "Migration script" }),
       ),
     ).toBe("Imported via API · Migration script");
+    expect(
+      describeActivityEntry(
+        created("api", { kind: "api", name: "Support desk" }),
+      ),
+    ).toBe("Created through the API · Support desk");
   });
 });
 

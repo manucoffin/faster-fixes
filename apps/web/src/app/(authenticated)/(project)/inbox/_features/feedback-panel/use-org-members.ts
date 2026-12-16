@@ -35,5 +35,8 @@ export function useOrgMembers() {
       | string
       | undefined) ?? null;
 
-  return { members, currentMemberId };
+  // Until then, `members` is empty for want of a read, not of Members.
+  const areMembersLoaded = !!activeOrg;
+
+  return { members, currentMemberId, areMembersLoaded };
 }

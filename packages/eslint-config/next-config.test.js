@@ -129,6 +129,9 @@ describe("the schema rules wiring", () => {
       "^@/app/_domains/feedback$",
       "/_domains/project/_helpers/normalize-domain$",
       "/_domains/feedback/_helpers/comment-visibility$",
+      "/_domains/feedback/_helpers/feedback-priority$",
+      "/_domains/feedback/_helpers/feedback-due-date$",
+      "/_domains/feedback/_helpers/feedback-label$",
       "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
       "^@/app/_domains/subscription$",
     ]);
@@ -176,6 +179,18 @@ describe("the schema rules wiring", () => {
       [
         "src/app/_domains/feedback/_services/create-comment.schema.ts",
         "../_helpers/comment-visibility",
+      ],
+      [
+        "src/app/_domains/feedback/_services/update-feedback-triage.schema.ts",
+        "../_helpers/feedback-priority",
+      ],
+      [
+        "src/app/_domains/feedback/_services/update-feedback-triage.schema.ts",
+        "../_helpers/feedback-due-date",
+      ],
+      [
+        "src/app/_domains/feedback/_services/create-label.schema.ts",
+        "../_helpers/feedback-label",
       ],
       [
         "src/app/_domains/webhooks/_services/create-webhook-endpoint.schema.ts",
@@ -554,6 +569,7 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/get-feedback-route.ts",
       "**/src/server/api-v2/routes/list-feedbacks-route.ts",
       "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+      "**/src/server/api-v2/routes/create-feedback-route.ts",
       "**/src/server/api-v2/routes/get-organization-route.ts",
       "**/src/server/api-v2/routes/list-videos-route.ts",
       "**/src/server/api-v2/routes/get-video-route.ts",
@@ -580,6 +596,11 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/update-reviewer-route.ts",
       "**/src/server/api-v2/routes/create-reviewer-link-route.ts",
       "**/src/server/api-v2/routes/create-reviewer-invite-route.ts",
+      "**/src/server/api-v2/routes/list-labels-route.ts",
+      "**/src/server/api-v2/routes/get-label-route.ts",
+      "**/src/server/api-v2/routes/create-label-route.ts",
+      "**/src/server/api-v2/routes/update-label-route.ts",
+      "**/src/server/api-v2/routes/delete-label-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
@@ -649,6 +670,7 @@ describe("the server folder import lock", () => {
       "src/server/api-v2/routes/get-feedback-route.ts",
       "src/server/api-v2/routes/list-feedbacks-route.ts",
       "src/server/api-v2/routes/create-feedback-batch-route.ts",
+      "src/server/api-v2/routes/create-feedback-route.ts",
       "src/server/api-v2/routes/get-organization-route.ts",
       "src/server/api-v2/routes/list-videos-route.ts",
       "src/server/api-v2/routes/get-video-route.ts",

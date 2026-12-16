@@ -2,6 +2,8 @@ import type { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 
 import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
+import { readStoredDueDate } from "../_helpers/feedback-due-date";
+import { readStoredPriority } from "../_helpers/feedback-priority";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import {
   parentAttachmentsSelect,
@@ -16,6 +18,10 @@ import { refreshFeedbackRecording } from "./refresh-feedback-recording";
 export const feedbackReadInclude = {
   project: { select: { id: true, name: true } },
   reviewer: { select: { id: true, name: true, linkGeneration: true } },
+  assignee: {
+    select: { id: true, user: { select: { name: true, email: true } } },
+  },
+  labels: { select: { label: { select: { id: true, name: true } } } },
   video: { select: { title: true } },
   screenshot: {
     select: {
@@ -69,6 +75,21 @@ export async function toFeedbackRead(
     // Nor these: v2 publishes the Attachments of the Feedback itself.
     attachments,
     reviewer: { id: feedback.reviewer.id, name: feedback.reviewer.name },
+    // Nor this: v2 publishes the assignee, a Member, by id and names them in
+    // its Markdown.
+    assignee: feedback.assignee && {
+      id: feedback.assignee.id,
+      name: feedback.assignee.user.name || feedback.assignee.user.email,
+    },
+    // Nor these: v2 publishes the Labels by id and names them in its
+    // Markdown, by name so the order is stable.
+    labels: feedback.labels
+      .map(({ label }) => label)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    // Nor this: v2 publishes the Priority as its word.
+    priority: readStoredPriority(feedback.priority),
+    // Nor this: v2 publishes the due date as `YYYY-MM-DD`.
+    dueDate: readStoredDueDate(feedback.dueDate),
     updatedAt: feedback.updatedAt,
     // Nor these: v2 publishes Awaiting reply, the oldest unanswered Reply.
     awaitingReplySince: feedback.awaitingReplySince,

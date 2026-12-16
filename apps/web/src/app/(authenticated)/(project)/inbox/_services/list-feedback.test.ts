@@ -23,6 +23,7 @@ const baseRow = {
   viewportHeight: null,
   reviewer: { id: "reviewer_1", name: "Ada" },
   assignee: null,
+  labels: [],
   screenshot: null,
   metadata: null,
   customMetadata: null,
@@ -105,6 +106,20 @@ describe("listFeedback", () => {
       frameWidth: 0.3,
       frameHeight: 0.4,
     });
+  });
+
+  it("carries the Labels of each Feedback with their name and colour", async () => {
+    const bug = { id: "label_bug", name: "Bug", color: "red" };
+    const [labelled, unlabelled] = await listFeedback(
+      input,
+      fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
+        { ...pageRow, labels: [{ label: bug }] },
+        { ...pageRow, id: "other" },
+      ]),
+    );
+
+    expect(labelled?.labels).toEqual([bug]);
+    expect(unlabelled?.labels).toEqual([]);
   });
 
   it("carries nulls for the video fields on a page Feedback", async () => {

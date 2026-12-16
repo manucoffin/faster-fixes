@@ -41,6 +41,7 @@ export function prismaWebhookEventStore(
           eventTypes: true,
           coversAllProjects: true,
           disabledAt: true,
+          payloadVersion: true,
           projects: { select: { projectId: true } },
         },
       });

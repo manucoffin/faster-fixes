@@ -106,6 +106,11 @@ const listedFeedbackRow = {
   ...createdFeedbackRow,
   attachments: [],
   screenshot: { key: "shot.png", provider: "r2", bucket: STORAGE_BUCKET },
+  // Triaged: the Widget's list carries none of the team's fields.
+  assigneeId: "member_1",
+  priority: 4,
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
 };
 
 function submitRequest(body: BodyInit, overrides = {}) {

@@ -67,6 +67,7 @@ function feedbackRow(overrides: Record<string, unknown> = {}) {
     reviewer: { id: "reviewer_1", name: "Client" },
     video: { title: "Launch cut" },
     assignee: null,
+    labels: [],
     screenshot: { id: "asset_1", key: "frames/feedback_1.jpg" },
     issueLink: null,
     linearIssueLink: null,

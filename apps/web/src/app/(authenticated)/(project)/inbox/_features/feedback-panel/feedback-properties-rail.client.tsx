@@ -14,6 +14,9 @@ import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { AssigneeSelect } from "./assignee-select.client";
 import { CopyFeedbackMarkdown } from "./copy-feedback-markdown.client";
 import { CustomMetadataSection } from "./custom-metadata-section.client";
+import { DueDatePicker } from "./due-date-picker.client";
+import { LabelsField } from "./labels-field.client";
+import { PrioritySelect } from "./priority-select.client";
 import { StatusSelect } from "./status-select.client";
 import { TrackersSection } from "./trackers-section.client";
 import { ViewDiagnosticsDialog } from "./view-diagnostics-dialog.client";
@@ -51,6 +54,22 @@ export function FeedbackPropertiesRail({
         feedbackId={feedback.id}
         value={feedback.assignee?.id ?? null}
       />
+
+      <Property label="Priority">
+        <PrioritySelect feedbackId={feedback.id} value={feedback.priority} />
+      </Property>
+
+      <Property label="Labels">
+        <LabelsField feedbackId={feedback.id} value={feedback.labels} />
+      </Property>
+
+      <Property label="Due date">
+        <DueDatePicker
+          feedbackId={feedback.id}
+          status={feedback.status}
+          value={feedback.dueDate}
+        />
+      </Property>
 
       <TrackersSection
         feedbackId={feedback.id}

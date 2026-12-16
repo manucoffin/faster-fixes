@@ -89,9 +89,32 @@ function storedRow(id: string, data: Record<string, unknown>) {
     recordingSteps: null,
     recordingStepsVersion: null,
     attachments: [],
+    ...storedTriage(data),
     transcript: null,
     createdAt: (data.createdAt as Date | undefined) ?? new Date(),
     updatedAt: new Date("2026-12-14T10:00:00.000Z"),
+  };
+}
+
+const ALEX = { id: "member_2", name: "Alex Martin" };
+const BUG = { id: "label_bug", name: "Bug" };
+const COPY = { id: "label_copy", name: "Copy" };
+
+/** The triage columns of a created row, as the read selects them. */
+function storedTriage(data: Record<string, unknown>) {
+  const labels = data.labels as { create: { labelId: string }[] } | undefined;
+  return {
+    assigneeId: data.assigneeId ?? null,
+    assignee:
+      data.assigneeId === ALEX.id
+        ? { id: ALEX.id, user: { name: ALEX.name, email: "a@example.test" } }
+        : null,
+    priority: data.priority ?? null,
+    dueDate: data.dueDate ?? null,
+    labels: (labels?.create ?? []).map(({ labelId }) => ({
+      labelId,
+      label: [BUG, COPY].find((label) => label.id === labelId),
+    })),
   };
 }
 
@@ -580,5 +603,167 @@ describe("POST /api/v2/feedbacks/batch", () => {
       expect((await readBody(response)).code).toBe("insufficient_scope");
       expect(stored).toHaveLength(0);
     });
+  });
+
+  describe("triage fields", () => {
+    beforeEach(() => {
+      // Alex is the Organization's one Member; Bug and Copy its Labels.
+      apiV2Prisma.member.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID &&
+          where.id.in.includes(ALEX.id)
+            ? [{ id: ALEX.id }]
+            : [],
+      );
+      apiV2Prisma.label.findMany.mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          where.organizationId === ORGANIZATION_ID
+            ? [BUG, COPY]
+                .filter((label) => where.id.in.includes(label.id))
+                .map(({ id }) => ({ id }))
+            : [],
+      );
+    });
+
+    const triaged = {
+      ...item(1),
+      assignee: ALEX.id,
+      labels: [BUG.id, COPY.id, BUG.id],
+      priority: "high",
+      due_date: "2026-12-18",
+    };
+
+    it("imports items with their assignee, Labels, Priority and due date, and answers them", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [triaged, item(2)],
+      });
+
+      expect(response.status).toBe(201);
+      const { data } = await readBody(response);
+      expect(data[0]).toMatchObject({
+        assignee: ALEX.id,
+        priority: "high",
+        due_date: "2026-12-18",
+      });
+      expect([...(data[0]!.labels as string[])].sort()).toEqual([
+        BUG.id,
+        COPY.id,
+      ]);
+      expect(data[1]).toMatchObject({
+        assignee: null,
+        labels: [],
+        priority: null,
+        due_date: null,
+      });
+    });
+
+    it("writes no Activity entry beside feedback.created and creates no Label", async () => {
+      await importRequest({ project: PROJECT_ID, items: [triaged] });
+
+      const [{ data }] = apiV2Prisma.feedback.create.mock.calls[0] as [
+        { data: { activityEntries: { create: { type: string } } } },
+      ];
+      expect(data.activityEntries.create.type).toBe("feedback.created");
+      expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
+      expect(apiV2Prisma.label.create).not.toHaveBeenCalled();
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
+
+    it("rejects the whole batch for a Label of no item's Organization, on its pointer", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [triaged, { ...item(2), labels: [BUG.id, "label_elsewhere"] }],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        code: "validation_failed",
+        errors: [
+          expect.objectContaining({
+            pointer: "#/items/1/labels/1",
+            code: "label_not_found",
+          }),
+        ],
+      });
+      expect(stored).toHaveLength(0);
+    });
+
+    it("rejects the whole batch for an assignee who is no Member, on its pointer", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [item(1), item(2), { ...item(3), assignee: "member_gone" }],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        errors: [
+          expect.objectContaining({
+            pointer: "#/items/2/assignee",
+            code: "member_not_found",
+          }),
+        ],
+      });
+      expect(stored).toHaveLength(0);
+    });
+
+    it.each([
+      ["priority", "critical", "#/items/0/priority"],
+      ["due_date", "2026-02-30", "#/items/0/due_date"],
+    ])("refuses an invalid %s on the field", async (field, value, pointer) => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [{ ...item(1), [field]: value }],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        errors: [expect.objectContaining({ pointer })],
+      });
+      expect(stored).toHaveLength(0);
+    });
+
+    it("refuses more than 10 distinct Labels on one item", async () => {
+      const response = await importRequest({
+        project: PROJECT_ID,
+        items: [
+          {
+            ...item(1),
+            labels: Array.from({ length: 11 }, (_, index) => `l_${index}`),
+          },
+        ],
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readBody(response)).toMatchObject({
+        errors: [expect.objectContaining({ pointer: "#/items/0/labels" })],
+      });
+    });
+
+    it.each(["assignee", "labels", "priority", "due_date"] as const)(
+      "refuses a token holding only the legacy feedbacks:create that sends %s, and imports nothing",
+      async (field) => {
+        seedApiTokenScopes(["feedbacks:create"]);
+
+        const response = await importRequest({
+          project: PROJECT_ID,
+          items: [item(1), { ...item(2), [field]: triaged[field] }],
+        });
+
+        expect(response.status).toBe(403);
+        const body = await readBody(response);
+        expect(body.code).toBe("insufficient_scope");
+        expect(body.detail).toContain(`\`${field}\``);
+        expect(stored).toHaveLength(0);
+      },
+    );
   });
 });

@@ -4,11 +4,17 @@ export {
   OPEN_FEEDBACK_STATUSES,
 } from "./_helpers/feedback-status";
 export type { FeedbackStatus } from "./_types/feedback-status";
+export {
+  FEEDBACK_PRIORITIES,
+  type FeedbackPriority,
+} from "./_helpers/feedback-priority";
+export {
+  CALENDAR_DAY_MESSAGE,
+  isCalendarDay,
+  isFeedbackOverdue,
+} from "./_helpers/feedback-due-date";
 export type { ActorOf } from "./_types/actor";
-export type {
-  ActivityCitedIssue,
-  ActivityCitedUser,
-} from "./_types/activity-entry";
+export type { ActivityCitedIssue } from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";
 export { buildFeedbackDashboardUrl } from "./_helpers/build-feedback-dashboard-url";
 export {
@@ -40,6 +46,24 @@ export {
   ATTACHMENTS_PER_PARENT,
   attachmentFileErrors,
 } from "./_helpers/attachment-types";
+export {
+  AssigneeNotFoundError,
+  BatchItemTriageError,
+  isTriageRefusal,
+  LabelNotFoundError,
+  TooManyLabelsError,
+} from "./_helpers/triage-refusal";
+export {
+  LABEL_COLORS,
+  LABEL_NAME_MAX_LENGTH,
+  LabelNameSchema,
+  LABELS_PER_ORGANIZATION,
+} from "./_helpers/feedback-label";
+export {
+  LabelLimitReachedError,
+  LabelNameTakenError,
+  LabelsCoverageRequiredError,
+} from "./_helpers/label-refusal";
 export { COMMENT_BODY_MAX_LENGTH } from "./_helpers/comment-visibility";
 export { toLegacyFeedbackDescription } from "./_helpers/legacy-feedback-description";
 export {
@@ -94,3 +118,7 @@ export {
 export { formatConversationMarkdown } from "./_helpers/format-conversation-markdown";
 export { formatAttachmentsMarkdown } from "./_helpers/format-attachments-markdown";
 export { buildFeedbackLinkUrl } from "./_helpers/feedback-link";
+export {
+  FeedbackReviewerInactiveError,
+  FeedbackReviewerNotAllowedError,
+} from "./_helpers/feedback-reviewer-refusal";

@@ -56,9 +56,19 @@ export function jsonPageResult(
 }
 
 /**
+ * A body pointer of v2, such as `#/labels/1`, as the tool argument path it
+ * designates, `labels.1`. A query pointer such as `?project=…` is kept.
+ */
+function argumentPath(pointer: string) {
+  return pointer.startsWith("#/")
+    ? pointer.slice(2).split("/").join(".")
+    : pointer;
+}
+
+/**
  * A refusal as the tool error a client reads: the `detail` of the v2
  * problem, its `code`, the retry delay and the other members the problem
- * adds, and one line per faulty field.
+ * adds, and one line per faulty field with its own code.
  */
 export function toolErrorResult(problem: ProblemInit): CallToolResult {
   const { retry_after: retryAfter, ...extensions } = problem.extensions ?? {};
@@ -73,7 +83,8 @@ export function toolErrorResult(problem: ProblemInit): CallToolResult {
       ([name, value]) => `${name}: ${JSON.stringify(value)}`,
     ),
     ...(problem.errors ?? []).map(
-      ({ pointer, detail }) => `- \`${pointer}\`: ${detail}`,
+      ({ pointer, code, detail }) =>
+        `- \`${argumentPath(pointer)}\`: ${detail} (\`${code}\`)`,
     ),
   ];
   return { isError: true, content: [{ type: "text", text: lines.join("\n") }] };

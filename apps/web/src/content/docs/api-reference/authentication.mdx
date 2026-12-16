@@ -44,7 +44,9 @@ The scopes of Projects and Reviewers allow these operations:
 
 `write` does not include `read`. A token that updates Feedback and also reads it needs both `feedbacks:write` and `feedbacks:read`.
 
-`feedbacks:read` also covers Videos and `listMembers`.
+`feedbacks:read` also covers Videos, `listMembers` and Labels: `listLabels` and `getLabel`.
+
+`feedbacks:write` also covers `createFeedback` and the Labels: `createLabel`, `updateLabel` and `deleteLabel`. The Labels are shared by every Project of the Organization, so these three also need a token that covers every Project. See [Feedback and triage](/docs/api-reference/feedback-and-triage#manage-labels).
 
 [Attachments](/docs/api-reference/attachments) have no scope of their own. Uploading needs a write scope on Feedback or on Comments, `feedbacks:write` or `comments:write`. Reading and removing one follow its parent: `feedbacks:read` and `feedbacks:write` for an Attachment of a Feedback, `comments:read` and `comments:write` for one of a Comment.
 
@@ -57,7 +59,7 @@ Tokens created before v2 may hold two narrower scopes, which can no longer be ch
 | `feedbacks:update_status` | `PATCH /feedbacks/{id}`, with `status` as the only field |
 | `feedbacks:create`        | `POST /feedbacks/batch`, without `attachments`           |
 
-A legacy scope never grants more than it did on v1. `feedbacks:write` covers both, so a new token with `feedbacks:write` can call every write operation of v1 and v2.
+A legacy scope never grants more than it did on v1. Neither sets `assignee`, `labels`, `priority` or `due_date`: a `PATCH` or an import item that sends one answers `403` `insufficient_scope`, and nothing is written. `feedbacks:create` does not allow `POST /feedbacks`, and neither scope changes a Label. `feedbacks:write` covers both, so a new token with `feedbacks:write` can call every write operation of v1 and v2.
 
 ## Project coverage
 
@@ -69,6 +71,7 @@ A token restricted to a list:
 - Answers `404` `not_found` for a resource outside its Projects, exactly as for a resource that does not exist, so it cannot learn that the resource exists.
 - Cannot hold `webhooks:read` or `webhooks:write`. A Webhook endpoint can cover every Project, so these scopes need a token that covers every Project too.
 - Cannot create a Project. `createProject` answers `403` `full_project_coverage_required`, so a token made for one client cannot add to the account. It can still update and delete the Projects it covers.
+- Cannot create, change or delete a Label, which every Project shares: these answer `403` `full_project_coverage_required`. It still reads the Labels, and puts them on the Feedback it covers.
 
 The list never widens. Deleting a Project removes it from every token's list, the token that deleted it included. A token whose list ends up empty stays valid and reaches nothing: the dashboard flags it.
 

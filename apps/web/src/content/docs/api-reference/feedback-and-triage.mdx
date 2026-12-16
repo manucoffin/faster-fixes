@@ -1,0 +1,294 @@
+---
+title: Feedback and triage
+description: Create one Feedback or import many, set the assignee, Labels, Priority and due date, manage Labels, and list the most urgent or overdue Feedback first.
+metaTitle: Create and triage Feedback with the Faster Fixes API
+---
+
+A Feedback carries four triage fields beside its Status: `assignee`, `labels`, `priority` and `due_date`. They are internal to the team, kept through every Status change, and never shown to the Reviewer. See [Triage](/docs/concepts/triage) for what each one means in the dashboard.
+
+## A queue across Projects
+
+Two requests take the most urgent open Feedback of every Project the token covers, and hand the first one to a Member. The token needs `feedbacks:read` and `feedbacks:write`.
+
+```bash
+API=https://www.faster-fixes.com/api/v2
+TOKEN=ff_api_xxx
+
+# 1. The open Feedback, most urgent first.
+FEEDBACK_ID=$(curl -s "$API/feedbacks?status=new,in_progress&sort=-priority&limit=10" \
+  -H "Authorization: Bearer $TOKEN" | jq -r '.data[0].id')
+
+# 2. Assign it, label it and give it a due date, in one request.
+curl -s "$API/feedbacks/$FEEDBACK_ID" \
+  -X PATCH \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{
+    "status": "in_progress",
+    "assignee": "8e4b2c1a-7d6f-4e3b-9a2c-1f0e9d8c7b6a",
+    "labels": ["5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"],
+    "due_date": "2026-12-18"
+  }' | jq '{ id, status, assignee, labels, priority, due_date }'
+```
+
+The rest of this page explains each step.
+
+## Scopes
+
+| Act                                              | Scope                                    |
+| ------------------------------------------------ | ---------------------------------------- |
+| Read the triage fields, list Labels and Members  | `feedbacks:read`                         |
+| Set the triage fields, create or import Feedback | `feedbacks:write`                        |
+| Create, rename, recolour or delete a Label       | `feedbacks:write`, every Project covered |
+
+The legacy scopes set none of the four fields. See [Authentication](/docs/api-reference/authentication#legacy-scopes).
+
+## Create one Feedback or import many
+
+Two operations add Feedback. They answer different needs:
+
+|                           | [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback)         | [`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch) |
+| ------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Meant for                 | One report a known Reviewer gave by another way, such as an email or a call. | Moving Feedback from another tool.                                               |
+| How many                  | One.                                                                         | 1 to 100, all or nothing.                                                        |
+| Given by                  | The Reviewer named in `reviewer`, in their Project.                          | The import Reviewer of the Project named in `project`.                           |
+| Status and date           | `new`, now.                                                                  | `status` and `created_at` of each item.                                          |
+| Trackers, Notifications   | Acts on it like a Feedback from the Widget.                                  | Silent: no Issue, no notification, no Webhook event.                             |
+| Feedback link             | Yes. The Reviewer reads and answers it in the Widget like their others.      | No.                                                                              |
+| Legacy `feedbacks:create` | Not accepted.                                                                | Accepted, without `attachments` or a triage field.                               |
+
+Both count towards the Plan's Feedback ceiling: past it, the request answers `403` `plan_limit_reached` with `resource: "feedbacks"`, `limit` and `current`, and nothing is written. Both may carry Attachments, up to 5 per Feedback: see [Attachments](/docs/api-reference/attachments).
+
+### Create one Feedback
+
+`reviewer` and `page_url` are required, and `description` too unless `attachments` names one. The Reviewer must be in a Project the token covers, otherwise the request answers `404`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1e3a5c-7b9d-4f2a-8c4e-0b2d4f6a8c1e" \
+  -d '{
+    "reviewer": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+    "description": "The save button does nothing.",
+    "page_url": "https://client.example/settings",
+    "priority": "high"
+  }'
+```
+
+It answers `201` with the Feedback and a `Location` header. Its Activity starts with "Created through the API", naming the token. The token's name stands as the Actor, and the Reviewer stays the author.
+
+A Reviewer created by a Video or by an import is not a person of the website and answers `400` with `reviewer_not_allowed` on `#/reviewer`. A deactivated Reviewer answers `reviewer_inactive` on the same pointer: restore them first. `status` and `created_at` are refused as unknown fields: a report from the past is an import.
+
+### Import many
+
+Each item of an import takes the four triage fields, so a migration keeps the triage done in the former tool:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/batch \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2d4f6a8c-0e1b-4d3f-9a5c-7e9b1d3f5a7c" \
+  -d '{
+    "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "source": "bugherd",
+    "items": [
+      {
+        "description": "The footer overlaps the form on mobile.",
+        "page_url": "https://client.example/contact",
+        "status": "in_progress",
+        "created_at": "2026-10-02T08:15:00.000Z",
+        "labels": ["5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"],
+        "priority": "medium"
+      }
+    ]
+  }'
+```
+
+An import creates no Label: create the Labels first, then name them by id. One faulty value rejects the whole batch, and `errors` points at it, such as `#/items/3/labels/1`.
+
+Values given at creation or on import add no Activity entry beside the creation.
+
+## Set the triage fields
+
+`PATCH /feedbacks/{id}` takes the four fields as a JSON Merge Patch, alone or with `status` and `awaiting_reply`:
+
+| Field      | Value                                                          | Cleared with |
+| ---------- | -------------------------------------------------------------- | ------------ |
+| `assignee` | A Member id, from [`listMembers`](#find-a-members-id).         | `null`       |
+| `labels`   | An array of Label ids, 10 at most. Replaces the whole list.    | `[]`         |
+| `priority` | `urgent`, `high`, `medium` or `low`.                           | `null`       |
+| `due_date` | A date as `YYYY-MM-DD`, with no time. A past date is accepted. | `null`       |
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111 \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "priority": "urgent", "due_date": null }'
+```
+
+It answers `200` with the whole Feedback:
+
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "status": "new",
+  "assignee": "8e4b2c1a-7d6f-4e3b-9a2c-1f0e9d8c7b6a",
+  "labels": ["5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"],
+  "priority": "urgent",
+  "due_date": null,
+  "updated_at": "2026-12-16T10:04:12.000Z"
+}
+```
+
+The Feedback above is shortened to the fields of this page.
+
+- A field absent from the body is left unchanged.
+- The whole body is checked before anything is written. One faulty field changes nothing, the Status included.
+- A field given the value it already has writes no Activity entry and leaves `updated_at` as it was.
+- Each change writes one Activity entry, naming the token. None notifies anyone, and none reaches a Tracker. A `status` in the same body goes through its usual path, with its Trackers and notifications.
+- Archived and Resolved Feedback accept the fields too.
+
+An `assignee` that is no Member of the Organization answers `400` with `member_not_found` on `#/assignee`. A Label id that is no Label of the Organization answers `label_not_found` on its pointer, such as `#/labels/1`. An eleventh Label, an unknown Priority or an impossible date are ordinary validation errors on the field.
+
+### `labels` is replaced whole
+
+`labels` sets the full list, not an addition. To add a Label, send the ones the Feedback carries with the new one. To remove one, send the others. A repeated id counts once, and the order means nothing.
+
+```bash
+FEEDBACK=https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111
+NEW_LABEL=2c4e6a8c-0e2b-4d6f-8a0c-3e5a7c9e1b3d
+
+LABELS=$(curl -s "$FEEDBACK" -H "Authorization: Bearer ff_api_xxx" \
+  | jq -c --arg id "$NEW_LABEL" '.labels + [$id] | unique')
+
+curl -s "$FEEDBACK" \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d "{ \"labels\": $LABELS }"
+```
+
+`null` is refused on `labels`: send `[]` to remove them all.
+
+## Find a Member's id
+
+`assignee` holds the `id` of a Member, which [`GET /members`](/docs/api-reference/v2/member/list-members) lists with each name and Role:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/members?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq '.data[] | { id, name }'
+```
+
+Use `id`, not `user_id`: `user_id` names the author of a Comment or the Actor of an Activity entry. When a Member leaves the Organization, their Feedback become unassigned.
+
+## Manage Labels
+
+Labels are one list per Organization, shared by every Project. A Label has an `id`, a `name`, a `color` and its timestamps:
+
+```json
+{
+  "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+  "name": "Bug",
+  "color": "red",
+  "created_at": "2026-12-02T10:15:00.000Z",
+  "updated_at": "2026-12-02T10:15:00.000Z"
+}
+```
+
+| Operation              | Request               | Answers           |
+| ---------------------- | --------------------- | ----------------- |
+| List the Labels        | `GET /labels`         | `200`             |
+| Read one               | `GET /labels/{id}`    | `200`             |
+| Create one             | `POST /labels`        | `201`, `Location` |
+| Rename or recolour one | `PATCH /labels/{id}`  | `200`             |
+| Delete one             | `DELETE /labels/{id}` | `204`             |
+
+The list is the same whatever Projects the token covers, newest first by default, and has no filter: the 100 Labels an Organization holds at most fit in one page of `limit=100`.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/labels?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+### Create, rename, recolour
+
+```bash
+curl https://www.faster-fixes.com/api/v2/labels \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 8b0d2f4a-6c8e-4a1b-9d3f-5a7c9e1b3d5f" \
+  -d '{ "name": "Checkout" }'
+```
+
+- `name` is trimmed, its inner spaces collapsed, 1 to 50 characters. The case sent is kept for display, but two Labels cannot share a name whatever the case. A name another Label holds answers `409` `label_name_taken`, with that Label in `label`: use it instead.
+- `color` is one of `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink` and `gray`. Left out, the Label takes the colour the Organization's Labels use least, the first of this list on a tie.
+- `PATCH /labels/{id}` takes `name`, `color` or both. Neither can be cleared: `null` is refused on the field. Renaming a Label to another case of its own name is accepted.
+- An Organization holds 100 Labels at most, on every Plan. The 101st answers `403` `limit_reached`, with `resource: "labels"`, `limit` and `current`.
+
+### Delete a Label
+
+```bash
+curl https://www.faster-fixes.com/api/v2/labels/5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f \
+  -X DELETE \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+The deletion is final. It removes the Label from every Feedback that carries it, without an Activity entry and without moving their `updated_at`. Earlier entries keep the Label's name.
+
+### Full coverage to change the list
+
+Since every Project shares the list, creating, changing or deleting a Label needs a token that covers every Project. A token restricted to some Projects answers `403` `full_project_coverage_required`, so a token made for one client never changes the Labels of the others. It still reads the Labels and puts them on the Feedback it covers.
+
+A Label of another Organization answers `404`.
+
+## Filter and sort by the triage fields
+
+`GET /feedbacks` takes one filter per field:
+
+| Filter       | Value                                                         | Several values |
+| ------------ | ------------------------------------------------------------- | -------------- |
+| `assignee`   | One Member id, or `none` for the Feedback assigned to nobody. | No.            |
+| `label`      | Label ids, comma-separated.                                   | All required.  |
+| `priority`   | `urgent`, `high`, `medium`, `low`, or `none` for no Priority. | Any of them.   |
+| `due_before` | A date as `YYYY-MM-DD`, that day excluded.                    | No.            |
+| `due_after`  | A date as `YYYY-MM-DD`, that day excluded.                    | No.            |
+
+- `label` is the one filter whose values add up: `label=A,B` keeps the Feedback that carry both A and B.
+- A Feedback with no due date matches neither `due_before` nor `due_after`.
+- A Member or a Label the Organization does not have matches nothing. It is not an error.
+
+```bash
+# Unassigned bugs on the checkout, in two Labels that must both be present.
+curl "https://www.faster-fixes.com/api/v2/feedbacks?assignee=none&label=5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f,2c4e6a8c-0e2b-4d6f-8a0c-3e5a7c9e1b3d" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+### The most urgent first
+
+`sort=-priority` lists the most urgent first, and `sort=due_date` the closest due date first. In both directions, the Feedback with no value come last, and paging crosses from the ones to the others without skipping any. Feedback sharing a value are ordered by `id`.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?status=new,in_progress&sort=-priority" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+### The overdue Feedback
+
+The API has no notion of today, since a due date has no time zone. To list the overdue Feedback, send your own today as `due_before`, with the open Statuses:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?due_before=$(date +%F)&status=new,in_progress&sort=due_date" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+For the week ahead, combine both bounds: `due_after` the day before the first day, `due_before` the day after the last.
+
+## Through MCP
+
+An agent reads the same fields, lists the Labels with `list_labels`, and sets the four fields with `update_feedback`. No tool manages Labels. See [MCP Tools](/docs/mcp/tools).

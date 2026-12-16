@@ -97,6 +97,18 @@ const feedbackRow = {
   diagnosticTrail: null,
   customMetadata: { userId: "user_42", beta: true },
   reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
+  // Urgent: the v1 answer carries no Priority either.
+  priority: 4,
+  // Nor a due date.
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  // Nor its Labels.
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
   recordingId: null,
   recordingDurationMs: null,
@@ -879,6 +891,40 @@ describe("POST /api/v1/agent/feedbacks", () => {
     await expect(response.json()).resolves.toMatchObject({
       feedbacks: [{ status: "closed" }],
     });
+  });
+
+  it("neither accepts nor answers the triage fields of v2", async () => {
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        body: {
+          ...validCreateBody,
+          feedbacks: [
+            {
+              ...validCreateBody.feedbacks[0],
+              assignee: "member_2",
+              labels: ["label_bug"],
+              priority: "high",
+              due_date: "2026-12-18",
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const [{ data }] = agentApiPrisma.feedback.create.mock.calls[0] as [
+      { data: Record<string, unknown> },
+    ];
+    for (const column of ["assigneeId", "labels", "priority", "dueDate"]) {
+      expect(data[column]).toBeUndefined();
+    }
+    const body = (await response.json()) as {
+      feedbacks: Record<string, unknown>[];
+    };
+    for (const field of ["assignee", "labels", "priority", "due_date"]) {
+      expect(body.feedbacks[0]).not.toHaveProperty(field);
+    }
   });
 
   it("reports the caller as at the cap once the batch fills the plan", async () => {

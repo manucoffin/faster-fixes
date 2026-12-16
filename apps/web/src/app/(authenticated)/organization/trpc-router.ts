@@ -1,3 +1,11 @@
+import { createLabel } from "@/app/_domains/feedback/_services/create-label";
+import { CreateLabelSchema } from "@/app/_domains/feedback/_services/create-label.schema";
+import { deleteLabel } from "@/app/_domains/feedback/_services/delete-label";
+import { DeleteLabelSchema } from "@/app/_domains/feedback/_services/delete-label.schema";
+import { listLabels } from "@/app/_domains/feedback/_services/list-labels";
+import { ListLabelsSchema } from "@/app/_domains/feedback/_services/list-labels.schema";
+import { updateLabel } from "@/app/_domains/feedback/_services/update-label";
+import { UpdateLabelSchema } from "@/app/_domains/feedback/_services/update-label.schema";
 import { enforceLimit } from "@/server/trpc/middlewares/enforce-limit";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
@@ -161,6 +169,30 @@ export const organizationRouter = router({
           invitationId: input.invitationId,
           userId: ctx.session.user.id,
         }),
+      ),
+  }),
+  // The Organization's one list of Labels, shared by its Projects. The limit
+  // of 100 is a rule of the service on every Plan, not a plan fact.
+  label: router({
+    list: protectedProcedure
+      .input(ListLabelsSchema)
+      .query(({ input, ctx }) =>
+        listLabels({ ...input, userId: ctx.session.user.id }),
+      ),
+    create: protectedProcedure
+      .input(CreateLabelSchema)
+      .mutation(({ input, ctx }) =>
+        createLabel({ ...input, userId: ctx.session.user.id }),
+      ),
+    update: protectedProcedure
+      .input(UpdateLabelSchema)
+      .mutation(({ input, ctx }) =>
+        updateLabel({ ...input, userId: ctx.session.user.id }),
+      ),
+    delete: protectedProcedure
+      .input(DeleteLabelSchema)
+      .mutation(({ input, ctx }) =>
+        deleteLabel({ ...input, userId: ctx.session.user.id }),
       ),
   }),
   member: router({

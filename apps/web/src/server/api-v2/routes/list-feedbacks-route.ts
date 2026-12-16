@@ -1,7 +1,20 @@
 import { z } from "@hono/zod-openapi";
 
 import { FeedbackStatusEnum } from "@/app/_domains/feedback";
-import { listFeedbacks } from "@/app/_domains/feedback/_services/list-feedbacks";
+import {
+  CALENDAR_DAY_MESSAGE,
+  isCalendarDay,
+  readStoredDueDate,
+  toStoredDueDate,
+} from "@/app/_domains/feedback/_helpers/feedback-due-date";
+import {
+  FEEDBACK_PRIORITIES,
+  toStoredPriority,
+} from "@/app/_domains/feedback/_helpers/feedback-priority";
+import {
+  type FeedbackListPosition,
+  listFeedbacks,
+} from "@/app/_domains/feedback/_services/list-feedbacks";
 
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
@@ -34,7 +47,24 @@ export const FEEDBACK_SORT_FIELDS = [
   "created_at",
   "updated_at",
   "awaiting_reply_since",
+  "priority",
+  "due_date",
 ] as const;
+
+const PRIORITY_FILTER_VALUES = [...FEEDBACK_PRIORITIES, "none"] as const;
+
+/** A calendar day as a query value. */
+function calendarDayParameter(name: string, description: string) {
+  return z
+    .string()
+    .refine(isCalendarDay, { message: CALENDAR_DAY_MESSAGE })
+    .optional()
+    .openapi({
+      param: { name, in: "query" },
+      description,
+      example: "2026-12-16",
+    });
+}
 
 const ListFeedbacksQuerySchema = z
   .object({
@@ -44,7 +74,7 @@ const ListFeedbacksQuerySchema = z
       .default("-created_at")
       .openapi({
         ...sortParameter(FEEDBACK_SORT_FIELDS, "-created_at"),
-        description: `${sortParameter(FEEDBACK_SORT_FIELDS, "-created_at").description} Sorted on \`awaiting_reply_since\`, the Feedback not Awaiting reply come last in both directions.`,
+        description: `${sortParameter(FEEDBACK_SORT_FIELDS, "-created_at").description} \`-priority\` gives the most urgent first, \`due_date\` the closest due date first. Sorted on \`awaiting_reply_since\`, \`priority\` or \`due_date\`, the Feedback with no value come last in both directions.`,
       }),
     project: commaSeparated(z.string().min(1))
       .optional()
@@ -94,6 +124,40 @@ const ListFeedbacksQuerySchema = z
           "`true` keeps the Feedback whose Reviewer awaits a reply, `false` the others.",
         example: "true",
       }),
+    assignee: z
+      .string()
+      .min(1)
+      .optional()
+      .openapi({
+        param: { name: "assignee", in: "query" },
+        description:
+          "One Member id, from `listMembers`: the Feedback assigned to that Member. `none` keeps the Feedback assigned to nobody. A Member the Organization does not have matches nothing.",
+        example: "4e6a8c0e-2b4d-4f6a-8c0e-1a3c5e7b9d1f",
+      }),
+    label: commaSeparated(z.string().min(1))
+      .optional()
+      .openapi({
+        param: { name: "label", in: "query" },
+        description:
+          "One or several Label ids, from `listLabels`, comma-separated. Unlike the other filters, the values add up: a Feedback must carry **every** Label given. A Label the Organization does not have matches nothing.",
+        example:
+          "2c4e6a8c-0e2b-4d6f-8a0c-3e5a7c9e1b3d,6a8c0e2b-4d6f-4a8c-9e1b-5c7e9a1b3d5f",
+      }),
+    priority: commaSeparated(z.enum(PRIORITY_FILTER_VALUES))
+      .optional()
+      .openapi({
+        param: { name: "priority", in: "query" },
+        description: `One or several Priorities, comma-separated, any of: ${PRIORITY_FILTER_VALUES.map((value) => `\`${value}\``).join(", ")}. \`none\` keeps the Feedback with no Priority.`,
+        example: "urgent,high",
+      }),
+    due_before: calendarDayParameter(
+      "due_before",
+      "A date as `YYYY-MM-DD`: the Feedback due before it, that day excluded. A Feedback with no due date never matches. With today's date and `status=new,in_progress`, it lists the overdue Feedback.",
+    ),
+    due_after: calendarDayParameter(
+      "due_after",
+      "A date as `YYYY-MM-DD`: the Feedback due after it, that day excluded. A Feedback with no due date never matches.",
+    ),
     format: FeedbackFormatQuerySchema,
   })
   .strict();
@@ -109,7 +173,7 @@ export const listFeedbacksRoute = createApiV2Route({
   tags: ["Feedback"],
   summary: "List Feedback",
   description:
-    "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL, Video, Reviewer or Awaiting reply. The Markdown list carries no conversation. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
+    "Returns a page of the Feedback of every Project the token covers, newest first by default, narrowed by Project, Status, page URL, Video, Reviewer, Awaiting reply, assignee, Labels, Priority or due date. The Markdown list carries no conversation. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
   scopes: ["feedbacks:read"],
   request: { query: ListFeedbacksQuerySchema },
   responses: {
@@ -133,7 +197,7 @@ export const listFeedbacksRoute = createApiV2Route({
     },
     400: {
       description:
-        "A query parameter is unknown or invalid, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
+        "A query parameter is unknown or invalid, such as an unknown Priority or an impossible date, `video` is combined with `page_url`, or the cursor is invalid (`invalid_cursor`).",
       content: problemContent,
     },
     401: {
@@ -151,16 +215,60 @@ const SORT_FIELD = {
   created_at: "createdAt",
   updated_at: "updatedAt",
   awaiting_reply_since: "awaitingReplySince",
+  priority: "priority",
+  due_date: "dueDate",
 } as const;
 
+type FeedbackSortField = (typeof FEEDBACK_SORT_FIELDS)[number];
+
 /**
- * A cursor position on a timestamp, or on no timestamp: past the last Feedback
- * Awaiting reply, the list goes on among the others, encoded as `""`.
+ * How a cursor carries the sort value of the row it stopped at, per field.
+ * Past the last row with a value, the list goes on among the rows with none,
+ * encoded as `""`.
  */
-const NullableTimestampCursorValueSchema = z.union([
-  z.literal("").transform(() => null),
-  TimestampCursorValueSchema,
-]);
+const CURSOR_VALUE_SCHEMA: Record<
+  FeedbackSortField,
+  z.ZodType<FeedbackListPosition["value"], string>
+> = {
+  created_at: TimestampCursorValueSchema,
+  updated_at: TimestampCursorValueSchema,
+  awaiting_reply_since: z.union([
+    z.literal("").transform(() => null),
+    TimestampCursorValueSchema,
+  ]),
+  priority: z.union([
+    z.literal("").transform(() => null),
+    z
+      .enum(FEEDBACK_PRIORITIES)
+      .transform((priority) => toStoredPriority(priority)),
+  ]),
+  due_date: z.union([
+    z.literal("").transform(() => null),
+    z
+      .string()
+      .refine(isCalendarDay)
+      .transform((day) => toStoredDueDate(day)),
+  ]),
+};
+
+/** A sort value as a cursor carries it: no stored number, no time. */
+function encodeCursorValue(
+  field: FeedbackSortField,
+  value: FeedbackListPosition["value"],
+) {
+  if (value === null) return "";
+  if (field === "priority") {
+    return (
+      FEEDBACK_PRIORITIES.find(
+        (priority) => toStoredPriority(priority) === value,
+      ) ?? ""
+    );
+  }
+  if (!(value instanceof Date)) return String(value);
+  return field === "due_date"
+    ? (readStoredDueDate(value) ?? "")
+    : value.toISOString();
+}
 
 /**
  * One page of the covered Feedback the query asks for, with the cursor of the
@@ -178,6 +286,11 @@ export async function readFeedbackPage(
     video,
     reviewer,
     awaiting_reply,
+    assignee,
+    label,
+    priority,
+    due_before,
+    due_after,
   }: ListFeedbacksQuery,
   apiToken: AuthenticatedApiToken,
 ) {
@@ -205,9 +318,15 @@ export async function readFeedbackPage(
     video,
     reviewer,
     awaiting_reply,
+    assignee,
+    label,
+    priority,
+    due_before,
+    due_after,
   };
+  const { field, direction } = readSort(sort);
   const after = cursor
-    ? readCursor(cursor, scope, NullableTimestampCursorValueSchema)
+    ? readCursor(cursor, scope, CURSOR_VALUE_SCHEMA[field])
     : null;
 
   const coveredIds = apiToken.projects.map(({ id }) => id);
@@ -215,7 +334,6 @@ export async function readFeedbackPage(
     ? coveredIds.filter((id) => project.includes(id))
     : coveredIds;
 
-  const { field, direction } = readSort(sort);
   const page = await listFeedbacks({
     projectIds,
     statuses: status,
@@ -224,6 +342,13 @@ export async function readFeedbackPage(
     reviewerIds: reviewer,
     awaitingReply:
       awaiting_reply === undefined ? undefined : awaiting_reply === "true",
+    assigneeId: assignee === "none" ? null : assignee,
+    labelIds: label,
+    priorities: priority?.map((value) =>
+      value === "none" ? null : toStoredPriority(value),
+    ),
+    dueBefore: toStoredDueDate(due_before ?? null) ?? undefined,
+    dueAfter: toStoredDueDate(due_after ?? null) ?? undefined,
     sort: { field: SORT_FIELD[field], direction },
     after,
     limit,
@@ -234,7 +359,10 @@ export async function readFeedbackPage(
     feedbacks: page.items,
     nextCursor: page.next
       ? encodeCursor(
-          { value: page.next.value?.toISOString() ?? "", id: page.next.id },
+          {
+            value: encodeCursorValue(field, page.next.value),
+            id: page.next.id,
+          },
           scope,
         )
       : null,

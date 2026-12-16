@@ -19,12 +19,7 @@ import {
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
 import { AlertCircle, Archive, Inbox, SquareKanban } from "lucide-react";
-import {
-  parseAsBoolean,
-  parseAsString,
-  parseAsStringLiteral,
-  useQueryState,
-} from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import * as React from "react";
 import {
   BOARD_SORTS,
@@ -37,6 +32,7 @@ import {
 import { ArchiveTab } from "./archive/archive-tab.client";
 import { FeedbackDetailPanel } from "./feedback-panel/feedback-detail-panel.client";
 import { FeedbackFilters } from "./filters/feedback-filters.client";
+import { useBoardFilters } from "./filters/use-board-filters";
 import { KanbanBoard } from "./kanban/kanban-board.client";
 
 export function InboxTabs() {
@@ -60,10 +56,7 @@ export function InboxTabs() {
     "sort",
     parseAsStringLiteral(BOARD_SORTS).withDefault(DEFAULT_BOARD_SORT),
   );
-  const [isAwaitingReplyOnly, setIsAwaitingReplyOnly] = useQueryState(
-    "awaitingReply",
-    parseAsBoolean.withDefault(false),
-  );
+  const boardFilters = useBoardFilters();
   const [selectedFeedbackId, setSelectedFeedbackId] =
     useQueryState("feedbackId");
 
@@ -78,9 +71,6 @@ export function InboxTabs() {
   );
   const hasArchivedAwaitingReply =
     (toHandleCountQuery.data?.archivedAwaitingReplyCount ?? 0) > 0;
-  const toggleAwaitingReplyOnly = (next: boolean) =>
-    // The default stays out of the URL.
-    void setIsAwaitingReplyOnly(next || null);
 
   const gitHubLinkQuery = useQuery(
     trpc.authenticated.projects.github.getLink.queryOptions({ projectId }),
@@ -136,8 +126,7 @@ export function InboxTabs() {
               }
               sort={sort}
               onSortChange={setSort}
-              isAwaitingReplyOnly={isAwaitingReplyOnly}
-              onAwaitingReplyOnlyChange={toggleAwaitingReplyOnly}
+              boardFilters={boardFilters}
             />
           )}
         </div>
@@ -194,8 +183,7 @@ export function InboxTabs() {
                 feedback={feedback}
                 source={source}
                 sort={sort}
-                isAwaitingReplyOnly={isAwaitingReplyOnly}
-                onAwaitingReplyOnlyChange={toggleAwaitingReplyOnly}
+                boardFilters={boardFilters}
                 onSelectFeedback={(id) => setSelectedFeedbackId(id)}
               />
             ),

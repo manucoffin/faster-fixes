@@ -131,7 +131,7 @@ describe("The Status tools a caller sees", () => {
     expect(await toolNames(client)).toEqual(["update_feedback_status"]);
   });
 
-  it("shows a legacy token the five tool names of 0.x, and list_members, which feedbacks:read grants", async () => {
+  it("shows a legacy token the five tool names of 0.x, and list_members and list_labels, which feedbacks:read grants", async () => {
     seedApiTokenScopes(LEGACY_SCOPES);
     const { client } = await connect();
 
@@ -139,6 +139,7 @@ describe("The Status tools a caller sees", () => {
       "create_feedbacks",
       "get_feedback",
       "list_feedbacks",
+      "list_labels",
       "list_members",
       "list_videos",
       "update_feedback_status",
@@ -168,7 +169,7 @@ describe("The Status tools a caller sees", () => {
 });
 
 describe("update_feedback", () => {
-  it("sets the Status and answers id, status and awaiting_reply as JSON", async () => {
+  it("sets the Status and answers id, status, awaiting_reply and the triage fields as JSON", async () => {
     const result = await callTool("update_feedback", { status: "resolved" });
 
     expect(result.isError).toBeFalsy();
@@ -176,6 +177,10 @@ describe("update_feedback", () => {
       id: FEEDBACK_ID,
       status: "resolved",
       awaiting_reply: false,
+      assignee: null,
+      labels: [],
+      priority: null,
+      due_date: null,
     });
     expect(stored.status).toBe("resolved");
   });
@@ -216,7 +221,7 @@ describe("update_feedback", () => {
 
     const result = await callTool("update_feedback", { awaiting_reply: false });
 
-    expect(JSON.parse(texts(result)[0] ?? "")).toEqual({
+    expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
       id: FEEDBACK_ID,
       status: "new",
       awaiting_reply: false,
@@ -269,6 +274,153 @@ describe("update_feedback", () => {
   });
 });
 
+describe("update_feedback, the triage fields", () => {
+  const ALEX = {
+    id: "member_2",
+    userId: "user_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  };
+  const BUG = { id: "label_bug", name: "Bug" };
+  const COPY = { id: "label_copy", name: "Copy" };
+
+  beforeEach(() => {
+    stored = {
+      ...feedbackRow(FEEDBACK_ID, { labels: [COPY] }),
+      project: {
+        id: PROJECT_ID,
+        name: "Marketing site",
+        organizationId: ORGANIZATION_ID,
+      },
+    } as Stored;
+    apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+    // Only Alex is a Member, and Bug and Copy the Labels, of the Organization.
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({ where }: { where: { id: string; organizationId: string } }) =>
+        where.id === ALEX.id && where.organizationId === ORGANIZATION_ID
+          ? ALEX
+          : null,
+    );
+    apiV2Prisma.label.findMany.mockImplementation(
+      async ({ where }: { where: { id: { in: string[] } } }) =>
+        [BUG, COPY].filter((label) => where.id.in.includes(label.id)),
+    );
+    apiV2Prisma.feedback.update.mockImplementation(
+      async ({
+        data: { labels, ...data },
+      }: {
+        data: Record<string, unknown> & {
+          labels?: {
+            deleteMany: { labelId: { in: string[] } };
+            create: { labelId: string }[];
+          };
+        };
+      }) => {
+        const kept = stored.labels.filter(
+          ({ labelId }) => !labels?.deleteMany.labelId.in.includes(labelId),
+        );
+        const added = (labels?.create ?? []).map(({ labelId }) => ({
+          labelId,
+          label: [BUG, COPY].find((label) => label.id === labelId)!,
+        }));
+        stored = {
+          ...stored,
+          ...data,
+          ...(data.assigneeId === ALEX.id ? { assignee: ALEX } : {}),
+          labels: [...kept, ...added],
+        } as Stored;
+        return { id: stored.id };
+      },
+    );
+  });
+
+  it("sets the four fields in one call and answers them beside the Status", async () => {
+    const result = await callTool("update_feedback", {
+      status: "in_progress",
+      assignee: ALEX.id,
+      labels: [BUG.id],
+      priority: "urgent",
+      due_date: "2026-12-18",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(texts(result)[0] ?? "")).toEqual({
+      id: FEEDBACK_ID,
+      status: "in_progress",
+      awaiting_reply: false,
+      assignee: ALEX.id,
+      labels: [BUG.id],
+      priority: "urgent",
+      due_date: "2026-12-18",
+    });
+  });
+
+  it("replaces the whole list of Labels, and records what was added and removed", async () => {
+    await callTool("update_feedback", { labels: [BUG.id] });
+
+    expect(stored.labels.map(({ labelId }) => labelId)).toEqual([BUG.id]);
+    expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "feedback.labels_changed",
+        data: { added: [BUG], removed: [COPY] },
+        actorKind: "api",
+        actorTokenId: API_TOKEN_ID,
+      }) as unknown,
+    });
+  });
+
+  it("clears the Priority and the due date with null", async () => {
+    stored = { ...stored, priority: 4, dueDate: new Date("2026-12-18") };
+
+    const result = await callTool("update_feedback", {
+      priority: null,
+      due_date: null,
+    });
+
+    expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
+      priority: null,
+      due_date: null,
+    });
+  });
+
+  it("refuses an unknown Member as a tool error naming assignee and member_not_found, and changes nothing", async () => {
+    const result = await callTool("update_feedback", {
+      status: "resolved",
+      assignee: "member_elsewhere",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(
+      /^- `assignee`: .*\(`member_not_found`\)$/m,
+    );
+    expect(stored.status).toBe("new");
+    expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown Label as a tool error naming its place and label_not_found", async () => {
+    const result = await callTool("update_feedback", {
+      labels: [BUG.id, "label_elsewhere"],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(
+      /^- `labels\.1`: .*\(`label_not_found`\)$/m,
+    );
+    expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a value that is no Priority, and an impossible date, on their fields", async () => {
+    const result = await callTool("update_feedback", {
+      priority: "critical",
+      due_date: "2026-02-30",
+    });
+
+    expect(result.isError).toBe(true);
+    const [text] = texts(result);
+    expect(text).toMatch(/^- `priority`: /m);
+    expect(text).toMatch(/^- `due_date`: /m);
+  });
+});
+
 describe("update_feedback_status", () => {
   beforeEach(() => {
     seedApiTokenScopes(LEGACY_SCOPES);
@@ -295,6 +447,17 @@ describe("update_feedback_status", () => {
       `Feedback ${FEEDBACK_ID} status updated to "closed".`,
     ]);
     expect(stored.status).toBe("archived");
+  });
+
+  it("takes none of the triage fields", async () => {
+    const result = await callTool("update_feedback_status", {
+      status: "resolved",
+      priority: "urgent",
+    });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(/`priority`: .*\(`unknown_field`\)/);
+    expect(stored.status).toBe("new");
   });
 
   it("takes only the 0.x arguments", async () => {

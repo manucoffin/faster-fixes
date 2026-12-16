@@ -59,6 +59,12 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     reviewerId: REVIEWER_ID,
     origin: "widget",
     description: "The submit button does nothing",
+    // Urgent: no answer to the Widget may carry the team's Priority.
+    priority: 4,
+    // Nor its due date.
+    dueDate: new Date("2026-12-11T00:00:00.000Z"),
+    // Nor its Labels.
+    labels: [{ label: { id: "label_1", name: "Bug" } }],
     ...overrides,
   };
 }

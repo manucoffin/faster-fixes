@@ -2,6 +2,7 @@ import type {
   CommentAuthorKind,
   CommentVisibility,
 } from "./comment-visibility";
+import type { FeedbackPriority } from "../_helpers/feedback-priority";
 import type { FeedbackStatus } from "./feedback-status";
 import type { ActorOf } from "./actor";
 
@@ -9,6 +10,9 @@ type Tracker = ActorOf<"tracker">["tracker"];
 
 /** A Member as an Activity entry cites them: their User, and a copy of the name. */
 export type ActivityCitedUser = { id: string | null; name: string };
+
+/** A Label as an Activity entry cites it: its id, and a copy of its name then. */
+export type ActivityCitedLabel = { id: string; name: string };
 
 /**
  * The Issue an Issue link points to: `key` as the Tracker shows it (`#12`,
@@ -20,7 +24,7 @@ export type ActivityCitedIssue = {
 };
 
 /** Where a Feedback came from, as stored on it. */
-export type FeedbackOrigin = "widget" | "video" | "import";
+export type FeedbackOrigin = "widget" | "video" | "import" | "api";
 
 /** The data each Activity entry type carries, by type. */
 export type ActivityEntryDataByType = {
@@ -39,6 +43,22 @@ export type ActivityEntryDataByType = {
   "feedback.assignee_changed": {
     previousAssignee: ActivityCitedUser | null;
     newAssignee: ActivityCitedUser | null;
+  };
+  // Null on either side for no Priority. The word, never the stored number.
+  "feedback.priority_changed": {
+    previousPriority: FeedbackPriority | null;
+    newPriority: FeedbackPriority | null;
+  };
+  // `YYYY-MM-DD` on either side, null for no due date. Never an instant.
+  "feedback.due_date_changed": {
+    previousDueDate: string | null;
+    newDueDate: string | null;
+  };
+  // What the change put on and took off, never the whole list. A later
+  // rename or deletion of a Label leaves these copies as they were.
+  "feedback.labels_changed": {
+    added: ActivityCitedLabel[];
+    removed: ActivityCitedLabel[];
   };
   // The fact only, never the text.
   "feedback.description_edited": Record<string, never>;

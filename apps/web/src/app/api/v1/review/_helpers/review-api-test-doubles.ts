@@ -121,6 +121,11 @@ export function feedbackRow(overrides: Row = {}): Row {
     screenshot: null,
     reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
     project: { organizationId: ORGANIZATION_ID },
+    assigneeId: "member_1",
+    // Triaged: no answer to a Reviewer may carry the team's fields.
+    priority: 4,
+    dueDate: new Date("2026-12-11T00:00:00.000Z"),
+    labels: [{ label: { id: "label_1", name: "Bug" } }],
     ...overrides,
   };
 }

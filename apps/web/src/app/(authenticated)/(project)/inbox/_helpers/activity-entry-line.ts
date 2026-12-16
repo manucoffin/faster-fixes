@@ -1,3 +1,5 @@
+import { formatDueDate } from "@/app/_domains/feedback/_helpers/feedback-due-date";
+import { getFeedbackPriorityLabel } from "@/app/_domains/feedback/_helpers/feedback-priority";
 import { getFeedbackStatusLabel } from "@/app/_domains/feedback/_helpers/feedback-status-label";
 
 import {
@@ -9,6 +11,7 @@ const CREATION_BY_ORIGIN = {
   widget: "Sent from the Widget",
   video: "Left on the Video",
   import: "Imported",
+  api: "Created through the API",
 } as const;
 
 const COMMENT_KIND_BY_VISIBILITY = {
@@ -26,6 +29,10 @@ const ISSUE_BY_TRACKER = {
 
 /** The system line of one Activity entry, naming its Actor. */
 export function describeActivityEntry(entry: ConversationActivityEntry) {
+  // The line already says "through the API": "via API" would say it twice.
+  if (entry.type === "feedback.created" && entry.data.origin === "api") {
+    return `${describeChange(entry)} · ${entry.actor.name}`;
+  }
   return `${describeChange(entry)} ${describeActor(entry.actor)}`;
 }
 
@@ -56,6 +63,26 @@ function describeChange(entry: ConversationActivityEntry) {
       if (newAssignee) return `Assigned to ${newAssignee.name}`;
       return `Unassigned ${previousAssignee?.name ?? "the Feedback"}`;
     }
+    case "feedback.priority_changed": {
+      const { previousPriority, newPriority } = entry.data;
+      if (newPriority && previousPriority) {
+        return `Priority changed from ${getFeedbackPriorityLabel(previousPriority)} to ${getFeedbackPriorityLabel(newPriority)}`;
+      }
+      if (newPriority) {
+        return `Priority set to ${getFeedbackPriorityLabel(newPriority)}`;
+      }
+      return "Priority removed";
+    }
+    case "feedback.due_date_changed": {
+      const { previousDueDate, newDueDate } = entry.data;
+      if (newDueDate && previousDueDate) {
+        return `Due date changed from ${formatDueDate(previousDueDate)} to ${formatDueDate(newDueDate)}`;
+      }
+      if (newDueDate) return `Due date set to ${formatDueDate(newDueDate)}`;
+      return "Due date removed";
+    }
+    case "feedback.labels_changed":
+      return describeLabelsChange(entry.data);
     case "feedback.description_edited":
       return "Description edited";
     case "feedback.issue_link_created":
@@ -71,6 +98,23 @@ function describeChange(entry: ConversationActivityEntry) {
     case "feedback.reply_not_needed":
       return "Marked as no reply needed";
   }
+}
+
+// Each Label by the name it had when the entry was written.
+function describeLabelsChange({
+  added,
+  removed,
+}: {
+  added: { name: string }[];
+  removed: { name: string }[];
+}) {
+  const names = (labels: { name: string }[]) =>
+    labels.map((label) => label.name).join(", ");
+  const parts = [
+    added.length > 0 && `Labels added: ${names(added)}`,
+    removed.length > 0 && `Labels removed: ${names(removed)}`,
+  ].filter(Boolean);
+  return parts.join("; ");
 }
 
 // A Trello card is named by its kind alone: its short link means nothing to a reader.

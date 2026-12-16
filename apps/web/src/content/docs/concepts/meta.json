@@ -3,6 +3,7 @@
   "pages": [
     "how-it-works",
     "conversation",
+    "triage",
     "reviewer-tokens",
     "emails-to-reviewers",
     "api-tokens"

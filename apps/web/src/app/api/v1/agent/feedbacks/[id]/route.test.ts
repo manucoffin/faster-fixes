@@ -96,6 +96,18 @@ const feedbackRow = {
   },
   customMetadata: null,
   reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
+  // Urgent: the v1 answer carries no Priority either.
+  priority: 4,
+  // Nor a due date.
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  // Nor its Labels.
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
   video: null,
   recording: null,
   recordingDurationMs: null,

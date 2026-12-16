@@ -5,15 +5,30 @@ import type { Prisma } from "@workspace/db/types";
 import type { FeedbackStatus } from "../_types/feedback-status";
 import { feedbackReadInclude, toFeedbackRead } from "./_feedback-read";
 
-type FeedbackSortField = "createdAt" | "updatedAt" | "awaitingReplySince";
+type FeedbackSortField =
+  | "createdAt"
+  | "updatedAt"
+  | "awaitingReplySince"
+  | "priority"
+  | "dueDate";
 type SortDirection = "asc" | "desc";
+
+/** The sort fields a Feedback may hold no value for: those come last. */
+const NULLABLE_SORT_FIELDS: readonly FeedbackSortField[] = [
+  "awaitingReplySince",
+  "priority",
+  "dueDate",
+];
 
 /**
  * Where the previous page stopped: the last row's sort value and id. The
- * value is `null` only on `awaitingReplySince`, for a Feedback not Awaiting
- * reply.
+ * value is a number on `priority`, and `null` on a nullable field for a
+ * Feedback that holds none.
  */
-type FeedbackListPosition = { value: Date | null; id: string };
+export type FeedbackListPosition = {
+  value: Date | number | null;
+  id: string;
+};
 
 type ListFeedbacksInput = {
   /** The Projects the caller may read: the list's whole scope. */
@@ -26,6 +41,15 @@ type ListFeedbacksInput = {
   reviewerIds?: string[];
   /** Omitted: Awaiting reply or not. */
   awaitingReply?: boolean;
+  /** A Member id, or `null` for the Feedback assigned to nobody. */
+  assigneeId?: string | null;
+  /** Every one of these Labels must be on the Feedback. */
+  labelIds?: string[];
+  /** Stored Priorities, any of; `null` among them for no Priority. */
+  priorities?: (number | null)[];
+  /** Stored due dates, both exclusive: no due date matches neither. */
+  dueBefore?: Date;
+  dueAfter?: Date;
   sort: { field: FeedbackSortField; direction: SortDirection };
   /** `null` for the first page. */
   after: FeedbackListPosition | null;
@@ -50,19 +74,32 @@ function afterPosition(
     OR: [
       { [field]: { [past]: after.value } },
       { [field]: after.value, id: { [past]: after.id } },
-      ...(field === "awaitingReplySince" ? [{ [field]: null }] : []),
+      ...(NULLABLE_SORT_FIELDS.includes(field) ? [{ [field]: null }] : []),
     ],
   };
 }
 
-/** Sorted on Awaiting reply, a Feedback not Awaiting reply comes last. */
+/** A Feedback with no value for a nullable sort field comes last. */
 function orderBy({ field, direction }: ListFeedbacksInput["sort"]) {
   return [
-    field === "awaitingReplySince"
+    NULLABLE_SORT_FIELDS.includes(field)
       ? { [field]: { sort: direction, nulls: "last" as const } }
       : { [field]: direction },
     { id: direction },
   ];
+}
+
+/** Any of the given Priorities, `null` standing for no Priority. */
+function priorityCondition(
+  priorities: (number | null)[],
+): Prisma.FeedbackWhereInput {
+  const levels = priorities.filter((priority) => priority !== null);
+  return {
+    OR: [
+      ...(levels.length > 0 ? [{ priority: { in: levels } }] : []),
+      ...(priorities.includes(null) ? [{ priority: null }] : []),
+    ],
+  };
 }
 
 /**
@@ -78,6 +115,11 @@ export async function listFeedbacks(
     videoIds,
     reviewerIds,
     awaitingReply,
+    assigneeId,
+    labelIds,
+    priorities,
+    dueBefore,
+    dueAfter,
     sort,
     after,
     limit,
@@ -85,6 +127,15 @@ export async function listFeedbacks(
   }: ListFeedbacksInput,
   db: typeof prisma = prisma,
 ) {
+  // Conditions that may each carry an `OR` go under `AND` so none overwrites another.
+  const and: Prisma.FeedbackWhereInput[] = [
+    ...(labelIds ?? []).map((labelId) => ({ labels: { some: { labelId } } })),
+    ...(priorities ? [priorityCondition(priorities)] : []),
+    ...(dueBefore ? [{ dueDate: { lt: dueBefore } }] : []),
+    ...(dueAfter ? [{ dueDate: { gt: dueAfter } }] : []),
+    ...(after ? [afterPosition(sort, after)] : []),
+  ];
+
   const rows = await db.feedback.findMany({
     where: {
       projectId: { in: projectIds },
@@ -95,7 +146,8 @@ export async function listFeedbacks(
       ...(awaitingReply === undefined
         ? {}
         : { awaitingReplySince: awaitingReply ? { not: null } : null }),
-      ...(after ? afterPosition(sort, after) : {}),
+      ...(assigneeId === undefined ? {} : { assigneeId }),
+      ...(and.length > 0 ? { AND: and } : {}),
     },
     orderBy: orderBy(sort),
     // One row past the page tells whether another page follows.
