@@ -67,7 +67,9 @@ export function errorProblem(error: unknown, requestId: string): Response {
     });
   }
 
-  console.error("[api-v2] unhandled error", { requestId, error });
+  // The error goes in its own argument: nested in an object, the dev log
+  // serialises it as `{}` and loses its message and stack.
+  console.error(`[api-v2] unhandled error, request ${requestId}:`, error);
   return problemResponse({
     status: 500,
     code: "internal_error",
