@@ -8,6 +8,11 @@ export {
   FEEDBACK_PRIORITIES,
   type FeedbackPriority,
 } from "./_helpers/feedback-priority";
+export {
+  CALENDAR_DAY_MESSAGE,
+  isCalendarDay,
+  isFeedbackOverdue,
+} from "./_helpers/feedback-due-date";
 export type { ActorOf } from "./_types/actor";
 export type { ActivityCitedIssue } from "./_types/activity-entry";
 export { toAwaitingReplyOnStatusChange } from "./_helpers/awaiting-reply";

@@ -209,6 +209,10 @@ model Feedback {
   // only, through the feedback domain's Priority helper.
   priority Int?
 
+  // Due date: a calendar day, with no time and no time zone. Published as
+  // `YYYY-MM-DD` only, through the feedback domain's due date helper.
+  dueDate DateTime? @db.Date
+
   // Awaiting reply, written by the feedback domain's Awaiting reply module
   // only. `awaitingReplySince` is the time of the oldest unanswered Reply of
   // the Reviewer, null when the Feedback is not Awaiting reply.

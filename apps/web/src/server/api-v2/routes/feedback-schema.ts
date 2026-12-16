@@ -231,6 +231,12 @@ export const FeedbackSchema = z
         "How urgent the team judges the Feedback, most urgent first: `urgent`, `high`, `medium` or `low`; `null` when it has none. Independent of the order of its column on the board. Internal to the team: a Reviewer never sees it.",
       example: null,
     }),
+    due_date: z.string().nullable().openapi({
+      format: "date",
+      description:
+        "The day the team means to finish the Feedback by, as `YYYY-MM-DD`; `null` when it has none. A calendar date with no time and no time zone: it reads the same everywhere. Internal to the team: a Reviewer never sees it.",
+      example: null,
+    }),
     awaiting_reply: z.boolean().openapi({
       description:
         "`true` when the Reviewer replied and the team has not answered yet. Ends with a Reply from the team, with `awaiting_reply: false` on an update, or when the Feedback becomes `resolved` or `archived`.",
@@ -343,6 +349,7 @@ export function serializeFeedback(
     reviewer,
     assignee,
     priority,
+    dueDate,
     updatedAt,
     awaitingReplySince,
     feedbackLinkParts,
@@ -351,6 +358,7 @@ export function serializeFeedback(
     GetFeedbackOutput,
     | "assignee"
     | "attachments"
+    | "dueDate"
     | "item"
     | "priority"
     | "project"
@@ -393,6 +401,7 @@ export function serializeFeedback(
     attachments: attachments.map(serializeAttachment),
     assignee: assignee?.id ?? null,
     priority,
+    due_date: dueDate,
     awaiting_reply: awaitingReplySince != null,
     awaiting_reply_since: awaitingReplySince?.toISOString() ?? null,
     feedback_link:

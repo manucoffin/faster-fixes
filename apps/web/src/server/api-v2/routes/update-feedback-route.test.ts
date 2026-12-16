@@ -65,6 +65,7 @@ function storedRow(status: string) {
     reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
     origin: "widget",
     priority: null as number | null,
+    dueDate: null as Date | null,
     awaitingReplySince: null as Date | null,
     replyAnsweredAt: null as Date | null,
     video: null,
@@ -768,6 +769,113 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
       expect(body.code).toBe("insufficient_scope");
       expect(body.detail).toContain("`priority`");
       expect(stored.priority).toBeNull();
+      expect(stored.status).toBe("new");
+    });
+  });
+
+  describe("due_date", () => {
+    beforeEach(() => {
+      stored = {
+        ...storedRow("new"),
+        project: {
+          id: PROJECT_ID,
+          name: "Marketing site",
+          organizationId: ORGANIZATION_ID,
+        },
+        assigneeId: null,
+        assignee: null,
+      };
+      apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
+      apiV2Prisma.feedback.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          stored = { ...stored, ...data };
+          return { id: stored.id };
+        },
+      );
+    });
+
+    it("sets the due date and answers it as YYYY-MM-DD", async () => {
+      const response = await patchRequest({ due_date: "2026-12-18" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2026-12-18");
+      expect(stored.dueDate).toEqual(new Date("2026-12-18T00:00:00.000Z"));
+    });
+
+    it("records the change in the Activity with the calling API token as Actor", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      await patchRequest({ due_date: "2026-12-18" });
+
+      expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: FEEDBACK_ID,
+          type: "feedback.due_date_changed",
+          data: { previousDueDate: "2026-12-11", newDueDate: "2026-12-18" },
+          actorKind: "api",
+          actorTokenId: API_TOKEN_ID,
+          actorName: "CI bot",
+        }) as unknown,
+      });
+    });
+
+    it("removes the due date with null", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      const response = await patchRequest({ due_date: null });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBeNull();
+      expect(stored.dueDate).toBeNull();
+    });
+
+    it("accepts a date in the past", async () => {
+      const response = await patchRequest({ due_date: "2020-01-31" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2020-01-31");
+    });
+
+    it.each(["2026-02-30", "2026-12-18T10:00:00Z", "18/12/2026", 20261218])(
+      "refuses %s with 400 on #/due_date, and changes nothing",
+      async (dueDate) => {
+        const response = await patchRequest({
+          status: "resolved",
+          due_date: dueDate,
+        });
+
+        expect(response.status).toBe(400);
+        expect(await readBody(response)).toMatchObject({
+          code: "validation_failed",
+          errors: [expect.objectContaining({ pointer: "#/due_date" })],
+        });
+        expect(stored.status).toBe("new");
+        expect(apiV2Prisma.feedback.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps the due date when the Status changes", async () => {
+      stored = { ...stored, dueDate: new Date("2026-12-11T00:00:00.000Z") };
+
+      const response = await patchRequest({ status: "resolved" });
+
+      expect(response.status).toBe(200);
+      expect((await readBody(response)).due_date).toBe("2026-12-11");
+    });
+
+    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        due_date: "2026-12-18",
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain("`due_date`");
+      expect(stored.dueDate).toBeNull();
       expect(stored.status).toBe("new");
     });
   });

@@ -46,6 +46,11 @@ export type ActivityEntryDataByType = {
     previousPriority: FeedbackPriority | null;
     newPriority: FeedbackPriority | null;
   };
+  // `YYYY-MM-DD` on either side, null for no due date. Never an instant.
+  "feedback.due_date_changed": {
+    previousDueDate: string | null;
+    newDueDate: string | null;
+  };
   // The fact only, never the text.
   "feedback.description_edited": Record<string, never>;
   "feedback.issue_link_created": ActivityCitedIssue;

@@ -32,6 +32,7 @@ import {
   readPageSelection,
 } from "./read-page-selection";
 import type { RecordingStep } from "./read-recording-steps";
+import { formatDueDate } from "./feedback-due-date";
 import {
   type FeedbackPriority,
   getFeedbackPriorityLabel,
@@ -102,6 +103,8 @@ export type FeedbackMarkdownContext = {
   assignee?: { id: string; name: string } | null;
   /** The Priority; absent or `null` for none. */
   priority?: FeedbackPriority | null;
+  /** The due date as `YYYY-MM-DD`; absent or `null` for none. */
+  dueDate?: string | null;
   awaitingReplySince: Date | null;
 };
 
@@ -479,6 +482,7 @@ function contextLines({
   reviewer,
   assignee,
   priority,
+  dueDate,
   awaitingReplySince,
 }: FeedbackMarkdownContext): string[] {
   const lines = [
@@ -493,6 +497,9 @@ function contextLines({
   }
   if (priority) {
     lines.push(`**Priority:** ${getFeedbackPriorityLabel(priority)}`);
+  }
+  if (dueDate) {
+    lines.push(`**Due date:** ${formatDueDate(dueDate)} (\`${dueDate}\`)`);
   }
   if (awaitingReplySince) {
     lines.push(`**Awaiting reply:** since ${awaitingReplySince.toISOString()}`);

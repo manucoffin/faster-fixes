@@ -131,6 +131,29 @@ describe("describeActivityEntry", () => {
     );
   });
 
+  it("says how the due date changed, as a calendar date", () => {
+    const dueDateChange = (
+      previousDueDate: string | null,
+      newDueDate: string | null,
+    ): ConversationActivityEntry => ({
+      id: "d",
+      type: "feedback.due_date_changed",
+      data: { previousDueDate, newDueDate },
+      createdAt,
+      actor: { kind: "user", name: "Sam Lee" },
+    });
+
+    expect(describeActivityEntry(dueDateChange(null, "2026-12-16"))).toBe(
+      "Due date set to Dec 16, 2026 by Sam Lee",
+    );
+    expect(
+      describeActivityEntry(dueDateChange("2026-12-16", "2027-01-08")),
+    ).toBe("Due date changed from Dec 16, 2026 to Jan 8, 2027 by Sam Lee");
+    expect(describeActivityEntry(dueDateChange("2026-12-16", null))).toBe(
+      "Due date removed by Sam Lee",
+    );
+  });
+
   it("says the Description was edited, never what it says", () => {
     expect(
       describeActivityEntry({

@@ -1,4 +1,5 @@
 import { readFeedbackTitle } from "@/app/_domains/feedback";
+import { readStoredDueDate } from "@/app/_domains/feedback/_helpers/feedback-due-date";
 import { readStoredPriority } from "@/app/_domains/feedback/_helpers/feedback-priority";
 import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
@@ -128,6 +129,8 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
         }
       : null,
     priority: readStoredPriority(f.priority),
+    // `YYYY-MM-DD`: the browser never turns it into an instant.
+    dueDate: readStoredDueDate(f.dueDate),
     screenshotUrl: f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
     metadata: f.metadata as Record<string, unknown> | null,
     customMetadata: f.customMetadata as CustomMetadata | null,

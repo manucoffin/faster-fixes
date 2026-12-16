@@ -147,7 +147,7 @@ export function useFeedbackMutations() {
   // lands.
   const updateTriage = useMutation(
     trpc.authenticated.projects.feedback.updateTriage.mutationOptions({
-      onMutate: async ({ feedbackId, assigneeId, priority }) => {
+      onMutate: async ({ feedbackId, assigneeId, priority, dueDate }) => {
         const assignee =
           assigneeId === undefined
             ? undefined
@@ -165,6 +165,7 @@ export function useFeedbackMutations() {
                   },
                 }),
                 ...(priority !== undefined && { priority }),
+                ...(dueDate !== undefined && { dueDate }),
               };
 
         await Promise.all([
@@ -234,5 +235,8 @@ export function useFeedbackMutations() {
       updateTriage.mutate({ feedbackId, assigneeId }),
     updatePriority: (feedbackId: string, priority: FeedbackPriority | null) =>
       updateTriage.mutate({ feedbackId, priority }),
+    /** `dueDate` is a calendar day as `YYYY-MM-DD`, never an instant. */
+    updateDueDate: (feedbackId: string, dueDate: string | null) =>
+      updateTriage.mutate({ feedbackId, dueDate }),
   };
 }

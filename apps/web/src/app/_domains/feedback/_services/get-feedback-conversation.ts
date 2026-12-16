@@ -13,6 +13,7 @@ import {
   canEditComment,
   canRemoveFeedbackAttachment,
 } from "../_helpers/comment-permissions";
+import { FeedbackDueDateSchema } from "../_helpers/feedback-due-date";
 import { FeedbackPriorityEnum } from "../_helpers/feedback-priority";
 import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
@@ -68,6 +69,13 @@ const ActivityEntryContentSchema = z.discriminatedUnion("type", [
     data: z.object({
       previousPriority: FeedbackPriorityEnum.nullable(),
       newPriority: FeedbackPriorityEnum.nullable(),
+    }),
+  }),
+  z.object({
+    type: z.literal("feedback.due_date_changed"),
+    data: z.object({
+      previousDueDate: FeedbackDueDateSchema.nullable(),
+      newDueDate: FeedbackDueDateSchema.nullable(),
     }),
   }),
   z.object({

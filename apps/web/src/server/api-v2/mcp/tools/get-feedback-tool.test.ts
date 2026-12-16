@@ -139,6 +139,18 @@ describe("get_feedback", () => {
     expect(texts(await callGetFeedback())[0]).not.toContain("Priority");
   });
 
+  it("gives the due date in the Markdown when the Feedback has one, and nothing when it has none", async () => {
+    seedFeedback(
+      pageFeedback({ dueDate: new Date("2026-12-18T00:00:00.000Z") }),
+    );
+    expect(texts(await callGetFeedback())[0]).toContain(
+      "**Due date:** Dec 18, 2026 (`2026-12-18`)",
+    );
+
+    seedFeedback(pageFeedback());
+    expect(texts(await callGetFeedback())[0]).not.toContain("Due date");
+  });
+
   it("answers the Markdown alone, still linking the Screenshot, above 3 MB", async () => {
     seedFeedback(
       pageFeedback({

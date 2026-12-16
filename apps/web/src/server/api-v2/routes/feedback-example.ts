@@ -51,6 +51,7 @@ export const FEEDBACK_EXAMPLE: ApiV2Feedback = {
   recording: null,
   assignee: null,
   priority: null,
+  due_date: null,
   awaiting_reply: false,
   awaiting_reply_since: null,
   feedback_link: null,

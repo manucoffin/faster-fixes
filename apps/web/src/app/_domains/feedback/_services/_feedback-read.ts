@@ -2,6 +2,7 @@ import type { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 
 import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
+import { readStoredDueDate } from "../_helpers/feedback-due-date";
 import { readStoredPriority } from "../_helpers/feedback-priority";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import {
@@ -81,6 +82,8 @@ export async function toFeedbackRead(
     },
     // Nor this: v2 publishes the Priority as its word.
     priority: readStoredPriority(feedback.priority),
+    // Nor this: v2 publishes the due date as `YYYY-MM-DD`.
+    dueDate: readStoredDueDate(feedback.dueDate),
     updatedAt: feedback.updatedAt,
     // Nor these: v2 publishes Awaiting reply, the oldest unanswered Reply.
     awaitingReplySince: feedback.awaitingReplySince,

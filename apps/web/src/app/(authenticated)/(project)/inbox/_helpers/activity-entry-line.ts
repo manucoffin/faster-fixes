@@ -1,3 +1,4 @@
+import { formatDueDate } from "@/app/_domains/feedback/_helpers/feedback-due-date";
 import { getFeedbackPriorityLabel } from "@/app/_domains/feedback/_helpers/feedback-priority";
 import { getFeedbackStatusLabel } from "@/app/_domains/feedback/_helpers/feedback-status-label";
 
@@ -66,6 +67,14 @@ function describeChange(entry: ConversationActivityEntry) {
         return `Priority set to ${getFeedbackPriorityLabel(newPriority)}`;
       }
       return "Priority removed";
+    }
+    case "feedback.due_date_changed": {
+      const { previousDueDate, newDueDate } = entry.data;
+      if (newDueDate && previousDueDate) {
+        return `Due date changed from ${formatDueDate(previousDueDate)} to ${formatDueDate(newDueDate)}`;
+      }
+      if (newDueDate) return `Due date set to ${formatDueDate(newDueDate)}`;
+      return "Due date removed";
     }
     case "feedback.description_edited":
       return "Description edited";

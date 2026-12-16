@@ -105,6 +105,8 @@ const feedbackRow = {
   },
   // Urgent: the v1 answer carries no Priority either.
   priority: 4,
+  // Nor a due date.
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
   recordingId: null,
   recordingDurationMs: null,

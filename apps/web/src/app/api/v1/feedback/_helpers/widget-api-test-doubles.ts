@@ -61,6 +61,8 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     description: "The submit button does nothing",
     // Urgent: no answer to the Widget may carry the team's Priority.
     priority: 4,
+    // Nor its due date.
+    dueDate: new Date("2026-12-11T00:00:00.000Z"),
     ...overrides,
   };
 }

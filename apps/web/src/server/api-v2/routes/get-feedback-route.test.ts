@@ -85,6 +85,7 @@ const pageFeedbackRow = {
   reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
   origin: "widget",
   priority: null as number | null,
+  dueDate: null as Date | null,
   awaitingReplySince: null,
   video: null,
   recording: { key: "recording.json.gz" },
@@ -187,6 +188,7 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       attachments: [],
       assignee: null,
       priority: null,
+      due_date: null,
       recording: {
         form: "automatic",
         duration_ms: 8000,
@@ -431,6 +433,39 @@ describe("GET /api/v2/feedbacks/{id}", () => {
       ["**Assignee:** Alex Martin (`member_2`)", "**Priority:** High", ""].join(
         "\n",
       ),
+    );
+  });
+
+  it("publishes the due date as a calendar date, never an instant", async () => {
+    seedFeedback({
+      ...pageFeedbackRow,
+      dueDate: new Date("2026-12-18T00:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
+    );
+
+    expect(await response.json()).toMatchObject({ due_date: "2026-12-18" });
+  });
+
+  it("gives the due date in Markdown after the Priority", async () => {
+    seedFeedback({
+      ...assignedRow,
+      priority: 3,
+      dueDate: new Date("2026-12-18T00:00:00.000Z"),
+    });
+
+    const response = await apiV2App.fetch(
+      apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
+    );
+
+    expect(await response.text()).toContain(
+      [
+        "**Priority:** High",
+        "**Due date:** Dec 18, 2026 (`2026-12-18`)",
+        "",
+      ].join("\n"),
     );
   });
 

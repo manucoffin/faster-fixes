@@ -2,7 +2,9 @@ import { z } from "@hono/zod-openapi";
 
 import {
   FEEDBACK_PRIORITIES,
+  CALENDAR_DAY_MESSAGE,
   FeedbackStatusEnum,
+  isCalendarDay,
 } from "@/app/_domains/feedback";
 import { dismissAwaitingReply } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply";
 import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
@@ -54,6 +56,17 @@ const FeedbackUpdateSchema = z
         "The Priority to set, `urgent`, `high`, `medium` or `low`, or `null` to remove it. Absent leaves it unchanged. It never changes the order of the Feedback in its column.",
       example: "high",
     }),
+    due_date: z
+      .string()
+      .refine(isCalendarDay, { message: CALENDAR_DAY_MESSAGE })
+      .nullable()
+      .optional()
+      .openapi({
+        format: "date",
+        description:
+          "The due date to set, as `YYYY-MM-DD`, or `null` to remove it. Absent leaves it unchanged. A calendar date with no time and no time zone; a date in the past is accepted.",
+        example: "2026-12-18",
+      }),
     notify: z.boolean().optional().openapi({
       description:
         "Only with `status`. `false` keeps this change silent: a Feedback it resolves is not announced to its Reviewer. `true` (the default) lets a resolution reach the Reviewer when the Project emails them. A directive for this request, never returned.",
@@ -91,7 +104,7 @@ export const updateFeedbackRoute = createApiV2Route({
   tags: ["Feedback"],
   summary: "Update a Feedback",
   description:
-    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee` and `priority` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `priority` sets the Priority, or removes it with `null`. Neither notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.',
+    'Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee`, `priority` and `due_date` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the "No reply needed" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `priority` sets the Priority, or removes it with `null`; `due_date` sets the due date, or removes it with `null`. None of them notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.',
   scopes: ["feedbacks:write", "feedbacks:update_status"],
   request: {
     params: z.object({
@@ -123,7 +136,7 @@ export const updateFeedbackRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, a `priority` that is no Priority, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
+        "The body is invalid: an unknown field, a `status` that is not a v2 Status, `awaiting_reply` other than `false`, a `priority` that is no Priority, a `due_date` that is no calendar date as `YYYY-MM-DD`, or `notify` without `status` (`validation_failed`). Or `assignee` is no Member of the Organization (`member_not_found`, on `#/assignee`). Nothing is written.",
       content: problemContent,
     },
     401: {
@@ -132,7 +145,7 @@ export const updateFeedbackRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee` or `priority` (`insufficient_scope`).",
+        "The token holds neither `feedbacks:write` nor `feedbacks:update_status`, or holds only `feedbacks:update_status` and the body changes another field than `status`, such as `assignee`, `priority` or `due_date` (`insufficient_scope`).",
       content: problemContent,
     },
     404: {
@@ -178,11 +191,16 @@ export async function patchFeedback(
 
   // First: it checks every triage field before writing any, so a faulty one
   // stops the request before the Status or Awaiting reply changes.
-  if (update.assignee !== undefined || update.priority !== undefined) {
+  if (
+    update.assignee !== undefined ||
+    update.priority !== undefined ||
+    update.due_date !== undefined
+  ) {
     await updateFeedbackTriage({
       feedbackId: id,
       assigneeId: update.assignee,
       priority: update.priority,
+      dueDate: update.due_date,
       actor: { kind: "api", apiTokenId: apiToken.id },
       projectIds,
     }).catch(rethrowTriageRefusal);

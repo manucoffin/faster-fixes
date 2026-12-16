@@ -3,6 +3,10 @@ import { prisma } from "@workspace/db";
 
 import { toActivityEntryRow } from "../_helpers/activity-actor";
 import {
+  readStoredDueDate,
+  toStoredDueDate,
+} from "../_helpers/feedback-due-date";
+import {
   readStoredPriority,
   toStoredPriority,
 } from "../_helpers/feedback-priority";
@@ -24,6 +28,7 @@ const triageSelect = {
   assigneeId: true,
   assignee: { select: assigneeSelect },
   priority: true,
+  dueDate: true,
   project: { select: { organizationId: true } },
 } as const;
 
@@ -81,16 +86,23 @@ export async function updateFeedbackTriage(
     feedbackId,
     assigneeId,
     priority,
+    dueDate,
     ...writer
   }: UpdateFeedbackTriageInput & CommentWriter,
   db: typeof prisma = prisma,
 ) {
   const { feedback, name } = await findTriagedFeedback(db, feedbackId, writer);
 
-  const data: { assigneeId?: string | null; priority?: number | null } = {};
+  const data: {
+    assigneeId?: string | null;
+    priority?: number | null;
+    dueDate?: Date | null;
+  } = {};
   const entries: ReturnType<
     typeof toActivityEntryRow<
-      "feedback.assignee_changed" | "feedback.priority_changed"
+      | "feedback.assignee_changed"
+      | "feedback.priority_changed"
+      | "feedback.due_date_changed"
     >
   >[] = [];
 
@@ -131,6 +143,19 @@ export async function updateFeedbackTriage(
       toActivityEntryRow(
         "feedback.priority_changed",
         { previousPriority, newPriority: priority },
+        writer.actor,
+        name,
+      ),
+    );
+  }
+
+  const previousDueDate = readStoredDueDate(feedback.dueDate);
+  if (dueDate !== undefined && dueDate !== previousDueDate) {
+    data.dueDate = toStoredDueDate(dueDate);
+    entries.push(
+      toActivityEntryRow(
+        "feedback.due_date_changed",
+        { previousDueDate, newDueDate: dueDate },
         writer.actor,
         name,
       ),

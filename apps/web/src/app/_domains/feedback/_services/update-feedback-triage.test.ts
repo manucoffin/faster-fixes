@@ -11,6 +11,7 @@ type StoredFeedback = {
   assigneeId: string | null;
   assignee: AssigneeRow | null;
   priority: number | null;
+  dueDate: Date | null;
   project: { organizationId: string };
 };
 
@@ -63,6 +64,7 @@ const feedback: StoredFeedback = {
   assigneeId: null,
   assignee: null,
   priority: null,
+  dueDate: null,
   project: { organizationId: "org_1" },
 };
 const caller = {
@@ -322,6 +324,109 @@ describe("updateFeedbackTriage", () => {
       ).rejects.toThrow(AssigneeNotFoundError);
       expect(db.feedback.update).not.toHaveBeenCalled();
       expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("due date", () => {
+    const setDueDate = (dueDate: string | null) => ({
+      ...byMember,
+      assigneeId: undefined,
+      dueDate,
+    });
+    const stored = (day: string) => new Date(`${day}T00:00:00.000Z`);
+
+    it("stores the calendar date as midnight UTC, whatever the server's time zone", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await updateFeedbackTriage(setDueDate("2026-12-18"), db);
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { dueDate: stored("2026-12-18") },
+      });
+    });
+
+    it("records the change with the previous and new dates as YYYY-MM-DD", async () => {
+      const db = fakeDb({ ...feedback, dueDate: stored("2026-12-11") }, [
+        caller,
+      ]);
+
+      await updateFeedbackTriage(setDueDate("2026-12-18"), db);
+
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          feedbackId: "feedback_1",
+          type: "feedback.due_date_changed",
+          data: { previousDueDate: "2026-12-11", newDueDate: "2026-12-18" },
+          actorKind: "user",
+          actorName: "Sam Lee",
+        }),
+      });
+    });
+
+    it("accepts a date in the past", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await updateFeedbackTriage(setDueDate("2020-01-31"), db);
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { dueDate: stored("2020-01-31") },
+      });
+    });
+
+    it("removes the due date with null, and records it", async () => {
+      const db = fakeDb({ ...feedback, dueDate: stored("2026-12-11") }, [
+        caller,
+      ]);
+
+      await updateFeedbackTriage(setDueDate(null), db);
+
+      expect(db.feedback.update).toHaveBeenCalledWith({
+        where: { id: "feedback_1" },
+        data: { dueDate: null },
+      });
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          data: { previousDueDate: "2026-12-11", newDueDate: null },
+        }),
+      });
+    });
+
+    it("writes nothing when the Feedback already has the due date", async () => {
+      const db = fakeDb({ ...feedback, dueDate: stored("2026-12-18") }, [
+        caller,
+      ]);
+
+      await updateFeedbackTriage(setDueDate("2026-12-18"), db);
+
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("writes the Priority and the due date together, one entry each, in one transaction", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await updateFeedbackTriage(
+        { ...setDueDate("2026-12-18"), priority: "high" },
+        db,
+      );
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(
+        db.activityEntry.create.mock.calls.map(
+          (call) => (call[0] as { data: { type: string } }).data.type,
+        ),
+      ).toEqual(["feedback.priority_changed", "feedback.due_date_changed"]);
+    });
+
+    it("sets no due date when the assignee beside it is refused", async () => {
+      const db = fakeDb(feedback, [caller, null]);
+
+      await expect(
+        updateFeedbackTriage({ ...byMember, dueDate: "2026-12-18" }, db),
+      ).rejects.toThrow(AssigneeNotFoundError);
+      expect(db.feedback.update).not.toHaveBeenCalled();
     });
   });
 });

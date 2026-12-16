@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { FeedbackDueDateSchema } from "../_helpers/feedback-due-date";
 import { FeedbackPriorityEnum } from "../_helpers/feedback-priority";
 
 export const UpdateFeedbackTriageSchema = z.object({
@@ -8,6 +9,8 @@ export const UpdateFeedbackTriageSchema = z.object({
   assigneeId: z.string().nullable().optional(),
   // Absent leaves the Priority unchanged; `null` removes it.
   priority: FeedbackPriorityEnum.nullable().optional(),
+  // `YYYY-MM-DD`, never an instant. Absent leaves it unchanged; `null` removes it.
+  dueDate: FeedbackDueDateSchema.nullable().optional(),
 });
 
 export type UpdateFeedbackTriageInput = z.infer<
