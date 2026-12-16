@@ -30,7 +30,7 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
-const SORT_FIELDS = [
+export const FEEDBACK_SORT_FIELDS = [
   "created_at",
   "updated_at",
   "awaiting_reply_since",
@@ -40,11 +40,11 @@ const ListFeedbacksQuerySchema = z
   .object({
     ...paginationQuery,
     sort: z
-      .enum(sortValues(SORT_FIELDS))
+      .enum(sortValues(FEEDBACK_SORT_FIELDS))
       .default("-created_at")
       .openapi({
-        ...sortParameter(SORT_FIELDS, "-created_at"),
-        description: `${sortParameter(SORT_FIELDS, "-created_at").description} Sorted on \`awaiting_reply_since\`, the Feedback not Awaiting reply come last in both directions.`,
+        ...sortParameter(FEEDBACK_SORT_FIELDS, "-created_at"),
+        description: `${sortParameter(FEEDBACK_SORT_FIELDS, "-created_at").description} Sorted on \`awaiting_reply_since\`, the Feedback not Awaiting reply come last in both directions.`,
       }),
     project: commaSeparated(z.string().min(1))
       .optional()
@@ -98,7 +98,7 @@ const ListFeedbacksQuerySchema = z
   })
   .strict();
 
-type ListFeedbacksQuery = z.infer<typeof ListFeedbacksQuerySchema>;
+export type ListFeedbacksQuery = z.infer<typeof ListFeedbacksQuerySchema>;
 
 const FeedbackListSchema = listSchema("FeedbackList", FeedbackSchema);
 

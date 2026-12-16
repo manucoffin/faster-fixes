@@ -1,7 +1,3 @@
-import {
-  Client,
-  StreamableHTTPClientTransport,
-} from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -20,6 +16,18 @@ import {
   seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
+import {
+  chargedKeys,
+  connect,
+  type Era,
+  MCP_URL,
+  MODERN_REVISION,
+  post,
+  responses,
+  texts,
+  toolNames,
+  type ToolResult,
+} from "./mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../api-v2-test-doubles");
@@ -28,77 +36,6 @@ vi.mock("@workspace/db", async () => {
 
 const { mcpApp } = await import("./mcp-app");
 const { MCP_CATALOGUE } = await import("./mcp-catalogue");
-
-const MCP_URL = "https://app.test/api/mcp";
-const MODERN_REVISION = "2026-07-28";
-
-type Era = "modern" | "legacy";
-
-/** What the app answered, for the assertions on HTTP headers. */
-const responses: Response[] = [];
-
-async function appFetch(input: string | URL | Request, init?: RequestInit) {
-  const response = await mcpApp.fetch(new Request(input, init));
-  responses.push(response);
-  return response;
-}
-
-/** A real MCP client whose `fetch` is the app's: no server, no network. */
-async function connect({
-  token = API_TOKEN,
-  era = "modern",
-}: { token?: string | null; era?: Era } = {}) {
-  const client = new Client(
-    { name: "mcp-test", version: "0.0.0" },
-    era === "modern"
-      ? { versionNegotiation: { mode: { pin: MODERN_REVISION } } }
-      : {},
-  );
-  const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
-    fetch: appFetch,
-    requestInit: token
-      ? { headers: { Authorization: `Bearer ${token}` } }
-      : undefined,
-  });
-  await client.connect(transport);
-  return { client, transport };
-}
-
-function post(token: string | null, body: unknown = {}) {
-  const headers = new Headers({
-    "Content-Type": "application/json",
-    Accept: "application/json, text/event-stream",
-  });
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  return mcpApp.fetch(
-    new Request(MCP_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    }),
-  );
-}
-
-type ToolResult = Awaited<ReturnType<Client["callTool"]>>;
-
-function texts(result: ToolResult) {
-  return (result.content as { type: string; text?: string }[])
-    .filter((block) => block.type === "text")
-    .map((block) => block.text ?? "");
-}
-
-async function toolNames(client: Client) {
-  return (await client.listTools()).tools.map(({ name }) => name);
-}
-
-/** The keys the request budget's raw upsert was charged to. */
-function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-    call
-      .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
-  );
-}
 
 beforeEach(() => {
   resetApiV2Doubles();

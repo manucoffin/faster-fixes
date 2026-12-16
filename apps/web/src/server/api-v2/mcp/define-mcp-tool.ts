@@ -18,6 +18,11 @@ import type { McpCaller } from "./authenticate-mcp-caller";
 export type McpToolContext = {
   caller: McpCaller;
   requestId: string;
+  /**
+   * The default Project the URL sets, an `id` or a public ID, unresolved:
+   * only the tools that use it read it, through `resolveProjectFilter`.
+   */
+  defaultProject: string | null;
 };
 
 /**

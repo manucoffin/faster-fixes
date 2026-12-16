@@ -7,6 +7,7 @@ import { unauthorizedProblem } from "../create-api-v2-app";
 import { problemResponse } from "../problem";
 import type { AuthenticateMcpCaller } from "./authenticate-mcp-caller";
 import { createMcpServer } from "./create-mcp-server";
+import { readDefaultProject } from "./default-project";
 
 export const MCP_PATH = "/api/mcp";
 
@@ -33,9 +34,13 @@ export function createMcpApp(authenticate: AuthenticateMcpCaller) {
     const caller = await authenticate(c.req.raw);
     if (!caller) return unauthorizedProblem(requestId);
 
-    const handler = createMcpHandler(() => createMcpServer(caller, requestId), {
-      onerror: (error) => console.error("[mcp]", { requestId, error }),
-    });
+    const defaultProject = readDefaultProject(c.req.url);
+    const handler = createMcpHandler(
+      () => createMcpServer({ caller, requestId, defaultProject }),
+      {
+        onerror: (error) => console.error("[mcp]", { requestId, error }),
+      },
+    );
     return handler.fetch(c.req.raw);
   });
 

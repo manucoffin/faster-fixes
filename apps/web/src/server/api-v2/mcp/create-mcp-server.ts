@@ -3,7 +3,6 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { chargeApiRequestBudget } from "../../rate-limit/api-request-budget";
 import { requestBudgetRefusal } from "../charge-request-budget";
 import { describeProblem } from "../error-problem";
-import type { McpCaller } from "./authenticate-mcp-caller";
 import type { McpTool, McpToolContext } from "./define-mcp-tool";
 import { announcedToolsFor } from "./mcp-catalogue";
 import { toolErrorResult } from "./mcp-tool-result";
@@ -50,7 +49,11 @@ async function callTool(
  * The MCP server one request is served by, announcing the tools `caller` may
  * use and no other: a tool left out answers as an unknown tool.
  */
-export function createMcpServer(caller: McpCaller, requestId: string) {
+export function createMcpServer({
+  caller,
+  requestId,
+  defaultProject,
+}: McpToolContext) {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
     {
@@ -68,7 +71,8 @@ export function createMcpServer(caller: McpCaller, requestId: string) {
         inputSchema: tool.inputSchema,
         annotations: tool.annotations,
       },
-      (rawArgs) => callTool(tool, rawArgs, { caller, requestId }),
+      (rawArgs) =>
+        callTool(tool, rawArgs, { caller, requestId, defaultProject }),
     );
   }
 
