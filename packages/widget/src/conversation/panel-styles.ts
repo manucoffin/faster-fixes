@@ -126,12 +126,78 @@ export const CONVERSATION_CSS = `
     background-color: #27272a;
     font-size: 13px;
     overflow-wrap: anywhere;
-    white-space: pre-wrap;
   }
 
   .reply[data-author="reviewer"] .reply-body {
     background-color: var(--ff-accent);
     color: #fff;
+  }
+
+  .reply-body > :first-child {
+    margin-top: 0;
+  }
+
+  .reply-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  .reply-body :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6) {
+    margin: 6px 0;
+  }
+
+  .reply-body :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .reply-body :is(ul, ol) {
+    padding-left: 18px;
+  }
+
+  .reply-body ul {
+    list-style: disc;
+  }
+
+  .reply-body ol {
+    list-style: decimal;
+  }
+
+  .reply-body a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .reply-body code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.3);
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .reply-body pre {
+    padding: 8px;
+    border-radius: 6px;
+    background-color: rgba(0, 0, 0, 0.3);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .reply-body pre code {
+    padding: 0;
+    background: none;
+  }
+
+  .reply-body blockquote {
+    padding-left: 8px;
+    border-left: 2px solid currentColor;
+    opacity: 0.85;
+  }
+
+  .reply-body hr {
+    border: 0;
+    border-top: 1px solid currentColor;
+    opacity: 0.4;
   }
 
   .composer {

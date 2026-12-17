@@ -1,5 +1,7 @@
 import type { Labels, Reply } from "@fasterfixes/core";
 
+import { buildMarkdownNodes, describeReplyMarkdown } from "./reply-markdown.js";
+
 type RepliesLabels = Pick<
   Labels,
   | "repliesTitle"
@@ -27,9 +29,11 @@ function drawReply(document: Document, reply: Reply, labels: RepliesLabels) {
   entry.append(meta);
   // A Reply made of files alone has no text; its files come with the Attachment tiles.
   if (reply.body) {
-    const body = document.createElement("p");
+    const body = document.createElement("div");
     body.className = "reply-body";
-    body.textContent = reply.body;
+    body.append(
+      ...buildMarkdownNodes(document, describeReplyMarkdown(reply.body)),
+    );
     entry.append(body);
   }
   return entry;
