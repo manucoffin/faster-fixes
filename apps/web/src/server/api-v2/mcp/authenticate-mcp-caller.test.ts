@@ -80,13 +80,21 @@ async function memberOfAcme(role = "owner") {
   return { server, cookie };
 }
 
-/** Connects the Member's client with every group checked, or `scope`. */
+/**
+ * Connects the Member's client with every group checked, or `scope`, to the
+ * Organization picked when they have several.
+ */
 async function connectClaudeCode(
   server: ScriptedMcpServer,
   cookie: string,
   scope = REQUEST_EVERYTHING,
+  organizationId?: string,
 ) {
-  return connect(server, cookie, { requestedScope: REQUEST_EVERYTHING, scope });
+  return connect(server, cookie, {
+    requestedScope: REQUEST_EVERYTHING,
+    scope,
+    organizationId,
+  });
 }
 
 /** A real MCP client sending `token`, whose `fetch` is the scripted app's. */
@@ -367,6 +375,28 @@ describe("The credential decides the path", () => {
   });
 });
 
+describe("A client connected to two Organizations", () => {
+  it("works in both, each connection in its own Organization", async () => {
+    const { server, cookie } = await memberOfAcme();
+    const globex = addMembership(server, { organizationName: "Globex" });
+
+    const inAcme = await connectClaudeCode(
+      server,
+      cookie,
+      undefined,
+      ORGANIZATION_ID,
+    );
+    const inGlobex = await connectClaudeCode(server, cookie, undefined, globex);
+
+    expect(
+      (server.db.oauthConsent ?? []).map((row) => row.referenceId).sort(),
+    ).toEqual([ORGANIZATION_ID, globex].sort());
+    for (const tokens of [inAcme, inGlobex]) {
+      expect((await initialize(server, tokens.access_token)).status).toBe(200);
+    }
+  });
+});
+
 describe("A client connected again", () => {
   const READ = "feedbacks:read comments:read projects:read reviewers:read";
 
@@ -472,28 +502,20 @@ describe("An MCP connection ended from the dashboard", () => {
 
   it("leaves the same client connected to another Organization", async () => {
     const { server, cookie } = await memberOfAcme();
-    await connectClaudeCode(server, cookie);
-    // The rows a connection to a second Organization leaves, until the
-    // Organization picker can create them through the flow.
-    const elsewhere = (rows: Record<string, unknown>[] | undefined) =>
-      (rows ?? []).map((row) => ({
-        ...row,
-        id: `${String(row.id)}-globex`,
-        token: `${String(row.token)}-globex`,
-        referenceId: "org-globex",
-      }));
-    server.db.oauthConsent?.push(...elsewhere(server.db.oauthConsent));
-    server.db.oauthRefreshToken?.push(
-      ...elsewhere(server.db.oauthRefreshToken),
+    const globex = addMembership(server, { organizationName: "Globex" });
+    await connectClaudeCode(server, cookie, undefined, ORGANIZATION_ID);
+    const elsewhere = await connectClaudeCode(
+      server,
+      cookie,
+      undefined,
+      globex,
     );
 
     await endConnection(server, userIdOf(server));
 
     expect(
       (server.db.oauthConsent ?? []).map((row) => row.referenceId),
-    ).toEqual(["org-globex"]);
-    expect(
-      (server.db.oauthRefreshToken ?? []).map((row) => row.referenceId),
-    ).toEqual(["org-globex"]);
+    ).toEqual([globex]);
+    expect((await initialize(server, elsewhere.access_token)).status).toBe(200);
   });
 });

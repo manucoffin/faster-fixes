@@ -1,12 +1,11 @@
 import { PublicMessage } from "@/app/_components/public-message";
-import { loginUrl, onboardingUrl } from "@/app/_constants/routes";
+import { loginUrl, mcpOrganizationUrl } from "@/app/_constants/routes";
 import { MCP_SIGN_IN_EXPIRED_MESSAGE } from "@/app/_domains/auth/_helpers/mcp-sign-in-expired-message";
 import { getMcpSignInQuery } from "@/app/_domains/auth/_services/get-mcp-sign-in-query";
 import { auth } from "@/server/auth";
+import { readPickedOrganizationId } from "@/server/auth/mcp-flow-organization";
 import type { PageParams } from "@/types/next";
-import { Button } from "@workspace/ui/components/button";
-import { headers } from "next/headers";
-import Link from "next/link";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { McpConsentForm } from "./_features/mcp-consent-form.client";
 import { getMcpConsentRequest } from "./_services/get-mcp-consent-request";
@@ -39,6 +38,7 @@ export default async function McpConsentPage({ searchParams }: PageParams) {
     userId: session.user.id,
     clientId: query.get("client_id") ?? "",
     requestedScopes: (query.get("scope") ?? "").split(" ").filter(Boolean),
+    pickedOrganizationId: readPickedOrganizationId(query, await cookies()),
   });
 
   switch (request.kind) {
@@ -50,25 +50,9 @@ export default async function McpConsentPage({ searchParams }: PageParams) {
         />
       );
     case "no-organization":
-      return (
-        <PublicMessage
-          title="No Organization"
-          description="A client connects to an Organization. Create one, then connect again from your client."
-        >
-          <div className="flex justify-center">
-            <Button asChild>
-              <Link href={onboardingUrl}>Create an Organization</Link>
-            </Button>
-          </div>
-        </PublicMessage>
-      );
-    case "several-organizations":
-      return (
-        <PublicMessage
-          title="Several Organizations"
-          description="Connecting a client to one of several Organizations is not available yet. Use an API token instead."
-        />
-      );
+    case "no-choice":
+      // The picker, with this page's query, so the flow continues from there.
+      return redirect(`${mcpOrganizationUrl}?${query.toString()}`);
     case "ready":
       return (
         <McpConsentForm
@@ -76,6 +60,9 @@ export default async function McpConsentPage({ searchParams }: PageParams) {
           clientDomain={request.clientDomain}
           redirectUri={query.get("redirect_uri") ?? ""}
           organizationName={request.organizationName}
+          changeOrganizationQuery={
+            request.canChangeOrganization ? query.toString() : null
+          }
           groups={request.groups}
           currentGroupIds={request.currentGroupIds}
         />

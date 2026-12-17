@@ -66,7 +66,13 @@ const request = {
   userId: "u1",
   clientId: CLIENT_ID,
   requestedScopes: ALL_SCOPES,
+  pickedOrganizationId: null,
 };
+
+const ACME_AND_GLOBEX = [
+  { role: "owner", organization: { id: "o1", name: "Acme" } },
+  { role: "member", organization: { id: "o2", name: "Globex" } },
+];
 
 describe("getMcpConsentRequest", () => {
   it("names the client, its domain and the Organization, and offers an owner every group", async () => {
@@ -98,20 +104,50 @@ describe("getMcpConsentRequest", () => {
     ).toEqual(["read", "triage", "reply"]);
   });
 
-  it.each([
-    ["no Organization", [], "no-organization"],
-    [
-      "several Organizations",
-      [
-        { role: "owner", organization: { id: "o1", name: "Acme" } },
-        { role: "admin", organization: { id: "o2", name: "Globex" } },
-      ],
-      "several-organizations",
-    ],
-  ])("stops a User of %s", async (_case, memberships, kind) => {
-    const result = await getMcpConsentRequest(request, fakeDb({ memberships }));
+  it("stops a User of no Organization", async () => {
+    const result = await getMcpConsentRequest(
+      request,
+      fakeDb({ memberships: [] }),
+    );
 
-    expect(result.kind).toBe(kind);
+    expect(result.kind).toBe("no-organization");
+  });
+
+  it.each([
+    ["nothing", null],
+    ["an Organization they do not belong to", "o3"],
+  ])(
+    "sends a Member of several back to the picker when %s was picked",
+    async (_case, pickedOrganizationId) => {
+      const result = await getMcpConsentRequest(
+        { ...request, pickedOrganizationId },
+        fakeDb({ memberships: ACME_AND_GLOBEX }),
+      );
+
+      expect(result.kind).toBe("no-choice");
+    },
+  );
+
+  it("names the Organization picked, with its Role, and lets a Member of several change it", async () => {
+    const result = await getMcpConsentRequest(
+      { ...request, pickedOrganizationId: "o2" },
+      fakeDb({ memberships: ACME_AND_GLOBEX }),
+    );
+
+    expect(result).toMatchObject({
+      kind: "ready",
+      organizationName: "Globex",
+      canChangeOrganization: true,
+    });
+    expect(
+      result.kind === "ready" && result.groups.map((group) => group.id),
+    ).toEqual(["read", "triage", "reply"]);
+  });
+
+  it("offers no change to a Member of one Organization", async () => {
+    const result = await getMcpConsentRequest(request, fakeDb());
+
+    expect(result).toMatchObject({ canChangeOrganization: false });
   });
 
   it("stops on a client that is not registered", async () => {

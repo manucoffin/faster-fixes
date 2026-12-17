@@ -13,15 +13,22 @@ import {
  * and the client's request allow. When the client is already connected to
  * that Organization by a live MCP connection, `currentGroupIds` names the
  * groups it holds now, so the page checks those instead of everything. A
- * Member of several Organizations, or of none, cannot go on until the
- * Organization picker exists.
+ * Member of several Organizations connects the one picked for this flow;
+ * with none picked, or no Organization at all, the picker comes first.
  */
 export async function getMcpConsentRequest(
   {
     userId,
     clientId,
     requestedScopes,
-  }: { userId: string; clientId: string; requestedScopes: string[] },
+    pickedOrganizationId,
+  }: {
+    userId: string;
+    clientId: string;
+    requestedScopes: string[];
+    /** The Organization the flow's cookie names, `null` with none. */
+    pickedOrganizationId: string | null;
+  },
   db: typeof prisma = prisma,
 ) {
   const [client, memberships] = await Promise.all([
@@ -39,13 +46,16 @@ export async function getMcpConsentRequest(
   ]);
   if (!client) return { kind: "unknown-client" as const };
 
-  const [membership] = memberships;
-  if (memberships.length === 0 || !membership) {
-    return { kind: "no-organization" as const };
-  }
-  if (memberships.length > 1) {
-    return { kind: "several-organizations" as const };
-  }
+  if (memberships.length === 0) return { kind: "no-organization" as const };
+  // A Member of several connects the one picked for this flow, and nothing
+  // else: the session's active Organization is never read.
+  const membership =
+    memberships.length === 1
+      ? memberships[0]
+      : memberships.find(
+          (candidate) => candidate.organization.id === pickedOrganizationId,
+        );
+  if (!membership) return { kind: "no-choice" as const };
 
   const organizationId = membership.organization.id;
   const offered = listOfferedPermissionGroups({
@@ -70,6 +80,7 @@ export async function getMcpConsentRequest(
     // A client is registered by its metadata document, whose address is its id.
     clientDomain: URL.canParse(clientId) ? new URL(clientId).host : clientId,
     organizationName: membership.organization.name,
+    canChangeOrganization: memberships.length > 1,
     groups: offered.map(({ id, label, requires, scopes }) => ({
       id,
       label,

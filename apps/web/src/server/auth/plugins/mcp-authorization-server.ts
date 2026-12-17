@@ -1,16 +1,29 @@
 import { cimd } from "@better-auth/cimd";
 import { getCurrentAuthEndpointContext } from "@better-auth/core/context";
 import { mcp } from "@better-auth/mcp";
-import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
+import {
+  type ClientMetadataResourceFetch,
+  getOAuthProviderState,
+  verifyOAuthQueryParams,
+} from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
 import {
   APIError,
+  createAuthEndpoint,
   createAuthMiddleware,
   getSessionFromCtx,
+  sessionMiddleware,
 } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
+import { z } from "zod";
 
 import { MCP_ORGANIZATION_CLAIM } from "../mcp-access-token";
+import {
+  MCP_FLOW_ORGANIZATION_MAX_AGE_SECONDS,
+  mcpFlowOrganizationCookieName,
+  readCodeChallenge,
+  readPickedOrganizationId,
+} from "../mcp-flow-organization";
 import { MCP_CONNECTION_SCOPES } from "../mcp-permission-groups";
 import type { McpSignIn } from "../mcp-sign-in";
 
@@ -25,6 +38,7 @@ type McpAuthorizationServerOptions = {
 };
 
 const MCP_CONSENT_PAGE = "/mcp/consent";
+const MCP_ORGANIZATION_PAGE = "/mcp/organization";
 
 /**
  * A consent reference no consent row carries: answered on the client's own
@@ -49,24 +63,136 @@ async function listMemberships(userId: string) {
   });
 }
 
+/** The Organization the cookie of the current flow names, unchecked. */
+async function readPickedOrganizationIdOfRequest() {
+  const state = await getOAuthProviderState();
+  return readPickedOrganizationId(new URLSearchParams(state?.query ?? ""), {
+    get: (name) => {
+      const value = currentEndpoint().getCookie?.(name);
+      return value ? { value } : undefined;
+    },
+  });
+}
+
 /**
- * The Organization a flow connects. A Member of one Organization connects
- * that one; picking among several comes with the picker, so until then a
- * Member of several, or of none, is refused.
+ * The Organization a flow connects, among the User's memberships: the only
+ * one, or the one picked for this flow. The membership is checked here
+ * again, which is what guards the unsigned cookie. `null` when there is
+ * nothing to vouch for.
  */
-async function readConnectedOrganizationId(userId: string) {
+async function readFlowOrganizationId(userId: string) {
   const memberships = await listMemberships(userId);
-  const [only] = memberships;
-  if (memberships.length !== 1 || !only) {
+  if (memberships.length === 1) return memberships[0]?.organizationId ?? null;
+  const picked = await readPickedOrganizationIdOfRequest();
+  return memberships.some((membership) => membership.organizationId === picked)
+    ? picked
+    : null;
+}
+
+async function readConnectedOrganizationId(userId: string) {
+  const organizationId = await readFlowOrganizationId(userId);
+  if (!organizationId) {
     throw new APIError("BAD_REQUEST", {
       error: "invalid_request",
-      error_description:
-        memberships.length === 0
-          ? "The User belongs to no Organization."
-          : "The User belongs to several Organizations.",
+      error_description: "No Organization was picked for this sign-in.",
     });
   }
-  return only.organizationId;
+  return organizationId;
+}
+
+/** The flow cookie's attributes: HTTP-only, `Lax`, `Secure` over HTTPS. */
+function flowCookieAttributes(baseUrl: string, maxAge: number) {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: baseUrl.startsWith("https:"),
+    path: "/",
+    maxAge,
+  } as const;
+}
+
+/**
+ * The Organization picker's endpoint: keeps the Organization a Member picked
+ * for this flow in the flow's cookie, for a request of our own origin, after
+ * checking the membership. The picker then continues the flow.
+ */
+function mcpFlowOrganization() {
+  return {
+    id: "mcp-flow-organization",
+    endpoints: {
+      pickMcpOrganization: createAuthEndpoint(
+        "/mcp/organization",
+        {
+          method: "POST",
+          body: z.object({
+            organizationId: z.string().min(1),
+            oauth_query: z.string(),
+          }),
+          use: [sessionMiddleware],
+        },
+        async (ctx) => {
+          const origin = ctx.request?.headers.get("origin");
+          if (origin !== new URL(ctx.context.baseURL).origin) {
+            throw new APIError("FORBIDDEN", {
+              message: "The request does not come from this site.",
+            });
+          }
+          const { organizationId, oauth_query: query } = ctx.body;
+          const codeChallenge = readCodeChallenge(query);
+          if (
+            !codeChallenge ||
+            !(await verifyOAuthQueryParams(query, ctx.context.secret))
+          ) {
+            throw new APIError("BAD_REQUEST", {
+              message:
+                "This sign-in has expired. Start again from your client.",
+            });
+          }
+          const memberships = await listMemberships(
+            ctx.context.session.user.id,
+          );
+          if (
+            !memberships.some(
+              (membership) => membership.organizationId === organizationId,
+            )
+          ) {
+            throw new APIError("FORBIDDEN", {
+              message: "You are not a Member of this Organization.",
+            });
+          }
+          ctx.setCookie(
+            mcpFlowOrganizationCookieName(codeChallenge),
+            organizationId,
+            flowCookieAttributes(
+              ctx.context.baseURL,
+              MCP_FLOW_ORGANIZATION_MAX_AGE_SECONDS,
+            ),
+          );
+          return ctx.json({ organizationId });
+        },
+      ),
+    },
+    hooks: {
+      after: [
+        {
+          // Accepted or refused, the consent is answered: the choice is spent.
+          matcher: (ctx) => ctx.path === "/oauth2/consent",
+          handler: createAuthMiddleware(async (ctx) => {
+            const query = (ctx.body as { oauth_query?: unknown } | undefined)
+              ?.oauth_query;
+            const codeChallenge =
+              typeof query === "string" ? readCodeChallenge(query) : null;
+            if (!codeChallenge) return;
+            ctx.setCookie(
+              mcpFlowOrganizationCookieName(codeChallenge),
+              "",
+              flowCookieAttributes(ctx.context.baseURL, 0),
+            );
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
 }
 
 /**
@@ -136,6 +262,7 @@ export function mcpAuthorizationServerPlugins({
   return [
     jwt({ disableSettingJwtHeader: true }),
     mcpConsentRules(),
+    mcpFlowOrganization(),
     mcp({
       loginPage: "/login",
       consentPage: MCP_CONSENT_PAGE,
@@ -154,10 +281,16 @@ export function mcpAuthorizationServerPlugins({
       // configuration is replaced at start.
       resourceSeedMode: "overwrite",
       postLogin: {
-        // The Organization picker, which a Member of several reaches once it
-        // exists. Until then nobody is sent there.
-        page: "/mcp/organization",
-        shouldRedirect: () => false,
+        // The Organization picker, before the consent page, at every sign-in
+        // of a Member of several Organizations. A User of none stays there,
+        // and so does a Member of several who continues with nothing picked.
+        page: MCP_ORGANIZATION_PAGE,
+        shouldRedirect: async ({ user, isContinuation }) => {
+          const memberships = await listMemberships(user.id);
+          if (memberships.length === 1) return false;
+          if (memberships.length === 0 || !isContinuation) return true;
+          return (await readFlowOrganizationId(user.id)) === null;
+        },
         consentReferenceId: async ({ user }) => {
           const endpoint = currentEndpoint();
           if (

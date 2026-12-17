@@ -1,10 +1,12 @@
 "use client";
 
+import { mcpOrganizationUrl } from "@/app/_constants/routes";
 import { $fetch } from "@/lib/auth";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
+import Link from "next/link";
 import { useState } from "react";
 
 type PermissionGroup = {
@@ -19,6 +21,11 @@ type McpConsentFormProps = {
   clientDomain: string;
   redirectUri: string;
   organizationName: string;
+  /**
+   * The signed query the Organization picker is opened with, for a Member of
+   * several, so "Change" continues the same flow.
+   */
+  changeOrganizationQuery: string | null;
   groups: PermissionGroup[];
   /** The groups of the live MCP connection, `null` on a first connection. */
   currentGroupIds: string[] | null;
@@ -67,6 +74,7 @@ export function McpConsentForm({
   clientDomain,
   redirectUri,
   organizationName,
+  changeOrganizationQuery,
   groups,
   currentGroupIds,
 }: McpConsentFormProps) {
@@ -119,7 +127,17 @@ export function McpConsentForm({
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Organization</dt>
-          <dd className="truncate font-medium">{organizationName}</dd>
+          <dd className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate font-medium">{organizationName}</span>
+            {changeOrganizationQuery && (
+              <Link
+                href={`${mcpOrganizationUrl}?${changeOrganizationQuery}`}
+                className="shrink-0 text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                Change
+              </Link>
+            )}
+          </dd>
         </div>
       </dl>
 

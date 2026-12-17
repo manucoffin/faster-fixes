@@ -8,6 +8,8 @@
  * that reaches `/api/mcp` mocks `@workspace/db` before importing it.
  */
 
+import { createHash } from "node:crypto";
+
 import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import { getAuthTables } from "@better-auth/core/db";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
@@ -243,6 +245,11 @@ export async function discover(server: Pick<ScriptedMcpServer, "fetch">) {
   return { challenge, resourceMetadata, authorizationServer };
 }
 
+/** The S256 PKCE challenge of a verifier, for a second flow of its own. */
+export function codeChallengeOf(codeVerifier: string) {
+  return createHash("sha256").update(codeVerifier).digest("base64url");
+}
+
 /** The PKCE verifier of the challenge `authorizationRequestUrl` sends. */
 const CODE_VERIFIER = "dBjftJeZ4CVP-mJ0kHVF6-PNMXHlF-K_kXm2ex0rRfw";
 
@@ -320,6 +327,100 @@ export async function answerConsent(
   });
 }
 
+/**
+ * The `Cookie` header after a response: its `Set-Cookie` headers added or
+ * replaced, and those that expire removed, as a browser keeps them.
+ */
+export function updateCookies(cookie: string, response: Response) {
+  const jar = new Map(
+    cookie
+      .split("; ")
+      .filter(Boolean)
+      .map((pair) => [pair.split("=")[0] ?? "", pair] as const),
+  );
+  for (const header of response.headers.getSetCookie()) {
+    const [pair = ""] = header.split(";");
+    const name = pair.split("=")[0] ?? "";
+    if (/max-age=0(;|$)/i.test(header)) jar.delete(name);
+    else jar.set(name, pair);
+  }
+  return [...jar.values()].join("; ");
+}
+
+/**
+ * What the Organization picker posts when a Member picks one: the
+ * Organization, with the signed query of the page it was shown on.
+ */
+export async function pickOrganization(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  pickerPage: URL,
+  organizationId: string,
+  { origin = TEST_BASE_URL }: { origin?: string } = {},
+) {
+  return server.fetch(`${TEST_BASE_URL}/api/auth/mcp/organization`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: origin, cookie },
+    body: JSON.stringify({
+      organizationId,
+      oauth_query: pickerPage.search.slice(1),
+    }),
+  });
+}
+
+/** What the picker does next: continue the flow, and answer where it goes. */
+export async function continueAfterPicking(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  pickerPage: URL,
+) {
+  const response = await server.fetch(
+    `${TEST_BASE_URL}/api/auth/oauth2/continue`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_BASE_URL,
+        cookie,
+      },
+      body: JSON.stringify({
+        postLogin: true,
+        oauth_query: pickerPage.search.slice(1),
+      }),
+    },
+  );
+  if (!response.ok) throw new Error(`Continue answered ${response.status}`);
+  const { url } = (await response.json()) as { url: string };
+  return new URL(url, TEST_BASE_URL);
+}
+
+/**
+ * A Member of several Organizations through the picker to the consent page:
+ * picks `organizationId`, continues, and answers the consent page with the
+ * cookies the browser then holds.
+ */
+export async function pickAndContinue(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  pickerPage: URL,
+  organizationId: string,
+) {
+  const picked = await pickOrganization(
+    server,
+    cookie,
+    pickerPage,
+    organizationId,
+  );
+  if (!picked.ok) throw new Error(`Pick answered ${picked.status}`);
+  const withChoice = updateCookies(cookie, picked);
+  const consentPage = await continueAfterPicking(
+    server,
+    withChoice,
+    pickerPage,
+  );
+  return { consentPage, cookie: withChoice };
+}
+
 type TokenResponse = {
   access_token: string;
   refresh_token: string;
@@ -346,12 +447,13 @@ async function requestToken(
 export async function exchangeCode(
   server: Pick<ScriptedMcpServer, "fetch">,
   redirect: string,
+  codeVerifier = CODE_VERIFIER,
 ) {
   const code = new URL(redirect).searchParams.get("code") ?? "";
   return requestToken(server, {
     grant_type: "authorization_code",
     code,
-    code_verifier: CODE_VERIFIER,
+    code_verifier: codeVerifier,
     redirect_uri: "http://localhost:5555/callback",
   });
 }
@@ -368,8 +470,8 @@ export async function refresh(
 }
 
 /**
- * The whole sign-in of a signed-in Member: authorization, consent with
- * `scope`, and the code exchange. Answers the token response.
+ * The whole sign-in of a signed-in Member: authorization, the Organization
+ * picker for a Member of several, consent with `scope`, and the code exchange. Answers the token response.
  */
 export async function connect(
   server: Pick<ScriptedMcpServer, "fetch">,
@@ -377,17 +479,25 @@ export async function connect(
   {
     scope,
     requestedScope = "feedbacks:read comments:read projects:read reviewers:read offline_access",
+    organizationId,
   }: {
     /** What the Member accepts; everything asked for when left out. */
     scope?: string;
     /** What the client asks for. */
     requestedScope?: string;
+    /** What a Member of several Organizations picks. */
+    organizationId?: string;
   } = {},
 ) {
-  const consentPage = await authorize(server, cookie, {
+  const firstPage = await authorize(server, cookie, {
     scope: requestedScope,
   });
-  const answer = await answerConsent(server, cookie, consentPage, {
+  const picked =
+    firstPage.pathname === "/mcp/organization" && organizationId
+      ? await pickAndContinue(server, cookie, firstPage, organizationId)
+      : { consentPage: firstPage, cookie };
+  const { consentPage } = picked;
+  const answer = await answerConsent(server, picked.cookie, consentPage, {
     accept: true,
     scope,
   });
