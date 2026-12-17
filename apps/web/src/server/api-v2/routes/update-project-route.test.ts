@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
@@ -639,6 +639,144 @@ describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
 
     const response = await patch(PROJECT_ID, {
       open_origins: ["staging.acme.com"],
+    });
+
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("PATCH /api/v2/projects/{id} on the Open origins, against the Plan", () => {
+  const TEN = Array.from({ length: 10 }, (_, index) => `s${index}.acme.com`);
+
+  /** A cloud Organization on `plan`, `null` for Free, whose Project holds `openOrigins`. */
+  function onPlan(plan: "pro" | "agency" | null, openOrigins: string[]) {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+    apiV2Prisma.subscription.findFirst.mockResolvedValue(
+      plan === null
+        ? null
+        : {
+            plan,
+            status: "active",
+            periodEnd: new Date("2099-01-01T00:00:00.000Z"),
+          },
+    );
+    seedProjectTable([
+      { ...projectRow(PROJECT_ID, { openOrigins }), domain: "acme.com" },
+    ]);
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("answers 403 plan_feature_unavailable when an entry is added on Free", async () => {
+    onPlan(null, []);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["staging.acme.com"],
+    });
+
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as ResponseBody).code).toBe(
+      "plan_feature_unavailable",
+    );
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("lets Free remove a stored entry and keep the others", async () => {
+    onPlan(null, ["a.acme.com", "b.acme.com"]);
+
+    const response = await patch(PROJECT_ID, { open_origins: ["b.acme.com"] });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      open_origins: ["b.acme.com"],
+    });
+  });
+
+  it("reports validation before the Plan on Free", async () => {
+    onPlan(null, []);
+
+    const response = await patch(PROJECT_ID, { open_origins: ["bad host"] });
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as ResponseBody).code).toBe(
+      "validation_failed",
+    );
+  });
+
+  it("answers 403 plan_limit_reached past the Pro ceiling", async () => {
+    onPlan("pro", ["a.acme.com", "b.acme.com", "c.acme.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["a.acme.com", "b.acme.com", "c.acme.com", "d.acme.com"],
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "plan_limit_reached",
+      resource: "open_origins",
+      limit: 3,
+      current: 3,
+    });
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("swaps an entry within the Pro ceiling", async () => {
+    onPlan("pro", ["a.acme.com", "b.acme.com", "c.acme.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["a.acme.com", "b.acme.com", "d.acme.com"],
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("with 10 stored on Pro, accepts a removal and refuses a swap", async () => {
+    onPlan("pro", TEN);
+
+    const removal = await patch(PROJECT_ID, { open_origins: TEN.slice(1) });
+    expect(removal.status).toBe(200);
+
+    onPlan("pro", TEN);
+    const swap = await patch(PROJECT_ID, {
+      open_origins: [...TEN.slice(1), "new.acme.com"],
+    });
+    expect(swap.status).toBe(403);
+    expect(await swap.json()).toMatchObject({
+      code: "plan_limit_reached",
+      limit: 3,
+      current: 10,
+    });
+  });
+
+  it("keeps a list above the ceiling when another field changes", async () => {
+    onPlan("pro", TEN);
+
+    const response = await patch(PROJECT_ID, { name: "Shop" });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("allows 10 on Agency and refuses an 11th", async () => {
+    onPlan("agency", []);
+    const ten = await patch(PROJECT_ID, { open_origins: TEN });
+    expect(ten.status).toBe(200);
+
+    onPlan("agency", TEN);
+    const eleven = await patch(PROJECT_ID, {
+      open_origins: [...TEN, "new.acme.com"],
+    });
+    expect(eleven.status).toBe(403);
+    expect(await eleven.json()).toMatchObject({ limit: 10 });
+  });
+
+  it("refuses no list for its length on a self-hosted instance", async () => {
+    onPlan(null, []);
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: [...TEN, "new.acme.com"],
     });
 
     expect(response.status).toBe(200);

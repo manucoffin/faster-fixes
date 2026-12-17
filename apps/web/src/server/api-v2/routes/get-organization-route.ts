@@ -96,6 +96,18 @@ export const OrganizationSchema = z
     members: CeilingSchema.openapi({
       description: "The Members ceiling.",
     }),
+    open_origins_per_project: z
+      .object({
+        limit: z.number().int().nullable().openapi({
+          description:
+            "The most Open origins a Project may hold: `0` on Free, which does not include them, and `null` on a self-hosted instance, which has no ceiling.",
+          example: 3,
+        }),
+      })
+      .openapi("PerProjectCeiling", {
+        description:
+          "The Open origins ceiling, which applies to each Project, so it has no `used`.",
+      }),
     request_budget: z
       .object({
         reads: RequestCounterSchema,
@@ -126,6 +138,7 @@ const ORGANIZATION_EXAMPLE = {
   plan: "pro",
   projects: { limit: 5, used: 3 },
   members: { limit: 5, used: 2 },
+  open_origins_per_project: { limit: 3 },
   request_budget: {
     reads: {
       limit: 10000,
@@ -205,6 +218,7 @@ export async function readOrganization(
     plan: organization.planName,
     projects: organization.projects,
     members: organization.members,
+    open_origins_per_project: organization.openOriginsPerProject,
     request_budget: {
       reads: counter(budget.reads),
       writes: counter(budget.writes),

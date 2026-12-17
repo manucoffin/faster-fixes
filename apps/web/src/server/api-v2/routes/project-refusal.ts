@@ -1,5 +1,7 @@
 import {
   EXTRA_ORIGINS_CEILING,
+  OpenOriginsCeilingReachedError,
+  OpenOriginsFeatureUnavailableError,
   type OriginRefusal,
   OriginsRefusedError,
 } from "@/app/_domains/project";
@@ -29,7 +31,8 @@ function refusalDetail({ entry, reason }: OriginRefusal): string {
 /**
  * The one place the refusals of the Project services become a status and a
  * code (ADR-0012), shared by the Project operations: every refused Extra
- * origin and Open origin is pointed at in `errors`. Anything else is rethrown for the app's
+ * origin and Open origin is pointed at in `errors`, and the Plan's refusals
+ * of Open origins come after them. Anything else is rethrown for the app's
  * error handler.
  */
 export function rethrowProjectRefusal(error: unknown): never {
@@ -43,6 +46,23 @@ export function rethrowProjectRefusal(error: unknown): never {
         code: refusal.reason,
         detail: refusalDetail(refusal),
       })),
+    });
+  }
+  if (error instanceof OpenOriginsFeatureUnavailableError) {
+    throw new ProblemError({
+      status: 403,
+      code: error.reason,
+      detail:
+        "The Organization's Plan does not include Open origins. Stored ones can still be removed.",
+    });
+  }
+  if (error instanceof OpenOriginsCeilingReachedError) {
+    const { limit, current, resource } = error;
+    throw new ProblemError({
+      status: 403,
+      code: error.reason,
+      detail: `The Plan allows ${limit} Open origins per Project and this one holds ${current}. A list that adds an entry must hold at most ${limit}. Remove one or upgrade the Plan.`,
+      extensions: { resource, limit, current },
     });
   }
   throw error;

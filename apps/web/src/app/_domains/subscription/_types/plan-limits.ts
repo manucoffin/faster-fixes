@@ -16,11 +16,14 @@ type NarratedRecordingLimit =
   | "narratedRecordings"
   | "narratedRecordingMaxDurationSeconds";
 
+// A ceiling per Project, which the Organization-wide counts cannot check.
+type PerProjectLimit = "openOriginsPerProject";
+
 export type LimitableResource = Exclude<
   {
     [K in keyof PlanLimits]: PlanLimits[K] extends number ? K : never;
   }[keyof PlanLimits],
-  ByteLimit | NarratedRecordingLimit
+  ByteLimit | NarratedRecordingLimit | PerProjectLimit
 >;
 
 export type FeatureGate = {

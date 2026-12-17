@@ -5,7 +5,7 @@ import { updateProject } from "@/app/_domains/project/_services/update-project";
 
 import { type ApiCaller, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
-import { ProblemSchema } from "../problem";
+import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
 import { rethrowProjectRefusal } from "./project-refusal";
 import { PROJECT_EXAMPLE, ProjectSchema } from "./project-schema";
 
@@ -40,7 +40,7 @@ const ProjectUpdateSchema = z
       .optional()
       .openapi({
         description:
-          "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Replaces the list whole, and `[]` empties it. Checked against the `domain` and `extra_origins` the patch results in. A patch that only changes `extra_origins` leaves this list as it is: an entry an Extra origin no longer covers is kept and opens nothing.",
+          "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Replaces the list whole, and `[]` empties it. Checked against the `domain` and `extra_origins` the patch results in. A patch that only changes `extra_origins` leaves this list as it is: an entry an Extra origin no longer covers is kept and opens nothing. On the cloud, an entry not already stored is refused on Free (`403` `plan_feature_unavailable`), and on a list longer than the Plan's ceiling per Project (`403` `plan_limit_reached`); a list that only removes entries is always accepted. A self-hosted instance has no ceiling.",
         example: ["mysite-git-*.vercel.app"],
       }),
     widget_enabled: z.boolean().optional().openapi({
@@ -115,8 +115,11 @@ export const updateProjectRoute = createApiV2Route({
       content: problemContent,
     },
     403: {
-      description: "The token does not hold `projects:write`.",
-      content: problemContent,
+      description:
+        'The token does not hold `projects:write` (`insufficient_scope`), the Plan does not include Open origins and `open_origins` adds an entry (`plan_feature_unavailable`), or `open_origins` adds an entry to a list longer than the Plan allows per Project (`plan_limit_reached`, with `resource: "open_origins"`, `limit` and `current`, the number the Project holds). Validation errors are reported first, and nothing is written.',
+      content: {
+        "application/problem+json": { schema: PlanLimitProblemSchema },
+      },
     },
     404: {
       description: "No Project with this id among those the token covers.",

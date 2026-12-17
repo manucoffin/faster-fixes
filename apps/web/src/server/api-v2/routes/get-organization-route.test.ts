@@ -56,6 +56,7 @@ describe("GET /api/v2/organization", () => {
       plan: "free",
       projects: { limit: 1, used: 1 },
       members: { limit: 1, used: 1 },
+      open_origins_per_project: { limit: 0 },
       request_budget: {
         reads: {
           limit: 1000,
@@ -147,6 +148,7 @@ describe("GET /api/v2/organization", () => {
       plan: "agency",
       projects: { limit: null, used: 42 },
       members: { limit: null, used: 1 },
+      open_origins_per_project: { limit: 10 },
       request_budget: {
         reads: { limit: 30000 },
         writes: { limit: 10000 },
@@ -191,6 +193,7 @@ describe("GET /api/v2/organization", () => {
     expect(await response.json()).toMatchObject({
       projects: { limit: null, used: 1 },
       members: { limit: null, used: 1 },
+      open_origins_per_project: { limit: null },
       request_budget: {
         reads: { limit: null, used: 0, resets_at: null },
         writes: { limit: null, used: 0, resets_at: null },

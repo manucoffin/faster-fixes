@@ -2,6 +2,7 @@ import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 import { resolveProjectOrigins } from "../_helpers/open-origins";
+import { enforceOpenOriginsPlan } from "./_open-origins-plan";
 import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
 import { projectReadSelect, toProjectRead } from "./_project-read";
 
@@ -32,7 +33,9 @@ type UpdateProjectChanges = {
  * stored Extra origin, or leaves a stored Open origin outside the Allowed
  * origins, is refused on that entry, unless the corrected list comes with it.
  * A patch that only changes `extraOrigins` does not check the Open origins:
- * removing an Extra origin closes what it covered and keeps the list.
+ * removing an Extra origin closes what it covered and keeps the list. Open
+ * origins are then held to the Plan's ceiling per Project, which refuses a
+ * list only when it adds an entry.
  */
 export async function updateProject(
   {
@@ -117,16 +120,21 @@ export async function updateProject(
  * The Extra origins and Open origins to write once the patch applies, each
  * `undefined` when the patch leaves the stored list as it is. The stored
  * domain and lists fill in what the patch leaves out, so a refusal on a stored
- * list keeps its stored index.
+ * list keeps its stored index. The Plan is checked after validation.
  */
 async function checkOrigins(
-  db: Pick<typeof prisma, "project">,
+  db: typeof prisma,
   projectId: string,
   patch: Pick<UpdateProjectChanges, "domain" | "extraOrigins" | "openOrigins">,
 ) {
   const stored = await db.project.findUnique({
     where: { id: projectId },
-    select: { domain: true, extraOrigins: true, openOrigins: true },
+    select: {
+      organizationId: true,
+      domain: true,
+      extraOrigins: true,
+      openOrigins: true,
+    },
   });
   if (!stored) throw new NotFoundError("Project not found.");
 
@@ -139,6 +147,14 @@ async function checkOrigins(
       ? (patch.openOrigins ?? stored.openOrigins)
       : undefined,
   });
+  if (resolved.openOrigins && patch.openOrigins !== undefined) {
+    await enforceOpenOriginsPlan(
+      db,
+      stored.organizationId,
+      stored.openOrigins,
+      resolved.openOrigins,
+    );
+  }
   return {
     extraOrigins:
       patch.extraOrigins === undefined ? undefined : resolved.extraOrigins,

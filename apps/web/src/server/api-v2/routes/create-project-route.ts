@@ -50,7 +50,7 @@ const ProjectCreateSchema = z
       .optional()
       .openapi({
         description:
-          "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Checked against the `domain` and `extra_origins` sent with it. Defaults to `[]`.",
+          "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Checked against the `domain` and `extra_origins` sent with it. Defaults to `[]`. On the cloud, it is refused on Free (`403` `plan_feature_unavailable`) and past the Plan's ceiling per Project (`403` `plan_limit_reached`). A self-hosted instance has no ceiling.",
         example: ["mysite-git-*.vercel.app"],
       }),
     widget_enabled: z.boolean().optional().openapi({
@@ -140,7 +140,7 @@ export const createProjectRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), or the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+        'The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource: "projects"`, `limit` and `current`), the Plan does not include Open origins and `open_origins` is not empty (`plan_feature_unavailable`), or `open_origins` is longer than the Plan allows per Project (`plan_limit_reached`, with `resource: "open_origins"`, `limit` and `current`). Validation errors are reported first.',
       content: {
         "application/problem+json": { schema: PlanLimitProblemSchema },
       },

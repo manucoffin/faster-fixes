@@ -5,6 +5,7 @@ import { prisma } from "@workspace/db";
 import { resolveProjectOrigins } from "../_helpers/open-origins";
 import { generateApiKey } from "../_helpers/generate-api-key";
 import { generatePublicId } from "../_helpers/generate-public-id";
+import { enforceOpenOriginsPlan } from "./_open-origins-plan";
 import { projectReadSelect, toProjectRead } from "./_project-read";
 import {
   FullProjectCoverageRequiredError,
@@ -43,7 +44,8 @@ type CreateProjectInput = {
  * ceiling, and reads it back. A setting left out takes the database default,
  * the one the dashboard creates with. The Extra origins are checked against
  * the domain, and the Open origins against the Allowed origins, by the same
- * function as an update, and a refusal creates nothing.
+ * function as an update, then held to the Plan's ceiling per Project, and a
+ * refusal creates nothing.
  */
 export async function createProject(
   {
@@ -83,6 +85,12 @@ export async function createProject(
   }
 
   const origins = resolveProjectOrigins({ domain, extraOrigins, openOrigins });
+  await enforceOpenOriginsPlan(
+    db,
+    organizationId,
+    [],
+    origins.openOrigins ?? [],
+  );
 
   const ceiling = await checkResourceLimit(organizationId, "projects", db);
   if (!ceiling.allowed) {

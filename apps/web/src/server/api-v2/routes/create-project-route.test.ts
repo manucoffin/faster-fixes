@@ -329,6 +329,60 @@ describe("POST /api/v2/projects", () => {
     expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
   });
 
+  it("answers 403 plan_feature_unavailable for an Open origin on Free, and creates nothing", async () => {
+    apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
+
+    const response = await post({
+      name: "Site",
+      domain: "acme.com",
+      open_origins: ["staging.acme.com"],
+    });
+
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as ResponseBody).code).toBe(
+      "plan_feature_unavailable",
+    );
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for an invalid Open origin on Free, before the Plan", async () => {
+    apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
+
+    const response = await post({
+      name: "Site",
+      domain: "acme.com",
+      open_origins: ["bad host"],
+    });
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as ResponseBody).code).toBe(
+      "validation_failed",
+    );
+  });
+
+  it("answers 403 plan_limit_reached for more Open origins than Pro allows", async () => {
+    apiV2Prisma.subscription.findFirst.mockResolvedValue({
+      plan: SubscriptionPlanName.Pro,
+      status: "active",
+      periodEnd: new Date("2099-01-01T00:00:00.000Z"),
+    });
+
+    const response = await post({
+      name: "Site",
+      domain: "acme.com",
+      open_origins: ["a.acme.com", "b.acme.com", "c.acme.com", "d.acme.com"],
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "plan_limit_reached",
+      resource: "open_origins",
+      limit: 3,
+      current: 0,
+    });
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
   it("has no ceiling on a self-hosted instance", async () => {
     vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
     apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
