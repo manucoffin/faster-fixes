@@ -6,10 +6,10 @@ function sha256Hex(value: string) {
 }
 
 /**
- * The active Reviewer the token belongs to in the given Project, or null when
- * the token is absent, unknown or belongs to a deactivated Reviewer. Only a
- * hash of the token is stored, and the stored value is never accepted as a
- * token itself.
+ * The Reviewer the token belongs to in the given Project, active or not, or
+ * null when the token is absent or unknown. The caller decides what a
+ * deactivated Reviewer may do. Only a hash of the token is stored, and the
+ * stored value is never accepted as a token itself.
  */
 export async function findReviewerByToken(
   token: string | null,
@@ -26,7 +26,6 @@ export async function findReviewerByToken(
     where: {
       token: { in: [hash, sha256Hex(hash)] },
       projectId,
-      isActive: true,
     },
   });
 }

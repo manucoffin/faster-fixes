@@ -4,7 +4,7 @@ import { findReviewerByToken } from "./find-reviewer-by-token";
 
 type FakeDb = NonNullable<Parameters<typeof findReviewerByToken>[2]>;
 
-type Where = { token: { in: string[] }; projectId: string; isActive: boolean };
+type Where = { token: { in: string[] }; projectId: string };
 
 function sha256Hex(value: string) {
   return crypto.createHash("sha256").update(value).digest("hex");
@@ -34,17 +34,16 @@ describe("findReviewerByToken", () => {
     expect(db.reviewer.findFirst).not.toHaveBeenCalled();
   });
 
-  it("looks among the active Reviewers of the Project only", async () => {
+  it("looks among the Reviewers of the Project only, active or not", async () => {
     const db = fakeDb(sha256Hex(RAW));
 
     await findReviewerByToken(RAW, "project_1", db);
 
-    expect(db.reviewer.findFirst).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        projectId: "project_1",
-        isActive: true,
-      }),
-    });
+    const where = (
+      vi.mocked(db.reviewer.findFirst).mock.calls[0]?.[0] as { where: Where }
+    ).where;
+    expect(where).toMatchObject({ projectId: "project_1" });
+    expect(where).not.toHaveProperty("isActive");
   });
 
   describe("a token stored as its hash", () => {

@@ -26,6 +26,9 @@ export const ALLOWED_ORIGIN = "https://client.test";
 /** An Extra origin of the Project, on another domain than its own. */
 export const EXTRA_ORIGIN_HOST = "client-preview.vercel.app";
 export const EXTRA_ORIGIN = `https://${EXTRA_ORIGIN_HOST}`;
+/** An Open origin, inside the Project's domain. */
+export const OPEN_ORIGIN_HOST = "staging.client.test";
+export const OPEN_ORIGIN = `https://${OPEN_ORIGIN_HOST}`;
 export const REVIEWER_ID = "reviewer_1";
 export const REVIEWER_NAME = "Dana";
 export const REVIEWER_TOKEN = "reviewer_token_characterization";
@@ -44,17 +47,35 @@ export function projectRow(overrides: Record<string, unknown> = {}) {
     extraOrigins: [EXTRA_ORIGIN_HOST],
     sharedReview: true,
     widgetConfig: null,
+    openOrigins: [],
     ...overrides,
   };
 }
 
-export function reviewerRow() {
+export function reviewerRow(overrides: Record<string, unknown> = {}) {
   return {
     id: REVIEWER_ID,
     projectId: PROJECT_ID,
     name: REVIEWER_NAME,
     isActive: true,
+    createdVia: "member",
+    tokenEncrypted: "encrypted_reviewer_token",
+    ...overrides,
   };
+}
+
+/**
+ * A Reviewer born on an Open origin whose token their browser made, nobody
+ * having used "New link" for them.
+ */
+export function browserHeldReviewerRow(
+  overrides: Record<string, unknown> = {},
+) {
+  return reviewerRow({
+    createdVia: "open_origin",
+    tokenEncrypted: null,
+    ...overrides,
+  });
 }
 
 /** A stored Feedback, as the edit and delete routes read it back. */
@@ -94,7 +115,7 @@ export function subscriptionRow(overrides: Record<string, unknown> = {}) {
 
 export const widgetApiPrisma = {
   project: { findFirst: vi.fn() },
-  reviewer: { findFirst: vi.fn() },
+  reviewer: { findFirst: vi.fn(), create: vi.fn() },
   subscription: { findFirst: vi.fn() },
   asset: { findMany: vi.fn(), deleteMany: vi.fn() },
   attachment: {

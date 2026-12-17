@@ -18,10 +18,13 @@ import {
   attachmentRow,
   attachmentTable,
   blockRateLimit,
+  browserHeldReviewerRow,
   createAssetDouble,
   feedbackFormData,
   getSignedAssetUrlDouble,
   inngestSendDouble,
+  OPEN_ORIGIN,
+  OPEN_ORIGIN_HOST,
   OTHER_REVIEWER_ID,
   PROJECT_ID,
   projectRow,
@@ -34,6 +37,7 @@ import {
   signedAttachmentUrl,
   SIGNED_ASSET_URL,
   STORAGE_BUCKET,
+  subscriptionRow,
   validFeedbackPayload,
   widgetApiPrisma,
   widgetRequest,
@@ -872,6 +876,53 @@ describe("POST /api/v1/feedback", () => {
         where: { id: { in: [SCREENSHOT_ASSET_ID] } },
       });
     });
+  });
+});
+
+describe("a Reviewer whose token their browser made on an Open origin", () => {
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+      browserHeldReviewerRow(),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+  });
+
+  it("submits Feedback on the Open origin, which goes to the inbox as any other", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), { origin: OPEN_ORIGIN }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(inngestSendDouble).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "feedback/created" }),
+    );
+  });
+
+  it("is refused on another Allowed origin", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), { origin: ALLOWED_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+    expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
+  it("reads its list on the Open origin only", async () => {
+    const onOpenOrigin = await GET(
+      widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }),
+    );
+    const elsewhere = await GET(
+      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(onOpenOrigin.status).toBe(200);
+    expect(elsewhere.status).toBe(403);
   });
 });
 

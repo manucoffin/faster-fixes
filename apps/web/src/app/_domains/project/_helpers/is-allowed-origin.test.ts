@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedOrigin, readRequestOrigin } from "./is-allowed-origin";
+import {
+  isAllowedOrigin,
+  isOnOpenOrigin,
+  readRequestOrigin,
+} from "./is-allowed-origin";
 
 const project = { domain: "acme.com", extraOrigins: [] };
 
@@ -213,5 +217,65 @@ describe("readRequestOrigin", () => {
 
   it("returns null when neither an origin nor a referer is sent", () => {
     expect(readRequestOrigin(new Headers())).toBeNull();
+  });
+});
+
+describe("isOnOpenOrigin", () => {
+  const openProject = {
+    domain: "acme.com",
+    extraOrigins: ["acme-*.vercel.app"],
+    openOrigins: ["staging.acme.com", "acme-git-*.vercel.app"],
+  };
+
+  it("holds on a host an Open origin names", () => {
+    expect(isOnOpenOrigin("https://staging.acme.com/page", openProject)).toBe(
+      true,
+    );
+  });
+
+  it("ignores a leading www., as everywhere", () => {
+    expect(isOnOpenOrigin("https://www.staging.acme.com", openProject)).toBe(
+      true,
+    );
+  });
+
+  it("holds on a host an Open origin pattern matches", () => {
+    expect(
+      isOnOpenOrigin("https://acme-git-fix-42.vercel.app", openProject),
+    ).toBe(true);
+  });
+
+  it("does not hold on an Allowed origin no Open origin matches", () => {
+    expect(isOnOpenOrigin("https://acme.com", openProject)).toBe(false);
+    expect(isOnOpenOrigin("https://acme-pr-1.vercel.app", openProject)).toBe(
+      false,
+    );
+  });
+
+  it("does not imply the subdomains of an Open origin", () => {
+    expect(isOnOpenOrigin("https://app.staging.acme.com", openProject)).toBe(
+      false,
+    );
+  });
+
+  it("lets no pattern cross a dot", () => {
+    expect(isOnOpenOrigin("https://acme-git-a.b.vercel.app", openProject)).toBe(
+      false,
+    );
+  });
+
+  it("opens nothing through a stored entry outside the Allowed origins", () => {
+    const outside = { ...openProject, extraOrigins: [] };
+    expect(isOnOpenOrigin("https://acme-git-1.vercel.app", outside)).toBe(
+      false,
+    );
+  });
+
+  it("never holds on localhost", () => {
+    expect(isOnOpenOrigin("http://localhost:3000", openProject)).toBe(false);
+  });
+
+  it("does not hold without a URL", () => {
+    expect(isOnOpenOrigin(null, openProject)).toBe(false);
   });
 });

@@ -23,6 +23,7 @@ export function widgetErrorResponse(error: unknown): NextResponse | null {
 const ACCESS_REFUSALS = {
   unknown_project: { error: "Unauthorized", status: 401 },
   origin_not_allowed: { error: "Origin not allowed", status: 403 },
+  origin_not_open: { error: "Origin not open", status: 403 },
   invalid_reviewer_token: { error: "Invalid reviewer token", status: 403 },
   rate_limited: { error: "Rate limit exceeded. Try again later.", status: 429 },
 } as const satisfies Record<

@@ -76,11 +76,44 @@ export function isAllowedOrigin(
     return true;
   }
 
-  // A pattern is also tried on the host as sent, so that `*.mysite.pages.dev`
-  // covers `www.mysite.pages.dev`.
+  return matchesAnyOrigin(url, requestDomain, project.extraOrigins);
+}
+
+// A pattern is also tried on the host as sent, so that `*.mysite.pages.dev`
+// covers `www.mysite.pages.dev`.
+function matchesAnyOrigin(
+  url: string,
+  requestDomain: string,
+  origins: readonly string[],
+): boolean {
   const sentHost = readSentHost(url);
   const hosts = sentHost ? [requestDomain, sentHost] : [requestDomain];
-  return project.extraOrigins.some((extraOrigin) =>
-    hosts.some((host) => matchesExtraOrigin(host, extraOrigin)),
+  return origins.some((origin) =>
+    hosts.some((host) => matchesExtraOrigin(host, origin)),
   );
+}
+
+/** What the Open origins are read from: the whole Project, never a field. */
+export type OpenOriginsProject = AllowedOriginsProject & {
+  openOrigins: readonly string[];
+};
+
+/**
+ * Tells whether a URL is on an Allowed origin that one of the Project's Open
+ * origins matches, compared the way an Extra origin is: the whole host, its
+ * subdomains not implied, a `*` never crossing a dot. A stored Open origin
+ * outside the Allowed origins therefore opens nothing, and localhost, which
+ * no Open origin can name, is never open. Whether the Widget is enabled and
+ * the Plan includes Open origins is decided by the caller.
+ */
+export function isOnOpenOrigin(
+  url: string | null,
+  project: OpenOriginsProject,
+): boolean {
+  if (!url || isLocalhostUrl(url)) return false;
+  if (!isAllowedOrigin(url, project)) return false;
+
+  const requestDomain = normalizeDomain(url);
+  if (!requestDomain) return false;
+  return matchesAnyOrigin(url, requestDomain, project.openOrigins);
 }
