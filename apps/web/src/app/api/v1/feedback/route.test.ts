@@ -199,6 +199,20 @@ describe("POST /api/v1/feedback", () => {
     });
   });
 
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
   it("refuses an invalid reviewer token", async () => {
     widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
 
@@ -902,6 +916,17 @@ describe("GET /api/v1/feedback", () => {
     widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
     const response = await GET(
       widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN, reviewerToken: null }),
     );
 
     expect(response.status).toBe(403);

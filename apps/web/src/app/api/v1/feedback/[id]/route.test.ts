@@ -174,6 +174,23 @@ describe("PUT /api/v1/feedback/:id", () => {
     });
   });
 
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const request = widgetRequest(ROUTE_URL, {
+      method: "PUT",
+      origin: EXTRA_ORIGIN,
+      reviewerToken: null,
+      body: JSON.stringify({ comment: NEW_COMMENT }),
+      headers: { "content-type": "application/json" },
+    });
+
+    const response = await PUT(request, routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
   it("refuses an invalid reviewer token", async () => {
     widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
 
@@ -576,6 +593,21 @@ describe("DELETE /api/v1/feedback/:id", () => {
     const request = widgetRequest(ROUTE_URL, {
       method: "DELETE",
       origin: EXTRA_ORIGIN,
+    });
+
+    const response = await DELETE(request, routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const request = widgetRequest(ROUTE_URL, {
+      method: "DELETE",
+      origin: EXTRA_ORIGIN,
+      reviewerToken: null,
     });
 
     const response = await DELETE(request, routeParams);

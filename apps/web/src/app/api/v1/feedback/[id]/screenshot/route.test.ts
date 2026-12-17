@@ -163,6 +163,21 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     });
   });
 
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await PUT(
+      attachRequest(screenshotForm(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
   it("refuses a request with no origin and no referer", async () => {
     const response = await PUT(
       attachRequest(screenshotForm(), { origin: null }),

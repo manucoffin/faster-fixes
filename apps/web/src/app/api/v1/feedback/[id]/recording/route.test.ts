@@ -230,6 +230,21 @@ describe("PUT /api/v1/feedback/:id/recording", () => {
     });
   });
 
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await PUT(
+      attachRequest(recordingForm(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
   it("refuses an invalid reviewer token", async () => {
     widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
 
