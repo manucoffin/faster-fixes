@@ -110,6 +110,8 @@ import { getProjectReviewerSettings } from "./settings/_services/get-project-rev
 import { GetProjectReviewerSettingsSchema } from "./settings/_services/get-project-reviewer-settings.schema";
 import { UpdateProjectReviewerSettingsSchema } from "./settings/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
+import { getOpenFeedbackPause } from "./_services/get-open-feedback-pause";
+import { GetOpenFeedbackPauseSchema } from "./_services/get-open-feedback-pause.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
 import { countFeedbackToHandle } from "./inbox/_services/count-feedback-to-handle";
@@ -181,6 +183,15 @@ export const projectsRouter = router({
       userId: ctx.session.user.id,
     }),
   ),
+  // Read by any Member; charges none of the counters it reports on.
+  getOpenFeedbackPause: protectedProcedure
+    .input(GetOpenFeedbackPauseSchema)
+    .query(({ input, ctx }) =>
+      getOpenFeedbackPause({
+        projectId: input.projectId,
+        userId: ctx.session.user.id,
+      }),
+    ),
   update: protectedProcedure
     .input(UpdateProjectSchema)
     .mutation(({ input, ctx }) =>

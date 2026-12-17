@@ -41,10 +41,12 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
 
   return (
     <div
+      // The target of "Manage open origins" in the saturation notice.
+      id="open-origins"
       role="group"
       aria-labelledby={labelId}
       aria-describedby={descriptionId}
-      className="flex flex-col gap-3"
+      className="flex scroll-mt-20 flex-col gap-3"
     >
       <div className="flex flex-col gap-1">
         <span id={labelId} className="text-sm leading-none font-medium">

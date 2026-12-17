@@ -120,6 +120,12 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.list.queryKey(),
           }),
+          // The Shared review confirmation warns while an Open origin is listed.
+          queryClient.invalidateQueries(
+            trpc.authenticated.projects.reviewerSettings.get.queryOptions({
+              projectId,
+            }),
+          ),
         ]);
         toast.success("Project updated");
       },

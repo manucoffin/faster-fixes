@@ -12,6 +12,8 @@ import {
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { FolderOpen } from "lucide-react";
 
+import { OpenFeedbackPausedNotice } from "@/app/(authenticated)/(project)/_features/open-feedback-paused-notice.client";
+
 import { ProjectSettingsTab } from "./project-settings-tab.client";
 
 export function SettingsPage() {
@@ -44,7 +46,10 @@ export function SettingsPage() {
 
   return (
     <DashboardPageContent breadcrumbs={[{ label: "Settings" }]}>
-      <ProjectSettingsTab projectId={activeProject.id} />
+      <div className="flex flex-col gap-4">
+        <OpenFeedbackPausedNotice projectId={activeProject.id} />
+        <ProjectSettingsTab projectId={activeProject.id} />
+      </div>
     </DashboardPageContent>
   );
 }

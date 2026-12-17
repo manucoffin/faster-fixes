@@ -78,6 +78,11 @@ export function rateLimitWindowMs(action: RateLimitAction) {
   return RATE_LIMITS[action].windowMs;
 }
 
+/** The ceiling of an action whose `max` no Plan overrides. */
+export function rateLimitMax(action: RateLimitAction) {
+  return RATE_LIMITS[action].max;
+}
+
 /** The `rateLimit` row of one counter. */
 export function rateLimitKey(bucketKey: string, action: RateLimitAction) {
   return `v1:${action}:${bucketKey}`;
