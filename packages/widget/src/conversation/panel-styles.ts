@@ -78,6 +78,10 @@ export const CONVERSATION_CSS = `
     margin: 4px 0 0;
   }
 
+  .conversation-card .error-message {
+    margin: 4px 0 0;
+  }
+
   .replies-line {
     margin: 14px 0 10px;
     color: #71717a;

@@ -10,6 +10,7 @@ import type {
 import { createAnnotationMode } from "./annotation.js";
 import { resolveAreaContainer } from "./area-container.js";
 import { createAreaFrame } from "./area-frame.js";
+import { renderAttachmentChips } from "./attachment-chips.js";
 import type { AttachmentsOffer } from "./attachment-offer.js";
 import { createCommentPopover } from "./comment-popover.js";
 import type {
@@ -256,39 +257,48 @@ export function mountWidget({
     state.set({ feedbackItems: next });
   }
 
+  // Edit and Delete of the Reviewer's own Feedback, from the popover or the panel.
+  async function saveFeedback(
+    item: FeedbackItem,
+    comment: string,
+    removedAttachmentIds: string[],
+  ) {
+    await client.updateFeedback(
+      item.id,
+      removedAttachmentIds.length > 0
+        ? { comment, removeAttachments: removedAttachmentIds }
+        : { comment },
+      reviewerToken,
+    );
+    if (destroyed) return;
+    setFeedbackItems(
+      state.current.feedbackItems.map((current) =>
+        current.id === item.id
+          ? {
+              ...current,
+              comment,
+              attachments: current.attachments?.filter(
+                ({ id }) => !removedAttachmentIds.includes(id),
+              ),
+            }
+          : current,
+      ),
+    );
+    void loadFeedback();
+  }
+
+  async function deleteFeedback(item: FeedbackItem) {
+    await client.deleteFeedback(item.id, reviewerToken);
+    if (destroyed) return;
+    setFeedbackItems(
+      state.current.feedbackItems.filter(({ id }) => id !== item.id),
+    );
+    void loadFeedback();
+  }
+
   const pinPopover = createPinPopover(document, shadow, options.labels, {
-    async onSave(item, comment, removedAttachmentIds) {
-      await client.updateFeedback(
-        item.id,
-        removedAttachmentIds.length > 0
-          ? { comment, removeAttachments: removedAttachmentIds }
-          : { comment },
-        reviewerToken,
-      );
-      if (destroyed) return;
-      setFeedbackItems(
-        state.current.feedbackItems.map((current) =>
-          current.id === item.id
-            ? {
-                ...current,
-                comment,
-                attachments: current.attachments?.filter(
-                  ({ id }) => !removedAttachmentIds.includes(id),
-                ),
-              }
-            : current,
-        ),
-      );
-      void loadFeedback();
-    },
-    async onDelete(item) {
-      await client.deleteFeedback(item.id, reviewerToken);
-      if (destroyed) return;
-      setFeedbackItems(
-        state.current.feedbackItems.filter(({ id }) => id !== item.id),
-      );
-      void loadFeedback();
-    },
+    onSave: saveFeedback,
+    onDelete: deleteFeedback,
     onClose() {
       popoverOnList = false;
       pinLayer.setActive(null);
@@ -374,6 +384,9 @@ export function mountWidget({
           if (!createReply) throw new Error("Replies are not offered");
           return createReply.call(client, feedbackId, { body }, reviewerToken);
         },
+        saveFeedback,
+        deleteFeedback,
+        renderAttachmentChips,
         onClose: () => pinLayer.setActive(null),
       });
       closePinPopover();

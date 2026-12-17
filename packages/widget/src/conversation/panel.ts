@@ -1,10 +1,11 @@
 import type { FeedbackItem } from "@fasterfixes/core";
 
-import { pagePath, rowLabel } from "../feedback-list.js";
+import { pagePath } from "../feedback-list.js";
 import type { ConversationPanel, ConversationPanelInput } from "./contract.js";
 import { CONVERSATION_CSS } from "./panel-styles.js";
 import { placePanel } from "./placement.js";
 import { createReplyComposer } from "./composer.js";
+import { createFeedbackCard } from "./feedback-card.js";
 import { createRepliesSection } from "./replies.js";
 import { describeStatus } from "./status.js";
 
@@ -20,9 +21,10 @@ function adoptStyles(container: ShadowRoot) {
 
 /**
  * The panel a Pin of the Reviewer's own Feedback, or its row, opens: the
- * Status, the page, and the Feedback's card. It docks on the Widget's side and
- * leaves the page usable, so a click on the page never closes it; its close
- * control and Escape do.
+ * Status, the page, and the Feedback's card with Edit and Delete. It docks
+ * on the Widget's side and leaves the page usable, so a click on the page
+ * never closes it; its close control and Escape do. Escape first leaves an
+ * edit or a confirmation.
  */
 export function createConversationPanel({
   document,
@@ -33,6 +35,9 @@ export function createConversationPanel({
   createCloseIcon,
   loadReplies,
   sendReply,
+  saveFeedback,
+  deleteFeedback,
+  renderAttachmentChips,
   onClose,
 }: ConversationPanelInput): ConversationPanel {
   adoptStyles(container);
@@ -63,20 +68,20 @@ export function createConversationPanel({
 
   const scroll = document.createElement("div");
   scroll.className = "conversation-scroll";
-  const card = document.createElement("section");
-  card.className = "conversation-card";
-  const cardTitle = document.createElement("h2");
-  cardTitle.className = "conversation-card-title";
-  cardTitle.textContent = labels.conversationTitle;
-  const description = document.createElement("p");
-  description.className = "comment";
-  card.append(cardTitle, description);
+  const card = createFeedbackCard(document, {
+    labels,
+    saveFeedback,
+    deleteFeedback,
+    renderAttachmentChips,
+    // Its Pin went with the Feedback, so the focus falls back to the toolbar.
+    onDeleted: () => dismiss(),
+  });
   const replies = createRepliesSection(document, labels, () => {
     // The Retry control leaves the page; the focus stays in the panel.
     panel.focus();
     readReplies();
   });
-  scroll.append(card, replies.element);
+  scroll.append(card.element, replies.element);
   const composer = createReplyComposer(
     document,
     labels,
@@ -125,7 +130,6 @@ export function createConversationPanel({
     status.textContent = word;
     path.textContent = pagePath(item.pageUrl);
     path.title = item.pageUrl;
-    description.textContent = rowLabel(item, labels);
   }
 
   function place() {
@@ -151,6 +155,7 @@ export function createConversationPanel({
     observer = null;
     panel.remove();
     composer.hide();
+    card.clear();
     item = null;
     returnFocus = null;
   }
@@ -165,7 +170,7 @@ export function createConversationPanel({
 
   closeButton.addEventListener("click", dismiss);
   panel.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") dismiss();
+    if (event.key === "Escape" && !card.escape()) dismiss();
   });
 
   return {
@@ -174,6 +179,7 @@ export function createConversationPanel({
       item = nextItem;
       returnFocus = nextReturnFocus;
       render();
+      card.show(nextItem);
       composer.show(nextItem.id);
       container.appendChild(panel);
       place();
@@ -193,6 +199,8 @@ export function createConversationPanel({
       if (!item) return;
       const current = item;
       const next = items.find((candidate) => candidate.id === current.id);
+      // A save or a deletion under way settles the card itself.
+      if (card.busy) return;
       if (!next) {
         close();
         onClose();
@@ -200,6 +208,7 @@ export function createConversationPanel({
       }
       item = next;
       render();
+      card.refresh(next);
     },
     close,
     get itemId() {

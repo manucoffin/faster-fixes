@@ -7,6 +7,8 @@ import type {
   WidgetPosition,
 } from "@fasterfixes/core";
 
+import type { renderAttachmentChips } from "../attachment-chips.js";
+
 export type ConversationPanelInput = {
   document: Document;
   /** Holds the panel and receives its own stylesheet. */
@@ -24,6 +26,19 @@ export type ConversationPanelInput = {
   loadReplies: (feedbackId: string) => Promise<readonly Reply[]>;
   /** Posts a Reply under the Feedback; resolves with the Reply the server stored. */
   sendReply: (feedbackId: string, body: string) => Promise<Reply>;
+  /**
+   * Saves the edit of the Description; a rejection is shown in the card.
+   * Shared with the Pin popover, so both follow the same rules.
+   */
+  saveFeedback: (
+    item: FeedbackItem,
+    comment: string,
+    removedAttachmentIds: string[],
+  ) => Promise<void>;
+  /** Deletes the Feedback; a rejection is shown in the card. */
+  deleteFeedback: (item: FeedbackItem) => Promise<void>;
+  /** Draws the removable Attachments of the edit. Lent by the script, which holds them. */
+  renderAttachmentChips: typeof renderAttachmentChips;
   /** The panel closed on its own: its close control, Escape, or its Feedback gone. */
   onClose: () => void;
 };
