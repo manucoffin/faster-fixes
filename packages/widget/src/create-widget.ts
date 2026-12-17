@@ -15,11 +15,15 @@ import {
 import { validateDisplayOptions } from "./options.js";
 import type { DisplayOptions } from "./options.js";
 import type { LoadRecorder } from "./recorder/contract.js";
-import { shouldMount } from "./visibility.js";
+import { resolveIdentity } from "./visibility.js";
 
 export type CreateWidgetOptions = DisplayOptions & {
   client: FeedbackClient;
-  reviewerToken: string;
+  /**
+   * `null` for a visitor of an Open origin, who has no identity yet: the
+   * config must then say the origin is open, or nothing mounts.
+   */
+  reviewerToken: string | null;
   config: WidgetConfig;
   /**
    * Fetches the recorder file, once per page session. Without it there is no
@@ -42,28 +46,22 @@ export type CreateWidgetOptions = DisplayOptions & {
  * @unstable Internal API. No semver guarantees. May change or be removed in
  * any release.
  *
- * Runs the Widget against an injected `client`, with the Reviewer token and
- * config already resolved. The public `init` resolves both, then calls this.
+ * Runs the Widget against an injected `client`, with the Reviewer token, or
+ * none, and the config already resolved. The public `init` resolves both,
+ * then calls this.
  */
 export function createWidget(input: CreateWidgetOptions): Widget {
-  const {
-    client,
-    reviewerToken,
-    config,
-    loadRecorder,
-    loadAttachments,
-    loadConversation,
-  } = input;
+  const { client, config, loadRecorder, loadAttachments, loadConversation } =
+    input;
   const result = validateDisplayOptions(input);
-  if (
-    !result.valid ||
-    typeof document === "undefined" ||
-    !shouldMount(reviewerToken, config)
-  ) {
+  const identity = resolveIdentity(input.reviewerToken, config);
+  if (!result.valid || typeof document === "undefined" || !identity) {
     return createInertWidget();
   }
+  const { reviewerToken } = identity;
   const part = {
-    enabled: result.options.narratedRecording,
+    // A visitor has no identity to send a narrated Recording under yet.
+    enabled: result.options.narratedRecording && reviewerToken !== null,
     client,
     browser: readBrowserCapabilities(window),
   };
@@ -71,16 +69,20 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     options: result.options,
     client,
     reviewerToken,
+    sharedReview: config.sharedReview === true,
     branding: config.branding,
     loadRecorder,
     narratedRecording: resolveNarratedRecordingOffer({ ...part, config }),
     narratedTakesPart: takesPartInNarratedRecording(part),
-    attachments: resolveAttachmentsOffer({
-      config,
-      client,
-      reviewerToken,
-      load: loadAttachments,
-    }),
+    // A visitor's files have no Reviewer to belong to yet.
+    attachments: reviewerToken
+      ? resolveAttachmentsOffer({
+          config,
+          client,
+          reviewerToken,
+          load: loadAttachments,
+        })
+      : null,
     loadConversation: resolveConversationOffer({
       config,
       client,

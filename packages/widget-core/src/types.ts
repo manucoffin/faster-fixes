@@ -29,6 +29,37 @@ export type WidgetConfig = {
    * offered.
    */
   conversationOffered?: boolean;
+  /**
+   * Whether the page is on an Open origin, where anyone can give Feedback
+   * without a link. Absent from a server older than Open origins.
+   */
+  openOrigin?: boolean;
+  /**
+   * Whether every visitor reads the Feedback of others. Told on an Open
+   * origin only.
+   */
+  sharedReview?: boolean;
+  /**
+   * What the Reviewer token sent is worth here: `unknown` when none was sent
+   * or the server knows none such. Absent from a server older than Open
+   * origins, which means the token is taken as it always was.
+   */
+  reviewer?: ReviewerTokenStatus;
+};
+
+export type ReviewerTokenStatus = "accepted" | "deactivated" | "unknown";
+
+/**
+ * What the visitor operation answers a browser with no Reviewer token: the
+ * config when the origin is open to anyone, else nothing more.
+ */
+export type VisitorAccess =
+  | { open: false }
+  | { open: true; config: WidgetConfig };
+
+/** The Reviewer a browser became on an Open origin. */
+export type CreateReviewerResponse = {
+  reviewer: FeedbackReviewer;
 };
 
 /** A file a Reviewer attached to a Feedback, as the Widget API returns it. */
@@ -292,11 +323,31 @@ export type ApiErrorResponse = {
  * or a mock for tests.
  */
 export type FeedbackClient = {
-  getConfig(): Promise<WidgetConfig>;
+  /** With a token, the answer says what the token is worth on this origin. */
+  getConfig(reviewerToken?: string): Promise<WidgetConfig>;
+  /**
+   * With no token, the Feedback a visitor of an Open origin may read: every
+   * Feedback of the Project with Shared review on.
+   */
   getFeedback(
-    reviewerToken: string,
+    reviewerToken: string | null,
     url?: string,
   ): Promise<FeedbackListResponse>;
+  /**
+   * Optional so a client injected before Open origins existed, such as the
+   * marketing demo's, keeps compiling: without it, a browser with no token
+   * sees no Widget.
+   */
+  getVisitorAccess?(): Promise<VisitorAccess>;
+  /**
+   * Optional for the same reason as `getVisitorAccess`. Makes the Reviewer of
+   * `secret`, a token the browser generated, on an Open origin. The same
+   * secret sent again resolves with the same Reviewer.
+   */
+  createReviewer?(
+    name: string,
+    secret: string,
+  ): Promise<CreateReviewerResponse>;
   createFeedback(
     data: CreateFeedbackData,
     reviewerToken: string,

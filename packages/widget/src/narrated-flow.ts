@@ -48,7 +48,8 @@ type NarratedFlowInput = {
   shadow: ShadowRoot;
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
-  reviewerToken: string;
+  /** `null` for a visitor, to whom the flow is neither offered nor resumed. */
+  reviewerToken: string | null;
   loadRecorder: LoadRecorder | undefined;
   /** Where a new narrated Recording can be made; `null` leaves the control out. */
   offer: NarratedRecordingOffer | null;
@@ -363,23 +364,24 @@ export function createNarratedFlow({
     setMode("narrated-sending");
     const module = await (loadRecorder?.() ?? null);
     const customMetadata = resolveCustomMetadata(options.customMetadata);
-    const result = module
-      ? await module.sendNarratedRecording(
-          sending,
-          {
-            comment: note,
-            ...getBrowserInfo(),
-            ...(customMetadata && { customMetadata }),
-          },
-          {
-            client,
-            reviewerToken,
-            onProgress: (fraction) => {
-              if (isSending(sending)) card?.setProgress(fraction);
+    const result =
+      module && reviewerToken
+        ? await module.sendNarratedRecording(
+            sending,
+            {
+              comment: note,
+              ...getBrowserInfo(),
+              ...(customMetadata && { customMetadata }),
             },
-          },
-        )
-      : ({ outcome: "failed", status: 0 } as const);
+            {
+              client,
+              reviewerToken,
+              onProgress: (fraction) => {
+                if (isSending(sending)) card?.setProgress(fraction);
+              },
+            },
+          )
+        : ({ outcome: "failed", status: 0 } as const);
     if (!isSending(sending)) return;
     if (result.outcome === "plan-refused") {
       setMode("narrated-plan-refused");

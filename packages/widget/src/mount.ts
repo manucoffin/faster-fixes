@@ -59,7 +59,13 @@ import { createUnavailableNotice } from "./unavailable-notice.js";
 type MountInput = {
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
-  reviewerToken: string;
+  /**
+   * `null` for a visitor of an Open origin, who has no identity yet: they
+   * read the list only with Shared review on, and own no Feedback.
+   */
+  reviewerToken: string | null;
+  /** Whether a visitor reads every Feedback of the Project. */
+  sharedReview: boolean;
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
   /**
@@ -124,6 +130,7 @@ export function mountWidget({
   options,
   client,
   reviewerToken,
+  sharedReview,
   branding,
   loadRecorder,
   narratedRecording,
@@ -133,6 +140,13 @@ export function mountWidget({
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
+
+  // The token every write sends. A visitor's Feedback are never their own, so
+  // only submitting the comment form reaches this without one.
+  function identity() {
+    if (!reviewerToken) throw new Error("No reviewer identity yet");
+    return reviewerToken;
+  }
 
   const shadow = host.attachShadow({ mode: "open" });
   const sheet = new CSSStyleSheet();
@@ -271,7 +285,7 @@ export function mountWidget({
       removedAttachmentIds.length > 0
         ? { comment, removeAttachments: removedAttachmentIds }
         : { comment },
-      reviewerToken,
+      identity(),
     );
     if (destroyed) return;
     setFeedbackItems(
@@ -291,7 +305,7 @@ export function mountWidget({
   }
 
   async function deleteFeedback(item: FeedbackItem) {
-    await client.deleteFeedback(item.id, reviewerToken);
+    await client.deleteFeedback(item.id, identity());
     if (destroyed) return;
     setFeedbackItems(
       state.current.feedbackItems.filter(({ id }) => id !== item.id),
@@ -380,7 +394,7 @@ export function mountWidget({
             const { replies } = await getReplies.call(
               client,
               feedbackId,
-              reviewerToken,
+              identity(),
             );
             return replies;
           } catch (error) {
@@ -400,7 +414,7 @@ export function mountWidget({
           const { createReply } = client;
           // The panel is offered only with both Reply methods.
           if (!createReply) throw new Error("Replies are not offered");
-          return createReply.call(client, feedbackId, reply, reviewerToken);
+          return createReply.call(client, feedbackId, reply, identity());
         },
         uploadAttachment: attachments?.upload ?? null,
         createRemoveIcon: () => createIcon(document, "close", 12),
@@ -438,7 +452,12 @@ export function mountWidget({
 
   async function loadFeedback() {
     try {
-      const { feedback } = await client.getFeedback(reviewerToken);
+      // A visitor with Shared review off reads nobody's Feedback: the list
+      // stays empty, unasked.
+      const { feedback } =
+        reviewerToken || sharedReview
+          ? await client.getFeedback(reviewerToken)
+          : { feedback: [] };
       if (destroyed) return;
       setFeedbackItems(feedback);
       if (!pendingChecked) {
@@ -554,7 +573,7 @@ export function mountWidget({
     );
     if (!screenshot) return;
     try {
-      await client.attachScreenshot(feedbackId, screenshot, reviewerToken);
+      await client.attachScreenshot(feedbackId, screenshot, identity());
       if (!destroyed) void loadFeedback();
     } catch (err) {
       console.warn("[faster-fixes] screenshot upload failed:", err);
@@ -570,7 +589,7 @@ export function mountWidget({
         feedbackId,
         file.file,
         { durationMs: file.durationMs, formatVersion: file.formatVersion },
-        reviewerToken,
+        identity(),
       ),
     );
   }
@@ -661,7 +680,7 @@ export function mountWidget({
             ...(recordingFile && { recordingFollows: true }),
             ...(attachmentIds.length > 0 && { attachments: attachmentIds }),
           },
-          reviewerToken,
+          identity(),
         );
         // Without a capture, the fallback must not run either: it would take one.
         if (screenshot) void attachScreenshot(created.id, screenshot);
