@@ -926,6 +926,102 @@ describe("a Reviewer whose token their browser made on an Open origin", () => {
   });
 });
 
+describe("GET /api/v1/feedback for a visitor of an Open origin, with no token", () => {
+  function visitorListRequest(origin = OPEN_ORIGIN) {
+    return widgetRequest(ROUTE_URL, { origin, reviewerToken: null });
+  }
+
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+  });
+
+  it("lists every Feedback of the Project with Shared review on, none as their own", async () => {
+    widgetApiPrisma.feedback.findMany.mockResolvedValue([
+      listedFeedbackRow,
+      { ...listedFeedbackRow, id: "feedback_2", reviewerId: OTHER_REVIEWER_ID },
+    ]);
+
+    const response = await GET(visitorListRequest());
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      feedback: { id: string; own: boolean }[];
+    };
+    expect(body.feedback.map(({ id, own }) => ({ id, own }))).toEqual([
+      { id: "feedback_1", own: false },
+      { id: "feedback_2", own: false },
+    ]);
+    expect(widgetApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: PROJECT_ID } }),
+    );
+  });
+
+  it("answers an empty list with Shared review off, reading no Feedback", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST], sharedReview: false }),
+    );
+
+    const response = await GET(visitorListRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ feedback: [] });
+    expect(widgetApiPrisma.feedback.findMany).not.toHaveBeenCalled();
+  });
+
+  it("is refused as today on an Allowed origin that is not open", async () => {
+    const response = await GET(visitorListRequest(ALLOWED_ORIGIN));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("is refused as today once the list is suspended on Free", async () => {
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(null);
+
+    const response = await GET(visitorListRequest());
+
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses a token that is sent and not accepted, even on the Open origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses the token of a deactivated Reviewer on the Open origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+      browserHeldReviewerRow({ isActive: false }),
+    );
+
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses a rate limited visitor", async () => {
+    blockRateLimit();
+
+    const response = await GET(visitorListRequest());
+
+    expect(response.status).toBe(429);
+  });
+});
+
 describe("GET /api/v1/feedback", () => {
   it("refuses an unknown project identifier", async () => {
     widgetApiPrisma.project.findFirst.mockResolvedValue(null);

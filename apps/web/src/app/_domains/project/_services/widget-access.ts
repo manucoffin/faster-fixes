@@ -42,6 +42,24 @@ export type WidgetReviewerAccess =
   | { ok: true; project: WidgetProject; reviewer: WidgetReviewer }
   | Refused;
 
+/** The list's caller: a Reviewer, or a visitor of an Open origin (`null`). */
+export type WidgetReaderAccess =
+  | { ok: true; project: WidgetProject; reviewer: WidgetReviewer | null }
+  | Refused;
+
+/**
+ * What the Reviewer token sent to the config says: `accepted` where a Widget
+ * route would accept it, `deactivated` for a deactivated Reviewer, `unknown`
+ * for anything else, no token, a token another Project or nobody holds, and a
+ * browser-held token off an Open origin included.
+ */
+export type WidgetReviewerState = "accepted" | "deactivated" | "unknown";
+
+export type WidgetCaller = {
+  openOrigin: boolean;
+  reviewer: WidgetReviewerState;
+};
+
 async function isWithinCounter(projectId: string, counter: WidgetCounter) {
   if (!counter) return true;
   const { allowed } = await checkRateLimit(projectId, counter);
@@ -99,6 +117,46 @@ export async function requireWidgetOpenOrigin(
 }
 
 /**
+ * The Project a visitor's page may show the Widget for: the one `publicId`
+ * names, when `url` is on one of its Open origins. `null` for every other
+ * case, an unknown Project, a foreign or closed origin, a suspended list and
+ * a disabled Widget alike, so that the answer tells nothing more. No counter
+ * is charged, and a Project with nothing open costs no read past its own.
+ */
+export async function findWidgetVisitorProject(
+  publicId: string | null,
+  url: string | null,
+): Promise<WidgetProject | null> {
+  const project = await findProjectByPublicId(publicId);
+  if (!project) return null;
+  if (!isAllowedOrigin(url, project)) return null;
+  if (!(await isOriginOpen(url, project))) return null;
+  return project;
+}
+
+/**
+ * Who the config's caller is on its origin: whether the origin is open, and
+ * what the `X-Reviewer-Token` header sent is worth there, by the rules of
+ * `requireWidgetReviewer`. The Project has passed `requireWidgetProject`.
+ */
+export async function readWidgetCaller(
+  headers: Headers,
+  project: WidgetProject,
+): Promise<WidgetCaller> {
+  const [openOrigin, reviewer] = await Promise.all([
+    isOriginOpen(readRequestOrigin(headers), project),
+    findReviewerByToken(headers.get("x-reviewer-token"), project.id),
+  ]);
+
+  if (!reviewer) return { openOrigin, reviewer: "unknown" };
+  if (!reviewer.isActive) return { openOrigin, reviewer: "deactivated" };
+  if (isBrowserHeldToken(reviewer) && !openOrigin) {
+    return { openOrigin, reviewer: "unknown" };
+  }
+  return { openOrigin, reviewer: "accepted" };
+}
+
+/**
  * The shared check of every Widget route that needs a Reviewer token: the
  * Project, the Allowed origins, the active Reviewer the `X-Reviewer-Token`
  * header belongs to, then the counter. A browser-held token is accepted on an
@@ -134,4 +192,34 @@ export async function requireWidgetReviewer(
   }
 
   return { ok: true, project, reviewer };
+}
+
+/**
+ * The shared check of the list of Feedback, the one Widget route a visitor
+ * reads: with a Reviewer token, `requireWidgetReviewer`; without one, an Open
+ * origin, where the caller is a visitor, or the refusal a missing token always
+ * had. A token that is sent and not accepted is refused, never read as a
+ * visitor.
+ */
+export async function requireWidgetReader(
+  headers: Headers,
+  counter: WidgetCounter,
+): Promise<WidgetReaderAccess> {
+  if (headers.get("x-reviewer-token")) {
+    return requireWidgetReviewer(headers, counter);
+  }
+
+  const access = await findAllowedProject(headers);
+  if (!access.ok) return access;
+  const { project } = access;
+
+  if (!(await isOriginOpen(readRequestOrigin(headers), project))) {
+    return { ok: false, refusal: "invalid_reviewer_token" };
+  }
+
+  if (!(await isWithinCounter(project.id, counter))) {
+    return { ok: false, refusal: "rate_limited" };
+  }
+
+  return { ok: true, project, reviewer: null };
 }

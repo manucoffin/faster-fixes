@@ -1,4 +1,7 @@
-import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
+import {
+  requireWidgetReader,
+  requireWidgetReviewer,
+} from "@/app/_domains/project/_services/widget-access";
 import { deleteAssets } from "@/server/storage/delete-assets";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -138,9 +141,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET /api/v1/feedback — fetch feedback for a page
+// GET /api/v1/feedback — fetch feedback for a page, for a Reviewer or for a
+// visitor of an Open origin
 export async function GET(req: NextRequest) {
-  const access = await requireWidgetReviewer(req.headers, "read");
+  const access = await requireWidgetReader(req.headers, "read");
   if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
   const { project, reviewer } = access;
 
@@ -150,7 +154,7 @@ export async function GET(req: NextRequest) {
   const feedback = await listFeedbacks({
     projectId: project.id,
     pageUrl: url ?? undefined,
-    reviewerId: reviewer.id,
+    reviewerId: reviewer?.id ?? null,
     sharedReview: project.sharedReview,
   });
 
