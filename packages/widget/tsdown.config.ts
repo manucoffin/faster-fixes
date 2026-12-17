@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -64,8 +65,31 @@ const ATTACHMENTS_MAX_BYTES = 7_400;
 // lines and their styles. Raised to 11,200 for the reply field, at 10,181
 // bytes with the field, "Send reply", the unsent text kept per Feedback and
 // the failed line. Raised to 14,500 for Edit and Delete in the card, at
-// 13,240 bytes with the edit, the confirmation and their rules.
-const CONVERSATION_MAX_BYTES = 14_500;
+// 13,240 bytes with the edit, the confirmation and their rules. Raised to
+// 112,000 for the Replies in Markdown, at 101,575 bytes with the parser behind
+// the web app's renderer (micromark and its table of named character
+// references, about 88,000 bytes) and the nodes built without `innerHTML`.
+// The file loads only when a Reviewer opens the panel.
+const CONVERSATION_MAX_BYTES = 112_000;
+
+// The Markdown parser of a Reply, bundled into both builds rather than left to
+// the site's bundler: its entity decoder's browser build writes `innerHTML`,
+// which a site enforcing Trusted Types refuses. The alias picks its build with
+// a table of entities instead, so both builds read a body like the web app.
+const MARKDOWN_PARSER = [
+  "mdast-util-from-markdown",
+  /^micromark/,
+  /^mdast-util-/,
+  "decode-named-character-reference",
+  "character-entities",
+  "unist-util-stringify-position",
+  "devlop",
+];
+const MARKDOWN_ALIAS = {
+  "decode-named-character-reference": createRequire(
+    join(realpathSync("node_modules/mdast-util-from-markdown"), "package.json"),
+  ).resolve("decode-named-character-reference"),
+};
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
@@ -86,6 +110,8 @@ export default defineConfig([
     dts: true,
     clean: true,
     platform: "browser",
+    deps: { alwaysBundle: MARKDOWN_PARSER },
+    alias: MARKDOWN_ALIAS,
   },
   {
     // The script embed: one self-contained file served from the CDN as
@@ -150,7 +176,8 @@ export default defineConfig([
     clean: false,
     minify: true,
     platform: "browser",
-    deps: { alwaysBundle: ["@fasterfixes/core"] },
+    deps: { alwaysBundle: ["@fasterfixes/core", ...MARKDOWN_PARSER] },
+    alias: MARKDOWN_ALIAS,
     onSuccess(config) {
       checkCeiling(
         config.outDir,

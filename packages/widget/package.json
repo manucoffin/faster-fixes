@@ -89,10 +89,12 @@
   },
   "devDependencies": {
     "@rrweb/types": "^2.2.2",
+    "@types/mdast": "^4.0.4",
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "eslint": "^9.39.1",
     "fake-indexeddb": "^6.2.8",
+    "mdast-util-from-markdown": "^2.0.2",
     "tsdown": "^0.21.4",
     "typescript": "^5.9.3",
     "vite": "^8.3.0",
