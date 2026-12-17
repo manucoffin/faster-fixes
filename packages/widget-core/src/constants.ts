@@ -231,6 +231,8 @@ export const DEFAULT_LABELS: Labels = {
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";
 export const URL_PARAM_TOKEN = "ff_token";
+// Names the Feedback the Widget opens, set by the Feedback page's "Open on the site" link.
+export const URL_PARAM_FEEDBACK = "ff_feedback";
 
 // Diagnostic Trail (console + network capture) bounds and redaction denylist.
 // Independent ring per stream; oldest entries drop once full.

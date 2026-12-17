@@ -48,6 +48,7 @@ export {
   DEFAULT_LABELS,
   STORAGE_KEY_TOKEN,
   URL_PARAM_TOKEN,
+  URL_PARAM_FEEDBACK,
   DIAGNOSTICS_MAX_ENTRIES,
   DIAGNOSTICS_MAX_MESSAGE_BYTES,
   DIAGNOSTICS_REDACT_PARAMS,
@@ -82,6 +83,7 @@ export type {
 } from "./custom-metadata.js";
 
 export { resolveReviewerToken } from "./utils/token.js";
+export { readUrlParam, withoutUrlParams } from "./utils/url-param.js";
 export {
   generateSelector,
   generateSelectors,

@@ -7,6 +7,7 @@ import {
   takePendingFeedback,
   watchLocation,
 } from "./navigation.js";
+import { takeLinkedFeedback } from "./linked-feedback.js";
 
 function memoryStorage() {
   const values = new Map<string, string>();
@@ -110,6 +111,24 @@ describe("watchLocation", () => {
     const stop = watchLocation(() => undefined);
 
     expect(location.href).toBe("https://example.com/pricing");
+    stop();
+  });
+
+  it("strips a linked Feedback a router writes back, never to open it again", () => {
+    vi.useFakeTimers();
+    const { location, history } = fakeWindow("https://example.com/?q=a%20b");
+    const stop = watchLocation(() => undefined);
+
+    history.replaceState(
+      { router: "home" },
+      "",
+      "https://example.com/?q=a%20b&ff_feedback=fb_1&ff_token=rt_1#faq",
+    );
+    vi.advanceTimersByTime(500);
+
+    expect(location.href).toBe("https://example.com/?q=a%20b#faq");
+    expect(history.state).toEqual({ router: "home" });
+    expect(takeLinkedFeedback()).toBeNull();
     stop();
   });
 });

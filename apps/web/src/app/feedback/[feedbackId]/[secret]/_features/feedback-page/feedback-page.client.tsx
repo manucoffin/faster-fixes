@@ -14,6 +14,7 @@ import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
+import { getFeedbackSiteLink } from "../../_helpers/feedback-site-link";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 import { FeedbackPageReplyForm } from "./feedback-page-reply-form.client";
 import {
@@ -77,6 +78,9 @@ function FeedbackPageContent({
   secret,
 }: FeedbackPageContentProps) {
   const { feedback } = data;
+  const siteLink = feedback.pageUrl
+    ? getFeedbackSiteLink(feedback.pageUrl, feedback.id)
+    : null;
 
   return (
     <FeedbackPageShell organizationName={data.organization.name}>
@@ -114,17 +118,15 @@ function FeedbackPageContent({
           <span className="min-w-0 truncate text-sm text-muted-foreground">
             {feedback.pageUrl}
           </span>
-          <Button asChild variant="outline" size="sm">
-            {/* The page may have moved since: the link is not checked. */}
-            <a
-              href={feedback.pageUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              <ExternalLink className="size-3.5" />
-              Open on the site
-            </a>
-          </Button>
+          {siteLink ? (
+            <Button asChild variant="outline" size="sm">
+              {/* The page may have moved since: the link is not checked. */}
+              <a href={siteLink} target="_blank" rel="noreferrer noopener">
+                <ExternalLink className="size-3.5" />
+                Open on the site
+              </a>
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
