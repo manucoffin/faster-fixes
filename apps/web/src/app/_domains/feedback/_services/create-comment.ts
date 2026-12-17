@@ -16,8 +16,8 @@ import type { CreateCommentInput } from "./create-comment.schema";
 /**
  * Adds a Comment under a Feedback, an Internal note or a Reply, whatever its
  * Status, Archived included, and never changes that Status. A Reply is
- * accepted under an imported Feedback too, though its Reviewer reads it in the
- * Widget only. The author is the Member or the API token writing it; the copy
+ * accepted under an imported Feedback too, though no Reviewer can read it: an
+ * import Reviewer is no person. The author is the Member or the API token writing it; the copy
  * of its name keeps the Comment readable once it is gone. A Reply answers the
  * Reviewer and ends Awaiting reply in the same transaction; an Internal note
  * never touches it. A Reply is marked as having a Reviewer notification

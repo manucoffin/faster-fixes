@@ -1,6 +1,6 @@
 ---
 title: Attachments
-description: The files a Reviewer adds to a Feedback from the comment form, what is accepted, and how they are shown and removed in the Pin.
+description: The files a Reviewer adds to a Feedback from the comment form or to a Reply, what is accepted, and how they are shown and removed in the Widget.
 ---
 
 ## What it is
@@ -29,15 +29,22 @@ The narrated Recording's form has no paperclip.
 
 ## In the Pin
 
-The Attachments of a Feedback are listed under its Description in the Pin's popover. A click downloads the file in a new tab.
+Where the Attachments show depends on whose Feedback it is:
 
-To remove one, the Reviewer edits their own Feedback, removes the file's chip and saves. The removal is final and is recorded in the Feedback's Activity with the Reviewer as its Actor. Nothing can be added to a Feedback after it was sent.
+- **The Reviewer's own Feedback** opens the [conversation panel](/docs/widget/conversation). The Attachments of the Feedback and of each Reply are tiles: an image shows as its picture and opens full size on a click, any other file shows its extension and downloads in a new tab.
+- **Another Reviewer's Feedback** opens the Pin's popover, which lists the Attachments under the Description. A click downloads the file in a new tab.
+
+On a server older than the conversation, or when the panel's file cannot be loaded, the Reviewer's own Feedback opens the popover too.
+
+A Reply written in the panel takes up to five files, with the rules of the comment form, and files can be dropped anywhere on the panel. See [Files](/docs/widget/conversation#files).
+
+To remove one of a Feedback's Attachments, the Reviewer edits their own Feedback, removes the file and saves. The removal is final and is recorded in the Feedback's Activity with the Reviewer as its Actor. Nothing can be added to a Feedback after it was sent.
 
 With [Shared review](/docs/concepts/reviewer-tokens#shared-review) on, a Reviewer sees the Attachments of the other Reviewers' Feedback, like their Description. With it off, a Reviewer's Attachments are seen by nobody but your team.
 
 ## Page weight
 
-The paperclip and the Pin's chips are in the Widget script. The picker's rules, the comment form's chips, the uploads and the image resizing are a file of their own, loaded the first time a Reviewer uses the paperclip: from the package's CDN path for the script embed, through a dynamic import for the framework packages. On the script embed it is `dist/attachments.iife.js` at the Widget's version, covered by a [Content Security Policy](/docs/widget/content-security-policy) that allows the CDN host or uses a nonce, as for the recorder file. A thumbnail in the comment form is a `blob:` image: a policy whose `img-src` refuses `blob:` shows the extension instead.
+The paperclip and the Pin's chips are in the Widget script. The panel's tiles are in the [conversation file](/docs/widget/conversation#page-weight). The picker's rules, the comment form's chips, the uploads and the image resizing are a file of their own, loaded the first time a Reviewer uses the paperclip: from the package's CDN path for the script embed, through a dynamic import for the framework packages. On the script embed it is `dist/attachments.iife.js` at the Widget's version, covered by a [Content Security Policy](/docs/widget/content-security-policy) that allows the CDN host or uses a nonce, as for the recorder file. A thumbnail in the comment form is a `blob:` image: a policy whose `img-src` refuses `blob:` shows the extension instead.
 
 ## Labels
 

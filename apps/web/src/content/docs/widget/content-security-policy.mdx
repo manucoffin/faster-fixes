@@ -1,6 +1,6 @@
 ---
 title: Content Security Policy
-description: What a Content Security Policy is, how to tell whether your site has one, and the directives it needs for the widget, its Screenshot and its Recording.
+description: What a Content Security Policy is, how to tell whether your site has one, and the directives it needs for the widget, its Screenshot, its Recording, its Attachments and its conversation.
 ---
 
 A Content Security Policy (CSP) is a list of rules your site sends to the browser, naming where a page may load scripts from, which servers it may send requests to, and where its images may come from. The browser refuses anything the list does not name.
@@ -62,12 +62,12 @@ The lists below were established by running each embed on a page with a strict p
 
 ## Script embed
 
-| Directive     | Allow                                                    | Why                                                                              |
-| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `script-src`  | `https://cdn.jsdelivr.net`, or a nonce on the script tag | The widget script, and the recorder file it loads from the same CDN              |
-| `connect-src` | `https://www.faster-fixes.com`                           | The widget's requests: configuration, Feedback, Screenshot and Recording uploads |
-| `connect-src` | The origins that serve your page's images and web fonts  | The Screenshot fetches them to draw the page                                     |
-| `img-src`     | `data:`                                                  | The Screenshot is drawn through a `data:` image                                  |
+| Directive     | Allow                                                    | Why                                                                                                |
+| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `script-src`  | `https://cdn.jsdelivr.net`, or a nonce on the script tag | The widget script, and the recorder, Attachments and conversation files it loads from the same CDN |
+| `connect-src` | `https://www.faster-fixes.com`                           | The widget's requests: configuration, Feedback, Screenshot and Recording uploads                   |
+| `connect-src` | The origins that serve your page's images and web fonts  | The Screenshot fetches them to draw the page                                                       |
+| `img-src`     | `data:`                                                  | The Screenshot is drawn through a `data:` image                                                    |
 
 ```text
 Content-Security-Policy:
@@ -76,11 +76,11 @@ Content-Security-Policy:
   img-src 'self' data:
 ```
 
-The recorder file is loaded from `https://cdn.jsdelivr.net/npm/@fasterfixes/widget@<version>/dist/recorder.iife.js`, at the exact version of the widget script. A source that names only the path of `widget.iife.js` does not cover it: allow the host, or use a nonce.
+The recorder file is loaded from `https://cdn.jsdelivr.net/npm/@fasterfixes/widget@<version>/dist/recorder.iife.js`, at the exact version of the widget script, and the Attachments and conversation files beside it, `dist/attachments.iife.js` and `dist/conversation.iife.js`. A source that names only the path of `widget.iife.js` does not cover them: allow the host, or use a nonce.
 
 ### With a nonce
 
-Put the nonce on the script tag. The widget inserts the recorder file with the nonce of the script that inserts it, so a nonce-only `script-src`, with or without `'strict-dynamic'`, covers both files.
+Put the nonce on the script tag. The widget inserts the recorder, Attachments and conversation files with the nonce of the script that inserts them, so a nonce-only `script-src`, with or without `'strict-dynamic'`, covers every file.
 
 ```html
 <script
@@ -99,7 +99,7 @@ Content-Security-Policy:
 
 ## Framework packages
 
-The React, Vue, Angular and Svelte packages are bundled with your code, so they need no script source for the CDN. The recorder is a separate chunk of your bundle, loaded on demand from wherever your bundle is served, and is covered by the source that already allows your scripts, including a nonce with or without `'strict-dynamic'`.
+The React, Vue, Angular and Svelte packages are bundled with your code, so they need no script source for the CDN. The recorder, Attachments and conversation files are separate chunks of your bundle, loaded on demand from wherever your bundle is served, and is covered by the source that already allows your scripts, including a nonce with or without `'strict-dynamic'`.
 
 | Directive     | Allow                                                   | Why                                                                              |
 | ------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -119,6 +119,7 @@ Content-Security-Policy:
 - **Styles**: the widget's styles are applied through constructed stylesheets in its shadow root, which `style-src` does not restrict. A policy that does not allow inline style attributes (`'unsafe-inline'` in `style-src` or `style-src-attr`) can report `style-src-attr` violations from the recorder when an element's inline style changes. The recorder falls back to the full style value, and the Recording is the same.
 - **Fonts**: the widget uses the system font. The Screenshot fetches your web fonts through `connect-src`, so `font-src` needs nothing beyond what your page already uses.
 - **Workers**: neither the widget nor the recorder starts a worker, so `worker-src` needs nothing.
+- **Pictures of Attachments**: the [conversation panel](/docs/widget/conversation#files) shows an image Attachment as its picture, loaded from the storage host of Faster Fixes, or of your instance when self-hosted. Allow that host in `img-src` to see the pictures. A policy that refuses it shows the file's extension instead, and the image still opens and downloads.
 - **Recording**: Recording asks for no directive beyond the widget's. On the script embed, the recorder file is covered by the source that allows the widget script.
 
 ## When something is blocked
@@ -127,7 +128,9 @@ Content-Security-Policy:
 - **`data:` images**: the Screenshot is blank.
 - **Your image or font origins in `connect-src`**: those images or fonts are missing from the Screenshot.
 - **The recorder file**: the widget works and Feedback is submitted, with no [Recording](/docs/widget/recording) and no Recording line in the comment form. The widget shows no error. The browser logs the refused script in its console, as it does for any violation.
+- **The conversation file**: a Pin of the Reviewer's own Feedback opens the popover, with Edit and Delete, instead of the [conversation panel](/docs/widget/conversation). The widget shows no error.
+- **The storage host in `img-src`**: image Attachments in the panel show their extension instead of their picture.
 
 ## Self-hosted
 
-On a [self-hosted](/docs/self-hosting) instance, replace `https://www.faster-fixes.com` with the origin you pass as `apiOrigin`, or `data-api-origin` on the script embed. The script embed still loads the recorder file from `https://cdn.jsdelivr.net`.
+On a [self-hosted](/docs/self-hosting) instance, replace `https://www.faster-fixes.com` with the origin you pass as `apiOrigin`, or `data-api-origin` on the script embed. The script embed still loads the recorder, Attachments and conversation files from `https://cdn.jsdelivr.net`. The pictures of Attachments come from your instance's storage host.

@@ -19,3 +19,24 @@ const client = new FasterFixesClient({
 ```
 
 The core package provides the API client, selector generation utilities, and browser info helpers without any framework dependency. The client sends the requests of the [Widget API](/docs/api-reference/widget-api) for you.
+
+## Replies
+
+The client reads and posts the Replies of a Reviewer's own Feedback, so your interface can carry the [conversation](/docs/widget/conversation):
+
+```ts
+import { ApiError, REPLY_BODY_MAX_LENGTH } from "@fasterfixes/core";
+
+// Oldest first.
+const { replies } = await client.getReplies(feedbackId, reviewerToken);
+
+// A text of REPLY_BODY_MAX_LENGTH characters at most, the ids of uploaded
+// Attachments, or both.
+const reply = await client.createReply(
+  feedbackId,
+  { body: "It is still broken on mobile.", attachments: [attachment.id] },
+  reviewerToken,
+);
+```
+
+Upload each file first with `client.uploadAttachment`, up to five, then name their ids. Both methods reject with an `ApiError` carrying the HTTP `status`: `403` or `404` when the Feedback is not the Reviewer's own, `422` for an empty or too long Reply. `own` on each item of `getFeedback` tells which Feedback have a conversation for this Reviewer, and `conversationOffered` on `getConfig` whether the server has it. See [Read the Replies](/docs/api-reference/widget-api#read-the-replies) for the shapes.

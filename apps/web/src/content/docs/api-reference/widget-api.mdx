@@ -93,7 +93,8 @@ An id in `attachments` that is unknown, was uploaded by another Reviewer or is a
   "screenshotUrl": "https://...",
   "metadata": {},
   "reviewer": { "id": "uuid", "name": "Sarah" },
-  "createdAt": "2025-01-15T10:30:00Z"
+  "createdAt": "2025-01-15T10:30:00Z",
+  "own": true
 }
 ```
 
@@ -130,6 +131,7 @@ Returns all feedback for the project. Optionally filter by page URL.
       "metadata": {},
       "reviewer": { "id": "uuid", "name": "Sarah" },
       "createdAt": "2025-01-15T10:30:00Z",
+      "own": true,
       "attachments": [
         {
           "id": "uuid",
@@ -143,6 +145,8 @@ Returns all feedback for the project. Optionally filter by page URL.
   ]
 }
 ```
+
+`own` is `true` when the Feedback's Reviewer is the Reviewer of the token, and `false` for another Reviewer's Feedback and for every imported Feedback. It decides what the Widget draws, never what the server allows: the server checks the Feedback's own Reviewer again on every change. The answer of [Submit feedback](#submit-feedback) carries `own: true`. The list carries no Replies and no mark that a Feedback has any.
 
 `attachments` is left out of a Feedback that has none. It follows its Feedback: where Shared review hides a Feedback, its Attachments are hidden with it. `url` is a signed download, valid for one hour.
 
@@ -227,15 +231,87 @@ Permanently deletes the feedback item. Returns `204 No Content`.
 
 ---
 
+## Read the Replies
+
+```
+GET /feedback/:id/replies
+```
+
+Returns the Replies of the Reviewer's own Feedback, oldest first, not paginated. Counts as a read in the [rate limits](#rate-limits).
+
+### Response
+
+```json
+{
+  "replies": [
+    {
+      "id": "uuid",
+      "body": "Fixed in the latest deploy. Can you check?",
+      "author": { "kind": "team", "name": "Alex" },
+      "createdAt": "2025-01-16T09:12:00Z",
+      "attachments": [
+        {
+          "id": "uuid",
+          "filename": "after.png",
+          "contentType": "image/png",
+          "size": 48211,
+          "url": "https://..."
+        }
+      ]
+    }
+  ]
+}
+```
+
+`body` is Markdown, and empty for a Reply made of files alone. `author.kind` is `team` or `reviewer`. A Reply written through an [API token](/docs/concepts/api-tokens) is signed with the Organization's name, never the token's. `attachments` is left out of a Reply that has none, and `url` is a signed download, valid for one hour. Internal notes are never returned.
+
+---
+
+## Post a Reply
+
+```
+POST /feedback/:id/replies
+Content-Type: application/json
+```
+
+### Body
+
+| Field         | Type     | Required | Description                                                                                            |
+| ------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `body`        | `string` | No       | Markdown, 10,000 characters at most                                                                    |
+| `attachments` | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment) |
+
+At least one of the two is required. The Reply is posted whatever the Feedback's Status, Resolved and Archived included, and never changes it. As a Reply posted on the Feedback page, it puts the Feedback in Awaiting reply, emails the Members and publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated). Counts as a write in the [rate limits](#rate-limits).
+
+### Response
+
+`201`, with the Reply created, in the shape of [Read the Replies](#read-the-replies).
+
+### Who may read and post
+
+Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/reviewer-tokens#shared-review) says. For another Reviewer's Feedback, both operations answer `403` with Shared review on and `404` with it off, as for an unknown id. An imported Feedback is nobody's own.
+
+| Status | When                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------ |
+| `400`  | The body is not JSON, or an id in `attachments` is unknown, another Reviewer's or attached |
+| `403`  | Another Reviewer's Feedback, with Shared review on                                         |
+| `404`  | An unknown Feedback, or another Reviewer's with Shared review off                          |
+| `422`  | Neither a text nor a file, a text over 10,000 characters, or more than five ids            |
+| `429`  | The rate limit is reached                                                                  |
+
+---
+
 ## Widget config
 
 `GET /widget/config` returns the Project's Widget settings. `attachmentsOffered: true` tells the Widget the server takes Attachments. A server older than Attachments leaves it out, and the Widget then shows no paperclip.
+
+`conversationOffered: true` tells the Widget the server reads and posts Replies. A server older than the [conversation in the Widget](/docs/widget/conversation) leaves it out, and the Widget then opens every Feedback in the Pin's popover.
 
 ---
 
 ## Rate limits
 
-| Action                                            | Limit               |
-| ------------------------------------------------- | ------------------- |
-| Write operations (submit, upload, update, delete) | 500 requests/hour   |
-| Read operations                                   | 1,000 requests/hour |
+| Action                                                   | Limit               |
+| -------------------------------------------------------- | ------------------- |
+| Write operations (submit, upload, update, delete, Reply) | 500 requests/hour   |
+| Read operations                                          | 1,000 requests/hour |
