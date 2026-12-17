@@ -7,8 +7,15 @@ import {
 } from "@workspace/ui/components/tooltip";
 import { Info } from "lucide-react";
 
+type ReviewerLinkUnavailableNoteProps = {
+  /** The Reviewer's token is the secret their browser made on an Open origin. */
+  fromOpenOrigin: boolean;
+};
+
 /** Stands in for "Copy link" when the Reviewer token cannot be rebuilt. */
-export function ReviewerLinkUnavailableNote() {
+export function ReviewerLinkUnavailableNote({
+  fromOpenOrigin,
+}: ReviewerLinkUnavailableNoteProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -21,8 +28,9 @@ export function ReviewerLinkUnavailableNote() {
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">
-        This link was created before links could be copied again. It still
-        works. Use New link to get one you can copy.
+        {fromOpenOrigin
+          ? "This reviewer came from an open origin and has no link. Use New link to create one."
+          : "This link was created before links could be copied again. It still works. Use New link to get one you can copy."}
       </TooltipContent>
     </Tooltip>
   );

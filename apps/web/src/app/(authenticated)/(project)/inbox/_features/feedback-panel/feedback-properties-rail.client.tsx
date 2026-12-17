@@ -1,7 +1,6 @@
 "use client";
 
 import { formatFeedbackTime } from "@/app/_domains/video/_helpers/format-timecode";
-import { format, formatDistanceToNow } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,6 +16,7 @@ import { CustomMetadataSection } from "./custom-metadata-section.client";
 import { DueDatePicker } from "./due-date-picker.client";
 import { LabelsField } from "./labels-field.client";
 import { PrioritySelect } from "./priority-select.client";
+import { ReportedByProperty } from "./reported-by-property.client";
 import { StatusSelect } from "./status-select.client";
 import { TrackersSection } from "./trackers-section.client";
 import { ViewDiagnosticsDialog } from "./view-diagnostics-dialog.client";
@@ -31,6 +31,7 @@ type FeedbackPropertiesRailProps = {
   hasLinearLink: boolean;
   hasJiraLink: boolean;
   hasTrelloLink: boolean;
+  onReviewerDeleted: () => void;
 };
 
 export function FeedbackPropertiesRail({
@@ -41,6 +42,7 @@ export function FeedbackPropertiesRail({
   hasLinearLink,
   hasJiraLink,
   hasTrelloLink,
+  onReviewerDeleted,
 }: FeedbackPropertiesRailProps) {
   const environment = formatEnvironment(feedback);
 
@@ -119,13 +121,11 @@ export function FeedbackPropertiesRail({
       )}
 
       <Property label="Reported by">
-        <span className="text-sm">{feedback.reviewer.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {format(new Date(feedback.createdAt), "MMM d, yyyy")}, updated{" "}
-          {formatDistanceToNow(new Date(feedback.updatedAt), {
-            addSuffix: true,
-          })}
-        </span>
+        <ReportedByProperty
+          feedback={feedback}
+          projectId={projectId}
+          onReviewerDeleted={onReviewerDeleted}
+        />
       </Property>
 
       {sections.environment && (

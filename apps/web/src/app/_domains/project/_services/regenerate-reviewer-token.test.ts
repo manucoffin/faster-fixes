@@ -230,6 +230,28 @@ describe("regenerateReviewerToken", () => {
     expect(reviewer!.linkGeneration).not.toBe("gen_1");
   });
 
+  it("gives a Reviewer from an Open origin a link that can be copied and sent, and keeps their source", async () => {
+    const { db, inviteDeps, reviewer, events } = fakeWorld({
+      reviewer: { createdVia: "open_origin", tokenEncrypted: null },
+    });
+
+    const result = await regenerateReviewerToken(
+      { ...input, sendInvite: true },
+      db,
+      inviteDeps,
+    );
+
+    expect(
+      buildReviewerLink({
+        domain: "example.com",
+        tokenEncrypted: reviewer!.tokenEncrypted,
+      }),
+    ).toBe(result.shareUrl);
+    expect(result.invite).toEqual({ sent: true, invitedAt: NOW });
+    expect(events).toHaveLength(1);
+    expect(reviewer!.createdVia).toBe("open_origin");
+  });
+
   describe('with "Send the link by email"', () => {
     it("sends nothing when the box is unchecked", async () => {
       const { db, inviteDeps, reviewer, events, units } = fakeWorld();

@@ -10,7 +10,11 @@ import type { Prisma } from "@workspace/db/types";
 // detail Sheet (the Task board, the Video page) so it accepts their items as is.
 
 export const inboxFeedbackInclude = {
-  reviewer: { select: { id: true, name: true } },
+  // The source and the Status let the panel mark and act on a Reviewer from
+  // an Open origin, whose name need not be unique.
+  reviewer: {
+    select: { id: true, name: true, createdVia: true, isActive: true },
+  },
   video: { select: { title: true } },
   assignee: {
     select: {

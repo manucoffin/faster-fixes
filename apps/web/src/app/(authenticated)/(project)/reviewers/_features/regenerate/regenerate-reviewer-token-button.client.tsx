@@ -27,6 +27,8 @@ type RegenerateReviewerTokenButtonProps = {
   reviewerName: string;
   email: string | null;
   emailsStopped: boolean;
+  /** Their browser made their token on an Open origin, and nobody replaced it. */
+  browserHeldToken: boolean;
   onRegenerated: (shareUrl: string) => void;
 };
 
@@ -36,6 +38,7 @@ export function RegenerateReviewerTokenButton({
   reviewerName,
   email,
   emailsStopped,
+  browserHeldToken,
   onRegenerated,
 }: RegenerateReviewerTokenButtonProps) {
   const unsendableReason = describeUnsendable(email, emailsStopped);
@@ -85,6 +88,8 @@ export function RegenerateReviewerTokenButton({
             The current link for{" "}
             <span className="font-medium">{reviewerName}</span> stops working.
             Send them the new one to restore their access.
+            {browserHeldToken &&
+              " Their browser is recognized again only once they open it."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="flex flex-row items-start gap-3">
