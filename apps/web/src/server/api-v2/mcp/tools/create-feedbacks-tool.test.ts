@@ -12,7 +12,14 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import { chargedKeys, connect, texts, toolNames } from "../mcp-test-client";
+import {
+  chargedKeys,
+  connect,
+  MEMBER_USER_ID,
+  memberCaller,
+  texts,
+  toolNames,
+} from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -417,5 +424,63 @@ describe("create_feedbacks", () => {
     });
 
     expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
+  });
+});
+
+describe("create_feedbacks with a Member as caller", () => {
+  const SAM = { name: "Sam Lee", email: "sam@example.test" };
+
+  async function importAsMember() {
+    const { client } = await connect({
+      caller: memberCaller({ scopes: ["feedbacks:write"] }),
+    });
+    return client.callTool({
+      name: "create_feedbacks",
+      arguments: { project: PROJECT_ID, feedbacks: [item(1)] },
+    });
+  }
+
+  it("stays an import, its entry attributed to the Member", async () => {
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: { userId: string; organizationId: string };
+      }) =>
+        where.userId === MEMBER_USER_ID &&
+        where.organizationId === ORGANIZATION_ID
+          ? { role: "member", user: SAM }
+          : null,
+    );
+
+    const result = await importAsMember();
+
+    expect(result.isError).toBeFalsy();
+    expect(apiV2Prisma.feedback.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          origin: "import",
+          activityEntries: {
+            create: expect.objectContaining({
+              type: "feedback.created",
+              actorKind: "user",
+              actorUserId: MEMBER_USER_ID,
+              actorTokenId: null,
+              actorName: SAM.name,
+            }) as unknown,
+          },
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("refuses a User who is no longer a Member, and imports nothing", async () => {
+    apiV2Prisma.member.findFirst.mockResolvedValue(null);
+
+    const result = await importAsMember();
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(/Code: forbidden/);
+    expect(stored).toHaveLength(0);
   });
 });

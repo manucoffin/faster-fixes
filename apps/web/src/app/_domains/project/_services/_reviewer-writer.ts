@@ -2,11 +2,20 @@ import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import type { prisma } from "@workspace/db";
 
 // Who writes a Reviewer, and the reach each kind of writer has: an `owner` or
-// `admin` in their Organization, an API token in the Projects it covers. The
+// `admin` in their Organization, an API token in the Projects it covers. A
+// writer bounded to Projects comes through the API, a Member's MCP connection
+// included. The
 // actor shapes are spelled here rather than imported from the Feedback domain,
 // which already depends on this one.
 export type ReviewerWriter =
-  | { actor: { kind: "user"; userId: string } }
+  | {
+      actor: { kind: "user"; userId: string };
+      /**
+       * The Projects a Member's MCP connection reaches, which bound it to its
+       * Organization: outside them a Project is missing.
+       */
+      projectIds?: string[];
+    }
   | {
       actor: { kind: "api"; apiTokenId: string };
       /** The Projects the token covers: outside them a Project is missing. */
@@ -31,7 +40,7 @@ export async function authorizeReviewerWrite(
 
   if (
     !project ||
-    ("projectIds" in writer && !writer.projectIds.includes(project.id))
+    (writer.projectIds && !writer.projectIds.includes(project.id))
   ) {
     throw new NotFoundError("Project not found.");
   }

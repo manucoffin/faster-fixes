@@ -14,7 +14,7 @@ import { jsonPageResult, mcpPaginationInput } from "../mcp-tool-result";
 export const listVideosTool = defineMcpTool({
   name: "list_videos",
   description:
-    "Lists the Videos ready for review of every Project the API token covers, newest first, or of the default Project when the server's URL sets one. Each carries its `id`, its title, its duration in milliseconds and its count of open Feedback. Pass an `id` to `list_feedbacks` as `video_id` to read that Video's Feedback. The video file itself is never returned.",
+    "Lists the Videos ready for review of every Project the credential reaches, newest first, or of the default Project when the server's URL sets one. Each carries its `id`, its title, its duration in milliseconds and its count of open Feedback. Pass an `id` to `list_feedbacks` as `video_id` to read that Video's Feedback. The video file itself is never returned.",
   operation: listVideosRoute,
   hints: { readOnly: true },
   input: z

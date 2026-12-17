@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { getComment } from "@/app/_domains/feedback/_services/get-comment";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import { ProblemSchema } from "../problem";
@@ -63,13 +63,13 @@ export const getCommentRoute = createApiV2Route({
 export function readComment(
   feedbackId: string,
   commentId: string,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   return getComment({
     feedbackId,
     commentId,
-    projectIds: apiToken.projects.map((project) => project.id),
-    organizationId: apiToken.organizationId,
+    projectIds: caller.projects.map((project) => project.id),
+    organizationId: caller.organizationId,
     attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 }

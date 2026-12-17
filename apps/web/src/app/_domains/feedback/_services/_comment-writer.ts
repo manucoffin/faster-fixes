@@ -8,7 +8,14 @@ import type { ActorOf } from "../_types/actor";
 // covers. Shared by the create, edit and delete services.
 
 export type CommentWriter =
-  | { actor: ActorOf<"user"> }
+  | {
+      actor: ActorOf<"user">;
+      /**
+       * The Projects an MCP connection reaches, which bound the Member to
+       * its Organization: outside them a Feedback is missing.
+       */
+      projectIds?: string[];
+    }
   | {
       actor: ActorOf<"api">;
       /** The Projects the token covers: outside them a Feedback is missing. */
@@ -63,44 +70,25 @@ export async function authorizeFeedbackWrite(
   feedbackId: string,
   writer: CommentWriter,
 ) {
-  if ("projectIds" in writer) {
-    const feedback = await db.feedback.findFirst({
-      where: { id: feedbackId, projectId: { in: writer.projectIds } },
-      select: {
-        reviewerId: true,
-        project: { select: { organizationId: true } },
-      },
-    });
-    if (!feedback) {
-      throw new NotFoundError("Feedback not found.");
-    }
-    return {
-      name: await readTokenName(db, writer.actor.apiTokenId),
-      reviewerId: feedback.reviewerId,
-      organizationId: feedback.project.organizationId,
-    };
-  }
-
-  const feedback = await db.feedback.findUnique({
-    where: { id: feedbackId },
-    select: {
-      reviewerId: true,
-      project: { select: { organizationId: true } },
-    },
-  });
+  const select = {
+    reviewerId: true,
+    project: { select: { organizationId: true } },
+  } as const;
+  const feedback = writer.projectIds
+    ? await db.feedback.findFirst({
+        where: { id: feedbackId, projectId: { in: writer.projectIds } },
+        select,
+      })
+    : await db.feedback.findUnique({ where: { id: feedbackId }, select });
   if (!feedback) {
     throw new NotFoundError("Feedback not found.");
   }
-  const { name } = await readMembership(
-    db,
-    feedback.project.organizationId,
-    writer.actor.userId,
-  );
-  return {
-    name,
-    reviewerId: feedback.reviewerId,
-    organizationId: feedback.project.organizationId,
-  };
+  const organizationId = feedback.project.organizationId;
+  const name =
+    writer.actor.kind === "api"
+      ? await readTokenName(db, writer.actor.apiTokenId)
+      : (await readMembership(db, organizationId, writer.actor.userId)).name;
+  return { name, reviewerId: feedback.reviewerId, organizationId };
 }
 
 const writableCommentSelect = {

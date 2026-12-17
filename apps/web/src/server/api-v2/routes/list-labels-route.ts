@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { listLabelPage } from "@/app/_domains/feedback/_services/list-label-page";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   encodeCursor,
@@ -81,7 +81,7 @@ const SORT_FIELD = {
 /** One page of the Organization's Labels, with the cursor of the next one. */
 export async function readLabelPage(
   { limit, cursor, sort }: ListLabelsQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the sort it was issued for.
   const scope = { sort };
@@ -91,7 +91,7 @@ export async function readLabelPage(
 
   const { field, direction } = readSort(sort);
   const page = await listLabelPage({
-    organizationId: apiToken.organizationId,
+    organizationId: caller.organizationId,
     sort: { field: SORT_FIELD[field], direction },
     after,
     limit,

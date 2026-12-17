@@ -9,11 +9,11 @@ import {
 import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
 import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import {
   type ApiTokenScope,
   hasApiTokenScope,
 } from "../../api-tokens/has-api-token-scope";
+import { type ApiCaller, domainActorOf, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema } from "../problem";
 import { ProblemError } from "../problem-error";
@@ -162,16 +162,13 @@ export const updateFeedbackRoute = createApiV2Route({
   },
 });
 
-/** Refuses a field the token may change only through `feedbacks:write`. */
-function assertFieldsWithinScope(
-  update: FeedbackUpdate,
-  apiToken: AuthenticatedApiToken,
-) {
-  if (hasApiTokenScope(apiToken.scopes, "feedbacks:write")) return;
+/** Refuses a field the caller may change only through `feedbacks:write`. */
+function assertFieldsWithinScope(update: FeedbackUpdate, caller: ApiCaller) {
+  if (hasApiTokenScope(caller.scopes, "feedbacks:write")) return;
 
   const allowed = new Set<string>(
     Object.entries(FIELDS_BY_LEGACY_SCOPE).flatMap(([scope, fields]) =>
-      apiToken.scopes.includes(scope) ? fields : [],
+      caller.scopes.includes(scope) ? fields : [],
     ),
   );
   // A JSON body cannot carry `undefined`: every key present is a change.
@@ -183,7 +180,7 @@ function assertFieldsWithinScope(
   throw new ProblemError({
     status: 403,
     code: "insufficient_scope",
-    detail: `Changing ${refused.join(", ")} requires the \`feedbacks:write\` scope, which the API token does not hold.`,
+    detail: `Changing ${refused.join(", ")} requires the \`feedbacks:write\` scope, which the credential does not hold.`,
   });
 }
 
@@ -191,10 +188,9 @@ function assertFieldsWithinScope(
 export async function patchFeedback(
   id: string,
   update: FeedbackUpdate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  assertFieldsWithinScope(update, apiToken);
-  const projectIds = apiToken.projects.map((project) => project.id);
+  assertFieldsWithinScope(update, caller);
 
   // First: it checks every triage field before writing any, so a faulty one
   // stops the request before the Status changes. The triage fields and "No
@@ -213,8 +209,7 @@ export async function patchFeedback(
       priority: update.priority,
       dueDate: update.due_date,
       awaitingReply: update.awaiting_reply,
-      actor: { kind: "api", apiTokenId: apiToken.id },
-      projectIds,
+      ...writerOf(caller),
     }).catch(rethrowTriageRefusal);
   }
 
@@ -222,11 +217,11 @@ export async function patchFeedback(
     await updateFeedbackStatusAsAgent({
       feedbackId: id,
       status: update.status,
-      coveredProjects: apiToken.projects,
-      actor: { kind: "api", apiTokenId: apiToken.id },
+      coveredProjects: caller.projects,
+      actor: domainActorOf(caller),
       notify: update.notify,
     });
   }
 
-  return readFeedback(id, apiToken);
+  return readFeedback(id, caller);
 }

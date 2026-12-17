@@ -1,25 +1,27 @@
 import type { ActorOf, FeedbackStatus } from "@/app/_domains/feedback";
 import { prismaStatusConvergence } from "./_prisma-status-convergence";
 import { updateStatus, type StatusConvergence } from "./update-status";
-import { NotFoundError } from "@/server/errors/domain-errors";
+import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 type UpdateFeedbackStatusAsAgentInput = {
   feedbackId: string;
   status: FeedbackStatus;
-  /** The Projects the API token's coverage reaches: the write's whole scope. */
+  /** The Projects the caller reaches: the write's whole scope. */
   coveredProjects: Array<{ id: string }>;
-  /** The calling API token. */
-  actor: ActorOf<"api">;
+  /** The calling API token, or the Member of an MCP connection. */
+  actor: ActorOf<"api" | "user">;
   /** `false` announces no resolution to the Reviewer. */
   notify?: boolean;
 };
 
 /**
- * Sets a Feedback's Status on behalf of an API token, for v1 and v2. The
- * dashboard has its own `updateFeedbackStatus`: that one authorizes on
- * Membership of the Feedback's Organization and records a `user` Actor, this
- * one on the token's Project coverage and records an `api` Actor.
+ * Sets a Feedback's Status through the API, for v1, v2 and MCP: on behalf of
+ * an API token, or of a Member through an MCP connection, who must still be
+ * a Member of the Feedback's Organization. Either way it authorizes on the
+ * Projects the caller reaches, and re-setting the Status a Feedback already
+ * has writes nothing (ADR-0007). The dashboard has its own
+ * `updateFeedbackStatus`, where a re-set still converges the Trackers.
  */
 export async function updateFeedbackStatusAsAgent(
   {
@@ -37,7 +39,11 @@ export async function updateFeedbackStatusAsAgent(
       id: feedbackId,
       projectId: { in: coveredProjects.map((p) => p.id) },
     },
-    select: { id: true, status: true },
+    select: {
+      id: true,
+      status: true,
+      project: { select: { organizationId: true } },
+    },
   });
 
   if (!feedback) {
@@ -45,12 +51,23 @@ export async function updateFeedbackStatusAsAgent(
     throw new NotFoundError("Feedback not found");
   }
 
+  if (actor.kind === "user") {
+    const membership = await db.member.findFirst({
+      where: {
+        organizationId: feedback.project.organizationId,
+        userId: actor.userId,
+      },
+      select: { id: true },
+    });
+    if (!membership) throw new ForbiddenError("Access denied.");
+  }
+
   const previousStatus = feedback.status;
 
-  // An `api` Actor writes and converges the Trackers only on a real change:
-  // an agent looping over a queue re-sets the Status it already read (ADR-0007).
+  // Only a real change is written and converged: an agent looping over a
+  // queue re-sets the Status it already read (ADR-0007).
   await updateStatus(
-    { feedbackIds: [feedback.id], status, actor, notify },
+    { feedbackIds: [feedback.id], status, actor, notify, throughApi: true },
     convergence,
   );
 

@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { listReviewers } from "@/app/_domains/project/_services/list-reviewers";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   commaSeparated,
@@ -136,7 +136,7 @@ export async function readReviewerPage(
     email,
     active,
   }: ListReviewersQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the filters and the sort it was issued for.
   const scope = { sort, project, created_via, email, active };
@@ -144,7 +144,7 @@ export async function readReviewerPage(
     ? readCursor(cursor, scope, TimestampCursorValueSchema)
     : null;
 
-  const coveredIds = apiToken.projects.map(({ id }) => id);
+  const coveredIds = caller.projects.map(({ id }) => id);
   const projectIds = project
     ? coveredIds.filter((id) => project.includes(id))
     : coveredIds;

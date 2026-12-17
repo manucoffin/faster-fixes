@@ -12,7 +12,14 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import { chargedKeys, connect, texts, toolNames } from "../mcp-test-client";
+import {
+  chargedKeys,
+  connect,
+  MEMBER_USER_ID,
+  memberCaller,
+  texts,
+  toolNames,
+} from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -469,6 +476,119 @@ describe("update_feedback_status", () => {
 
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toMatch(/`awaiting_reply`: /);
+    expect(stored.status).toBe("new");
+  });
+});
+
+describe("update_feedback with a Member as caller", () => {
+  const SAM = { name: "Sam Lee", email: "sam@example.test" };
+  const caller = memberCaller({
+    scopes: ["feedbacks:read", "feedbacks:write"],
+  });
+
+  async function callAsMember(args: Record<string, unknown>) {
+    const { client } = await connect({ caller });
+    return client.callTool({
+      name: "update_feedback",
+      arguments: { feedback_id: FEEDBACK_ID, ...args },
+    });
+  }
+
+  /** Sam is a Member of the Organization while `isMember` holds. */
+  function seedMembership(isMember: boolean) {
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: { userId?: string; organizationId: string };
+      }) =>
+        isMember &&
+        where.userId === MEMBER_USER_ID &&
+        where.organizationId === ORGANIZATION_ID
+          ? { id: "member_sam", role: "member", user: SAM }
+          : null,
+    );
+  }
+
+  beforeEach(() => {
+    stored = {
+      ...feedbackRow(FEEDBACK_ID),
+      project: {
+        id: PROJECT_ID,
+        name: "Marketing site",
+        organizationId: ORGANIZATION_ID,
+      },
+    } as Stored;
+    apiV2Prisma.user.findUnique.mockResolvedValue({ name: SAM.name });
+    seedMembership(true);
+  });
+
+  it("attributes a Status change to the Member in the Activity", async () => {
+    const result = await callAsMember({ status: "in_progress" });
+
+    expect(result.isError).toBeFalsy();
+    expect(stored.status).toBe("in_progress");
+    expect(apiV2Prisma.activityEntry.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          type: "feedback.status_changed",
+          actorKind: "user",
+          actorUserId: MEMBER_USER_ID,
+          actorTokenId: null,
+          actorName: SAM.name,
+        }),
+      ],
+    });
+  });
+
+  it("does nothing when the Feedback already has the Status, as for a token (ADR-0007)", async () => {
+    const result = await callAsMember({ status: "new" });
+
+    expect(result.isError).toBeFalsy();
+    expect(apiV2Prisma.activityEntry.createMany).not.toHaveBeenCalled();
+    expect(inngestSend).not.toHaveBeenCalled();
+  });
+
+  it("attributes a triage change to the Member in the Activity", async () => {
+    apiV2Prisma.feedback.update.mockResolvedValue({ id: FEEDBACK_ID });
+
+    const result = await callAsMember({ priority: "urgent" });
+
+    expect(result.isError).toBeFalsy();
+    expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "feedback.priority_changed",
+        actorKind: "user",
+        actorUserId: MEMBER_USER_ID,
+        actorName: SAM.name,
+      }) as unknown,
+    });
+  });
+
+  it("refuses a Member who has left the Organization, and changes nothing", async () => {
+    seedMembership(false);
+
+    const result = await callAsMember({ status: "resolved" });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(/Code: forbidden/);
+    expect(stored.status).toBe("new");
+  });
+
+  it("finds no Feedback outside the Projects of the connection", async () => {
+    const { client } = await connect({
+      caller: {
+        ...caller,
+        projects: [{ id: OTHER_PROJECT_ID, publicId: "p" }],
+      },
+    });
+
+    const result = await client.callTool({
+      name: "update_feedback",
+      arguments: { feedback_id: FEEDBACK_ID, status: "resolved" },
+    });
+
+    expect(texts(result)[0]).toMatch(/Code: not_found/);
     expect(stored.status).toBe("new");
   });
 });

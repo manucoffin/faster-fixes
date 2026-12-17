@@ -11,7 +11,17 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 
-import { API_TOKEN, apiV2Prisma } from "../api-v2-test-doubles";
+import { readMcpSignInFromEnv } from "@/server/auth/mcp-sign-in";
+
+import type { ApiCaller } from "../api-caller";
+import {
+  API_TOKEN,
+  apiV2Prisma,
+  ORGANIZATION_ID,
+  OTHER_PROJECT_ID,
+  PROJECT_ID,
+} from "../api-v2-test-doubles";
+import { createMcpApp } from "./create-mcp-app";
 import { mcpApp } from "./mcp-app";
 
 export const MCP_URL = "https://app.test/api/mcp";
@@ -22,18 +32,37 @@ export type Era = "modern" | "legacy";
 /** What the app answered, for the assertions on HTTP headers. */
 export const responses: Response[] = [];
 
-async function appFetch(input: string | URL | Request, init?: RequestInit) {
-  const response = await mcpApp.fetch(new Request(input, init));
-  responses.push(response);
-  return response;
+/**
+ * The app that answers: the real one, which authenticates an API token, or,
+ * given `caller`, one whose authentication step returns that caller, as an
+ * MCP connection's would.
+ */
+function appFetchFor(caller: ApiCaller | undefined) {
+  const app = caller
+    ? createMcpApp(async () => caller, readMcpSignInFromEnv)
+    : mcpApp;
+  return async (input: string | URL | Request, init?: RequestInit) => {
+    const response = await app.fetch(new Request(input, init));
+    responses.push(response);
+    return response;
+  };
 }
 
-/** A real MCP client whose `fetch` is the app's: no server, no network. */
+/**
+ * A real MCP client whose `fetch` is the app's: no server, no network. With
+ * `caller`, the request is authenticated as that caller whatever its token.
+ */
 export async function connect({
   token = API_TOKEN,
   era = "modern",
   defaultProject,
-}: { token?: string | null; era?: Era; defaultProject?: string } = {}) {
+  caller,
+}: {
+  token?: string | null;
+  era?: Era;
+  defaultProject?: string;
+  caller?: ApiCaller;
+} = {}) {
   const client = new Client(
     { name: "mcp-test", version: "0.0.0" },
     era === "modern"
@@ -43,7 +72,7 @@ export async function connect({
   const url = new URL(MCP_URL);
   if (defaultProject) url.searchParams.set("project", defaultProject);
   const transport = new StreamableHTTPClientTransport(url, {
-    fetch: appFetch,
+    fetch: appFetchFor(caller),
     requestInit: token
       ? { headers: { Authorization: `Bearer ${token}` } }
       : undefined,
@@ -77,6 +106,32 @@ export function texts(result: ToolResult) {
 
 export async function toolNames(client: Client) {
   return (await client.listTools()).tools.map(({ name }) => name);
+}
+
+export const MEMBER_USER_ID = "user_member";
+
+/**
+ * A Member of the test Organization as the caller of an MCP connection,
+ * reaching every Project of `projectIds`, with `scopes`.
+ */
+export function memberCaller({
+  scopes,
+  organizationId = ORGANIZATION_ID,
+  projectIds = [PROJECT_ID, OTHER_PROJECT_ID],
+  clientName = "Claude Code",
+}: {
+  scopes: string[];
+  organizationId?: string;
+  projectIds?: string[];
+  clientName?: string;
+}): ApiCaller {
+  return {
+    organizationId,
+    scopes,
+    projects: projectIds.map((id) => ({ id, publicId: `proj_public_${id}` })),
+    coveredProjectIds: null,
+    actor: { kind: "user", userId: MEMBER_USER_ID, clientName },
+  };
 }
 
 /** The keys the request budget's raw upsert was charged to. */

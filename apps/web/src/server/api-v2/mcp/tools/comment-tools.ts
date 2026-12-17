@@ -59,7 +59,7 @@ export const addInternalNoteTool = defineMcpTool({
   name: "add_internal_note",
   description: [
     "Adds an Internal note under a Feedback, read by the Organization alone: what you found, what you changed, what is left. The Reviewer never sees it, and the Status and Awaiting reply are unchanged.",
-    "Answers the Comment as JSON, written by the API token.",
+    "Answers the Comment as JSON, written by the API token, or by the Member who connected the client.",
   ].join(" "),
   operation: createCommentRoute,
   hints: {},
@@ -77,7 +77,7 @@ export const replyToReviewerTool = defineMcpTool({
   description: [
     "Writes a Reply under a Feedback, read by its Reviewer, a person outside the Organization: ask one precise question when the Feedback is unclear, or say what was done. It ends Awaiting reply and never changes the Status.",
     "The Reply is emailed to the Reviewer a few minutes later when the Project sends those emails; `notify: false` keeps it silent.",
-    "Answers the Comment as JSON, written by the API token.",
+    "Answers the Comment as JSON, written by the API token, or by the Member who connected the client.",
   ].join(" "),
   operation: createCommentRoute,
   hints: { openWorld: true },

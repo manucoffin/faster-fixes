@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { DomainSchema } from "@/app/_domains/project/_services/domain.schema";
 import { updateProject } from "@/app/_domains/project/_services/update-project";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { type ApiCaller, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema } from "../problem";
 import { rethrowProjectRefusal } from "./project-refusal";
@@ -117,11 +117,11 @@ export const updateProjectRoute = createApiV2Route({
   },
 });
 
-/** Applies the patch to a covered Project, as the token, and reads it back. */
+/** Applies the patch to a covered Project, as the caller, and reads it back. */
 export function patchProject(
   id: string,
   body: ProjectUpdate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
   return updateProject({
     projectId: id,
@@ -132,7 +132,6 @@ export function patchProject(
     sharedReview: body.shared_review,
     notifyReviewerOnReply: body.notify_reviewer_on_reply,
     notifyReviewerOnResolved: body.notify_reviewer_on_resolved,
-    actor: { kind: "api", apiTokenId: apiToken.id },
-    projectIds: apiToken.projects.map((project) => project.id),
+    ...writerOf(caller),
   }).catch(rethrowProjectRefusal);
 }

@@ -7,7 +7,7 @@ import {
 import { getFeedback } from "@/app/_domains/feedback/_services/get-feedback";
 import { listComments } from "@/app/_domains/feedback/_services/list-comments";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import { createApiV2Route } from "../create-api-v2-route";
 import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
@@ -81,10 +81,10 @@ export const getFeedbackRoute = createApiV2Route({
 });
 
 /** The Feedback `id`, among the covered Projects only. */
-export function readFeedback(id: string, apiToken: AuthenticatedApiToken) {
+export function readFeedback(id: string, caller: ApiCallerReach) {
   return getFeedback({
     feedbackId: id,
-    projectIds: apiToken.projects.map((project) => project.id),
+    projectIds: caller.projects.map((project) => project.id),
     attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
   });
 }
@@ -95,15 +95,15 @@ export function readFeedback(id: string, apiToken: AuthenticatedApiToken) {
  */
 export async function readFeedbackMarkdown(
   feedback: GetFeedbackOutput,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   const markdown = formatFeedbackMarkdown(feedback);
-  if (!hasApiTokenScope(apiToken.scopes, "comments:read")) return markdown;
+  if (!hasApiTokenScope(caller.scopes, "comments:read")) return markdown;
 
   const { items, next } = await listComments({
     feedbackId: feedback.item.id,
-    projectIds: apiToken.projects.map(({ id }) => id),
-    organizationId: apiToken.organizationId,
+    projectIds: caller.projects.map(({ id }) => id),
+    organizationId: caller.organizationId,
     attachmentUrlExpiresIn: API_ATTACHMENT_URL_EXPIRES_IN,
     sort: { field: "createdAt", direction: "asc" },
     after: null,

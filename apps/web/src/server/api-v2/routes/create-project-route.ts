@@ -7,7 +7,7 @@ import {
 import { createProject } from "@/app/_domains/project/_services/create-project";
 import { DomainSchema } from "@/app/_domains/project/_services/domain.schema";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { type ApiCaller } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
@@ -150,15 +150,24 @@ export const createProjectRoute = createApiV2Route({
   },
 });
 
-/** Creates the Project in the token's Organization, as the token. */
-export function postProject(
-  body: ProjectCreate,
-  apiToken: AuthenticatedApiToken,
-) {
+/**
+ * Who creates the Project: a token must cover every Project, a Member must be
+ * an `owner` or `admin`, as in the dashboard.
+ */
+function creatorOf({ actor, coveredProjectIds }: ApiCaller) {
+  return actor.kind === "api"
+    ? {
+        actor: { kind: "api" as const, apiTokenId: actor.apiTokenId },
+        coversEveryProject: coveredProjectIds === null,
+      }
+    : { actor: { kind: "user" as const, userId: actor.userId } };
+}
+
+/** Creates the Project in the caller's Organization, as the caller. */
+export function postProject(body: ProjectCreate, caller: ApiCaller) {
   return createProject({
-    organizationId: apiToken.organizationId,
-    actor: { kind: "api", apiTokenId: apiToken.id },
-    coversEveryProject: apiToken.coveredProjectIds === null,
+    organizationId: caller.organizationId,
+    ...creatorOf(caller),
     name: body.name,
     domain: body.domain,
     extraOrigins: body.extra_origins,

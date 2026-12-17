@@ -8,8 +8,8 @@ import {
 import { createFeedbackBatch } from "@/app/_domains/feedback/_services/create-feedback-batch";
 import { getFeedbackBatch } from "@/app/_domains/feedback/_services/get-feedback-batch";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
+import { type ApiCaller, reachedProjectIds } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { PlanLimitProblemSchema, ProblemSchema } from "../problem";
@@ -183,17 +183,20 @@ export const createFeedbackBatchRoute = createApiV2Route({
  */
 export async function importFeedbackBatch(
   { project, reviewer_name, source, items }: FeedbackBatchCreate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  assertItemFieldsWithinScope(items, apiToken);
+  assertItemFieldsWithinScope(items, caller);
 
-  const projectIds = apiToken.projects.map(({ id }) => id);
+  const projectIds = reachedProjectIds(caller);
+  const { actor } = caller;
 
   const result = await createFeedbackBatch({
     projectId: project,
     projectIds,
-    organizationId: apiToken.organizationId,
-    apiToken: { id: apiToken.id, name: apiToken.name },
+    organizationId: caller.organizationId,
+    ...(actor.kind === "api"
+      ? { apiToken: { id: actor.apiTokenId, name: actor.name } }
+      : { member: { userId: actor.userId } }),
     reviewerName: reviewer_name,
     source,
     items: items.map((item) => ({
@@ -246,14 +249,14 @@ const WRITE_ONLY_ITEM_FIELDS = [
 ] as const satisfies readonly (keyof FeedbackBatchItem)[];
 
 /**
- * Refuses an item field a token holding only the legacy `feedbacks:create`
+ * Refuses an item field a caller holding only the legacy `feedbacks:create`
  * sends: a legacy scope never gains a right.
  */
 function assertItemFieldsWithinScope(
   items: FeedbackBatchItem[],
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  if (hasApiTokenScope(apiToken.scopes, "feedbacks:write")) return;
+  if (hasApiTokenScope(caller.scopes, "feedbacks:write")) return;
 
   const refused = WRITE_ONLY_ITEM_FIELDS.filter((field) =>
     items.some((item) => item[field] !== undefined),
@@ -263,7 +266,7 @@ function assertItemFieldsWithinScope(
   throw new ProblemError({
     status: 403,
     code: "insufficient_scope",
-    detail: `Importing Feedback with ${refused.map((field) => `\`${field}\``).join(", ")} requires the \`feedbacks:write\` scope, which the API token does not hold.`,
+    detail: `Importing Feedback with ${refused.map((field) => `\`${field}\``).join(", ")} requires the \`feedbacks:write\` scope, which the credential does not hold.`,
   });
 }
 

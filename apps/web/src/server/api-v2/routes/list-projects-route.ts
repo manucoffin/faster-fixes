@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { listProjects } from "@/app/_domains/project/_services/list-projects";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   encodeCursor,
@@ -85,7 +85,7 @@ const SORT_FIELD = {
 /** One page of the covered Projects, with the cursor of the next one. */
 export async function readProjectPage(
   { limit, cursor, sort }: ListProjectsQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the sort it was issued for.
   const scope = { sort };
@@ -95,7 +95,7 @@ export async function readProjectPage(
 
   const { field, direction } = readSort(sort);
   const page = await listProjects({
-    projectIds: apiToken.projects.map(({ id }) => id),
+    projectIds: caller.projects.map(({ id }) => id),
     sort: { field: SORT_FIELD[field], direction },
     after,
     limit,

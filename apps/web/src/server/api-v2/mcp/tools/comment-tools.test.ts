@@ -12,7 +12,14 @@ import {
   resetApiV2Doubles,
   seedApiToken,
 } from "../../api-v2-test-doubles";
-import { chargedKeys, connect, texts, toolNames } from "../mcp-test-client";
+import {
+  chargedKeys,
+  connect,
+  MEMBER_USER_ID,
+  memberCaller,
+  texts,
+  toolNames,
+} from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -247,4 +254,96 @@ describe("Refusals of both tools", () => {
       expect(commentRows).toHaveLength(0);
     },
   );
+});
+
+describe("The Comment tools with a Member as caller", () => {
+  const SAM = { name: "Sam Lee", email: "sam@example.test" };
+
+  async function callAsMember(
+    name: string,
+    args: Record<string, unknown>,
+    projectIds?: string[],
+  ) {
+    const { client } = await connect({
+      caller: memberCaller({
+        scopes: ["comments:write", "comments:reply"],
+        projectIds,
+      }),
+    });
+    return client.callTool({
+      name,
+      arguments: { feedback_id: FEEDBACK_ID, ...args },
+    });
+  }
+
+  beforeEach(() => {
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: { userId: string; organizationId: string };
+      }) =>
+        where.userId === MEMBER_USER_ID &&
+        where.organizationId === ORGANIZATION_ID
+          ? { role: "member", user: SAM }
+          : null,
+    );
+  });
+
+  it("writes an Internal note as the Member", async () => {
+    const result = await callAsMember("add_internal_note", {
+      body: "Fixed in `save.ts`.",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(commentRows).toHaveLength(1);
+    expect(apiV2Prisma.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          visibility: "internal",
+          authorKind: "user",
+          authorUserId: MEMBER_USER_ID,
+          authorTokenId: null,
+          authorName: SAM.name,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("signs a Reply with the Member's name", async () => {
+    const result = await callAsMember("reply_to_reviewer", {
+      body: "Which browser?",
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(apiV2Prisma.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          visibility: "reviewer",
+          authorKind: "user",
+          authorUserId: MEMBER_USER_ID,
+          authorName: SAM.name,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it("refuses a User who is no longer a Member, and stores nothing", async () => {
+    apiV2Prisma.member.findFirst.mockResolvedValue(null);
+
+    const result = await callAsMember("add_internal_note", { body: "Hi." });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(/Code: forbidden/);
+    expect(commentRows).toHaveLength(0);
+  });
+
+  it("finds no Feedback outside the Projects of the connection", async () => {
+    const result = await callAsMember("add_internal_note", { body: "Hi." }, [
+      OTHER_PROJECT_ID,
+    ]);
+
+    expect(texts(result)[0]).toMatch(/Code: not_found/);
+    expect(commentRows).toHaveLength(0);
+  });
 });

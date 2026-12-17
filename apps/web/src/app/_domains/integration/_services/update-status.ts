@@ -157,6 +157,11 @@ type UpdateStatusInput = {
   issueLink?: IssueLinkUpdate;
   /** `false` announces no resolution to the Reviewer: an API caller's `notify: false`. */
   notify?: boolean;
+  /**
+   * The change comes through the API, from a token or a User's MCP
+   * connection: it writes only a real change, whatever the Actor.
+   */
+  throughApi?: boolean;
 };
 
 /**
@@ -172,15 +177,16 @@ export async function updateStatus(
     actor,
     issueLink,
     notify = true,
+    throughApi = false,
   }: UpdateStatusInput,
   { store, sendEvents, requestReviewerNotifications }: StatusConvergence,
 ) {
   if (feedbackIds.length === 0) return [];
 
-  // ADR-0007: a User re-setting the same Status still converges the Trackers,
-  // an API token and a Tracker only write a real change.
+  // ADR-0007: a User re-setting the same Status in the dashboard still
+  // converges the Trackers; the API and a Tracker only write a real change.
   const from =
-    actor.kind === "user"
+    actor.kind === "user" && !throughApi
       ? onlyFrom && [onlyFrom]
       : FeedbackStatusEnum.options.filter(
           (candidate) =>

@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { listVideos } from "@/app/_domains/feedback/_services/list-videos";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   commaSeparated,
@@ -97,7 +97,7 @@ const SORT_FIELD = {
  */
 export async function readVideoPage(
   { limit, cursor, sort, project }: ListVideosQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the filters and the sort it was issued for.
   const scope = { sort, project };
@@ -105,7 +105,7 @@ export async function readVideoPage(
     ? readCursor(cursor, scope, TimestampCursorValueSchema)
     : null;
 
-  const coveredIds = apiToken.projects.map(({ id }) => id);
+  const coveredIds = caller.projects.map(({ id }) => id);
   const projectIds = project
     ? coveredIds.filter((id) => project.includes(id))
     : coveredIds;

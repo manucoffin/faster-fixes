@@ -11,7 +11,7 @@ import { jsonPageResult, mcpPaginationInput } from "../mcp-tool-result";
 export const listProjectsTool = defineMcpTool({
   name: "list_projects",
   description:
-    "Lists the Projects the API token covers, newest first: each client site with its `id`, which the other tools take, and its `public_id`, which the Embed takes.",
+    "Lists the Projects the credential reaches, newest first: each client site with its `id`, which the other tools take, and its `public_id`, which the Embed takes.",
   operation: listProjectsRoute,
   hints: { readOnly: true },
   input: z.object(mcpPaginationInput).strict(),

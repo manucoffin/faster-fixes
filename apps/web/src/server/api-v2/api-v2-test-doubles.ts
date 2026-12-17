@@ -71,7 +71,7 @@ export const apiV2Prisma = {
     update: vi.fn(),
   },
   activityEntry: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
-  user: { findMany: vi.fn() },
+  user: { findMany: vi.fn(), findUnique: vi.fn() },
   attachment: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -310,6 +310,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.reviewer.findMany.mockResolvedValue([]);
   apiV2Prisma.activityEntry.findMany.mockResolvedValue([]);
   apiV2Prisma.user.findMany.mockResolvedValue([]);
+  apiV2Prisma.user.findUnique.mockResolvedValue(null);
   apiV2Prisma.agentToken.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
@@ -852,11 +853,19 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
           feedbackId,
           visibility: data.visibility as "internal" | "reviewer",
           createdAt: now,
-          author: {
-            kind: "api",
-            id: (data.authorTokenId as string | null) ?? null,
-            name: data.authorName as string,
-          },
+          author:
+            data.authorKind === "user"
+              ? {
+                  kind: "user",
+                  id: data.authorUserId as string,
+                  name: data.authorName as string,
+                  isMember: true,
+                }
+              : {
+                  kind: "api",
+                  id: (data.authorTokenId as string | null) ?? null,
+                  name: data.authorName as string,
+                },
         }),
         body: data.body as string,
         authorName: data.authorName as string,

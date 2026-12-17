@@ -3,10 +3,18 @@ import type { prisma } from "@workspace/db";
 
 /**
  * Who changes or deletes a Project: an `owner` or `admin` of its
- * Organization, or an API token among the Projects it covers.
+ * Organization, or an API token among the Projects it covers. A Member's MCP
+ * connection is bounded to its Projects too, and still needs the Role.
  */
 export type ProjectEditor =
-  | { actor: { kind: "user"; userId: string } }
+  | {
+      actor: { kind: "user"; userId: string };
+      /**
+       * The Projects a Member's MCP connection reaches, which bound it to its
+       * Organization: outside them a Project is missing.
+       */
+      projectIds?: string[];
+    }
   | {
       actor: { kind: "api"; apiTokenId: string };
       /** The Projects the token covers: outside them a Project is missing. */
@@ -24,7 +32,7 @@ export async function authorizeProjectEditor(
   editor: ProjectEditor,
   deniedMessage: string,
 ) {
-  if ("projectIds" in editor && !editor.projectIds.includes(projectId)) {
+  if (editor.projectIds && !editor.projectIds.includes(projectId)) {
     throw new NotFoundError("Project not found.");
   }
 

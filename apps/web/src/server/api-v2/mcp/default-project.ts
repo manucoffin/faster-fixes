@@ -21,7 +21,7 @@ export function readDefaultProject(url: string) {
  * The default accepts an `id` or a public ID, since the public ID is what a
  * 0.x configuration holds. A default that names no Project the caller reaches
  * is refused rather than read as an empty list. It is a filter, never a
- * limit: the token's coverage stays the only boundary.
+ * limit: the caller's reach stays the only boundary.
  */
 export function resolveProjectFilter(
   named: string | undefined,
@@ -39,7 +39,7 @@ export function resolveProjectFilter(
   throw new ProblemError({
     status: 404,
     code: "not_found",
-    detail: `The default Project set by \`?${DEFAULT_PROJECT_PARAMETER}=${defaultProject}\` in the MCP server's URL names no Project this API token covers. Correct the \`${DEFAULT_PROJECT_PARAMETER}\` parameter of the URL, or remove it to cover every Project.`,
+    detail: `The default Project set by \`?${DEFAULT_PROJECT_PARAMETER}=${defaultProject}\` in the MCP server's URL names no Project the credential reaches. Correct the \`${DEFAULT_PROJECT_PARAMETER}\` parameter of the URL, or remove it to cover every Project.`,
   });
 }
 
