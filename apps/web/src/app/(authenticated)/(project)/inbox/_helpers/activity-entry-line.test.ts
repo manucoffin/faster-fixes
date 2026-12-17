@@ -85,8 +85,8 @@ describe("describeActivityEntry", () => {
 
   it("names the previous and new assignee", () => {
     const assigneeChange = (
-      previousAssignee: { id: string | null; name: string } | null,
-      newAssignee: { id: string | null; name: string } | null,
+      previousAssignee: { memberId: string | null; name: string } | null,
+      newAssignee: { memberId: string | null; name: string } | null,
     ): ConversationActivityEntry => ({
       id: "a",
       type: "feedback.assignee_changed",
@@ -94,8 +94,8 @@ describe("describeActivityEntry", () => {
       createdAt,
       actor: { kind: "user", name: "Sam Lee" },
     });
-    const alex = { id: "user_2", name: "Alex Martin" };
-    const robin = { id: null, name: "Deleted user" };
+    const alex = { memberId: "member_2", name: "Alex Martin" };
+    const robin = { memberId: null, name: "Deleted user" };
 
     expect(describeActivityEntry(assigneeChange(null, alex))).toBe(
       "Assigned to Alex Martin by Sam Lee",
