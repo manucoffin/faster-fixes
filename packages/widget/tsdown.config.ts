@@ -58,8 +58,10 @@ const ATTACHMENTS_MAX_BYTES = 7_400;
 // the panel of the Reviewer's own Feedback opens. Set from its first measured
 // build, 5,894 bytes, plus a margin of about 10%. Raised to 9,000 for the
 // Replies under the card, at 8,214 bytes with their bubbles, their status
-// lines and their styles.
-const CONVERSATION_MAX_BYTES = 9_000;
+// lines and their styles. Raised to 11,200 for the reply field, at 10,181
+// bytes with the field, "Send reply", the unsent text kept per Feedback and
+// the failed line.
+const CONVERSATION_MAX_BYTES = 11_200;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
