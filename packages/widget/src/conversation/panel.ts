@@ -167,16 +167,22 @@ export function createConversationPanel({
   function place() {
     const view = document.defaultView;
     if (!view) return;
-    const { side, inset, top, bottom } = placePanel(
+    const visible = view.visualViewport;
+    const { side, inset, width, top, height } = placePanel(
       position,
       toolbar.getBoundingClientRect(),
-      { width: view.innerWidth, height: view.innerHeight },
+      {
+        width: view.innerWidth,
+        visibleTop: visible?.offsetTop ?? 0,
+        visibleHeight: visible?.height ?? view.innerHeight,
+      },
     );
     panel.dataset.side = side;
     panel.style.left = side === "left" ? `${inset}px` : "";
     panel.style.right = side === "right" ? `${inset}px` : "";
+    panel.style.width = `${width}px`;
     panel.style.top = `${top}px`;
-    panel.style.bottom = `${bottom}px`;
+    panel.style.height = `${height}px`;
   }
 
   function close() {
@@ -217,9 +223,13 @@ export function createConversationPanel({
       container.appendChild(panel);
       place();
       listening = new AbortController();
-      document.defaultView?.addEventListener("resize", place, {
-        signal: listening.signal,
-      });
+      const view = document.defaultView;
+      const { signal } = listening;
+      // A resize covers turning the device; the visual viewport moves with
+      // the on-screen keyboard and with the page scrolled under it.
+      view?.addEventListener("resize", place, { signal });
+      view?.visualViewport?.addEventListener("resize", place, { signal });
+      view?.visualViewport?.addEventListener("scroll", place, { signal });
       // The toolbar grows and shrinks with feedback mode; the panel stays clear of it.
       observer = new ResizeObserver(place);
       observer.observe(toolbar);

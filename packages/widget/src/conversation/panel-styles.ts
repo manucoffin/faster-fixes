@@ -8,7 +8,6 @@ export const CONVERSATION_CSS = `
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    width: 380px;
     max-width: calc(100vw - 40px);
     border-radius: 12px;
     background-color: var(--ff-background);
