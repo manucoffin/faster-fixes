@@ -113,6 +113,10 @@ window.FasterFixes.init({
 | `annotationHint`      | `"Click an element, or drag to select an area."`                                  | Hint next to the cursor in feedback mode, hidden while dragging and on touch screens                                    |
 | `pinAriaLabel`        | `` (comment) => `Feedback: ${comment}` ``                                         | Accessible name of a pin. A function that receives an excerpt of the comment.                                           |
 | `recordingIncluded`   | `"Includes the last minute on this page."`, or the real duration below 30 seconds | Muted line of the comment form when a Recording is attached. A function that receives its duration in seconds.          |
+| `visitorName`         | `"Your name"`                                                                     | Name field of the comment form, asked of a visitor of an Open origin until their first Feedback is sent                 |
+| `visibleToEveryone`   | `"Visible to the team and to anyone visiting this site."`                         | Line under the name field when the Project's Shared review is on                                                        |
+| `visibleToTeam`       | `"Visible to the team only."`                                                     | Line under the name field when the Project's Shared review is off                                                       |
+| `openFeedbackRefused` | `"Feedback cannot be sent right now. Try again later."`                           | Message after a submission on an Open origin is refused by a limit, or because the origin was closed meanwhile          |
 | `successMessage`      | `"Feedback sent"`                                                                 | Not displayed. Kept so existing `labels` objects remain valid.                                                          |
 
 ### Narrated Recording labels

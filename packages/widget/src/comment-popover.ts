@@ -5,6 +5,8 @@ import { formatAttachmentCount } from "./attachment-offer.js";
 import type { AttachmentsOffer } from "./attachment-offer.js";
 import type { AttachmentTray } from "./attachments/contract.js";
 import { createIcon } from "./icons.js";
+import { canSubmitComment } from "./visitor-identity.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
 import {
   anchorBelow,
   createActionButton,
@@ -21,6 +23,13 @@ type CommentPopoverActions = {
   onClose: () => void;
 };
 
+/** What the form needs to ask a visitor of an Open origin their name. */
+export type VisitorNamePrompt = {
+  identity: ReviewerIdentity;
+  /** Whether other visitors read the Feedback, which the line under the name says. */
+  sharedReview: boolean;
+};
+
 export type CommentPopover = {
   open: (reference: Element) => void;
   /** States that a Recording of this length leaves with the Feedback. */
@@ -32,7 +41,9 @@ export type CommentPopover = {
  * The comment form anchored under the selected element. It stays anchored on
  * scroll and resize, and owns its submitting, error and fade-out states. With
  * `attachments`, a paperclip opens the picker; the chips and their uploads
- * live in a file of their own, loaded the first time it is used.
+ * live in a file of their own, loaded the first time it is used. With
+ * `visitor`, a required name field shows under the text until the browser has
+ * an identity.
  */
 export function createCommentPopover(
   document: Document,
@@ -40,6 +51,7 @@ export function createCommentPopover(
   labels: Labels,
   { onSubmit, onClose }: CommentPopoverActions,
   attachments: AttachmentsOffer | null = null,
+  visitor: VisitorNamePrompt | null = null,
 ): CommentPopover {
   const popover = document.createElement("div");
   popover.className = "popover";
@@ -67,6 +79,26 @@ export function createCommentPopover(
     "primary",
   );
   formActions.append(cancelButton, submitButton);
+
+  const nameField = document.createElement("div");
+  nameField.className = "visitor-name";
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "textarea visitor-name-input";
+  nameInput.setAttribute("part", "name-input");
+  nameInput.required = true;
+  nameInput.maxLength = 50;
+  nameInput.autocomplete = "name";
+  nameInput.placeholder = labels.visitorName;
+  nameInput.setAttribute("aria-label", labels.visitorName);
+  const readersLine = document.createElement("p");
+  readersLine.className = "visitor-readers";
+  readersLine.id = "ff-visitor-readers";
+  readersLine.textContent = visitor?.sharedReview
+    ? labels.visibleToEveryone
+    : labels.visibleToTeam;
+  nameInput.setAttribute("aria-describedby", readersLine.id);
+  nameField.append(nameInput, readersLine);
   form.append(textarea, formActions);
 
   let tray: AttachmentTray | null = null;
@@ -144,15 +176,25 @@ export function createCommentPopover(
   let fadeTimer: ReturnType<typeof setTimeout> | null = null;
   let submitting = false;
   let isOpen = false;
+  // Read at each opening: once the first Feedback created the Reviewer, the
+  // next form asks nothing.
+  let nameAsked = false;
 
   function render() {
-    const empty = textarea.value.trim() === "";
     textarea.disabled = submitting;
+    nameInput.disabled = submitting;
     cancelButton.disabled = submitting;
     clip.disabled = submitting;
     clipCount.textContent = formatAttachmentCount(tray?.count ?? 0);
     // A Feedback never leaves without a file the Reviewer saw uploading.
-    submitButton.disabled = submitting || empty || (tray?.busy ?? false);
+    submitButton.disabled =
+      submitting ||
+      !canSubmitComment({
+        comment: textarea.value,
+        name: nameInput.value,
+        nameAsked,
+      }) ||
+      (tray?.busy ?? false);
     submitButton.setAttribute("aria-busy", String(submitting));
   }
 
@@ -183,7 +225,13 @@ export function createCommentPopover(
 
   async function submit() {
     const comment = textarea.value.trim();
-    if (!comment || submitting || tray?.busy) return;
+    if (
+      submitting ||
+      tray?.busy ||
+      !canSubmitComment({ comment, name: nameInput.value, nameAsked })
+    ) {
+      return;
+    }
     submitting = true;
     showError(null);
     render();
@@ -206,6 +254,17 @@ export function createCommentPopover(
   }
 
   textarea.addEventListener("input", render);
+  nameInput.addEventListener("input", () => {
+    if (visitor) visitor.identity.name = nameInput.value;
+    render();
+  });
+  // Enter in the name field submits, as a one-line field does in a form.
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submit();
+    }
+  });
   cancelButton.addEventListener("click", cancel);
   errorCancelButton.addEventListener("click", cancel);
   submitButton.addEventListener("click", () => void submit());
@@ -231,6 +290,13 @@ export function createCommentPopover(
       teardown();
       isOpen = true;
       textarea.value = "";
+      nameAsked = visitor !== null && visitor.identity.token === null;
+      if (nameAsked && visitor) {
+        nameInput.value = visitor.identity.name;
+        formActions.before(nameField);
+      } else {
+        nameField.remove();
+      }
       recordingLine.remove();
       showError(null);
       render();

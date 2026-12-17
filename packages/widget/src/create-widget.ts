@@ -70,6 +70,7 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     client,
     reviewerToken,
     sharedReview: config.sharedReview === true,
+    openOrigin: config.openOrigin === true,
     branding: config.branding,
     loadRecorder,
     narratedRecording: resolveNarratedRecordingOffer({ ...part, config }),

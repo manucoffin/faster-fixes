@@ -58,6 +58,14 @@ export type Labels = {
   brandingLink: string;
   // Receives the excerpt of the Feedback comment the pin stands for.
   pinAriaLabel: (commentExcerpt: string) => string;
+  // Open origins. The name a visitor gives with their first Feedback, asked
+  // until the browser has an identity.
+  visitorName: string;
+  // Under the name: who reads the Feedback, with Shared review on, then off.
+  visibleToEveryone: string;
+  visibleToTeam: string;
+  // A limit reached, or the origin closed while the page was open.
+  openFeedbackRefused: string;
   // Shown in the comment form when a Recording will be attached. Receives its
   // duration in whole seconds, at least 1.
   recordingIncluded: (seconds: number) => string;
@@ -209,6 +217,10 @@ export const DEFAULT_LABELS: Labels = {
   annotationHint: "Click an element, or drag to select an area.",
   brandingLink: "Powered by FasterFixes",
   pinAriaLabel: (commentExcerpt) => `Feedback: ${commentExcerpt}`,
+  visitorName: "Your name",
+  visibleToEveryone: "Visible to the team and to anyone visiting this site.",
+  visibleToTeam: "Visible to the team only.",
+  openFeedbackRefused: "Feedback cannot be sent right now. Try again later.",
   // A warm buffer holds 30 to 60 seconds; a shorter one states its real length.
   recordingIncluded: (seconds) =>
     seconds >= 30
