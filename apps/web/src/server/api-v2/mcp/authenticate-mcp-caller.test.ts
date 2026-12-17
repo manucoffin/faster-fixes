@@ -33,7 +33,7 @@ const {
 } = await import("@/server/auth/scripted-mcp-client");
 const { createMcpAccessTokenVerifier } =
   await import("@/server/auth/mcp-access-token");
-const { findPermissionGroupOfOperation, MCP_PERMISSION_GROUPS } =
+const { findPermissionGroupOfTool, MCP_PERMISSION_GROUPS } =
   await import("@/server/auth/mcp-permission-groups");
 const { createAuthenticateWithMcpConnection } =
   await import("./authenticate-mcp-caller");
@@ -50,7 +50,7 @@ const REQUEST_EVERYTHING = [...ALL_SCOPES, "offline_access"].join(" ");
 
 const groupOf = (toolName: string) => {
   const tool = MCP_CATALOGUE.find(({ name }) => name === toolName);
-  return findPermissionGroupOfOperation(tool?.operation.security ?? [])?.id;
+  return tool ? findPermissionGroupOfTool(tool)?.id : undefined;
 };
 const MANAGE_TOOLS = MCP_CATALOGUE.map(({ name }) => name).filter(
   (name) => groupOf(name) === "manage",

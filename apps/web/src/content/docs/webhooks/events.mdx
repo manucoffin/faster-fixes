@@ -42,7 +42,7 @@ Every key is always present: a value that does not apply is `null`.
 
 An `id` is `null` once its record is gone; `name` then keeps the name of that time.
 
-`client` is the MCP client a Member acted through, such as `{ "name": "Claude Code" }`, and `null` for a change made in the dashboard. It keeps the name of that time. Payload version 1 does not carry it.
+`client` is the MCP client a Member acted through with an [MCP connection](/docs/concepts/mcp-connections), such as `{ "name": "Claude Code" }`, and `null` for a change made in the dashboard. It keeps the name of that time. Payload version 1 does not carry it.
 
 A receiver that also writes through the API ignores its own changes by comparing `actor.token.id` with the `id` that [`GET /token`](/docs/api-reference/v2/token/get-token) returns for its token. Changes made through any other token still reach it. See [Write a receiver](/docs/webhooks/overview#write-a-receiver).
 

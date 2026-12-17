@@ -1,4 +1,5 @@
 import type { ApiTokenScope } from "@/server/api-tokens/has-api-token-scope";
+import type { McpTool } from "@/server/api-v2/mcp/define-mcp-tool";
 import {
   holdsRequiredScopes,
   type SecurityRequirement,
@@ -110,22 +111,45 @@ export function listHeldPermissionGroups(scopes: readonly string[]) {
   );
 }
 
+/** A group's scopes, with those of the group it requires. */
+function scopesWithRequired(group: McpPermissionGroup) {
+  const required = MCP_PERMISSION_GROUPS.find(
+    (other) => other.id === group.requires,
+  );
+  return [...group.scopes, ...(required?.scopes ?? [])];
+}
+
 /**
  * The group that opens an operation: the first whose scopes, with those of
  * the group it requires, satisfy its `security`. `null` when none does.
  */
-export function findPermissionGroupOfOperation(
-  security: SecurityRequirement[],
+function findPermissionGroupOfOperation(security: SecurityRequirement[]) {
+  return (
+    MCP_PERMISSION_GROUPS.find((group) =>
+      holdsRequiredScopes(scopesWithRequired(group), security),
+    ) ?? null
+  );
+}
+
+/**
+ * The group that opens a tool: the first whose scopes, with those of the
+ * group it requires, get the tool listed to a Member, so a tool's own extra
+ * condition counts, such as `comments:reply` for `reply_to_reviewer`. A tool
+ * no group lists, `update_feedback_status`, which gives way to
+ * `update_feedback`, takes the group of its operation. `null` when none does.
+ */
+export function findPermissionGroupOfTool(
+  tool: Pick<McpTool, "operation" | "isAnnouncedTo">,
 ) {
   return (
-    MCP_PERMISSION_GROUPS.find((group) => {
-      const required = MCP_PERMISSION_GROUPS.find(
-        (other) => other.id === group.requires,
-      );
-      return holdsRequiredScopes(
-        [...group.scopes, ...(required?.scopes ?? [])],
-        security,
-      );
-    }) ?? null
+    MCP_PERMISSION_GROUPS.find((group) =>
+      tool.isAnnouncedTo({
+        organizationId: "",
+        scopes: scopesWithRequired(group),
+        projects: [],
+        coveredProjectIds: null,
+        actor: { kind: "user", userId: "", clientName: "" },
+      }),
+    ) ?? findPermissionGroupOfOperation(tool.operation.security ?? [])
   );
 }

@@ -3,7 +3,7 @@ title: Tools
 description: "Reference for the tools of the Faster Fixes MCP server: Feedback and its triage, Internal notes and Replies, Projects, Reviewers, Members and Labels, with their arguments, scopes and answers."
 ---
 
-Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its token's scopes allow, so a narrow token sees few tools. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
+Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its credential allows: the scopes of an API token, or the permission groups of an [MCP connection](/docs/concepts/mcp-connections#permission-groups) as the Member's Role narrows them. Each tool below names both. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
 
 An agent usually works in this order:
 
@@ -60,6 +60,8 @@ Lists the Projects the token covers, newest first: each client site with its `id
 
 **Scope:** `projects:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument | Type      | Required | Description          |
 | -------- | --------- | -------- | -------------------- |
 | `limit`  | `integer` | No       | See [Pages](#pages). |
@@ -72,6 +74,8 @@ Lists the Projects the token covers, newest first: each client site with its `id
 Lists the Feedback of every Project the token covers as Markdown, newest first, or of the [default Project](/docs/mcp/setup#the-default-project) when the URL sets one.
 
 **Scope:** `feedbacks:read`. Read-only.
+
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
 
 | Argument         | Type                | Required | Description                                                                                                                               |
 | ---------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,6 +123,8 @@ Reads one Feedback in full, page or Video alike. It reads a Feedback of any Proj
 
 **Scope:** `feedbacks:read`. Read-only. The conversation needs `comments:read` too.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument      | Type     | Required | Description                               |
 | ------------- | -------- | -------- | ----------------------------------------- |
 | `feedback_id` | `string` | Yes      | The Feedback `id`, from `list_feedbacks`. |
@@ -159,6 +165,8 @@ Lists the Activity entries of every Project the token covers, newest first, or o
 
 **Scope:** `feedbacks:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument         | Type                | Required | Description                                                                                                                                 |
 | ---------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `project`        | `string`            | No       | A Project `id`. Replaces the default Project for this call.                                                                                 |
@@ -181,6 +189,8 @@ Lists the Videos ready for review of every Project the token covers, newest firs
 
 **Scope:** `feedbacks:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument  | Type      | Required | Description                                                                               |
 | --------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
 | `project` | `string`  | No       | A Project `id`. Replaces the default Project for this call.                               |
@@ -196,6 +206,8 @@ Lists the Members of the Organization, newest first: the people of the team a Fe
 
 **Scope:** `feedbacks:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument | Type      | Required | Description                                                                               |
 | -------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
 | `sort`   | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
@@ -210,6 +222,8 @@ Lists the Organization's Labels, newest first: the team's own words to sort Feed
 
 **Scope:** `feedbacks:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument | Type      | Required | Description                                                                               |
 | -------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
 | `sort`   | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
@@ -223,6 +237,8 @@ Lists the Organization's Labels, newest first: the team's own words to sort Feed
 Sets the Status of a Feedback, says that no reply is needed, and sets its triage fields: the assignee, the Labels, the Priority and the due date. Each change is attributed to the token in the Activity.
 
 **Scope:** `feedbacks:write`. Can email the Reviewer.
+
+**Permission group:** Triage Feedback and write Internal notes.
 
 | Argument         | Type      | Required | Description                                                                                           |
 | ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------------- |
@@ -259,6 +275,10 @@ The name of the Status tool in `@fasterfixes/mcp` 0.x, kept with its arguments a
 
 **Scope:** `feedbacks:update_status`. Can email the Reviewer.
 
+**Permission group:** Triage Feedback and write Internal notes.
+
+An MCP connection never sees this tool: it holds `feedbacks:write` and sees `update_feedback`.
+
 | Argument      | Type     | Required | Description                                                                   |
 | ------------- | -------- | -------- | ----------------------------------------------------------------------------- |
 | `feedback_id` | `string` | Yes      | The Feedback `id`.                                                            |
@@ -275,6 +295,8 @@ Feedback 0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d status updated to "resolved".
 Imports 1 to 100 Feedback into one Project, all or nothing, for example to migrate a client from BugHerd, Marker.io, Userback or Usersnap: give the agent a CSV or JSON export and ask it to import it.
 
 **Scope:** `feedbacks:write`, or the legacy `feedbacks:create`.
+
+**Permission group:** Triage Feedback and write Internal notes.
 
 | Argument        | Type     | Required | Description                                                                                                               |
 | --------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -321,6 +343,8 @@ Adds an Internal note under a Feedback, read by the Organization alone: what the
 
 **Scope:** `comments:write`.
 
+**Permission group:** Triage Feedback and write Internal notes.
+
 | Argument      | Type     | Required | Description                                                              |
 | ------------- | -------- | -------- | ------------------------------------------------------------------------ |
 | `feedback_id` | `string` | Yes      | The Feedback `id`.                                                       |
@@ -333,6 +357,8 @@ Adds an Internal note under a Feedback, read by the Organization alone: what the
 Writes a Reply under a Feedback, read by its Reviewer, a person outside the Organization: to ask one precise question when the Feedback is unclear, or to say what was done. It ends Awaiting reply and never changes the Status.
 
 **Scope:** `comments:write` and `comments:reply`. Can email the Reviewer. Without `comments:reply`, the tool is not listed, so an agent you did not authorize cannot write to a client.
+
+**Permission group:** Reply to Reviewers.
 
 | Argument      | Type      | Required | Description                                                                                      |
 | ------------- | --------- | -------- | ------------------------------------------------------------------------------------------------ |
@@ -354,6 +380,8 @@ Creates a Project for a client site. The agent can then read its `public_id` and
 
 **Scope:** `projects:write`, with a token that reaches **All projects**. A token restricted to a list of Projects does not see it.
 
+**Permission group:** Manage Projects and Reviewers.
+
 | Argument                      | Type      | Required | Description                                                                                       |
 | ----------------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------- |
 | `name`                        | `string`  | Yes      | The name the dashboard and the emails show.                                                       |
@@ -373,6 +401,8 @@ A setting left out takes the dashboard's default. Each entry of `extra_origins` 
 Changes a Project's name, domain or settings, for example to turn the Widget off at the end of a review. Only the arguments sent change.
 
 **Scope:** `projects:write`.
+
+**Permission group:** Manage Projects and Reviewers.
 
 | Argument        | Type     | Required | Description                                                            |
 | --------------- | -------- | -------- | ---------------------------------------------------------------------- |
@@ -395,6 +425,8 @@ Lists the Reviewers of every Project the token covers, newest first, or of the d
 
 **Scope:** `reviewers:read`. Read-only.
 
+**Permission group:** Read Feedback, Comments, Projects and Reviewers.
+
 | Argument      | Type      | Required | Description                                                                               |
 | ------------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
 | `project`     | `string`  | No       | A Project `id`. Replaces the default Project for this call.                               |
@@ -413,6 +445,8 @@ Creates a Reviewer of a Project, and sends them the Invite email if asked.
 
 **Scope:** `reviewers:write`. Can email the Reviewer.
 
+**Permission group:** Manage Projects and Reviewers.
+
 | Argument      | Type      | Required | Description                                                                                              |
 | ------------- | --------- | -------- | -------------------------------------------------------------------------------------------------------- |
 | `project`     | `string`  | No       | A Project `id`. Required unless the URL sets a default Project, which it replaces for this call.         |
@@ -427,6 +461,8 @@ Creates a Reviewer of a Project, and sends them the Invite email if asked.
 Renames a Reviewer, changes or removes their address, deactivates or restores them. Nothing is sent to the Reviewer.
 
 **Scope:** `reviewers:write`.
+
+**Permission group:** Manage Projects and Reviewers.
 
 | Argument      | Type               | Required | Description                                             |
 | ------------- | ------------------ | -------- | ------------------------------------------------------- |
@@ -445,6 +481,8 @@ Issues a new Reviewer link, for one that leaked. The previous link and every Fee
 
 **Scope:** `reviewers:write`. Destructive, and can email the Reviewer.
 
+**Permission group:** Manage Projects and Reviewers.
+
 | Argument      | Type      | Required | Description                                                    |
 | ------------- | --------- | -------- | -------------------------------------------------------------- |
 | `reviewer_id` | `string`  | Yes      | The Reviewer `id`.                                             |
@@ -457,6 +495,8 @@ Issues a new Reviewer link, for one that leaked. The previous link and every Fee
 Sends a Reviewer their current link by Invite email, a first time or again for someone who lost it. The link stays as it is. The same link goes to the same Reviewer at most once per 24 hours.
 
 **Scope:** `reviewers:write`. Can email the Reviewer.
+
+**Permission group:** Manage Projects and Reviewers.
 
 | Argument      | Type     | Required | Description        |
 | ------------- | -------- | -------- | ------------------ |

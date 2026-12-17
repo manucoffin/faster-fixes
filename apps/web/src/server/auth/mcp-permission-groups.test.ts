@@ -6,7 +6,7 @@ vi.mock("@workspace/db", async () => {
 });
 
 const {
-  findPermissionGroupOfOperation,
+  findPermissionGroupOfTool,
   listHeldPermissionGroups,
   listOfferedPermissionGroups,
   MCP_CONNECTION_SCOPES,
@@ -88,17 +88,20 @@ describe("The tool catalogue", () => {
   it.each(MCP_CATALOGUE.map((tool) => [tool.name, tool] as const))(
     "%s belongs to a permission group",
     (_name, tool) => {
-      expect(
-        findPermissionGroupOfOperation(tool.operation.security ?? []),
-      ).not.toBeNull();
+      expect(findPermissionGroupOfTool(tool)).not.toBeNull();
     },
   );
 
+  it("opens reply_to_reviewer through Reply to Reviewers, not through triage", () => {
+    const reply = MCP_CATALOGUE.find(
+      (tool) => tool.name === "reply_to_reviewer",
+    );
+    expect(reply && findPermissionGroupOfTool(reply)?.id).toBe("reply");
+  });
+
   it("opens the tools that manage Projects and Reviewers through the admin group only", () => {
     const managing = MCP_CATALOGUE.filter(
-      (tool) =>
-        findPermissionGroupOfOperation(tool.operation.security ?? [])?.id ===
-        "manage",
+      (tool) => findPermissionGroupOfTool(tool)?.id === "manage",
     ).map((tool) => tool.name);
 
     expect(managing).toHaveLength(6);

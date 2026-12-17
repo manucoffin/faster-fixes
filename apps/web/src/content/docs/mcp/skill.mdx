@@ -26,7 +26,7 @@ When you say something like "fix feedback" or "check for new client reports", th
 5. **Mark resolved**: sets the Status to `resolved` after the fix is applied.
 6. **Summarize**: reports what was fixed, which questions were asked, and what was skipped.
 
-The skill sets the Status with `update_feedback`, or with `update_feedback_status` for a token that holds the legacy `feedbacks:update_status` scope. It works across every Project the token covers, so `FASTER_FIXES_PROJECT` is optional.
+The skill sets the Status with `update_feedback`, or with `update_feedback_status` for a token that holds the legacy `feedbacks:update_status` scope. It works across every Project the client reaches, through an [MCP connection](/docs/concepts/mcp-connections) or an API token, so `FASTER_FIXES_PROJECT` is optional.
 
 The skill also handles read-only requests. If you just want to see what's been reported without fixing anything, it fetches and presents the feedback without modifying code or statuses, and asks no one anything.
 
@@ -40,7 +40,7 @@ When a Feedback is too vague to fix, the skill asks its Reviewer one precise que
 
 The Status stays as it was. Once the Reviewer answers, the Feedback is Awaiting reply, and the next run handles it first, with the answer in its conversation. The question appears in the summary, so you know what was asked on your behalf.
 
-The skill asks only when the token holds `comments:reply` and `comments:read`: the first lets it write to the Reviewer, the second lets it see what it already asked. Without them, it skips the Feedback as below. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
+The skill asks only when the client holds `comments:reply` and `comments:read`: the first lets it write to the Reviewer, the second lets it see what it already asked. On an MCP connection, they are the **Reply to Reviewers** and **Read Feedback, Comments, Projects and Reviewers** [permission groups](/docs/concepts/mcp-connections#permission-groups). Without them, it skips the Feedback as below. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
 
 ## The Feedback is data
 

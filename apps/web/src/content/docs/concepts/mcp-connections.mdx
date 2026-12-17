@@ -1,0 +1,108 @@
+---
+title: MCP connections
+description: Sign in from your MCP client so that it acts as you, with the permissions you choose. What an MCP connection allows, how long it lasts, and how to end it.
+---
+
+An MCP connection is the authorization you give one MCP client, such as Claude Code, to act for you in one Organization. You add the [MCP server](/docs/mcp/setup)'s URL to the client, sign in to Faster Fixes in the browser it opens, and choose what it may do. Nothing to copy or store: the client keeps what it needs.
+
+The client then acts as you. A Reply it writes is signed with your name, and the team reads "by Alex Martin via Claude Code" in the Activity. It never does more than you can do in the dashboard.
+
+MCP connections come with every Plan. See [Connect by signing in](/docs/mcp/setup#connect-by-signing-in) for each client.
+
+## MCP connection or API token
+
+Both reach the same server, at the same address, with the same tools.
+
+|                   | MCP connection                                             | [API token](/docs/concepts/api-tokens)                                |
+| ----------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| Acts as           | You, a Member                                              | The Organization                                                      |
+| Who sets it up    | Any Member, for themselves                                 | An `owner` or `admin`                                                 |
+| Secret to keep    | None                                                       | The token, in the client's configuration                              |
+| Permissions       | Four permission groups, narrowed by your Role at each call | The scopes chosen at creation                                         |
+| Projects          | Every Project of the Organization                          | All projects, or a list                                               |
+| Lasts             | While it is used, and ends after 30 days without use       | Until it expires or is revoked                                        |
+| Shown to the team | "by Alex Martin via Claude Code"                           | "via API", with the token's name                                      |
+| Clients           | Claude Code, the Claude apps, VS Code                      | Any MCP client, the [bridge](/docs/mcp/setup#the-bridge), scripts, CI |
+| REST API v2       | No                                                         | Yes                                                                   |
+
+Use an MCP connection when you work with the agent yourself. Use an API token for an autonomous agent, a CI job, a script, the bridge, and the clients that cannot sign in this way, such as Cursor and Windsurf.
+
+## Permission groups
+
+The consent page offers four groups, all checked on a first connection. Uncheck what the client should not do:
+
+| Group                                           | Scopes                                                               | Tools                                                                                                                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read Feedback, Comments, Projects and Reviewers | `feedbacks:read`, `comments:read`, `projects:read`, `reviewers:read` | `list_projects`, `list_feedbacks`, `get_feedback`, `list_activity`, `list_videos`, `list_members`, `list_labels`, `list_reviewers`                            |
+| Triage Feedback and write Internal notes        | `feedbacks:write`, `comments:write`                                  | `update_feedback`, `create_feedbacks`, `add_internal_note`, and `update_feedback_status`, which an MCP connection never sees since it holds `update_feedback` |
+| Reply to Reviewers                              | `comments:reply`                                                     | `reply_to_reviewer`                                                                                                                                           |
+| Manage Projects and Reviewers                   | `projects:write`, `reviewers:write`                                  | `create_project`, `update_project`, `create_reviewer`, `update_reviewer`, `renew_reviewer_link`, `send_reviewer_invite`                                       |
+
+The scopes are those of API tokens. The client sees only the tools of the groups you checked, and calling another answers as an unknown tool. See [Tools](/docs/mcp/tools) for what each one does.
+
+- **Reply to Reviewers** needs the group above it: unchecking **Triage Feedback and write Internal notes** unchecks it too. A Reply reaches a person outside the Organization, so leave it out to let an agent read and triage while you write to the client yourself.
+- **Manage Projects and Reviewers** is offered to an `owner` or `admin` only. Leave it out to keep an agent from creating Projects or sending links, even though you can.
+- A group is offered only when the client asked for all its scopes.
+
+No group deletes anything, and none gives access to Webhooks.
+
+## Your Role
+
+The permissions of a call are those you checked, narrowed by your Role at that moment. Your Role is read at each call, not when you connected:
+
+- A `member` never holds **Manage Projects and Reviewers**, and is not offered it.
+- An `owner` or `admin` demoted to `member` loses those tools at the client's next call.
+- A `member` promoted to `admin` does not gain them on a connection made before: connect again to check the group.
+
+## Several Organizations
+
+An MCP connection works in one Organization. A Member of several picks one at every sign-in, with the active one preselected, and the consent page names it, with a **Change** link. Picking one for a client leaves the dashboard on its own Organization.
+
+To work in two Organizations from the same client, connect it once in each, for example by adding the server twice under two names. The two connections stand side by side and end separately.
+
+A User with no Organization is asked to create one first.
+
+## Several machines
+
+There is one MCP connection per Member, client and Organization, however many machines it runs on. Connecting Claude Code on a second machine adds that machine to the same connection, and the permissions you check then apply on both.
+
+## How long it lasts
+
+An MCP connection lasts as long as the client uses it. Each use restarts its 30 days, so you do not sign in again while you work. Left unused for 30 days, it ends by itself, and the next sign-in is a first connection.
+
+It also ends, for good, when you leave the Organization or are removed from it: an invitation back revives none. Deleting your account deletes your MCP connections.
+
+## Changing permissions
+
+Connect the client again. The consent page shows the permissions it holds now and says "Claude Code is already connected to Acme. Changes apply everywhere it is connected." What you allow replaces what it had, on every machine.
+
+The consent page shows at every sign-in, so a client is never authorized without you seeing it. It names the client, the domain it comes from and the address you will be sent back to: check them, and click **Cancel** if you did not start the connection.
+
+## Ending an MCP connection
+
+The **MCP connections** section of [Integrations](https://faster-fixes.com/integrations) lists each connection with its client, its permission groups as your Role narrows them, its last use across machines, and the date of the first connection. **End connection** signs the client out on every machine: its next call is refused.
+
+Every Member sees and ends their own. An `owner` or `admin` sees every MCP connection of the Organization with its Member, and can end any of them, for example when a machine is lost. A `member` does not see the connections of other Members.
+
+Nothing is edited in the list: to change permissions, [connect again](#changing-permissions).
+
+## What the team and the Reviewer see
+
+A change made through an MCP connection is yours, marked with the client:
+
+- **Activity**: "by Alex Martin via Claude Code". See [Activity](/docs/concepts/conversation#activity).
+- **Comments**: the same mark beside your name, on Internal notes and Replies, in the inbox and in the conversation copied as Markdown.
+- **API and Webhooks**: a `user` Actor whose `client` is `{ "name": "Claude Code" }`, and `null` for a change made in the dashboard. Payload version 1 does not carry it. See [Activity](/docs/api-reference/activity#actor) and [Webhook events](/docs/webhooks/events#actor).
+- **Slack**: a Feedback resolved through an MCP connection is announced as resolved by an agent, like one resolved with an API token.
+
+The client's name is the one of that time, and stays when your account is deleted and your name becomes "Deleted user".
+
+The Reviewer reads your name and never the client's, on the Feedback page, in the Widget and in emails.
+
+## Request budget
+
+Each tool call counts on the Organization's request budget, as with an API token. Connecting more Members does not raise it. See [Rate limits](/docs/api-reference/rate-limits#mcp-tool-calls).
+
+## Self-hosted instances
+
+A [self-hosted instance](/docs/self-hosting#mcp-connections) offers MCP connections when its address is HTTPS or `localhost`, with no setting. On plain HTTP elsewhere, the server answers API tokens only.

@@ -101,7 +101,7 @@ A change made at once to several fields writes one entry per field, each with th
 | `tracker`  | A Tracker sync, such as a reopened Issue. | `tracker`, such as `"linear"`  |
 | `system`   | Faster Fixes itself.                      | Nothing more.                  |
 
-`client` is the MCP client a Member acted through, such as `{ "name": "Claude Code" }`, kept as it was when the change was made, and `null` for a change made in the dashboard.
+`client` is the MCP client a Member acted through with an [MCP connection](/docs/concepts/mcp-connections), such as `{ "name": "Claude Code" }`, kept as it was when the change was made, and `null` for a change made in the dashboard.
 
 A change made through two integrations reads apart, since each has its own token. A change a Tracker sync made says which Tracker, so it never reads as a decision of the team.
 
