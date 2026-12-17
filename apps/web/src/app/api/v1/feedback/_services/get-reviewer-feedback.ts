@@ -1,5 +1,6 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
+import { isReviewersOwn } from "../_helpers/is-reviewers-own";
 
 type GetReviewerFeedbackInput = {
   feedbackId: string;
@@ -45,15 +46,6 @@ export async function getReviewerFeedback({
   }
 
   return feedback;
-}
-
-// An import may attribute its Feedback to a Widget Reviewer of the same name,
-// so the origin is checked as well as the Reviewer.
-function isReviewersOwn(
-  feedback: { reviewerId: string; origin: string },
-  reviewerId: string,
-) {
-  return feedback.reviewerId === reviewerId && feedback.origin !== "import";
 }
 
 export type GetReviewerFeedbackOutput = Awaited<

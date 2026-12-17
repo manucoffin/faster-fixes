@@ -106,6 +106,8 @@ const createdFeedbackRow = {
 
 const listedFeedbackRow = {
   ...createdFeedbackRow,
+  reviewerId: REVIEWER_ID,
+  origin: "widget",
   attachments: [],
   screenshot: { key: "shot.png", provider: "r2", bucket: STORAGE_BUCKET },
   // Triaged: the Widget's list carries none of the team's fields.
@@ -390,6 +392,8 @@ describe("POST /api/v1/feedback", () => {
       metadata: null,
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
+      // Created by the Reviewer of the token.
+      own: true,
     });
     expect(widgetApiPrisma.feedback.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -994,6 +998,7 @@ describe("GET /api/v1/feedback", () => {
           reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
           createdAt: CREATED_AT.toISOString(),
           narratedRecording: null,
+          own: true,
         },
       ],
     });
@@ -1001,6 +1006,46 @@ describe("GET /api/v1/feedback", () => {
       key: "shot.png",
       provider: "r2",
       bucket: STORAGE_BUCKET,
+    });
+  });
+
+  describe("own", () => {
+    it("marks the Reviewer's own Feedback as theirs", async () => {
+      widgetApiPrisma.feedback.findMany.mockResolvedValue([listedFeedbackRow]);
+
+      const response = await GET(widgetRequest(ROUTE_URL));
+
+      await expect(response.json()).resolves.toMatchObject({
+        feedback: [{ id: "feedback_1", own: true }],
+      });
+    });
+
+    it("marks another Reviewer's Feedback as not theirs", async () => {
+      widgetApiPrisma.feedback.findMany.mockResolvedValue([
+        {
+          ...listedFeedbackRow,
+          reviewerId: OTHER_REVIEWER_ID,
+          reviewer: { id: OTHER_REVIEWER_ID, name: "Sam" },
+        },
+      ]);
+
+      const response = await GET(widgetRequest(ROUTE_URL));
+
+      await expect(response.json()).resolves.toMatchObject({
+        feedback: [{ id: "feedback_1", own: false }],
+      });
+    });
+
+    it("marks an imported Feedback as nobody's, even attributed to the Reviewer of the token", async () => {
+      widgetApiPrisma.feedback.findMany.mockResolvedValue([
+        { ...listedFeedbackRow, origin: "import" },
+      ]);
+
+      const response = await GET(widgetRequest(ROUTE_URL));
+
+      await expect(response.json()).resolves.toMatchObject({
+        feedback: [{ id: "feedback_1", own: false }],
+      });
     });
   });
 

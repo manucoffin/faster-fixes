@@ -140,6 +140,8 @@ export async function createFeedback({
     metadata: feedback.metadata,
     reviewer: feedback.reviewer,
     createdAt: feedback.createdAt,
+    // Created by the Reviewer of the token, so always theirs.
+    own: true,
     ...formatWidgetAttachments(
       await Promise.all(
         feedback.attachments.map((attachment) =>

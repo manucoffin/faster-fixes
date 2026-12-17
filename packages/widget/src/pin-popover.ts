@@ -1,6 +1,7 @@
 import type { FeedbackItem, Labels } from "@fasterfixes/core";
 
 import { isWidgetEvent } from "./annotation.js";
+import { canChangeFeedback } from "./feedback-ownership.js";
 import { renderAttachmentChips } from "./attachment-chips.js";
 import { rowLabel } from "./feedback-list.js";
 import { createIcon } from "./icons.js";
@@ -178,6 +179,7 @@ export function createPinPopover(
       },
     );
     viewPane.hidden = view !== "view";
+    viewActions.hidden = !canChangeFeedback(item);
     editPane.hidden = view !== "edit";
     confirmPane.hidden = view !== "confirm-delete";
     errorMessage.hidden = error === null;
@@ -331,7 +333,8 @@ export function createPinPopover(
         },
         { capture: true, signal: listening.signal },
       );
-      editButton.focus();
+      // Another Reviewer's Feedback has no Edit to land on.
+      (canChangeFeedback(nextItem) ? editButton : closeButton).focus();
     },
     dismiss,
     sync(reachable) {

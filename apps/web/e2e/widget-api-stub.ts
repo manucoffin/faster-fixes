@@ -115,6 +115,7 @@ function toCreatedItem(data: CreateFeedbackData | null): FeedbackItem {
     reviewer: { id: "e2e-reviewer", name: "E2E Reviewer" },
     createdAt: new Date().toISOString(),
     metadata: data?.metadata ?? null,
+    own: true,
   };
 }
 

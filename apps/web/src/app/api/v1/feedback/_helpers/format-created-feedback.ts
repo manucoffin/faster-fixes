@@ -37,5 +37,7 @@ export function formatCreatedFeedback<Row extends CreatedFeedbackRow>(
     reviewer: feedback.reviewer,
     createdAt: feedback.createdAt,
     narratedRecording: formatNarratedRecording(feedback),
+    // Created by the Reviewer of the token, so always theirs.
+    own: true,
   };
 }

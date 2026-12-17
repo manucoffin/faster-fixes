@@ -5,6 +5,7 @@ import {
   toSignedAttachmentRead,
 } from "@/app/_domains/feedback/_services/_attachment-read";
 import { prisma } from "@workspace/db";
+import { isReviewersOwn } from "../_helpers/is-reviewers-own";
 import { formatNarratedRecording } from "../_helpers/format-narrated-recording";
 import {
   formatWidgetAttachments,
@@ -76,6 +77,7 @@ export async function listFeedbacks({
       reviewer: f.reviewer,
       createdAt: f.createdAt,
       narratedRecording: formatNarratedRecording(f),
+      own: isReviewersOwn(f, reviewerId),
       ...formatWidgetAttachments(
         await Promise.all(
           f.attachments.map((attachment) =>

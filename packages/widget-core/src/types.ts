@@ -74,6 +74,12 @@ export type FeedbackItem = {
   narratedRecording?: { durationMs: number } | null;
   /** Absent when the Feedback has none, and from a server older than them. */
   attachments?: FeedbackAttachment[];
+  /**
+   * Whether the Reviewer of the token is this Feedback's own Reviewer. Display
+   * only: the server checks it again on every change. Absent from a server
+   * older than it, which the Widget treats as today, Edit and Delete drawn.
+   */
+  own?: boolean;
 };
 
 export type FeedbackListResponse = {
