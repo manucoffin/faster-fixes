@@ -21,6 +21,10 @@
     "openapi:generate": "vitest run src/server/api-v2/openapi-document.test.ts --update"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.18",
+    "@better-auth/core": "1.7.18",
+    "@better-auth/mcp": "1.7.18",
+    "@better-auth/oauth-provider": "1.7.18",
     "@better-auth/stripe": "^1.7.18",
     "@better-upload/client": "^3.0.14",
     "@better-upload/server": "^3.0.14",
