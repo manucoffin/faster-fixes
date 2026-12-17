@@ -171,7 +171,7 @@ Lists the Activity entries of every Project the token covers, newest first, or o
 | `limit`          | `integer`           | No       | See [Pages](#pages).                                                                                                                        |
 | `cursor`         | `string`            | No       | See [Pages](#pages).                                                                                                                        |
 
-**Answer:** the entries as JSON, in the representation of `GET /activity` in the [API reference](/docs/api-reference/overview): each with its `type`, its `feedback_id`, its Project, its `actor`, what changed in `changes`, and `created_at`. Comments are not entries: `get_feedback` gives the conversation.
+**Answer:** the entries as JSON, in the representation of `GET /activity`, described in the [Activity guide](/docs/api-reference/activity): each with its `type`, its `feedback_id`, its Project, its `actor`, what changed in `changes`, and `created_at`. Comments are not entries: `get_feedback` gives the conversation.
 
 A `project` or a `feedback_id` the token does not cover is refused with `not_found`, never answered with an empty list. An empty list therefore means that nothing was recorded. The Activity holds no entry from before its release.
 

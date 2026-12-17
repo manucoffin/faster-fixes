@@ -72,4 +72,6 @@ One filter is the exception: the values of `label`, on `GET /feedbacks`, add up.
 
 A Project is filtered by its `id`. The public ID of a Project, `proj_...`, is not accepted.
 
+A `project` outside the token's coverage adds nothing to a list, so it may answer an empty page. One list is the exception: on `GET /activity`, a `project` or a `feedback` the token does not cover answers `404` `not_found`, even beside covered values. See [Activity](/docs/api-reference/activity#a-feedback-or-project-out-of-reach).
+
 Query parameters are checked strictly: an unknown parameter answers `400` `validation_failed`, with an `unknown_field` entry in `errors`. A misspelled filter never returns an unfiltered list.

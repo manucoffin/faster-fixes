@@ -11,6 +11,7 @@
     "feedback-and-triage",
     "comments",
     "attachments",
+    "activity",
     "projects",
     "reviewers",
     "webhook-endpoints",
