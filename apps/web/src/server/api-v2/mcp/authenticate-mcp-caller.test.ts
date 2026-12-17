@@ -374,3 +374,51 @@ describe("The credential decides the path", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("A client connected again", () => {
+  const READ = "feedbacks:read comments:read projects:read reviewers:read";
+
+  it("keeps one MCP connection, and both machines keep refreshing", async () => {
+    const { server, cookie } = await memberOfAcme();
+    const first = await connectClaudeCode(server, cookie);
+    const second = await connectClaudeCode(server, cookie);
+
+    expect(server.db.oauthConsent).toHaveLength(1);
+    for (const tokens of [first, second]) {
+      const refreshed = await refresh(server, tokens.refresh_token);
+      expect(refreshed.status).toBe(200);
+    }
+  });
+
+  it("takes the tools away from the first machine at its next call when the second narrows, with its token unchanged", async () => {
+    const { server, cookie } = await memberOfAcme();
+    const first = await connectClaudeCode(server, cookie);
+    expect(await toolNamesFor(server, first.access_token)).toEqual(
+      expect.arrayContaining(MANAGE_TOOLS),
+    );
+
+    await connectClaudeCode(server, cookie, `${READ} offline_access`);
+
+    const names = await toolNamesFor(server, first.access_token);
+    expect(names).toContain("list_projects");
+    expect(names.map(groupOf)).toEqual(names.map(() => "read"));
+  });
+
+  it("gives the tools to the first machine at its next call when the second widens", async () => {
+    const { server, cookie } = await memberOfAcme();
+    const first = await connectClaudeCode(
+      server,
+      cookie,
+      `${READ} offline_access`,
+    );
+    expect(
+      (await toolNamesFor(server, first.access_token)).map(groupOf),
+    ).not.toContain("manage");
+
+    await connectClaudeCode(server, cookie);
+
+    expect(await toolNamesFor(server, first.access_token)).toEqual(
+      expect.arrayContaining(MANAGE_TOOLS),
+    );
+  });
+});

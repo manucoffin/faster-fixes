@@ -20,6 +20,8 @@ type McpConsentFormProps = {
   redirectUri: string;
   organizationName: string;
   groups: PermissionGroup[];
+  /** The groups of the live MCP connection, `null` on a first connection. */
+  currentGroupIds: string[] | null;
 };
 
 /** The scopes the checked groups give, with what lets the connection last. */
@@ -66,9 +68,10 @@ export function McpConsentForm({
   redirectUri,
   organizationName,
   groups,
+  currentGroupIds,
 }: McpConsentFormProps) {
   const [checked, setChecked] = useState(
-    () => new Set(groups.map((group) => group.id)),
+    () => new Set(currentGroupIds ?? groups.map((group) => group.id)),
   );
   const consentMutation = useMutation({ mutationFn: postConsent });
   const nothingChecked = !groups.some((group) => isChecked(group, checked));
@@ -95,6 +98,13 @@ export function McpConsentForm({
           permissions you choose below.
         </p>
       </div>
+
+      {currentGroupIds && (
+        <p className="rounded-lg border bg-muted/50 p-4 text-sm">
+          {clientName} is already connected to {organizationName}. Changes apply
+          everywhere it is connected.
+        </p>
+      )}
 
       <dl className="space-y-2 rounded-lg border p-4 text-sm">
         <div className="flex justify-between gap-4">

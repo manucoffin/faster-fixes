@@ -80,6 +80,7 @@ export default async function McpConsentPage({ searchParams }: PageParams) {
           redirectUri={query.get("redirect_uri") ?? ""}
           organizationName={request.organizationName}
           groups={request.groups}
+          currentGroupIds={request.currentGroupIds}
         />
       );
   }
