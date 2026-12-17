@@ -49,7 +49,11 @@ import packageJson from "./package.json" with { type: "json" };
 // labels and styles, and the Reviewer created before the Feedback, with room
 // for small fixes. The files a visitor's first Feedback holds until Submit fit
 // under it, at 137,888 bytes.
-const IIFE_MAX_BYTES = 138_500;
+// Raised to 139,500 for a narrated Recording sent as a first Feedback, at
+// 138,941 bytes with the name field on the Recording's card, the Reviewer
+// created before the Recording and the neutral line on its refusal, with room
+// for small fixes.
+const IIFE_MAX_BYTES = 139_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
