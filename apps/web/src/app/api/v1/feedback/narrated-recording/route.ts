@@ -30,7 +30,10 @@
  * owners, on the cloud only.
  */
 
-import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
+import {
+  isAllowedOrigin,
+  readRequestOrigin,
+} from "@/app/_domains/project/_helpers/is-allowed-origin";
 import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
 import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
 import { getFeedbackCapacity } from "@/app/_domains/feedback/_services/get-feedback-capacity";
@@ -62,7 +65,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!isAllowedOrigin(req.headers, project.domain)) {
+  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
     return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
   }
 

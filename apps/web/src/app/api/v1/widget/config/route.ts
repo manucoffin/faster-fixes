@@ -5,7 +5,10 @@
  * config is read by the embedding page before anyone identifies.
  */
 
-import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
+import {
+  isAllowedOrigin,
+  readRequestOrigin,
+} from "@/app/_domains/project/_helpers/is-allowed-origin";
 import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
 import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import type { NextRequest } from "next/server";
@@ -18,7 +21,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!isAllowedOrigin(req.headers, project.domain)) {
+  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
     return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
   }
 
