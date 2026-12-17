@@ -32,6 +32,7 @@ const CitedAuthorSchema = z.object({
   kind: CommentAuthorKindEnum,
   id: z.string().nullable(),
   name: z.string(),
+  clientName: z.string().optional(),
 });
 
 const StoredContentSchema = z.discriminatedUnion("type", [
@@ -124,6 +125,7 @@ export const activityEntryReadSelect = {
   actorTokenId: true,
   actorTracker: true,
   actorName: true,
+  actorClientName: true,
 } satisfies Prisma.ActivityEntrySelect;
 
 type ActivityEntryReadRow = Prisma.ActivityEntryGetPayload<{
@@ -145,7 +147,9 @@ type CitedRecords = {
  * otherwise, "Deleted user" for a deleted account. The id of an Actor or of a
  * deleted Comment's author is its User, Reviewer or API token, `null` once
  * gone; an assignee is given their Member id, `null` once they left. A Label
- * keeps the id and the name stored. An entry that cannot be read is left out.
+ * keeps the id and the name stored. A User keeps the MCP client they acted
+ * through, `null` for a change made in the dashboard. An entry that cannot be
+ * read is left out.
  * The records cited are read in a fixed number of queries.
  */
 export async function toActivityEntryReads(
@@ -268,6 +272,7 @@ function toActorRead(
         // A Member who left keeps their User id, as on a Comment.
         id: row.actorUserId,
         name: readUserName(row.actorUserId, copy, records),
+        clientName: row.actorClientName,
       };
     case "reviewer":
       return {
@@ -334,6 +339,7 @@ function toAuthorRead(author: StoredCitedAuthor, records: CitedRecords) {
         kind: author.kind,
         id: exists ? author.id : null,
         name: readUserName(author.id, author.name, records),
+        clientName: author.clientName ?? null,
       };
     }
     case "reviewer":

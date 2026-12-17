@@ -230,6 +230,7 @@ export const ACTIVITY_ENTRY_EXAMPLE: ApiV2ActivityEntry = {
   actor: {
     type: "user",
     user: { id: "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e", name: "Alex Martin" },
+    client: { name: "Claude Code" },
   },
   changes: { from: "new", to: "resolved" },
   created_at: "2026-11-05T14:02:10.000Z",

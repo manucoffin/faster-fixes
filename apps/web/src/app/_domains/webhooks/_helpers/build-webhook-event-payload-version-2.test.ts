@@ -373,7 +373,12 @@ describe("buildWebhookEventPayloadVersion2", () => {
         feedbackId: "feedback_1",
         visibility: "reviewer",
         body: "Could you try again on the staging site?",
-        author: { kind: "user", id: "member_1", name: "Alex Martin" },
+        author: {
+          kind: "user",
+          id: "member_1",
+          name: "Alex Martin",
+          clientName: null,
+        },
         attachments: [
           {
             id: "attachment_2",
@@ -417,9 +422,28 @@ describe("buildWebhookEventPayloadVersion2", () => {
     it.each([
       [
         "a Member's Reply",
-        { kind: "user", id: "member_1", name: "Alex Martin" },
+        { kind: "user", id: "member_1", name: "Alex Martin", clientName: null },
         "reviewer",
-        { type: "user", user: { id: "member_1", name: "Alex Martin" } },
+        {
+          type: "user",
+          user: { id: "member_1", name: "Alex Martin" },
+          client: null,
+        },
+      ],
+      [
+        "a Member's Reply through an MCP connection",
+        {
+          kind: "user",
+          id: "member_1",
+          name: "Alex Martin",
+          clientName: "Claude Code",
+        },
+        "reviewer",
+        {
+          type: "user",
+          user: { id: "member_1", name: "Alex Martin" },
+          client: { name: "Claude Code" },
+        },
       ],
       [
         "a token's Internal note",

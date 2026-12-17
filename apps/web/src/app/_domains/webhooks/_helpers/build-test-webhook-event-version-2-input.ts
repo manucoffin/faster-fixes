@@ -116,7 +116,7 @@ function toEventFacts(
 function toSampleActor(type: WebhookEventType): ApiV2Actor {
   return type === "feedback.created" || type === "comment.created"
     ? { type: "reviewer", reviewer: SAMPLE_REVIEWER }
-    : { type: "user", user: SAMPLE_MEMBER };
+    : { type: "user", user: SAMPLE_MEMBER, client: null };
 }
 
 /**

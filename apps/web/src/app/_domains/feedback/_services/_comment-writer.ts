@@ -100,6 +100,7 @@ const writableCommentSelect = {
   authorReviewerId: true,
   authorTokenId: true,
   authorName: true,
+  authorClientName: true,
   feedback: { select: { project: { select: { organizationId: true } } } },
 } as const;
 

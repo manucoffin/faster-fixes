@@ -47,13 +47,17 @@ export function apiCallerOf(apiToken: AuthenticatedApiToken): ApiCaller {
 
 /**
  * The Actor the domain services receive: an `api` one for a token, a `user`
- * one for a Member, whose membership and Role they then check as they do for
- * the dashboard.
+ * one for a Member with the client's name, which the change keeps, whose
+ * membership and Role they then check as they do for the dashboard.
  */
 export function domainActorOf({ actor }: ApiCaller) {
   return actor.kind === "api"
     ? { kind: "api" as const, apiTokenId: actor.apiTokenId }
-    : { kind: "user" as const, userId: actor.userId };
+    : {
+        kind: "user" as const,
+        userId: actor.userId,
+        clientName: actor.clientName,
+      };
 }
 
 /**
@@ -69,7 +73,14 @@ export function writerOf(caller: ApiCaller) {
         actor: { kind: "api" as const, apiTokenId: actor.apiTokenId },
         projectIds,
       }
-    : { actor: { kind: "user" as const, userId: actor.userId }, projectIds };
+    : {
+        actor: {
+          kind: "user" as const,
+          userId: actor.userId,
+          clientName: actor.clientName,
+        },
+        projectIds,
+      };
 }
 
 /** The ids of the Projects the caller reaches. */

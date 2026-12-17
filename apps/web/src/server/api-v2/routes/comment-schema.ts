@@ -32,8 +32,23 @@ const UserActorSchema = z
       id: "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
       name: "Alex Martin",
     }),
+    client: z
+      .object({
+        name: z.string().openapi({
+          description: "The name the MCP client gave itself.",
+          example: "Claude Code",
+        }),
+      })
+      .nullable()
+      .openapi("ActorClient", {
+        description:
+          "The MCP client the Member acted through, kept as it was when the change was made. `null` for a change made in the dashboard.",
+      }),
   })
-  .openapi("UserActor", { description: "A Member of the Organization." });
+  .openapi("UserActor", {
+    description:
+      "A Member of the Organization, in the dashboard or through an MCP connection.",
+  });
 
 const ReviewerActorSchema = z
   .object({
@@ -160,7 +175,13 @@ export const COMMENT_EXAMPLE: ApiV2Comment = {
 
 /** Who made a change, as the feedback domain reads it. */
 type ActorRead =
-  | { kind: "user" | "reviewer" | "api"; id: string | null; name: string }
+  | {
+      kind: "user";
+      id: string | null;
+      name: string;
+      clientName: string | null;
+    }
+  | { kind: "reviewer" | "api"; id: string | null; name: string }
   | { kind: "tracker"; tracker: z.infer<typeof TrackerActorSchema>["tracker"] }
   | { kind: "system" };
 
@@ -168,7 +189,11 @@ type ActorRead =
 export function serializeActor(actor: ActorRead): ApiV2Actor {
   switch (actor.kind) {
     case "user":
-      return { type: "user", user: { id: actor.id, name: actor.name } };
+      return {
+        type: "user",
+        user: { id: actor.id, name: actor.name },
+        client: toActorClient(actor.clientName),
+      };
     case "reviewer":
       return { type: "reviewer", reviewer: { id: actor.id, name: actor.name } };
     case "api":
@@ -178,6 +203,11 @@ export function serializeActor(actor: ActorRead): ApiV2Actor {
     case "system":
       return { type: "system" };
   }
+}
+
+/** The `client` of a `user` Actor, from the name kept at writing. */
+export function toActorClient(clientName: string | null | undefined) {
+  return clientName ? { name: clientName } : null;
 }
 
 /** A Comment in the v2 conventions. */

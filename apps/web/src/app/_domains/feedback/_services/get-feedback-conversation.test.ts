@@ -465,6 +465,7 @@ describe("getFeedbackConversation, the people an Activity entry cites", () => {
     kind: string;
     id: string | null;
     name: string;
+    clientName?: string;
   }) {
     return {
       ...storedStatusChange,
@@ -516,7 +517,35 @@ describe("getFeedbackConversation, the people an Activity entry cites", () => {
     ).resolves.toEqual([
       {
         visibility: "internal",
-        author: { kind: "user", id: "user_2", name: "Samuel Lee" },
+        author: {
+          kind: "user",
+          id: "user_2",
+          name: "Samuel Lee",
+          clientName: null,
+        },
+      },
+    ]);
+  });
+
+  it("keeps the MCP client the author of a deleted Comment wrote through", async () => {
+    await expect(
+      readData([
+        commentDeletion({
+          kind: "user",
+          id: "user_2",
+          name: "Sam",
+          clientName: "Claude Code",
+        }),
+      ]),
+    ).resolves.toEqual([
+      {
+        visibility: "internal",
+        author: {
+          kind: "user",
+          id: "user_2",
+          name: "Samuel Lee",
+          clientName: "Claude Code",
+        },
       },
     ]);
   });
@@ -535,11 +564,21 @@ describe("getFeedbackConversation, the people an Activity entry cites", () => {
     ).resolves.toEqual([
       {
         visibility: "internal",
-        author: { kind: "user", id: "user_3", name: "Robin P." },
+        author: {
+          kind: "user",
+          id: "user_3",
+          name: "Robin P.",
+          clientName: null,
+        },
       },
       {
         visibility: "internal",
-        author: { kind: "user", id: null, name: "Deleted user" },
+        author: {
+          kind: "user",
+          id: null,
+          name: "Deleted user",
+          clientName: null,
+        },
       },
       {
         visibility: "internal",

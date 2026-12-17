@@ -590,7 +590,13 @@ type CommentRowOverrides = {
 
 /** Who wrote a Comment row, and whether the record behind them still exists. */
 type CommentRowAuthor =
-  | { kind: "user"; id: string | null; name: string; isMember: boolean }
+  | {
+      kind: "user";
+      id: string | null;
+      name: string;
+      isMember: boolean;
+      clientName?: string;
+    }
   | { kind: "reviewer"; id: string; name: string }
   | { kind: "api"; id: string | null; name: string };
 
@@ -625,6 +631,8 @@ export function commentRow(
     authorKind: author.kind,
     // The copy kept at writing: what is shown once the record is gone.
     authorName: `${author.name} (kept)`,
+    authorClientName:
+      author.kind === "user" ? (author.clientName ?? null) : null,
     authorUserId: author.kind === "user" ? author.id : null,
     authorReviewerId: author.kind === "reviewer" ? author.id : null,
     authorTokenId: author.kind === "api" ? author.id : null,
@@ -1735,7 +1743,12 @@ export function fakeWebhookDeliveryTable(
 
 /** Who made the change an Activity entry records, as stored. */
 type ActivityRowActor =
-  | { kind: "user"; userId: string | null; name: string }
+  | {
+      kind: "user";
+      userId: string | null;
+      name: string;
+      clientName?: string;
+    }
   | { kind: "reviewer"; reviewerId: string | null; name: string }
   | { kind: "api"; tokenId: string | null; name: string }
   | { kind: "tracker"; tracker: string; name: string }
@@ -1774,6 +1787,7 @@ export function activityEntryRow(
     actorTokenId: actor.kind === "api" ? actor.tokenId : null,
     actorTracker: actor.kind === "tracker" ? actor.tracker : null,
     actorName: actor.name,
+    actorClientName: actor.kind === "user" ? (actor.clientName ?? null) : null,
     feedback: {
       projectId,
       project: { id: projectId, name: `Project ${projectId}` },

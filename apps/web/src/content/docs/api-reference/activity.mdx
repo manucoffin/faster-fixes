@@ -31,7 +31,8 @@ curl "https://www.faster-fixes.com/api/v2/activity?limit=1" \
         "user": {
           "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
           "name": "Alex Martin"
-        }
+        },
+        "client": { "name": "Claude Code" }
       },
       "changes": { "from": "new", "to": "resolved" },
       "created_at": "2026-11-05T14:02:10.000Z"
@@ -92,13 +93,15 @@ A change made at once to several fields writes one entry per field, each with th
 
 `actor` takes one of five shapes, told apart by `type`:
 
-| `type`     | Who                                       | Carries                       |
-| ---------- | ----------------------------------------- | ----------------------------- |
-| `user`     | A Member of the Organization.             | `user: { id, name }`          |
-| `reviewer` | The Reviewer of the Feedback.             | `reviewer: { id, name }`      |
-| `api`      | A caller of the API, by its token.        | `token: { id, name }`         |
-| `tracker`  | A Tracker sync, such as a reopened Issue. | `tracker`, such as `"linear"` |
-| `system`   | Faster Fixes itself.                      | Nothing more.                 |
+| `type`     | Who                                       | Carries                        |
+| ---------- | ----------------------------------------- | ------------------------------ |
+| `user`     | A Member of the Organization.             | `user: { id, name }`, `client` |
+| `reviewer` | The Reviewer of the Feedback.             | `reviewer: { id, name }`       |
+| `api`      | A caller of the API, by its token.        | `token: { id, name }`          |
+| `tracker`  | A Tracker sync, such as a reopened Issue. | `tracker`, such as `"linear"`  |
+| `system`   | Faster Fixes itself.                      | Nothing more.                  |
+
+`client` is the MCP client a Member acted through, such as `{ "name": "Claude Code" }`, kept as it was when the change was made, and `null` for a change made in the dashboard.
 
 A change made through two integrations reads apart, since each has its own token. A change a Tracker sync made says which Tracker, so it never reads as a decision of the team.
 

@@ -58,7 +58,11 @@ describe("GET /api/v2/activity", () => {
       type: "feedback.description_edited",
       feedback_id: "feedback_1",
       project: { id: PROJECT_ID, name: `Project ${PROJECT_ID}` },
-      actor: { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+      actor: {
+        type: "user",
+        user: { id: "user_1", name: "Alex Martin" },
+        client: null,
+      },
       changes: {},
       created_at: "2026-11-04T10:00:00.000Z",
     });
@@ -160,7 +164,24 @@ describe("GET /api/v2/activity", () => {
     it.each([
       [
         { kind: "user", userId: "user_1", name: "Alex (kept)" } as const,
-        { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+        {
+          type: "user",
+          user: { id: "user_1", name: "Alex Martin" },
+          client: null,
+        },
+      ],
+      [
+        {
+          kind: "user",
+          userId: "user_1",
+          name: "Alex (kept)",
+          clientName: "Claude Code",
+        } as const,
+        {
+          type: "user",
+          user: { id: "user_1", name: "Alex Martin" },
+          client: { name: "Claude Code" },
+        },
       ],
       [
         { kind: "reviewer", reviewerId: "reviewer_1", name: "Dana" } as const,
@@ -193,6 +214,7 @@ describe("GET /api/v2/activity", () => {
       expect(entry.actor).toEqual({
         type: "user",
         user: { id: "user_1", name: "Alex Moreau" },
+        client: null,
       });
     });
 
@@ -203,6 +225,7 @@ describe("GET /api/v2/activity", () => {
       expect(entry.actor).toEqual({
         type: "user",
         user: { id: "user_1", name: "Alex Martin (kept)" },
+        client: null,
       });
     });
 
@@ -215,6 +238,7 @@ describe("GET /api/v2/activity", () => {
       expect(entry.actor).toEqual({
         type: "user",
         user: { id: null, name: "Deleted user" },
+        client: null,
       });
     });
 
@@ -274,7 +298,11 @@ describe("GET /api/v2/activity", () => {
       expect(body.data.map(({ changes }) => changes)).toEqual([
         {
           visibility: "internal",
-          author: { type: "user", user: { id: "user_1", name: "Alex Moreau" } },
+          author: {
+            type: "user",
+            user: { id: "user_1", name: "Alex Moreau" },
+            client: null,
+          },
         },
         {
           visibility: "internal",

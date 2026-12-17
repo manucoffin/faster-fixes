@@ -88,13 +88,13 @@ A Reply is never refused because the Reviewer cannot be emailed: no address, ema
 }
 ```
 
-| `type`     | Who                           | Carries                  |
-| ---------- | ----------------------------- | ------------------------ |
-| `user`     | A Member, from the dashboard. | `user`: `id`, `name`     |
-| `reviewer` | The Reviewer of the Feedback. | `reviewer`: `id`, `name` |
-| `api`      | An API token.                 | `token`: `id`, `name`    |
+| `type`     | Who                                                        | Carries                            |
+| ---------- | ---------------------------------------------------------- | ---------------------------------- |
+| `user`     | A Member, from the dashboard or through an MCP connection. | `user`: `id`, `name`, and `client` |
+| `reviewer` | The Reviewer of the Feedback.                              | `reviewer`: `id`, `name`           |
+| `api`      | An API token.                                              | `token`: `id`, `name`              |
 
-When the record behind an author is gone, a deleted token or a Member who left the Organization, `id` is `null` and `name` is the name kept when the Comment was written. A deleted account shows as "Deleted user". The Actor schema also defines `tracker` and `system`: they name who changed a Feedback elsewhere, and never author a Comment.
+When the record behind an author is gone, a deleted token or a Member who left the Organization, `id` is `null` and `name` is the name kept when the Comment was written. A deleted account shows as "Deleted user". `client` is the MCP client a Member wrote through, such as `{ "name": "Claude Code" }`, and `null` for a Comment written in the dashboard. The Actor schema also defines `tracker` and `system`: they name who changed a Feedback elsewhere, and never author a Comment.
 
 The Reviewer never sees a token's name. A Reply written through the API is shown to them under the Organization's name.
 

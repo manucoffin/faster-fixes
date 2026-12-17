@@ -403,7 +403,11 @@ describe("publishWebhookEvent", () => {
       [
         "a Member",
         { kind: "user", userId: "user_1", name: "Alex Martin" },
-        { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+        {
+          type: "user",
+          user: { id: "user_1", name: "Alex Martin" },
+          client: null,
+        },
       ],
       [
         "an API token",
@@ -495,6 +499,38 @@ describe("publishWebhookEvent", () => {
       expect(snapshotOf(events, 2)).toMatchObject({
         id: "evt_1",
         actor: RELEASE_BOT,
+      });
+    });
+
+    it("names the MCP client of a Member in version 2 and leaves version 1 a plain user", async () => {
+      const { publish, events } = setup({
+        endpoints: [
+          buildEndpoint({ id: "endpoint_v1" }),
+          buildEndpoint({ id: "endpoint_v2", payloadVersion: 2 }),
+        ],
+      });
+
+      await publish({
+        ...statusChanged,
+        actor: "user",
+        changedBy: {
+          kind: "user",
+          userId: "user_1",
+          clientName: "Claude Code",
+          name: "Alex Martin",
+        },
+      });
+
+      expect(snapshotOf(events, 1)).toMatchObject({
+        data: { actor: "user" },
+      });
+      expect(JSON.stringify(snapshotOf(events, 1))).not.toContain(
+        "Claude Code",
+      );
+      expect(snapshotOf(events, 2)?.actor).toEqual({
+        type: "user",
+        user: { id: "user_1", name: "Alex Martin" },
+        client: { name: "Claude Code" },
       });
     });
 
@@ -611,6 +647,7 @@ describe("publishWebhookEvent", () => {
       const actor: ApiV2Actor = {
         type: "user",
         user: { id: "user_1", name: "Alex M." },
+        client: { name: "Claude Code" },
       };
       const { publish, events } = setup({
         endpoints: [
@@ -620,7 +657,11 @@ describe("publishWebhookEvent", () => {
           {
             comment: buildApiComment({
               visibility: "internal",
-              author: { type: "user", user: { id: "user_1", name: "Alex" } },
+              author: {
+                type: "user",
+                user: { id: "user_1", name: "Alex" },
+                client: { name: "Claude Code" },
+              },
             }),
             actor,
           },
@@ -802,7 +843,11 @@ describe("publishWebhookEvent", () => {
       });
 
       expect(events[0]?.snapshots[0]?.payload).toMatchObject({
-        actor: { type: "user", user: { id: "user_1", name: "Alex M." } },
+        actor: {
+          type: "user",
+          user: { id: "user_1", name: "Alex M." },
+          client: null,
+        },
         data: {
           feedback: { assignee: "member_2" },
           changes: { assignee: { from: null, to: "member_2" } },

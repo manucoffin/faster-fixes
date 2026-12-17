@@ -680,6 +680,7 @@ describe("updateFeedbackTriage", () => {
           actorTokenId: null,
           actorTracker: null,
           actorName: "Sam Lee",
+          actorClientName: null,
         },
       });
     });
@@ -752,6 +753,40 @@ describe("updateFeedbackTriage", () => {
         changedBy: { kind: "user", userId: "user_1", name: "Sam Lee" },
         changes: { assignee: { from: "member_3", to: "member_2" } },
       });
+    });
+
+    it("records and announces the MCP client a Member acted through", async () => {
+      const db = fakeDb(
+        { ...feedback, assigneeId: "member_3", assignee: robin },
+        [caller, alex],
+      );
+
+      await updateFeedbackTriage(
+        {
+          ...byMember,
+          actor: { ...byMember.actor, clientName: "Claude Code" },
+        },
+        db,
+      );
+
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: "feedback.assignee_changed",
+          actorUserId: "user_1",
+          actorName: "Sam Lee",
+          actorClientName: "Claude Code",
+        }),
+      });
+      expect(db.announce).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changedBy: {
+            kind: "user",
+            userId: "user_1",
+            clientName: "Claude Code",
+            name: "Sam Lee",
+          },
+        }),
+      );
     });
 
     it("announces an API token under its name", async () => {

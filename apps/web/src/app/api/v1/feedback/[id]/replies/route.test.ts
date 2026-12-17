@@ -191,6 +191,19 @@ describe("GET /api/v1/feedback/:id/replies", () => {
     expect(JSON.stringify(json)).not.toContain("CI token");
   });
 
+  it("names a Member who wrote through an MCP client, never the client", async () => {
+    commentTable.push(commentRow({ authorClientName: "Claude Code" }));
+
+    const { json } = await readReplies();
+
+    expect(json.replies).toEqual([
+      expect.objectContaining({
+        author: { kind: "team", name: "Alex Member" },
+      }),
+    ]);
+    expect(JSON.stringify(json)).not.toContain("Claude Code");
+  });
+
   it("names a Member by their current name, else the kept copy", async () => {
     commentTable.push(
       commentRow({ id: "comment_1", authorUser: { name: "Alex Renamed" } }),

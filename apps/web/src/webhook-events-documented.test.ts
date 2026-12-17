@@ -724,7 +724,7 @@ const version2Cases = {
       priority: "urgent",
     }),
     organizationId: ORGANIZATION_ID,
-    actor: { type: "user", user: MEMBER },
+    actor: { type: "user", user: MEMBER, client: null },
     event: {
       id: "evt_a4c6e8f0b2d14a6c8e0f2b4d6a8c0e2f",
       type: "feedback.updated",

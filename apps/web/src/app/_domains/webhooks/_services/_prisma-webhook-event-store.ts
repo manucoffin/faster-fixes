@@ -35,7 +35,8 @@ export function prismaWebhookEventStore(
     async readApiComment(input) {
       const read = await getPublishedApiComment(input);
       if (!read) return null;
-      const { kind, userId, reviewerId, tokenId, name } = read.authorColumns;
+      const { kind, userId, reviewerId, tokenId, name, clientName } =
+        read.authorColumns;
       const actor = toWebhookActor({
         actorKind: kind,
         actorUserId: userId,
@@ -43,6 +44,7 @@ export function prismaWebhookEventStore(
         actorTokenId: tokenId,
         actorTracker: null,
         actorName: name,
+        actorClientName: clientName,
       });
       // Every author kind of a Comment is an Actor kind.
       return actor && { comment: read.comment, actor };
@@ -58,6 +60,7 @@ export function prismaWebhookEventStore(
           actorTokenId: true,
           actorTracker: true,
           actorName: true,
+          actorClientName: true,
         },
       });
       return entry && toWebhookActor(entry);

@@ -88,6 +88,41 @@ describe("updateDeletedUserNameCopies", () => {
     });
   });
 
+  it("keeps the MCP client the deleted Comment's author wrote through", async () => {
+    const db = fakeDb([
+      {
+        id: "entry_1",
+        type: "feedback.comment_deleted",
+        data: {
+          visibility: "internal",
+          author: {
+            kind: "user",
+            id: "user_1",
+            name: "Alex Martin",
+            clientName: "Claude Code",
+          },
+        },
+      },
+    ]);
+
+    await updateDeletedUserNameCopies({ userId: "user_1" }, db);
+
+    expect(db.activityEntry.update).toHaveBeenCalledWith({
+      where: { id: "entry_1" },
+      data: {
+        data: {
+          visibility: "internal",
+          author: {
+            kind: "user",
+            id: "user_1",
+            name: "Deleted user",
+            clientName: "Claude Code",
+          },
+        },
+      },
+    });
+  });
+
   it("renames the User where an assignee change cites them, on either side", async () => {
     const alex = { id: "user_1", name: "Alex Martin" };
     const sam = { id: "user_2", name: "Sam Lee" };

@@ -126,7 +126,7 @@ function toChangedBy(
   name: string,
 ): FeedbackUpdate["changedBy"] {
   return writer.actor.kind === "user"
-    ? { kind: "user", userId: writer.actor.userId, name }
+    ? { ...writer.actor, name }
     : { kind: "api", apiTokenId: writer.actor.apiTokenId, name };
 }
 
