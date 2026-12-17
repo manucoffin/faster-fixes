@@ -46,6 +46,12 @@ const domainInput = ProjectDomainInput.describe(
   "The site the Widget is installed on, as a URL or a hostname. Stored lower case, without scheme, `www.`, port or path.",
 );
 
+const extraOriginsInput = z
+  .array(z.string())
+  .describe(
+    "Other hosts of the same website the Widget answers on, such as a staging site or the previews of a pull request, each as a URL or a hostname. An entry may hold one `*`, standing for one or more characters other than a dot: `mysite-*.vercel.app` covers every preview of a site. `*.vercel.app` is refused, as the label directly under the public suffix keeps a literal part. An entry the domain or its subdomains already cover is refused. At most 3, stored normalised.",
+  );
+
 function projectResult(project: Parameters<typeof serializeProject>[0]) {
   return {
     content: [
@@ -61,6 +67,7 @@ export const createProjectTool = defineMcpTool({
   name: "create_project",
   description: [
     "Creates a Project for a client site in the Organization. Only `name` and `domain` are required; each setting left out takes the dashboard's default.",
+    "Set `extra_origins` for the staging or preview hosts where the Widget must answer as well.",
     "Answers the whole Project as JSON, with its `id`, which the other tools take, and its `public_id`, which the Widget's Embed is configured with.",
   ].join(" "),
   operation: createProjectRoute,
@@ -71,6 +78,9 @@ export const createProjectTool = defineMcpTool({
     .object({
       name: nameInput,
       domain: domainInput,
+      extra_origins: extraOriginsInput
+        .optional()
+        .describe(`${extraOriginsInput.description} Empty when left out.`),
       ...projectSettingsInput,
     })
     .strict(),
@@ -81,7 +91,7 @@ export const createProjectTool = defineMcpTool({
 export const updateProjectTool = defineMcpTool({
   name: "update_project",
   description: [
-    "Changes a Project's name, domain or settings. Only the arguments sent change; the others are left as they are.",
+    "Changes a Project's name, domain, Extra origins or settings. Only the arguments sent change; the others are left as they are.",
     "A new domain keeps the Project's Feedback and Reviewers, and no Reviewer link stops working.",
     "Answers the whole Project as JSON.",
   ].join(" "),
@@ -95,6 +105,11 @@ export const updateProjectTool = defineMcpTool({
         .describe("The Project `id`, from `list_projects`."),
       name: nameInput.optional(),
       domain: domainInput.optional(),
+      extra_origins: extraOriginsInput
+        .optional()
+        .describe(
+          `${extraOriginsInput.description} Replaces the list whole, and \`[]\` empties it. A new domain that covers a stored entry is refused on that entry unless the corrected list comes with it.`,
+        ),
       ...projectSettingsInput,
     })
     .strict(),

@@ -28,6 +28,7 @@ type StoredProject = ReturnType<typeof projectRow>;
 type CreateData = {
   name: string;
   domain: string;
+  extraOrigins?: string[];
   publicId: string;
   sharedReview?: boolean;
   notifyReviewerOnReply?: boolean;
@@ -56,6 +57,7 @@ function fakeProjectTable() {
       publicId: data.publicId,
       name: data.name,
       domain: data.domain,
+      extraOrigins: data.extraOrigins ?? [],
       sharedReview: data.sharedReview ?? true,
       notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
       notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
@@ -157,6 +159,7 @@ describe("create_project", () => {
       public_id: expect.stringMatching(/^proj_/),
       name: "Marketing site",
       domain: "acme.com",
+      extra_origins: [],
       widget_enabled: false,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -182,6 +185,41 @@ describe("create_project", () => {
     const [text] = texts(result);
     expect(text).toContain("Code: validation_failed");
     expect(text).toContain("- `domain`: Enter a valid domain");
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
+  it("creates the Project with its Extra origins, normalised", async () => {
+    const result = await callTool("create_project", {
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: [
+        "https://Staging-Agency.com/review",
+        "mysite-*.vercel.app",
+      ],
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
+      extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
+    });
+  });
+
+  it("names each refused Extra origin and creates nothing", async () => {
+    const result = await callTool("create_project", {
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: ["*.vercel.app", "staging-agency.com", "app.acme.com"],
+    });
+
+    expect(result.isError).toBe(true);
+    const [text] = texts(result);
+    expect(text).toContain("Code: validation_failed");
+    expect(text).toMatch(
+      /- `extra_origins\.0`: `\*\.vercel\.app` is too broad.*\(`wildcard_too_broad`\)/,
+    );
+    expect(text).toMatch(
+      /- `extra_origins\.2`: `app\.acme\.com` is already an Allowed origin.*\(`covered_by_domain`\)/,
+    );
     expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
   });
 
@@ -236,6 +274,35 @@ describe("update_project", () => {
       created_at: "2026-09-14T08:00:00.000Z",
       updated_at: UPDATED_AT,
     });
+  });
+
+  it("replaces the Extra origins and answers them with the Project", async () => {
+    const result = await callTool("update_project", {
+      project_id: PROJECT_ID,
+      extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
+      extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
+    });
+  });
+
+  it("names each refused Extra origin and changes nothing", async () => {
+    const result = await callTool("update_project", {
+      project_id: PROJECT_ID,
+      extra_origins: ["not a host", "staging-agency.com", "mysite.*"],
+    });
+
+    expect(result.isError).toBe(true);
+    const [text] = texts(result);
+    expect(text).toMatch(
+      /- `extra_origins\.0`: `not a host` is not a host.*\(`invalid_host`\)/,
+    );
+    expect(text).toMatch(
+      /- `extra_origins\.2`: `mysite\.\*` is too broad.*\(`wildcard_too_broad`\)/,
+    );
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
   });
 
   it("updates a covered Project for a restricted token", async () => {

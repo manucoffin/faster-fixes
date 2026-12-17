@@ -24,6 +24,7 @@ const FREE_PROJECTS_CEILING = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
 type CreateData = {
   name: string;
   domain: string;
+  extraOrigins?: string[];
   publicId: string;
   apiKeyHash: string;
   organizationId: string;
@@ -46,7 +47,7 @@ function fakeProjectCreate() {
       publicId: data.publicId,
       name: data.name,
       domain: data.domain,
-      extraOrigins: [],
+      extraOrigins: data.extraOrigins ?? [],
       sharedReview: data.sharedReview ?? true,
       notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
       notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
@@ -156,7 +157,80 @@ describe("POST /api/v2/projects", () => {
     expect(second.status).toBe(201);
   });
 
+  it("stores the Extra origins sent, normalised and without duplicates", async () => {
+    const response = await post({
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: [
+        "https://www.Staging-Agency.com/review",
+        "mysite-*.vercel.app",
+        "staging-agency.com:8443",
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
+    });
+  });
+
+  it("checks the Extra origins against the domain sent with them", async () => {
+    const response = await post({
+      name: "Agency staging",
+      domain: "agency.com",
+      extra_origins: ["staging-agency.com", "client.agency.com"],
+    });
+
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody;
+    expect(problem.errors).toEqual([
+      {
+        pointer: "#/extra_origins/1",
+        code: "covered_by_domain",
+        detail: expect.stringContaining("`client.agency.com`"),
+      },
+    ]);
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
+  it("points at every faulty Extra origin with the codes of an update, and creates nothing", async () => {
+    const response = await post({
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: [
+        "not a host",
+        "*.vercel.app",
+        "a.agency.com",
+        "b.agency.com",
+        "c.agency.com",
+        "d.agency.com",
+      ],
+    });
+
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody;
+    expect(problem.code).toBe("validation_failed");
+    expect(
+      problem.errors?.map(({ pointer, code }) => ({ pointer, code })),
+    ).toEqual([
+      { pointer: "#/extra_origins/0", code: "invalid_host" },
+      { pointer: "#/extra_origins/1", code: "wildcard_too_broad" },
+      { pointer: "#/extra_origins/5", code: "too_big" },
+    ]);
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
   it.each([
+    [
+      "`null` on extra_origins",
+      { name: "Site", domain: "acme.com", extra_origins: null },
+      "#/extra_origins",
+    ],
+    [
+      "an Extra origin that is not text",
+      { name: "Site", domain: "acme.com", extra_origins: [42] },
+      "#/extra_origins/0",
+    ],
     ["an invalid domain", { name: "Site", domain: "not a domain" }, "#/domain"],
     ["a missing domain", { name: "Site" }, "#/domain"],
     ["a blank name", { name: "  ", domain: "acme.com" }, "#/name"],
