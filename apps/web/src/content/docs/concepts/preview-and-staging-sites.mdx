@@ -55,7 +55,7 @@ An IP address, a single label and `localhost` are refused, as for the domain. Tw
 | Netlify          | `deploy-preview-42--mysite.netlify.app`, `main--mysite.netlify.app`     | `*--mysite.netlify.app`      |
 | Cloudflare Pages | `4f2a9c1e.mysite.pages.dev`, `main.mysite.pages.dev`                    | `*.mysite.pages.dev`         |
 
-Replace `mysite` with your project's name on the host, and `myteam` with your Vercel team's slug. Keep as much of the name as the host generates: on Vercel, `mysite-*.vercel.app` also covers a project of another team whose name starts with `mysite-`. The ceiling of 3 is a guard, and a [Reviewer token](/docs/concepts/reviewer-tokens) is still required to read or post anything, but the narrower pattern is the better one.
+Replace `mysite` with your project's name on the host, and `myteam` with your Vercel team's slug. Keep as much of the name as the host generates: on Vercel, `mysite-*.vercel.app` also covers a project of another team whose name starts with `mysite-`. The ceiling of 3 is a guard, and a [Reviewer token](/docs/concepts/reviewer-tokens) is still required to read or post anything unless you open the origin, but the narrower pattern is the better one.
 
 A preview on a custom domain, such as `pr-42.preview.acme.com`, is a subdomain of `acme.com` and needs no Extra origin.
 
@@ -72,6 +72,10 @@ The link is the URL you pasted, with the Reviewer's token added: its path, query
 ### Each new preview needs a link
 
 The browser keeps the Reviewer token per origin: once a Reviewer opens their link on `mysite-git-main-myteam.vercel.app`, the Widget recognises them there, and only there. Every preview has its own host, so a Reviewer who moves to the preview of the next pull request opens a link for that preview once. The same holds when the site goes live on its domain: they open the usual link once.
+
+## Let anyone give Feedback on a preview
+
+A link per Reviewer and per preview suits a client you invited. When the URL people really open is the bare preview URL, from a deployment bot's comment or a chat, open the preview instead: on an **Open origin**, the Widget shows to every visitor, who gives their name with their first Feedback. One pattern, such as `mysite-git-*-myteam.vercel.app`, opens every future preview. Open origins come with the Pro and Agency Plans. See [Open origins](/docs/concepts/open-origins).
 
 ## Feedback posted on a preview
 
@@ -94,4 +98,6 @@ When the Widget does not appear on a site, open the browser's developer tools. A
 - the `public_id` in the site's Embed: it must be the one of this Project, not another Project's;
 - that the entry was saved with **Update**.
 
-When the Widget does not appear and sends no request at all, the browser holds no Reviewer token for this host: the Widget stays hidden for a visitor who is not a Reviewer. Open a link for this URL, as in [Send a Reviewer to a preview](#send-a-reviewer-to-a-preview).
+When the Widget does not appear and sends only one request, `GET /widget/visitor`, answered `{ "open": false }`, the browser holds no Reviewer token for this host, and the host is not an [Open origin](/docs/concepts/open-origins): the Widget stays hidden for a visitor who is not a Reviewer. Open a link for this URL, as in [Send a Reviewer to a preview](#send-a-reviewer-to-a-preview), or open the origin. The browser may keep that answer for five minutes, so reload after that time once you have opened it.
+
+A browser that holds a token shows no Widget either when `GET /widget/config` answers with `reviewer` set to `deactivated`, or to `unknown` off an Open origin: the token belongs to a deactivated Reviewer, was replaced or deleted, or was made by the browser on an Open origin and is used elsewhere. Open a new link for this URL.

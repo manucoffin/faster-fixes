@@ -27,7 +27,7 @@ Call `initFasterFixes` in the script of your root layout:
 {@render children()}
 ```
 
-Get your Project ID in [Project Settings](https://faster-fixes.com/settings). The widget only shows for Reviewers who opened your site through their review link. See [Reviewer Tokens](/docs/concepts/reviewer-tokens).
+Get your Project ID in [Project Settings](https://faster-fixes.com/settings). The widget only shows for Reviewers who opened your site through their review link, and for every visitor of an [Open origin](/docs/concepts/open-origins). See [Reviewer Tokens](/docs/concepts/reviewer-tokens).
 
 Call `initFasterFixes` once, in a single root component, during its initialization: at the top level of its script, not in `onMount` or an event handler. The widget mounts for every component under that root and is removed when the root is destroyed. A second call under the same root is ignored.
 

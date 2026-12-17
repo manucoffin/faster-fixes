@@ -44,7 +44,7 @@ describe("PLAN_FEATURES", () => {
     expect(labels.filter((label) => /transcri/i.test(label))).toEqual([]);
   });
 
-  it("lists webhooks on Pro only, the one line linking to the docs", () => {
+  it("links webhooks on Pro and open origins on the paid Plans to the docs", () => {
     const linked = PLANS.flatMap((plan) =>
       PLAN_FEATURES[plan]
         .filter(({ href }) => href !== undefined)
@@ -54,8 +54,18 @@ describe("PLAN_FEATURES", () => {
     expect(linked).toEqual([
       {
         plan: SubscriptionPlanName.Pro,
+        label: "3 open origins per project",
+        href: "/docs/concepts/open-origins",
+      },
+      {
+        plan: SubscriptionPlanName.Pro,
         label: "Webhooks",
         href: "/docs/webhooks/overview",
+      },
+      {
+        plan: SubscriptionPlanName.Agency,
+        label: "10 open origins per project",
+        href: "/docs/concepts/open-origins",
       },
     ]);
   });

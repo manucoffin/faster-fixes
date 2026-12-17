@@ -177,11 +177,12 @@ function narratedRecordingFeature(plan: SubscriptionPlanName) {
 }
 
 /** A paid Plan's Open origins line: its ceiling per Project. */
-function openOriginsFeature(plan: SubscriptionPlanName) {
+function openOriginsFeature(plan: SubscriptionPlanName): PlanFeature {
   return {
     id: "open_origins",
     label: `${PLAN_LIMITS[plan].openOriginsPerProject} open origins per project`,
     highlighted: false,
+    href: "/docs/concepts/open-origins",
   };
 }
 

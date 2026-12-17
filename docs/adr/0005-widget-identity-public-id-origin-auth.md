@@ -44,7 +44,7 @@ Two decisions of the public API redesign (issue #722) change the rule above. It 
 
 **Open origins.** A Project can list **Open origins**: Allowed origins where anyone can give Feedback without a Reviewer token.
 
-- **On an Open origin the origin match is the only gate.** "The gate on Feedback access is the Reviewer token" no longer holds there: a visitor becomes a Reviewer at their first Feedback, identified by a secret their browser holds.
+- **On an Open origin the origin match is the only gate.** "The gate on Feedback access is the Reviewer token" no longer holds there: a visitor becomes a Reviewer at their first Feedback, identified by a secret their browser holds. An Open origin is therefore public: the origin match keeps other sites' pages from embedding the Widget, but a script outside a browser can send any `Origin`, so anyone can read and write there what a visitor can.
 - An entry must fall inside the Allowed origins, with the grammar of Extra origins and no implied subdomains. A request must be both allowed and open.
 - Origins are opened, not a link. A secret link modelled on the Share link was rejected: the URL people click is the bare preview URL, and a link would have to be rebuilt for every new preview host.
 - The guards are a confirmation in the dashboard, limits per IP address, a separate budget for open submissions, and Member actions (deactivate a Reviewer, delete all their Feedback, close the origin). No CAPTCHA and no moderation queue.

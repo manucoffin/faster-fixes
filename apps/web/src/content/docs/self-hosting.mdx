@@ -69,6 +69,17 @@ Ports are bound to localhost only. Put a reverse proxy that terminates TLS in fr
 
 The Inngest dashboard listens on `127.0.0.1:8288` and has no authentication. Open it through an SSH tunnel, for example `ssh -L 8288:localhost:8288 your-server`, rather than exposing it.
 
+### The client's address
+
+The limits of [Open origins](/docs/concepts/open-origins) count each visitor by their IP address, read from the first entry of `X-Forwarded-For`, else from `X-Real-IP`. The proxy must set that header itself, from the address it received the connection from, rather than append to what the client sent: a client can send any `X-Forwarded-For`, and an appended value leaves theirs first, so the limits per address could be bypassed. On nginx:
+
+```nginx
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Real-IP $remote_addr;
+```
+
+Not `$proxy_add_x_forwarded_for`, which appends. Caddy replaces the header by default, unless `trusted_proxies` names where the client comes from. Without either header, the limits per address are skipped and only those per Project apply. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
+
 ### Data volumes
 
 Compose prefixes each volume name with `faster-fixes_`.
@@ -386,6 +397,12 @@ After the first deploy:
 Your instance is now ready. Point your clients' widgets at `NEXT_PUBLIC_FF_API_ORIGIN` and connect your AI coding agent via the [MCP server](/docs/mcp/setup).
 
 ## Upgrade notes
+
+### Open origins
+
+Upgrade the instance before the Widget on your sites. A Widget that knows Open origins asks the instance, on each page load of a visitor without a Reviewer token, whether the origin is open. An older instance answers `404`, and the Widget then shows nothing, as before, so nothing breaks, but no Open origin can work until the instance is upgraded.
+
+Open origins have no ceiling on a self-hosted instance, and the same limits as on the cloud. Check that your proxy sets [the client's address](#the-clients-address) first.
 
 ### The end of REST API v1
 
