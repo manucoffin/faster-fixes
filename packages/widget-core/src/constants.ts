@@ -138,7 +138,33 @@ export type Labels = {
   statusInProgress: string;
   statusResolved: string;
   statusArchived: string;
+  // The Replies under the Feedback's card, and the lines standing in for them.
+  repliesTitle: string;
+  noReplies: string;
+  repliesLoading: string;
+  repliesFailed: string;
+  // When a Reply was written, beside its author's name ("3 hours ago").
+  replyTime: (date: Date) => string;
 };
+
+const RELATIVE_UNITS = [
+  ["year", 365 * 86_400],
+  ["month", 30 * 86_400],
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+] as const;
+
+/** How long before `now` the date was, in the largest whole unit. */
+function formatRelativeTime(date: Date, now: Date) {
+  const seconds = (now.getTime() - date.getTime()) / 1000;
+  for (const [unit, size] of RELATIVE_UNITS) {
+    const count = Math.floor(seconds / size);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  }
+  // Under a minute, or a date ahead of a slow device's clock.
+  return "just now";
+}
 
 function formatNarratedDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -241,6 +267,11 @@ export const DEFAULT_LABELS: Labels = {
   statusInProgress: "In Progress",
   statusResolved: "Resolved",
   statusArchived: "Archived",
+  repliesTitle: "Replies",
+  noReplies: "No replies yet.",
+  repliesLoading: "Loading replies…",
+  repliesFailed: "The replies could not be loaded.",
+  replyTime: (date) => formatRelativeTime(date, new Date()),
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

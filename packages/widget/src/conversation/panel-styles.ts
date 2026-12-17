@@ -78,6 +78,58 @@ export const CONVERSATION_CSS = `
     margin: 4px 0 0;
   }
 
+  .replies-line {
+    margin: 14px 0 10px;
+    color: #71717a;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .replies > .action {
+    display: block;
+    margin: 0 auto;
+  }
+
+  .replies-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .reply {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 82%;
+    margin-bottom: 10px;
+  }
+
+  .reply[data-author="reviewer"] {
+    align-items: flex-end;
+    margin-left: auto;
+  }
+
+  .reply-meta {
+    margin: 0 4px 3px;
+    color: #71717a;
+    font-size: 11px;
+  }
+
+  .reply-body {
+    margin: 0;
+    padding: 8px 11px;
+    border-radius: 14px;
+    background-color: #27272a;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .reply[data-author="reviewer"] .reply-body {
+    background-color: var(--ff-accent);
+    color: #fff;
+  }
+
   @keyframes ff-conversation-in {
     from { transform: translateX(12px); opacity: 0; }
     to { transform: translateX(0); opacity: 1; }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_LABELS } from "./constants.js";
 
@@ -127,5 +127,39 @@ describe("DEFAULT_LABELS.attachmentResized", () => {
     expect(DEFAULT_LABELS.attachmentResized("photo.jpg", "9.2 MB")).toBe(
       "photo.jpg was resized from 9.2 MB to fit the 4 MB limit.",
     );
+  });
+});
+
+describe("replyTime", () => {
+  const now = new Date("2026-12-17T12:00:00Z");
+  const before = (seconds: number) => new Date(now.getTime() - seconds * 1000);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [0, "just now"],
+    [59, "just now"],
+    [60, "1 minute ago"],
+    [125, "2 minutes ago"],
+    [3_600, "1 hour ago"],
+    [3 * 3_600 + 59 * 60, "3 hours ago"],
+    [86_400, "1 day ago"],
+    [6 * 86_400, "6 days ago"],
+    [45 * 86_400, "1 month ago"],
+    [400 * 86_400, "1 year ago"],
+    [800 * 86_400, "2 years ago"],
+  ])("states a Reply written %s seconds ago as %j", (seconds, line) => {
+    expect(DEFAULT_LABELS.replyTime(before(seconds))).toBe(line);
+  });
+
+  it("states a date ahead of the device's clock as just now", () => {
+    expect(DEFAULT_LABELS.replyTime(before(-120))).toBe("just now");
   });
 });

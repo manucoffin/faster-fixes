@@ -178,15 +178,20 @@ The paperclip of the comment form, the files it adds and the Pin's Attachments h
 
 ### Conversation labels
 
-A Pin of the Reviewer's own Feedback, or its row in the list, opens a panel docked on the widget's side. Its header shows the Feedback's Status in the words of the Feedback page.
+A Pin of the Reviewer's own Feedback, or its row in the list, opens a panel docked on the widget's side. Its header shows the Feedback's Status in the words of the Feedback page. The Replies show under the Feedback, read each time the panel opens.
 
-| Key                 | Default           | Used for                                                     |
-| ------------------- | ----------------- | ------------------------------------------------------------ |
-| `conversationTitle` | `"Your feedback"` | Accessible name of the panel, and title of the Feedback card |
-| `statusNew`         | `"New"`           | Status in the panel's header                                 |
-| `statusInProgress`  | `"In Progress"`   | Status in the panel's header                                 |
-| `statusResolved`    | `"Resolved"`      | Status in the panel's header                                 |
-| `statusArchived`    | `"Archived"`      | Status in the panel's header                                 |
+| Key                 | Default                                    | Used for                                                     |
+| ------------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| `conversationTitle` | `"Your feedback"`                          | Accessible name of the panel, and title of the Feedback card |
+| `statusNew`         | `"New"`                                    | Status in the panel's header                                 |
+| `statusInProgress`  | `"In Progress"`                            | Status in the panel's header                                 |
+| `statusResolved`    | `"Resolved"`                               | Status in the panel's header                                 |
+| `statusArchived`    | `"Archived"`                               | Status in the panel's header                                 |
+| `repliesTitle`      | `"Replies"`                                | Line above the Replies, and accessible name of their list    |
+| `noReplies`         | `"No replies yet."`                        | Line under a Feedback nobody answered                        |
+| `repliesLoading`    | `"Loading replies…"`                       | Line while the Replies are read                              |
+| `repliesFailed`     | `"The replies could not be loaded."`       | Line when the Replies cannot be read, above Retry            |
+| `replyTime`         | `(date) => "just now"`, `"3 hours ago"`, … | Time beside a Reply's author; the exact date shows on hover  |
 
 ## Color
 

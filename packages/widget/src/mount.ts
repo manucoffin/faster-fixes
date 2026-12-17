@@ -358,6 +358,16 @@ export function mountWidget({
         position: options.position,
         toolbar: toolbar.element,
         createCloseIcon: () => createIcon(document, "close", 14),
+        loadReplies: async (feedbackId) => {
+          const { getReplies } = client;
+          if (!getReplies) return [];
+          const { replies } = await getReplies.call(
+            client,
+            feedbackId,
+            reviewerToken,
+          );
+          return replies;
+        },
         onClose: () => pinLayer.setActive(null),
       });
       closePinPopover();

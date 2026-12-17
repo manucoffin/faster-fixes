@@ -1,6 +1,11 @@
 // What the Widget knows of the conversation file. Types only, so importing
 // them never pulls the panel into the script every visitor downloads.
-import type { FeedbackItem, Labels, WidgetPosition } from "@fasterfixes/core";
+import type {
+  FeedbackItem,
+  Labels,
+  Reply,
+  WidgetPosition,
+} from "@fasterfixes/core";
 
 export type ConversationPanelInput = {
   document: Document;
@@ -15,6 +20,8 @@ export type ConversationPanelInput = {
    * file does not carry them a second time.
    */
   createCloseIcon: () => SVGSVGElement;
+  /** Reads the Feedback's Replies, oldest first, through the Reviewer's token. */
+  loadReplies: (feedbackId: string) => Promise<readonly Reply[]>;
   /** The panel closed on its own: its close control, Escape, or its Feedback gone. */
   onClose: () => void;
 };

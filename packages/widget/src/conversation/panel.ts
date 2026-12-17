@@ -4,6 +4,7 @@ import { pagePath, rowLabel } from "../feedback-list.js";
 import type { ConversationPanel, ConversationPanelInput } from "./contract.js";
 import { CONVERSATION_CSS } from "./panel-styles.js";
 import { placePanel } from "./placement.js";
+import { createRepliesSection } from "./replies.js";
 import { describeStatus } from "./status.js";
 
 const styled = new WeakSet<ShadowRoot>();
@@ -29,6 +30,7 @@ export function createConversationPanel({
   position,
   toolbar,
   createCloseIcon,
+  loadReplies,
   onClose,
 }: ConversationPanelInput): ConversationPanel {
   adoptStyles(container);
@@ -67,13 +69,39 @@ export function createConversationPanel({
   const description = document.createElement("p");
   description.className = "comment";
   card.append(cardTitle, description);
-  scroll.append(card);
+  const replies = createRepliesSection(document, labels, () => {
+    // The Retry control leaves the page; the focus stays in the panel.
+    panel.focus();
+    readReplies();
+  });
+  scroll.append(card, replies.element);
   panel.append(header, scroll);
 
   let item: FeedbackItem | null = null;
   let returnFocus: (() => void) | null = null;
   let listening: AbortController | null = null;
   let observer: ResizeObserver | null = null;
+  // Counts the reads, the openings and the closings: an answer for a read
+  // since superseded, or for a panel closed or moved on, is dropped.
+  let repliesRequest = 0;
+
+  function readReplies() {
+    if (!item) return;
+    const request = ++repliesRequest;
+    replies.showLoading();
+    loadReplies(item.id).then(
+      (list) => {
+        if (request !== repliesRequest) return;
+        replies.show(list);
+        // Opens on the latest Reply, or on the Feedback when there is none.
+        scroll.scrollTop = list.length > 0 ? scroll.scrollHeight : 0;
+      },
+      () => {
+        if (request !== repliesRequest) return;
+        replies.showFailed();
+      },
+    );
+  }
 
   function render() {
     if (!item) return;
@@ -101,6 +129,7 @@ export function createConversationPanel({
   }
 
   function close() {
+    repliesRequest++;
     listening?.abort();
     listening = null;
     observer?.disconnect();
@@ -139,6 +168,7 @@ export function createConversationPanel({
       observer = new ResizeObserver(place);
       observer.observe(toolbar);
       scroll.scrollTop = 0;
+      readReplies();
       panel.focus();
     },
     dismiss,

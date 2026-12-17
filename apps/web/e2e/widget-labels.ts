@@ -77,6 +77,10 @@ export const LABEL_OVERRIDES: TextLabels = {
   statusInProgress: "En cours",
   statusResolved: "Résolu",
   statusArchived: "Archivé",
+  repliesTitle: "Réponses",
+  noReplies: "Pas encore de réponse.",
+  repliesLoading: "Chargement des réponses…",
+  repliesFailed: "Les réponses n'ont pas pu être chargées.",
 };
 
 /**
@@ -98,6 +102,7 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   attachmentResized: "Redimensionné : ",
   attachmentGifTooLarge: "GIF trop lourd : ",
   attachmentResizeFailed: "Non redimensionné : ",
+  replyTime: "Écrit : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 
