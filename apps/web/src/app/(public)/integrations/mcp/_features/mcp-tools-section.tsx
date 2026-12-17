@@ -13,7 +13,7 @@ type Tool = {
 const tools: Tool[] = [
   {
     name: "list_feedbacks",
-    body: "Fetch the feedback of every project the token covers, or of one. Filter by status, page URL or reviewer, and start with the people awaiting a reply. Each item comes as agent-readable Markdown with the full repro bundle.",
+    body: "Fetch the feedback of every project the agent reaches, or of one. Filter by status, page URL or reviewer, and start with the people awaiting a reply. Each item comes as agent-readable Markdown with the full repro bundle.",
     code: 'list_feedbacks(\n  status="new",\n  sort="-awaiting_reply_since"\n)',
   },
   {

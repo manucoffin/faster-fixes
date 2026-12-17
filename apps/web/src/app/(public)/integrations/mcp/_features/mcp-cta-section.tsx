@@ -12,8 +12,8 @@ export function McpCtaSection() {
             Let your agent close the feedback loop
           </h2>
           <p className="mt-4 text-lg text-muted-foreground md:text-xl">
-            Create a token, add the server in one command, and fix client
-            feedback without leaving your editor.
+            Add the server in one command, sign in, and fix client feedback
+            without leaving your editor.
           </p>
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">

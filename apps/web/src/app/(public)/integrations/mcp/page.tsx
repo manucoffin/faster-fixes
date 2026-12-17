@@ -30,7 +30,7 @@ const description =
 const ogImageAlt =
   "FasterFixes MCP server: an AI coding agent fetching client feedback with a full repro bundle";
 const datePublished = "2026-06-03T00:00:00.000Z";
-const dateModified = "2026-12-16T00:00:00.000Z";
+const dateModified = "2026-12-17T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {

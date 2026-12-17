@@ -2,32 +2,20 @@ import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 
-type SetupStep = { label: string; body: string; content?: ReactNode };
+type SetupStep = { label: string; body: string };
+
+const linkClassName =
+  "text-foreground underline underline-offset-4 hover:no-underline";
 
 export const mcpSetupSteps: SetupStep[] = [
   {
-    label: "Create an API token",
-    body: "On the Integrations page in your Faster Fixes account, create an API token under API tokens and grant the scopes the agent needs. The agent sees only the tools those scopes allow.",
-    content: (
-      <p className="mt-2 leading-relaxed text-muted-foreground">
-        On the{" "}
-        <Link
-          href={"/integrations" as Route}
-          className="text-foreground underline underline-offset-4 hover:no-underline"
-        >
-          Integrations page
-        </Link>{" "}
-        in your Faster Fixes account, create an API token under API tokens and
-        grant the scopes the agent needs. The agent sees only the tools those
-        scopes allow.
-      </p>
-    ),
+    label: "Add the server's URL",
+    body: "Add the server's URL to Claude Code, a Claude app or VS Code, and install nothing. A project is optional: without one, the agent covers every project of your organization.",
   },
   {
-    label: "Add the server to your agent",
-    body: "Point your agent at the server's URL with the token, and install nothing. A project is optional: without one, the agent covers every project the token reaches. Clients that only launch a local process use the npm bridge. The setup docs cover each client.",
+    label: "Sign in and choose what it may do",
+    body: "Your client opens Faster Fixes in the browser. Sign in, pick the organization, and check what the agent may do. It acts as you, within your role.",
   },
   {
     label: "Fetch, fix, resolve",
@@ -36,8 +24,7 @@ export const mcpSetupSteps: SetupStep[] = [
 ];
 
 const installCommand = `claude mcp add --transport http faster-fixes \\
-  https://www.faster-fixes.com/api/mcp \\
-  --header "Authorization: Bearer ff_api_xxx"`;
+  https://www.faster-fixes.com/api/mcp`;
 
 export function McpHowItWorksSection() {
   return (
@@ -63,11 +50,9 @@ export function McpHowItWorksSection() {
               </span>
               <div>
                 <h3 className="font-semibold">{step.label}</h3>
-                {step.content ?? (
-                  <p className="mt-2 leading-relaxed text-muted-foreground">
-                    {step.body}
-                  </p>
-                )}
+                <p className="mt-2 leading-relaxed text-muted-foreground">
+                  {step.body}
+                </p>
               </div>
             </li>
           ))}
@@ -80,6 +65,18 @@ export function McpHowItWorksSection() {
           <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm text-muted-foreground">
             <code>{installCommand}</code>
           </pre>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Then run <code>/mcp</code> in Claude Code and sign in. Autonomous
+            agents, CI, and clients that cannot sign in, such as Cursor and
+            Windsurf,{" "}
+            <Link
+              href={"/docs/mcp/setup#connect-with-an-api-token" as Route}
+              className={linkClassName}
+            >
+              connect with an API token
+            </Link>
+            .
+          </p>
         </div>
 
         <div className="mt-10 flex justify-center">

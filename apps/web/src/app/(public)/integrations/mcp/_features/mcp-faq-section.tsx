@@ -28,27 +28,47 @@ export const mcpFaqs: RichFaqItem[] = [
   {
     question: "Which AI coding agents does the MCP server support?",
     answer:
-      "Claude Code, Cursor, Windsurf, VS Code (GitHub Copilot), Zed, Codex, Gemini CLI, and any other agent that speaks the Model Context Protocol. A client that connects to a URL reaches the server over HTTP with your API token and installs nothing. A client that only launches a local process uses the @fasterfixes/mcp bridge over stdio.",
+      "Claude Code, the Claude apps, VS Code (GitHub Copilot), Cursor, Windsurf, Codex, Gemini CLI, Zed, and any other agent that speaks the Model Context Protocol. A client that connects to a URL reaches the server over HTTP and installs nothing. A client that only launches a local process uses the @fasterfixes/mcp bridge over stdio, with an API token.",
+  },
+  {
+    question: "Do I need an API token?",
+    answer:
+      "Not with Claude Code, the Claude apps or VS Code. You paste the server's URL, sign in to Faster Fixes in the browser, and choose what the client may do. This is an MCP connection: it acts as you, with your role, and any member can set one up. An API token is for autonomous agents, CI, scripts, the bridge, and the clients that cannot sign in this way, such as Cursor, Windsurf, Codex, Gemini CLI and Zed. An owner or admin creates it.",
+    content: (
+      <p className="text-lg text-muted-foreground md:text-xl">
+        Not with Claude Code, the Claude apps or VS Code. You paste the
+        server&apos;s URL, sign in to Faster Fixes in the browser, and choose
+        what the client may do. This is an{" "}
+        <DocLink href={"/docs/concepts/mcp-connections" as Route}>
+          MCP connection
+        </DocLink>
+        : it acts as you, with your role, and any member can set one up. An{" "}
+        <DocLink href={"/docs/concepts/api-tokens" as Route}>API token</DocLink>{" "}
+        is for autonomous agents, CI, scripts, the bridge, and the clients that
+        cannot sign in this way, such as Cursor, Windsurf, Codex, Gemini CLI and
+        Zed. An owner or admin creates it.
+      </p>
+    ),
   },
   {
     question: "Do I have to set a project?",
     answer:
-      "No. Without a project, the agent works across every project the token covers, and each feedback item names its project. In the repository of one client, add ?project= to the server's URL, or set FASTER_FIXES_PROJECT for the bridge, so the agent reads that client's feedback first. It is a default, not a restriction: to keep an agent out of other projects, restrict the token.",
+      "No. Without a project, the agent works across every project it reaches: every project of your organization when you sign in, those the token covers with an API token. Each feedback item names its project. In the repository of one client, add ?project= to the server's URL, or set FASTER_FIXES_PROJECT for the bridge, so the agent reads that client's feedback first. It is a default, not a restriction: to keep an agent out of other projects, give it a token restricted to them.",
   },
   {
     question: "Do my clients need an account to use the MCP server?",
     answer:
-      "No. The MCP server uses an API token of your organization, which you can restrict to the projects the agent works on. Clients never touch the agent or the token. They only use the Faster Fixes feedback widget on your site.",
+      "No. The agent connects as a member of your organization, or with an API token of your organization. Clients never touch the agent or its access. They only use the Faster Fixes feedback widget on your site. A reply your agent writes reaches them under your name, with no mention of the agent.",
   },
   {
     question: "Can I point the MCP server at a self-hosted instance?",
     answer:
-      "Yes. A self-hosted instance serves the MCP server at /api/mcp on its own address, with no extra process or setting. Connect your agent to that URL, or set FASTER_FIXES_URL for the bridge, and the agent works against your own deployment with the tools of your instance's version.",
+      "Yes. A self-hosted instance serves the MCP server at /api/mcp on its own address, with no extra process or setting. Connect your agent to that URL, or set FASTER_FIXES_URL for the bridge, and the agent works against your own deployment with the tools of your instance's version. Signing in needs the instance on HTTPS or localhost, and the instance must reach the domain of each client that signs in. A hosted client, such as a Claude app, must also reach the instance from the internet. On plain HTTP, or on a private network a hosted client cannot reach, use an API token.",
   },
   {
     question: "Is the MCP server available on the free plan?",
     answer:
-      "Yes. API tokens and every tool are available on every plan, including the free Community edition. Each tool call counts against your plan's request budget, and bulk create is capped at your plan's feedback limit.",
+      "Yes. MCP connections, API tokens and every tool come with every plan, including the free Community edition. Each tool call counts against your organization's request budget, however many members connect, and bulk create is capped at your plan's feedback limit.",
   },
   {
     question: "How do I migrate existing feedback from another tool?",

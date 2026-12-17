@@ -10,11 +10,11 @@ import Link from "next/link";
 const guarantees = [
   {
     title: "Scoped per capability",
-    body: "The agent sees only the tools its token's scopes allow, and only the projects the token covers. Replying to a client is a permission of its own. No tool deletes anything.",
+    body: "The agent sees only the tools you allowed when you signed in, never more than your role permits, or those its token's scopes allow. Replying to a client is a permission of its own. No tool deletes anything.",
   },
   {
     title: "Revoke instantly",
-    body: "Tokens are revoked from the dashboard with no redeploy. If a token leaks or an agent misbehaves, you cut access in one click.",
+    body: "End an MCP connection or revoke a token from the dashboard, with no redeploy. If a machine is lost or an agent misbehaves, you cut access in one click.",
   },
   {
     title: "Capped and rate-limited",
@@ -28,7 +28,7 @@ export function McpSecuritySection() {
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-2xl text-center">
           <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Token scopes and security
+            Permissions and security
           </p>
           <h2 className="text-3xl font-bold md:text-4xl">
             You decide what the agent can touch
@@ -51,12 +51,19 @@ export function McpSecuritySection() {
         <p className="mx-auto mt-8 max-w-2xl text-center text-muted-foreground">
           Full details in the{" "}
           <Link
+            href={"/docs/concepts/mcp-connections" as Route}
+            className="text-foreground underline underline-offset-4 hover:no-underline"
+          >
+            MCP connections
+          </Link>{" "}
+          and{" "}
+          <Link
             href={"/docs/concepts/api-tokens" as Route}
             className="text-foreground underline underline-offset-4 hover:no-underline"
           >
-            API tokens docs
-          </Link>
-          .
+            API tokens
+          </Link>{" "}
+          docs.
         </p>
       </div>
     </section>
