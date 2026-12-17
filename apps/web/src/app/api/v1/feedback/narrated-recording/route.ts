@@ -30,19 +30,14 @@
  * owners, on the cloud only.
  */
 
-import {
-  isAllowedOrigin,
-  readRequestOrigin,
-} from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
+import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
 import { getFeedbackCapacity } from "@/app/_domains/feedback/_services/get-feedback-capacity";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import { deleteAssets } from "@/server/storage/delete-assets";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readFormDataWithin } from "../_helpers/read-form-data-within";
+import { widgetAccessRefusedResponse } from "../_helpers/widget-error-response";
 import type { CreateNarratedRecordingAssetsOutput } from "../_services/create-narrated-recording-assets";
 import { createNarratedRecordingAssets } from "../_services/create-narrated-recording-assets";
 import { createNarratedRecordingFeedback } from "../_services/create-narrated-recording-feedback";
@@ -60,31 +55,9 @@ const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
 // POST /api/v1/feedback/narrated-recording — submit a narrated Recording
 export async function POST(req: NextRequest) {
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "submit");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, "submit");
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   const recordingId = RecordingIdSchema.safeParse(
     req.nextUrl.searchParams.get("recordingId"),

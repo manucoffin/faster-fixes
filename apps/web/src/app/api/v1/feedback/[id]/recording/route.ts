@@ -9,15 +9,13 @@
  * Recording is outside Plan logic.
  */
 
-import {
-  isAllowedOrigin,
-  readRequestOrigin,
-} from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
+import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { widgetErrorResponse } from "../../_helpers/widget-error-response";
+import {
+  widgetAccessRefusedResponse,
+  widgetErrorResponse,
+} from "../../_helpers/widget-error-response";
 import { createFeedbackRecording } from "../../_services/create-feedback-recording";
 import { getFeedbackAwaitingRecording } from "../../_services/get-feedback-awaiting-recording";
 import { updateFeedbackRecording } from "../../_services/update-feedback-recording";
@@ -32,23 +30,9 @@ const RECORDING_MAX_BYTES = 4 * 1024 * 1024;
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, null);
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   try {
     await getFeedbackAwaitingRecording({

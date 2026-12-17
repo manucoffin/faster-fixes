@@ -1,3 +1,4 @@
+import type { WidgetAccessRefusal } from "@/app/_domains/project/_services/widget-access";
 import { DomainError } from "@/server/errors/domain-errors";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import { NextResponse } from "next/server";
@@ -17,4 +18,25 @@ export function widgetErrorResponse(error: unknown): NextResponse | null {
   if (!mapped) return null;
 
   return NextResponse.json({ error: error.message }, { status: mapped.status });
+}
+
+const ACCESS_REFUSALS = {
+  unknown_project: { error: "Unauthorized", status: 401 },
+  origin_not_allowed: { error: "Origin not allowed", status: 403 },
+  invalid_reviewer_token: { error: "Invalid reviewer token", status: 403 },
+  rate_limited: { error: "Rate limit exceeded. Try again later.", status: 429 },
+} as const satisfies Record<
+  WidgetAccessRefusal,
+  { error: string; status: number }
+>;
+
+/**
+ * The answer to a refused Widget access check, in the published `{ error }`
+ * contract every installed Widget already reads.
+ */
+export function widgetAccessRefusedResponse(
+  refusal: WidgetAccessRefusal,
+): NextResponse {
+  const { error, status } = ACCESS_REFUSALS[refusal];
+  return NextResponse.json({ error }, { status });
 }
