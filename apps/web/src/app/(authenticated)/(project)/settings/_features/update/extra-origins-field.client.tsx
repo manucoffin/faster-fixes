@@ -5,7 +5,6 @@ import { EXTRA_ORIGINS_CEILING } from "@/app/_domains/project";
 import { Button } from "@workspace/ui/components/button";
 import {
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -13,6 +12,7 @@ import {
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { PlusIcon, XIcon } from "lucide-react";
+import { useId } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 type ExtraOriginsFieldProps = {
@@ -23,6 +23,8 @@ export function ExtraOriginsField({ disabled }: ExtraOriginsFieldProps) {
   const { control, setValue, clearErrors } =
     useFormContext<UpdateProjectInput>();
   const extraOrigins = useWatch({ control, name: "extraOrigins" });
+  const labelId = useId();
+  const descriptionId = useId();
 
   const replaceList = (next: string[]) => {
     // A refusal names an index, which a removal shifts: drop them all rather
@@ -32,13 +34,22 @@ export function ExtraOriginsField({ disabled }: ExtraOriginsFieldProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={descriptionId}
+      className="flex flex-col gap-3"
+    >
       <div className="flex flex-col gap-1">
-        <span className="text-sm leading-none font-medium">Extra origins</span>
-        <FormDescription>
+        <span id={labelId} className="text-sm leading-none font-medium">
+          Extra origins
+        </span>
+        {/* A plain paragraph: FormDescription needs a FormField, and this one
+            describes the whole list. */}
+        <p id={descriptionId} className="text-sm text-muted-foreground">
           Other environments of this website, such as staging-agency.com or
           mysite-*.vercel.app. Up to {EXTRA_ORIGINS_CEILING}.
-        </FormDescription>
+        </p>
       </div>
 
       {extraOrigins.map((_, index) => (
