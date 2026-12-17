@@ -2,7 +2,8 @@
  * Shared doubles for the public widget API route tests. They live here, next to
  * the routes they serve, so the submit/list, edit/delete, screenshot and widget
  * config route tests drive the same database, storage and Inngest fakes through
- * the same defaults.
+ * the same defaults. The Replies route reads and writes Comments through
+ * `commentTable`.
  *
  * Only the database client and the external modules (storage, Inngest) are
  * faked. The request helpers (Project resolution, Allowed origins matching,
@@ -17,6 +18,7 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 export const ORGANIZATION_ID = "organization_1";
+export const ORGANIZATION_NAME = "Acme Studio";
 export const PROJECT_ID = "project_1";
 export const PROJECT_PUBLIC_ID = "proj_public_1";
 export const PROJECT_DOMAIN = "client.test";
@@ -111,8 +113,11 @@ export const widgetApiPrisma = {
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
+  comment: { findMany: vi.fn(), create: vi.fn() },
+  organization: { findUnique: vi.fn() },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
   activityEntry: { create: vi.fn(), createMany: vi.fn() },
   webhookEventSnapshot: { deleteMany: vi.fn() },
@@ -272,6 +277,73 @@ function resetAttachmentDoubles() {
       Promise.resolve(`https://storage.test/${key}?signed`),
   );
 }
+/** The Comment rows the database double holds, oldest first. */
+export const commentTable: Record<string, unknown>[] = [];
+
+const COMMENT_CREATED_AT = new Date("2026-01-03T09:00:00.000Z");
+
+/** A stored Comment, its author as `reviewerReplySelect` reads it. */
+export function commentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "comment_1",
+    feedbackId: FEEDBACK_ID,
+    visibility: "reviewer",
+    body: "Fixed on staging, can you check?",
+    createdAt: COMMENT_CREATED_AT,
+    authorKind: "user",
+    authorName: "Alex Member",
+    authorUser: { name: "Alex Member" },
+    authorReviewer: null,
+    // Never sent to a Reviewer.
+    authorTokenId: null,
+    notifiedAt: null,
+    ...overrides,
+  };
+}
+
+// The `ready` Attachments of a Comment, as `parentAttachmentsSelect` reads them.
+function commentAttachments(commentId: unknown) {
+  return [...attachmentTable.values()].filter(
+    (row) => row.commentId === commentId && row.state === "ready",
+  );
+}
+
+function resetCommentDoubles() {
+  commentTable.length = 0;
+
+  widgetApiPrisma.comment.findMany.mockImplementation(
+    ({ where = {} }: { where?: Record<string, unknown> } = {}) =>
+      Promise.resolve(
+        commentTable
+          .filter((row) => matchesWhere(row, where))
+          .map((row) => ({
+            ...row,
+            attachments: commentAttachments(row.id),
+          })),
+      ),
+  );
+  widgetApiPrisma.comment.create.mockImplementation(
+    ({ data }: { data: Record<string, unknown> }) => {
+      const author =
+        data.authorKind === "reviewer"
+          ? { name: String(data.authorName) }
+          : null;
+      const row = commentRow({
+        id: `comment_${commentTable.length + 1}`,
+        createdAt: new Date(),
+        authorUser: null,
+        authorReviewer: author,
+        ...data,
+      });
+      commentTable.push(row);
+      return Promise.resolve(row);
+    },
+  );
+  widgetApiPrisma.organization.findUnique.mockResolvedValue({
+    name: ORGANIZATION_NAME,
+  });
+}
+
 export const inngestSendDouble = vi.fn();
 export const putObjectDouble = vi.fn();
 export const deleteObjectsDouble = vi.fn();
@@ -318,6 +390,8 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.asset.findMany.mockResolvedValue([]);
   widgetApiPrisma.asset.deleteMany.mockResolvedValue({ count: 0 });
   resetAttachmentDoubles();
+  resetCommentDoubles();
+  widgetApiPrisma.feedback.updateMany.mockResolvedValue({ count: 1 });
   createAssetDouble.mockResolvedValue({ id: SCREENSHOT_ASSET_ID });
 
   vi.spyOn(console, "info").mockImplementation(() => {});

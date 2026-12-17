@@ -1,6 +1,7 @@
 import { FasterFixesClient, resolveReviewerToken } from "@fasterfixes/core";
 
 import { createWidget } from "./create-widget.js";
+import { captureLinkedFeedback } from "./linked-feedback.js";
 import { createDeferredWidget, createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { validateOptions } from "./options.js";
@@ -24,6 +25,9 @@ function start(
   const result = validateOptions(input);
   if (!result.valid) return createInertWidget();
 
+  // Before the token, and whether or not there is one: a forwarded link must
+  // not leave the parameter in a visitor's URL.
+  captureLinkedFeedback();
   const reviewerToken = resolveReviewerToken();
   if (!reviewerToken) return createInertWidget();
 

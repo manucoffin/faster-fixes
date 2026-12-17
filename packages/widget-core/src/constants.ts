@@ -231,6 +231,8 @@ export const DEFAULT_LABELS: Labels = {
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";
 export const URL_PARAM_TOKEN = "ff_token";
+// Names the Feedback the Widget opens, set by the Feedback page's "Open on the site" link.
+export const URL_PARAM_FEEDBACK = "ff_feedback";
 
 // Diagnostic Trail (console + network capture) bounds and redaction denylist.
 // Independent ring per stream; oldest entries drop once full.
@@ -262,6 +264,9 @@ export const DIAGNOSTICS_REDACT_PARAMS = [
   "email",
   "jwt",
 ] as const;
+
+/** The longest Reply text the server takes, in characters. */
+export const REPLY_BODY_MAX_LENGTH = 10_000;
 
 /** Custom metadata keeps at most 50 keys; later keys are dropped in declared order. */
 export const CUSTOM_METADATA_MAX_KEYS = 50;

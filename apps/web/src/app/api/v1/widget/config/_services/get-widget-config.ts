@@ -19,7 +19,9 @@ type GetWidgetConfigInput = {
  * working. The narrated Recording fields serve display only: the refusal at
  * the upload is what binds. Attachments are always offered: a full Attachment
  * storage refuses each file, never the paperclip. The field exists so that a
- * recent Widget shows no paperclip against an older server.
+ * recent Widget shows no paperclip against an older server. The conversation
+ * is announced for the same reason: a recent Widget in front of an older
+ * server keeps the popover.
  */
 export async function getWidgetConfig({
   organizationId,
@@ -39,6 +41,7 @@ export async function getWidgetConfig({
     narratedRecordingOffered: allowance.allowed && feedbackCapacity.allowed,
     narratedRecordingMaxDurationSeconds: allowance.maxDurationSeconds,
     attachmentsOffered: true,
+    conversationOffered: true,
   };
 }
 

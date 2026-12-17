@@ -340,3 +340,89 @@ describe("FasterFixesClient.sendNarratedRecording", () => {
     ).resolves.toEqual({ outcome: "failed", status: 0 });
   });
 });
+
+describe("FasterFixesClient.getReplies", () => {
+  it("reads the Replies of the Feedback with the Reviewer token", async () => {
+    const replies = [
+      {
+        id: "comment_1",
+        body: "Fixed on staging.",
+        author: { kind: "team", name: "Alex" },
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+    const fetchDouble = stubFetch(Response.json({ replies }));
+
+    const read = await client.getReplies("feedback_1", "reviewer_token");
+
+    expect(read).toEqual({ replies });
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/feedback/feedback_1/replies");
+    expect(init?.method).toBe("GET");
+    expect(init?.headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "reviewer_token",
+    });
+  });
+
+  it("rejects with the status when the Feedback is not the Reviewer's", async () => {
+    stubFetch(Response.json({ error: "Feedback not found" }, { status: 404 }));
+
+    await expect(
+      client.getReplies("feedback_1", "reviewer_token"),
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+      message: "Feedback not found",
+    });
+  });
+});
+
+describe("FasterFixesClient.createReply", () => {
+  it("posts the text and the Attachment ids as JSON, and returns the Reply", async () => {
+    const reply = {
+      id: "comment_2",
+      body: "Still broken on Safari.",
+      author: { kind: "reviewer", name: "Dana" },
+      createdAt: "2026-12-01T11:00:00.000Z",
+    };
+    const fetchDouble = stubFetch(Response.json(reply, { status: 201 }));
+
+    const created = await client.createReply(
+      "feedback_1",
+      { body: "Still broken on Safari.", attachments: ["attachment_1"] },
+      "reviewer_token",
+    );
+
+    expect(created).toEqual(reply);
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/feedback/feedback_1/replies");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "reviewer_token",
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      body: "Still broken on Safari.",
+      attachments: ["attachment_1"],
+    });
+  });
+
+  it("rejects with the status and the details when the Reply is refused", async () => {
+    stubFetch(
+      Response.json(
+        { error: "Validation failed", details: { fieldErrors: {} } },
+        { status: 422 },
+      ),
+    );
+
+    await expect(
+      client.createReply("feedback_1", {}, "reviewer_token"),
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 422,
+      details: { fieldErrors: {} },
+    });
+  });
+});

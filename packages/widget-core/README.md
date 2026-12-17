@@ -73,6 +73,8 @@ Thrown by all client methods on non-OK responses. Extends `Error`.
 | `captureElementContext(element, selectors)` | Capture rich context about a DOM element (description, React component path, nearby text)     |
 | `getBrowserInfo()`                          | Detect browser name, version, OS, and viewport size                                           |
 | `resolveReviewerToken()`                    | Resolve reviewer token from URL param (`ff_token`) or localStorage                            |
+| `readUrlParam(href, name)`                  | Read a query parameter's first value, decoded, or `null`                                      |
+| `withoutUrlParams(href, ...names)`          | Remove query parameters, keeping the rest of the URL character for character                  |
 
 ### Types
 
@@ -80,7 +82,7 @@ All TypeScript types are exported, including: `WidgetConfig`, `WidgetPosition`, 
 
 ### Constants
 
-Useful constants are also exported: `FEEDBACK_STATUSES`, `WIDGET_POSITIONS`, `STATUS_COLORS`, `DEFAULT_LABELS`, `DEFAULT_WIDGET_COLOR`, `DEFAULT_WIDGET_POSITION`.
+Useful constants are also exported: `FEEDBACK_STATUSES`, `WIDGET_POSITIONS`, `STATUS_COLORS`, `DEFAULT_LABELS`, `DEFAULT_WIDGET_COLOR`, `DEFAULT_WIDGET_POSITION`, and the URL parameter names `URL_PARAM_TOKEN` (`ff_token`) and `URL_PARAM_FEEDBACK` (`ff_feedback`).
 
 ## License
 

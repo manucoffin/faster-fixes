@@ -156,6 +156,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
+      conversationOffered: true,
     });
     expect(widgetApiPrisma.subscription.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { referenceId: ORGANIZATION_ID } }),
@@ -174,6 +175,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
+      conversationOffered: true,
     });
     expect(widgetApiPrisma.reviewer.findFirst).not.toHaveBeenCalled();
   });
@@ -190,6 +192,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 180,
       attachmentsOffered: true,
+      conversationOffered: true,
     });
   });
 
@@ -207,6 +210,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
+      conversationOffered: true,
     });
   });
 
@@ -235,6 +239,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingOffered: true,
       narratedRecordingMaxDurationSeconds: 300,
       attachmentsOffered: true,
+      conversationOffered: true,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
   });
@@ -249,10 +254,28 @@ describe("GET /api/v1/widget/config", () => {
 
     await expect(paid.json()).resolves.toMatchObject({
       attachmentsOffered: true,
+      conversationOffered: true,
     });
     await expect(selfHosted.json()).resolves.toMatchObject({
       attachmentsOffered: true,
+      conversationOffered: true,
     });
+  });
+
+  // A recent Widget opens the conversation panel only when the config
+  // announces it, so it keeps the popover in front of an older server.
+  it("announces the conversation on every Plan and off cloud", async () => {
+    const free = await GET(configRequest());
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+    const paid = await GET(configRequest());
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
+    const selfHosted = await GET(configRequest());
+
+    for (const response of [free, paid, selfHosted]) {
+      await expect(response.json()).resolves.toMatchObject({
+        conversationOffered: true,
+      });
+    }
   });
 
   describe("narrated Recording", () => {

@@ -2,6 +2,7 @@ import type {
   AttachmentUpload,
   CreateFeedbackData,
   CreateFeedbackResponse,
+  CreateReplyData,
   FeedbackAttachment,
   FeedbackClient,
   FeedbackListResponse,
@@ -9,6 +10,8 @@ import type {
   NarratedRecordingUploadOptions,
   NarratedRecordingUploadResult,
   RecordingDetails,
+  Reply,
+  ReplyListResponse,
   UpdateFeedbackData,
   UpdateFeedbackResponse,
   WidgetConfig,
@@ -161,6 +164,36 @@ export class FasterFixesClient implements FeedbackClient {
       headers: this.headers(reviewerToken),
       body: formData,
     });
+  }
+
+  /** The Replies of the Reviewer's own Feedback, oldest first. */
+  async getReplies(
+    feedbackId: string,
+    reviewerToken: string,
+  ): Promise<ReplyListResponse> {
+    return this.request<ReplyListResponse>(
+      `/api/v1/feedback/${encodeURIComponent(feedbackId)}/replies`,
+      { method: "GET", headers: this.headers(reviewerToken) },
+    );
+  }
+
+  /** Posts a Reply under the Reviewer's own Feedback. */
+  async createReply(
+    feedbackId: string,
+    data: CreateReplyData,
+    reviewerToken: string,
+  ): Promise<Reply> {
+    return this.request<Reply>(
+      `/api/v1/feedback/${encodeURIComponent(feedbackId)}/replies`,
+      {
+        method: "POST",
+        headers: {
+          ...this.headers(reviewerToken),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
   /**

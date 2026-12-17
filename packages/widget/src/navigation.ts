@@ -1,4 +1,8 @@
-import { URL_PARAM_TOKEN } from "@fasterfixes/core";
+import {
+  URL_PARAM_FEEDBACK,
+  URL_PARAM_TOKEN,
+  withoutUrlParams,
+} from "@fasterfixes/core";
 
 // Same key as the React Embed, so a pending item survives a switch between Embeds.
 export const PENDING_FEEDBACK_KEY = "ff_pending_feedback";
@@ -36,27 +40,28 @@ export function takePendingFeedback(storage: StorageGetter) {
   }
 }
 
-// `init` strips the Reviewer token from the URL, but a router that finishes its
-// first navigation afterwards (Vue Router does) writes back the URL it read at
-// load. Left there, it leaks into every created item's page URL and hides the
-// page's pins. The router's history state is kept so it can still restore it.
-function stripTokenParam() {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has(URL_PARAM_TOKEN)) return;
-  url.searchParams.delete(URL_PARAM_TOKEN);
-  window.history.replaceState(window.history.state, "", url.toString());
+// The Widget strips the Reviewer token and the linked Feedback from the URL at
+// `init`, but a router that finishes its first navigation afterwards (Vue
+// Router does) writes back the URL it read at load. Left there, they leak into every created item's
+// page URL and hide the page's pins. The rest of the URL is kept character for
+// character, and the router's history state so it can still restore it.
+export function stripUrlParams(...names: string[]) {
+  const href = window.location.href;
+  const stripped = withoutUrlParams(href, ...names);
+  if (stripped === href) return;
+  window.history.replaceState(window.history.state, "", stripped);
 }
 
 /**
  * Calls `onChange` with the new URL whenever the location changes without a
- * reload, never with a URL that still carries the Reviewer token. Returns a
- * function that stops watching.
+ * reload, never with a URL that still carries the Reviewer token or the
+ * linked Feedback. Returns a function that stops watching.
  */
 export function watchLocation(onChange: (href: string) => void) {
-  stripTokenParam();
+  stripUrlParams(URL_PARAM_TOKEN, URL_PARAM_FEEDBACK);
   let current = window.location.href;
   function check() {
-    stripTokenParam();
+    stripUrlParams(URL_PARAM_TOKEN, URL_PARAM_FEEDBACK);
     const href = window.location.href;
     if (href === current) return;
     current = href;
