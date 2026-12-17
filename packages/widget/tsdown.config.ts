@@ -72,8 +72,13 @@ const ATTACHMENTS_MAX_BYTES = 7_400;
 // 112,000 for the Replies in Markdown, at 101,575 bytes with the parser behind
 // the web app's renderer (micromark and its table of named character
 // references, about 88,000 bytes) and the nodes built without `innerHTML`.
-// The file loads only when a Reviewer opens the panel.
-const CONVERSATION_MAX_BYTES = 112_000;
+// The file loads only when a Reviewer opens the panel. Raised to 118,000 for
+// the files of a Reply, at 114,761 bytes with the comment form's tray (its
+// picker rules, resizing and uploads, about 5,000 bytes, bundled here rather
+// than loaded as a second file on top of this one) presented as tiles, their
+// styles, the "+" tile and the drop, with room for the panel's placement at
+// every position and on a phone.
+const CONVERSATION_MAX_BYTES = 118_000;
 
 // The Markdown parser of a Reply, bundled into both builds rather than left to
 // the site's bundler: its entity decoder's browser build writes `innerHTML`,
