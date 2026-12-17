@@ -158,15 +158,25 @@ export const COMMENT_EXAMPLE: ApiV2Comment = {
   updated_at: "2026-11-04T10:02:11.000Z",
 };
 
-function serializeCommentAuthor(author: CommentRead["author"]): ApiV2Actor {
-  const record = { id: author.id, name: author.name };
-  switch (author.kind) {
+/** Who made a change, as the feedback domain reads it. */
+type ActorRead =
+  | { kind: "user" | "reviewer" | "api"; id: string | null; name: string }
+  | { kind: "tracker"; tracker: z.infer<typeof TrackerActorSchema>["tracker"] }
+  | { kind: "system" };
+
+/** An Actor in the v2 conventions, shared by Comments and the Activity. */
+export function serializeActor(actor: ActorRead): ApiV2Actor {
+  switch (actor.kind) {
     case "user":
-      return { type: "user", user: record };
+      return { type: "user", user: { id: actor.id, name: actor.name } };
     case "reviewer":
-      return { type: "reviewer", reviewer: record };
+      return { type: "reviewer", reviewer: { id: actor.id, name: actor.name } };
     case "api":
-      return { type: "api", token: record };
+      return { type: "api", token: { id: actor.id, name: actor.name } };
+    case "tracker":
+      return { type: "tracker", tracker: actor.tracker };
+    case "system":
+      return { type: "system" };
   }
 }
 
@@ -177,7 +187,7 @@ export function serializeComment(comment: CommentRead): ApiV2Comment {
     feedback_id: comment.feedbackId,
     visibility: comment.visibility,
     body: comment.body,
-    author: serializeCommentAuthor(comment.author),
+    author: serializeActor(comment.author),
     attachments: comment.attachments.map(serializeAttachment),
     edited_at: comment.editedAt?.toISOString() ?? null,
     notified_at: comment.notifiedAt?.toISOString() ?? null,

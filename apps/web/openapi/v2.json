@@ -7,6 +7,10 @@
   },
   "tags": [
     {
+      "name": "Activity",
+      "description": "What happened to each Feedback: every change, from what to what, when, and which Actor made it. Read only."
+    },
+    {
       "name": "Attachments",
       "description": "Files added on purpose to a Feedback or a Comment, uploaded in three steps: create, send the bytes, complete."
     },
@@ -2773,6 +2777,904 @@
           }
         },
         "additionalProperties": false
+      },
+      "ActivityEntryList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "ActivityEntry": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ActivityFeedbackCreated"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityStatusChanged"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityAssigneeChanged"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityPriorityChanged"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityDueDateChanged"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityLabelsChanged"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityDescriptionEdited"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityIssueLinkCreated"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityIssueLinkRemoved"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityRecordingRemoved"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityAttachmentRemoved"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityCommentDeleted"
+          },
+          {
+            "$ref": "#/components/schemas/ActivityReplyNotNeeded"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "feedback.created": "#/components/schemas/ActivityFeedbackCreated",
+            "feedback.status_changed": "#/components/schemas/ActivityStatusChanged",
+            "feedback.assignee_changed": "#/components/schemas/ActivityAssigneeChanged",
+            "feedback.priority_changed": "#/components/schemas/ActivityPriorityChanged",
+            "feedback.due_date_changed": "#/components/schemas/ActivityDueDateChanged",
+            "feedback.labels_changed": "#/components/schemas/ActivityLabelsChanged",
+            "feedback.description_edited": "#/components/schemas/ActivityDescriptionEdited",
+            "feedback.issue_link_created": "#/components/schemas/ActivityIssueLinkCreated",
+            "feedback.issue_link_removed": "#/components/schemas/ActivityIssueLinkRemoved",
+            "feedback.recording_removed": "#/components/schemas/ActivityRecordingRemoved",
+            "feedback.attachment_removed": "#/components/schemas/ActivityAttachmentRemoved",
+            "feedback.comment_deleted": "#/components/schemas/ActivityCommentDeleted",
+            "feedback.reply_not_needed": "#/components/schemas/ActivityReplyNotNeeded"
+          }
+        },
+        "description": "One change to a Feedback: what changed in `changes`, whose shape depends on `type`, which Actor made it, and when. Never edited. Ignore a `type` you do not know: more may be added."
+      },
+      "ActivityFeedbackCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.created"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "widget",
+                  "video",
+                  "import",
+                  "api"
+                ],
+                "description": "Where the Feedback came from: the Widget, a Video, an import or the API."
+              }
+            },
+            "required": [
+              "origin"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "A Feedback was created."
+      },
+      "ActivityStatusChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.status_changed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "in_progress",
+                  "resolved",
+                  "archived"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "in_progress",
+                  "resolved",
+                  "archived"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The Status changed."
+      },
+      "ActivityAssigneeChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.assignee_changed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/ActivityAssignee"
+              },
+              "to": {
+                "$ref": "#/components/schemas/ActivityAssignee"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The assignee changed. `null` when nobody was, or is, assigned."
+      },
+      "ActivityAssignee": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the Member, as `assignee` takes it on a Feedback; `null` once they left the Organization.",
+            "example": "4f6a8b0c-2d4e-4f6a-8b0c-2d4e6f8a0b1c"
+          },
+          "name": {
+            "type": "string",
+            "description": "Their current name while they are a Member; otherwise the name kept when the change was made, `Deleted user` for a deleted account.",
+            "example": "Alex Martin"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ActivityPriorityChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.priority_changed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "urgent",
+                  "high",
+                  "medium",
+                  "low",
+                  null
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "urgent",
+                  "high",
+                  "medium",
+                  "low",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The Priority changed. `null` when there was, or is, none."
+      },
+      "ActivityDueDateChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.due_date_changed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "`YYYY-MM-DD`, or `null` when there was none."
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "`YYYY-MM-DD`, or `null` when there was none."
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The due date changed."
+      },
+      "ActivityLabelsChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.labels_changed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ActivityLabel"
+                }
+              },
+              "removed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ActivityLabel"
+                }
+              }
+            },
+            "required": [
+              "added",
+              "removed"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "Labels were added to the Feedback or removed from it."
+      },
+      "ActivityLabel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the Label, kept after it is deleted.",
+            "example": "8a0c2e4f-6b8d-4f0a-9c2e-4f6a8b0c2d4e"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the Label had when the change was made.",
+            "example": "Checkout"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ActivityDescriptionEdited": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.description_edited"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "description": "Empty: the type says everything."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The description was edited. Read the Feedback for the new one."
+      },
+      "ActivityIssueLinkCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.issue_link_created"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/ActivityIssueLinkChanges"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The Feedback was linked to an Issue of a Tracker."
+      },
+      "ActivityIssueLinkChanges": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "type": "string",
+            "enum": [
+              "github",
+              "linear",
+              "jira",
+              "trello"
+            ]
+          },
+          "issue": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key the Tracker shows: `#12`, `ENG-4`, a card link.",
+                "example": "ENG-4"
+              },
+              "url": {
+                "type": "string",
+                "example": "https://linear.app/acme/issue/ENG-4"
+              }
+            },
+            "required": [
+              "key",
+              "url"
+            ]
+          }
+        },
+        "required": [
+          "tracker",
+          "issue"
+        ]
+      },
+      "ActivityIssueLinkRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.issue_link_removed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/ActivityIssueLinkChanges"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The link to an Issue of a Tracker was removed."
+      },
+      "ActivityRecordingRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.recording_removed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "description": "Empty: the type says everything."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "The Recording of the Feedback was removed."
+      },
+      "ActivityAttachmentRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.attachment_removed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "filename": {
+                "type": "string",
+                "example": "invoice.pdf"
+              },
+              "parent": {
+                "type": "string",
+                "enum": [
+                  "feedback",
+                  "comment"
+                ],
+                "description": "Whether the file was on the Feedback or on a Comment."
+              }
+            },
+            "required": [
+              "filename",
+              "parent"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "An Attachment was removed."
+      },
+      "ActivityCommentDeleted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.comment_deleted"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "visibility": {
+                "$ref": "#/components/schemas/CommentVisibility"
+              },
+              "author": {
+                "$ref": "#/components/schemas/Actor"
+              }
+            },
+            "required": [
+              "visibility",
+              "author"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "A Comment was deleted. Its text is never returned."
+      },
+      "ActivityReplyNotNeeded": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.reply_not_needed"
+            ]
+          },
+          "feedback_id": {
+            "type": "string",
+            "description": "The Feedback the change was made to.",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "changes": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "description": "Empty: the type says everything."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When the change was made, ISO 8601, UTC.",
+            "example": "2026-11-05T14:02:10.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "feedback_id",
+          "project",
+          "actor",
+          "changes",
+          "created_at"
+        ],
+        "description": "A Member chose that the Reviewer's message needs no reply."
       },
       "AttachmentUpload": {
         "allOf": [
@@ -9759,6 +10661,195 @@
           },
           "404": {
             "description": "No Comment with this id under this Feedback in a Project the token covers.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/activity": {
+      "get": {
+        "operationId": "listActivity",
+        "tags": [
+          "Activity"
+        ],
+        "summary": "List the Activity",
+        "description": "Returns a page of the Activity entries of every Project the token covers, newest first by default: each change made to a Feedback, with the Actor who made it. Read the next page by sending `next_cursor` as `cursor` with the same `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "feedbacks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Activity entries.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a",
+                      "type": "feedback.status_changed",
+                      "feedback_id": "11111111-1111-4111-8111-111111111111",
+                      "project": {
+                        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                        "name": "Marketing site"
+                      },
+                      "actor": {
+                        "type": "user",
+                        "user": {
+                          "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+                          "name": "Alex Martin"
+                        }
+                      },
+                      "changes": {
+                        "from": "new",
+                        "to": "resolved"
+                      },
+                      "created_at": "2026-11-05T14:02:10.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityEntryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `feedbacks:read`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

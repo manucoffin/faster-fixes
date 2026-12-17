@@ -577,6 +577,7 @@ describe("the server folder import lock", () => {
       "**/src/server/api-v2/routes/get-video-route.ts",
       "**/src/server/api-v2/routes/update-feedback-route.ts",
       "**/src/server/api-v2/routes/list-comments-route.ts",
+      "**/src/server/api-v2/routes/list-activity-route.ts",
       "**/src/server/api-v2/routes/get-comment-route.ts",
       "**/src/server/api-v2/routes/create-comment-route.ts",
       "**/src/server/api-v2/routes/update-comment-route.ts",
