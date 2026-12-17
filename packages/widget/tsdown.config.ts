@@ -40,7 +40,11 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 135,000 for opening a Feedback from its link, at 134,130 bytes
 // with what the link opens, the neutral line, its styles and its label, and
 // the panel closing on a Feedback gone, with room for small fixes.
-const IIFE_MAX_BYTES = 135_000;
+// Raised to 136,500 for the Widget shown to visitors of an Open origin, at
+// 135,291 bytes with the visitor operation, the Reviewer creation, the
+// identity read from the config and the list read without a token, with room
+// for small fixes; the name field and the held files raise it again.
+const IIFE_MAX_BYTES = 136_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
