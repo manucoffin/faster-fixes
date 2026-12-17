@@ -1,3 +1,4 @@
+import { endMemberMcpConnections } from "@/app/_domains/integration/_services/end-member-mcp-connections";
 import { ORGANIZATION_ROLES } from "@/app/_domains/organization";
 import { expireOrganizationTestimonialRequest } from "@/app/_domains/testimonial/_services/expire-organization-testimonial-request";
 import { mailer } from "@/lib/mailer/client";
@@ -5,6 +6,8 @@ import { SENDER_EMAIL } from "@/lib/mailer/constants";
 import { OrganizationInvitation } from "@/lib/mailer/templates/organization-invitation";
 import { getAppUrl } from "@/utils/url/get-app-url";
 import { render } from "@react-email/components";
+import type { BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { organization } from "better-auth/plugins";
 
 // Widened so an invitation role outside the known set reads as `undefined`.
@@ -28,6 +31,14 @@ export const organizationPlugin = organization({
       await expireOrganizationTestimonialRequest({
         organizationId: org.id,
         now: new Date(),
+      });
+    },
+    // Better Auth's own `/organization/remove-member`: the dashboard removes
+    // through `deleteMember`, which ends them itself.
+    afterRemoveMember: async ({ member }) => {
+      await endMemberMcpConnections({
+        userId: member.userId,
+        organizationId: member.organizationId,
       });
     },
   },
@@ -60,3 +71,40 @@ export const organizationPlugin = organization({
     }
   },
 });
+
+/**
+ * Better Auth's own `/organization/leave` calls no Organization hook, so the
+ * Member's MCP connections there are ended after it answers. The dashboard
+ * leaves through `leaveOrganization`, which ends them itself.
+ */
+export const organizationLeavePlugin = {
+  id: "organization-leave-ends-mcp-connections",
+  hooks: {
+    after: [
+      {
+        matcher: (ctx) => ctx.path === "/organization/leave",
+        handler: createAuthMiddleware(async (ctx) => {
+          const member = ctx.context.returned;
+          if (member instanceof APIError || !isMember(member)) return;
+          await endMemberMcpConnections({
+            userId: member.userId,
+            organizationId: member.organizationId,
+          });
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
+function isMember(
+  value: unknown,
+): value is { userId: string; organizationId: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "userId" in value &&
+    typeof value.userId === "string" &&
+    "organizationId" in value &&
+    typeof value.organizationId === "string"
+  );
+}

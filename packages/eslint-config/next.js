@@ -384,7 +384,8 @@ const serverDeepImportExemptions = [
   // rewrite a deleted User's name copies on Comments and Activity entries.
   "**/src/server/auth/config/database-hooks.ts",
   // Composition: the Better Auth Organization hooks close the Organization's
-  // pending Testimonial request before it is deleted.
+  // pending Testimonial request before it is deleted, and end a departing
+  // Member's MCP connections there.
   "**/src/server/auth/plugins/organization.tsx",
   // Composition: Payload version 2 publishes the Feedback and the Comment
   // through the API's own reads and serializers, so the resources and the

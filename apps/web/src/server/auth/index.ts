@@ -16,7 +16,10 @@ import {
   MCP_AUTHORIZATION_SERVER_DISABLED_PATHS,
   mcpAuthorizationServerPlugins,
 } from "./plugins/mcp-authorization-server";
-import { organizationPlugin } from "./plugins/organization";
+import {
+  organizationLeavePlugin,
+  organizationPlugin,
+} from "./plugins/organization";
 import { stripePlugin } from "./plugins/stripe";
 
 // Read once: Better Auth is built once per process.
@@ -81,6 +84,7 @@ export const auth = betterAuth({
     customSessionPlugin,
     admin(),
     organizationPlugin,
+    organizationLeavePlugin,
     ...(stripePlugin ? [stripePlugin] : []),
     lastLoginMethod(),
     ...(mcpSignIn

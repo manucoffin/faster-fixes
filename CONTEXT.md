@@ -129,7 +129,7 @@ The organization-scoped secret (`ff_agent_`) that authenticates a caller of the 
 _Avoid_: Agent token, API key
 
 **MCP connection**:
-The authorization a **Member** gives one MCP client to act for them in one **Organization**. One per Member, client and Organization, the client being the application, on however many machines; over when ended or left unused for 30 days. Not an **API token**: it acts as the Member, never for the Organization. Always written in full, since "connection" also describes an **Installation**.
+The authorization a **Member** gives one MCP client to act for them in one **Organization**. One per Member, client and Organization, the client being the application, on however many machines; over when ended, left unused for 30 days, or when the Member leaves the Organization, for good: an invitation back revives none. Not an **API token**: it acts as the Member, never for the Organization. Always written in full, since "connection" also describes an **Installation**.
 _Avoid_: OAuth token, OAuth app.
 
 ### Account & billing
