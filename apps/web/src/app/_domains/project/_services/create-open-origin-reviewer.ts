@@ -11,13 +11,19 @@ type CreateOpenOriginReviewerRequest = {
   secret: string | null;
   /** The request body, as sent. */
   body: unknown;
+  /**
+   * Charges the creation to its limits once the request is known to create a
+   * Reviewer, so a secret already known costs nothing. `false` refuses it.
+   */
+  chargeCreation: () => Promise<boolean>;
 };
 
 /** Why a creation is refused, in the order the checks run. */
 export type OpenOriginReviewerRefusal =
   | "reviewer_deactivated"
   | "invalid_secret"
-  | "invalid_name";
+  | "invalid_name"
+  | "rate_limited";
 
 type Created = {
   ok: true;
@@ -37,7 +43,7 @@ type Refused = { ok: false; refusal: OpenOriginReviewerRefusal };
  * Reviewer, is refused. Names are not unique.
  */
 export async function createOpenOriginReviewer(
-  { projectId, secret, body }: CreateOpenOriginReviewerRequest,
+  { projectId, secret, body, chargeCreation }: CreateOpenOriginReviewerRequest,
   db: typeof prisma = prisma,
 ): Promise<Created | Refused> {
   const known = await findReviewerByToken(secret, projectId, db);
@@ -50,6 +56,10 @@ export async function createOpenOriginReviewer(
   const parsed = CreateOpenOriginReviewerSchema.safeParse(body);
   if (!parsed.success) {
     return { ok: false, refusal: "invalid_name" };
+  }
+
+  if (!(await chargeCreation())) {
+    return { ok: false, refusal: "rate_limited" };
   }
 
   try {

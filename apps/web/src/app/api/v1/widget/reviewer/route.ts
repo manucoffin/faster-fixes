@@ -3,13 +3,17 @@
  * Reviewer token becomes a Reviewer from the secret it made, sent in
  * `X-Reviewer-Token`, and the name given in the form of its first Feedback.
  * The shared Widget access check resolves the Project and tells whether the
- * origin is open; the `_services/` function below creates the Reviewer.
+ * origin is open; the `_services/` function below creates the Reviewer, and
+ * charges the creation to the Open origin's limits once it knows the secret
+ * is new, so the refusals keep their published order and a secret already
+ * known costs nothing.
  */
 
 import {
   createOpenOriginReviewer,
   type OpenOriginReviewerRefusal,
 } from "@/app/_domains/project/_services/create-open-origin-reviewer";
+import { chargeOpenOriginCounter } from "@/app/_domains/project/_services/charge-open-origin-counter";
 import { requireWidgetOpenOrigin } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -22,6 +26,7 @@ const REFUSALS = {
     error: "Enter a name of 1 to 50 characters.",
     status: 422,
   },
+  rate_limited: { error: "Rate limit exceeded. Try again later.", status: 429 },
 } as const satisfies Record<
   OpenOriginReviewerRefusal,
   { error: string; status: number }
@@ -36,6 +41,11 @@ export async function POST(req: NextRequest) {
     projectId: access.project.id,
     secret: req.headers.get("x-reviewer-token"),
     body: await req.json().catch(() => null),
+    chargeCreation: () =>
+      chargeOpenOriginCounter("create", {
+        headers: req.headers,
+        projectId: access.project.id,
+      }),
   });
 
   if (!result.ok) {

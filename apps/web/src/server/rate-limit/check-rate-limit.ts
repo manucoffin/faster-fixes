@@ -15,6 +15,22 @@ const RATE_LIMITS = {
   // Feedback limit is the real ceiling. Sized for a live review session.
   submit: { max: 500, windowMs: 3_600_000 } satisfies RateLimitConfig,
   read: { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // The counters of an Open origin, charged by visitors and browser-held
+  // tokens instead of `submit` and `read`, so spam never blocks invited
+  // Reviewers. The same values on every Plan and every instance. The
+  // `:address` counters are keyed by a fingerprint of the caller's address and
+  // the Project, never the address itself.
+  "open:submit:address": {
+    max: 60,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  "open:create:address": {
+    max: 10,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  "open:submit": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "open:create": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "open:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
   // Per Feedback, on every instance: a leaked Feedback link cannot be
   // hammered, whatever the caller's address.
   "feedback-page:read": {

@@ -7,27 +7,21 @@
  * what it is worth on this origin, so the Widget knows what to mount.
  */
 
-import {
-  readWidgetCaller,
-  requireWidgetProject,
-} from "@/app/_domains/project/_services/widget-access";
+import { requireWidgetCaller } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { widgetAccessRefusedResponse } from "../../feedback/_helpers/widget-error-response";
 import { getWidgetConfig } from "./_services/get-widget-config";
 
 export async function GET(req: NextRequest) {
-  const access = await requireWidgetProject(req.headers, "read");
+  const access = await requireWidgetCaller(req.headers);
   if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
-  const { project } = access;
+  const { project, caller } = access;
 
-  const [config, caller] = await Promise.all([
-    getWidgetConfig({
-      organizationId: project.organizationId,
-      widgetConfig: project.widgetConfig,
-    }),
-    readWidgetCaller(req.headers, project),
-  ]);
+  const config = await getWidgetConfig({
+    organizationId: project.organizationId,
+    widgetConfig: project.widgetConfig,
+  });
 
   return NextResponse.json({
     ...config,

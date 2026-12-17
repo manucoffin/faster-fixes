@@ -21,6 +21,7 @@ import {
   browserHeldReviewerRow,
   createAssetDouble,
   feedbackFormData,
+  fillRateLimit,
   getSignedAssetUrlDouble,
   inngestSendDouble,
   OPEN_ORIGIN,
@@ -29,6 +30,7 @@ import {
   PROJECT_ID,
   projectRow,
   putObjectDouble,
+  rateLimitTable,
   resetWidgetApiDoubles,
   REVIEWER_ID,
   REVIEWER_NAME,
@@ -89,6 +91,7 @@ vi.mock("@better-upload/server/helpers", async () => {
 });
 
 const { GET, POST } = await import("./route");
+const { rateLimitKey } = await import("@/server/rate-limit/check-rate-limit");
 
 const ROUTE_URL = "https://app.test/api/v1/feedback";
 
@@ -1019,6 +1022,187 @@ describe("GET /api/v1/feedback for a visitor of an Open origin, with no token", 
     const response = await GET(visitorListRequest());
 
     expect(response.status).toBe(429);
+  });
+});
+
+describe("the counters of an Open origin", () => {
+  const HOUR = 3_600_000;
+  const OPEN_SUBMISSIONS = rateLimitKey(PROJECT_ID, "open:submit");
+  const OPEN_READS = rateLimitKey(PROJECT_ID, "open:read");
+  const SUBMISSIONS = rateLimitKey(PROJECT_ID, "submit");
+  const READS = rateLimitKey(PROJECT_ID, "read");
+
+  function openSubmit(address: string | null = "203.0.113.7") {
+    return POST(
+      submitRequest(feedbackFormData(), {
+        origin: OPEN_ORIGIN,
+        headers: address ? { "x-forwarded-for": address } : {},
+      }),
+    );
+  }
+
+  function invitedSubmit() {
+    return POST(submitRequest(feedbackFormData(), { origin: ALLOWED_ORIGIN }));
+  }
+
+  function addressSubmissionKeys() {
+    const prefix = rateLimitKey("", "open:submit:address");
+    return [...rateLimitTable.keys()].filter((key) => key.startsWith(prefix));
+  }
+
+  /** Whose token the requests send: a browser-held one unless a test says. */
+  let currentReviewer: Record<string, unknown>;
+
+  beforeEach(() => {
+    currentReviewer = browserHeldReviewerRow();
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+    widgetApiPrisma.reviewer.findFirst.mockImplementation(() =>
+      Promise.resolve(currentReviewer),
+    );
+  });
+
+  function asInvitedReviewer() {
+    currentReviewer = browserHeldReviewerRow({
+      createdVia: "member",
+      tokenEncrypted: "encrypted_reviewer_token",
+    });
+  }
+
+  it("charges a browser-held token's submission to the Open origin, never to `submit`", async () => {
+    const response = await openSubmit();
+
+    expect(response.status).toBe(201);
+    expect(rateLimitTable.get(OPEN_SUBMISSIONS)?.count).toBe(1);
+    expect(addressSubmissionKeys()).toHaveLength(1);
+    expect(rateLimitTable.has(SUBMISSIONS)).toBe(false);
+  });
+
+  it("refuses a 61st submission from one address in the hour, leaving the Project's budget alone", async () => {
+    await openSubmit();
+    const [key] = addressSubmissionKeys();
+    fillRateLimit(key!, 60);
+
+    const response = await openSubmit();
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({
+      error: "Rate limit exceeded. Try again later.",
+    });
+    expect(rateLimitTable.get(OPEN_SUBMISSIONS)?.count).toBe(1);
+  });
+
+  it("lets another address submit while one is past its limit", async () => {
+    await openSubmit("203.0.113.7");
+    const [key] = addressSubmissionKeys();
+    fillRateLimit(key!, 60);
+
+    const response = await openSubmit("198.51.100.4");
+
+    expect(response.status).toBe(201);
+  });
+
+  it("refuses past 100 open submissions in the Project, whatever the address", async () => {
+    fillRateLimit(OPEN_SUBMISSIONS, 100);
+
+    const response = await openSubmit("198.51.100.4");
+
+    expect(response.status).toBe(429);
+    expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
+  it("applies the Project's limit to a request with no address", async () => {
+    const allowed = await openSubmit(null);
+    fillRateLimit(OPEN_SUBMISSIONS, 100);
+    const refused = await openSubmit(null);
+
+    expect(allowed.status).toBe(201);
+    expect(refused.status).toBe(429);
+    expect(addressSubmissionKeys()).toEqual([]);
+  });
+
+  it("opens again once the window is over", async () => {
+    await openSubmit();
+    const [key] = addressSubmissionKeys();
+    fillRateLimit(key!, 60, HOUR + 1);
+    fillRateLimit(OPEN_SUBMISSIONS, 100, HOUR + 1);
+
+    const response = await openSubmit();
+
+    expect(response.status).toBe(201);
+  });
+
+  it("still lets an invited Reviewer submit and read once the open counters are full", async () => {
+    fillRateLimit(OPEN_SUBMISSIONS, 100);
+    fillRateLimit(OPEN_READS, 1000);
+    asInvitedReviewer();
+
+    const submitted = await invitedSubmit();
+    const read = await GET(widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }));
+
+    expect(submitted.status).toBe(201);
+    expect(read.status).toBe(200);
+  });
+
+  it("still lets a browser-held token submit and read once `submit` and `read` are full", async () => {
+    fillRateLimit(SUBMISSIONS, 500);
+    fillRateLimit(READS, 1000);
+
+    const submitted = await openSubmit();
+    const read = await GET(widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }));
+
+    expect(submitted.status).toBe(201);
+    expect(read.status).toBe(200);
+  });
+
+  it("charges a Reviewer given a New link to the counters of invited Reviewers", async () => {
+    currentReviewer = browserHeldReviewerRow({ tokenEncrypted: "encrypted" });
+    fillRateLimit(OPEN_SUBMISSIONS, 100);
+
+    const response = await openSubmit();
+
+    expect(response.status).toBe(201);
+    expect(rateLimitTable.get(SUBMISSIONS)?.count).toBe(1);
+    expect(addressSubmissionKeys()).toEqual([]);
+  });
+
+  it("charges a visitor's list to the open reads and refuses it past 1,000", async () => {
+    const visitorList = () =>
+      GET(
+        widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN, reviewerToken: null }),
+      );
+
+    const allowed = await visitorList();
+    expect(allowed.status).toBe(200);
+    expect(rateLimitTable.get(OPEN_READS)?.count).toBe(1);
+    expect(rateLimitTable.has(READS)).toBe(false);
+
+    fillRateLimit(OPEN_READS, 1000);
+    const refused = await visitorList();
+    expect(refused.status).toBe(429);
+  });
+
+  it("refuses a browser-held token's list past the open reads", async () => {
+    fillRateLimit(OPEN_READS, 1000);
+
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: OPEN_ORIGIN }),
+    );
+
+    expect(response.status).toBe(429);
+  });
+
+  it("stores no address in clear, and names no Reviewer or Feedback", async () => {
+    await openSubmit("203.0.113.7");
+    await openSubmit("2001:db8:abcd:12::1");
+
+    const keys = [...rateLimitTable.keys()].join("\n");
+    expect(keys).not.toContain("203.0.113.7");
+    expect(keys).not.toContain("2001:db8");
+    expect(keys).not.toContain(REVIEWER_ID);
+    expect(keys).not.toContain("feedback_");
   });
 });
 

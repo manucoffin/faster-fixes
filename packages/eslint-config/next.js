@@ -121,6 +121,7 @@ const serviceVerbOptions = {
     "accept",
     "add",
     "apply",
+    "charge",
     "claim",
     "complete",
     "converge",

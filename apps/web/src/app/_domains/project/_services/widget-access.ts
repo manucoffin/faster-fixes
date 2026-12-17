@@ -4,6 +4,7 @@ import {
 } from "@/app/_domains/project/_helpers/is-allowed-origin";
 import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import { isBrowserHeldToken } from "../_helpers/browser-held-token";
+import { chargeOpenOriginCounter } from "./charge-open-origin-counter";
 import {
   type FindProjectByPublicIdOutput,
   findProjectByPublicId,
@@ -17,7 +18,9 @@ import { isOriginOpen } from "./is-origin-open";
 /**
  * The Project counter a Widget route charges once the caller is known, or
  * `null` for a route that charges none, such as the Screenshot and the
- * automatic Recording, which follow a Feedback already counted.
+ * automatic Recording, which follow a Feedback already counted. A visitor and
+ * a browser-held token charge the Open origin's counters in its place, so
+ * that spam never blocks invited Reviewers.
  */
 export type WidgetCounter = "read" | "submit" | null;
 
@@ -60,8 +63,23 @@ export type WidgetCaller = {
   reviewer: WidgetReviewerState;
 };
 
-async function isWithinCounter(projectId: string, counter: WidgetCounter) {
+export type WidgetCallerAccess =
+  | { ok: true; project: WidgetProject; caller: WidgetCaller }
+  | Refused;
+
+/** Whose counters a request charges: an invited Reviewer's, or an Open origin's. */
+type CounterOwner = "invited" | "open";
+
+async function isWithinCounter(
+  headers: Headers,
+  projectId: string,
+  counter: WidgetCounter,
+  owner: CounterOwner,
+) {
   if (!counter) return true;
+  if (owner === "open") {
+    return chargeOpenOriginCounter(counter, { headers, projectId });
+  }
   const { allowed } = await checkRateLimit(projectId, counter);
   return allowed;
 }
@@ -77,24 +95,6 @@ async function findAllowedProject(
   }
 
   return { ok: true, project };
-}
-
-/**
- * The shared check of a Widget route that takes no Reviewer token, the config:
- * the Project named by `X-API-Key`, the Allowed origins, then the counter.
- */
-export async function requireWidgetProject(
-  headers: Headers,
-  counter: WidgetCounter,
-): Promise<WidgetProjectAccess> {
-  const access = await findAllowedProject(headers);
-  if (!access.ok) return access;
-
-  if (!(await isWithinCounter(access.project.id, counter))) {
-    return { ok: false, refusal: "rate_limited" };
-  }
-
-  return access;
 }
 
 /**
@@ -135,25 +135,44 @@ export async function findWidgetVisitorProject(
 }
 
 /**
- * Who the config's caller is on its origin: whether the origin is open, and
- * what the `X-Reviewer-Token` header sent is worth there, by the rules of
- * `requireWidgetReviewer`. The Project has passed `requireWidgetProject`.
+ * The shared check of the config, which takes no Reviewer token and tells
+ * who its caller is on its origin: whether the origin is open, and what the
+ * `X-Reviewer-Token` header sent is worth there, by the rules of
+ * `requireWidgetReviewer`. Then the read is charged: an invited Reviewer's
+ * counter for a token somebody handed out or a caller off an Open origin, the
+ * Open origin's for anyone else on one.
  */
-export async function readWidgetCaller(
+export async function requireWidgetCaller(
   headers: Headers,
-  project: WidgetProject,
-): Promise<WidgetCaller> {
+): Promise<WidgetCallerAccess> {
+  const access = await findAllowedProject(headers);
+  if (!access.ok) return access;
+  const { project } = access;
+
   const [openOrigin, reviewer] = await Promise.all([
     isOriginOpen(readRequestOrigin(headers), project),
     findReviewerByToken(headers.get("x-reviewer-token"), project.id),
   ]);
+  const state = readReviewerState(reviewer, openOrigin);
+  const handedOut =
+    state === "accepted" && reviewer !== null && !isBrowserHeldToken(reviewer);
+  const owner: CounterOwner = openOrigin && !handedOut ? "open" : "invited";
 
-  if (!reviewer) return { openOrigin, reviewer: "unknown" };
-  if (!reviewer.isActive) return { openOrigin, reviewer: "deactivated" };
-  if (isBrowserHeldToken(reviewer) && !openOrigin) {
-    return { openOrigin, reviewer: "unknown" };
+  if (!(await isWithinCounter(headers, project.id, "read", owner))) {
+    return { ok: false, refusal: "rate_limited" };
   }
-  return { openOrigin, reviewer: "accepted" };
+
+  return { ok: true, project, caller: { openOrigin, reviewer: state } };
+}
+
+function readReviewerState(
+  reviewer: WidgetReviewer | null,
+  openOrigin: boolean,
+): WidgetReviewerState {
+  if (!reviewer) return "unknown";
+  if (!reviewer.isActive) return "deactivated";
+  if (isBrowserHeldToken(reviewer) && !openOrigin) return "unknown";
+  return "accepted";
 }
 
 /**
@@ -187,7 +206,8 @@ export async function requireWidgetReviewer(
     return { ok: false, refusal: "invalid_reviewer_token" };
   }
 
-  if (!(await isWithinCounter(project.id, counter))) {
+  const owner = isBrowserHeldToken(reviewer) ? "open" : "invited";
+  if (!(await isWithinCounter(headers, project.id, counter, owner))) {
     return { ok: false, refusal: "rate_limited" };
   }
 
@@ -217,7 +237,7 @@ export async function requireWidgetReader(
     return { ok: false, refusal: "invalid_reviewer_token" };
   }
 
-  if (!(await isWithinCounter(project.id, counter))) {
+  if (!(await isWithinCounter(headers, project.id, counter, "open"))) {
     return { ok: false, refusal: "rate_limited" };
   }
 

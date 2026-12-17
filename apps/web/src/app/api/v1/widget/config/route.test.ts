@@ -14,10 +14,13 @@ import {
   EXTRA_ORIGIN,
   EXTRA_ORIGIN_HOST,
   blockRateLimit,
+  fillRateLimit,
   OPEN_ORIGIN,
   OPEN_ORIGIN_HOST,
   ORGANIZATION_ID,
+  PROJECT_ID,
   projectRow,
+  rateLimitTable,
   resetWidgetApiDoubles,
   reviewerRow,
   subscriptionRow,
@@ -41,6 +44,7 @@ vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => ({
 }));
 
 const { GET } = await import("./route");
+const { rateLimitKey } = await import("@/server/rate-limit/check-rate-limit");
 
 const ROUTE_URL = "https://app.test/api/v1/widget/config";
 
@@ -523,6 +527,62 @@ describe("GET /api/v1/widget/config: who the caller is on its origin", () => {
         reviewer: "unknown",
       });
     });
+  });
+});
+
+describe("GET /api/v1/widget/config: the counter it charges", () => {
+  const OPEN_READS = rateLimitKey(PROJECT_ID, "open:read");
+  const READS = rateLimitKey(PROJECT_ID, "read");
+
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+  });
+
+  it.each([
+    ["a browser-held token", () => browserHeldReviewerRow()],
+    ["an unknown token", () => null],
+    ["a deactivated Reviewer", () => reviewerRow({ isActive: false })],
+  ])("charges %s on an Open origin to the open reads", async (_case, row) => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(row());
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(OPEN_READS)?.count).toBe(1);
+    expect(rateLimitTable.has(READS)).toBe(false);
+  });
+
+  it("charges a token somebody handed out to `read`, on an Open origin too", async () => {
+    fillRateLimit(OPEN_READS, 1000);
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(READS)?.count).toBe(1);
+  });
+
+  it("charges any caller off an Open origin to `read`, as today", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+
+    const response = await GET(configRequest());
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(READS)?.count).toBe(1);
+    expect(rateLimitTable.has(OPEN_READS)).toBe(false);
+  });
+
+  it("refuses a browser-held token past the open reads", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+      browserHeldReviewerRow(),
+    );
+    fillRateLimit(OPEN_READS, 1000);
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(429);
   });
 });
 
