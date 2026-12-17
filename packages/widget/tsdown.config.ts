@@ -47,7 +47,8 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 138,500 for the name a visitor gives with their first Feedback,
 // at 137,563 bytes with the name field, the line on who reads, their four
 // labels and styles, and the Reviewer created before the Feedback, with room
-// for small fixes; the held files raise it again.
+// for small fixes. The files a visitor's first Feedback holds until Submit fit
+// under it, at 137,888 bytes.
 const IIFE_MAX_BYTES = 138_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set

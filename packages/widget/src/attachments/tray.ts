@@ -2,6 +2,7 @@ import { ATTACHMENTS_PER_PARENT } from "@fasterfixes/core";
 
 import type { AttachmentTray, AttachmentTrayInput } from "./contract.js";
 import { formatExtensionBadge, formatFileSize } from "../attachment-format.js";
+import { uploadHeldFiles } from "./held-uploads.js";
 import { pickAttachments } from "./pick.js";
 import { resizeImage } from "./resize.js";
 import { TRAY_CSS } from "./tray-styles.js";
@@ -11,6 +12,8 @@ type Chip = {
   size: number;
   /** Set once the server answered with the stored Attachment. */
   id: string | null;
+  /** The file held until Submit, shown as added. */
+  held: { file: File; contentType: string } | null;
   /** An image above 4 MB being downscaled, before it uploads. */
   resizing: boolean;
   /** An object URL of the picked image, revoked when the chip goes. */
@@ -29,7 +32,8 @@ function adoptStyles(container: ShadowRoot) {
 
 /**
  * The comment form's chips: each accepted file uploads as soon as it is
- * picked, an image above 4 MB once downscaled. One line under the chips gives
+ * picked, an image above 4 MB once downscaled, unless `holds` keeps it for
+ * Submit. One line under the chips gives
  * the last refusal and a muted one the last resize, both cleared at the next
  * add or remove.
  */
@@ -39,6 +43,7 @@ export function createAttachmentTray({
   labels,
   upload,
   createRemoveIcon,
+  holds = () => false,
   onChange,
   presentation = "chips",
   addControl,
@@ -61,6 +66,8 @@ export function createAttachmentTray({
   element.append(list, refusalLine, resizedLine);
 
   let chips: Chip[] = [];
+  // The held chip being uploaded on Submit, shown as uploading.
+  let sending: Chip | null = null;
 
   function drawList() {
     const items = chips.map(presentation === "tiles" ? renderTile : renderChip);
@@ -77,7 +84,14 @@ export function createAttachmentTray({
 
   function describeSize(chip: Chip) {
     if (chip.resizing) return labels.attachmentResizing;
-    return chip.id ? formatFileSize(chip.size) : labels.attachmentUploading;
+    return isSettled(chip)
+      ? formatFileSize(chip.size)
+      : labels.attachmentUploading;
+  }
+
+  // Uploaded, or held and not being sent: shown with its size.
+  function isSettled(chip: Chip) {
+    return chip.id !== null || (chip.held !== null && chip !== sending);
   }
 
   function renderRemove(chip: Chip) {
@@ -108,7 +122,7 @@ export function createAttachmentTray({
       name.textContent = chip.name;
       item.append(renderBadge(chip), name);
     }
-    if (!chip.id) {
+    if (!isSettled(chip)) {
       const state = document.createElement("span");
       state.className = "attachment-tile-state";
       state.textContent = describeSize(chip);
@@ -182,7 +196,13 @@ export function createAttachmentTray({
       formatFileSize(file.size),
     );
     render();
-    await send(chip, resized, resized.type);
+    await place(chip, resized, resized.type);
+  }
+
+  async function place(chip: Chip, file: File, contentType: string) {
+    if (!holds()) return send(chip, file, contentType);
+    chip.held = { file, contentType };
+    render();
   }
 
   async function send(chip: Chip, file: File, contentType: string) {
@@ -197,6 +217,10 @@ export function createAttachmentTray({
       refusalLine.textContent = labels.attachmentFailed(chip.name);
     }
     render();
+  }
+
+  function uploadedIds() {
+    return chips.flatMap((chip) => (chip.id ? [chip.id] : []));
   }
 
   // The "+" tile shows before any file is picked.
@@ -216,6 +240,7 @@ export function createAttachmentTray({
           name: file.name,
           size: file.size,
           id: null,
+          held: null,
           resizing: resize,
           previewUrl: contentType.startsWith("image/")
             ? URL.createObjectURL(file)
@@ -224,18 +249,38 @@ export function createAttachmentTray({
         chips.push(chip);
         void (resize
           ? resizeThenSend(chip, file)
-          : send(chip, file, contentType));
+          : place(chip, file, contentType));
       }
       render();
     },
     get count() {
       return chips.length;
     },
+    async uploadHeld() {
+      await uploadHeldFiles(chips, async (chip, held) => {
+        sending = chip;
+        clearLines();
+        render();
+        try {
+          const stored = await upload({ ...held, filename: chip.name });
+          return stored.id;
+        } catch (error) {
+          drop(chip);
+          refusalLine.textContent = labels.attachmentFailed(chip.name);
+          throw error;
+        } finally {
+          sending = null;
+          render();
+        }
+      });
+      // Read from the chips left: one removed meanwhile is not sent with it.
+      return uploadedIds();
+    },
     get busy() {
-      return chips.some((chip) => chip.id === null);
+      return chips.some((chip) => chip.id === null && chip.held === null);
     },
     get ids() {
-      return chips.flatMap((chip) => (chip.id ? [chip.id] : []));
+      return uploadedIds();
     },
     clear() {
       for (const chip of chips) drop(chip);

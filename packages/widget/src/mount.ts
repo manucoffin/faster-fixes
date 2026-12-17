@@ -13,6 +13,7 @@ import { createAreaFrame } from "./area-frame.js";
 import { renderAttachmentChips } from "./attachment-chips.js";
 import type { AttachmentsOffer } from "./attachment-offer.js";
 import { createCommentPopover } from "./comment-popover.js";
+import { submitComment } from "./comment-submission.js";
 import type {
   ConversationPanel,
   LoadConversation,
@@ -55,19 +56,18 @@ import { createWidgetState } from "./state.js";
 import { accentRule, WIDGET_CSS } from "./styles.js";
 import { createToolbar } from "./toolbar.js";
 import { createUnavailableNotice } from "./unavailable-notice.js";
-import {
-  createReviewerIdentity,
-  isOpenFeedbackRefusal,
-} from "./visitor-identity.js";
+import { isOpenFeedbackRefusal } from "./visitor-identity.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
 
 type MountInput = {
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
   /**
-   * `null` for a visitor of an Open origin, who has no identity yet: they
-   * read the list only with Shared review on, and own no Feedback.
+   * The identity every write sends. A visitor of an Open origin starts
+   * without a token: they read the list only with Shared review on, and own
+   * no Feedback until their first Submit creates the Reviewer.
    */
-  reviewerToken: string | null;
+  reviewer: ReviewerIdentity;
   /** Whether a visitor reads every Feedback of the Project. */
   sharedReview: boolean;
   /** Whether the page is on an Open origin, where limits give a neutral refusal. */
@@ -135,7 +135,7 @@ function applyStackLayout(stack: HTMLElement, position: WidgetPosition) {
 export function mountWidget({
   options,
   client,
-  reviewerToken,
+  reviewer,
   sharedReview,
   openOrigin,
   branding,
@@ -148,12 +148,8 @@ export function mountWidget({
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
 
-  // A visitor gains an identity at their first Submit, kept for the page.
-  const reviewer = createReviewerIdentity({
-    token: reviewerToken,
-    client,
-    storage: () => window.localStorage,
-  });
+  // Read at mount: a visitor is asked their name until their first Submit.
+  const reviewerToken = reviewer.token;
 
   // The token every write sends. A visitor's Feedback are never their own, so
   // only submitting the comment form reaches this without one.
@@ -676,7 +672,7 @@ export function mountWidget({
     shadow,
     options.labels,
     {
-      async onSubmit(comment, attachmentIds) {
+      async onSubmit(comment, uploadAttachments) {
         if (!selection) return;
         const { screenshot } = selection;
         const payload = buildFeedbackPayload({
@@ -691,16 +687,21 @@ export function mountWidget({
         const recordingFile = await selection.recording;
         let created: FeedbackItem;
         try {
-          // Creates the Reviewer first for a visitor; a retry resumes past it.
-          const token = await reviewer.ensure(reviewer.name);
-          created = await client.createFeedback(
-            {
-              ...payload,
-              ...(recordingFile && { recordingFollows: true }),
-              ...(attachmentIds.length > 0 && { attachments: attachmentIds }),
-            },
-            token,
-          );
+          created = await submitComment({
+            identity: reviewer,
+            uploadAttachments,
+            createFeedback: (token, attachmentIds) =>
+              client.createFeedback(
+                {
+                  ...payload,
+                  ...(recordingFile && { recordingFollows: true }),
+                  ...(attachmentIds.length > 0 && {
+                    attachments: attachmentIds,
+                  }),
+                },
+                token,
+              ),
+          });
         } catch (error) {
           if (openOrigin && isOpenFeedbackRefusal(error)) {
             throw new Error(options.labels.openFeedbackRefused);

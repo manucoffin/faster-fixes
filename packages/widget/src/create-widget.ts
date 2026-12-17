@@ -16,6 +16,7 @@ import { validateDisplayOptions } from "./options.js";
 import type { DisplayOptions } from "./options.js";
 import type { LoadRecorder } from "./recorder/contract.js";
 import { resolveIdentity } from "./visibility.js";
+import { createReviewerIdentity } from "./visitor-identity.js";
 
 export type CreateWidgetOptions = DisplayOptions & {
   client: FeedbackClient;
@@ -59,6 +60,12 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     return createInertWidget();
   }
   const { reviewerToken } = identity;
+  // A visitor gains an identity at their first Submit, kept for the page.
+  const reviewer = createReviewerIdentity({
+    token: reviewerToken,
+    client,
+    storage: () => window.localStorage,
+  });
   const part = {
     // A visitor has no identity to send a narrated Recording under yet.
     enabled: result.options.narratedRecording && reviewerToken !== null,
@@ -68,22 +75,19 @@ export function createWidget(input: CreateWidgetOptions): Widget {
   return mountWidget({
     options: result.options,
     client,
-    reviewerToken,
+    reviewer,
     sharedReview: config.sharedReview === true,
     openOrigin: config.openOrigin === true,
     branding: config.branding,
     loadRecorder,
     narratedRecording: resolveNarratedRecordingOffer({ ...part, config }),
     narratedTakesPart: takesPartInNarratedRecording(part),
-    // A visitor's files have no Reviewer to belong to yet.
-    attachments: reviewerToken
-      ? resolveAttachmentsOffer({
-          config,
-          client,
-          reviewerToken,
-          load: loadAttachments,
-        })
-      : null,
+    attachments: resolveAttachmentsOffer({
+      config,
+      client,
+      identity: reviewer,
+      load: loadAttachments,
+    }),
     loadConversation: resolveConversationOffer({
       config,
       client,

@@ -43,7 +43,7 @@ describe("resolveAttachmentsOffer", () => {
     const offer = resolveAttachmentsOffer({
       config: { ...config, attachmentsOffered: true },
       client,
-      reviewerToken: "reviewer_token",
+      identity: { token: "reviewer_token" },
       load,
     });
 
@@ -56,6 +56,31 @@ describe("resolveAttachmentsOffer", () => {
     expect(uploadAttachment).toHaveBeenCalledWith(upload, "reviewer_token");
   });
 
+  it("holds a visitor's files until their identity exists, then uploads under it", async () => {
+    const { client, uploadAttachment } = createClient(true);
+    const identity: { token: string | null } = { token: null };
+    const offer = resolveAttachmentsOffer({
+      config: { ...config, attachmentsOffered: true },
+      client,
+      identity,
+      load,
+    });
+    const upload = {
+      file: new Blob(["%PDF"]),
+      filename: "brief.pdf",
+      contentType: "application/pdf",
+    };
+
+    expect(offer?.holds()).toBe(true);
+    await expect(offer?.upload(upload)).rejects.toThrow();
+    expect(uploadAttachment).not.toHaveBeenCalled();
+
+    identity.token = "visitor_secret";
+    expect(offer?.holds()).toBe(false);
+    await offer?.upload(upload);
+    expect(uploadAttachment).toHaveBeenCalledWith(upload, "visitor_secret");
+  });
+
   it("shows no paperclip against a server that does not announce them", () => {
     const { client } = createClient(true);
 
@@ -63,7 +88,7 @@ describe("resolveAttachmentsOffer", () => {
       resolveAttachmentsOffer({
         config,
         client,
-        reviewerToken: "reviewer_token",
+        identity: { token: "reviewer_token" },
         load,
       }),
     ).toBeNull();
@@ -71,7 +96,7 @@ describe("resolveAttachmentsOffer", () => {
       resolveAttachmentsOffer({
         config: { ...config, attachmentsOffered: false },
         client,
-        reviewerToken: "reviewer_token",
+        identity: { token: "reviewer_token" },
         load,
       }),
     ).toBeNull();
@@ -84,7 +109,7 @@ describe("resolveAttachmentsOffer", () => {
       resolveAttachmentsOffer({
         config: { ...config, attachmentsOffered: true },
         client,
-        reviewerToken: "reviewer_token",
+        identity: { token: "reviewer_token" },
         load,
       }),
     ).toBeNull();
@@ -97,7 +122,7 @@ describe("resolveAttachmentsOffer", () => {
       resolveAttachmentsOffer({
         config: { ...config, attachmentsOffered: true },
         client,
-        reviewerToken: "reviewer_token",
+        identity: { token: "reviewer_token" },
         load: undefined,
       }),
     ).toBeNull();

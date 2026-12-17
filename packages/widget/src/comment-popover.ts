@@ -15,10 +15,15 @@ import {
 
 type CommentPopoverActions = {
   /**
-   * Sends the comment with the ids of the uploaded Attachments; a rejection
-   * shows the error state.
+   * Sends the comment. `uploadAttachments` uploads the files held until
+   * Submit and resolves with the ids of every file; it is called once the
+   * Reviewer exists. A rejection shows the error state, except a file that
+   * failed, whose line shows under the chips with the form kept.
    */
-  onSubmit: (comment: string, attachmentIds: string[]) => Promise<void>;
+  onSubmit: (
+    comment: string,
+    uploadAttachments: () => Promise<string[]>,
+  ) => Promise<void>;
   /** The popover closed, by cancel, Escape or after a successful submit. */
   onClose: () => void;
 };
@@ -130,6 +135,7 @@ export function createCommentPopover(
           container,
           labels,
           upload: attachments.upload,
+          holds: attachments.holds,
           createRemoveIcon: () => createIcon(document, "close", 12),
           onChange: render,
         }) ?? null;
@@ -186,7 +192,8 @@ export function createCommentPopover(
     cancelButton.disabled = submitting;
     clip.disabled = submitting;
     clipCount.textContent = formatAttachmentCount(tray?.count ?? 0);
-    // A Feedback never leaves without a file the Reviewer saw uploading.
+    // A Feedback never leaves without a file the Reviewer saw uploading; a
+    // held file uploads on Submit, so it does not block it.
     submitButton.disabled =
       submitting ||
       !canSubmitComment({
@@ -235,12 +242,23 @@ export function createCommentPopover(
     submitting = true;
     showError(null);
     render();
+    let fileError: unknown = null;
+    async function uploadAttachments() {
+      try {
+        return (await tray?.uploadHeld()) ?? [];
+      } catch (error) {
+        fileError = error;
+        throw error;
+      }
+    }
     try {
-      await onSubmit(comment, tray?.ids ?? []);
+      await onSubmit(comment, uploadAttachments);
     } catch (error) {
       if (!isOpen) return;
       submitting = false;
       render();
+      // The tray shows the file's line; text, name and other files stay.
+      if (error === fileError) return;
       showError(error instanceof Error ? error.message : labels.errorMessage);
       retryButton.focus();
       return;

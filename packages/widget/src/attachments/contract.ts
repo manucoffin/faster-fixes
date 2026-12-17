@@ -19,6 +19,11 @@ export type AttachmentTrayInput = {
    * this file does not carry them all a second time.
    */
   createRemoveIcon: () => SVGSVGElement;
+  /**
+   * Whether a pick is held until Submit rather than uploaded at once, read at
+   * each pick. Defaults to never.
+   */
+  holds?: () => boolean;
   /** Called whenever the count, the uploads or the line under the chips change. */
   onChange: () => void;
   /**
@@ -37,11 +42,16 @@ export type AttachmentTrayInput = {
 export type AttachmentTray = {
   /** The chips and the line under them, placed under the text by the form. */
   element: HTMLElement;
-  /** Adds a pick: each accepted file is uploaded at once. */
+  /** Adds a pick: each accepted file is uploaded at once, or held. */
   add: (files: File[]) => void;
+  /**
+   * Uploads the held files in their order and resolves with the ids of every
+   * chip. A file that fails is removed with its line, and the call rejects.
+   */
+  uploadHeld: () => Promise<string[]>;
   /** Chips shown, uploading or uploaded. */
   readonly count: number;
-  /** Whether a chip is still being resized or uploading. */
+  /** Whether a chip is still being resized or uploading; a held one is not. */
   readonly busy: boolean;
   /** The ids of the uploaded chips, in their order. */
   readonly ids: string[];
