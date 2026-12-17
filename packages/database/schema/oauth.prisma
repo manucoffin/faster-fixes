@@ -173,7 +173,11 @@ model OauthConsent {
   scopes                  String[]
   createdAt               DateTime
   updatedAt               DateTime
+  // Ours, not the plugin's: when the MCP connection last made a call.
+  lastUsedAt              DateTime?
 
+  // Ours: one MCP connection per Member, client and Organization.
+  @@unique([userId, clientId, referenceId])
   @@index([clientId])
   @@index([userId])
   @@map("oauthConsent")
