@@ -22,6 +22,8 @@ export type ConversationPanelInput = {
   createCloseIcon: () => SVGSVGElement;
   /** Reads the Feedback's Replies, oldest first, through the Reviewer's token. */
   loadReplies: (feedbackId: string) => Promise<readonly Reply[]>;
+  /** Posts a Reply under the Feedback; resolves with the Reply the server stored. */
+  sendReply: (feedbackId: string, body: string) => Promise<Reply>;
   /** The panel closed on its own: its close control, Escape, or its Feedback gone. */
   onClose: () => void;
 };

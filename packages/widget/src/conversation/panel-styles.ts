@@ -130,6 +130,32 @@ export const CONVERSATION_CSS = `
     color: #fff;
   }
 
+  .composer {
+    flex: none;
+    padding: 10px 14px 12px;
+    border-top: 1px solid #3f3f46;
+  }
+
+  .composer-field {
+    min-height: 0;
+    max-height: 160px;
+    resize: none;
+  }
+
+  .composer-field:disabled {
+    opacity: 0.6;
+  }
+
+  .composer-failed {
+    margin: 6px 0 0;
+    color: #f87171;
+    font-size: 12px;
+  }
+
+  .composer-failed:empty {
+    display: none;
+  }
+
   @keyframes ff-conversation-in {
     from { transform: translateX(12px); opacity: 0; }
     to { transform: translateX(0); opacity: 1; }

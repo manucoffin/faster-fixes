@@ -145,6 +145,10 @@ export type Labels = {
   repliesFailed: string;
   // When a Reply was written, beside its author's name ("3 hours ago").
   replyTime: (date: Date) => string;
+  // The reply field pinned at the bottom of the panel.
+  replyPlaceholder: string;
+  sendReply: string;
+  replyFailed: string;
 };
 
 const RELATIVE_UNITS = [
@@ -272,6 +276,9 @@ export const DEFAULT_LABELS: Labels = {
   repliesLoading: "Loading replies…",
   repliesFailed: "The replies could not be loaded.",
   replyTime: (date) => formatRelativeTime(date, new Date()),
+  replyPlaceholder: "Write a reply",
+  sendReply: "Send reply",
+  replyFailed: "Your reply was not sent. Try again.",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

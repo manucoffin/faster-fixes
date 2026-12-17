@@ -368,6 +368,12 @@ export function mountWidget({
           );
           return replies;
         },
+        sendReply: async (feedbackId, body) => {
+          const { createReply } = client;
+          // The panel is offered only with both Reply methods.
+          if (!createReply) throw new Error("Replies are not offered");
+          return createReply.call(client, feedbackId, { body }, reviewerToken);
+        },
         onClose: () => pinLayer.setActive(null),
       });
       closePinPopover();

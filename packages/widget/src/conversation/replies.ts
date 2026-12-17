@@ -67,24 +67,35 @@ export function createRepliesSection(
     if (withRetry) section.insertBefore(retry, list);
   }
 
+  let shown: readonly Reply[] = [];
+
+  function show(replies: readonly Reply[]) {
+    shown = replies;
+    showLine(
+      replies.length === 0 ? labels.noReplies : labels.repliesTitle,
+      false,
+    );
+    list.replaceChildren(
+      ...replies.map((reply) => drawReply(document, reply, labels)),
+    );
+  }
+
   return {
     element: section,
     showLoading() {
+      shown = [];
       showLine(labels.repliesLoading, false);
       list.replaceChildren();
     },
     showFailed() {
+      shown = [];
       showLine(labels.repliesFailed, true);
       list.replaceChildren();
     },
-    show(replies: readonly Reply[]) {
-      showLine(
-        replies.length === 0 ? labels.noReplies : labels.repliesTitle,
-        false,
-      );
-      list.replaceChildren(
-        ...replies.map((reply) => drawReply(document, reply, labels)),
-      );
+    show,
+    /** Adds the Reply just sent, before the Replies are read again. */
+    append(reply: Reply) {
+      show([...shown, reply]);
     },
   };
 }

@@ -81,6 +81,9 @@ export const LABEL_OVERRIDES: TextLabels = {
   noReplies: "Pas encore de réponse.",
   repliesLoading: "Chargement des réponses…",
   repliesFailed: "Les réponses n'ont pas pu être chargées.",
+  replyPlaceholder: "Écrire une réponse",
+  sendReply: "Envoyer la réponse",
+  replyFailed: "Votre réponse n'est pas partie. Réessayez.",
 };
 
 /**

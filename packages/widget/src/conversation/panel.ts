@@ -4,6 +4,7 @@ import { pagePath, rowLabel } from "../feedback-list.js";
 import type { ConversationPanel, ConversationPanelInput } from "./contract.js";
 import { CONVERSATION_CSS } from "./panel-styles.js";
 import { placePanel } from "./placement.js";
+import { createReplyComposer } from "./composer.js";
 import { createRepliesSection } from "./replies.js";
 import { describeStatus } from "./status.js";
 
@@ -31,6 +32,7 @@ export function createConversationPanel({
   toolbar,
   createCloseIcon,
   loadReplies,
+  sendReply,
   onClose,
 }: ConversationPanelInput): ConversationPanel {
   adoptStyles(container);
@@ -75,7 +77,19 @@ export function createConversationPanel({
     readReplies();
   });
   scroll.append(card, replies.element);
-  panel.append(header, scroll);
+  const composer = createReplyComposer(
+    document,
+    labels,
+    sendReply,
+    (feedbackId, reply) => {
+      if (item?.id !== feedbackId) return;
+      replies.append(reply);
+      scroll.scrollTop = scroll.scrollHeight;
+      // Picks up what the team wrote meanwhile, without the loading line.
+      readReplies(true);
+    },
+  );
+  panel.append(header, scroll, composer.element);
 
   let item: FeedbackItem | null = null;
   let returnFocus: (() => void) | null = null;
@@ -85,10 +99,10 @@ export function createConversationPanel({
   // since superseded, or for a panel closed or moved on, is dropped.
   let repliesRequest = 0;
 
-  function readReplies() {
+  function readReplies(quiet = false) {
     if (!item) return;
     const request = ++repliesRequest;
-    replies.showLoading();
+    if (!quiet) replies.showLoading();
     loadReplies(item.id).then(
       (list) => {
         if (request !== repliesRequest) return;
@@ -97,7 +111,8 @@ export function createConversationPanel({
         scroll.scrollTop = list.length > 0 ? scroll.scrollHeight : 0;
       },
       () => {
-        if (request !== repliesRequest) return;
+        // A quiet read keeps the Replies shown, the one just sent included.
+        if (request !== repliesRequest || quiet) return;
         replies.showFailed();
       },
     );
@@ -135,6 +150,7 @@ export function createConversationPanel({
     observer?.disconnect();
     observer = null;
     panel.remove();
+    composer.hide();
     item = null;
     returnFocus = null;
   }
@@ -158,6 +174,7 @@ export function createConversationPanel({
       item = nextItem;
       returnFocus = nextReturnFocus;
       render();
+      composer.show(nextItem.id);
       container.appendChild(panel);
       place();
       listening = new AbortController();
