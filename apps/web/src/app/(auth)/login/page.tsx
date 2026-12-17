@@ -1,5 +1,9 @@
+import { PublicMessage } from "@/app/_components/public-message";
 import { signupUrl } from "@/app/_constants/routes";
+import { MCP_SIGN_IN_EXPIRED_MESSAGE } from "@/app/_domains/auth/_helpers/mcp-sign-in-expired-message";
+import { getMcpSignInQuery } from "@/app/_domains/auth/_services/get-mcp-sign-in-query";
 import { auth } from "@/server/auth";
+import type { PageParams } from "@/types/next";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -12,38 +16,68 @@ export const metadata: Metadata = {
   description: "Sign in to your account.",
 };
 
-export default async function LoginPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+export default async function LoginPage({ searchParams }: PageParams) {
+  const signedQuery = await getMcpSignInQuery(await searchParams);
+  const resumesMcpConnection = signedQuery.kind === "valid";
 
-  if (session) {
-    redirect("/inbox");
+  // In a flow, a client may ask for a fresh sign-in: the form shows even
+  // with a session.
+  if (signedQuery.kind === "none") {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+    if (session) redirect("/inbox");
   }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
-        <div className="space-y-6">
-          <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold">Sign in to your account</h1>
-          </div>
+        {signedQuery.kind === "expired" ? (
+          <PublicMessage
+            title="Sign-in expired"
+            description={MCP_SIGN_IN_EXPIRED_MESSAGE}
+          />
+        ) : (
+          <div className="space-y-6">
+            <div className="space-y-2 text-center">
+              <h1 className="text-2xl font-bold">Sign in to your account</h1>
+              {resumesMcpConnection && (
+                <p className="text-sm text-muted-foreground">
+                  Sign in to connect your client to Faster Fixes.
+                </p>
+              )}
+            </div>
 
-          <Suspense>
-            <LoginForm />
-          </Suspense>
+            <Suspense>
+              <LoginForm resumesMcpConnection={resumesMcpConnection} />
+            </Suspense>
 
-          <div className="text-center text-sm">
-            <span className="text-muted-foreground">
-              Don&apos;t have an account?{" "}
-            </span>
-            <Link
-              href={signupUrl}
-              className="font-medium text-primary hover:underline"
-            >
-              Sign up
-            </Link>
+            {resumesMcpConnection ? (
+              <p className="text-center text-sm text-muted-foreground">
+                No account yet?{" "}
+                <Link
+                  href={signupUrl}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Sign up
+                </Link>
+                , then connect again from your client.
+              </p>
+            ) : (
+              <div className="text-center text-sm">
+                <span className="text-muted-foreground">
+                  Don&apos;t have an account?{" "}
+                </span>
+                <Link
+                  href={signupUrl}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Sign up
+                </Link>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

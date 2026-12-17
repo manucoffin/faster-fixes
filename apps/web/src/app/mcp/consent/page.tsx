@@ -1,8 +1,9 @@
 import { PublicMessage } from "@/app/_components/public-message";
 import { loginUrl, onboardingUrl } from "@/app/_constants/routes";
+import { MCP_SIGN_IN_EXPIRED_MESSAGE } from "@/app/_domains/auth/_helpers/mcp-sign-in-expired-message";
+import { getMcpSignInQuery } from "@/app/_domains/auth/_services/get-mcp-sign-in-query";
 import { auth } from "@/server/auth";
 import type { PageParams } from "@/types/next";
-import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { Button } from "@workspace/ui/components/button";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -10,26 +11,17 @@ import { redirect } from "next/navigation";
 import { McpConsentForm } from "./_features/mcp-consent-form.client";
 import { getMcpConsentRequest } from "./_services/get-mcp-consent-request";
 
-const EXPIRED =
-  "This sign-in has expired. Start again from your client." as const;
-
-/** The query as the provider signed it, one entry per value. */
-function toSearchParams(query: Awaited<PageParams["searchParams"]>) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    for (const item of [value].flat()) {
-      if (item !== undefined) params.append(key, item);
-    }
-  }
-  return params;
-}
-
 export default async function McpConsentPage({ searchParams }: PageParams) {
-  const query = toSearchParams(await searchParams);
-  const { secret } = await auth.$context;
-  if (!(await verifyOAuthQueryParams(query.toString(), secret))) {
-    return <PublicMessage title="Sign-in expired" description={EXPIRED} />;
+  const signedQuery = await getMcpSignInQuery(await searchParams);
+  if (signedQuery.kind !== "valid") {
+    return (
+      <PublicMessage
+        title="Sign-in expired"
+        description={MCP_SIGN_IN_EXPIRED_MESSAGE}
+      />
+    );
   }
+  const { query } = signedQuery;
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect(`${loginUrl}?${query.toString()}`);
@@ -51,7 +43,12 @@ export default async function McpConsentPage({ searchParams }: PageParams) {
 
   switch (request.kind) {
     case "unknown-client":
-      return <PublicMessage title="Sign-in expired" description={EXPIRED} />;
+      return (
+        <PublicMessage
+          title="Sign-in expired"
+          description={MCP_SIGN_IN_EXPIRED_MESSAGE}
+        />
+      );
     case "no-organization":
       return (
         <PublicMessage

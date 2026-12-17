@@ -256,6 +256,93 @@ describe("A Member of one Organization consents", () => {
   );
 });
 
+/** What the login form posts in a flow: the credentials and the page's query. */
+async function signInDuringFlow(
+  server: ReturnType<typeof createScriptedMcpServer>,
+  loginPage: URL,
+  cookie = "",
+) {
+  return server.fetch(`${TEST_BASE_URL}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: TEST_BASE_URL,
+      cookie,
+    },
+    body: JSON.stringify({
+      email: "alex@acme.test",
+      password: "a-long-password",
+      oauth_query: loginPage.search.slice(1),
+    }),
+  });
+}
+
+describe("A signed-out Member signs in during a flow", () => {
+  it("is sent to the sign-in page, then on to the consent page, and connects", async () => {
+    const server = createScriptedMcpServer();
+    await signUp(server);
+    addMembership(server);
+
+    const loginPage = await authorize(server, "");
+    expect(loginPage.pathname).toBe("/login");
+    expect(loginPage.searchParams.has("sig")).toBe(true);
+
+    const signIn = await signInDuringFlow(server, loginPage);
+    expect(signIn.status).toBe(200);
+    const cookie = signIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    const { redirect, url } = (await signIn.json()) as {
+      redirect: boolean;
+      url: string;
+    };
+    expect(redirect).toBe(true);
+    const consentPage = new URL(url, TEST_BASE_URL);
+    expect(consentPage.pathname).toBe("/mcp/consent");
+
+    const answer = await answerConsent(server, cookie, consentPage, {
+      accept: true,
+    });
+    const { url: callback } = (await answer.json()) as { url: string };
+    const tokens = await exchangeCode(server, callback);
+    expect(tokens.status).toBe(200);
+  });
+
+  it("is refused with an altered query, and gets no session", async () => {
+    const server = createScriptedMcpServer();
+    await signUp(server);
+    addMembership(server);
+    const loginPage = await authorize(server, "");
+    loginPage.searchParams.set("scope", "projects:write offline_access");
+
+    const signIn = await signInDuringFlow(server, loginPage);
+
+    expect(signIn.status).toBe(400);
+    expect(signIn.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("signs in as usual with no query, and is sent nowhere", async () => {
+    const server = createScriptedMcpServer();
+    await signUp(server);
+
+    const signIn = await server.fetch(
+      `${TEST_BASE_URL}/api/auth/sign-in/email`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: TEST_BASE_URL },
+        body: JSON.stringify({
+          email: "alex@acme.test",
+          password: "a-long-password",
+        }),
+      },
+    );
+
+    expect(signIn.status).toBe(200);
+    expect(await signIn.json()).toMatchObject({ redirect: false });
+  });
+});
+
 describe("The tokens of an MCP connection", () => {
   it("answers invalid_grant, not 500, when the Member left before the code was exchanged", async () => {
     const { server, cookie } = await signedInMember();
