@@ -33,4 +33,9 @@ export type McpConnectionStore = {
   findConnection(key: McpConnectionKey): Promise<StoredMcpConnection | null>;
   /** Stamps the consent with the moment of a call. */
   recordLastUse(consentId: string, at: Date): Promise<void>;
+  /**
+   * Ends the connection: deletes its consent and its refresh tokens together,
+   * since a consent deleted alone would still let the client refresh.
+   */
+  endConnection(key: McpConnectionKey): Promise<void>;
 };

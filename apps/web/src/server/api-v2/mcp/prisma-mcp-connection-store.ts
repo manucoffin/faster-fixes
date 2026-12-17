@@ -54,4 +54,13 @@ export const prismaMcpConnectionStore: McpConnectionStore = {
       data: { lastUsedAt: at },
     });
   },
+
+  async endConnection({ userId, clientId, organizationId }) {
+    const where = { userId, clientId, referenceId: organizationId };
+    // The access tokens issued from a refresh token go with it, by cascade.
+    await prisma.$transaction([
+      prisma.oauthConsent.deleteMany({ where }),
+      prisma.oauthRefreshToken.deleteMany({ where }),
+    ]);
+  },
 };

@@ -131,6 +131,7 @@ const serviceVerbOptions = {
     "disconnect",
     "dismiss",
     "enable",
+    "end",
     "expire",
     "handle",
     "impersonate",

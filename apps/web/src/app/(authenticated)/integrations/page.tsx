@@ -3,21 +3,23 @@ import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Plug } from "lucide-react";
 import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
-import { APP_URL } from "@/app/_constants/app";
 import { isApiV1Enabled } from "@/server/api-tokens/is-api-v1-enabled";
+import { readMcpSignInFromEnv } from "@/server/auth/mcp-sign-in";
 import { AgentTokensSection } from "./_features/agent-tokens/agent-tokens-section.client";
 import { GitHubIntegrationSection } from "./_features/github/github-integration-section.client";
 import { JiraIntegrationSection } from "./_features/jira/jira-integration-section.client";
+import { McpConnectionsSection } from "./_features/mcp-connections/mcp-connections-section.client";
 import { LinearIntegrationSection } from "./_features/linear/linear-integration-section.client";
 import { SlackIntegrationSection } from "./_features/slack/slack-integration-section.client";
 import { TrelloIntegrationSection } from "./_features/trello/trello-integration-section.client";
 import { WebhooksSection } from "./_features/webhooks/webhooks-section.client";
 
-const MCP_SERVER_URL = `${APP_URL}/api/mcp`;
+const LINK_CLASS_NAME =
+  "text-primary underline underline-offset-4 hover:text-primary/80";
 
 export default async function IntegrationsPage({
   searchParams,
@@ -25,6 +27,9 @@ export default async function IntegrationsPage({
   // The Trello callback lands here with `?trello=cancelled` when the User
   // declined the consent screen.
   const { trello } = await searchParams;
+  // Sign-in is offered over HTTPS or on localhost only; elsewhere the API
+  // token is the one way in, and the section would promise what cannot finish.
+  const mcpSignIn = readMcpSignInFromEnv();
 
   return (
     <DashboardPageContent breadcrumbs={[{ label: "Integrations" }]}>
@@ -99,6 +104,32 @@ export default async function IntegrationsPage({
           <SlackIntegrationSection />
         </DashboardSection>
 
+        {mcpSignIn && (
+          <DashboardSection
+            title={
+              <span className="flex items-center gap-2.5">
+                <Plug className="size-6 shrink-0" />
+                MCP connections
+              </span>
+            }
+            description={
+              <>
+                Add the server&apos;s URL to your MCP client and sign in. The
+                client acts as you, with the permissions you choose. For
+                autonomous agents, CI, Cursor or the npm bridge, use an API
+                token.{" "}
+                <Link href="/docs/mcp/setup" className={LINK_CLASS_NAME}>
+                  MCP setup guide
+                </Link>
+              </>
+            }
+            cardTitle="MCP connections"
+            cardClassName="lg:max-w-lg"
+          >
+            <McpConnectionsSection mcpServerUrl={mcpSignIn.resource} />
+          </DashboardSection>
+        )}
+
         <DashboardSection
           title={
             <span className="flex items-center gap-2.5">
@@ -108,24 +139,17 @@ export default async function IntegrationsPage({
           }
           description={
             <>
-              Tokens that authenticate the Faster Fixes MCP server and the REST
-              API. Connect an MCP client to{" "}
-              <code className="font-mono text-sm break-all">
-                {MCP_SERVER_URL}
-              </code>{" "}
-              with a token.{" "}
-              <Link
-                href="/docs/mcp/setup"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                MCP setup guide
-              </Link>
-              {" · "}
+              Tokens for the REST API, autonomous agents, CI, scripts, the npm
+              bridge and MCP clients that cannot sign in.{" "}
               <Link
                 href="/docs/api-reference/overview"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
+                className={LINK_CLASS_NAME}
               >
                 REST API docs
+              </Link>
+              {" · "}
+              <Link href="/docs/mcp/setup" className={LINK_CLASS_NAME}>
+                MCP setup guide
               </Link>
             </>
           }

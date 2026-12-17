@@ -23,6 +23,7 @@ vi.mock("@workspace/db", async () => {
 
 const {
   addMembership,
+  CLAUDE_CODE_CLIENT_ID,
   connect,
   createScriptedMcpServer,
   discover,
@@ -295,15 +296,6 @@ describe("The MCP connection is read at each call", () => {
     expect((await initialize(server, tokens.access_token)).status).toBe(200);
   });
 
-  it("refuses the next call once the connection is ended", async () => {
-    const { server, cookie } = await memberOfAcme();
-    const tokens = await connectClaudeCode(server, cookie);
-
-    server.db.oauthConsent = [];
-
-    expect((await initialize(server, tokens.access_token)).status).toBe(401);
-  });
-
   it("applies permissions changed on the consent to a token already issued", async () => {
     const { server, cookie } = await memberOfAcme();
     const tokens = await connectClaudeCode(
@@ -420,5 +412,88 @@ describe("A client connected again", () => {
     expect(await toolNamesFor(server, first.access_token)).toEqual(
       expect.arrayContaining(MANAGE_TOOLS),
     );
+  });
+});
+
+describe("An MCP connection ended from the dashboard", () => {
+  /** What "End connection" does, through the store it writes with. */
+  async function endConnection(server: ScriptedMcpServer, userId: unknown) {
+    await createInMemoryMcpConnectionStore(server.db).endConnection({
+      userId: String(userId),
+      clientId: CLAUDE_CODE_CLIENT_ID,
+      organizationId: ORGANIZATION_ID,
+    });
+  }
+
+  function userIdOf(server: ScriptedMcpServer) {
+    const [user] = server.db.user ?? [];
+    if (!user) throw new Error("No User");
+    return user.id;
+  }
+
+  it("refuses the next call and the refresh, on every machine", async () => {
+    const { server, cookie } = await memberOfAcme();
+    const first = await connectClaudeCode(server, cookie);
+    const second = await connectClaudeCode(server, cookie);
+
+    await endConnection(server, userIdOf(server));
+
+    for (const tokens of [first, second]) {
+      const response = await initialize(server, tokens.access_token);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("WWW-Authenticate")).toMatch(
+        /error="invalid_token"/,
+      );
+      expect((await refresh(server, tokens.refresh_token)).ok).toBe(false);
+    }
+  });
+
+  it("makes the next sign-in a first connection", async () => {
+    const { server, cookie } = await memberOfAcme();
+    await connectClaudeCode(server, cookie);
+    const [ended] = server.db.oauthConsent ?? [];
+
+    await endConnection(server, userIdOf(server));
+    expect(server.db.oauthConsent).toEqual([]);
+    expect(server.db.oauthRefreshToken).toEqual([]);
+
+    const tokens = await connectClaudeCode(
+      server,
+      cookie,
+      "projects:read offline_access",
+    );
+
+    const [connection] = server.db.oauthConsent ?? [];
+    expect(connection?.id).not.toBe(ended?.id);
+    expect(await toolNamesFor(server, tokens.access_token)).toEqual([
+      "list_projects",
+    ]);
+  });
+
+  it("leaves the same client connected to another Organization", async () => {
+    const { server, cookie } = await memberOfAcme();
+    await connectClaudeCode(server, cookie);
+    // The rows a connection to a second Organization leaves, until the
+    // Organization picker can create them through the flow.
+    const elsewhere = (rows: Record<string, unknown>[] | undefined) =>
+      (rows ?? []).map((row) => ({
+        ...row,
+        id: `${String(row.id)}-globex`,
+        token: `${String(row.token)}-globex`,
+        referenceId: "org-globex",
+      }));
+    server.db.oauthConsent?.push(...elsewhere(server.db.oauthConsent));
+    server.db.oauthRefreshToken?.push(
+      ...elsewhere(server.db.oauthRefreshToken),
+    );
+
+    await endConnection(server, userIdOf(server));
+
+    expect(
+      (server.db.oauthConsent ?? []).map((row) => row.referenceId),
+    ).toEqual(["org-globex"]);
+    expect(
+      (server.db.oauthRefreshToken ?? []).map((row) => row.referenceId),
+    ).toEqual(["org-globex"]);
   });
 });

@@ -64,5 +64,15 @@ export function createInMemoryMcpConnectionStore(
       const consent = db.oauthConsent?.find((row) => row.id === consentId);
       if (consent) consent.lastUsedAt = at;
     },
+
+    async endConnection({ userId, clientId, organizationId }) {
+      const isOfConnection = (row: Row) =>
+        row.userId === userId &&
+        row.clientId === clientId &&
+        row.referenceId === organizationId;
+      for (const table of ["oauthConsent", "oauthRefreshToken"]) {
+        db[table] = (db[table] ?? []).filter((row) => !isOfConnection(row));
+      }
+    },
   };
 }

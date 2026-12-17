@@ -32,6 +32,8 @@ import { createAgentToken } from "./_services/create-agent-token";
 import { CreateAgentTokenSchema } from "./_services/create-agent-token.schema";
 import { deleteAgentToken } from "./_services/delete-agent-token";
 import { DeleteAgentTokenSchema } from "./_services/delete-agent-token.schema";
+import { endMcpConnection } from "./_services/end-mcp-connection";
+import { EndMcpConnectionSchema } from "./_services/end-mcp-connection.schema";
 import { disconnectGitHub } from "./_services/disconnect-github";
 import { disconnectJira } from "./_services/disconnect-jira";
 import { disconnectLinear } from "./_services/disconnect-linear";
@@ -45,6 +47,8 @@ import { getTrelloInstallation } from "./_services/get-trello-installation";
 import { listAccessibleJiraSites } from "./_services/list-accessible-jira-sites";
 import { listAgentTokens } from "./_services/list-agent-tokens";
 import { ListAgentTokensSchema } from "./_services/list-agent-tokens.schema";
+import { listMcpConnections } from "./_services/list-mcp-connections";
+import { ListMcpConnectionsSchema } from "./_services/list-mcp-connections.schema";
 import { revokeAgentToken } from "./_services/revoke-agent-token";
 import { RevokeAgentTokenSchema } from "./_services/revoke-agent-token.schema";
 import { selectJiraSite } from "./_services/select-jira-site";
@@ -104,6 +108,25 @@ export const integrationsRouter = router({
         deleteAgentToken({
           organizationId: input.organizationId,
           tokenId: input.tokenId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  mcpConnection: router({
+    list: protectedProcedure
+      .input(ListMcpConnectionsSchema)
+      .query(({ input, ctx }) =>
+        listMcpConnections({
+          organizationId: input.organizationId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    end: protectedProcedure
+      .input(EndMcpConnectionSchema)
+      .mutation(({ input, ctx }) =>
+        endMcpConnection({
+          organizationId: input.organizationId,
+          connectionId: input.connectionId,
           userId: ctx.session.user.id,
         }),
       ),
