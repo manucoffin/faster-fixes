@@ -1,4 +1,5 @@
 import { importAttachments } from "./attachments/import-loader.js";
+import { importConversation } from "./conversation/import-loader.js";
 import { startWidget } from "./init.js";
 import type { Widget } from "./instance.js";
 import type { WidgetOptions } from "./options.js";
@@ -16,6 +17,7 @@ export function init(options: WidgetOptions): Widget {
   return startWidget(options, {
     loadRecorder: importRecorder,
     loadAttachments: importAttachments,
+    loadConversation: importConversation,
   });
 }
 

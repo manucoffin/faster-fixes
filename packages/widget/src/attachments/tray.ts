@@ -1,3 +1,5 @@
+import { ATTACHMENTS_PER_PARENT } from "@fasterfixes/core";
+
 import type { AttachmentTray, AttachmentTrayInput } from "./contract.js";
 import { formatExtensionBadge, formatFileSize } from "../attachment-format.js";
 import { pickAttachments } from "./pick.js";
@@ -38,13 +40,18 @@ export function createAttachmentTray({
   upload,
   createRemoveIcon,
   onChange,
+  presentation = "chips",
+  addControl,
 }: AttachmentTrayInput): AttachmentTray {
   adoptStyles(container);
 
   const element = document.createElement("div");
   element.className = "attachment-tray";
   const list = document.createElement("ul");
-  list.className = "attachment-chips";
+  list.className =
+    presentation === "tiles" ? "attachment-tiles" : "attachment-chips";
+  const addItem = document.createElement("li");
+  if (addControl) addItem.append(addControl);
   const refusalLine = document.createElement("p");
   refusalLine.className = "attachment-refusal";
   refusalLine.setAttribute("aria-live", "polite");
@@ -55,14 +62,60 @@ export function createAttachmentTray({
 
   let chips: Chip[] = [];
 
+  function drawList() {
+    const items = chips.map(presentation === "tiles" ? renderTile : renderChip);
+    if (addControl && chips.length < ATTACHMENTS_PER_PARENT) {
+      items.push(addItem);
+    }
+    list.replaceChildren(...items);
+  }
+
   function render() {
-    list.replaceChildren(...chips.map(renderChip));
+    drawList();
     onChange();
   }
 
   function describeSize(chip: Chip) {
     if (chip.resizing) return labels.attachmentResizing;
     return chip.id ? formatFileSize(chip.size) : labels.attachmentUploading;
+  }
+
+  function renderRemove(chip: Chip) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "attachment-remove";
+    remove.setAttribute("aria-label", labels.removeAttachment(chip.name));
+    remove.append(createRemoveIcon());
+    remove.addEventListener("click", () => {
+      drop(chip);
+      clearLines();
+      render();
+    });
+    return remove;
+  }
+
+  // The panel's presentation: the picture or the extension and the name,
+  // with "Uploading…" or "Resizing…" over the tile until the file is stored.
+  function renderTile(chip: Chip) {
+    const item = document.createElement("li");
+    item.className = "attachment-tile";
+    item.title = chip.name;
+    if (chip.previewUrl) {
+      item.append(renderThumb(chip));
+    } else {
+      const name = document.createElement("span");
+      name.className = "attachment-name";
+      name.textContent = chip.name;
+      item.append(renderBadge(chip), name);
+    }
+    if (!chip.id) {
+      const state = document.createElement("span");
+      state.className = "attachment-tile-state";
+      state.textContent = describeSize(chip);
+      item.append(state);
+    }
+    item.append(renderRemove(chip));
+    return item;
   }
 
   function renderChip(chip: Chip) {
@@ -79,18 +132,7 @@ export function createAttachmentTray({
     size.className = "attachment-size";
     size.textContent = describeSize(chip);
 
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "attachment-remove";
-    remove.setAttribute("aria-label", labels.removeAttachment(chip.name));
-    remove.append(createRemoveIcon());
-    remove.addEventListener("click", () => {
-      drop(chip);
-      clearLines();
-      render();
-    });
-
-    item.append(name, size, remove);
+    item.append(name, size, renderRemove(chip));
     return item;
   }
 
@@ -156,6 +198,9 @@ export function createAttachmentTray({
     }
     render();
   }
+
+  // The "+" tile shows before any file is picked.
+  drawList();
 
   return {
     element,

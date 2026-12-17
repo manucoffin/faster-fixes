@@ -72,6 +72,20 @@ export const LABEL_OVERRIDES: TextLabels = {
   attachmentUploading: "Envoi du fichier…",
   attachmentLimitReached: "Vous pouvez joindre jusqu'à 5 fichiers.",
   attachmentResizing: "Redimensionnement…",
+  conversationTitle: "Votre retour",
+  statusNew: "Nouveau",
+  statusInProgress: "En cours",
+  statusResolved: "Résolu",
+  statusArchived: "Archivé",
+  repliesTitle: "Réponses",
+  noReplies: "Pas encore de réponse.",
+  repliesLoading: "Chargement des réponses…",
+  repliesFailed: "Les réponses n'ont pas pu être chargées.",
+  replyPlaceholder: "Écrire une réponse",
+  sendReply: "Envoyer la réponse",
+  replyFailed: "Votre réponse n'est pas partie. Réessayez.",
+  downloadAttachment: "Télécharger",
+  feedbackUnavailable: "Ce retour n'est plus disponible.",
 };
 
 /**
@@ -93,6 +107,8 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   attachmentResized: "Redimensionné : ",
   attachmentGifTooLarge: "GIF trop lourd : ",
   attachmentResizeFailed: "Non redimensionné : ",
+  replyTime: "Écrit : ",
+  openAttachmentImage: "Ouvrir : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 

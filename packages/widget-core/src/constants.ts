@@ -129,7 +129,53 @@ export type Labels = {
   // Refusals of an image above 4 MB, each receiving the file name.
   attachmentGifTooLarge: (name: string) => string;
   attachmentResizeFailed: (name: string) => string;
+
+  // The conversation panel of the Reviewer's own Feedback. Names the panel
+  // and titles the Feedback's card.
+  conversationTitle: string;
+  // The Status words of the panel's header, those of the Feedback page.
+  statusNew: string;
+  statusInProgress: string;
+  statusResolved: string;
+  statusArchived: string;
+  // The Replies under the Feedback's card, and the lines standing in for them.
+  repliesTitle: string;
+  noReplies: string;
+  repliesLoading: string;
+  repliesFailed: string;
+  // When a Reply was written, beside its author's name ("3 hours ago").
+  replyTime: (date: Date) => string;
+  // The reply field pinned at the bottom of the panel.
+  replyPlaceholder: string;
+  sendReply: string;
+  replyFailed: string;
+  // An image Attachment in the panel: its tile's name, receiving the file
+  // name, and the link of its full-size view.
+  openAttachmentImage: (name: string) => string;
+  downloadAttachment: string;
+  // Beside the toolbar when the Feedback a link names is deleted or hidden
+  // from this Reviewer. Gives no reason, so it reveals neither.
+  feedbackUnavailable: string;
 };
+
+const RELATIVE_UNITS = [
+  ["year", 365 * 86_400],
+  ["month", 30 * 86_400],
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+] as const;
+
+/** How long before `now` the date was, in the largest whole unit. */
+function formatRelativeTime(date: Date, now: Date) {
+  const seconds = (now.getTime() - date.getTime()) / 1000;
+  for (const [unit, size] of RELATIVE_UNITS) {
+    const count = Math.floor(seconds / size);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  }
+  // Under a minute, or a date ahead of a slow device's clock.
+  return "just now";
+}
 
 function formatNarratedDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -227,6 +273,22 @@ export const DEFAULT_LABELS: Labels = {
     `${name} was not added. GIF files must be 4 MB or less.`,
   attachmentResizeFailed: (name) =>
     `${name} was not added. This image could not be resized.`,
+  conversationTitle: "Your feedback",
+  statusNew: "New",
+  statusInProgress: "In Progress",
+  statusResolved: "Resolved",
+  statusArchived: "Archived",
+  repliesTitle: "Replies",
+  noReplies: "No replies yet.",
+  repliesLoading: "Loading replies…",
+  repliesFailed: "The replies could not be loaded.",
+  replyTime: (date) => formatRelativeTime(date, new Date()),
+  replyPlaceholder: "Write a reply",
+  sendReply: "Send reply",
+  replyFailed: "Your reply was not sent. Try again.",
+  openAttachmentImage: (name) => `Open ${name}`,
+  downloadAttachment: "Download",
+  feedbackUnavailable: "This feedback is no longer available.",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

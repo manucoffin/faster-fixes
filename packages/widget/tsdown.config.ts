@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -30,7 +31,16 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 130,000 for the Pin popover's Attachments, at 128,937 bytes with
 // the read-only and removable chips, their rules (moved from the Attachments
 // file) and the size formatting, with room for small fixes.
-const IIFE_MAX_BYTES = 130_000;
+// Raised to 132,000 for the conversation panel, at 131,230 bytes with the
+// loader of the conversation file, the choice between the panel and the
+// popover, and the panel's five labels; the panel itself lives in that file.
+// Raised to 132,500 for Edit and Delete in the panel, at 132,052 bytes with
+// the edit and the deletion shared by the popover and the panel, and the
+// removable chips lent to the conversation file rather than carried twice.
+// Raised to 135,000 for opening a Feedback from its link, at 134,130 bytes
+// with what the link opens, the neutral line, its styles and its label, and
+// the panel closing on a Feedback gone, with room for small fixes.
+const IIFE_MAX_BYTES = 135_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
@@ -51,6 +61,44 @@ const RECORDER_MAX_BYTES = 98_000;
 // Set from its first measured build, 6,684 bytes, plus a margin of about 10%.
 const ATTACHMENTS_MAX_BYTES = 7_400;
 
+// The same rule for the conversation file the script loads the first time
+// the panel of the Reviewer's own Feedback opens. Set from its first measured
+// build, 5,894 bytes, plus a margin of about 10%. Raised to 9,000 for the
+// Replies under the card, at 8,214 bytes with their bubbles, their status
+// lines and their styles. Raised to 11,200 for the reply field, at 10,181
+// bytes with the field, "Send reply", the unsent text kept per Feedback and
+// the failed line. Raised to 14,500 for Edit and Delete in the card, at
+// 13,240 bytes with the edit, the confirmation and their rules. Raised to
+// 112,000 for the Replies in Markdown, at 101,575 bytes with the parser behind
+// the web app's renderer (micromark and its table of named character
+// references, about 88,000 bytes) and the nodes built without `innerHTML`.
+// The file loads only when a Reviewer opens the panel. Raised to 118,000 for
+// the files of a Reply, at 114,761 bytes with the comment form's tray (its
+// picker rules, resizing and uploads, about 5,000 bytes, bundled here rather
+// than loaded as a second file on top of this one) presented as tiles, their
+// styles, the "+" tile and the drop, with room for the panel's placement at
+// every position and on a phone.
+const CONVERSATION_MAX_BYTES = 118_000;
+
+// The Markdown parser of a Reply, bundled into both builds rather than left to
+// the site's bundler: its entity decoder's browser build writes `innerHTML`,
+// which a site enforcing Trusted Types refuses. The alias picks its build with
+// a table of entities instead, so both builds read a body like the web app.
+const MARKDOWN_PARSER = [
+  "mdast-util-from-markdown",
+  /^micromark/,
+  /^mdast-util-/,
+  "decode-named-character-reference",
+  "character-entities",
+  "unist-util-stringify-position",
+  "devlop",
+];
+const MARKDOWN_ALIAS = {
+  "decode-named-character-reference": createRequire(
+    join(realpathSync("node_modules/mdast-util-from-markdown"), "package.json"),
+  ).resolve("decode-named-character-reference"),
+};
+
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
   console.log(
@@ -70,6 +118,8 @@ export default defineConfig([
     dts: true,
     clean: true,
     platform: "browser",
+    deps: { alwaysBundle: MARKDOWN_PARSER },
+    alias: MARKDOWN_ALIAS,
   },
   {
     // The script embed: one self-contained file served from the CDN as
@@ -122,6 +172,26 @@ export default defineConfig([
     deps: { alwaysBundle: ["@fasterfixes/core"] },
     onSuccess(config) {
       checkCeiling(config.outDir, "attachments.iife.js", ATTACHMENTS_MAX_BYTES);
+    },
+  },
+  {
+    // The conversation file, `dist/conversation.iife.js`, which the script
+    // inserts the first time the panel opens. A framework Embed reaches the
+    // same code through the ESM build's dynamic `import()` instead.
+    entry: { conversation: "./src/conversation/script.ts" },
+    format: "iife",
+    dts: false,
+    clean: false,
+    minify: true,
+    platform: "browser",
+    deps: { alwaysBundle: ["@fasterfixes/core", ...MARKDOWN_PARSER] },
+    alias: MARKDOWN_ALIAS,
+    onSuccess(config) {
+      checkCeiling(
+        config.outDir,
+        "conversation.iife.js",
+        CONVERSATION_MAX_BYTES,
+      );
     },
   },
 ]);

@@ -41,7 +41,7 @@ function describeReplyEmail(reviewerName: string, replyEmail: ReplyEmailCase) {
     return `${reviewerName} will be emailed when you reply.`;
   }
   if (replyEmail === "imported") {
-    return `This Feedback was imported. ${reviewerName} can read a reply in the Widget only.`;
+    return "This Feedback was imported. No Reviewer can read a reply.";
   }
   return `${reviewerName} will not be emailed: ${NOT_EMAILED_REASONS[replyEmail]}.`;
 }

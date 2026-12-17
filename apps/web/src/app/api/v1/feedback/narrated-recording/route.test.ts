@@ -234,6 +234,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
       narratedRecording: { durationMs: validPayload.durationMs },
+      own: true,
     });
   });
 
@@ -344,6 +345,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
       narratedRecording: { durationMs: validPayload.durationMs },
+      own: true,
     };
 
     it("creates a pending transcript with the Feedback when a provider is configured", async () => {
@@ -670,6 +672,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       await expect(response.json()).resolves.toMatchObject({
         id: "feedback_narrated_1",
         screenshotUrl: null,
+        own: true,
       });
       expect(widgetApiPrisma.feedback.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({

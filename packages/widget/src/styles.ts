@@ -564,6 +564,20 @@ export const WIDGET_CSS = `
     font-size: 13px;
   }
 
+  /* The neutral line of a link whose Feedback cannot be shown, beside the toolbar. */
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    border-radius: var(--ff-radius);
+    background-color: var(--ff-background);
+    color: var(--ff-foreground);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    font: 13px/1.4 var(--ff-font-family);
+    white-space: nowrap;
+  }
+
   /* The narrated Recording flow, beside the toolbar. */
   .card {
     width: 300px;

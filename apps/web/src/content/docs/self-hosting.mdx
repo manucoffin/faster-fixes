@@ -30,6 +30,8 @@ There is no built-in purge: a narrated Recording is kept as long as its Feedback
 
 [Attachments](/docs/api-reference/attachments) are stored in the same backend, beside the Feedback's other files. A self-hosted instance has no Attachment storage limit: your own disk or bucket is the only limit, and `GET /organization` returns `attachment_storage.limit` as `null`. The closed list of types and the caps of 25 MB per file, 4 MB in the Widget, and five per Feedback or Comment still apply. An upload never attached is removed after 24 hours by a scheduled job, so Inngest must run.
 
+The [conversation in the Widget](/docs/widget/conversation) needs no configuration. The script embed fetches the Attachments and conversation files from `cdn.jsdelivr.net` beside the recorder file. The panel shows an image Attachment as a picture served by your storage backend: a site whose Content Security Policy sets `img-src` must allow that host, and otherwise sees the file's extension. Update the server before the Widget: a server older than the feature does not announce the conversation, so an upgraded Widget keeps the Pin's popover until the server is updated.
+
 ## Docker Compose
 
 The repository includes a `docker-compose.yml` that runs the app, PostgreSQL, and a self-hosted Inngest server on one machine, with files stored on local disk. You need Docker with Compose 2.24 or later and an email provider. The numbered steps after this section describe a deployment without Docker.

@@ -1,6 +1,6 @@
 ---
 title: Conversation
-description: Comments, Internal notes and Replies under a Feedback, the Feedback page where the Reviewer answers, Awaiting reply and the Activity.
+description: Comments, Internal notes and Replies under a Feedback, the Widget and the Feedback page where the Reviewer answers, Awaiting reply and the Activity.
 ---
 
 Each Feedback carries a conversation. The team discusses it there, asks the Reviewer for a detail, and reads what happened to the Feedback since it was submitted.
@@ -16,7 +16,7 @@ In the Feedback's detail, the conversation sits between the Feedback and its pro
 
 Comments are written in Markdown. Raw HTML is not rendered, and an image is shown as a link to its URL. `@name` is plain text: no one is notified.
 
-A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments. Under an imported Feedback, the Reviewer has no Feedback page, and can read a Reply in the Widget only.
+A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments. An imported Feedback has no Feedback page, and its Reviewer is no person: no Reviewer can read a Reply written under it.
 
 ## Attachments
 
@@ -45,7 +45,7 @@ Under the composer, a line says what the **Reply to** button does beyond posting
 - they stopped the emails,
 - Reply emails are off for this Project,
 - the Reviewer is deactivated,
-- the Feedback was imported, so the Reviewer can read a Reply in the Widget only,
+- the Feedback was imported, so no Reviewer can read a Reply,
 - the Organization's email limit is reached.
 
 Under each Reply of the team, a mark says what became of its email:
@@ -60,11 +60,19 @@ API tokens read and write Comments too, under scopes of their own. See [Comments
 
 Every Comment, Reply or Internal note, publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated) as soon as it is posted, whoever wrote it, the Reviewer included. An edit or a deletion publishes nothing.
 
+## In the Widget
+
+The Reviewer reads the Replies and answers on the site itself. A Pin of their own Feedback, or its row in the Widget's list, opens a panel beside the page with the Status, the Feedback with its Attachments, the Replies and a reply field that takes up to five files. A Reply posted there is like one posted on the Feedback page: it starts Awaiting reply, emails the Members and publishes `comment.created`.
+
+The Replies are shown to the Feedback's own Reviewer only. With [Shared review](/docs/concepts/reviewer-tokens#shared-review) on, another Reviewer sees the Feedback and never its conversation. See [Conversation in the Widget](/docs/widget/conversation).
+
 ## The Feedback page
 
-The Reviewer reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
+The Reviewer also reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
 
 The page shows the Organization's name, the Reviewer's Description and its Attachments, the Screenshot, the page the Feedback was about with a link to open it, the Status, and the Replies with their author, date and Attachments. The Reviewer answers from a field at the bottom, with **Attach files** for up to five files of 25 MB each; a Reply may hold files alone. Nothing else of the Feedback is shown: no Internal note, no Custom metadata, no assignee, no Diagnostic Trail, no Recording and no Activity. The page lists no other Feedback, so a forwarded link exposes one conversation.
+
+**Open on the site** opens the page the Feedback is about with `ff_feedback` in its URL, and the Widget opens that Feedback there, scrolled to its element, even when it is Resolved. The link never carries the Reviewer token, so the Widget opens only in a browser that already holds one. See [Opening from the Feedback page](/docs/widget/conversation#opening-from-the-feedback-page).
 
 **Copy Feedback link**, in the header of the conversation, copies the link so you can send it through your own channel. Any Member can use it.
 

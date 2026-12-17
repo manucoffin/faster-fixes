@@ -729,6 +729,9 @@ importers:
       "@rrweb/types":
         specifier: ^2.2.2
         version: 2.2.2
+      "@types/mdast":
+        specifier: ^4.0.4
+        version: 4.0.4
       "@workspace/eslint-config":
         specifier: workspace:*
         version: link:../eslint-config
@@ -741,6 +744,9 @@ importers:
       fake-indexeddb:
         specifier: ^6.2.8
         version: 6.2.8
+      mdast-util-from-markdown:
+        specifier: ^2.0.2
+        version: 2.0.2
       tsdown:
         specifier: ^0.21.4
         version: 0.21.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.3)(oxc-resolver@11.24.2)(publint@0.3.24)(typescript@5.9.3)
