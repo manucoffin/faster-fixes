@@ -1,5 +1,13 @@
-import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
-import { NotFoundError } from "@/server/errors/domain-errors";
+import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
+import {
+  buildReviewerLink,
+  parsePastedUrl,
+} from "@/app/_domains/project/_helpers/reviewer-link";
+import {
+  BadRequestError,
+  NotFoundError,
+  PreconditionFailedError,
+} from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
 import {
@@ -10,12 +18,17 @@ import type { GetReviewerLinkInput } from "./get-reviewer-link.schema";
 import { ReviewerLinkUnavailableError } from "@/app/_domains/project/_helpers/reviewer-link-unavailable-error";
 
 /**
- * The Reviewer link of a Widget Reviewer, rebuilt on its Project's domain.
- * The same link every time, until "New link". Only an `owner` or `admin`, or
+ * The Reviewer link of a Widget Reviewer, rebuilt on its Project's domain, or
+ * on the page `url` names when it is on one of the Project's Allowed origins.
+ * The same token every time, until "New link". Only an `owner` or `admin`, or
  * an API token covering the Project, may read it.
  */
 export async function getReviewerLink(
-  { reviewerId, ...writer }: GetReviewerLinkInput & ReviewerWriter,
+  {
+    reviewerId,
+    url: pastedUrl,
+    ...writer
+  }: GetReviewerLinkInput & ReviewerWriter,
   db: typeof prisma = prisma,
 ) {
   const reviewer = await db.reviewer.findUnique({
@@ -30,9 +43,23 @@ export async function getReviewerLink(
 
   const project = await authorizeReviewerWrite(db, reviewer.projectId, writer);
 
+  const url = pastedUrl === undefined ? undefined : parsePastedUrl(pastedUrl);
+  if (url === null) {
+    throw new BadRequestError("Enter a URL starting with http:// or https://.");
+  }
+  // The same check as the Widget routes, so a token is never handed out for
+  // a page where the Widget would refuse it. Its own code lets the dialog
+  // point at the Settings.
+  if (url && !isAllowedOrigin(url.href, project)) {
+    throw new PreconditionFailedError(
+      "This URL is not one of the project's allowed origins. Add it under Extra origins in Settings.",
+    );
+  }
+
   const shareUrl = buildReviewerLink({
     domain: project.domain,
     tokenEncrypted: reviewer.tokenEncrypted,
+    url,
   });
 
   if (!shareUrl) {

@@ -21,7 +21,12 @@ export async function authorizeReviewerWrite(
 ) {
   const project = await db.project.findUnique({
     where: { id: projectId },
-    select: { id: true, organizationId: true, domain: true },
+    select: {
+      id: true,
+      organizationId: true,
+      domain: true,
+      extraOrigins: true,
+    },
   });
 
   if (
