@@ -65,6 +65,7 @@ function fakeProjectTable() {
       name: data.name,
       domain: data.domain,
       extraOrigins: data.extraOrigins ?? [],
+      openOrigins: [],
       sharedReview: data.sharedReview ?? true,
       notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
       notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
@@ -167,6 +168,7 @@ describe("create_project", () => {
       name: "Marketing site",
       domain: "acme.com",
       extra_origins: [],
+      open_origins: [],
       widget_enabled: false,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -209,6 +211,18 @@ describe("create_project", () => {
     expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
       extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
     });
+  });
+
+  it("refuses open_origins as an argument and creates nothing", async () => {
+    const result = await callTool("create_project", {
+      name: "Marketing site",
+      domain: "acme.com",
+      open_origins: ["staging.acme.com"],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toContain("open_origins");
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
   });
 
   it("names each refused Extra origin and creates nothing", async () => {
@@ -274,6 +288,7 @@ describe("update_project", () => {
       name: `Project ${PROJECT_ID}`,
       domain: `https://${PROJECT_ID}.example.com`,
       extra_origins: [],
+      open_origins: [],
       widget_enabled: false,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -293,6 +308,30 @@ describe("update_project", () => {
     expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
       extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
     });
+  });
+
+  it("returns the stored Open origins with the Project", async () => {
+    rows[0] = projectRow(PROJECT_ID, { openOrigins: ["staging.example.com"] });
+
+    const result = await callTool("update_project", {
+      project_id: PROJECT_ID,
+      name: "Shop",
+    });
+
+    expect(JSON.parse(texts(result)[0] ?? "")).toMatchObject({
+      open_origins: ["staging.example.com"],
+    });
+  });
+
+  it("refuses open_origins as an argument and changes nothing", async () => {
+    const result = await callTool("update_project", {
+      project_id: PROJECT_ID,
+      open_origins: [],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toContain("open_origins");
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
   });
 
   it("names each refused Extra origin and changes nothing", async () => {

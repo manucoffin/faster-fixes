@@ -4,7 +4,7 @@ import { ForbiddenError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createProject } from "./create-project";
-import { ExtraOriginsRefusedError } from "../_helpers/extra-origins-refused-error";
+import { OriginsRefusedError } from "../_helpers/origins-refused-error";
 import {
   FullProjectCoverageRequiredError,
   ProjectsCeilingReachedError,
@@ -153,7 +153,7 @@ describe("createProject from the dashboard", () => {
       db,
     ).catch((error: unknown) => error);
 
-    expect(refusal).toBeInstanceOf(ExtraOriginsRefusedError);
+    expect(refusal).toBeInstanceOf(OriginsRefusedError);
     expect(refusal).toMatchObject({
       refusals: [
         { index: 1, entry: "app.acme.com", reason: "covered_by_domain" },

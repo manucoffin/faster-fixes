@@ -1,7 +1,13 @@
 import {
   EXTRA_ORIGINS_CEILING,
-  type ExtraOriginRefusal,
+  type OriginRefusal,
 } from "@/app/_domains/project";
+
+/** A refused entry of the Extra origins. */
+export type ExtraOriginRefusal = Extract<
+  OriginRefusal,
+  { field: "extraOrigins" }
+>;
 
 /** The sentence shown under an Extra origin the Project domain refused. */
 export function extraOriginRefusalMessage(

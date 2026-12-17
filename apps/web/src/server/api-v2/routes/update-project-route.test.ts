@@ -29,6 +29,7 @@ type UpdateData = Partial<
     | "name"
     | "domain"
     | "extraOrigins"
+    | "openOrigins"
     | "sharedReview"
     | "notifyReviewerOnReply"
     | "notifyReviewerOnResolved"
@@ -94,6 +95,7 @@ describe("PATCH /api/v2/projects/{id}", () => {
       name: "Shop",
       domain: `https://${PROJECT_ID}.example.com`,
       extra_origins: [],
+      open_origins: [],
       widget_enabled: true,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -152,6 +154,12 @@ describe("PATCH /api/v2/projects/{id}", () => {
     ["`null` on name", { name: null }, "#/name"],
     ["`null` on domain", { domain: null }, "#/domain"],
     ["`null` on extra_origins", { extra_origins: null }, "#/extra_origins"],
+    ["`null` on open_origins", { open_origins: null }, "#/open_origins"],
+    [
+      "an Open origin that is not text",
+      { open_origins: [42] },
+      "#/open_origins/0",
+    ],
     [
       "an Extra origin that is not text",
       { extra_origins: [42] },
@@ -441,5 +449,198 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
 
     expect(response.status).toBe(403);
     expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
+  function seedOrigins(extraOrigins: string[], openOrigins: string[]) {
+    seedProjectTable([
+      {
+        ...projectRow(PROJECT_ID, { extraOrigins, openOrigins }),
+        domain: "acme.com",
+      },
+    ]);
+  }
+
+  beforeEach(() => seedOrigins(["mysite-*.vercel.app"], []));
+
+  async function refusals(response: Response) {
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody;
+    expect(problem.code).toBe("validation_failed");
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+    return problem.errors?.map(({ pointer, code }) => ({ pointer, code }));
+  }
+
+  it("is [] on a Project with none", async () => {
+    const response = await patch(PROJECT_ID, {});
+
+    expect(await response.json()).toMatchObject({ open_origins: [] });
+  });
+
+  it("replaces the list whole, normalised, duplicates dropped in the order written", async () => {
+    seedOrigins(["mysite-*.vercel.app"], ["staging.acme.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: [
+        "https://www.Mysite-Git-*.vercel.app/preview",
+        "acme.com",
+        "mysite-git-*.vercel.app",
+        "*.acme.com",
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      open_origins: ["mysite-git-*.vercel.app", "acme.com", "*.acme.com"],
+    });
+  });
+
+  it("empties the list on []", async () => {
+    seedOrigins([], ["staging.acme.com"]);
+
+    const response = await patch(PROJECT_ID, { open_origins: [] });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ open_origins: [] });
+  });
+
+  it("leaves the list alone when the field is absent", async () => {
+    seedOrigins([], ["staging.acme.com"]);
+
+    const response = await patch(PROJECT_ID, { name: "Shop" });
+
+    expect(await response.json()).toMatchObject({
+      open_origins: ["staging.acme.com"],
+    });
+  });
+
+  it.each([
+    ["not a host", "not a host", "invalid_host"],
+    ["localhost", "localhost:3000", "invalid_host"],
+    ["two `*`", "*-*.vercel.app", "invalid_host"],
+    ["a host outside", "elsewhere.com", "outside_allowed_origins"],
+    ["a look-alike of the domain", "evil-acme.com", "outside_allowed_origins"],
+    [
+      "a pattern wider than its Extra origin",
+      "*.vercel.app",
+      "outside_allowed_origins",
+    ],
+    [
+      "a subdomain of an Extra origin",
+      "app.mysite-x.vercel.app",
+      "outside_allowed_origins",
+    ],
+  ])("refuses %s on its entry", async (_case, entry, code) => {
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["staging.acme.com", entry],
+    });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/open_origins/1", code },
+    ]);
+  });
+
+  it("refuses a pattern inside an exact Extra origin", async () => {
+    seedOrigins(["staging-agency.com"], []);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["staging-agency.com", "staging-*.com"],
+    });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/open_origins/1", code: "outside_allowed_origins" },
+    ]);
+  });
+
+  it("reports faulty Extra origins and Open origins together, each detail naming its entry", async () => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["mysite-*.vercel.app", "app.acme.com"],
+      open_origins: ["elsewhere.com", "bad host"],
+    });
+
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody & {
+      errors: { pointer: string; code: string; detail: string }[];
+    };
+    expect(problem.errors).toEqual([
+      {
+        pointer: "#/extra_origins/1",
+        code: "covered_by_domain",
+        detail: expect.stringContaining("`app.acme.com`"),
+      },
+      {
+        pointer: "#/open_origins/0",
+        code: "outside_allowed_origins",
+        detail: expect.stringContaining("`elsewhere.com`"),
+      },
+      {
+        pointer: "#/open_origins/1",
+        code: "invalid_host",
+        detail: expect.stringContaining("`bad host`"),
+      },
+    ]);
+  });
+
+  it("checks the Open origins against the Extra origins sent with them", async () => {
+    seedOrigins([], []);
+
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["staging-agency.com"],
+      open_origins: ["staging-agency.com"],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      extra_origins: ["staging-agency.com"],
+      open_origins: ["staging-agency.com"],
+    });
+  });
+
+  it("refuses a domain that leaves a stored entry outside, on that entry's stored index", async () => {
+    seedOrigins([], ["staging.acme.com", "preview.acme.com"]);
+
+    const response = await patch(PROJECT_ID, { domain: "staging.acme.com" });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/open_origins/1", code: "outside_allowed_origins" },
+    ]);
+  });
+
+  it("accepts a new domain sent with the corrected list in one request", async () => {
+    seedOrigins([], ["staging.acme.com", "preview.acme.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      domain: "staging.acme.com",
+      open_origins: ["staging.acme.com"],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      domain: "staging.acme.com",
+      open_origins: ["staging.acme.com"],
+    });
+  });
+
+  it("removes an Extra origin and keeps the Open origin it covered", async () => {
+    seedOrigins(["mysite-*.vercel.app"], ["mysite-git-*.vercel.app"]);
+
+    const response = await patch(PROJECT_ID, { extra_origins: [] });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      extra_origins: [],
+      open_origins: ["mysite-git-*.vercel.app"],
+    });
+  });
+
+  it("lets a token restricted to the Project write the list", async () => {
+    seedToken(["projects:write"], [PROJECT_ID]);
+
+    const response = await patch(PROJECT_ID, {
+      open_origins: ["staging.acme.com"],
+    });
+
+    expect(response.status).toBe(200);
   });
 });

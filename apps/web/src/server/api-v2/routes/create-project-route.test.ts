@@ -25,6 +25,7 @@ type CreateData = {
   name: string;
   domain: string;
   extraOrigins?: string[];
+  openOrigins?: string[];
   publicId: string;
   apiKeyHash: string;
   organizationId: string;
@@ -48,6 +49,7 @@ function fakeProjectCreate() {
       name: data.name,
       domain: data.domain,
       extraOrigins: data.extraOrigins ?? [],
+      openOrigins: data.openOrigins ?? [],
       sharedReview: data.sharedReview ?? true,
       notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
       notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
@@ -105,6 +107,7 @@ describe("POST /api/v2/projects", () => {
       name: "Marketing site",
       domain: "acme.com",
       extra_origins: [],
+      open_origins: [],
       widget_enabled: true,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -220,6 +223,44 @@ describe("POST /api/v2/projects", () => {
     expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
   });
 
+  it("stores the Open origins sent, normalised, inside the domain and the Extra origins sent with them", async () => {
+    const response = await post({
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: ["mysite-*.vercel.app"],
+      open_origins: [
+        "https://Mysite-Git-*.vercel.app/pr/12",
+        "staging.acme.com",
+        "mysite-git-*.vercel.app",
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      open_origins: ["mysite-git-*.vercel.app", "staging.acme.com"],
+    });
+  });
+
+  it("reports faulty Extra origins and Open origins together, and creates nothing", async () => {
+    const response = await post({
+      name: "Marketing site",
+      domain: "acme.com",
+      extra_origins: ["*.vercel.app"],
+      open_origins: ["not a host", "elsewhere.com"],
+    });
+
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody;
+    expect(
+      problem.errors?.map(({ pointer, code }) => ({ pointer, code })),
+    ).toEqual([
+      { pointer: "#/extra_origins/0", code: "wildcard_too_broad" },
+      { pointer: "#/open_origins/0", code: "invalid_host" },
+      { pointer: "#/open_origins/1", code: "outside_allowed_origins" },
+    ]);
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
+  });
+
   it.each([
     [
       "`null` on extra_origins",
@@ -230,6 +271,11 @@ describe("POST /api/v2/projects", () => {
       "an Extra origin that is not text",
       { name: "Site", domain: "acme.com", extra_origins: [42] },
       "#/extra_origins/0",
+    ],
+    [
+      "`null` on open_origins",
+      { name: "Site", domain: "acme.com", open_origins: null },
+      "#/open_origins",
     ],
     ["an invalid domain", { name: "Site", domain: "not a domain" }, "#/domain"],
     ["a missing domain", { name: "Site" }, "#/domain"],

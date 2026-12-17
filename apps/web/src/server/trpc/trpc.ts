@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ExtraOriginsRefusedError } from "@/app/_domains/project";
+import { OriginsRefusedError } from "@/app/_domains/project";
 import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import { DomainError } from "@/server/errors/domain-errors";
 import { initTRPC, TRPCError } from "@trpc/server";
@@ -36,8 +36,8 @@ const t = initTRPC.context<Context>().create({
             ? z.flattenError(error.cause)
             : null,
         // Each refused entry, so a form shows the reason under its own input.
-        extraOriginRefusals:
-          error.cause instanceof ExtraOriginsRefusedError
+        originRefusals:
+          error.cause instanceof OriginsRefusedError
             ? error.cause.refusals
             : null,
       },

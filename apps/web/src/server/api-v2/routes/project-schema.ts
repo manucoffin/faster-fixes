@@ -24,6 +24,11 @@ export const ProjectSchema = z
         "Other hosts of the same website the Widget answers on, such as a staging site, normalised. An entry may hold one `*`, standing for one or more characters other than a dot, as in `mysite-*.vercel.app`. The Allowed origins are the `domain`, its subdomains, these hosts and localhost. `[]` when there are none, at most 3.",
       example: ["staging-agency.com", "mysite-*.vercel.app"],
     }),
+    open_origins: z.array(z.string()).openapi({
+      description:
+        "Allowed origins where anyone can give Feedback without a Reviewer token, normalised, written like `extra_origins`. Returned as stored: an entry left outside the Allowed origins once an Extra origin was removed is kept, and opens nothing. `[]` when there are none.",
+      example: ["mysite-git-*.vercel.app"],
+    }),
     widget_enabled: z.boolean().openapi({
       description: "Whether the Widget collects Feedback on the site.",
       example: true,
@@ -62,6 +67,7 @@ export const PROJECT_EXAMPLE: ApiV2Project = {
   name: "Marketing site",
   domain: "acme.com",
   extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
+  open_origins: ["mysite-git-*.vercel.app"],
   widget_enabled: true,
   shared_review: true,
   notify_reviewer_on_reply: true,
@@ -78,6 +84,7 @@ export function serializeProject(project: ProjectRead): ApiV2Project {
     name: project.name,
     domain: project.domain,
     extra_origins: project.extraOrigins,
+    open_origins: project.openOrigins,
     widget_enabled: project.widgetEnabled,
     shared_review: project.sharedReview,
     notify_reviewer_on_reply: project.notifyReviewerOnReply,
