@@ -21,6 +21,16 @@ export type AttachmentTrayInput = {
   createRemoveIcon: () => SVGSVGElement;
   /** Called whenever the count, the uploads or the line under the chips change. */
   onChange: () => void;
+  /**
+   * `chips` for the comment form; `tiles` for the panel's reply field, whose
+   * files show as tiles of 64 px. Defaults to `chips`.
+   */
+  presentation?: "chips" | "tiles";
+  /**
+   * The "+" tile, drawn after the tiles until the limit is reached. Each tray
+   * takes its own, since a control sits in one place only.
+   */
+  addControl?: HTMLElement;
 };
 
 /** The chips of the comment form and the uploads behind them. */

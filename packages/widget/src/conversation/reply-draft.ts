@@ -10,10 +10,28 @@ export type ReplyDraft = {
 
 const EMPTY_DRAFT: ReplyDraft = { text: "", sending: false, failed: false };
 
-/** "Send reply" waits for a text the server takes, and for a send under way. */
-export function canSendReply({ text, sending }: ReplyDraft) {
+/** The files picked for the Reply, as the tray counts them. */
+export type ReplyFiles = {
+  count: number;
+  /** A file is still being resized or uploading. */
+  busy: boolean;
+};
+
+const NO_FILES: ReplyFiles = { count: 0, busy: false };
+
+/**
+ * "Send reply" waits for a text or a file, for a text the server takes, for
+ * every file to be stored, and for a send under way.
+ */
+export function canSendReply(
+  { text, sending }: ReplyDraft,
+  { count, busy }: ReplyFiles = NO_FILES,
+) {
   return (
-    !sending && text.trim().length > 0 && text.length <= REPLY_BODY_MAX_LENGTH
+    !sending &&
+    !busy &&
+    (text.trim().length > 0 || count > 0) &&
+    text.length <= REPLY_BODY_MAX_LENGTH
   );
 }
 

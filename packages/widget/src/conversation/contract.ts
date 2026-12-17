@@ -1,6 +1,7 @@
 // What the Widget knows of the conversation file. Types only, so importing
 // them never pulls the panel into the script every visitor downloads.
 import type {
+  CreateReplyData,
   FeedbackItem,
   Labels,
   Reply,
@@ -8,6 +9,7 @@ import type {
 } from "@fasterfixes/core";
 
 import type { renderAttachmentChips } from "../attachment-chips.js";
+import type { AttachmentTrayInput } from "../attachments/contract.js";
 
 export type ConversationPanelInput = {
   document: Document;
@@ -25,7 +27,14 @@ export type ConversationPanelInput = {
   /** Reads the Feedback's Replies, oldest first, through the Reviewer's token. */
   loadReplies: (feedbackId: string) => Promise<readonly Reply[]>;
   /** Posts a Reply under the Feedback; resolves with the Reply the server stored. */
-  sendReply: (feedbackId: string, body: string) => Promise<Reply>;
+  sendReply: (feedbackId: string, reply: CreateReplyData) => Promise<Reply>;
+  /**
+   * Uploads one file of a Reply, through the comment form's route. `null`
+   * when the server does not offer Attachments: no "+" tile and no drop.
+   */
+  uploadAttachment: AttachmentTrayInput["upload"] | null;
+  /** Draws a tile's remove icon. Lent by the script, which holds the icons. */
+  createRemoveIcon: () => SVGSVGElement;
   /**
    * Saves the edit of the Description; a rejection is shown in the card.
    * Shared with the Pin popover, so both follow the same rules.

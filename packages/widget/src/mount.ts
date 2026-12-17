@@ -396,12 +396,14 @@ export function mountWidget({
             throw error;
           }
         },
-        sendReply: async (feedbackId, body) => {
+        sendReply: async (feedbackId, reply) => {
           const { createReply } = client;
           // The panel is offered only with both Reply methods.
           if (!createReply) throw new Error("Replies are not offered");
-          return createReply.call(client, feedbackId, { body }, reviewerToken);
+          return createReply.call(client, feedbackId, reply, reviewerToken);
         },
+        uploadAttachment: attachments?.upload ?? null,
+        createRemoveIcon: () => createIcon(document, "close", 12),
         saveFeedback,
         deleteFeedback,
         renderAttachmentChips,

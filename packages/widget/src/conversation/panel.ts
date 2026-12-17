@@ -36,6 +36,8 @@ export function createConversationPanel({
   createCloseIcon,
   loadReplies,
   sendReply,
+  uploadAttachment,
+  createRemoveIcon,
   saveFeedback,
   deleteFeedback,
   renderAttachmentChips,
@@ -94,19 +96,37 @@ export function createConversationPanel({
     openImage,
   );
   scroll.append(card.element, replies.element);
-  const composer = createReplyComposer(
+  const composer = createReplyComposer({
     document,
+    container,
     labels,
     sendReply,
-    (feedbackId, reply) => {
+    uploadAttachment,
+    createRemoveIcon,
+    onSent(feedbackId, reply) {
       if (item?.id !== feedbackId) return;
       replies.append(reply);
       scroll.scrollTop = scroll.scrollHeight;
       // Picks up what the team wrote meanwhile, without the loading line.
       readReplies(true);
     },
-  );
+  });
   panel.append(header, scroll, composer.element);
+
+  // A file dropped anywhere on the panel joins the Reply, even during an
+  // edit of the Feedback; the browser never opens it in place of the page.
+  panel.addEventListener("dragover", (event) => {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes("Files")) return;
+    event.preventDefault();
+    transfer.dropEffect = composer.takesFiles ? "copy" : "none";
+  });
+  panel.addEventListener("drop", (event) => {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes("Files")) return;
+    event.preventDefault();
+    composer.addFiles(Array.from(transfer.files));
+  });
 
   let item: FeedbackItem | null = null;
   let returnFocus: (() => void) | null = null;

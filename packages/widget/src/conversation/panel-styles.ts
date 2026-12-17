@@ -330,6 +330,97 @@ export const CONVERSATION_CSS = `
     resize: none;
   }
 
+  .attachment-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .attachment-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
+    width: 64px;
+    height: 64px;
+    padding: 4px;
+    overflow: hidden;
+    border: 1px solid #3f3f46;
+    border-radius: 8px;
+    background-color: #27272a;
+    font-size: 10px;
+  }
+
+  .attachment-tile img.attachment-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .attachment-tile .attachment-name {
+    flex: none;
+    max-width: 100%;
+  }
+
+  .attachment-tile-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+    color: #e4e4e7;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .attachment-tile .attachment-remove {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    background-color: rgba(0, 0, 0, 0.6);
+    color: #e4e4e7;
+  }
+
+  .attachment-add {
+    all: initial;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border: 1px dashed #52525b;
+    border-radius: 8px;
+    color: #a1a1aa;
+    font: 20px/1 var(--ff-font-family);
+    cursor: pointer;
+  }
+
+  .attachment-add:hover {
+    border-color: #a1a1aa;
+    color: #e4e4e7;
+  }
+
+  .attachment-add:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 2px;
+  }
+
+  .attachment-add:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   .composer-field:disabled {
     opacity: 0.6;
   }

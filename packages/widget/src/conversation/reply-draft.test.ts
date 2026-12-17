@@ -30,6 +30,39 @@ describe("canSendReply", () => {
     ).toBe(false);
   });
 
+  it("sends files alone", () => {
+    expect(canSendReply(draft, { count: 2, busy: false })).toBe(true);
+  });
+
+  it("sends files under blank lines", () => {
+    expect(
+      canSendReply({ ...draft, text: " \n" }, { count: 1, busy: false }),
+    ).toBe(true);
+  });
+
+  it("waits for a file still uploading or resizing", () => {
+    expect(canSendReply(draft, { count: 1, busy: true })).toBe(false);
+    expect(
+      canSendReply(
+        { ...draft, text: "See the file." },
+        { count: 1, busy: true },
+      ),
+    ).toBe(false);
+  });
+
+  it("waits while a Reply of files is sending", () => {
+    expect(
+      canSendReply({ ...draft, sending: true }, { count: 1, busy: false }),
+    ).toBe(false);
+  });
+
+  it("refuses a text above the length limit even with files", () => {
+    const text = "a".repeat(REPLY_BODY_MAX_LENGTH + 1);
+    expect(canSendReply({ ...draft, text }, { count: 1, busy: false })).toBe(
+      false,
+    );
+  });
+
   it("takes a text at the length limit and refuses one above it", () => {
     const text = "a".repeat(REPLY_BODY_MAX_LENGTH);
     expect(canSendReply({ ...draft, text })).toBe(true);
