@@ -138,6 +138,7 @@ describe("The Status tools a caller sees", () => {
     expect((await toolNames(client)).sort()).toEqual([
       "create_feedbacks",
       "get_feedback",
+      "list_activity",
       "list_feedbacks",
       "list_labels",
       "list_members",

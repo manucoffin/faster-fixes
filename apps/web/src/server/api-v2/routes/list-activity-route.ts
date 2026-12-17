@@ -26,9 +26,15 @@ const problemContent = {
   "application/problem+json": { schema: ProblemSchema },
 };
 
-const SORT_FIELDS = ["created_at"] as const;
+export const ACTIVITY_SORT_FIELDS = ["created_at"] as const;
 
-const ACTOR_KINDS = ["user", "reviewer", "api", "tracker", "system"] as const;
+export const ACTOR_KINDS = [
+  "user",
+  "reviewer",
+  "api",
+  "tracker",
+  "system",
+] as const;
 
 const NOT_FOUND_WHEN_UNCOVERED =
   "Unlike `project` on the other lists, a value the token does not cover answers `404` `not_found`, even beside covered ones: deleted, unknown and of another Organization alike.";
@@ -49,9 +55,9 @@ const ListActivityQuerySchema = z
   .object({
     ...paginationQuery,
     sort: z
-      .enum(sortValues(SORT_FIELDS))
+      .enum(sortValues(ACTIVITY_SORT_FIELDS))
       .default("-created_at")
-      .openapi(sortParameter(SORT_FIELDS, "-created_at")),
+      .openapi(sortParameter(ACTIVITY_SORT_FIELDS, "-created_at")),
     feedback: commaSeparated(z.string().min(1))
       .optional()
       .openapi({
