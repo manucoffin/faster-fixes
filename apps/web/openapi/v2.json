@@ -10718,7 +10718,7 @@
           "Activity"
         ],
         "summary": "List the Activity",
-        "description": "Returns a page of the Activity entries of every Project the token covers, newest first by default: each change made to a Feedback, with the Actor who made it. Read the next page by sending `next_cursor` as `cursor` with the same `sort`.",
+        "description": "Returns a page of the Activity entries of every Project the token covers, newest first by default: each change made to a Feedback, with the Actor who made it. Narrow it by Feedback, Project, entry type, Actor or date. Read the next page by sending `next_cursor` as `cursor` with the same filters and `sort`.",
         "security": [
           {
             "bearerAuth": [
@@ -10766,6 +10766,74 @@
             "required": false,
             "description": "The order of the list: `created_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
             "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Feedback ids, comma-separated: the entries of those Feedback. Unlike `project` on the other lists, a value the token does not cover answers `404` `not_found`, even beside covered ones: deleted, unknown and of another Organization alike.",
+              "example": "11111111-1111-4111-8111-111111111111"
+            },
+            "required": false,
+            "description": "One or several Feedback ids, comma-separated: the entries of those Feedback. Unlike `project` on the other lists, a value the token does not cover answers `404` `not_found`, even beside covered ones: deleted, unknown and of another Organization alike.",
+            "name": "feedback",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers. Unlike `project` on the other lists, a value the token does not cover answers `404` `not_found`, even beside covered ones: deleted, unknown and of another Organization alike.",
+              "example": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"
+            },
+            "required": false,
+            "description": "One or several Project ids, comma-separated. Without it, the list covers every Project the token covers. Unlike `project` on the other lists, a value the token does not cover answers `404` `not_found`, even beside covered ones: deleted, unknown and of another Organization alike.",
+            "name": "project",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several entry types, comma-separated: `feedback.created`, `feedback.status_changed`, `feedback.assignee_changed`, `feedback.priority_changed`, `feedback.due_date_changed`, `feedback.labels_changed`, `feedback.description_edited`, `feedback.issue_link_created`, `feedback.issue_link_removed`, `feedback.recording_removed`, `feedback.attachment_removed`, `feedback.comment_deleted`, `feedback.reply_not_needed`.",
+              "example": "feedback.status_changed"
+            },
+            "required": false,
+            "description": "One or several entry types, comma-separated: `feedback.created`, `feedback.status_changed`, `feedback.assignee_changed`, `feedback.priority_changed`, `feedback.due_date_changed`, `feedback.labels_changed`, `feedback.description_edited`, `feedback.issue_link_created`, `feedback.issue_link_removed`, `feedback.recording_removed`, `feedback.attachment_removed`, `feedback.comment_deleted`, `feedback.reply_not_needed`.",
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who made the change, one or several values comma-separated, mixed freely: a kind of Actor, `user`, `reviewer`, `api`, `tracker`, `system`, or the id of a User, a Reviewer or an API token, as `actor` gives it. An id that names nobody matches nothing. The assignees and the Comment's author an entry cites are never looked at.",
+              "example": "api,tracker"
+            },
+            "required": false,
+            "description": "Who made the change, one or several values comma-separated, mixed freely: a kind of Actor, `user`, `reviewer`, `api`, `tracker`, `system`, or the id of a User, a Reviewer or an API token, as `actor` gives it. An id that names nobody matches nothing. The assignees and the Comment's author an entry cites are never looked at.",
+            "name": "actor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "An ISO 8601 instant in UTC: the entries made after it, that instant excluded.",
+              "example": "2026-11-02T00:00:00Z"
+            },
+            "required": false,
+            "description": "An ISO 8601 instant in UTC: the entries made after it, that instant excluded.",
+            "name": "created_after",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "An ISO 8601 instant in UTC: the entries made before it, that instant excluded.",
+              "example": "2026-11-02T00:00:00Z"
+            },
+            "required": false,
+            "description": "An ISO 8601 instant in UTC: the entries made before it, that instant excluded.",
+            "name": "created_before",
             "in": "query"
           }
         ],
@@ -10818,7 +10886,7 @@
             }
           },
           "400": {
-            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "description": "A query parameter is unknown or invalid, such as an unknown entry type or a malformed date, or the cursor is invalid (`invalid_cursor`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -10850,6 +10918,27 @@
           },
           "403": {
             "description": "The token does not hold `feedbacks:read`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A `feedback` or a `project` given is outside the Projects the token covers (`not_found`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

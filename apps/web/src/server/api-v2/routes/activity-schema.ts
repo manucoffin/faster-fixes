@@ -211,6 +211,13 @@ export const ActivityEntrySchema = z
 
 export type ApiV2ActivityEntry = z.infer<typeof ActivityEntrySchema>;
 
+type ApiV2ActivityEntryType = ApiV2ActivityEntry["type"];
+
+/** Every entry type this version publishes. */
+export const ACTIVITY_ENTRY_TYPES = ActivityEntryVariants.map(
+  (variant) => variant.shape.type.value,
+) as [ApiV2ActivityEntryType, ...ApiV2ActivityEntryType[]];
+
 /** The entry the reference shows. */
 export const ACTIVITY_ENTRY_EXAMPLE: ApiV2ActivityEntry = {
   id: "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a",

@@ -1777,6 +1777,8 @@ type StoredUser = { id: string; name: string; memberId: string | null };
 
 type ActivityTable = {
   entries: ReturnType<typeof activityEntryRow>[];
+  /** Each stored Feedback and its Project, besides those of `entries`. */
+  feedbacks?: Record<string, string>;
   users?: StoredUser[];
   reviewers?: { id: string; name: string }[];
   tokens?: { id: string; name: string }[];
@@ -1786,10 +1788,12 @@ type ByIdWhere = { where: { id: { in: string[] } } };
 
 /**
  * Stands in for Postgres on the Activity: the entries of the Feedback of the
- * covered Projects in the list's order, and the records they cite by id.
+ * covered Projects in the list's order, the covered Feedback among those
+ * asked for, and the records they cite by id.
  */
 export function fakeActivityTable({
   entries,
+  feedbacks = {},
   users = [],
   reviewers = [],
   tokens = [],
@@ -1806,6 +1810,27 @@ export function fakeActivityTable({
           feedback.projectId.in.includes(row.feedback.projectId),
         ),
       )({ where, ...rest }),
+  );
+  const feedbackProjects = {
+    ...Object.fromEntries(
+      entries.map((row) => [row.feedbackId, row.feedback.projectId]),
+    ),
+    ...feedbacks,
+  };
+  apiV2Prisma.feedback.findMany.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { id: { in: string[] }; projectId: { in: string[] } };
+    }) =>
+      where.id.in
+        .filter((id) => {
+          const projectId = feedbackProjects[id];
+          return (
+            projectId !== undefined && where.projectId.in.includes(projectId)
+          );
+        })
+        .map((id) => ({ id })),
   );
   apiV2Prisma.user.findMany.mockImplementation(async ({ where }: ByIdWhere) =>
     users

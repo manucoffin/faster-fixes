@@ -373,6 +373,159 @@ describe("GET /api/v2/activity", () => {
     });
   });
 
+  describe("filters", () => {
+    // Newest first: e5 .. e1.
+    beforeEach(() => {
+      fakeActivityTable({
+        entries: [
+          activityEntryRow("e5", {
+            feedbackId: "feedback_3",
+            projectId: OTHER_PROJECT_ID,
+            type: "feedback.status_changed",
+            data: { previousStatus: "new", newStatus: "resolved" },
+            createdAt: "2026-11-05T10:00:00.000Z",
+            actor: { kind: "tracker", tracker: "jira", name: "Jira" },
+          }),
+          activityEntryRow("e4", {
+            feedbackId: "feedback_2",
+            type: "feedback.status_changed",
+            data: { previousStatus: "new", newStatus: "in_progress" },
+            createdAt: "2026-11-04T12:00:00.000Z",
+            actor: { kind: "api", tokenId: "token_9", name: "Deploy bot" },
+          }),
+          activityEntryRow("e3", {
+            feedbackId: "feedback_1",
+            createdAt: "2026-11-04T11:00:00.000Z",
+            actor: { kind: "reviewer", reviewerId: "reviewer_1", name: "Dana" },
+          }),
+          activityEntryRow("e2", {
+            feedbackId: "feedback_1",
+            type: "feedback.status_changed",
+            data: { previousStatus: "new", newStatus: "in_progress" },
+            createdAt: "2026-11-04T10:00:00.000Z",
+            actor: { kind: "system", name: "Faster Fixes" },
+          }),
+          activityEntryRow("e1", {
+            feedbackId: "feedback_1",
+            createdAt: "2026-11-03T10:00:00.000Z",
+          }),
+        ],
+        feedbacks: { feedback_quiet: PROJECT_ID },
+      });
+    });
+
+    it.each([
+      ["feedback=feedback_1", ["e3", "e2", "e1"]],
+      ["feedback=feedback_2,feedback_3", ["e5", "e4"]],
+      [`project=${OTHER_PROJECT_ID}`, ["e5"]],
+      [
+        `project=${PROJECT_ID},${OTHER_PROJECT_ID}`,
+        ["e5", "e4", "e3", "e2", "e1"],
+      ],
+      ["type=feedback.status_changed", ["e5", "e4", "e2"]],
+      [
+        "type=feedback.description_edited,feedback.status_changed",
+        ["e5", "e4", "e3", "e2", "e1"],
+      ],
+      ["actor=user", ["e1"]],
+      ["actor=api,tracker", ["e5", "e4"]],
+      ["actor=user_1", ["e1"]],
+      ["actor=token_9,reviewer_1", ["e4", "e3"]],
+      ["actor=system,token_9", ["e4", "e2"]],
+      ["actor=nobody", []],
+      ["created_after=2026-11-04T10:00:00Z", ["e5", "e4", "e3"]],
+      ["created_before=2026-11-04T12:00:00Z", ["e3", "e2", "e1"]],
+      [
+        "created_after=2026-11-04T10:00:00Z&created_before=2026-11-05T10:00:00Z",
+        ["e4", "e3"],
+      ],
+      ["feedback=feedback_1&type=feedback.status_changed", ["e2"]],
+      ["type=feedback.status_changed&actor=api", ["e4"]],
+    ])("%s", async (query, expected) => {
+      const { status, body } = await list(`?${query}`);
+      expect(status).toBe(200);
+      expect(ids(body)).toEqual(expected);
+    });
+
+    it("gives an empty list for a covered Feedback that a covered project excludes", async () => {
+      expect(
+        ids(
+          (await list(`?feedback=feedback_1&project=${OTHER_PROJECT_ID}`)).body,
+        ),
+      ).toEqual([]);
+    });
+
+    it("gives an empty list for a covered Feedback with no entry", async () => {
+      expect(await list("?feedback=feedback_quiet")).toEqual({
+        status: 200,
+        body: { data: [], next_cursor: null },
+      });
+    });
+
+    it.each([
+      "feedback=feedback_unknown",
+      "feedback=feedback_1,feedback_unknown",
+      "project=project_unknown",
+      `project=${PROJECT_ID},project_unknown`,
+    ])(
+      "answers 404 not_found to %s, with nothing of the covered one",
+      async (query) => {
+        const { status, body } = await list(`?${query}`);
+        expect(status).toBe(404);
+        expect(body).toMatchObject({ code: "not_found" });
+        expect(body).not.toHaveProperty("data");
+        expect(apiV2Prisma.activityEntry.findMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it("answers 404 to a Feedback or a Project the restricted token does not cover", async () => {
+      seedApiToken({
+        ...apiTokenRow(undefined, { chosenProjectIds: [PROJECT_ID] }),
+        scopes: ["feedbacks:read"],
+      });
+
+      expect((await list("?feedback=feedback_3")).status).toBe(404);
+      expect((await list(`?project=${OTHER_PROJECT_ID}`)).status).toBe(404);
+      expect(ids((await list("?feedback=feedback_2")).body)).toEqual(["e4"]);
+    });
+
+    it.each([
+      "type=feedback.teleported",
+      "type=feedback.status_changed,feedback.teleported",
+      "created_after=2026-11-04",
+      "created_before=yesterday",
+      "created_after=2026-11-04T10:00:00%2B02:00",
+      "feedback=",
+    ])("answers 400 to %s", async (query) => {
+      expect((await list(`?${query}`)).status).toBe(400);
+    });
+
+    it("pages through a filtered list with its cursor", async () => {
+      const first = await list("?type=feedback.status_changed&limit=2");
+      expect(ids(first.body)).toEqual(["e5", "e4"]);
+
+      const second = await list(
+        `?type=feedback.status_changed&limit=2&cursor=${first.body.next_cursor}`,
+      );
+      expect(ids(second.body)).toEqual(["e2"]);
+      expect(second.body.next_cursor).toBeNull();
+    });
+
+    it("answers 400 invalid_cursor to a cursor sent with another filter", async () => {
+      const first = await list("?type=feedback.status_changed&limit=1");
+
+      for (const query of [
+        "",
+        "type=feedback.description_edited&",
+        "type=feedback.status_changed&actor=api&",
+      ]) {
+        expect(
+          await list(`?${query}cursor=${first.body.next_cursor}`),
+        ).toMatchObject({ status: 400, body: { code: "invalid_cursor" } });
+      }
+    });
+  });
+
   it("leaves out an entry it cannot read without ending the paging", async () => {
     fakeActivityTable({
       entries: [
