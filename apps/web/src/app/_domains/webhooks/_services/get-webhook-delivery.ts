@@ -5,6 +5,7 @@ import { prismaWebhookDeliveryLogStore } from "./_prisma-webhook-delivery-log-st
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookDeliveryLogStore } from "./_webhook-delivery-log-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
+import type { WebhookManager } from "../_types/webhook-manager";
 import type { GetWebhookDeliveryInput } from "./get-webhook-delivery.schema";
 import { requireWebhookEndpointManager } from "./require-webhook-endpoint-manager";
 
@@ -14,7 +15,8 @@ type GetWebhookDeliveryDependencies = {
 };
 
 /**
- * One Delivery of an endpoint as it opens in the log: its Webhook event, its
+ * One Delivery of an endpoint as it opens in the log and in API v2, for a
+ * Member or an API token: its Webhook event, its
  * Attempts with what was sent and answered, and whether it can be
  * redelivered. Allowed on every Plan and while the encryption key is missing,
  * like the log. Never clears a snapshot.
@@ -23,15 +25,15 @@ export async function getWebhookDelivery(
   {
     endpointId,
     deliveryId,
-    userId,
-  }: GetWebhookDeliveryInput & { userId: string },
+    ...manager
+  }: GetWebhookDeliveryInput & WebhookManager,
   {
     endpointStore = prismaWebhookEndpointStore(),
     logStore = prismaWebhookDeliveryLogStore(),
   }: Partial<GetWebhookDeliveryDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
-    { endpointId, userId },
+    { endpointId, ...manager },
     endpointStore,
   );
 
@@ -49,11 +51,13 @@ export async function getWebhookDelivery(
 
   return {
     id: delivery.id,
+    endpointId: endpoint.id,
     status: delivery.status,
     isTest: delivery.isTest,
     createdAt: delivery.createdAt,
     completedAt: delivery.completedAt,
     stopReason: delivery.stopReason,
+    nextAttemptAt: delivery.nextAttemptAt,
     webhookEvent: { publicId: webhookEvent.publicId, type: webhookEvent.type },
     // Manual Attempts take no rank among the automatic ones.
     nextAttempt:

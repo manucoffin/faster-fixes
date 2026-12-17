@@ -1,5 +1,5 @@
 import { prisma } from "@workspace/db";
-import { Prisma } from "@workspace/db/types";
+import type { Prisma } from "@workspace/db/types";
 import { WEBHOOK_TEST_EVENT_ID_PREFIX } from "../_helpers/webhook-limits";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type {
@@ -24,9 +24,8 @@ export function prismaWebhookSnapshotStore(
 ): WebhookSnapshotStore {
   return {
     async clearWebhookEventPayloads(about) {
-      await db.webhookEvent.updateMany({
-        where: { ...whereAbout(about), payload: { not: Prisma.DbNull } },
-        data: { payload: Prisma.DbNull },
+      await db.webhookEventSnapshot.deleteMany({
+        where: { webhookEvent: whereAbout(about) },
       });
     },
     async failDeliveriesUnderWay({ about, stopReason, completedAt }) {
@@ -57,13 +56,16 @@ export function prismaWebhookSnapshotStore(
       return count;
     },
     async clearOrphanedWebhookEventPayloads() {
-      const { count } = await db.webhookEvent.updateMany({
-        where: {
-          payload: { not: Prisma.DbNull },
-          NOT: { publicId: { startsWith: WEBHOOK_TEST_EVENT_ID_PREFIX } },
-          OR: [{ feedbackId: null }, { projectId: null }],
-        },
-        data: { payload: Prisma.DbNull },
+      const where = {
+        NOT: { publicId: { startsWith: WEBHOOK_TEST_EVENT_ID_PREFIX } },
+        OR: [{ feedbackId: null }, { projectId: null }],
+      } satisfies Prisma.WebhookEventWhereInput;
+      // Counted by Webhook event, however many snapshots each one had.
+      const count = await db.webhookEvent.count({
+        where: { ...where, snapshots: { some: {} } },
+      });
+      await db.webhookEventSnapshot.deleteMany({
+        where: { webhookEvent: where },
       });
       return count;
     },

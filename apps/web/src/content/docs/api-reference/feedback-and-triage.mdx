@@ -47,15 +47,15 @@ The legacy scopes set none of the four fields. See [Authentication](/docs/api-re
 
 Two operations add Feedback. They answer different needs:
 
-|                           | [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback)         | [`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch) |
-| ------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Meant for                 | One report a known Reviewer gave by another way, such as an email or a call. | Moving Feedback from another tool.                                               |
-| How many                  | One.                                                                         | 1 to 100, all or nothing.                                                        |
-| Given by                  | The Reviewer named in `reviewer`, in their Project.                          | The import Reviewer of the Project named in `project`.                           |
-| Status and date           | `new`, now.                                                                  | `status` and `created_at` of each item.                                          |
-| Trackers, Notifications   | Acts on it like a Feedback from the Widget.                                  | Silent: no Issue, no notification, no Webhook event.                             |
-| Feedback link             | Yes. The Reviewer reads and answers it in the Widget like their others.      | No.                                                                              |
-| Legacy `feedbacks:create` | Not accepted.                                                                | Accepted, without `attachments` or a triage field.                               |
+|                           | [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback)                                     | [`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch) |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Meant for                 | One report a known Reviewer gave by another way, such as an email or a call.                             | Moving Feedback from another tool.                                               |
+| How many                  | One.                                                                                                     | 1 to 100, all or nothing.                                                        |
+| Given by                  | The Reviewer named in `reviewer`, in their Project.                                                      | The import Reviewer of the Project named in `project`.                           |
+| Status and date           | `new`, now.                                                                                              | `status` and `created_at` of each item.                                          |
+| Trackers, Notifications   | Acts on it like a Feedback from the Widget. `feedback.created` reaches Payload version 2 endpoints only. | Silent: no Issue, no notification, no Webhook event.                             |
+| Feedback link             | Yes. The Reviewer reads and answers it in the Widget like their others.                                  | No.                                                                              |
+| Legacy `feedbacks:create` | Not accepted.                                                                                            | Accepted, without `attachments` or a triage field.                               |
 
 Both count towards the Plan's Feedback ceiling: past it, the request answers `403` `plan_limit_reached` with `resource: "feedbacks"`, `limit` and `current`, and nothing is written. Both may carry Attachments, up to 5 per Feedback: see [Attachments](/docs/api-reference/attachments).
 
@@ -149,7 +149,7 @@ The Feedback above is shortened to the fields of this page.
 - A field absent from the body is left unchanged.
 - The whole body is checked before anything is written. One faulty field changes nothing, the Status included.
 - A field given the value it already has writes no Activity entry and leaves `updated_at` as it was.
-- Each change writes one Activity entry, naming the token. None notifies anyone, and none reaches a Tracker. A `status` in the same body goes through its usual path, with its Trackers and notifications.
+- Each change writes one Activity entry, naming the token. None emails anyone, and none reaches a Tracker. Together they publish one `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated) per request, naming only what changed. A `status` in the same body goes through its usual path, with its Trackers, notifications and `feedback.status_changed` event.
 - Archived and Resolved Feedback accept the fields too.
 
 An `assignee` that is no Member of the Organization answers `400` with `member_not_found` on `#/assignee`. A Label id that is no Label of the Organization answers `label_not_found` on its pointer, such as `#/labels/1`. An eleventh Label, an unknown Priority or an impossible date are ordinary validation errors on the field.

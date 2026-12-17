@@ -58,6 +58,29 @@ export function inMemoryWebhookEndpointStore({
           .map((endpoint) => ({ ...endpoint })),
       );
     },
+    listEndpointPage({ organizationId, sort, after, take }) {
+      const sign = sort.direction === "asc" ? 1 : -1;
+      const compare = (
+        a: { value: Date; id: string },
+        b: { value: Date; id: string },
+      ) =>
+        sign *
+        (a.value.getTime() - b.value.getTime() || a.id.localeCompare(b.id));
+      const positionOf = (endpoint: StoredWebhookEndpoint) => ({
+        value: endpoint[sort.field],
+        id: endpoint.id,
+      });
+      return Promise.resolve(
+        state.endpoints
+          .filter((endpoint) => endpoint.organizationId === organizationId)
+          .filter(
+            (endpoint) => !after || compare(positionOf(endpoint), after) > 0,
+          )
+          .sort((a, b) => compare(positionOf(a), positionOf(b)))
+          .slice(0, take)
+          .map((endpoint) => ({ ...endpoint })),
+      );
+    },
     findEndpoint(endpointId) {
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       return Promise.resolve(endpoint ? { ...endpoint } : null);
@@ -147,13 +170,15 @@ export function inMemoryWebhookEndpointStore({
         eventTypes: [...endpoint.eventTypes],
         coversAllProjects: endpoint.coversAllProjects,
         projects: projectsNamed(state.projects, endpoint.projectIds),
-        payloadVersion: 1,
+        payloadVersion: endpoint.payloadVersion,
         disabledAt: null,
         disabledCause: null,
         disabledBy: null,
+        disabledByToken: null,
         failingSince: null,
         failureEmailSent: false,
         createdAt: endpoint.createdAt,
+        updatedAt: endpoint.createdAt,
       };
       state.endpoints.push(stored);
       state.signingSecrets.push({
@@ -165,7 +190,7 @@ export function inMemoryWebhookEndpointStore({
       });
       return Promise.resolve({ ...stored });
     },
-    updateEndpoint({ endpointId, projectIds, ...changes }) {
+    updateEndpoint({ endpointId, projectIds, state: next, ...changes }) {
       // In place, so the arrays handed to the test see the change.
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       if (endpoint) {
@@ -174,6 +199,18 @@ export function inMemoryWebhookEndpointStore({
           eventTypes: [...changes.eventTypes],
           projects: projectsNamed(state.projects, projectIds),
         });
+        if (next === "enabled") Object.assign(endpoint, ENABLED);
+        else if (next) {
+          const user = state.users.find((u) => u.id === next.disabledById);
+          Object.assign(endpoint, {
+            disabledAt: next.disabledAt,
+            disabledCause: "member",
+            disabledBy: user ? { ...user } : null,
+            disabledByToken: next.disabledByToken
+              ? { ...next.disabledByToken }
+              : null,
+          });
+        }
       }
       return Promise.resolve();
     },
@@ -202,13 +239,7 @@ export function inMemoryWebhookEndpointStore({
     enableEndpoint(endpointId) {
       const endpoint = state.endpoints.find((e) => e.id === endpointId);
       if (endpoint) {
-        Object.assign(endpoint, {
-          disabledAt: null,
-          disabledCause: null,
-          disabledBy: null,
-          failingSince: null,
-          failureEmailSent: false,
-        });
+        Object.assign(endpoint, ENABLED);
       }
       return Promise.resolve();
     },
@@ -216,6 +247,15 @@ export function inMemoryWebhookEndpointStore({
 
   return { store, ...state };
 }
+
+const ENABLED = {
+  disabledAt: null,
+  disabledCause: null,
+  disabledBy: null,
+  disabledByToken: null,
+  failingSince: null,
+  failureEmailSent: false,
+} satisfies Partial<StoredWebhookEndpoint>;
 
 // Ordered by name, as the Prisma store reads them.
 function projectsNamed(projects: Project[], projectIds: string[]) {
@@ -238,6 +278,7 @@ export function buildStoredWebhookEndpoint(
   overrides: Partial<StoredWebhookEndpoint> = {},
 ): StoredWebhookEndpoint {
   sequence += 1;
+  const createdAt = new Date(Date.UTC(2026, 11, 1, 0, sequence));
   return {
     id: `endpoint_${sequence}`,
     organizationId: "org_1",
@@ -250,9 +291,11 @@ export function buildStoredWebhookEndpoint(
     disabledAt: null,
     disabledCause: null,
     disabledBy: null,
+    disabledByToken: null,
     failingSince: null,
     failureEmailSent: false,
-    createdAt: new Date(Date.UTC(2026, 11, 1, 0, sequence)),
+    createdAt,
     ...overrides,
+    updatedAt: overrides.updatedAt ?? overrides.createdAt ?? createdAt,
   };
 }

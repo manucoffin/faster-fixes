@@ -1,4 +1,4 @@
-import { PreconditionFailedError } from "@/server/errors/domain-errors";
+import { WebhooksNotConfiguredError } from "../_helpers/webhook-refusal-errors";
 
 /**
  * Refuses an action that encrypts or decrypts a Signing secret while the
@@ -6,8 +6,6 @@ import { PreconditionFailedError } from "@/server/errors/domain-errors";
  */
 export function requireWebhooksConfigured(isConfigured: boolean) {
   if (!isConfigured) {
-    throw new PreconditionFailedError(
-      "Webhooks are not configured on this instance. Set WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY to enable them.",
-    );
+    throw new WebhooksNotConfiguredError();
   }
 }

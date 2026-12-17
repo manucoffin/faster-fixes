@@ -2,6 +2,7 @@ import { BadRequestError } from "@/server/errors/domain-errors";
 import { inngest } from "@/server/inngest";
 import {
   buildEvent,
+  commentCreatedEvent,
   reviewerNotificationRequestedEvent,
 } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
@@ -22,6 +23,8 @@ import type { CreateCommentInput } from "./create-comment.schema";
  * never touches it. A Reply is marked as having a Reviewer notification
  * pending and opens or extends that notification's window, unless `notify`
  * is `false`; whether an email leaves is judged when the window closes.
+ * Every Comment, whatever its visibility and `notify`, is announced once
+ * stored, which publishes it to Webhook endpoints.
  */
 export async function createComment(
   {
@@ -42,6 +45,12 @@ export async function createComment(
     feedbackId: string;
   }) => Promise<unknown> = (data) =>
     inngest.send(buildEvent(reviewerNotificationRequestedEvent, data)),
+  announceComment: (data: {
+    feedbackId: string;
+    commentId: string;
+    authorKind: "user" | "api";
+  }) => Promise<unknown> = (data) =>
+    inngest.send(buildEvent(commentCreatedEvent, data)),
 ) {
   const bodyError = commentBodyError(body, attachmentIds.length);
   if (bodyError) throw new BadRequestError(bodyError);
@@ -83,6 +92,14 @@ export async function createComment(
 
     return { id: comment.id };
   });
+
+  // A Comment stays posted when the event is lost: accepted, as for any
+  // Webhook event whose internal event is lost.
+  await announceComment({
+    feedbackId,
+    commentId: created.id,
+    authorKind: actor.kind,
+  }).catch(() => {});
 
   if (notifiesReviewer) {
     // A Reply stays posted when the event is lost: its mark stays pending and

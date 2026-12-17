@@ -11,6 +11,7 @@ import { CircleOff, CirclePause } from "lucide-react";
 import { useState } from "react";
 import { getWebhookActionUnavailableReason } from "../_helpers/get-webhook-action-unavailable-reason";
 import { WebhookEndpointBadge } from "../../../_features/webhooks/webhook-endpoint-badge";
+import { WebhookPayloadVersionBadge } from "../../../_features/webhooks/webhook-payload-version-badge";
 import { WebhookEndpointDisabledNotice } from "./webhook-endpoint-disabled-notice.client";
 import { WebhookEndpointFailingNotice } from "./webhook-endpoint-failing-notice";
 import {
@@ -18,6 +19,7 @@ import {
   SendWebhookTestEventDialog,
 } from "./send-webhook-test-event-dialog.client";
 import { WebhookEndpointMenu } from "./webhook-endpoint-menu.client";
+import { WebhookPayloadVersion1Notice } from "./webhook-payload-version-1-notice";
 
 type WebhookEndpointHeaderProps = {
   endpoint: GetWebhookEndpointOutput;
@@ -40,6 +42,9 @@ export function WebhookEndpointHeader({
             <h1 className="min-w-0 truncate font-mono text-lg font-medium">
               {endpoint.url}
             </h1>
+            <WebhookPayloadVersionBadge
+              payloadVersion={endpoint.payloadVersion}
+            />
             <WebhookEndpointBadge health={endpoint.health.kind} />
           </div>
           {endpoint.description && (
@@ -56,6 +61,7 @@ export function WebhookEndpointHeader({
           />
           <SendWebhookTestEventDialog
             endpointId={endpoint.id}
+            payloadVersion={endpoint.payloadVersion}
             eventTypes={endpoint.eventTypes}
             open={isTestEventOpen}
             onOpenChange={setTestEventOpen}
@@ -78,6 +84,11 @@ export function WebhookEndpointHeader({
           disabled={endpoint.disabled}
           canEnable={endpoint.hasWebhooksFeature && endpoint.canBeEnabled}
         />
+      )}
+
+      {/* Once ended, the Disabled notice gives the reason instead. */}
+      {endpoint.payloadVersion === 1 && endpoint.canBeEnabled && (
+        <WebhookPayloadVersion1Notice />
       )}
 
       {endpoint.health.kind === "failing" && (

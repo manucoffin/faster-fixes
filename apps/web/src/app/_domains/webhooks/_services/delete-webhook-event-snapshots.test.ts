@@ -8,7 +8,13 @@ const EARLIER = new Date(Date.UTC(2026, 11, 3, 12));
 const PAYLOAD = { id: "evt_abc", type: "feedback.created", data: {} };
 
 function event(id: string, feedbackId: string | null, projectId: string) {
-  return { id, publicId: `evt_${id}`, payload: PAYLOAD, feedbackId, projectId };
+  return {
+    id,
+    publicId: `evt_${id}`,
+    snapshots: { 1: PAYLOAD },
+    feedbackId,
+    projectId,
+  };
 }
 
 function delivery(
@@ -73,7 +79,9 @@ describe("deleteWebhookEventSnapshots", () => {
         { store: fixture.store, now: () => NOW },
       );
 
-      expect(fixture.events.map(({ id, payload }) => [id, payload])).toEqual([
+      expect(
+        fixture.events.map(({ id, snapshots }) => [id, snapshots[1] ?? null]),
+      ).toEqual([
         ["event_1", null],
         ["event_2", null],
         ["event_3", PAYLOAD],
@@ -165,7 +173,9 @@ describe("deleteWebhookEventSnapshots", () => {
         { store: fixture.store, now: () => NOW },
       );
 
-      expect(fixture.events.map(({ id, payload }) => [id, payload])).toEqual([
+      expect(
+        fixture.events.map(({ id, snapshots }) => [id, snapshots[1] ?? null]),
+      ).toEqual([
         ["event_1", null],
         ["event_2", null],
         ["event_3", null],
@@ -183,6 +193,24 @@ describe("deleteWebhookEventSnapshots", () => {
       expect(byId(fixture.deliveries, "retrying_4")?.status).toBe("retrying");
     });
 
+    it("clears the snapshot of every Payload version of the Feedback's events", async () => {
+      const fixture = inMemoryWebhookSnapshotStore({
+        events: [
+          {
+            ...event("event_1", "feedback_1", "project_1"),
+            snapshots: { 1: PAYLOAD, 2: { version: 2 } },
+          },
+        ],
+      });
+
+      await deleteWebhookEventSnapshots(
+        { feedbackIds: ["feedback_1"] },
+        { store: fixture.store, now: () => NOW },
+      );
+
+      expect(fixture.events[0]?.snapshots).toEqual({});
+    });
+
     it("covers a Webhook event whose Feedback is already gone", async () => {
       const fixture = inMemoryWebhookSnapshotStore({
         events: [event("event_1", null, "project_1")],
@@ -194,7 +222,7 @@ describe("deleteWebhookEventSnapshots", () => {
         { store: fixture.store, now: () => NOW },
       );
 
-      expect(fixture.events[0]?.payload).toBeNull();
+      expect(fixture.events[0]?.snapshots).toEqual({});
       expect(fixture.deliveries[0]).toMatchObject(payloadDeleted);
     });
   });

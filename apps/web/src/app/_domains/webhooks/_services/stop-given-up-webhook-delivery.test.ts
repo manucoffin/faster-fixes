@@ -14,7 +14,7 @@ function setup(status: WebhookDeliveryStatus) {
       {
         id: "event_1",
         publicId: "evt_abc",
-        payload: { id: "evt_abc" },
+        snapshots: { 1: { id: "evt_abc" } },
         feedbackId: "feedback_1",
         projectId: "project_1",
       },

@@ -128,6 +128,7 @@ describe("applyObservedIssueState", () => {
         previousStatus: "in_progress",
         origin: "jira",
         actor: "tracker",
+        changedBy: { kind: "tracker", tracker: "jira", name: "Jira" },
       },
     ]);
   });
@@ -352,6 +353,7 @@ describe("applyObservedIssueState on GitHub", () => {
         previousStatus: "new",
         origin: "github",
         actor: "tracker",
+        changedBy: { kind: "tracker", tracker: "github", name: "GitHub" },
       },
     ]);
   });
@@ -520,6 +522,7 @@ describe("applyObservedIssueState on Linear", () => {
           previousStatus: feedbackStatusFromLinearStateType(from),
           origin: "linear",
           actor: "tracker",
+          changedBy: { kind: "tracker", tracker: "linear", name: "Linear" },
         },
       ]);
     },
@@ -726,6 +729,7 @@ describe("applyObservedIssueState on Trello", () => {
           previousStatus: from,
           origin: "trello",
           actor: "tracker",
+          changedBy: { kind: "tracker", tracker: "trello", name: "Trello" },
         },
       ]);
     },

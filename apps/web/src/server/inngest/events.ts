@@ -1,4 +1,7 @@
-import { FeedbackStatusEnum } from "@/app/_domains/feedback";
+import {
+  FEEDBACK_PRIORITIES,
+  FeedbackStatusEnum,
+} from "@/app/_domains/feedback";
 import { eventType, type EventType, type StandardSchemaV1 } from "inngest";
 import { z } from "zod";
 
@@ -64,6 +67,81 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
     // Set when a Tracker webhook drove the change, so that Tracker is not echoed back.
     origin: z.enum(["github", "linear", "jira", "trello"]).optional(),
     actor: z.enum(["user", "agent", "tracker"]),
+    // The full Actor with its name at the change, which Payload version 2
+    // publishes. Optional because an event already in flight at release has
+    // none; `actor` and `origin` stay for version 1 and the Notification
+    // channels.
+    changedBy: z
+      .discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal("user"),
+          userId: z.string(),
+          name: z.string(),
+        }),
+        z.object({
+          kind: z.literal("api"),
+          apiTokenId: z.string(),
+          name: z.string(),
+        }),
+        z.object({
+          kind: z.literal("tracker"),
+          tracker: z.enum(["github", "linear", "jira", "trello"]),
+          name: z.string(),
+        }),
+      ])
+      .optional(),
+  }),
+});
+
+const fromToSchema = <TValue extends z.ZodType>(value: TValue) =>
+  z.object({ from: value, to: value });
+
+// Emitted once a write by a Member or an API token changed the triage fields
+// of a Feedback or chose "No reply needed": one per write, whatever the number
+// of fields. `changes` holds only what changed, with the values the write set.
+// It publishes `feedback.updated` to Webhook endpoints.
+export const feedbackUpdatedEvent = eventType("feedback/updated", {
+  schema: z.object({
+    feedbackId: z.string(),
+    // The Actor with its name at the change.
+    changedBy: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("user"),
+        userId: z.string(),
+        name: z.string(),
+      }),
+      z.object({
+        kind: z.literal("api"),
+        apiTokenId: z.string(),
+        name: z.string(),
+      }),
+      // A Reviewer edits the Description, from the Widget or a Video review.
+      z.object({
+        kind: z.literal("reviewer"),
+        reviewerId: z.string(),
+        name: z.string(),
+      }),
+    ]),
+    changes: z.object({
+      // Member ids.
+      assignee: fromToSchema(z.string().nullable()).optional(),
+      priority: fromToSchema(z.enum(FEEDBACK_PRIORITIES).nullable()).optional(),
+      // `YYYY-MM-DD`.
+      dueDate: fromToSchema(z.string().nullable()).optional(),
+      labels: z
+        .object({
+          added: z.array(z.string()),
+          removed: z.array(z.string()),
+          // Every Label id the write left on the Feedback, by Label name.
+          labelIds: z.array(z.string()),
+        })
+        .optional(),
+      awaitingReply: z
+        .object({ from: z.literal(true), to: z.literal(false) })
+        .optional(),
+      // The fact only: the new text is read with the Feedback.
+      description: z.literal(true).optional(),
+    }),
   }),
 });
 
@@ -106,9 +184,10 @@ export const reviewerNotificationRequestedEvent = eventType(
   { schema: z.object({ reviewerId: z.string(), feedbackId: z.string() }) },
 );
 
-// Internal: emitted once a Comment is created, never published to Webhook
-// endpoints. Today only a Reply of the Feedback's Reviewer emits it, and the
-// email to the Members who follow the Feedback consumes it.
+// Emitted once any Comment is stored: a Member's, a token's or the Reviewer's,
+// Reply or Internal note, whatever `notify` says. It publishes
+// `comment.created` to Webhook endpoints, and a Reply of the Reviewer alone
+// starts the email to the Members who follow the Feedback.
 export const commentCreatedEvent = eventType("comment/created", {
   schema: z.object({
     feedbackId: z.string(),

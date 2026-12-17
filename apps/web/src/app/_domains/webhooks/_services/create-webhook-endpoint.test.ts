@@ -7,6 +7,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
+import type { WebhookEventType } from "../_types/webhook-event-type";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -15,7 +16,16 @@ import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { createWebhookEndpoint } from "./create-webhook-endpoint";
 import type { CreateWebhookEndpointInput } from "./create-webhook-endpoint.schema";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
-import { WebhookEndpointUrlRefusedError } from "./webhook-endpoint-url-refused-error";
+import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
+import type { WebhookManager } from "../_types/webhook-manager";
+import {
+  WebhookEndpointLimitReachedError,
+  WebhookEventTypeRefusedError,
+  WebhookProjectNotFoundError,
+  WebhooksFeatureUnavailableError,
+  WebhooksNotConfiguredError,
+} from "../_helpers/webhook-refusal-errors";
 
 const members = [
   { organizationId: "org_1", userId: "owner_1", role: "owner" },
@@ -69,7 +79,15 @@ function setup({
     userId = "owner_1",
     input: Partial<CreateWebhookEndpointInput> = {},
   ) => createWebhookEndpoint({ ...validInput, ...input, userId }, dependencies);
-  return { ...memory, getUrlRefusal, create, dependencies };
+  const createAs = (
+    manager: WebhookManager,
+    input: Partial<CreateWebhookEndpointInput> = {},
+  ) =>
+    createWebhookEndpoint(
+      { ...validInput, ...input, ...manager },
+      dependencies,
+    );
+  return { ...memory, getUrlRefusal, create, createAs, dependencies };
 }
 
 describe("createWebhookEndpoint", () => {
@@ -96,6 +114,55 @@ describe("createWebhookEndpoint", () => {
     expect(endpoints).toHaveLength(0);
   });
 
+  describe("API token", () => {
+    const token = (organizationId: string, coversEveryProject = true) => ({
+      apiToken: {
+        id: "token_1",
+        name: "Release bot",
+        organizationId,
+        coversEveryProject,
+      },
+    });
+
+    it("lets a token of the Organization covering every Project register an endpoint in version 2", async () => {
+      const { createAs, endpoints } = setup();
+
+      const result = await createAs(token("org_1"));
+
+      expect(result.endpoint).toMatchObject({
+        url: "https://hooks.example.com/ff",
+        payloadVersion: 2,
+        disabled: null,
+      });
+      expect(result.signingSecret).toMatch(/^whsec_/);
+      expect(endpoints).toHaveLength(1);
+    });
+
+    it("refuses a token restricted to some Projects", async () => {
+      const { createAs, endpoints } = setup();
+
+      await expect(createAs(token("org_1", false))).rejects.toThrow(
+        WebhooksCoverageRequiredError,
+      );
+      expect(endpoints).toHaveLength(0);
+    });
+
+    it("refuses a token of another Organization", async () => {
+      const { createAs, endpoints } = setup();
+
+      await expect(createAs(token("org_2"))).rejects.toThrow(ForbiddenError);
+      expect(endpoints).toHaveLength(0);
+    });
+
+    it("applies the same Plan rule as for a Member", async () => {
+      const { createAs } = setup({ hasFeature: false });
+
+      await expect(createAs(token("org_1"))).rejects.toThrow(
+        WebhooksFeatureUnavailableError,
+      );
+    });
+  });
+
   it("stores the endpoint as given, with its creation time", async () => {
     const { create, endpoints } = setup();
 
@@ -119,6 +186,30 @@ describe("createWebhookEndpoint", () => {
       disabledAt: null,
       createdAt: NOW,
     });
+  });
+
+  it("stores the endpoint in Payload version 2", async () => {
+    const { create, endpoints } = setup();
+
+    await create();
+
+    expect(endpoints[0]?.payloadVersion).toBe(2);
+  });
+
+  it("refuses a type outside the catalogue of version 2, storing nothing", async () => {
+    const { create, endpoints } = setup();
+
+    await expect(
+      create("owner_1", {
+        eventTypes: ["feedback.created", "unknown.type" as WebhookEventType],
+      }),
+    ).rejects.toThrow(
+      new WebhookEventTypeRefusedError(
+        1,
+        "A version 2 endpoint does not receive unknown.type.",
+      ),
+    );
+    expect(endpoints).toHaveLength(0);
   });
 
   it("stores an empty description as none", async () => {
@@ -178,9 +269,13 @@ describe("createWebhookEndpoint", () => {
   it("refuses a Plan without webhooks", async () => {
     const { create, endpoints } = setup({ hasFeature: false });
 
-    await expect(create()).rejects.toThrow(
-      new ForbiddenError("Webhooks are available on Pro and Agency."),
-    );
+    const error = await create().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(WebhooksFeatureUnavailableError);
+    expect(error).toMatchObject({
+      code: "FORBIDDEN",
+      message: "Webhooks are available on Pro and Agency.",
+    });
     expect(endpoints).toHaveLength(0);
   });
 
@@ -188,6 +283,7 @@ describe("createWebhookEndpoint", () => {
     const { create, endpoints } = setup({ isConfigured: false });
 
     await expect(create()).rejects.toThrow(PreconditionFailedError);
+    await expect(create()).rejects.toThrow(WebhooksNotConfiguredError);
     expect(endpoints).toHaveLength(0);
   });
 
@@ -215,7 +311,15 @@ describe("createWebhookEndpoint", () => {
         ],
       });
 
-      await expect(create()).rejects.toThrow(ConflictError);
+      const error = await create().catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WebhookEndpointLimitReachedError);
+      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toMatchObject({
+        resource: "webhook_endpoints",
+        limit: WEBHOOK_ENDPOINT_CEILING,
+        current: WEBHOOK_ENDPOINT_CEILING,
+      });
     });
 
     it("counts only the Organization's own endpoints", async () => {
@@ -251,6 +355,18 @@ describe("createWebhookEndpoint", () => {
         }),
       ).rejects.toThrow(NotFoundError);
       expect(endpoints).toHaveLength(0);
+    });
+
+    it("names the first refused Project by its place in the list given", async () => {
+      const { create } = setup();
+
+      const error = await create("owner_1", {
+        coversAllProjects: false,
+        projectIds: ["project_1", "project_1", "project_gone"],
+      }).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WebhookProjectNotFoundError);
+      expect(error).toMatchObject({ index: 2, message: "Project not found." });
     });
 
     it("refuses a Project that does not exist", async () => {

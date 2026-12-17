@@ -111,7 +111,7 @@ export const widgetApiPrisma = {
   },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
   activityEntry: { create: vi.fn(), createMany: vi.fn() },
-  webhookEvent: { updateMany: vi.fn() },
+  webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -301,7 +301,9 @@ export function resetWidgetApiDoubles() {
     }
     return undefined;
   });
-  widgetApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  widgetApiPrisma.webhookEventSnapshot.deleteMany.mockResolvedValue({
+    count: 0,
+  });
   widgetApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
 

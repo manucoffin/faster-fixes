@@ -4,6 +4,7 @@ import {
   NotFoundError,
 } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
@@ -98,6 +99,65 @@ describe("deleteWebhookEndpoint", () => {
 
     await expect(
       deleteWebhookEndpoint({ endpointId, userId }, { store }),
+    ).rejects.toThrow(new NotFoundError("Endpoint not found."));
+    expect(endpoints).toHaveLength(2);
+  });
+
+  it("lets a token of the Organization covering every Project delete it", async () => {
+    const { store, endpoints } = setup();
+
+    await deleteWebhookEndpoint(
+      {
+        endpointId: "endpoint_doomed",
+        apiToken: {
+          id: "token_1",
+          name: "Release bot",
+          organizationId: "org_1",
+          coversEveryProject: true,
+        },
+      },
+      { store },
+    );
+
+    expect(endpoints.map((endpoint) => endpoint.id)).toEqual(["endpoint_kept"]);
+  });
+
+  it("refuses a token restricted to some Projects and keeps the endpoint", async () => {
+    const { store, endpoints } = setup();
+
+    await expect(
+      deleteWebhookEndpoint(
+        {
+          endpointId: "endpoint_doomed",
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_1",
+            coversEveryProject: false,
+          },
+        },
+        { store },
+      ),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+    expect(endpoints).toHaveLength(2);
+  });
+
+  it("answers a token of another Organization as not found", async () => {
+    const { store, endpoints } = setup();
+
+    await expect(
+      deleteWebhookEndpoint(
+        {
+          endpointId: "endpoint_doomed",
+          apiToken: {
+            id: "token_1",
+            name: "Release bot",
+            organizationId: "org_2",
+            coversEveryProject: true,
+          },
+        },
+        { store },
+      ),
     ).rejects.toThrow(new NotFoundError("Endpoint not found."));
     expect(endpoints).toHaveLength(2);
   });

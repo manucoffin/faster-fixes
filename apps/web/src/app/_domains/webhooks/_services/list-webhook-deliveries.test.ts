@@ -43,7 +43,7 @@ function event(id: string, type = "feedback.created") {
   return {
     id: `event_${id}`,
     publicId: `evt_${id}`,
-    payload: {},
+    snapshots: { 1: {} },
     feedbackId: "feedback_1",
     projectId: "project_1",
     type,

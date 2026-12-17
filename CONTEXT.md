@@ -278,7 +278,7 @@ Something that happened to a Feedback, published by Faster Fixes to the **Webhoo
 _Avoid_: Event (the bare word also means the internal events the application runs on, which are not Webhook events), Notification, Message.
 
 **Webhook event type**:
-The kind of thing a **Webhook event** reports, drawn from a fixed catalogue: `feedback.created`, a Feedback was submitted; `feedback.status_changed`, a Feedback's **Status** became a different one; `feedback.updated`, its assignee, **Labels**, **Priority**, due date or Description changed; and `comment.created`, a **Comment** was posted under it. The last two are sent to Webhook endpoints of **Payload version** 2 only. The same types serve a Feedback about a page and one about a **Video**.
+The kind of thing a **Webhook event** reports, drawn from a fixed catalogue: `feedback.created`, a Feedback was submitted; `feedback.status_changed`, a Feedback's **Status** became a different one; `feedback.updated`, its assignee, **Labels**, **Priority**, due date or Description changed, or a **Member** chose "No reply needed", which ends **Awaiting reply**; and `comment.created`, a **Comment** was posted under it. The last two are sent to Webhook endpoints of **Payload version** 2 only. The same types serve a Feedback about a page and one about a **Video**.
 _Avoid_: Topic, Trigger.
 
 **Payload version**:
@@ -294,11 +294,11 @@ One request of a **Delivery** to its **Webhook endpoint**. A Delivery that does 
 _Avoid_: Retry (every Attempt after the first is one, the first is not), Try.
 
 **Disabled**:
-The state of a **Webhook endpoint** that is sent nothing. An `owner` or `admin` puts it there on purpose, or Faster Fixes does once every **Attempt** to it has failed for five days. Only an `owner` or `admin` enables it again. Distinct from **Reconnect required**, which is an authorization the **Integration** refused: nothing is refused here, the customer's system stopped answering.
+The state of a **Webhook endpoint** that is sent nothing. An `owner` or `admin`, or an **API token** holding `webhooks:write`, puts it there on purpose, and the endpoint records which; Faster Fixes does once every **Attempt** to it has failed for five days. Only an `owner` or `admin`, or such a token, enables it again. Distinct from **Reconnect required**, which is an authorization the **Integration** refused: nothing is refused here, the customer's system stopped answering.
 _Avoid_: Paused, Broken, Failing (an endpoint whose Attempts fail but that is still sent Webhook events), Reconnect required.
 
 **Signing secret**:
-The secret of one **Webhook endpoint**, created by Faster Fixes, with which every **Attempt** is signed so the customer's system can check the request came from Faster Fixes. Checking is the customer's choice; signing is not. It authenticates no one to Faster Fixes, which sets it apart from the **API token**. An `owner` or `admin` can read it again at any time and replace it; for a day after a replacement, Attempts are signed with both the old and the new one.
+The secret of one **Webhook endpoint**, created by Faster Fixes, with which every **Attempt** is signed so the customer's system can check the request came from Faster Fixes. Checking is the customer's choice; signing is not. It authenticates no one to Faster Fixes, which sets it apart from the **API token**. An `owner` or `admin`, or an **API token** holding `webhooks:write`, can read it again at any time and replace it; a token holding only `webhooks:read` never reads it; for a day after a replacement, Attempts are signed with both the old and the new one.
 _Avoid_: Webhook secret, Endpoint key, Token.
 
 ### Diagnostics

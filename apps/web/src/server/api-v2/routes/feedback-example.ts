@@ -56,6 +56,8 @@ export const FEEDBACK_EXAMPLE: ApiV2Feedback = {
   awaiting_reply: false,
   awaiting_reply_since: null,
   feedback_link: null,
+  dashboard_url:
+    "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
   created_at: "2026-11-04T09:12:33.000Z",
   updated_at: "2026-11-05T14:02:10.000Z",
 };

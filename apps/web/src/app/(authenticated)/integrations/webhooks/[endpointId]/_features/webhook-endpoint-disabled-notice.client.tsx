@@ -24,7 +24,7 @@ export function WebhookEndpointDisabledNotice({
   canEnable,
 }: WebhookEndpointDisabledNoticeProps) {
   const { enable, isPending } = useToggleWebhookEndpoint(endpointId);
-  const by = disabled.cause === "member" ? "a member" : "Faster Fixes";
+  const by = getDisabledBy(disabled);
   const on = new Date(disabled.at).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -35,7 +35,7 @@ export function WebhookEndpointDisabledNotice({
     <Alert>
       <CirclePause />
       <AlertTitle>
-        Disabled by {by} on {on}.
+        Disabled {by} on {on}.
       </AlertTitle>
       <AlertDescription>
         {disabled.reason === "payload_version_ended" ? (
@@ -65,4 +65,12 @@ export function WebhookEndpointDisabledNotice({
       </AlertDescription>
     </Alert>
   );
+}
+
+function getDisabledBy({
+  cause,
+  byTokenName,
+}: WebhookEndpointDisabledNoticeProps["disabled"]) {
+  if (byTokenName !== null) return `via API by the token ${byTokenName}`;
+  return cause === "member" ? "by a member" : "by Faster Fixes";
 }

@@ -41,6 +41,22 @@ type FeedbackReadRow = Prisma.FeedbackGetPayload<{
   include: typeof feedbackReadInclude;
 }>;
 
+type FeedbackReadOptions = {
+  /** Signs each Attachment's read for that many seconds; omitted, unsigned. */
+  attachmentUrlExpiresIn?: number;
+  /** The Screenshot link the caller already signed; omitted, signed here. */
+  screenshotUrl?: string | null;
+};
+
+/** The Screenshot link the caller signed, or one signed here. */
+function signScreenshotUrl(
+  screenshot: FeedbackReadRow["screenshot"],
+  signed: string | null | undefined,
+) {
+  if (signed !== undefined) return signed;
+  return screenshot ? getSignedAssetUrl(screenshot) : null;
+}
+
 /**
  * One Feedback as a read hands it out. Its own Attachments carry a signed
  * read valid `attachmentUrlExpiresIn` seconds; without it they are listed
@@ -50,10 +66,13 @@ export async function toFeedbackRead(
   feedback: FeedbackReadRow,
   db: typeof prisma,
   instanceTranscribes: boolean,
-  attachmentUrlExpiresIn?: number,
+  {
+    attachmentUrlExpiresIn,
+    screenshotUrl: signedScreenshotUrl,
+  }: FeedbackReadOptions = {},
 ) {
   const [screenshotUrl, recording, attachments] = await Promise.all([
-    feedback.screenshot ? getSignedAssetUrl(feedback.screenshot) : null,
+    signScreenshotUrl(feedback.screenshot, signedScreenshotUrl),
     refreshFeedbackRecording(feedback, db, instanceTranscribes),
     Promise.all(
       feedback.attachments.map((attachment) =>

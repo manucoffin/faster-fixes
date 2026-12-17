@@ -14,8 +14,10 @@ const HTTP_METHODS = [
   "options",
 ];
 
+// `rotate` and `expire` act on a Signing secret, which is neither created nor
+// deleted by them; `test` and `redeliver` send a request to a Webhook endpoint.
 const OPERATION_ID_FORM =
-  /^(list|get|create|update|delete|complete)[A-Z][A-Za-z]*$/;
+  /^(list|get|create|update|delete|complete|rotate|expire|test|redeliver)[A-Z][A-Za-z]*$/;
 
 type MediaType = { schema?: unknown; example?: unknown; examples?: unknown };
 
@@ -62,7 +64,7 @@ function auditMetadata(operation: Operation, document: AuditedDocument) {
 
   return [
     !OPERATION_ID_FORM.test(operation.operationId ?? "") &&
-      "the operationId is missing or not of the form listX, getX, createX, updateX, deleteX or completeX.",
+      "the operationId is missing or not of the form listX, getX, createX, updateX, deleteX, completeX, rotateX, expireX, testX or redeliverX.",
     (!operation.summary || operation.summary.includes("\n")) &&
       "the summary is missing or longer than one line.",
     // The summary is the title of the operation's reference page.

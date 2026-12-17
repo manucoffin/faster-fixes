@@ -29,14 +29,18 @@ Scopes come in one `read` / `write` pair per resource:
 | Webhooks  | `webhooks:read`  | `webhooks:write`  |
 | Comments  | `comments:read`  | `comments:write`  |
 
-The scopes of Projects and Reviewers allow these operations:
+The scopes of Projects, Reviewers and Webhooks allow these operations:
 
-| Scope             | Operations                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `projects:read`   | `listProjects`, `getProject`                                                                                                      |
-| `projects:write`  | `createProject`, which also needs every Project covered, `updateProject`, `deleteProject`                                         |
-| `reviewers:read`  | `listReviewers`, `getReviewer`                                                                                                    |
-| `reviewers:write` | `createReviewer`, `updateReviewer`, `createReviewerLink`, `createReviewerInvite`, and the `link` field of every Reviewer it reads |
+| Scope             | Operations                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects:read`   | `listProjects`, `getProject`                                                                                                                                                                                                |
+| `projects:write`  | `createProject`, which also needs every Project covered, `updateProject`, `deleteProject`                                                                                                                                   |
+| `reviewers:read`  | `listReviewers`, `getReviewer`                                                                                                                                                                                              |
+| `reviewers:write` | `createReviewer`, `updateReviewer`, `createReviewerLink`, `createReviewerInvite`, and the `link` field of every Reviewer it reads                                                                                           |
+| `webhooks:read`   | `listWebhookEndpoints`, `getWebhookEndpoint`, `listWebhookDeliveries`, `getWebhookDelivery`                                                                                                                                 |
+| `webhooks:write`  | `createWebhookEndpoint`, `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `testWebhookEndpoint`, `getWebhookSigningSecret`, `rotateWebhookSigningSecret`, `expirePreviousWebhookSigningSecret`, `redeliverWebhookDelivery` |
+
+Reading the Signing secret needs `webhooks:write`, since the secret signs requests your receiver trusts. A Delivery holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`. See [Webhook endpoints](/docs/api-reference/webhook-endpoints).
 
 `deleteReviewer` needs two scopes at once, `reviewers:write` and `feedbacks:write`, since it deletes the Reviewer's Feedback too. A token holding only one answers `403` `insufficient_scope`, and `detail` names both. See [Reviewers](/docs/api-reference/reviewers#delete-a-reviewer).
 
@@ -69,7 +73,7 @@ A token restricted to a list:
 
 - Sees lists filtered to its Projects. `GET /feedbacks` without a `project` filter returns the Feedback of every Project it covers.
 - Answers `404` `not_found` for a resource outside its Projects, exactly as for a resource that does not exist, so it cannot learn that the resource exists.
-- Cannot hold `webhooks:read` or `webhooks:write`. A Webhook endpoint can cover every Project, so these scopes need a token that covers every Project too.
+- Cannot hold `webhooks:read` or `webhooks:write`. A Webhook endpoint can cover every Project, so these scopes need a token that covers every Project too. Every Webhook endpoint operation answers `403` `full_project_coverage_required` to a restricted token.
 - Cannot create a Project. `createProject` answers `403` `full_project_coverage_required`, so a token made for one client cannot add to the account. It can still update and delete the Projects it covers.
 - Cannot create, change or delete a Label, which every Project shares: these answer `403` `full_project_coverage_required`. It still reads the Labels, and puts them on the Feedback it covers.
 

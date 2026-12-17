@@ -59,6 +59,7 @@ export function SendWebhookTestEventButton({
 
 type SendWebhookTestEventDialogProps = {
   endpointId: string;
+  payloadVersion: number;
   eventTypes: WebhookEventType[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -71,6 +72,7 @@ type SendWebhookTestEventDialogProps = {
  */
 export function SendWebhookTestEventDialog({
   endpointId,
+  payloadVersion,
   eventTypes,
   open,
   onOpenChange,
@@ -88,6 +90,7 @@ export function SendWebhookTestEventDialog({
         </DialogHeader>
         <SendWebhookTestEventContent
           endpointId={endpointId}
+          payloadVersion={payloadVersion}
           eventTypes={eventTypes}
         />
       </DialogContent>

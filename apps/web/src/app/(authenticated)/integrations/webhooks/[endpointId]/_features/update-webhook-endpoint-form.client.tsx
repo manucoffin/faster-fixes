@@ -57,8 +57,9 @@ export function UpdateWebhookEndpointForm({
         toast.success("Endpoint updated.");
       },
       onError: (error) => {
-        // Outside schema validation, the only BAD_REQUEST is a refused URL,
-        // whose message is the sentence for the URL field.
+        // Outside schema validation, the only BAD_REQUEST the form can meet is
+        // a refused URL, whose message is the sentence for the URL field: it
+        // offers only the types of the endpoint's version.
         if (error.data?.code === "BAD_REQUEST" && !error.data.zodError) {
           form.setError("url", { message: error.message });
           return;
@@ -74,7 +75,10 @@ export function UpdateWebhookEndpointForm({
         onSubmit={form.handleSubmit((values) => updateEndpoint.mutate(values))}
         className="flex min-w-0 flex-col gap-6"
       >
-        <WebhookEndpointFields disabled={updateEndpoint.isPending} />
+        <WebhookEndpointFields
+          payloadVersion={endpoint.payloadVersion}
+          disabled={updateEndpoint.isPending}
+        />
         <div>
           <Button
             type="submit"

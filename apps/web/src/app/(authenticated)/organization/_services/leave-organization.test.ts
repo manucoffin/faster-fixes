@@ -1,6 +1,9 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 
+const inngestSend = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
+
 const { leaveOrganization } = await import("./leave-organization");
 
 type FakeDb = NonNullable<Parameters<typeof leaveOrganization>[1]>;
@@ -44,5 +47,14 @@ describe("leaveOrganization", () => {
     expect(db.member.delete).toHaveBeenCalledWith({
       where: { id: "member_1" },
     });
+  });
+
+  // The database unassigns the Member's Feedback: like the Activity, no `feedback.updated`.
+  it("announces no Feedback update for the Feedback the Member was assigned", async () => {
+    const db = fakeDb({ id: "member_1", role: "member" });
+
+    await leaveOrganization({ organizationId: "org_1", userId: "user_1" }, db);
+
+    expect(inngestSend).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,8 @@ import type { WebhookDeliveryStopReason } from "../_types/webhook-delivery-stop-
 
 /**
  * A Delivery as an Attempt reads it when it runs: its Webhook event with the
- * snapshot, and its endpoint as it is now. Never the Plan.
+ * snapshot of its endpoint's Payload version, and its endpoint as it is now.
+ * Never the Plan.
  */
 export type DeliveryToAttempt = {
   id: string;
@@ -13,7 +14,10 @@ export type DeliveryToAttempt = {
   webhookEvent: {
     id: string;
     publicId: string;
-    /** The snapshot every Attempt sends, null once removed. */
+    /**
+     * The snapshot of the endpoint's Payload version, which every Attempt
+     * sends, null once removed or never built.
+     */
     payload: unknown;
     /** Null once the Feedback is deleted. */
     feedbackId: string | null;
@@ -100,6 +104,6 @@ export type WebhookDeliveryStore = {
     stopReason: WebhookDeliveryStopReason;
     completedAt: Date;
   }): Promise<void>;
-  /** Removes the Webhook event's snapshot; the row keeps its id, type and time. */
+  /** Removes every snapshot of the Webhook event; the row keeps its id, type and time. */
   clearWebhookEventPayload(webhookEventId: string): Promise<void>;
 };

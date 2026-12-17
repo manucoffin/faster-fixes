@@ -15,7 +15,8 @@ export const publishFeedbackStatusChanged = inngest.createFunction(
     triggers: [{ event: feedbackStatusChangedEvent }],
   },
   async ({ event, step }) => {
-    const { feedbackId, newStatus, previousStatus, actor } = event.data;
+    const { feedbackId, newStatus, previousStatus, actor, origin, changedBy } =
+      event.data;
 
     // A User re-setting the same Status still emits the event (ADR-0007);
     // an event in flight from before `previousStatus` existed has none.
@@ -32,6 +33,8 @@ export const publishFeedbackStatusChanged = inngest.createFunction(
         status: newStatus,
         previousStatus,
         actor,
+        origin,
+        changedBy,
       }),
     );
     if (deliveries.length === 0) return { published: false };

@@ -131,6 +131,56 @@ import {
   updateReviewerRoute,
 } from "./routes/update-reviewer-route";
 import { serializeVideo } from "./routes/video-schema";
+import {
+  getWebhookEndpointRoute,
+  readWebhookEndpoint,
+} from "./routes/get-webhook-endpoint-route";
+import {
+  listWebhookEndpointsRoute,
+  readWebhookEndpointPage,
+} from "./routes/list-webhook-endpoints-route";
+import {
+  createWebhookEndpointRoute,
+  postWebhookEndpoint,
+  webhookEndpointLocation,
+} from "./routes/create-webhook-endpoint-route";
+import {
+  patchWebhookEndpoint,
+  updateWebhookEndpointRoute,
+} from "./routes/update-webhook-endpoint-route";
+import {
+  deleteWebhookEndpointRoute,
+  removeWebhookEndpoint,
+} from "./routes/delete-webhook-endpoint-route";
+import {
+  getWebhookSigningSecretRoute,
+  readWebhookSigningSecret,
+} from "./routes/get-webhook-signing-secret-route";
+import {
+  postWebhookSigningSecretRotation,
+  rotateWebhookSigningSecretRoute,
+} from "./routes/rotate-webhook-signing-secret-route";
+import {
+  expirePreviousWebhookSigningSecretRoute,
+  removePreviousWebhookSigningSecret,
+} from "./routes/expire-previous-webhook-signing-secret-route";
+import {
+  listWebhookDeliveriesRoute,
+  readWebhookDeliveryPage,
+} from "./routes/list-webhook-deliveries-route";
+import {
+  getWebhookDeliveryRoute,
+  readWebhookDelivery,
+} from "./routes/get-webhook-delivery-route";
+import {
+  postWebhookTestEvent,
+  testWebhookEndpointRoute,
+} from "./routes/send-webhook-test-event-route";
+import {
+  postWebhookRedelivery,
+  redeliverWebhookDeliveryRoute,
+} from "./routes/redeliver-webhook-delivery-route";
+import { serializeWebhookEndpoint } from "./routes/webhook-endpoint-schema";
 
 /** API v2 (ADR-0035, ADR-0036): every route under `/api/v2`. */
 export const apiV2App = createApiV2App();
@@ -421,3 +471,111 @@ apiV2App.openapi(deleteAttachmentRoute, async (c) => {
   await removeAttachment(c.req.valid("param").id, c.get("apiToken"));
   return c.body(null, 204);
 });
+
+apiV2App.openapi(listWebhookEndpointsRoute, async (c) => {
+  const { endpoints, nextCursor } = await readWebhookEndpointPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: endpoints.map(serializeWebhookEndpoint), next_cursor: nextCursor },
+    200,
+  );
+});
+
+apiV2App.openapi(getWebhookEndpointRoute, async (c) => {
+  const endpoint = await readWebhookEndpoint(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
+  return c.json(serializeWebhookEndpoint(endpoint), 200);
+});
+
+apiV2App.openapi(createWebhookEndpointRoute, async (c) => {
+  const { endpoint, signingSecret } = await postWebhookEndpoint(
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { ...serializeWebhookEndpoint(endpoint), signing_secret: signingSecret },
+    201,
+    { Location: webhookEndpointLocation(endpoint.id) },
+  );
+});
+
+apiV2App.openapi(updateWebhookEndpointRoute, async (c) => {
+  const endpoint = await patchWebhookEndpoint(
+    c.req.valid("param").id,
+    c.req.valid("json"),
+    c.get("apiToken"),
+  );
+  return c.json(serializeWebhookEndpoint(endpoint), 200);
+});
+
+apiV2App.openapi(deleteWebhookEndpointRoute, async (c) => {
+  await removeWebhookEndpoint(c.req.valid("param").id, c.get("apiToken"));
+  return c.body(null, 204);
+});
+
+apiV2App.openapi(getWebhookSigningSecretRoute, async (c) =>
+  c.json(
+    await readWebhookSigningSecret(c.req.valid("param").id, c.get("apiToken")),
+    200,
+  ),
+);
+
+apiV2App.openapi(rotateWebhookSigningSecretRoute, async (c) =>
+  c.json(
+    await postWebhookSigningSecretRotation(
+      c.req.valid("param").id,
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+apiV2App.openapi(expirePreviousWebhookSigningSecretRoute, async (c) => {
+  await removePreviousWebhookSigningSecret(
+    c.req.valid("param").id,
+    c.get("apiToken"),
+  );
+  return c.body(null, 204);
+});
+
+apiV2App.openapi(listWebhookDeliveriesRoute, async (c) =>
+  c.json(
+    await readWebhookDeliveryPage(
+      c.req.valid("param").id,
+      c.req.valid("query"),
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+apiV2App.openapi(getWebhookDeliveryRoute, async (c) =>
+  c.json(
+    await readWebhookDelivery(c.req.valid("param"), c.get("apiToken")),
+    200,
+  ),
+);
+
+apiV2App.openapi(testWebhookEndpointRoute, async (c) =>
+  c.json(
+    await postWebhookTestEvent(
+      c.req.valid("param").id,
+      c.req.valid("json"),
+      c.get("apiToken"),
+    ),
+    200,
+  ),
+);
+
+// Waits for the one manual Attempt, at most its 10 second timeout, outside
+// the durable Delivery function.
+apiV2App.openapi(redeliverWebhookDeliveryRoute, async (c) =>
+  c.json(
+    await postWebhookRedelivery(c.req.valid("param"), c.get("apiToken")),
+    200,
+  ),
+);

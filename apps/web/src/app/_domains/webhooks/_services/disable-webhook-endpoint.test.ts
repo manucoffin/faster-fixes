@@ -3,6 +3,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
+import { WebhooksFeatureUnavailableError } from "../_helpers/webhook-refusal-errors";
 import { describe, expect, it } from "vitest";
 import {
   buildStoredWebhookEndpoint,
@@ -121,9 +122,7 @@ describe("disableWebhookEndpoint", () => {
         { endpointId: "endpoint_active", userId: "owner_1" },
         { store, ...allowed, hasWebhooksFeature: () => Promise.resolve(false) },
       ),
-    ).rejects.toThrow(
-      new ForbiddenError("Webhooks are available on Pro and Agency."),
-    );
+    ).rejects.toThrow(new WebhooksFeatureUnavailableError());
     await expect(store.findEndpoint("endpoint_active")).resolves.toMatchObject({
       disabledAt: null,
     });

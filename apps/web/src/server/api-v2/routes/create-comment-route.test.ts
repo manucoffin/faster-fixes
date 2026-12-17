@@ -23,6 +23,12 @@ vi.mock("@workspace/db", async () => {
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
 
+function sentEventNames() {
+  return inngestSend.mock.calls.map(
+    (call) => (call[0] as { name: string }).name,
+  );
+}
+
 // The storage double: a signed read names its key and its download.
 vi.mock("@/server/storage/objects", () => ({
   getStorageObjectUrl: (
@@ -136,7 +142,8 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
         notified_at: null,
       });
       expect(commentRows[0]?.notificationPending).toBe(false);
-      expect(inngestSend).not.toHaveBeenCalled();
+      // Announced for Webhook endpoints, and no Reviewer notification.
+      expect(sentEventNames()).toEqual(["comment/created"]);
     });
 
     it.each([true, false])(
@@ -150,12 +157,16 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
           notified_at: null,
         });
         expect(commentRows[0]?.notificationPending).toBe(false);
-        expect(inngestSend).not.toHaveBeenCalled();
+        // Announced for Webhook endpoints, and no Reviewer notification.
+        expect(sentEventNames()).toEqual(["comment/created"]);
       },
     );
 
-    it("answers 201 with notified_at: null when the event cannot be sent", async () => {
-      inngestSend.mockRejectedValueOnce(new Error("Inngest is down"));
+    it("answers 201 with notified_at: null when the events cannot be sent", async () => {
+      // The Comment's announcement, then the Reviewer notification's window.
+      inngestSend
+        .mockRejectedValueOnce(new Error("Inngest is down"))
+        .mockRejectedValueOnce(new Error("Inngest is down"));
 
       const response = await post({
         body: "Deployed.",

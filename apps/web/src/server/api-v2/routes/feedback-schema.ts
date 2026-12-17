@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
 import {
+  buildFeedbackDashboardUrl,
   buildFeedbackLinkUrl,
   FEEDBACK_PRIORITIES,
   FeedbackStatusEnum,
@@ -259,6 +260,12 @@ export const FeedbackSchema = z
         "The Feedback link: a secret URL where the Reviewer reads the Replies and answers, with no account. Returned only to a token holding `comments:reply`; `null` for any other token, for a video Feedback and for an imported Feedback.",
       example: null,
     }),
+    dashboard_url: z.string().openapi({
+      description:
+        "The link that opens the Feedback in the dashboard, for a Member: the inbox for a page Feedback, the Video page for a video Feedback. A Member must sign in to follow it.",
+      example:
+        "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
+    }),
     created_at: z.string().openapi({
       description: ISO_TIMESTAMP_DESCRIPTION,
       example: "2026-11-04T09:12:33.000Z",
@@ -340,6 +347,8 @@ function serializeRecording(
 type SerializeFeedbackOptions = {
   /** The token holds `comments:reply`: it may write as the Reviewer's peer. */
   withFeedbackLink: boolean;
+  /** The instance URL of `dashboard_url`, for a caller that reads no environment. */
+  baseUrl?: string;
 };
 
 /**
@@ -374,7 +383,7 @@ export function serializeFeedback(
     | "awaitingReplySince"
     | "feedbackLinkParts"
   >,
-  { withFeedbackLink }: SerializeFeedbackOptions,
+  { withFeedbackLink, baseUrl }: SerializeFeedbackOptions,
 ): ApiV2Feedback {
   return {
     id: item.id,
@@ -416,6 +425,7 @@ export function serializeFeedback(
       withFeedbackLink && feedbackLinkParts
         ? buildFeedbackLinkUrl(feedbackLinkParts)
         : null,
+    dashboard_url: buildFeedbackDashboardUrl(item, { baseUrl }),
     created_at: item.createdAt.toISOString(),
     updated_at: updatedAt.toISOString(),
   };

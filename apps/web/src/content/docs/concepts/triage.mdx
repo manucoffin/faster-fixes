@@ -16,11 +16,11 @@ The Status of a Feedback says where it stands, and its Rank where it sits in its
 
 Every field is optional. Set them in the rail of the Feedback's detail, under the Status, in this order: Assignee, Priority, Labels, Due date. The rail of a Video page holds the same fields. Each change shows at once, and is undone with a message if it fails.
 
-Any Role sets the four fields, on any Feedback, Resolved and Archived ones included. Setting a field notifies no one, by email or otherwise.
+Any Role sets the four fields, on any Feedback, Resolved and Archived ones included. Setting a field emails no one and posts to no Notification channel. It publishes the `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated), naming what changed.
 
 ## Who sees them
 
-The four fields are internal to the team. The Reviewer never sees them: not in the Widget, on the Feedback page, on the Share link page or in an email. They are not sent to a Tracker or a Slack message, and API v1 and Payload version 1 of the [Webhooks](/docs/webhooks/overview) do not carry them. API v2 and the [MCP server](/docs/mcp/tools) read and set them.
+The four fields are internal to the team. The Reviewer never sees them: not in the Widget, on the Feedback page, on the Share link page or in an email. They are not sent to a Tracker or a Slack message, and API v1 and [Payload version 1](/docs/webhooks/payload-version-1) of the Webhooks do not carry them. API v2 and the [MCP server](/docs/mcp/tools) read and set them, and [Payload version 2](/docs/webhooks/events) carries them in every Webhook event: an endpoint pointed at a client's server sends them there.
 
 ## A Status change keeps them
 

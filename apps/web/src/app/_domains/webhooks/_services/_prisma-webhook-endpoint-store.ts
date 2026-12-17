@@ -2,6 +2,7 @@ import { prisma } from "@workspace/db";
 import type { Prisma } from "@workspace/db/types";
 import type {
   StoredWebhookEndpoint,
+  WebhookEndpointChanges,
   WebhookEndpointStore,
 } from "./_webhook-endpoint-store";
 
@@ -16,9 +17,12 @@ const STORED_ENDPOINT_SELECT = {
   disabledAt: true,
   disabledCause: true,
   disabledBy: { select: { id: true, name: true } },
+  disabledByTokenId: true,
+  disabledByTokenName: true,
   failingSince: true,
   failureEmailSent: true,
   createdAt: true,
+  updatedAt: true,
   projects: {
     select: { project: { select: { id: true, name: true } } },
     orderBy: { project: { name: "asc" } },
@@ -27,11 +31,42 @@ const STORED_ENDPOINT_SELECT = {
 
 function toStoredEndpoint({
   projects,
+  disabledByTokenId,
+  disabledByTokenName,
   ...endpoint
 }: Prisma.WebhookEndpointGetPayload<{
   select: typeof STORED_ENDPOINT_SELECT;
 }>): StoredWebhookEndpoint {
-  return { ...endpoint, projects: projects.map(({ project }) => project) };
+  return {
+    ...endpoint,
+    disabledByToken:
+      disabledByTokenName === null
+        ? null
+        : { id: disabledByTokenId, name: disabledByTokenName },
+    projects: projects.map(({ project }) => project),
+  };
+}
+
+const ENABLED = {
+  disabledAt: null,
+  disabledCause: null,
+  disabledById: null,
+  disabledByTokenId: null,
+  disabledByTokenName: null,
+  failingSince: null,
+  failureEmailSent: false,
+} satisfies Prisma.WebhookEndpointUncheckedUpdateInput;
+
+function toStateData(state: WebhookEndpointChanges["state"]) {
+  if (state === undefined) return {};
+  if (state === "enabled") return ENABLED;
+  return {
+    disabledAt: state.disabledAt,
+    disabledCause: "member",
+    disabledById: state.disabledById,
+    disabledByTokenId: state.disabledByToken?.id ?? null,
+    disabledByTokenName: state.disabledByToken?.name ?? null,
+  };
 }
 
 /** The production Webhook endpoint store. */
@@ -50,6 +85,27 @@ export function prismaWebhookEndpointStore(
       const endpoints = await db.webhookEndpoint.findMany({
         where: { organizationId },
         orderBy: { createdAt: "asc" },
+        select: STORED_ENDPOINT_SELECT,
+      });
+      return endpoints.map(toStoredEndpoint);
+    },
+    async listEndpointPage({ organizationId, sort, after, take }) {
+      const past = sort.direction === "desc" ? "lt" : "gt";
+      const endpoints = await db.webhookEndpoint.findMany({
+        where: {
+          organizationId,
+          // Keyset: ties on the sort value broken by id, so none is skipped.
+          ...(after
+            ? {
+                OR: [
+                  { [sort.field]: { [past]: after.value } },
+                  { [sort.field]: after.value, id: { [past]: after.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ [sort.field]: sort.direction }, { id: sort.direction }],
+        take,
         select: STORED_ENDPOINT_SELECT,
       });
       return endpoints.map(toStoredEndpoint);
@@ -131,12 +187,13 @@ export function prismaWebhookEndpointStore(
       });
       return toStoredEndpoint(created);
     },
-    async updateEndpoint({ endpointId, projectIds, ...changes }) {
+    async updateEndpoint({ endpointId, projectIds, state, ...changes }) {
       // One nested write, so Prisma runs it in a single transaction.
       await db.webhookEndpoint.update({
         where: { id: endpointId },
         data: {
           ...changes,
+          ...toStateData(state),
           projects: {
             deleteMany: {},
             create: projectIds.map((projectId) => ({ projectId })),
@@ -158,13 +215,7 @@ export function prismaWebhookEndpointStore(
     async enableEndpoint(endpointId) {
       await db.webhookEndpoint.update({
         where: { id: endpointId },
-        data: {
-          disabledAt: null,
-          disabledCause: null,
-          disabledById: null,
-          failingSince: null,
-          failureEmailSent: false,
-        },
+        data: ENABLED,
       });
     },
   };

@@ -162,7 +162,9 @@ export async function listFeedbacks(
   return {
     items: await Promise.all(
       page.map((row) =>
-        toFeedbackRead(row, db, instanceTranscribes, attachmentUrlExpiresIn),
+        toFeedbackRead(row, db, instanceTranscribes, {
+          attachmentUrlExpiresIn,
+        }),
       ),
     ),
     next:

@@ -13,6 +13,7 @@ import {
   getApiV1DeprecationDouble,
   agentApiPrisma,
   agentRequest,
+  AGENT_TOKEN_ID,
   agentTokenRow,
   API_TOKEN,
   expiredAgentTokenRow,
@@ -329,6 +330,13 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
           newStatus: "in_progress",
           previousStatus: "new",
           actor: "agent",
+          // The token row is gone from the doubles' `findUnique`, so its
+          // name is the one an Activity entry keeps for a deleted token.
+          changedBy: {
+            kind: "api",
+            apiTokenId: AGENT_TOKEN_ID,
+            name: "Deleted token",
+          },
         },
       },
     ]);
@@ -385,6 +393,13 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
           newStatus: "resolved",
           previousStatus: "new",
           actor: "agent",
+          // The token row is gone from the doubles' `findUnique`, so its
+          // name is the one an Activity entry keeps for a deleted token.
+          changedBy: {
+            kind: "api",
+            apiTokenId: AGENT_TOKEN_ID,
+            name: "Deleted token",
+          },
         },
       },
     ]);

@@ -17,10 +17,12 @@ import {
 import { AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { WebhookDeliveryResponse } from "./webhook-delivery-response";
-import { WEBHOOK_EVENT_TYPE_OPTIONS } from "./webhook-event-type-options";
+import { getWebhookEventTypeOptions } from "./webhook-event-type-options";
 
 type SendWebhookTestEventContentProps = {
   endpointId: string;
+  /** The endpoint's: only the types of its catalogue are offered. */
+  payloadVersion: number;
   /** The types the endpoint is registered for: the first is preselected. */
   eventTypes: WebhookEventType[];
 };
@@ -31,12 +33,14 @@ type SendWebhookTestEventContentProps = {
  */
 export function SendWebhookTestEventContent({
   endpointId,
+  payloadVersion,
   eventTypes,
 }: SendWebhookTestEventContentProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [type, setType] = useState<WebhookEventType>(
-    eventTypes[0] ?? WEBHOOK_EVENT_TYPE_OPTIONS[0].value,
+  const options = getWebhookEventTypeOptions(payloadVersion);
+  const [type, setType] = useState<WebhookEventType | undefined>(
+    eventTypes[0] ?? options[0]?.value,
   );
 
   const sendTestEvent = useMutation(
@@ -60,7 +64,7 @@ export function SendWebhookTestEventContent({
           <Select
             value={type}
             onValueChange={(value) => {
-              const option = WEBHOOK_EVENT_TYPE_OPTIONS.find(
+              const option = options.find(
                 (candidate) => candidate.value === value,
               );
               if (option) setType(option.value);
@@ -74,7 +78,7 @@ export function SendWebhookTestEventContent({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {WEBHOOK_EVENT_TYPE_OPTIONS.map((option) => (
+              {options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                   <code className="text-xs text-muted-foreground">
@@ -85,8 +89,10 @@ export function SendWebhookTestEventContent({
             </SelectContent>
           </Select>
           <Button
-            disabled={sendTestEvent.isPending}
-            onClick={() => sendTestEvent.mutate({ endpointId, type })}
+            disabled={sendTestEvent.isPending || type === undefined}
+            onClick={() => {
+              if (type) sendTestEvent.mutate({ endpointId, type });
+            }}
           >
             {sendTestEvent.isPending ? "Sending..." : "Send test event"}
           </Button>

@@ -385,6 +385,11 @@ const serverDeepImportExemptions = [
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted.
   "**/src/server/auth/plugins/organization.tsx",
+  // Composition: Payload version 2 publishes the Feedback and the Comment
+  // through the API's own reads and serializers, so the resources and the
+  // payload cannot drift.
+  "**/src/server/api-v2/get-published-api-feedback.ts",
+  "**/src/server/api-v2/get-published-api-comment.ts",
   // Composition: an API v2 route calls the domain service it publishes, which
   // a barrel never exports (ADR-0036: thin handlers over shared services).
   "**/src/server/api-v2/routes/get-feedback-route.ts",
@@ -422,6 +427,18 @@ const serverDeepImportExemptions = [
   "**/src/server/api-v2/routes/create-label-route.ts",
   "**/src/server/api-v2/routes/update-label-route.ts",
   "**/src/server/api-v2/routes/delete-label-route.ts",
+  "**/src/server/api-v2/routes/list-webhook-endpoints-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/create-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/update-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/delete-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/list-webhook-deliveries-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-delivery-route.ts",
+  "**/src/server/api-v2/routes/send-webhook-test-event-route.ts",
+  "**/src/server/api-v2/routes/redeliver-webhook-delivery-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",

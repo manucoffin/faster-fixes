@@ -13,6 +13,7 @@
     "attachments",
     "projects",
     "reviewers",
+    "webhook-endpoints",
     "v2/feedback",
     "v2/comments",
     "v2/attachments",
@@ -23,6 +24,7 @@
     "v2/video",
     "v2/token",
     "v2/organization",
+    "v2/webhook-endpoints",
     "widget-api",
     "rest-api"
   ]

@@ -493,7 +493,7 @@ export const reviewApiPrisma = {
     create: createIn(() => reviewApiTables.activityEntries, "activity_entry"),
   },
   subscription: { findFirst: vi.fn() },
-  webhookEvent: { updateMany: vi.fn() },
+  webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -536,7 +536,9 @@ export function resetReviewApiDoubles() {
   reviewApiPrisma.$transaction.mockImplementation(
     (run: (client: typeof reviewApiPrisma) => unknown) => run(reviewApiPrisma),
   );
-  reviewApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  reviewApiPrisma.webhookEventSnapshot.deleteMany.mockResolvedValue({
+    count: 0,
+  });
   reviewApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
 

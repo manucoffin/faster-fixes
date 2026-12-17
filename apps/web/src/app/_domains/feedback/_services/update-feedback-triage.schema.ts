@@ -14,6 +14,8 @@ export const UpdateFeedbackTriageSchema = z.object({
   // Label ids, the whole list read as a set: it replaces the former one.
   // Absent leaves the Labels unchanged; `[]` removes them all.
   labelIds: z.array(z.string()).optional(),
+  // "No reply needed": ends Awaiting reply. Absent leaves it unchanged.
+  awaitingReply: z.literal(false).optional(),
 });
 
 export type UpdateFeedbackTriageInput = z.infer<

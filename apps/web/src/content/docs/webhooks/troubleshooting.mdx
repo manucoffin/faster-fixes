@@ -11,7 +11,7 @@ Open the endpoint from the **Webhooks** section of [Integrations](https://faster
 
 - its Webhook event `id`, to find it in your server's logs,
 - when its next Attempt is scheduled, or why it stopped,
-- each Attempt with its request headers and body, and the response status and body or the reason no response was received.
+- each Attempt with its request headers and body, in the endpoint's Payload version, and the response status and body or the reason no response was received.
 
 Deliveries are kept 30 days.
 
@@ -36,7 +36,9 @@ An endpoint's badge reads:
 - **Failing**: its Attempts fail, but Webhook events are still sent and retried.
 - **Disabled**: nothing is sent to it.
 
-An endpoint whose Attempts have all failed for 5 days is disabled. Owners and admins receive an email when a Delivery to it has failed all 8 Attempts, with the day it will be disabled, and another when it is disabled. An `owner` or an `admin` can also disable it by hand with **Disable endpoint**.
+An endpoint whose Attempts have all failed for 5 days is disabled. Owners and admins receive an email when a Delivery to it has failed all 8 Attempts, with the day it will be disabled, and another when it is disabled. An `owner` or an `admin` can also disable it by hand with **Disable endpoint**, and so can a script through the API with a token holding `webhooks:write`: the endpoint's page then says it was disabled via the API and names the token.
+
+A version 1 endpoint is disabled when REST API v1 ends, and cannot be enabled again: create a version 2 endpoint in its place. See [Webhook endpoints](/docs/api-reference/migrate-from-v1#webhook-endpoints) in the migration guide.
 
 To bring it back:
 
@@ -53,4 +55,4 @@ Click **Redeliver** on a Delivery to send it again:
 - It carries the same Webhook event, same `id` and body, signed again.
 - A success ends the Delivery's remaining automatic Attempts.
 
-When **Redeliver** is unavailable, the button says why. A redelivery more than 7 days after the event carries an expired `screenshotUrl`.
+When **Redeliver** is unavailable, the button says why. A redelivery more than 7 days after the event carries an expired `screenshot_url`, or `screenshotUrl` on a version 1 endpoint.

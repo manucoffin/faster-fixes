@@ -3,6 +3,10 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
+import {
+  WebhookPayloadVersionEndedError,
+  WebhooksFeatureUnavailableError,
+} from "../_helpers/webhook-refusal-errors";
 import { describe, expect, it } from "vitest";
 import {
   buildStoredWebhookEndpoint,
@@ -108,10 +112,12 @@ describe("enableWebhookEndpoint", () => {
         { endpointId: "endpoint_by_faster_fixes", userId: "owner_1" },
         { store, ...allowed, isApiV1Enabled: false },
       ),
-    ).rejects.toThrow(
-      new ConflictError(
-        "Payload version 1 has ended. Create a version 2 endpoint instead.",
-      ),
+    ).rejects.toSatisfy(
+      (error) =>
+        error instanceof ConflictError &&
+        error instanceof WebhookPayloadVersionEndedError &&
+        error.message ===
+          "Payload version 1 has ended. Create a version 2 endpoint instead.",
     );
     await expect(
       store.findEndpoint("endpoint_by_faster_fixes"),
@@ -166,9 +172,7 @@ describe("enableWebhookEndpoint", () => {
         { endpointId: "endpoint_by_member", userId: "owner_1" },
         { store, hasWebhooksFeature: () => Promise.resolve(false) },
       ),
-    ).rejects.toThrow(
-      new ForbiddenError("Webhooks are available on Pro and Agency."),
-    );
+    ).rejects.toThrow(new WebhooksFeatureUnavailableError());
     await expect(
       store.findEndpoint("endpoint_by_member"),
     ).resolves.toMatchObject({ disabledAt: DISABLED_AT });

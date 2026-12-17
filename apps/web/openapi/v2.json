@@ -45,6 +45,10 @@
     {
       "name": "Video",
       "description": "A file uploaded into a Project for Reviewers to give Feedback on."
+    },
+    {
+      "name": "Webhook endpoints",
+      "description": "A URL of the Organization that receives Webhook events, signed with its Signing secret."
     }
   ],
   "components": {
@@ -1151,6 +1155,11 @@
             "description": "The Feedback link: a secret URL where the Reviewer reads the Replies and answers, with no account. Returned only to a token holding `comments:reply`; `null` for any other token, for a video Feedback and for an imported Feedback.",
             "example": null
           },
+          "dashboard_url": {
+            "type": "string",
+            "description": "The link that opens the Feedback in the dashboard, for a Member: the inbox for a page Feedback, the Video page for a video Feedback. A Member must sign in to follow it.",
+            "example": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111"
+          },
           "created_at": {
             "type": "string",
             "description": "ISO 8601, UTC.",
@@ -1192,6 +1201,7 @@
           "awaiting_reply",
           "awaiting_reply_since",
           "feedback_link",
+          "dashboard_url",
           "created_at",
           "updated_at"
         ]
@@ -2782,6 +2792,549 @@
           "content_type",
           "size"
         ],
+        "additionalProperties": false
+      },
+      "WebhookEndpointList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEndpoint"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The `{id}` of the Webhook endpoint operations.",
+            "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where each Webhook event is sent, by `POST`.",
+            "example": "https://hooks.example.com/faster-fixes"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A note for the team, `null` without one.",
+            "example": "Mirrors Feedback into the release tracker."
+          },
+          "event_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "feedback.created",
+                "feedback.status_changed",
+                "feedback.updated",
+                "comment.created"
+              ]
+            },
+            "description": "The Webhook event types it receives, chosen explicitly: a type added to the catalogue later never reaches it.",
+            "example": [
+              "feedback.created",
+              "comment.created"
+            ]
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "`null` for every Project of the Organization, future ones included, or the ids of the chosen Projects. A list whose Projects were all deleted reads `[]`: the endpoint receives nothing and never falls back to every Project.",
+            "example": null
+          },
+          "payload_version": {
+            "type": "integer",
+            "description": "The shape of the body it receives, fixed for the endpoint's life. Every new endpoint is version 2; version 1 marks one created earlier and ends with API v1.",
+            "example": 2
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Whether it is Disabled: it receives no Webhook event until enabled.",
+            "example": false
+          },
+          "disabled_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "manual",
+              "failing",
+              "payload_version_ended",
+              null
+            ],
+            "description": "Why it is Disabled, `null` when enabled: `manual` when disabled on purpose, `failing` when its Deliveries kept failing, `payload_version_ended` for a version 1 endpoint once API v1 is off.",
+            "example": null
+          },
+          "disabled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. `null` when enabled.",
+            "example": null
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. The start of its current streak of failed Deliveries, `null` while the last one succeeded.",
+            "example": null
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-02T10:15:00.000Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC. Moves on any change to the endpoint, its health included.",
+            "example": "2026-12-02T10:15:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "description",
+          "event_types",
+          "projects",
+          "payload_version",
+          "disabled",
+          "disabled_reason",
+          "disabled_at",
+          "failing_since",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "CreatedWebhookEndpoint": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WebhookEndpoint"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "signing_secret": {
+                "type": "string",
+                "description": "The Signing secret that signs every request to the endpoint. Store it with the receiver; it can be read again with `getWebhookSigningSecret`.",
+                "example": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+              }
+            },
+            "required": [
+              "signing_secret"
+            ]
+          }
+        ]
+      },
+      "WebhookEndpointCreate": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where each Webhook event is sent, by `POST`. On the cloud it must be `https`, carry no username or password, and reach a public address; a refused URL is pointed at on `#/url` with `invalid_url`, `https_required`, `url_credentials_refused` or `private_address`.",
+            "example": "https://hooks.example.com/faster-fixes"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "A note for the team, 200 characters at most. Left out, `null` or blank, the endpoint has none.",
+            "example": "Mirrors Feedback into the release tracker."
+          },
+          "event_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "feedback.created",
+                "feedback.status_changed",
+                "feedback.updated",
+                "comment.created"
+              ]
+            },
+            "minItems": 1,
+            "description": "The Webhook event types it receives, at least one, each once. A type added to the catalogue later never reaches it.",
+            "example": [
+              "feedback.created",
+              "comment.created"
+            ]
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "`null` for every Project of the Organization, future ones included, or the ids of the chosen Projects. Required, so that covering every Project is always written out. An empty list is refused; an id that is no Project of the Organization is pointed at on its item with `project_not_found`.",
+            "example": null
+          }
+        },
+        "required": [
+          "url",
+          "event_types",
+          "projects"
+        ],
+        "additionalProperties": false
+      },
+      "WebhookEndpointUpdate": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where each Webhook event is sent, by `POST`. A changed URL is checked as at creation and a refusal is pointed at on `#/url` with `invalid_url`, `https_required`, `url_credentials_refused` or `private_address`; the URL it already has is not checked again.",
+            "example": "https://hooks.example.com/faster-fixes"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "A note for the team, 200 characters at most. `null` or blank clears it.",
+            "example": "Mirrors Feedback into the release tracker."
+          },
+          "event_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "feedback.created",
+                "feedback.status_changed",
+                "feedback.updated",
+                "comment.created"
+              ]
+            },
+            "minItems": 1,
+            "description": "Replaces the Webhook event types it receives, at least one, each once, among those of its Payload version: a version 1 endpoint receives `feedback.created` and `feedback.status_changed` only.",
+            "example": [
+              "feedback.created",
+              "feedback.updated"
+            ]
+          },
+          "projects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "`null` covers every Project of the Organization, future ones included; a list replaces the chosen Projects. An empty list is refused; an id that is no Project of the Organization is pointed at on its item with `project_not_found`.",
+            "example": null
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "`true` disables it: it receives no Webhook event, none is sent later, and it reads `disabled_reason: \"manual\"`. `false` enables it, whoever disabled it, and restarts its health: its next failure starts a new streak. The value it already has changes nothing and succeeds. A version 1 endpoint cannot be enabled once API v1 is off (`409` `payload_version_ended`).",
+            "example": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "WebhookSigningSecret": {
+        "type": "object",
+        "properties": {
+          "signing_secret": {
+            "type": "string",
+            "description": "The current Signing secret, which signs every request to the endpoint. The previous one is never returned.",
+            "example": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+          },
+          "previous_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. While an overlap is open, when the previous Signing secret stops signing requests; `null` outside an overlap.",
+            "example": "2026-12-17T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "signing_secret",
+          "previous_expires_at"
+        ]
+      },
+      "WebhookDeliveryList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDelivery"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it as `cursor` to read the next page; `null` on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The `{delivery_id}` of the Delivery operations.",
+            "example": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d"
+          },
+          "webhook_endpoint_id": {
+            "type": "string",
+            "description": "The Webhook endpoint it is sent to.",
+            "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The Webhook event's `id`, the same in the body of every Attempt and on every endpoint it reached. Use it to deduplicate.",
+                "example": "evt_2kq8Xb4mT9pW"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "feedback.created",
+                  "feedback.status_changed",
+                  "feedback.updated",
+                  "comment.created"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type"
+            ],
+            "description": "The Webhook event it carries."
+          },
+          "status": {
+            "$ref": "#/components/schemas/WebhookDeliveryStatus"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Whether it carries a test event, sent on request and never retried.",
+            "example": false
+          },
+          "attempt_count": {
+            "type": "integer",
+            "description": "Its Attempts so far, automatic and manual together.",
+            "example": 8
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "endpoint_disabled",
+              "payload_deleted",
+              "runner_gave_up",
+              null
+            ],
+            "description": "Why it failed before its Attempts ran out: `endpoint_disabled`, `payload_deleted` when the Feedback, its Reviewer or its Project was deleted, or `runner_gave_up`. `null` otherwise, including a Delivery whose last Attempt failed.",
+            "example": null
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. When the next automatic Attempt is due while `retrying`, `null` otherwise.",
+            "example": null
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601, UTC. When it `succeeded` or `failed`, `null` while under way.",
+            "example": "2026-12-03T08:41:12.000Z"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-02T10:15:04.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "webhook_endpoint_id",
+          "event",
+          "status",
+          "test",
+          "attempt_count",
+          "stop_reason",
+          "next_attempt_at",
+          "completed_at",
+          "created_at"
+        ]
+      },
+      "WebhookDeliveryStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "retrying",
+          "succeeded",
+          "failed"
+        ],
+        "description": "Where the Delivery stands: `pending` until its first Attempt, `retrying` between failed Attempts, then `succeeded` or `failed` for good.",
+        "example": "failed"
+      },
+      "WebhookDeliveryDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WebhookDelivery"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "payload": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {},
+                "description": "The body every Attempt sends, in the endpoint's Payload version. It holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`. `null` once deleted with the Feedback, its Reviewer or its Project."
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WebhookAttempt"
+                },
+                "description": "Every Attempt, oldest first. Empty before the first one."
+              }
+            },
+            "required": [
+              "payload",
+              "attempts"
+            ]
+          }
+        ]
+      },
+      "WebhookAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9a1c3e5f-7b9d-4f1a-8c3e-5a7c9e1b3d5f"
+          },
+          "attempted_at": {
+            "type": "string",
+            "description": "ISO 8601, UTC.",
+            "example": "2026-12-03T08:41:02.000Z"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "Whether it was requested, by a redelivery or a test, rather than scheduled.",
+            "example": false
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How long the request took, `null` when not measured.",
+            "example": 10000
+          },
+          "response_status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The receiver's status code, `null` when no response was read.",
+            "example": null
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A sentence saying why no response was read, `null` when one was.",
+            "example": "Timed out: no complete response within 10 seconds."
+          },
+          "response_body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first kilobyte of the receiver's response body, `null` when no response was read.",
+            "example": null
+          },
+          "request_headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The headers sent, the signature included. The Signing secret is never among them.",
+            "example": {
+              "content-type": "application/json",
+              "webhook-id": "evt_2kq8Xb4mT9pW",
+              "webhook-timestamp": "1764751262",
+              "webhook-signature": "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4="
+            }
+          }
+        },
+        "required": [
+          "id",
+          "attempted_at",
+          "manual",
+          "duration_ms",
+          "response_status",
+          "failure_reason",
+          "response_body",
+          "request_headers"
+        ]
+      },
+      "WebhookTestEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "feedback.created",
+              "feedback.status_changed",
+              "feedback.updated",
+              "comment.created"
+            ],
+            "description": "One of the endpoint's `event_types`. Left out, the first of them.",
+            "example": "comment.created"
+          }
+        },
         "additionalProperties": false
       }
     },
@@ -5621,6 +6174,7 @@
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,
+                      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
@@ -5727,7 +6281,7 @@
           "Feedback"
         ],
         "summary": "Create a Feedback",
-        "description": "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. It may start with its triage fields, `assignee`, `labels`, `priority` and `due_date`, which write no Activity entry beside `feedback.created`. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
+        "description": "Records a report that a known Reviewer gave by another way, such as an email or a call, under their name and in their Project. It starts `new`, now, and is handled like one sent from the Widget: Trackers and Notification channels act on it, it has a Feedback link, and its Reviewer reads and answers it in the Widget like their others. It publishes the `feedback.created` Webhook event to Payload version 2 endpoints, naming the token as Actor. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; its `description` may then be empty. It may start with its triage fields, `assignee`, `labels`, `priority` and `due_date`, which write no Activity entry beside `feedback.created`. To bring in Feedback from another tool, with their Status and their date, use `createFeedbackBatch`: an import is silent. A creation that would take the Organization past its Plan's Feedback ceiling is refused, and nothing is written.",
         "security": [
           {
             "bearerAuth": [
@@ -5856,6 +6410,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6130,6 +6685,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6254,7 +6810,7 @@
           "Feedback"
         ],
         "summary": "Update a Feedback",
-        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee`, `labels`, `priority` and `due_date` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `labels` replaces the whole list of Labels, emptied with `[]`; `priority` sets the Priority, or removes it with `null`; `due_date` sets the due date, or removes it with `null`. None of them notifies anyone. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
+        "description": "Changes a Feedback with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. `status`, `awaiting_reply`, `assignee`, `labels`, `priority` and `due_date` are the fields that can be changed; `notify: false` beside `status` keeps a resolution from being emailed to the Reviewer. Each change is attributed to the calling API token. Setting the Status the Feedback already has succeeds and notifies no one; a real change syncs the Trackers, notifies the Notification channels and publishes the `feedback.status_changed` Webhook event. `awaiting_reply: false` ends Awaiting reply, the \"No reply needed\" action. `assignee` hands the Feedback to a Member, or to nobody with `null`; `labels` replaces the whole list of Labels, emptied with `[]`; `priority` sets the Priority, or removes it with `null`; `due_date` sets the due date, or removes it with `null`. None of them notifies the Reviewer or a Notification channel: together they publish one `feedback.updated` Webhook event per request, naming only the fields that changed, and a request that also changes `status` publishes `feedback.status_changed` as well. The whole body is checked before anything is written: one faulty field changes nothing. A field given the value it already has writes no Activity entry and leaves `updated_at` alone. A Status change is never refused because the Reviewer cannot be emailed. A token holding only the legacy `feedbacks:update_status` may change `status`, with `notify`, and nothing else. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -6368,6 +6924,7 @@
                   "awaiting_reply": false,
                   "awaiting_reply_since": null,
                   "feedback_link": null,
+                  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                   "created_at": "2026-11-04T09:12:33.000Z",
                   "updated_at": "2026-11-05T14:02:10.000Z"
                 },
@@ -6624,6 +7181,7 @@
                       "awaiting_reply": false,
                       "awaiting_reply_since": null,
                       "feedback_link": null,
+                      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
                       "created_at": "2026-11-04T09:12:33.000Z",
                       "updated_at": "2026-11-05T14:02:10.000Z"
                     }
@@ -8435,7 +8993,7 @@
           "Comments"
         ],
         "summary": "Create a Comment",
-        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; they are attached with the Comment, and its `body` may then be empty. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. A Feedback of a Project the token does not cover answers `404`.",
+        "description": "Adds a Comment under a Feedback, whatever its Status, and never changes that Status. It may carry up to 5 Attachments, uploaded first through `createAttachment` and `completeAttachment` by the same token and named in `attachments`; they are attached with the Comment, and its `body` may then be empty. The Comment is an Internal note unless `visibility` is `reviewer`: a Reply, read by the Feedback's Reviewer too, which also needs the `comments:reply` scope. Without it the request answers `403` `insufficient_scope` and nothing is stored. The author is the calling API token, published as `author.type: \"api\"`. A Reply ends Awaiting reply and, unless `notify` is `false`, is emailed to the Reviewer a few minutes later when the Project sends those emails; `notified_at` says when. A Reply is never refused because the Reviewer cannot be emailed: it is created and keeps `notified_at: null`. Every Comment, Reply or Internal note, publishes the `comment.created` Webhook event at once, whatever `notify` says. A Feedback of a Project the token does not cover answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -8873,7 +9431,7 @@
           "Comments"
         ],
         "summary": "Update a Comment",
-        "description": "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
+        "description": "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at`, keeps no history and publishes no Webhook event. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -9067,7 +9625,7 @@
           "Comments"
         ],
         "summary": "Delete a Comment",
-        "description": "Removes a Comment for good, whoever wrote it: a token holding `comments:write` may delete any Comment of the Projects it covers, a Reviewer's Reply included. The deletion is recorded in the Feedback's Activity with the token as Actor, naming the Comment's visibility and author, never its text. Deleting the Reviewer's last unanswered Reply ends Awaiting reply. A second call answers `404`.",
+        "description": "Removes a Comment for good, whoever wrote it: a token holding `comments:write` may delete any Comment of the Projects it covers, a Reviewer's Reply included. The deletion is recorded in the Feedback's Activity with the token as Actor, naming the Comment's visibility and author, never its text. Deleting the Reviewer's last unanswered Reply ends Awaiting reply. No Webhook event is published. A second call answers `404`.",
         "security": [
           {
             "bearerAuth": [
@@ -9977,6 +10535,2634 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints": {
+      "get": {
+        "operationId": "listWebhookEndpoints",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "List Webhook endpoints",
+        "description": "Returns a page of the Organization's Webhook endpoints, Disabled ones included, newest first by default. It works on every Plan, so an Organization without webhooks can still see and clean up what it has. No Signing secret is ever returned. Read the next page by sending `next_cursor` as `cursor` with the same `sort`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "updated_at",
+                "-updated_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at` or `updated_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Webhook endpoints.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                      "url": "https://hooks.example.com/faster-fixes",
+                      "description": "Mirrors Feedback into the release tracker.",
+                      "event_types": [
+                        "feedback.created",
+                        "comment.created"
+                      ],
+                      "projects": null,
+                      "payload_version": 2,
+                      "disabled": false,
+                      "disabled_reason": null,
+                      "disabled_at": null,
+                      "failing_since": null,
+                      "created_at": "2026-12-02T10:15:00.000Z",
+                      "updated_at": "2026-12-02T10:15:00.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:read` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWebhookEndpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Create a Webhook endpoint",
+        "description": "Registers a Webhook endpoint in the token's Organization and returns it with its Signing secret, so a receiver is provisioned in one call. `url`, `event_types` and `projects` are required. Every new endpoint is sent Payload version 2; the body cannot choose another. The token must cover every Project of the Organization. The Plan must include webhooks, and on the cloud an Organization holds 20 endpoints at most, Disabled ones included; a self-hosted instance has no ceiling.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "url": "https://hooks.example.com/faster-fixes",
+                "description": "Mirrors Feedback into the release tracker.",
+                "event_types": [
+                  "feedback.created",
+                  "comment.created"
+                ],
+                "projects": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEndpointCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Webhook endpoint is created. A retry with the same `Idempotency-Key` and body gets this response back, marked `Idempotent-Replayed: true`, and registers nothing.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Location": {
+                "description": "The URL of the created Webhook endpoint.",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "url": "https://hooks.example.com/faster-fixes",
+                  "description": "Mirrors Feedback into the release tracker.",
+                  "event_types": [
+                    "feedback.created",
+                    "comment.created"
+                  ],
+                  "projects": null,
+                  "payload_version": 2,
+                  "disabled": false,
+                  "disabled_reason": null,
+                  "disabled_at": null,
+                  "failing_since": null,
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-02T10:15:00.000Z",
+                  "signing_secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown or read-only field, a missing `url`, `event_types` or `projects`, an unknown or repeated event type, an empty `projects`, a too long `description`, a refused URL on `#/url` (`invalid_url`, `https_required`, `url_credentials_refused`, `private_address`), or an item of `projects` that is no Project of the Organization (`project_not_found`). Each faulty field is pointed at in `errors`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), the Plan does not include webhooks (`plan_feature_unavailable`), or the Organization holds 20 endpoints on the cloud (`limit_reached`, with `resource: \"webhook_endpoints\"`, `limit` and `current`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Webhooks are not configured on this instance: the Signing secret encryption key is missing (`webhooks_not_configured`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}": {
+      "get": {
+        "operationId": "getWebhookEndpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Read a Webhook endpoint",
+        "description": "Returns one Webhook endpoint of the Organization, on every Plan. No Signing secret is ever returned. An endpoint of another Organization answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Webhook endpoint.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "url": "https://hooks.example.com/faster-fixes",
+                  "description": "Mirrors Feedback into the release tracker.",
+                  "event_types": [
+                    "feedback.created",
+                    "comment.created"
+                  ],
+                  "projects": null,
+                  "payload_version": 2,
+                  "disabled": false,
+                  "disabled_reason": null,
+                  "disabled_at": null,
+                  "failing_since": null,
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-02T10:15:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:read` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWebhookEndpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Update a Webhook endpoint",
+        "description": "Changes a Webhook endpoint's URL, description, event types, Project coverage or Disabled state with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged. The whole body is checked before anything is written. Disabling records the token, which the dashboard shows. The Signing secret and the Payload version are left as they are; a version 1 endpoint can be edited within its own catalogue. The token must cover every Project of the Organization, and the Plan must include webhooks. `application/json` is accepted as well.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "example": {
+                "event_types": [
+                  "feedback.created",
+                  "feedback.updated"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEndpointUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Webhook endpoint, after the change.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "url": "https://hooks.example.com/faster-fixes",
+                  "description": "Mirrors Feedback into the release tracker.",
+                  "event_types": [
+                    "feedback.created",
+                    "feedback.updated"
+                  ],
+                  "projects": null,
+                  "payload_version": 2,
+                  "disabled": false,
+                  "disabled_reason": null,
+                  "disabled_at": null,
+                  "failing_since": null,
+                  "created_at": "2026-12-02T10:15:00.000Z",
+                  "updated_at": "2026-12-16T14:30:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid: an unknown or read-only field, `null` on `url` or `event_types`, an unknown or repeated event type, a type outside the endpoint's Payload version, an empty `projects`, a too long `description`, a refused URL on `#/url` (`invalid_url`, `https_required`, `url_credentials_refused`, `private_address`), or an item of `projects` that is no Project of the Organization (`project_not_found`). Each faulty field is pointed at in `errors`, and nothing is written.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), or the Plan does not include webhooks (`plan_feature_unavailable`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`disabled: false` on a version 1 endpoint once API v1 is off (`payload_version_ended`): Payload version 1 has ended, so create a version 2 endpoint instead. Nothing is written.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWebhookEndpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Delete a Webhook endpoint",
+        "description": "Deletes a Webhook endpoint for good, with its Signing secrets, Deliveries and Attempts. No confirmation is asked, and an Attempt under way is not sent. Allowed on every Plan and while webhooks are not configured, so an Organization can always clean up. The token must cover every Project of the Organization. A second call answers `404`.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Webhook endpoint is deleted.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/signing_secret": {
+      "get": {
+        "operationId": "getWebhookSigningSecret",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Read a Webhook endpoint's Signing secret",
+        "description": "Returns the current Signing secret of a Webhook endpoint, so a lost value does not force a rotation, and when the previous one expires during an overlap. The previous value is never returned. Reading needs `webhooks:write`, since the secret lets its holder sign requests: a monitoring token holding `webhooks:read` cannot. Allowed on every Plan. The token must cover every Project of the Organization.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current Signing secret.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "signing_secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+                  "previous_expires_at": "2026-12-17T10:00:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSigningSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Webhooks are not configured on this instance: the Signing secret encryption key is missing (`webhooks_not_configured`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/signing_secret/rotate": {
+      "post": {
+        "operationId": "rotateWebhookSigningSecret",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Rotate a Webhook endpoint's Signing secret",
+        "description": "Replaces the current Signing secret with a new one and returns it. The replaced secret keeps signing requests for 24 hours, so no request is rejected while the receiver is deployed with the new one: each request carries a signature per valid secret. A rotation during an open overlap drops the oldest secret at once and restarts the 24 hours for the one just replaced. The previous value is never returned. The Plan must include webhooks. The token must cover every Project of the Organization. Takes no body.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+              "example": "5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d"
+            },
+            "required": false,
+            "description": "A unique value, such as a UUID, that makes the request safe to retry for 24 hours: a retry with the same key and the same body replays the first response, marked `Idempotent-Replayed: true`, without acting twice. The same key with another body answers `422` `idempotency_key_reused`; while the first request runs, `409` `idempotency_request_in_progress`. A `401`, `429` or `5xx` is not kept, so the key can be retried. Keys are scoped to the API token. 1 to 255 visible ASCII characters.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new Signing secret, and when the previous one expires. A retry with the same `Idempotency-Key` gets this response back, marked `Idempotent-Replayed: true`, and rotates nothing.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "description": "`true` on a response replayed for an `Idempotency-Key` already used with this request.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "signing_secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+                  "previous_expires_at": "2026-12-17T10:00:00.000Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSigningSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), or the Plan does not include webhooks (`plan_feature_unavailable`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request with the same `Idempotency-Key` is still running (`idempotency_request_in_progress`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The `Idempotency-Key` was used in the last 24 hours with another request (`idempotency_key_reused`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Webhooks are not configured on this instance: the Signing secret encryption key is missing (`webhooks_not_configured`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/signing_secret/previous": {
+      "delete": {
+        "operationId": "expirePreviousWebhookSigningSecret",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Expire a Webhook endpoint's previous Signing secret",
+        "description": "Ends the overlap opened by a rotation at once: the previous Signing secret stops signing requests and only the current one stays valid, which closes a leak without waiting 24 hours. Works while webhooks are not configured, since nothing is decrypted. The Plan must include webhooks. The token must cover every Project of the Organization.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The previous Signing secret is expired.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), or the Plan does not include webhooks (`plan_feature_unavailable`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id, or no overlap is open, so there is no previous Signing secret.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/deliveries": {
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "List a Webhook endpoint's Deliveries",
+        "description": "Returns a page of the Deliveries of a Webhook endpoint, newest first by default, test events included. Filter by `status` to monitor the failed ones. Deliveries are kept 30 days. It works on every Plan. Read the next page by sending `next_cursor` as `cursor` with the same `status` and `sort`. The token must cover every Project of the Organization.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 50,
+              "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+              "example": 20
+            },
+            "required": false,
+            "description": "How many items a page holds, 50 by default. A value above 100 is read as 100.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+              "example": "eyJ2IjoiMjAyNi0xMS0wNFQwOToxMjozMy4wMDBaIn0"
+            },
+            "required": false,
+            "description": "The `next_cursor` of the previous page, sent with the same filters and `sort`. Omit it for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created_at",
+                "-created_at"
+              ],
+              "default": "-created_at",
+              "description": "The order of the list: `created_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+              "example": "-created_at"
+            },
+            "required": false,
+            "description": "The order of the list: `created_at`, prefixed with `-` for descending, `-created_at` by default. Items sharing a value are ordered by `id`.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or several statuses, comma-separated: `pending`, `retrying`, `succeeded`, `failed`.",
+              "example": "failed,retrying"
+            },
+            "required": false,
+            "description": "One or several statuses, comma-separated: `pending`, `retrying`, `succeeded`, `failed`.",
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Deliveries.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "id": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d",
+                      "webhook_endpoint_id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                      "event": {
+                        "id": "evt_2kq8Xb4mT9pW",
+                        "type": "comment.created"
+                      },
+                      "status": "failed",
+                      "test": false,
+                      "attempt_count": 1,
+                      "stop_reason": null,
+                      "next_attempt_at": null,
+                      "completed_at": "2026-12-03T08:41:12.000Z",
+                      "created_at": "2026-12-03T08:41:01.000Z"
+                    }
+                  ],
+                  "next_cursor": null
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown or invalid, or the cursor is invalid (`invalid_cursor`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:read` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/deliveries/{delivery_id}": {
+      "get": {
+        "operationId": "getWebhookDelivery",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Read a Delivery",
+        "description": "Returns one Delivery of a Webhook endpoint with the body it sends and its Attempts: what was sent and what the receiver answered. The body holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`. It works on every Plan. A Delivery of another endpoint answers `404`. The token must cover every Project of the Organization.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Delivery.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d"
+            },
+            "required": true,
+            "description": "The id of the Delivery.",
+            "name": "delivery_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Delivery, its payload and its Attempts.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d",
+                  "webhook_endpoint_id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "event": {
+                    "id": "evt_2kq8Xb4mT9pW",
+                    "type": "comment.created"
+                  },
+                  "status": "failed",
+                  "test": false,
+                  "attempt_count": 1,
+                  "stop_reason": null,
+                  "next_attempt_at": null,
+                  "completed_at": "2026-12-03T08:41:12.000Z",
+                  "created_at": "2026-12-03T08:41:01.000Z",
+                  "payload": {
+                    "id": "evt_2kq8Xb4mT9pW",
+                    "type": "comment.created",
+                    "created_at": "2026-12-03T08:41:01.000Z",
+                    "organization": {
+                      "id": "4a6c8e0b-2d4f-4a6c-8e0b-2d4f6a8c0e2b"
+                    },
+                    "project": {
+                      "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                      "name": "Marketing site"
+                    },
+                    "actor": {
+                      "type": "api",
+                      "token": {
+                        "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                        "name": "Release bot"
+                      }
+                    },
+                    "data": {
+                      "comment": {
+                        "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                        "feedback_id": "11111111-1111-4111-8111-111111111111",
+                        "visibility": "internal",
+                        "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                        "author": {
+                          "type": "api",
+                          "token": {
+                            "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                            "name": "Release bot"
+                          }
+                        },
+                        "attachments": [],
+                        "edited_at": null,
+                        "notified_at": null,
+                        "created_at": "2026-11-04T10:02:11.000Z",
+                        "updated_at": "2026-11-04T10:02:11.000Z"
+                      },
+                      "feedback": {
+                        "id": "11111111-1111-4111-8111-111111111111",
+                        "status": "new",
+                        "description": "The save button does nothing.",
+                        "project": {
+                          "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                          "name": "Marketing site"
+                        },
+                        "reviewer": {
+                          "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                          "name": "Dana"
+                        },
+                        "video_id": null,
+                        "page_url": "https://client.example/settings",
+                        "selection": null,
+                        "selector": "#save",
+                        "click_x": 412,
+                        "click_y": 230,
+                        "viewport_width": 1280,
+                        "viewport_height": 800,
+                        "browser_name": "Chrome",
+                        "browser_version": "142",
+                        "os": "macOS",
+                        "screenshot_url": "https://assets.example/screenshots/abc.png",
+                        "metadata": {
+                          "elementDescription": "button \"Save\""
+                        },
+                        "attachments": [],
+                        "diagnostic_trail": {
+                          "console": [
+                            {
+                              "level": "error",
+                              "message": "Save failed",
+                              "occurred_at": "2026-11-04T09:12:30.000Z",
+                              "count": 1
+                            }
+                          ],
+                          "network": [
+                            {
+                              "method": "POST",
+                              "url": "https://client.example/api/settings",
+                              "status": 500,
+                              "duration_ms": 120,
+                              "occurred_at": "2026-11-04T09:12:29.880Z"
+                            }
+                          ],
+                          "left_out": null
+                        },
+                        "custom_metadata": {
+                          "plan": "pro"
+                        },
+                        "recording": null,
+                        "assignee": null,
+                        "labels": [],
+                        "priority": null,
+                        "due_date": null,
+                        "awaiting_reply": false,
+                        "awaiting_reply_since": null,
+                        "feedback_link": null,
+                        "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
+                        "created_at": "2026-11-04T09:12:33.000Z",
+                        "updated_at": "2026-11-05T14:02:10.000Z"
+                      }
+                    },
+                    "omitted": []
+                  },
+                  "attempts": [
+                    {
+                      "id": "9a1c3e5f-7b9d-4f1a-8c3e-5a7c9e1b3d5f",
+                      "attempted_at": "2026-12-03T08:41:02.000Z",
+                      "manual": false,
+                      "duration_ms": 10000,
+                      "response_status": null,
+                      "failure_reason": "Timed out: no complete response within 10 seconds.",
+                      "response_body": null,
+                      "request_headers": {
+                        "content-type": "application/json",
+                        "webhook-id": "evt_2kq8Xb4mT9pW",
+                        "webhook-timestamp": "1764751262",
+                        "webhook-signature": "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4="
+                      }
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is unknown.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:read` (`insufficient_scope`), or is restricted to some Projects (`full_project_coverage_required`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id, or the endpoint has no Delivery with this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/test": {
+      "post": {
+        "operationId": "testWebhookEndpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Send a test event to a Webhook endpoint",
+        "description": "Sends a test event of one of the endpoint's types at once, in its Payload version, signed like every request, with an `evt_test_` id and every key filled on a fictitious Feedback. It works on a Disabled endpoint, to check a fix before enabling it. The answer waits for the one Attempt, at most its 10 second timeout, and is `200` whatever the receiver answered: read `attempts[0]`. A test is never retried, never changes the endpoint's health and never sends an email. The Plan must include webhooks. The token must cover every Project of the Organization.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "example": {
+                "type": "comment.created"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WebhookTestEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The test Delivery, its payload and its one Attempt, with what the receiver answered.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "7c9e1b3d-5f7a-4c9e-8b1d-3f5a7c9e1b3d",
+                  "webhook_endpoint_id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "event": {
+                    "id": "evt_test_8f2a6c4e1b3d5f7a9c0e2b4d6f8a1c3e",
+                    "type": "comment.created"
+                  },
+                  "status": "succeeded",
+                  "test": true,
+                  "attempt_count": 1,
+                  "stop_reason": null,
+                  "next_attempt_at": null,
+                  "completed_at": "2026-12-16T10:00:00.240Z",
+                  "created_at": "2026-12-16T10:00:00.000Z",
+                  "payload": {
+                    "id": "evt_test_8f2a6c4e1b3d5f7a9c0e2b4d6f8a1c3e",
+                    "type": "comment.created",
+                    "created_at": "2026-12-16T10:00:00.000Z",
+                    "organization": {
+                      "id": "4a6c8e0b-2d4f-4a6c-8e0b-2d4f6a8c0e2b"
+                    },
+                    "project": {
+                      "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                      "name": "Marketing site"
+                    },
+                    "actor": {
+                      "type": "api",
+                      "token": {
+                        "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                        "name": "Release bot"
+                      }
+                    },
+                    "data": {
+                      "comment": {
+                        "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                        "feedback_id": "11111111-1111-4111-8111-111111111111",
+                        "visibility": "internal",
+                        "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                        "author": {
+                          "type": "api",
+                          "token": {
+                            "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                            "name": "Release bot"
+                          }
+                        },
+                        "attachments": [],
+                        "edited_at": null,
+                        "notified_at": null,
+                        "created_at": "2026-11-04T10:02:11.000Z",
+                        "updated_at": "2026-11-04T10:02:11.000Z"
+                      },
+                      "feedback": {
+                        "id": "11111111-1111-4111-8111-111111111111",
+                        "status": "new",
+                        "description": "The save button does nothing.",
+                        "project": {
+                          "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                          "name": "Marketing site"
+                        },
+                        "reviewer": {
+                          "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                          "name": "Dana"
+                        },
+                        "video_id": null,
+                        "page_url": "https://client.example/settings",
+                        "selection": null,
+                        "selector": "#save",
+                        "click_x": 412,
+                        "click_y": 230,
+                        "viewport_width": 1280,
+                        "viewport_height": 800,
+                        "browser_name": "Chrome",
+                        "browser_version": "142",
+                        "os": "macOS",
+                        "screenshot_url": "https://assets.example/screenshots/abc.png",
+                        "metadata": {
+                          "elementDescription": "button \"Save\""
+                        },
+                        "attachments": [],
+                        "diagnostic_trail": {
+                          "console": [
+                            {
+                              "level": "error",
+                              "message": "Save failed",
+                              "occurred_at": "2026-11-04T09:12:30.000Z",
+                              "count": 1
+                            }
+                          ],
+                          "network": [
+                            {
+                              "method": "POST",
+                              "url": "https://client.example/api/settings",
+                              "status": 500,
+                              "duration_ms": 120,
+                              "occurred_at": "2026-11-04T09:12:29.880Z"
+                            }
+                          ],
+                          "left_out": null
+                        },
+                        "custom_metadata": {
+                          "plan": "pro"
+                        },
+                        "recording": null,
+                        "assignee": null,
+                        "labels": [],
+                        "priority": null,
+                        "due_date": null,
+                        "awaiting_reply": false,
+                        "awaiting_reply_since": null,
+                        "feedback_link": null,
+                        "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
+                        "created_at": "2026-11-04T09:12:33.000Z",
+                        "updated_at": "2026-11-05T14:02:10.000Z"
+                      }
+                    },
+                    "omitted": []
+                  },
+                  "attempts": [
+                    {
+                      "id": "1b3d5f7a-9c1e-4b3d-8f7a-9c1e3b5d7f9a",
+                      "attempted_at": "2026-12-16T10:00:00.000Z",
+                      "manual": true,
+                      "duration_ms": 240,
+                      "response_status": 200,
+                      "failure_reason": null,
+                      "response_body": "ok",
+                      "request_headers": {
+                        "content-type": "application/json",
+                        "webhook-id": "evt_test_8f2a6c4e1b3d5f7a9c0e2b4d6f8a1c3e",
+                        "webhook-timestamp": "1797328800",
+                        "webhook-signature": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+                      }
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body has an unknown field, or `type` is not one of the endpoint's `event_types` (`validation_failed`, pointed at `#/type`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), or the Plan does not include webhooks (`plan_feature_unavailable`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Webhooks are not configured on this instance: the Signing secret encryption key is missing (`webhooks_not_configured`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/webhook_endpoints/{id}/deliveries/{delivery_id}/redeliver": {
+      "post": {
+        "operationId": "redeliverWebhookDelivery",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "summary": "Redeliver a Delivery",
+        "description": "Sends a Delivery again at once, as one manual Attempt: the same Webhook event, with the same `id` and body, signed again with the endpoint's valid Signing secrets. A receiver that deduplicates by `id` handles it once. The answer waits for the Attempt, at most its 10 second timeout, and is `200` whatever the receiver answered: read the last of `attempts`. A success completes a Delivery still `retrying`; a failure leaves its schedule as it was. The Plan must include webhooks. The token must cover every Project of the Organization. Takes no body.",
+        "security": [
+          {
+            "bearerAuth": [
+              "webhooks:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Webhook endpoint.",
+              "example": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e"
+            },
+            "required": true,
+            "description": "The id of the Webhook endpoint.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The id of the Delivery.",
+              "example": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d"
+            },
+            "required": true,
+            "description": "The id of the Delivery.",
+            "name": "delivery_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Delivery, its payload and its Attempts, the new one last, with what the receiver answered.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d",
+                  "webhook_endpoint_id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+                  "event": {
+                    "id": "evt_2kq8Xb4mT9pW",
+                    "type": "comment.created"
+                  },
+                  "status": "succeeded",
+                  "test": false,
+                  "attempt_count": 2,
+                  "stop_reason": null,
+                  "next_attempt_at": null,
+                  "completed_at": "2026-12-03T09:12:00.180Z",
+                  "created_at": "2026-12-03T08:41:01.000Z",
+                  "payload": {
+                    "id": "evt_2kq8Xb4mT9pW",
+                    "type": "comment.created",
+                    "created_at": "2026-12-03T08:41:01.000Z",
+                    "organization": {
+                      "id": "4a6c8e0b-2d4f-4a6c-8e0b-2d4f6a8c0e2b"
+                    },
+                    "project": {
+                      "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                      "name": "Marketing site"
+                    },
+                    "actor": {
+                      "type": "api",
+                      "token": {
+                        "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                        "name": "Release bot"
+                      }
+                    },
+                    "data": {
+                      "comment": {
+                        "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+                        "feedback_id": "11111111-1111-4111-8111-111111111111",
+                        "visibility": "internal",
+                        "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+                        "author": {
+                          "type": "api",
+                          "token": {
+                            "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+                            "name": "Release bot"
+                          }
+                        },
+                        "attachments": [],
+                        "edited_at": null,
+                        "notified_at": null,
+                        "created_at": "2026-11-04T10:02:11.000Z",
+                        "updated_at": "2026-11-04T10:02:11.000Z"
+                      },
+                      "feedback": {
+                        "id": "11111111-1111-4111-8111-111111111111",
+                        "status": "new",
+                        "description": "The save button does nothing.",
+                        "project": {
+                          "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+                          "name": "Marketing site"
+                        },
+                        "reviewer": {
+                          "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+                          "name": "Dana"
+                        },
+                        "video_id": null,
+                        "page_url": "https://client.example/settings",
+                        "selection": null,
+                        "selector": "#save",
+                        "click_x": 412,
+                        "click_y": 230,
+                        "viewport_width": 1280,
+                        "viewport_height": 800,
+                        "browser_name": "Chrome",
+                        "browser_version": "142",
+                        "os": "macOS",
+                        "screenshot_url": "https://assets.example/screenshots/abc.png",
+                        "metadata": {
+                          "elementDescription": "button \"Save\""
+                        },
+                        "attachments": [],
+                        "diagnostic_trail": {
+                          "console": [
+                            {
+                              "level": "error",
+                              "message": "Save failed",
+                              "occurred_at": "2026-11-04T09:12:30.000Z",
+                              "count": 1
+                            }
+                          ],
+                          "network": [
+                            {
+                              "method": "POST",
+                              "url": "https://client.example/api/settings",
+                              "status": 500,
+                              "duration_ms": 120,
+                              "occurred_at": "2026-11-04T09:12:29.880Z"
+                            }
+                          ],
+                          "left_out": null
+                        },
+                        "custom_metadata": {
+                          "plan": "pro"
+                        },
+                        "recording": null,
+                        "assignee": null,
+                        "labels": [],
+                        "priority": null,
+                        "due_date": null,
+                        "awaiting_reply": false,
+                        "awaiting_reply_since": null,
+                        "feedback_link": null,
+                        "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
+                        "created_at": "2026-11-04T09:12:33.000Z",
+                        "updated_at": "2026-11-05T14:02:10.000Z"
+                      }
+                    },
+                    "omitted": []
+                  },
+                  "attempts": [
+                    {
+                      "id": "9a1c3e5f-7b9d-4f1a-8c3e-5a7c9e1b3d5f",
+                      "attempted_at": "2026-12-03T08:41:02.000Z",
+                      "manual": false,
+                      "duration_ms": 10000,
+                      "response_status": null,
+                      "failure_reason": "Timed out: no complete response within 10 seconds.",
+                      "response_body": null,
+                      "request_headers": {
+                        "content-type": "application/json",
+                        "webhook-id": "evt_2kq8Xb4mT9pW",
+                        "webhook-timestamp": "1764751262",
+                        "webhook-signature": "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4="
+                      }
+                    },
+                    {
+                      "id": "2c4e6a8c-0e2a-4c6e-8a0c-2e4a6c8e0a2c",
+                      "attempted_at": "2026-12-03T09:12:00.000Z",
+                      "manual": true,
+                      "duration_ms": 180,
+                      "response_status": 200,
+                      "failure_reason": null,
+                      "response_body": "ok",
+                      "request_headers": {
+                        "content-type": "application/json",
+                        "webhook-id": "evt_2kq8Xb4mT9pW",
+                        "webhook-timestamp": "1764753120",
+                        "webhook-signature": "v1,3sQf0dVnF8m1bKc7Yw4tPz2Lh9eRj6uAo5iXgNyTqBk="
+                      }
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, unknown, revoked or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not hold `webhooks:write` (`insufficient_scope`), is restricted to some Projects (`full_project_coverage_required`), or the Plan does not include webhooks (`plan_feature_unavailable`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Webhook endpoint of the Organization has this id, or the endpoint has no Delivery with this id.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Delivery cannot be sent again: it has not made its first Attempt yet (`delivery_pending`), it is a test (`test_delivery`), its payload was deleted with its Feedback, its Reviewer or its Project (`payload_deleted`), or the endpoint is Disabled (`webhook_endpoint_disabled`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The Organization has used its request budget for this hour. Retry after `retry_after` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 1800
+                }
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Webhooks are not configured on this instance: the Signing secret encryption key is missing (`webhooks_not_configured`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

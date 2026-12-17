@@ -6,7 +6,11 @@ type BuildWebhookEventPayloadInput = Parameters<
 >[0];
 
 type BuildTestWebhookEventInputOptions = {
-  type: WebhookEventType;
+  /** One of Payload version 1's two types, frozen. */
+  type: Extract<
+    WebhookEventType,
+    "feedback.created" | "feedback.status_changed"
+  >;
   /** The test Webhook event's public id, `evt_test_…`. */
   id: string;
   /** The endpoint's own Organization: the one real id of the envelope. */

@@ -139,7 +139,7 @@ Follow `next_cursor` until it is `null` to read every Feedback. A list filtered 
 
 ### Get a feedback
 
-The path keeps its shape. The Feedback has the fields of the list, renamed the same way, and adds its Attachments, whether it is Awaiting reply, and `feedback_link` for a token that may read it.
+The path keeps its shape. The Feedback has the fields of the list, renamed the same way, and adds its Attachments, whether it is Awaiting reply, `dashboard_url`, the link that opens it in the dashboard, and `feedback_link` for a token that may read it.
 
 <SideBySide>
 <Side title="v1">
@@ -185,7 +185,8 @@ curl "https://www.faster-fixes.com/api/v2/feedbacks/1111..." \
   },
   "awaiting_reply": false,
   "awaiting_reply_since": null,
-  "feedback_link": null
+  "feedback_link": null,
+  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=1111..."
 }
 ```
 
@@ -467,9 +468,78 @@ A self-hosted instance must serve `/api/mcp` before its users upgrade: against a
 
 ## Webhook endpoints
 
-Every Webhook endpoint created before v2 sends Payload version 1, with the Feedback in v1's shape. Version 1 ends with v1: the endpoint keeps receiving events until the cut-off, and is then disabled. The email that says so, and the endpoint's page, give that reason, and not a failure of your receiver. From then on, a version 1 endpoint cannot be enabled again: create a version 2 endpoint in its place.
+Every Webhook endpoint created before v2 sends [Payload version 1](/docs/webhooks/payload-version-1), with the Feedback in v1's shape. It carries a **Version 1** mark in the dashboard, and reads `payload_version: 1` through [`listWebhookEndpoints`](/docs/api-reference/v2/webhook-endpoints/list-webhook-endpoints).
+
+Version 1 ends with v1: the endpoint keeps receiving events until the cut-off, and is then disabled with `disabled_reason: "payload_version_ended"`. The email that says so, and the endpoint's page, give that reason, and not a failure of your receiver. From then on, a version 1 endpoint cannot be enabled again: enabling it answers `409` `payload_version_ended`.
 
 The `owner` and `admin` of an Organization with an enabled version 1 endpoint get the same reminders as for a token that calls v1.
+
+Until then, a version 1 endpoint can still be edited, disabled, tested, and have its Signing secret rotated, within its own two types: `feedback.created` and `feedback.status_changed`.
+
+### Move an endpoint to version 2
+
+An endpoint's Payload version never changes. Moving means a second endpoint beside the first:
+
+1. **Create a version 2 endpoint** with the same Projects, in the dashboard or with [`createWebhookEndpoint`](/docs/api-reference/webhook-endpoints#create-an-endpoint). Choose its types: the two of version 1, and `feedback.updated` or `comment.created` if your receiver wants them. Every new endpoint is version 2. Point it at a new path of your receiver, or at the same URL and tell the two apart by the body: version 2 has `created_at` and `actor` at its top level, version 1 has `createdAt`.
+2. **Run both.** Each Webhook event reaches both endpoints with the **same `id`**, so your receiver handles it once: deduplicate on `id` across the two, and compare their bodies while you port your code. Each endpoint has its own Signing secret, so verify each request with the secret of the endpoint it is addressed to.
+3. **Delete the version 1 endpoint** once your receiver reads version 2 alone. Events keep their `id`, so none is lost or handled twice in the switch.
+
+With a token holding `webhooks:write`, a script can run the three steps for every version 1 endpoint:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/webhook_endpoints?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq '.data[] | select(.payload_version == 1) | { id, url, event_types, projects }'
+```
+
+Send each one's `event_types` and `projects` as they read to `createWebhookEndpoint`, then store the `signing_secret` it answers. Remember that `comment.created` publishes Internal notes: add it only if the receiver may see them.
+
+### Version 1 keys to version 2 keys
+
+The envelope:
+
+| Version 1             | Version 2                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `id`, the same value on both endpoints                                                                                                  |
+| `type`                | `type`. Version 2 adds `feedback.updated` and `comment.created`                                                                         |
+| `createdAt`           | `created_at`                                                                                                                            |
+| `organization`        | `organization`                                                                                                                          |
+| `project`             | `project`                                                                                                                               |
+| `data.actor`          | `actor`, at the top level and on every type: an object whose `type` is `user`, `api`, `tracker`, `reviewer` or `system`, with who acted |
+| `data.previousStatus` | `data.previous_status`                                                                                                                  |
+| `data.feedback`       | `data.feedback`                                                                                                                         |
+| `omitted`             | `omitted`. The last stage is still named `feedback`                                                                                     |
+
+`actor` names the token, `actor.token.id`, where version 1 said only `api`: ignore your own changes by that `id`, and keep receiving those of other tokens. See [Actor](/docs/webhooks/events#actor).
+
+The Feedback, `data.feedback`:
+
+| Version 1                                      | Version 2                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `status`, with `closed`                        | `status`, with `archived`                                                                               |
+| `comment`                                      | `description`                                                                                           |
+| `reviewerName`                                 | `reviewer.name`, beside `reviewer.id`                                                                   |
+| `videoId`                                      | `video_id`                                                                                              |
+| `video`, `{ id, title }`                       | `video_id`. Read the title with [`getVideo`](/docs/api-reference/v2/video/get-video)                    |
+| `pageUrl`                                      | `page_url`                                                                                              |
+| `selection.startMs`, `selection.endMs`         | `selection.start_ms`, `selection.end_ms`                                                                |
+| `clickX`, `clickY`                             | `click_x`, `click_y`                                                                                    |
+| `viewportWidth`, `viewportHeight`              | `viewport_width`, `viewport_height`                                                                     |
+| `browserName`, `browserVersion`                | `browser_name`, `browser_version`                                                                       |
+| `screenshotUrl`                                | `screenshot_url`, still signed for 7 days                                                               |
+| `diagnosticTrail`                              | `diagnostic_trail`, with ISO 8601 `occurred_at` for epoch `timestamp`, and `duration_ms` for `duration` |
+| `customMetadata`                               | `custom_metadata`                                                                                       |
+| `createdAt`                                    | `created_at`                                                                                            |
+| `recording.durationMs`                         | `recording.duration_ms`                                                                                 |
+| `recording.stepCount`                          | `recording.steps`, the steps themselves                                                                 |
+| `recording.firstSentence`                      | The first of `recording.transcript.sentences`                                                           |
+| `recording.transcript.sentences[]`             | `recording.transcript.sentences[]`, with ISO 8601 `started_at` and `ended_at`                           |
+| `url`                                          | `dashboard_url`. It is kept last when the payload is reduced to fit the size limit                      |
+| `selector`, `os`, `metadata`, `recording.form` | Unchanged                                                                                               |
+
+Version 2 adds the keys of the Feedback that version 1 never had: `project`, `attachments`, `assignee`, `labels`, `priority`, `due_date`, `awaiting_reply`, `awaiting_reply_since`, `feedback_link`, `updated_at`, and the Recording's `readable`, `started_at`, `ended_at` and `url`. `data.feedback` is the Feedback as [`getFeedback`](/docs/api-reference/v2/feedback/get-feedback) returns it, but for four values set to stay valid in a stored payload. See [The Feedback](/docs/webhooks/events#the-feedback).
+
+One behaviour changes too: a Feedback created with [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback) publishes `feedback.created` to version 2 endpoints, naming the token in `actor`. Version 1 endpoints never receive it.
 
 ## After the cut-off
 

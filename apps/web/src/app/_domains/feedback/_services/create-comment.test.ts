@@ -191,7 +191,93 @@ describe("createComment", () => {
         }) as unknown,
       }),
     );
-    expect(inngestSend).not.toHaveBeenCalled();
+    expect(inngestSend).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: "reviewer/notification.requested" }),
+    );
+  });
+
+  describe("announcing the Comment", () => {
+    it.each([
+      ["an Internal note", { visibility: "internal" as const }],
+      ["a Reply", { visibility: "reviewer" as const }],
+      [
+        "a Reply sent with notify: false",
+        { visibility: "reviewer" as const, notify: false },
+      ],
+    ])("announces %s once stored", async (_case, options) => {
+      await createComment({ ...input, ...options }, fakeDb());
+
+      const announced = inngestSend.mock.calls.filter(
+        (call) => (call[0] as { name: string }).name === "comment/created",
+      );
+      expect(announced).toEqual([
+        [
+          {
+            name: "comment/created",
+            data: {
+              feedbackId: "feedback_1",
+              commentId: "comment_1",
+              authorKind: "user",
+            },
+          },
+        ],
+      ]);
+    });
+
+    it("requests no Reviewer notification for a Reply sent with notify: false", async () => {
+      await createComment(
+        { ...input, visibility: "reviewer", notify: false },
+        fakeDb(),
+      );
+
+      expect(inngestSend).not.toHaveBeenCalledWith(
+        expect.objectContaining({ name: "reviewer/notification.requested" }),
+      );
+    });
+
+    it("announces a token's Comment with the token as author kind", async () => {
+      const announceComment = vi.fn().mockResolvedValue(undefined);
+
+      await createComment(
+        {
+          ...input,
+          actor: { kind: "api", apiTokenId: "token_1" },
+          projectIds: ["project_1"],
+        },
+        fakeDb(),
+        undefined,
+        announceComment,
+      );
+
+      expect(announceComment).toHaveBeenCalledWith({
+        feedbackId: "feedback_1",
+        commentId: "comment_1",
+        authorKind: "api",
+      });
+    });
+
+    it("keeps the Comment posted, and its notification requested, when the announcement fails", async () => {
+      const requestNotification = vi.fn().mockResolvedValue(undefined);
+      const announceComment = vi.fn().mockRejectedValue(new Error("down"));
+
+      await expect(
+        createComment(
+          { ...input, visibility: "reviewer" },
+          fakeDb(),
+          requestNotification,
+          announceComment,
+        ),
+      ).resolves.toEqual({ id: "comment_1" });
+      expect(requestNotification).toHaveBeenCalled();
+    });
+
+    it("announces nothing when the Comment is refused", async () => {
+      await expect(
+        createComment(input, fakeDb({ membership: null })),
+      ).rejects.toThrow(ForbiddenError);
+
+      expect(inngestSend).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps the Reply posted when its notification cannot be requested", async () => {

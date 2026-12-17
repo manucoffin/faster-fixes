@@ -14,17 +14,21 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { useFormContext } from "react-hook-form";
 import { ProjectCoverageFields } from "../project-coverage/project-coverage-fields.client";
-import { WEBHOOK_EVENT_TYPE_OPTIONS } from "./webhook-event-type-options";
+import { getWebhookEventTypeOptions } from "./webhook-event-type-options";
 
 type WebhookEndpointFieldsProps = {
+  /** The endpoint's, or the one a new endpoint is created with. */
+  payloadVersion: number;
   disabled?: boolean;
 };
 
 /**
  * The fields of a Webhook endpoint, shared by registration and edit: URL,
- * description, Webhook event types and Project coverage.
+ * description, the Webhook event types of its Payload version and Project
+ * coverage.
  */
 export function WebhookEndpointFields({
+  payloadVersion,
   disabled,
 }: WebhookEndpointFieldsProps) {
   const { control } = useFormContext<WebhookEndpointFieldsInput>();
@@ -84,7 +88,7 @@ export function WebhookEndpointFields({
               Only the events you choose are sent to this endpoint.
             </FormDescription>
             <div className="flex flex-col gap-2">
-              {WEBHOOK_EVENT_TYPE_OPTIONS.map((option) => (
+              {getWebhookEventTypeOptions(payloadVersion).map((option) => (
                 <div key={option.value} className="flex items-center gap-2">
                   <Checkbox
                     id={`webhook-event-${option.value}`}
@@ -110,6 +114,12 @@ export function WebhookEndpointFields({
                 </div>
               ))}
             </div>
+            {field.value.includes("comment.created") && (
+              <p className="text-sm text-muted-foreground">
+                Comment posted includes Internal notes, which your Reviewers
+                never see.
+              </p>
+            )}
             <FormMessage />
           </FormItem>
         )}

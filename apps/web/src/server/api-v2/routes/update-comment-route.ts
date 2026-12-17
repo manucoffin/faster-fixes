@@ -60,7 +60,7 @@ export const updateCommentRoute = createApiV2Route({
   tags: ["Comments"],
   summary: "Update a Comment",
   description:
-    "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at` and keeps no history. `application/json` is accepted as well.",
+    "Changes a Comment with a JSON Merge Patch and returns it whole. `body` and `attachments` can be changed: the visibility is fixed at creation. `attachments` is the whole list after the edit: the Attachments left out are deleted for good and their files freed. The Comment must keep a body or an Attachment. Only the token a Comment was written through may edit it; any other Comment answers `403` `not_comment_author`. The edit sets `edited_at`, keeps no history and publishes no Webhook event. `application/json` is accepted as well.",
   scopes: ["comments:write"],
   request: {
     params: CommentPathSchema,

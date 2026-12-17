@@ -16,7 +16,7 @@ export const deleteCommentRoute = createApiV2Route({
   tags: ["Comments"],
   summary: "Delete a Comment",
   description:
-    "Removes a Comment for good, whoever wrote it: a token holding `comments:write` may delete any Comment of the Projects it covers, a Reviewer's Reply included. The deletion is recorded in the Feedback's Activity with the token as Actor, naming the Comment's visibility and author, never its text. Deleting the Reviewer's last unanswered Reply ends Awaiting reply. A second call answers `404`.",
+    "Removes a Comment for good, whoever wrote it: a token holding `comments:write` may delete any Comment of the Projects it covers, a Reviewer's Reply included. The deletion is recorded in the Feedback's Activity with the token as Actor, naming the Comment's visibility and author, never its text. Deleting the Reviewer's last unanswered Reply ends Awaiting reply. No Webhook event is published. A second call answers `404`.",
   scopes: ["comments:write"],
   request: { params: CommentPathSchema },
   responses: {

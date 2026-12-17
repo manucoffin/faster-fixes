@@ -6,6 +6,7 @@ import {
 } from "../_helpers/comment-visibility";
 import {
   parentAttachmentsSelect,
+  toAttachmentRead,
   toSignedAttachmentRead,
 } from "./_attachment-read";
 
@@ -49,11 +50,12 @@ type CommentReadRow = Prisma.CommentGetPayload<{
  * A Comment with its author as an Actor: the id of the record behind it,
  * `null` once that record is gone, and the current name while it exists (for
  * a User, while still a Member), the copy kept at writing otherwise. Its
- * Attachments carry a signed read valid `attachmentUrlExpiresIn` seconds.
+ * Attachments carry a signed read valid `attachmentUrlExpiresIn` seconds, or
+ * none when it is `null`.
  */
 export async function toCommentRead(
   row: CommentReadRow,
-  attachmentUrlExpiresIn: number,
+  attachmentUrlExpiresIn: number | null,
 ) {
   return {
     id: row.id,
@@ -63,7 +65,9 @@ export async function toCommentRead(
     author: toCommentAuthor(row),
     attachments: await Promise.all(
       row.attachments.map((attachment) =>
-        toSignedAttachmentRead(attachment, attachmentUrlExpiresIn),
+        attachmentUrlExpiresIn === null
+          ? toAttachmentRead(attachment)
+          : toSignedAttachmentRead(attachment, attachmentUrlExpiresIn),
       ),
     ),
     editedAt: row.editedAt,

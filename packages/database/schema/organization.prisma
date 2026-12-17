@@ -121,12 +121,13 @@ model AgentToken {
   // Project coverage (ADR-0030 is the prior art): every Project of the
   // Organization, future ones included, or the Projects of the join. A chosen
   // list left empty reaches nothing and never falls back to every Project.
-  coversAllProjects Boolean             @default(false)
-  projects          AgentTokenProject[]
-  idempotencyKeys   ApiIdempotencyKey[]
-  comments          Comment[]
-  activityEntries   ActivityEntry[]
-  attachments       Attachment[]
+  coversAllProjects        Boolean             @default(false)
+  projects                 AgentTokenProject[]
+  idempotencyKeys          ApiIdempotencyKey[]
+  comments                 Comment[]
+  activityEntries          ActivityEntry[]
+  attachments              Attachment[]
+  disabledWebhookEndpoints WebhookEndpoint[]   @relation("WebhookEndpointDisabledByToken")
 
   @@index([organizationId])
   @@index([tokenHash])

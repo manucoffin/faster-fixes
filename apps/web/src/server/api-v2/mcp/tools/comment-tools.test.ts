@@ -23,6 +23,12 @@ vi.mock("@workspace/db", async () => {
 const { inngestSend } = vi.hoisted(() => ({ inngestSend: vi.fn() }));
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
 
+function sentEventNames() {
+  return inngestSend.mock.calls.map(
+    (call) => (call[0] as { name: string }).name,
+  );
+}
+
 const FEEDBACK_ID = "feedback_1";
 const OTHER_PROJECT_FEEDBACK_ID = "feedback_2";
 
@@ -129,7 +135,8 @@ describe("add_internal_note", () => {
     await callTool("add_internal_note", { body: "Looked into it." });
 
     expect(endedAwaitingReply()).toBe(false);
-    expect(inngestSend).not.toHaveBeenCalled();
+    // Announced for Webhook endpoints, and no Reviewer notification.
+    expect(sentEventNames()).toEqual(["comment/created"]);
   });
 
   it("takes no visibility: it is always an Internal note", async () => {
@@ -188,7 +195,8 @@ describe("reply_to_reviewer", () => {
       notified_at: null,
     });
     expect(commentRows[0]?.notificationPending).toBe(false);
-    expect(inngestSend).not.toHaveBeenCalled();
+    // Announced for Webhook endpoints, and no Reviewer notification.
+    expect(sentEventNames()).toEqual(["comment/created"]);
   });
 });
 

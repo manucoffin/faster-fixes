@@ -6,9 +6,20 @@ import {
   LabelNotFoundError,
   TooManyLabelsError,
 } from "../_helpers/triage-refusal";
-import { updateFeedbackTriage } from "./update-feedback-triage";
+import { updateFeedbackTriage as runFeedbackTriage } from "./update-feedback-triage";
 
-type FakeDb = NonNullable<Parameters<typeof updateFeedbackTriage>[1]>;
+type FakeDb = NonNullable<Parameters<typeof runFeedbackTriage>[1]>;
+type Announcement = Parameters<
+  NonNullable<Parameters<typeof runFeedbackTriage>[2]>
+>[0];
+
+/** The service with the fake's event sender, so no test reaches Inngest. */
+function updateFeedbackTriage(
+  input: Parameters<typeof runFeedbackTriage>[0],
+  db: ReturnType<typeof fakeDb>,
+) {
+  return runFeedbackTriage(input, db, db.announce);
+}
 
 type AssigneeRow = { userId: string; user: { name: string; email: string } };
 type StoredFeedback = {
@@ -31,9 +42,13 @@ function fakeDb(
   {
     coveredFeedback = feedback,
     organizationLabels = [],
+    isAwaitingReply = true,
+    announce = vi.fn((_: Announcement) => Promise.resolve()),
   }: {
     coveredFeedback?: StoredFeedback | null;
     organizationLabels?: LabelRow[];
+    isAwaitingReply?: boolean;
+    announce?: (announcement: Announcement) => Promise<unknown>;
   } = {},
 ) {
   const findFirst = vi.fn();
@@ -47,6 +62,7 @@ function fakeDb(
       findUnique: vi.fn().mockResolvedValue(feedback),
       findFirst: vi.fn().mockResolvedValue(coveredFeedback),
       update: vi.fn().mockResolvedValue({ id: "feedback_1" }),
+      updateMany: vi.fn().mockResolvedValue({ count: isAwaitingReply ? 1 : 0 }),
     },
     member: { findFirst },
     // The Organization's Labels: an id outside them is never found.
@@ -60,9 +76,13 @@ function fakeDb(
     activityEntry: { create: vi.fn() },
     $transaction: vi.fn((run: (tx: unknown) => Promise<unknown>) => run(db)),
   };
-  return db as unknown as FakeDb & {
+  return Object.assign(db as unknown as FakeDb, { announce }) as FakeDb & {
+    announce: ReturnType<
+      typeof vi.fn<(announcement: Announcement) => Promise<unknown>>
+    >;
     feedback: {
       update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
       findFirst: ReturnType<typeof vi.fn>;
     };
     member: { findFirst: ReturnType<typeof vi.fn> };
@@ -627,6 +647,218 @@ describe("updateFeedbackTriage", () => {
           (call) => (call[0] as { data: { type: string } }).data.type,
         ),
       ).toEqual(["feedback.priority_changed", "feedback.labels_changed"]);
+    });
+  });
+
+  describe("No reply needed", () => {
+    const dismiss = {
+      ...byMember,
+      assigneeId: undefined,
+      awaitingReply: false as const,
+    };
+
+    it("ends Awaiting reply and records who said no reply was needed", async () => {
+      const db = fakeDb(feedback, [caller]);
+
+      await expect(updateFeedbackTriage(dismiss, db)).resolves.toEqual({
+        id: "feedback_1",
+      });
+
+      expect(db.feedback.updateMany).toHaveBeenCalledWith({
+        where: { id: "feedback_1", awaitingReplySince: { not: null } },
+        data: { awaitingReplySince: null, replyAnsweredAt: expect.any(Date) },
+      });
+      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: {
+          feedbackId: "feedback_1",
+          type: "feedback.reply_not_needed",
+          data: {},
+          actorKind: "user",
+          actorUserId: "user_1",
+          actorReviewerId: null,
+          actorTokenId: null,
+          actorTracker: null,
+          actorName: "Sam Lee",
+        },
+      });
+    });
+
+    it("succeeds and records nothing on a Feedback that is not Awaiting reply", async () => {
+      const db = fakeDb(feedback, [caller], { isAwaitingReply: false });
+
+      await expect(updateFeedbackTriage(dismiss, db)).resolves.toEqual({
+        id: "feedback_1",
+      });
+      expect(db.activityEntry.create).not.toHaveBeenCalled();
+      expect(db.announce).not.toHaveBeenCalled();
+    });
+
+    it("records an API token as the Actor, under the token's name", async () => {
+      const db = fakeDb(feedback, []);
+
+      await updateFeedbackTriage(
+        { ...byToken, assigneeId: undefined, awaitingReply: false },
+        db,
+      );
+
+      expect(db.activityEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: "feedback.reply_not_needed",
+          actorKind: "api",
+          actorTokenId: "token_1",
+          actorUserId: null,
+          actorName: "Release bot",
+        }),
+      });
+    });
+
+    it("refuses a User who is not a Member and ends nothing", async () => {
+      const db = fakeDb(feedback, [null]);
+
+      await expect(updateFeedbackTriage(dismiss, db)).rejects.toThrow(
+        ForbiddenError,
+      );
+      expect(db.feedback.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("ends nothing when a triage field beside it is refused", async () => {
+      const db = fakeDb(feedback, [caller, null]);
+
+      await expect(
+        updateFeedbackTriage({ ...dismiss, assigneeId: "member_2" }, db),
+      ).rejects.toThrow(AssigneeNotFoundError);
+      expect(db.feedback.updateMany).not.toHaveBeenCalled();
+      expect(db.announce).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("announcing feedback.updated", () => {
+    const bug = { id: "label_bug", name: "Bug" };
+    const checkout = { id: "label_checkout", name: "Checkout" };
+    const copy = { id: "label_copy", name: "Copy" };
+
+    it("announces an assignment with the Member ids before and after, and the Member who made it", async () => {
+      const db = fakeDb(
+        { ...feedback, assigneeId: "member_3", assignee: robin },
+        [caller, alex],
+      );
+
+      await updateFeedbackTriage(byMember, db);
+
+      expect(db.announce).toHaveBeenCalledTimes(1);
+      expect(db.announce).toHaveBeenCalledWith({
+        feedbackId: "feedback_1",
+        changedBy: { kind: "user", userId: "user_1", name: "Sam Lee" },
+        changes: { assignee: { from: "member_3", to: "member_2" } },
+      });
+    });
+
+    it("announces an API token under its name", async () => {
+      const db = fakeDb(feedback, [alex]);
+
+      await updateFeedbackTriage(byToken, db);
+
+      expect(db.announce).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changedBy: {
+            kind: "api",
+            apiTokenId: "token_1",
+            name: "Release bot",
+          },
+        }),
+      );
+    });
+
+    it("announces one write of several fields once, with only what changed", async () => {
+      const db = fakeDb(
+        {
+          ...feedback,
+          priority: 2,
+          dueDate: new Date("2026-12-20T00:00:00.000Z"),
+          labels: [{ label: copy }, { label: bug }],
+        },
+        [caller],
+        { organizationLabels: [bug, checkout, copy] },
+      );
+
+      await updateFeedbackTriage(
+        {
+          ...byMember,
+          assigneeId: undefined,
+          priority: "urgent",
+          // Unchanged: absent from `changes`.
+          dueDate: "2026-12-20",
+          labelIds: ["label_checkout", "label_bug"],
+          awaitingReply: false,
+        },
+        db,
+      );
+
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(db.announce).toHaveBeenCalledTimes(1);
+      expect(db.announce).toHaveBeenCalledWith({
+        feedbackId: "feedback_1",
+        changedBy: { kind: "user", userId: "user_1", name: "Sam Lee" },
+        changes: {
+          priority: { from: "medium", to: "urgent" },
+          labels: {
+            added: ["label_checkout"],
+            removed: ["label_copy"],
+            labelIds: ["label_bug", "label_checkout"],
+          },
+          awaitingReply: { from: true, to: false },
+        },
+      });
+      expect(
+        db.activityEntry.create.mock.calls.map(
+          (call) => (call[0] as { data: { type: string } }).data.type,
+        ),
+      ).toEqual([
+        "feedback.priority_changed",
+        "feedback.labels_changed",
+        "feedback.reply_not_needed",
+      ]);
+    });
+
+    it("announces the due date as YYYY-MM-DD, and its removal as null", async () => {
+      const db = fakeDb(
+        { ...feedback, dueDate: new Date("2026-12-20T00:00:00.000Z") },
+        [caller],
+      );
+
+      await updateFeedbackTriage(
+        { ...byMember, assigneeId: undefined, dueDate: null },
+        db,
+      );
+
+      expect(db.announce).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: { dueDate: { from: "2026-12-20", to: null } },
+        }),
+      );
+    });
+
+    it("announces nothing for a value the Feedback already has", async () => {
+      const db = fakeDb(
+        { ...feedback, assigneeId: "member_2", assignee: alex },
+        [caller],
+      );
+
+      await updateFeedbackTriage(byMember, db);
+
+      expect(db.announce).not.toHaveBeenCalled();
+    });
+
+    it("keeps the write when the announcement fails", async () => {
+      const db = fakeDb(feedback, [caller, alex], {
+        announce: () => Promise.reject(new Error("Inngest is down")),
+      });
+
+      await expect(updateFeedbackTriage(byMember, db)).resolves.toEqual({
+        id: "feedback_1",
+      });
+      expect(db.feedback.update).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -34,12 +34,9 @@ export async function getFeedback(
     throw new NotFoundError("Feedback not found");
   }
 
-  return toFeedbackRead(
-    feedback,
-    db,
-    isTranscriptionEnabled(),
+  return toFeedbackRead(feedback, db, isTranscriptionEnabled(), {
     attachmentUrlExpiresIn,
-  );
+  });
 }
 
 export type GetFeedbackOutput = Awaited<ReturnType<typeof getFeedback>>;

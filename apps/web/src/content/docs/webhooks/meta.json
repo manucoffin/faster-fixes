@@ -3,6 +3,7 @@
   "pages": [
     "overview",
     "events",
+    "payload-version-1",
     "verify-signatures",
     "no-code",
     "troubleshooting"

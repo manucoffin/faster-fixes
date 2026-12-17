@@ -18,12 +18,28 @@ export type StoredWebhookEndpoint = {
   disabledCause: string | null;
   /** The User who disabled it, null when not Disabled or when the User is gone. */
   disabledBy: { id: string; name: string } | null;
+  /**
+   * The API token that disabled it, null when not Disabled or disabled
+   * otherwise. `id` is null once the token is deleted; the name is a copy.
+   */
+  disabledByToken: { id: string | null; name: string } | null;
   /** Health: the start of the current failure streak, null when not failing. */
   failingSince: Date | null;
   /** Health: whether the "first failed Delivery" email went out for the streak. */
   failureEmailSent: boolean;
   createdAt: Date;
+  /** Moves on any write to the row, health included. */
+  updatedAt: Date;
 };
+
+/** The order of a page of endpoints, tie-broken by id. */
+export type WebhookEndpointPageSort = {
+  field: "createdAt" | "updatedAt";
+  direction: "asc" | "desc";
+};
+
+/** Where the previous page stopped: the last row's sort value and id. */
+export type WebhookEndpointPagePosition = { value: Date; id: string };
 
 /** What a new endpoint is stored with, its first Signing secret included. */
 export type NewWebhookEndpoint = {
@@ -34,13 +50,23 @@ export type NewWebhookEndpoint = {
   coversAllProjects: boolean;
   /** Empty when it covers every Project. */
   projectIds: string[];
-  createdById: string;
+  /** The shape of the body it receives, fixed for the endpoint's life. */
+  payloadVersion: number;
+  /** The Member who registered it; `null` through the API. */
+  createdById: string | null;
   createdAt: Date;
   /** The first Signing secret, already encrypted. */
   secretEncrypted: string;
 };
 
-/** What an edit replaces: the destination, never the secret nor the state. */
+/** Disabled on purpose, by a Member or an API token, with a copy of its name. */
+export type WebhookEndpointDisabling = {
+  disabledAt: Date;
+  disabledById: string | null;
+  disabledByToken: { id: string; name: string } | null;
+};
+
+/** What an edit replaces: the destination, never the secret. */
 export type WebhookEndpointChanges = {
   url: string;
   description: string | null;
@@ -48,6 +74,11 @@ export type WebhookEndpointChanges = {
   coversAllProjects: boolean;
   /** Replaces the chosen list. Empty when it covers every Project. */
   projectIds: string[];
+  /**
+   * Absent to leave the Disabled state; `enabled` clears it and resets the
+   * health fields, as `enableEndpoint` does.
+   */
+  state?: WebhookEndpointDisabling | "enabled";
 };
 
 /**
@@ -62,6 +93,16 @@ export type WebhookEndpointStore = {
   }): Promise<string | null>;
   /** Every endpoint of the Organization, Disabled ones included, oldest first. */
   listEndpoints(organizationId: string): Promise<StoredWebhookEndpoint[]>;
+  /**
+   * Up to `take` endpoints of the Organization after `after` in `sort`'s
+   * order, Disabled ones included.
+   */
+  listEndpointPage(input: {
+    organizationId: string;
+    sort: WebhookEndpointPageSort;
+    after: WebhookEndpointPagePosition | null;
+    take: number;
+  }): Promise<StoredWebhookEndpoint[]>;
   /** One endpoint by id, whatever its Organization, null when it does not exist. */
   findEndpoint(endpointId: string): Promise<StoredWebhookEndpoint | null>;
   /** The endpoint's Signing secrets, without their values. */
@@ -101,8 +142,9 @@ export type WebhookEndpointStore = {
    */
   createEndpoint(endpoint: NewWebhookEndpoint): Promise<StoredWebhookEndpoint>;
   /**
-   * Replaces the endpoint's destination and its chosen list together, or
-   * neither. Leaves the Signing secrets, the Disabled and the health fields.
+   * Replaces the endpoint's destination, its chosen list and, when `state`
+   * is given, its Disabled state together, or none of them. Leaves the
+   * Signing secrets, and the health fields unless it enables.
    */
   updateEndpoint(
     input: WebhookEndpointChanges & { endpointId: string },

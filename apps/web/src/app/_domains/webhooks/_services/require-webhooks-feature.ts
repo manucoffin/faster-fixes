@@ -1,4 +1,4 @@
-import { ForbiddenError } from "@/server/errors/domain-errors";
+import { WebhooksFeatureUnavailableError } from "../_helpers/webhook-refusal-errors";
 
 /**
  * Refuses an action a Plan without webhooks does not allow: every change but
@@ -9,6 +9,6 @@ export async function requireWebhooksFeature(
   hasWebhooksFeature: (organizationId: string) => Promise<boolean>,
 ) {
   if (!(await hasWebhooksFeature(organizationId))) {
-    throw new ForbiddenError("Webhooks are available on Pro and Agency.");
+    throw new WebhooksFeatureUnavailableError();
   }
 }

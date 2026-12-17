@@ -1,6 +1,6 @@
 import { ConflictError } from "@/server/errors/domain-errors";
 import type { WebhookRedeliveryRefusal } from "../_types/webhook-redelivery-refusal";
-import { getWebhookRedeliveryRefusalMessage } from "../_helpers/get-webhook-redelivery-refusal-message";
+import { getWebhookRedeliveryRefusalMessage } from "./get-webhook-redelivery-refusal-message";
 
 /**
  * A redelivery the Attempt service refused: the Delivery or its endpoint is

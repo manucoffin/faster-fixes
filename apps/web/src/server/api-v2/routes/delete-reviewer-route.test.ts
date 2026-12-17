@@ -148,7 +148,7 @@ describe("DELETE /api/v2/reviewers/{id}", () => {
         data: expect.objectContaining({ stopReason: "payload_deleted" }),
       }),
     );
-    expect(apiV2Prisma.webhookEvent.updateMany).toHaveBeenCalled();
+    expect(apiV2Prisma.webhookEventSnapshot.deleteMany).toHaveBeenCalled();
   });
 
   it("answers 404 for a Reviewer outside the token's Project coverage, and deletes nothing", async () => {
