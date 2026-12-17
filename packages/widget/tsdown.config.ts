@@ -56,8 +56,10 @@ const ATTACHMENTS_MAX_BYTES = 7_400;
 
 // The same rule for the conversation file the script loads the first time
 // the panel of the Reviewer's own Feedback opens. Set from its first measured
-// build, 5,894 bytes, plus a margin of about 10%.
-const CONVERSATION_MAX_BYTES = 6_500;
+// build, 5,894 bytes, plus a margin of about 10%. Raised to 9,000 for the
+// Replies under the card, at 8,214 bytes with their bubbles, their status
+// lines and their styles.
+const CONVERSATION_MAX_BYTES = 9_000;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
