@@ -1,0 +1,213 @@
+/**
+ * The seam the MCP connection tests go through: the app's authorization
+ * server on Better Auth's in-memory adapter, the discovery documents and
+ * `/api/mcp`, behind one `fetch` that routes like the app. No server, no
+ * network, no database: a client's metadata document is injected.
+ *
+ * Test-only module: nothing under `src/` imports it at runtime. A test file
+ * that reaches `/api/mcp` mocks `@workspace/db` before importing it.
+ */
+
+import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
+import { getAuthTables } from "@better-auth/core/db";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { memoryAdapter } from "better-auth/adapters/memory";
+
+import type { AuthenticateMcpCaller } from "../api-v2/mcp/authenticate-mcp-caller";
+import { createMcpApp } from "../api-v2/mcp/create-mcp-app";
+import { createMcpDiscoveryHandlers } from "./mcp-discovery";
+import { readMcpSignIn } from "./mcp-sign-in";
+import {
+  MCP_AUTHORIZATION_SERVER_DISABLED_PATHS,
+  mcpAuthorizationServerPlugins,
+} from "./plugins/mcp-authorization-server";
+
+export const TEST_BASE_URL = "https://app.test";
+
+/** The address Claude Code sends as its `client_id`. */
+export const CLAUDE_CODE_CLIENT_ID =
+  "https://claude.ai/oauth/claude-code-client-metadata";
+
+/** The document Claude Code serves at its `client_id`. */
+export const CLAUDE_CODE_CLIENT_DOCUMENT = {
+  client_id: CLAUDE_CODE_CLIENT_ID,
+  client_name: "Claude Code",
+  client_uri: "https://claude.ai",
+  redirect_uris: ["http://localhost/callback", "http://127.0.0.1/callback"],
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  token_endpoint_auth_method: "none",
+};
+
+type MemoryDatabase = Record<string, Record<string, unknown>[]>;
+
+/** Answers each client document it holds, and `404` for any other address. */
+function fetchFromDocuments(
+  documents: Record<string, unknown>,
+): ClientMetadataResourceFetch {
+  return (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const document = documents[url];
+    if (!document) return new Response(null, { status: 404 });
+    return Response.json(document, {
+      headers: { "Cache-Control": "max-age=300" },
+    });
+  };
+}
+
+/**
+ * Builds the authorization server of `baseUrl` with its own empty memory,
+ * and the `fetch` a scripted client talks to. With a base URL that offers no
+ * sign-in, the plugins are left out, as in production.
+ */
+export function createScriptedMcpServer({
+  baseUrl = TEST_BASE_URL,
+  clientDocuments = { [CLAUDE_CODE_CLIENT_ID]: CLAUDE_CODE_CLIENT_DOCUMENT },
+  authenticate = async () => null,
+  database = {},
+}: {
+  baseUrl?: string;
+  clientDocuments?: Record<string, unknown>;
+  authenticate?: AuthenticateMcpCaller;
+  /** Rows already stored, by model, to start from a given state. */
+  database?: MemoryDatabase;
+} = {}) {
+  const signIn = readMcpSignIn(baseUrl);
+  const options = {
+    baseURL: baseUrl,
+    secret: "scripted-mcp-client-secret-of-at-least-32-chars",
+    emailAndPassword: { enabled: true },
+    disabledPaths: signIn ? MCP_AUTHORIZATION_SERVER_DISABLED_PATHS : [],
+    plugins: signIn
+      ? mcpAuthorizationServerPlugins({
+          signIn,
+          fetchClientMetadataResource: fetchFromDocuments(clientDocuments),
+        })
+      : [],
+    telemetry: { enabled: false },
+    logger: { disabled: true },
+  } satisfies BetterAuthOptions;
+
+  // The memory adapter refuses a model it has no table for.
+  const db: MemoryDatabase = database;
+  for (const table of Object.values(getAuthTables(options))) {
+    db[table.modelName] ??= [];
+  }
+  const auth = betterAuth({ ...options, database: memoryAdapter(db) });
+
+  const discovery = createMcpDiscoveryHandlers(signIn ? auth : null, signIn);
+  const mcpApp = createMcpApp(authenticate, () => signIn);
+
+  /** Routes a request as the app does, by path. */
+  async function appFetch(input: string | URL | Request, init?: RequestInit) {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/.well-known/oauth-protected-resource")) {
+      return discovery.protectedResource(request);
+    }
+    if (path === "/.well-known/oauth-authorization-server/api/auth") {
+      return discovery.authorizationServer(request);
+    }
+    if (path.startsWith("/api/auth/")) return auth.handler(request);
+    if (path === "/api/mcp") return mcpApp.fetch(request);
+    return new Response(null, { status: 404 });
+  }
+
+  return { auth, db, fetch: appFetch, signIn };
+}
+
+export type ScriptedMcpServer = ReturnType<typeof createScriptedMcpServer>;
+
+/** Signs a User up, and answers the `Cookie` header of their session. */
+export async function signUp(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  { email = "alex@acme.test", name = "Alex Martin" } = {},
+) {
+  const response = await server.fetch(
+    `${TEST_BASE_URL}/api/auth/sign-up/email`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: TEST_BASE_URL },
+      body: JSON.stringify({ email, name, password: "a-long-password" }),
+    },
+  );
+  if (!response.ok) throw new Error(`Sign-up answered ${response.status}`);
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+}
+
+/**
+ * The authorization request a client sends after discovery: PKCE `S256`, the
+ * resource, and a loopback redirect, as Claude Code sends them.
+ */
+export function authorizationRequestUrl(params: Record<string, string> = {}) {
+  const url = new URL(`${TEST_BASE_URL}/api/auth/oauth2/authorize`);
+  url.search = new URLSearchParams({
+    response_type: "code",
+    client_id: CLAUDE_CODE_CLIENT_ID,
+    redirect_uri: "http://localhost:5555/callback",
+    scope: "feedbacks:read offline_access",
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256",
+    state: "state-1",
+    resource: `${TEST_BASE_URL}/api/mcp`,
+    ...params,
+  }).toString();
+  return url;
+}
+
+/** The `resource_metadata` a `WWW-Authenticate` challenge names. */
+export function readResourceMetadataUrl(challenge: string | null) {
+  return challenge?.match(/resource_metadata="([^"]+)"/)?.[1] ?? null;
+}
+
+/**
+ * The address of an issuer's authorization server document (RFC 8414): the
+ * well-known path goes between the origin and the issuer's own path.
+ */
+export function authorizationServerMetadataUrl(issuer: string) {
+  const url = new URL(issuer);
+  return `${url.origin}/.well-known/oauth-authorization-server${url.pathname.replace(/\/$/, "")}`;
+}
+
+/**
+ * What an MCP client does first: call `/api/mcp` with no credential, follow
+ * the challenge to the protected resource document, and from it to the
+ * authorization server document.
+ */
+export async function discover(server: Pick<ScriptedMcpServer, "fetch">) {
+  const challenge = await server.fetch(`${TEST_BASE_URL}/api/mcp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {},
+    }),
+  });
+  const resourceMetadataUrl = readResourceMetadataUrl(
+    challenge.headers.get("WWW-Authenticate"),
+  );
+  if (!resourceMetadataUrl) return { challenge };
+
+  const resourceMetadata = (await (
+    await server.fetch(resourceMetadataUrl)
+  ).json()) as {
+    resource: string;
+    authorization_servers: string[];
+    scopes_supported?: string[];
+  };
+  const [issuer] = resourceMetadata.authorization_servers;
+  if (!issuer) return { challenge, resourceMetadata };
+
+  const authorizationServer = (await (
+    await server.fetch(authorizationServerMetadataUrl(issuer))
+  ).json()) as Record<string, unknown>;
+  return { challenge, resourceMetadata, authorizationServer };
+}
