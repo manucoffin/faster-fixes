@@ -33,7 +33,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 132,000 for the conversation panel, at 131,230 bytes with the
 // loader of the conversation file, the choice between the panel and the
 // popover, and the panel's five labels; the panel itself lives in that file.
-const IIFE_MAX_BYTES = 132_000;
+// Raised to 132,500 for Edit and Delete in the panel, at 132,052 bytes with
+// the edit and the deletion shared by the popover and the panel, and the
+// removable chips lent to the conversation file rather than carried twice.
+const IIFE_MAX_BYTES = 132_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
@@ -60,8 +63,9 @@ const ATTACHMENTS_MAX_BYTES = 7_400;
 // Replies under the card, at 8,214 bytes with their bubbles, their status
 // lines and their styles. Raised to 11,200 for the reply field, at 10,181
 // bytes with the field, "Send reply", the unsent text kept per Feedback and
-// the failed line.
-const CONVERSATION_MAX_BYTES = 11_200;
+// the failed line. Raised to 14,500 for Edit and Delete in the card, at
+// 13,240 bytes with the edit, the confirmation and their rules.
+const CONVERSATION_MAX_BYTES = 14_500;
 
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
