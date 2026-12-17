@@ -44,7 +44,11 @@ import packageJson from "./package.json" with { type: "json" };
 // 135,291 bytes with the visitor operation, the Reviewer creation, the
 // identity read from the config and the list read without a token, with room
 // for small fixes; the name field and the held files raise it again.
-const IIFE_MAX_BYTES = 136_500;
+// Raised to 138,500 for the name a visitor gives with their first Feedback,
+// at 137,563 bytes with the name field, the line on who reads, their four
+// labels and styles, and the Reviewer created before the Feedback, with room
+// for small fixes; the held files raise it again.
+const IIFE_MAX_BYTES = 138_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
