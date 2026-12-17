@@ -148,8 +148,9 @@ export function mountWidget({
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
 
-  // Read at mount: a visitor is asked their name until their first Submit.
-  const reviewerToken = reviewer.token;
+  // Read at mount: a visitor is asked their name until their first Feedback.
+  const visitor =
+    reviewer.token === null ? { identity: reviewer, sharedReview } : null;
 
   // The token every write sends. A visitor's Feedback are never their own, so
   // only submitting the comment form reaches this without one.
@@ -720,7 +721,7 @@ export function mountWidget({
       },
     },
     attachments,
-    reviewerToken === null ? { identity: reviewer, sharedReview } : null,
+    visitor,
   );
 
   const list = createFeedbackList(
@@ -770,7 +771,9 @@ export function mountWidget({
     shadow,
     options,
     client,
-    reviewerToken,
+    reviewer,
+    visitor,
+    openOrigin,
     loadRecorder,
     offer: narratedRecording,
     takesPart: narratedTakesPart,

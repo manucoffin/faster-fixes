@@ -7,6 +7,7 @@ import type { AttachmentTray } from "./attachments/contract.js";
 import { createIcon } from "./icons.js";
 import { canSubmitComment } from "./visitor-identity.js";
 import type { ReviewerIdentity } from "./visitor-identity.js";
+import { createVisitorNameField } from "./visitor-name-field.js";
 import {
   anchorBelow,
   createActionButton,
@@ -85,25 +86,11 @@ export function createCommentPopover(
   );
   formActions.append(cancelButton, submitButton);
 
-  const nameField = document.createElement("div");
-  nameField.className = "visitor-name";
-  const nameInput = document.createElement("input");
-  nameInput.type = "text";
-  nameInput.className = "textarea visitor-name-input";
-  nameInput.setAttribute("part", "name-input");
-  nameInput.required = true;
-  nameInput.maxLength = 50;
-  nameInput.autocomplete = "name";
-  nameInput.placeholder = labels.visitorName;
-  nameInput.setAttribute("aria-label", labels.visitorName);
-  const readersLine = document.createElement("p");
-  readersLine.className = "visitor-readers";
-  readersLine.id = "ff-visitor-readers";
-  readersLine.textContent = visitor?.sharedReview
-    ? labels.visibleToEveryone
-    : labels.visibleToTeam;
-  nameInput.setAttribute("aria-describedby", readersLine.id);
-  nameField.append(nameInput, readersLine);
+  const { element: nameField, input: nameInput } = createVisitorNameField(
+    document,
+    labels,
+    { sharedReview: visitor?.sharedReview ?? false, id: "ff-visitor-readers" },
+  );
   form.append(textarea, formActions);
 
   let tray: AttachmentTray | null = null;

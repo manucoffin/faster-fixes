@@ -67,8 +67,7 @@ export function createWidget(input: CreateWidgetOptions): Widget {
     storage: () => window.localStorage,
   });
   const part = {
-    // A visitor has no identity to send a narrated Recording under yet.
-    enabled: result.options.narratedRecording && reviewerToken !== null,
+    enabled: result.options.narratedRecording,
     client,
     browser: readBrowserCapabilities(window),
   };
