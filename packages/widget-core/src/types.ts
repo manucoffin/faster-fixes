@@ -23,6 +23,12 @@ export type WidgetConfig = {
    * server older than the feature, which means not offered.
    */
   attachmentsOffered?: boolean;
+  /**
+   * Whether the server reads and posts the Replies of a Reviewer's own
+   * Feedback. Absent from a server older than the feature, which means not
+   * offered.
+   */
+  conversationOffered?: boolean;
 };
 
 /** A file a Reviewer attached to a Feedback, as the Widget API returns it. */
@@ -72,6 +78,34 @@ export type FeedbackItem = {
 
 export type FeedbackListResponse = {
   feedback: FeedbackItem[];
+};
+
+/** Who wrote a Reply: the team, or the Reviewer of the Feedback. */
+export type ReplyAuthor = {
+  kind: "team" | "reviewer";
+  name: string;
+};
+
+/** A Reply under a Reviewer's own Feedback, as the Widget API returns it. */
+export type Reply = {
+  id: string;
+  /** Markdown, empty when the Reply is made of files alone. */
+  body: string;
+  author: ReplyAuthor;
+  createdAt: string;
+  /** Absent when the Reply has none. */
+  attachments?: FeedbackAttachment[];
+};
+
+export type ReplyListResponse = {
+  /** Oldest first. */
+  replies: Reply[];
+};
+
+/** A Reply to post: a text, the ids of uploaded Attachments, or both. */
+export type CreateReplyData = {
+  body?: string;
+  attachments?: string[];
 };
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
@@ -302,4 +336,22 @@ export type FeedbackClient = {
     upload: AttachmentUpload,
     reviewerToken: string,
   ): Promise<FeedbackAttachment>;
+  /**
+   * Optional so a client injected before the conversation existed, such as
+   * the marketing demo's, keeps compiling: the Widget offers no conversation
+   * when it is absent. Rejects when the Feedback is not the Reviewer's own.
+   */
+  getReplies?(
+    feedbackId: string,
+    reviewerToken: string,
+  ): Promise<ReplyListResponse>;
+  /**
+   * Optional for the same reason as `getReplies`. Resolves with the Reply the
+   * server stored.
+   */
+  createReply?(
+    feedbackId: string,
+    data: CreateReplyData,
+    reviewerToken: string,
+  ): Promise<Reply>;
 };

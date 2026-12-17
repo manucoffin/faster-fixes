@@ -263,6 +263,9 @@ export const DIAGNOSTICS_REDACT_PARAMS = [
   "jwt",
 ] as const;
 
+/** The longest Reply text the server takes, in characters. */
+export const REPLY_BODY_MAX_LENGTH = 10_000;
+
 /** Custom metadata keeps at most 50 keys; later keys are dropped in declared order. */
 export const CUSTOM_METADATA_MAX_KEYS = 50;
 /** Custom metadata keys longer than 40 characters are truncated. */

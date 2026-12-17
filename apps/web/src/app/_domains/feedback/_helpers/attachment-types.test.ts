@@ -1,6 +1,7 @@
 import {
   ATTACHMENT_EXTENSIONS_BY_TYPE as WIDGET_EXTENSIONS_BY_TYPE,
   ATTACHMENTS_PER_PARENT as WIDGET_ATTACHMENTS_PER_PARENT,
+  REPLY_BODY_MAX_LENGTH,
   WIDGET_ATTACHMENT_MAX_SIZE as WIDGET_MAX_SIZE,
 } from "@fasterfixes/core";
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import {
   attachmentFileErrors,
   WIDGET_ATTACHMENT_MAX_SIZE,
 } from "./attachment-types";
+import { COMMENT_BODY_MAX_LENGTH } from "./comment-visibility";
 
 const fields = (errors: ReturnType<typeof attachmentFileErrors>) =>
   errors.map(({ field, code }) => `${field}:${code}`);
@@ -131,5 +133,10 @@ describe("the Widget's copy of the closed list", () => {
   it("has the server's caps", () => {
     expect(WIDGET_MAX_SIZE).toBe(WIDGET_ATTACHMENT_MAX_SIZE);
     expect(WIDGET_ATTACHMENTS_PER_PARENT).toBe(ATTACHMENTS_PER_PARENT);
+  });
+
+  // The reply field of the Widget stops where the server refuses a Reply.
+  it("has the server's length of a Reply", () => {
+    expect(REPLY_BODY_MAX_LENGTH).toBe(COMMENT_BODY_MAX_LENGTH);
   });
 });

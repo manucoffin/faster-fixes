@@ -11,11 +11,11 @@ type GetReviewerFeedbackInput = {
 };
 
 /**
- * One Feedback of a Project, read before the widget edits, deletes or attaches
- * to it. Only the Feedback's own Reviewer may act on it, whatever its Status.
- * With Shared review on, another active Reviewer of the Project is refused;
- * with it off, they are told the Feedback does not exist, exactly as for an
- * unknown id, and so is everyone about an imported Feedback.
+ * One Feedback of a Project, read before the widget edits, deletes, attaches
+ * to it or reads and posts its Replies. Only the Feedback's own Reviewer may
+ * act on it, whatever its Status, and an imported Feedback is nobody's own.
+ * With Shared review on, anyone else is refused; with it off, they are told
+ * the Feedback does not exist, exactly as for an unknown id.
  */
 export async function getReviewerFeedback({
   feedbackId,
@@ -34,11 +34,13 @@ export async function getReviewerFeedback({
     throw notFound;
   }
 
-  if (!sharedReview && !isVisibleToReviewerAlone(feedback, reviewerId)) {
+  const own = isReviewersOwn(feedback, reviewerId);
+
+  if (!sharedReview && !own) {
     throw notFound;
   }
 
-  if (feedback.reviewerId !== reviewerId) {
+  if (!own) {
     throw new ForbiddenError("Feedback belongs to another reviewer");
   }
 
@@ -47,7 +49,7 @@ export async function getReviewerFeedback({
 
 // An import may attribute its Feedback to a Widget Reviewer of the same name,
 // so the origin is checked as well as the Reviewer.
-function isVisibleToReviewerAlone(
+function isReviewersOwn(
   feedback: { reviewerId: string; origin: string },
   reviewerId: string,
 ) {
