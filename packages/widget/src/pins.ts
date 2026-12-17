@@ -21,7 +21,10 @@ export type PinLayer = {
   /** One pin per item; a pin already on screen for an id is kept and updated. */
   render: (items: FeedbackItem[]) => void;
   setShown: (shown: boolean) => void;
-  /** The pin on screen for an item, or null when the item has none. */
+  /**
+   * The pin on screen for an item, or null when the item has none or its pin
+   * is hidden because its element is not on the page.
+   */
   pinOf: (id: string) => HTMLElement | null;
   /**
    * Keeps the active item's element outlined, or its area drawn, and its pin
@@ -284,7 +287,8 @@ export function createPinLayer(
       retryTimers = RETRY_DELAYS.map((delay) => setTimeout(update, delay));
     },
     pinOf(id) {
-      return pins.find(({ item }) => item.id === id)?.element ?? null;
+      const element = pins.find(({ item }) => item.id === id)?.element;
+      return element && !element.hidden ? element : null;
     },
     setShown(shown) {
       layer.hidden = !shown;

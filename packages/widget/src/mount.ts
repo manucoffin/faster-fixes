@@ -481,7 +481,12 @@ export function mountWidget({
     const pinOf = () => (state.current.showPins ? pinLayer.pinOf(id) : null);
     const surface = decideLinkedSurface(item, {
       panelOffered: loadConversation !== null,
-      hasPin: pinOf() !== null,
+      // Whether the item is pinned on this page, its Pin possibly still hidden
+      // while its element renders: the Pin on screen is read after the delay.
+      hasPin:
+        state.current.showPins &&
+        item !== undefined &&
+        isOpenOnPage(item, window.location.href),
     });
     if (!item || surface === "unavailable") {
       notice.show();
@@ -520,6 +525,15 @@ export function mountWidget({
     openFeedback(item, () => {
       if (pin) {
         openPinPopover(item, pin);
+        return;
+      }
+      // A row of an open item whose element is gone: its Pin is hidden.
+      if (
+        state.current.showPins &&
+        list.isOpen &&
+        isOpenOnPage(item, window.location.href)
+      ) {
+        openListPopover(item);
         return;
       }
       closePanel();
