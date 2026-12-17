@@ -6,6 +6,7 @@ import {
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
+import { ExtraOriginsRefusedError } from "@/app/_domains/project";
 import { JiraReauthRequiredError } from "@/app/_domains/integration/_services/jira/jira-errors";
 import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
@@ -35,6 +36,12 @@ const testRouter = router({
   }),
   jira: publicProcedure.query(() => {
     throw new JiraReauthRequiredError("jira_installation_1");
+  }),
+  extraOrigins: publicProcedure.query(() => {
+    throw new ExtraOriginsRefusedError([
+      { index: 0, entry: "*.vercel.app", reason: "wildcard_too_broad" },
+      { index: 2, entry: "app.acme.com", reason: "covered_by_domain" },
+    ]);
   }),
 });
 
@@ -170,5 +177,21 @@ describe("the error formatter next to the mapping middleware", () => {
     expect(body.error.json.message).toBe(
       "The Jira connection needs to be re-authorized.",
     );
+  });
+
+  it("names each refused Extra origin with its index and reason", async () => {
+    const { status, body } = await fetchProcedure("extraOrigins");
+
+    expect(status).toBe(400);
+    expect(body.error.json.data.extraOriginRefusals).toEqual([
+      { index: 0, entry: "*.vercel.app", reason: "wildcard_too_broad" },
+      { index: 2, entry: "app.acme.com", reason: "covered_by_domain" },
+    ]);
+  });
+
+  it("carries no Extra origin refusal on any other failure", async () => {
+    const { body } = await fetchProcedure("missing");
+
+    expect(body.error.json.data.extraOriginRefusals).toBeNull();
   });
 });
