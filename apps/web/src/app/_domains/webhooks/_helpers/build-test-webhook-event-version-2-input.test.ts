@@ -73,6 +73,7 @@ describe("buildTestWebhookEventVersion2Input", () => {
     expect(payload.actor).toEqual({
       type: "user",
       user: { id: "member_sample", name: "Sample Member" },
+      client: null,
     });
     expect(payload.data.feedback.status).toBe("in_progress");
     expect(payload.data.previous_status).toBe("new");
@@ -84,6 +85,7 @@ describe("buildTestWebhookEventVersion2Input", () => {
     expect(payload.actor).toEqual({
       type: "user",
       user: { id: "member_sample", name: "Sample Member" },
+      client: null,
     });
     expect(payload.data).toMatchObject({
       changes: {

@@ -355,6 +355,16 @@ A self-hosted instance also differs from the cloud in two ways: plain `http://` 
 
 Each Delivery runs as an Inngest function. On an Inngest Cloud Free account, webhooks and Integrations share the account's concurrent slots, so a slow or unreachable endpoint can delay Integration jobs, and a busy Integration can delay Deliveries. Nothing is dropped: work waits for a free slot. A paid Inngest plan or a self-hosted Inngest server lifts the limit. The bundled Inngest server of the [Docker Compose](#docker-compose) setup is not concerned.
 
+### MCP connections
+
+[MCP connections](/docs/concepts/mcp-connections) let a Member sign in from Claude Code, a Claude app or VS Code instead of using an API token. They need no setting and no variable: an upgrade is enough.
+
+- **HTTPS or `localhost`.** Signing in is offered when `BETTER_AUTH_URL` is an `https://` address, or `http://localhost`. On plain HTTP elsewhere, the MCP server answers API tokens only: its discovery documents answer `404`, a call without a token gets a plain `401`, and Integrations shows no MCP connections section.
+- **An outgoing request to the client's domain.** A client is known by a document it publishes on its own domain, such as `claude.ai`. The instance fetches it over HTTPS when a Member connects, so it must reach the internet. A document on a private address is refused.
+- **A hosted client needs a public instance.** A Claude app connects from its own servers, so the instance must be reachable from the internet. Claude Code and VS Code connect from your machine, and only need to reach the instance from there.
+
+Where neither is possible, use an [API token](/docs/mcp/setup#connect-with-an-api-token).
+
 ## 4. Run migrations
 
 From the repo root, with `DATABASE_URL` set to your production database:

@@ -56,6 +56,18 @@ importers:
 
   apps/web:
     dependencies:
+      "@better-auth/cimd":
+        specifier: 1.7.18
+        version: 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/oauth-provider@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5)))(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))
+      "@better-auth/core":
+        specifier: 1.7.18
+        version: 1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)
+      "@better-auth/mcp":
+        specifier: 1.7.18
+        version: 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))
+      "@better-auth/oauth-provider":
+        specifier: 1.7.18
+        version: 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))
       "@better-auth/stripe":
         specifier: ^1.7.18
         version: 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))(stripe@20.2.0(@types/node@20.19.25))
@@ -1536,6 +1548,17 @@ packages:
       "@types/react":
         optional: true
 
+  "@better-auth/cimd@1.7.18":
+    resolution:
+      {
+        integrity: sha512-Oln0ZIQwkzqCGjMJpP0RSBjYvrS4APozUpPfUVIuIdhTAepAprp4VWu1WlLCs0gFHhsJlq3QjlFfv80W/lJ/IA==,
+      }
+    peerDependencies:
+      "@better-auth/core": ^1.7.18
+      "@better-auth/oauth-provider": ^1.7.18
+      better-auth: ^1.7.18
+      better-call: 1.4.5
+
   "@better-auth/core@1.7.18":
     resolution:
       {
@@ -1579,6 +1602,16 @@ packages:
       kysely:
         optional: true
 
+  "@better-auth/mcp@1.7.18":
+    resolution:
+      {
+        integrity: sha512-72NkYPS72oOk78BPZEe7oTHndyayNNhq5neOBiEvolq3tZbwgL88XzQXoLh6V6ITzsc4Q7KiSMbkWO4hjbqPgg==,
+      }
+    peerDependencies:
+      "@better-auth/core": ^1.7.18
+      better-auth: ^1.7.18
+      better-call: 1.4.5
+
   "@better-auth/memory-adapter@1.7.18":
     resolution:
       {
@@ -1600,6 +1633,18 @@ packages:
     peerDependenciesMeta:
       mongodb:
         optional: true
+
+  "@better-auth/oauth-provider@1.7.18":
+    resolution:
+      {
+        integrity: sha512-NIO57w5+Z0HRsPEXDkt5PxZ1FcVltY815tmoRzqgfwJ9HFAI1Bm3vfMj2MFFVJF6FIqtutJHEghwgaokG2dIRA==,
+      }
+    peerDependencies:
+      "@better-auth/core": ^1.7.18
+      "@better-auth/utils": ^0.4.2 || ^0.5.0
+      "@better-fetch/fetch": 1.3.3
+      better-auth: ^1.7.18
+      better-call: 1.4.5
 
   "@better-auth/prisma-adapter@1.7.18":
     resolution:
@@ -18411,6 +18456,13 @@ snapshots:
     optionalDependencies:
       "@types/react": 19.3.0
 
+  "@better-auth/cimd@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/oauth-provider@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5)))(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))":
+    dependencies:
+      "@better-auth/core": 1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)
+      "@better-auth/oauth-provider": 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))
+      better-auth: 1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8)
+      better-call: 1.4.5(zod@4.6.5)
+
   "@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)":
     dependencies:
       "@better-auth/utils": 0.5.1
@@ -18438,6 +18490,17 @@ snapshots:
     optionalDependencies:
       kysely: 0.29.8
 
+  "@better-auth/mcp@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))":
+    dependencies:
+      "@better-auth/core": 1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)
+      "@better-auth/oauth-provider": 1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))
+      better-auth: 1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8)
+      better-call: 1.4.5(zod@4.6.5)
+      jose: 6.2.16
+    transitivePeerDependencies:
+      - "@better-auth/utils"
+      - "@better-fetch/fetch"
+
   "@better-auth/memory-adapter@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)":
     dependencies:
       "@better-auth/core": 1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)
@@ -18449,6 +18512,16 @@ snapshots:
       "@better-auth/utils": 0.5.1
     optionalDependencies:
       mongodb: 6.21.0(socks@2.8.6)
+
+  "@better-auth/oauth-provider@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8))(better-call@1.4.5(zod@4.6.5))":
+    dependencies:
+      "@better-auth/core": 1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5)
+      "@better-auth/utils": 0.5.1
+      "@better-fetch/fetch": 1.3.3
+      better-auth: 1.7.18(67e4c8cdf0b1b94f57cb5531dc99b4f8)
+      better-call: 1.4.5(zod@4.6.5)
+      jose: 6.2.16
+      zod: 4.6.5
 
   "@better-auth/prisma-adapter@1.7.18(@better-auth/core@1.7.18(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.5(zod@4.6.5))(jose@6.2.16)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@prisma/client@7.2.0(prisma@7.2.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(typescript@5.9.3))(prisma@7.2.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3))":
     dependencies:

@@ -228,6 +228,7 @@ describe("createFeedbackBatch", () => {
               actorTokenId: "token_1",
               actorTracker: null,
               actorName: "Migration script",
+              actorClientName: null,
               createdAt: undefined,
             },
           },

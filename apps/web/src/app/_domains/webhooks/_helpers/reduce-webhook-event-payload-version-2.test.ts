@@ -107,7 +107,11 @@ function commentPayloadWith(sizes: Sizes & { commentBody?: string }) {
     feedback_id: "feedback_1",
     visibility: "internal",
     body: commentBody,
-    author: { type: "user", user: { id: "member_1", name: "Alex Martin" } },
+    author: {
+      type: "user",
+      user: { id: "member_1", name: "Alex Martin" },
+      client: null,
+    },
     attachments: [],
     edited_at: null,
     notified_at: null,

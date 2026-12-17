@@ -3,7 +3,15 @@
  * Feedback's state receives one from its caller and never infers it.
  */
 export type Actor =
-  | { kind: "user"; userId: string }
+  | {
+      kind: "user";
+      userId: string;
+      /**
+       * The MCP client the Member acted through, such as "Claude Code";
+       * absent for a change made in the dashboard.
+       */
+      clientName?: string;
+    }
   | { kind: "reviewer"; reviewerId: string }
   | { kind: "api"; apiTokenId: string }
   | { kind: "tracker"; tracker: "github" | "linear" | "jira" | "trello" }

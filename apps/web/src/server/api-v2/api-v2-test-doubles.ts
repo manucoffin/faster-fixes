@@ -71,7 +71,7 @@ export const apiV2Prisma = {
     update: vi.fn(),
   },
   activityEntry: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
-  user: { findMany: vi.fn() },
+  user: { findMany: vi.fn(), findUnique: vi.fn() },
   attachment: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -310,6 +310,7 @@ export function resetApiV2Doubles() {
   apiV2Prisma.reviewer.findMany.mockResolvedValue([]);
   apiV2Prisma.activityEntry.findMany.mockResolvedValue([]);
   apiV2Prisma.user.findMany.mockResolvedValue([]);
+  apiV2Prisma.user.findUnique.mockResolvedValue(null);
   apiV2Prisma.agentToken.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
@@ -589,7 +590,13 @@ type CommentRowOverrides = {
 
 /** Who wrote a Comment row, and whether the record behind them still exists. */
 type CommentRowAuthor =
-  | { kind: "user"; id: string | null; name: string; isMember: boolean }
+  | {
+      kind: "user";
+      id: string | null;
+      name: string;
+      isMember: boolean;
+      clientName?: string;
+    }
   | { kind: "reviewer"; id: string; name: string }
   | { kind: "api"; id: string | null; name: string };
 
@@ -624,6 +631,8 @@ export function commentRow(
     authorKind: author.kind,
     // The copy kept at writing: what is shown once the record is gone.
     authorName: `${author.name} (kept)`,
+    authorClientName:
+      author.kind === "user" ? (author.clientName ?? null) : null,
     authorUserId: author.kind === "user" ? author.id : null,
     authorReviewerId: author.kind === "reviewer" ? author.id : null,
     authorTokenId: author.kind === "api" ? author.id : null,
@@ -852,11 +861,19 @@ export function fakeCommentTable(feedbackProjects: Record<string, string>) {
           feedbackId,
           visibility: data.visibility as "internal" | "reviewer",
           createdAt: now,
-          author: {
-            kind: "api",
-            id: (data.authorTokenId as string | null) ?? null,
-            name: data.authorName as string,
-          },
+          author:
+            data.authorKind === "user"
+              ? {
+                  kind: "user",
+                  id: data.authorUserId as string,
+                  name: data.authorName as string,
+                  isMember: true,
+                }
+              : {
+                  kind: "api",
+                  id: (data.authorTokenId as string | null) ?? null,
+                  name: data.authorName as string,
+                },
         }),
         body: data.body as string,
         authorName: data.authorName as string,
@@ -1726,7 +1743,12 @@ export function fakeWebhookDeliveryTable(
 
 /** Who made the change an Activity entry records, as stored. */
 type ActivityRowActor =
-  | { kind: "user"; userId: string | null; name: string }
+  | {
+      kind: "user";
+      userId: string | null;
+      name: string;
+      clientName?: string;
+    }
   | { kind: "reviewer"; reviewerId: string | null; name: string }
   | { kind: "api"; tokenId: string | null; name: string }
   | { kind: "tracker"; tracker: string; name: string }
@@ -1765,6 +1787,7 @@ export function activityEntryRow(
     actorTokenId: actor.kind === "api" ? actor.tokenId : null,
     actorTracker: actor.kind === "tracker" ? actor.tracker : null,
     actorName: actor.name,
+    actorClientName: actor.kind === "user" ? (actor.clientName ?? null) : null,
     feedback: {
       projectId,
       project: { id: projectId, name: `Project ${projectId}` },

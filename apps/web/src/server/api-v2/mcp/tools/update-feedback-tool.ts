@@ -22,7 +22,7 @@ export function holdsFeedbackWrite(caller: McpCaller) {
 export const updateFeedbackTool = defineMcpTool({
   name: "update_feedback",
   description: [
-    "Changes a Feedback: sets its Status, says that no reply is needed with `awaiting_reply: false`, and triages it with `assignee`, `labels`, `priority` and `due_date`. Each change is attributed to the API token in the Activity.",
+    "Changes a Feedback: sets its Status, says that no reply is needed with `awaiting_reply: false`, and triages it with `assignee`, `labels`, `priority` and `due_date`. The Activity attributes each change to the API token, or to the Member who connected the client.",
     "Set `in_progress` when you start working on a fix and `resolved` when it is done. A resolution can be emailed to the Reviewer; `notify: false` keeps it silent.",
     "`labels` replaces the whole list of Labels: send the ones to keep with the one to add. The arguments are checked together: one faulty argument changes nothing.",
     "Answers the Feedback's `id`, `status`, `awaiting_reply`, `assignee`, `labels`, `priority` and `due_date`.",

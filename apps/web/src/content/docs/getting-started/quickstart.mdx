@@ -81,14 +81,15 @@ In practice, share the review link with your actual clients so they can leave fe
 
 ## 4. Connect your AI coding agent
 
-Create an API token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). Then connect your agent to the MCP server's URL with that token. For Claude Code:
+Add the MCP server's URL to your agent, then sign in from the browser it opens and choose what it may do. For Claude Code:
 
 ```bash
-claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp \
-  --header "Authorization: Bearer ff_api_xxx"
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp
 ```
 
-See the [MCP setup guide](/docs/mcp/setup) for other clients (Cursor, VS Code, Windsurf, Codex, Gemini CLI, Zed), the stdio bridge, and how to set a default Project.
+Then run `/mcp` in Claude Code to sign in. The agent acts as you: see [MCP connections](/docs/concepts/mcp-connections).
+
+See the [MCP setup guide](/docs/mcp/setup) for the Claude apps and VS Code, an API token for the clients that cannot sign in (Cursor, Windsurf, Codex, Gemini CLI, Zed) and for CI, the stdio bridge, and how to set a default Project.
 
 ---
 

@@ -8,7 +8,7 @@ import {
   type GetFeedbackOutput,
 } from "@/app/_domains/feedback";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import { AttachmentSchema, serializeAttachment } from "./attachment-schema";
 
@@ -431,10 +431,10 @@ export function serializeFeedback(
   };
 }
 
-/** `serializeFeedback` for what `apiToken` may read. */
-export function feedbackSerializerFor(apiToken: AuthenticatedApiToken) {
+/** `serializeFeedback` for what `caller` may read. */
+export function feedbackSerializerFor(caller: ApiCallerReach) {
   const options = {
-    withFeedbackLink: hasApiTokenScope(apiToken.scopes, "comments:reply"),
+    withFeedbackLink: hasApiTokenScope(caller.scopes, "comments:reply"),
   };
   return (feedback: Parameters<typeof serializeFeedback>[0]) =>
     serializeFeedback(feedback, options);

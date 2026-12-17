@@ -80,13 +80,37 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
         feedback_id: FEEDBACK_ID,
         visibility: "internal",
         body: "Comment comment_1",
-        author: { type: "user", user: { id: "user_1", name: "Alex Martin" } },
+        author: {
+          type: "user",
+          user: { id: "user_1", name: "Alex Martin" },
+          client: null,
+        },
         attachments: [],
         edited_at: "2026-11-04T11:00:00.000Z",
         notified_at: null,
         created_at: "2026-11-04T10:00:00.000Z",
         updated_at: "2026-11-04T10:00:00.000Z",
       },
+    });
+  });
+
+  it("names the MCP client a Member wrote through", async () => {
+    seedComment(
+      stored({
+        author: {
+          kind: "user",
+          id: "user_1",
+          name: "Alex Martin",
+          isMember: true,
+          clientName: "Claude Code",
+        },
+      }),
+    );
+
+    expect((await read()).body.author).toEqual({
+      type: "user",
+      user: { id: "user_1", name: "Alex Martin" },
+      client: { name: "Claude Code" },
     });
   });
 
@@ -153,6 +177,7 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
     expect((await read()).body.author).toEqual({
       type: "user",
       user: { id: null, name: "Deleted user (kept)" },
+      client: null,
     });
   });
 
@@ -171,6 +196,7 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
     expect((await read()).body.author).toEqual({
       type: "user",
       user: { id: "user_1", name: "Alex Renamed (kept)" },
+      client: null,
     });
   });
 

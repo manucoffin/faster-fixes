@@ -92,6 +92,14 @@ const nextConfig = {
         ],
       },
       {
+        // The pages of an MCP connection authorize a client: never framed.
+        source: "/mcp/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+      {
         // A header set here replaces the route's own, and the player document
         // sends no referrer (ADR-0023).
         source: "/:path((?!recording-player$).*)",

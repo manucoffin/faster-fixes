@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { type MemberRead, MemberRoleEnum } from "@/app/_domains/organization";
 import { listMembers } from "@/app/_domains/organization/_services/list-members";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   encodeCursor,
@@ -131,7 +131,7 @@ const SORT_FIELD = {
 /** One page of the token's Organization's Members, with the next cursor. */
 export async function readMemberPage(
   { limit, cursor, sort }: ListMembersQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the sort it was issued for.
   const scope = { sort };
@@ -141,7 +141,7 @@ export async function readMemberPage(
 
   const { field, direction } = readSort(sort);
   const page = await listMembers({
-    organizationId: apiToken.organizationId,
+    organizationId: caller.organizationId,
     sort: { field: SORT_FIELD[field], direction },
     after,
     limit,

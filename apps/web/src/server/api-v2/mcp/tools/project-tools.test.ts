@@ -12,7 +12,14 @@ import {
   seedApiToken,
   seedProjects,
 } from "../../api-v2-test-doubles";
-import { chargedKeys, connect, texts, toolNames } from "../mcp-test-client";
+import {
+  chargedKeys,
+  connect,
+  MEMBER_USER_ID,
+  memberCaller,
+  texts,
+  toolNames,
+} from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -341,6 +348,69 @@ describe("update_project", () => {
     const [text] = texts(result);
     expect(text).toContain("- `name`:");
     expect(text).toContain("- `domain`:");
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("The Project tools with a Member as caller", () => {
+  /** The Member holds `role` in the Organization. */
+  function seedRole(role: "owner" | "admin" | "member") {
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: {
+          userId: string;
+          organizationId: string;
+          role?: { in: string[] };
+        };
+      }) =>
+        where.userId === MEMBER_USER_ID &&
+        where.organizationId === ORGANIZATION_ID &&
+        (!where.role || where.role.in.includes(role))
+          ? { id: "member_sam" }
+          : null,
+    );
+  }
+
+  async function callAsMember(name: string, args: Record<string, unknown>) {
+    const { client } = await connect({
+      caller: memberCaller({ scopes: ["projects:write"] }),
+    });
+    return client.callTool({ name, arguments: args });
+  }
+
+  it("creates and changes a Project for an admin", async () => {
+    seedRole("admin");
+
+    const created = await callAsMember("create_project", {
+      name: "Docs",
+      domain: "docs.client.test",
+    });
+    const updated = await callAsMember("update_project", {
+      project_id: PROJECT_ID,
+      name: "Marketing",
+    });
+
+    expect(created.isError).toBeFalsy();
+    expect(updated.isError).toBeFalsy();
+  });
+
+  it("refuses a member, through the domain service, even with projects:write", async () => {
+    seedRole("member");
+
+    const created = await callAsMember("create_project", {
+      name: "Docs",
+      domain: "docs.client.test",
+    });
+    const updated = await callAsMember("update_project", {
+      project_id: PROJECT_ID,
+      name: "Marketing",
+    });
+
+    expect(texts(created)[0]).toMatch(/Code: forbidden/);
+    expect(texts(updated)[0]).toMatch(/Code: forbidden/);
+    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
     expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
   });
 });

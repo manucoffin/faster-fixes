@@ -66,8 +66,8 @@ export function AgentTokensSection({ apiV1Ended }: AgentTokensSectionProps) {
           </EmptyMedia>
           <EmptyTitle>No API tokens</EmptyTitle>
           <EmptyDescription>
-            Create a token to authenticate the Faster Fixes MCP server or the
-            REST API.
+            Create a token for the REST API, an autonomous agent, CI or an MCP
+            client that cannot sign in.
           </EmptyDescription>
         </EmptyHeader>
         <CreateAgentTokenDialog />

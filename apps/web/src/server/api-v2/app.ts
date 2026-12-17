@@ -215,7 +215,7 @@ apiV2App.openapi(getProjectRoute, async (c) => {
 });
 
 apiV2App.openapi(createProjectRoute, async (c) => {
-  const project = await postProject(c.req.valid("json"), c.get("apiToken"));
+  const project = await postProject(c.req.valid("json"), c.get("caller"));
   return c.json(serializeProject(project), 201, {
     Location: projectLocation(project.id),
   });
@@ -225,7 +225,7 @@ apiV2App.openapi(updateProjectRoute, async (c) => {
   const project = await patchProject(
     c.req.valid("param").id,
     c.req.valid("json"),
-    c.get("apiToken"),
+    c.get("caller"),
   );
   return c.json(serializeProject(project), 200);
 });
@@ -257,7 +257,7 @@ apiV2App.openapi(getReviewerRoute, async (c) => {
 });
 
 apiV2App.openapi(createReviewerRoute, async (c) => {
-  const reviewer = await postReviewer(c.req.valid("json"), c.get("apiToken"));
+  const reviewer = await postReviewer(c.req.valid("json"), c.get("caller"));
   return c.json(reviewer, 201, { Location: reviewerLocation(reviewer.id) });
 });
 
@@ -265,7 +265,7 @@ apiV2App.openapi(updateReviewerRoute, async (c) => {
   const reviewer = await patchReviewer(
     c.req.valid("param").id,
     c.req.valid("json"),
-    c.get("apiToken"),
+    c.get("caller"),
   );
   return c.json(reviewer, 200);
 });
@@ -279,7 +279,7 @@ apiV2App.openapi(createReviewerLinkRoute, async (c) => {
   const reviewer = await postReviewerLink(
     c.req.valid("param").id,
     c.req.valid("json"),
-    c.get("apiToken"),
+    c.get("caller"),
   );
   return c.json(reviewer, 200);
 });
@@ -287,7 +287,7 @@ apiV2App.openapi(createReviewerLinkRoute, async (c) => {
 apiV2App.openapi(createReviewerInviteRoute, async (c) => {
   const reviewer = await postReviewerInvite(
     c.req.valid("param").id,
-    c.get("apiToken"),
+    c.get("caller"),
   );
   return c.json(reviewer, 200);
 });
@@ -326,7 +326,7 @@ apiV2App.openapi(updateFeedbackRoute, async (c) => {
   const feedback = await patchFeedback(
     c.req.valid("param").id,
     c.req.valid("json"),
-    apiToken,
+    c.get("caller"),
   );
   return c.json(feedbackSerializerFor(apiToken)(feedback), 200);
 });
@@ -341,7 +341,10 @@ apiV2App.openapi(createFeedbackRoute, async (c) => {
 
 apiV2App.openapi(createFeedbackBatchRoute, async (c) => {
   const apiToken = c.get("apiToken");
-  const feedbacks = await importFeedbackBatch(c.req.valid("json"), apiToken);
+  const feedbacks = await importFeedbackBatch(
+    c.req.valid("json"),
+    c.get("caller"),
+  );
   return c.json({ data: feedbacks.map(feedbackSerializerFor(apiToken)) }, 201);
 });
 
@@ -429,7 +432,7 @@ apiV2App.openapi(getCommentRoute, async (c) => {
 
 apiV2App.openapi(createCommentRoute, async (c) => {
   const { id } = c.req.valid("param");
-  const comment = await postComment(id, c.req.valid("json"), c.get("apiToken"));
+  const comment = await postComment(id, c.req.valid("json"), c.get("caller"));
   return c.json(serializeComment(comment), 201, {
     Location: commentLocation(id, comment.id),
   });

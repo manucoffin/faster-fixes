@@ -17,6 +17,8 @@ import {
   chargedKeys,
   connect,
   jsonIdsOf,
+  MEMBER_USER_ID,
+  memberCaller,
   texts,
   type ToolResult,
 } from "../mcp-test-client";
@@ -444,5 +446,59 @@ describe("The request budget on the cloud", () => {
     await callTool("update_reviewer", { reviewer_id: DANA, name: "Dana" });
 
     expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
+  });
+});
+
+describe("The Reviewer tools with a Member as caller", () => {
+  /** The Member holds `role` in the Organization. */
+  function seedRole(role: "owner" | "admin" | "member") {
+    apiV2Prisma.member.findFirst.mockImplementation(
+      async ({
+        where,
+      }: {
+        where: {
+          userId: string;
+          organizationId: string;
+          role?: { in: string[] };
+        };
+      }) =>
+        where.userId === MEMBER_USER_ID &&
+        where.organizationId === ORGANIZATION_ID &&
+        (!where.role || where.role.in.includes(role))
+          ? { id: "member_sam" }
+          : null,
+    );
+  }
+
+  async function createAsMember() {
+    const { client } = await connect({
+      caller: memberCaller({ scopes: ["reviewers:read", "reviewers:write"] }),
+    });
+    return client.callTool({
+      name: "create_reviewer",
+      arguments: { project: PROJECT_ID, name: "Sam Ortiz" },
+    });
+  }
+
+  it("records that the API brought a Reviewer an admin creates", async () => {
+    seedRole("admin");
+
+    const result = await createAsMember();
+
+    expect(result.isError).toBeFalsy();
+    expect(answerOf(result)).toMatchObject({
+      name: "Sam Ortiz",
+      created_via: "api",
+    });
+  });
+
+  it("refuses a member, through the domain service, even with reviewers:write", async () => {
+    seedRole("member");
+    const before = stored.length;
+
+    const result = await createAsMember();
+
+    expect(texts(result)[0]).toMatch(/Code: forbidden/);
+    expect(stored).toHaveLength(before);
   });
 });

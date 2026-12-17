@@ -20,6 +20,7 @@ import {
   OPENAPI_DOCUMENT_CONFIG,
   OPENAPI_DOCUMENT_PATH,
 } from "./openapi-document";
+import { type ApiCaller, apiCallerOf } from "./api-caller";
 import { problemResponse } from "./problem";
 import { updateApiTokenLastUsed } from "./update-api-token-last-used";
 import { validationProblem } from "./validation-problem";
@@ -30,6 +31,8 @@ export type ApiV2Env = {
   Variables: {
     requestId: string;
     apiToken: AuthenticatedApiToken;
+    /** The same token as the caller the operations shared with MCP take. */
+    caller: ApiCaller;
   };
 };
 
@@ -80,6 +83,7 @@ const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
   updateApiTokenLastUsed(apiToken.id).catch(() => {});
 
   c.set("apiToken", apiToken);
+  c.set("caller", apiCallerOf(apiToken));
   return next();
 });
 

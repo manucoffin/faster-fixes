@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { getReviewer } from "@/app/_domains/project/_services/get-reviewer";
 import { updateReviewer } from "@/app/_domains/project/_services/update-reviewer";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { type ApiCaller, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema, ReviewerEmailTakenProblemSchema } from "../problem";
 import { rethrowReviewerRefusal } from "./reviewer-refusal";
@@ -119,24 +119,26 @@ export const updateReviewerRoute = createApiV2Route({
 });
 
 /**
- * Applies the patch to a covered Reviewer, as the token, and answers with the
+ * Applies the patch to a covered Reviewer, as the caller, and answers with the
  * Reviewer as a read shows them.
  */
 export async function patchReviewer(
   id: string,
   body: ReviewerUpdate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  const projectIds = apiToken.projects.map((project) => project.id);
+  const writer = writerOf(caller);
   await updateReviewer({
     reviewerId: id,
     name: body.name,
     email: body.email,
     active: body.active,
-    actor: { kind: "api", apiTokenId: apiToken.id },
-    projectIds,
+    ...writer,
   }).catch((error: unknown) => rethrowReviewerRefusal(error));
 
-  const reviewer = await getReviewer({ reviewerId: id, projectIds });
-  return reviewerSerializerFor(apiToken)(reviewer);
+  const reviewer = await getReviewer({
+    reviewerId: id,
+    projectIds: writer.projectIds,
+  });
+  return reviewerSerializerFor(caller)(reviewer);
 }

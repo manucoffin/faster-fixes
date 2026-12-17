@@ -2561,13 +2561,17 @@
           },
           "user": {
             "$ref": "#/components/schemas/ActorUser"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ActorClient"
           }
         },
         "required": [
           "type",
-          "user"
+          "user",
+          "client"
         ],
-        "description": "A Member of the Organization."
+        "description": "A Member of the Organization, in the dashboard or through an MCP connection."
       },
       "ActorUser": {
         "type": "object",
@@ -2589,6 +2593,23 @@
           "id",
           "name"
         ]
+      },
+      "ActorClient": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name the MCP client gave itself.",
+            "example": "Claude Code"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "The MCP client the Member acted through, kept as it was when the change was made. `null` for a change made in the dashboard."
       },
       "ReviewerActor": {
         "type": "object",
@@ -10868,6 +10889,9 @@
                         "user": {
                           "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
                           "name": "Alex Martin"
+                        },
+                        "client": {
+                          "name": "Claude Code"
                         }
                       },
                       "changes": {

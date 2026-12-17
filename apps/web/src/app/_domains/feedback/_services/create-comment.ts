@@ -7,6 +7,7 @@ import {
 } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 
+import { readClientName } from "../_helpers/activity-actor";
 import { commentBodyError } from "../_helpers/comment-visibility";
 import { assertAttachable, attachAttachments } from "./_attachment-attach";
 import { answerAwaitingReply } from "./_awaiting-reply";
@@ -76,6 +77,7 @@ export async function createComment(
         authorUserId: actor.kind === "user" ? actor.userId : null,
         authorTokenId: actor.kind === "api" ? actor.apiTokenId : null,
         authorName: name,
+        authorClientName: readClientName(actor),
         notificationPending: notifiesReviewer,
       },
       select: { id: true, createdAt: true },

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildFeedbackBlocks } from "./build-feedback-blocks";
+import {
+  buildFeedbackBlocks,
+  readFeedbackActor,
+  statusBadge,
+} from "./build-feedback-blocks";
 
 describe("buildFeedbackBlocks", () => {
   it("names a narrated Recording whose note is empty", () => {
@@ -439,5 +443,33 @@ describe("buildFeedbackBlocks", () => {
       ]);
       expect(JSON.stringify(blocks.at(-1))).toContain('"Play recording"');
     });
+  });
+});
+
+describe("the badge of a resolution", () => {
+  const resolvedBadge = (event: Parameters<typeof readFeedbackActor>[0]) =>
+    statusBadge("resolved", readFeedbackActor(event));
+
+  it("reads as an agent's for an API token", () => {
+    expect(resolvedBadge({ actor: "agent" })).toBe("🤖 Resolved by agent");
+  });
+
+  it("reads as an agent's for a Member acting through an MCP client", () => {
+    expect(
+      resolvedBadge({
+        actor: "user",
+        changedBy: { kind: "user", clientName: "Claude Code" },
+      }),
+    ).toBe("🤖 Resolved by agent");
+  });
+
+  it("keeps the usual badge for a Member in the dashboard, or a Tracker", () => {
+    expect(resolvedBadge({ actor: "user", changedBy: { kind: "user" } })).toBe(
+      "✅ Resolved",
+    );
+    expect(resolvedBadge({ actor: "user" })).toBe("✅ Resolved");
+    expect(
+      resolvedBadge({ actor: "tracker", changedBy: { kind: "tracker" } }),
+    ).toBe("✅ Resolved");
   });
 });

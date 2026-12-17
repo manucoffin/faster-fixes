@@ -34,6 +34,8 @@ const INBOX_ATTACHMENT_URL_EXPIRES_IN = 3600;
  * whether a Reply posted now emails the Reviewer, and on each Reply of the
  * team whether its Reviewer notification left. The Feedback and each Comment
  * carry their `ready` Attachments, each with a signed read forcing a download.
+ * A Member's Comment and Activity entry name the MCP client they acted
+ * through, `null` for a change made in the dashboard.
  */
 export async function getFeedbackConversation(
   { feedbackId, userId }: GetFeedbackConversationInput & { userId: string },
@@ -100,6 +102,7 @@ export async function getFeedbackConversation(
         authorUserId: true,
         authorTokenId: true,
         authorName: true,
+        authorClientName: true,
         authorUser: {
           select: { name: true, image: true, members: currentMembership },
         },
@@ -159,6 +162,10 @@ export async function getFeedbackConversation(
             comment.authorReviewer?.name ??
             comment.authorName,
           image: authorUser?.image ?? null,
+          clientName: readClientName(
+            comment.authorKind,
+            comment.authorClientName,
+          ),
         },
         attachments: commentAttachments[index] ?? [],
         permissions: {
@@ -177,7 +184,11 @@ export async function getFeedbackConversation(
     activityEntries: activityEntries.map(
       ({ feedbackId: _, actor, ...entry }) => ({
         ...entry,
-        actor: { kind: actor.kind, name: actor.name },
+        actor: {
+          kind: actor.kind,
+          name: actor.name,
+          clientName: actor.kind === "user" ? actor.clientName : null,
+        },
       }),
     ),
   };
@@ -211,6 +222,11 @@ async function readReplyEmailCase(
   if (!project.notifyReviewerOnReply) return "replies_off";
   const ceiling = await readEmailCeiling(project.organizationId);
   return ceiling.allowed ? "will_email" : "email_ceiling_reached";
+}
+
+// Only a Member writes through an MCP client.
+function readClientName(authorKind: string, clientName: string | null) {
+  return authorKind === "user" ? clientName : null;
 }
 
 function readCurrentMember<T extends { members: unknown[] }>(

@@ -32,6 +32,7 @@ export async function getPublishedComment(
       reviewerId: row.authorReviewerId,
       tokenId: row.authorTokenId,
       name: row.authorName,
+      clientName: row.authorClientName,
     },
   };
 }

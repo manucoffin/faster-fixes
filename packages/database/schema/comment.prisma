@@ -26,6 +26,10 @@ model Comment {
   authorTokenId    String?
   authorToken      AgentToken? @relation(fields: [authorTokenId], references: [id], onDelete: SetNull)
   authorName       String
+  // The MCP client a "user" author wrote through, such as "Claude Code";
+  // null for a Comment written in the dashboard. Copied at writing, never
+  // edited.
+  authorClientName String?
 
   // Set on a Reply of the team when it is written, cleared when the window of
   // its Reviewer notification closes, whether or not an email left.

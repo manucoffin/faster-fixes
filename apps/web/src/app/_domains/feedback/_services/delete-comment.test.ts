@@ -32,6 +32,7 @@ const storedNote = {
   authorReviewerId: null,
   authorTokenId: null,
   authorName: "Alex Martin",
+  authorClientName: null,
   feedback: { project: { organizationId: "org_1" } },
 };
 
@@ -131,11 +132,42 @@ describe("deleteComment", () => {
         actorTokenId: null,
         actorTracker: null,
         actorName: "Sam Lee",
+        actorClientName: null,
       },
     });
     expect(JSON.stringify(db.activityEntry.create.mock.calls)).not.toContain(
       "card number",
     );
+  });
+
+  it("keeps the MCP client of the deleted Comment's author and of the Member deleting it", async () => {
+    const db = fakeDb({
+      comment: { ...storedNote, authorClientName: "Claude Code" },
+    });
+
+    await deleteComment(
+      {
+        commentId: "comment_1",
+        actor: { ...asAuthor, clientName: "Codex" },
+      },
+      db,
+    );
+
+    expect(db.activityEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        data: {
+          visibility: "internal",
+          author: {
+            kind: "user",
+            id: "user_1",
+            name: "Alex Martin",
+            clientName: "Claude Code",
+          },
+        },
+        actorUserId: "user_1",
+        actorClientName: "Codex",
+      }),
+    });
   });
 
   it("frees the files of the Comment's Attachments", async () => {

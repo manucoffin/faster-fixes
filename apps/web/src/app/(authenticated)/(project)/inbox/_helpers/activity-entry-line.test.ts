@@ -8,15 +8,18 @@ import type { ConversationActivityEntry } from "./conversation-timeline";
 
 const createdAt = new Date("2026-12-14T10:00:00Z");
 
-function statusChange(
-  actor: ConversationActivityEntry["actor"],
-): ConversationActivityEntry {
+// An Actor as the tests write it: no MCP client unless one is given.
+type TestActor = Omit<ConversationActivityEntry["actor"], "clientName"> & {
+  clientName?: string | null;
+};
+
+function statusChange(actor: TestActor): ConversationActivityEntry {
   return {
     id: "s1",
     type: "feedback.status_changed",
     data: { previousStatus: "new", newStatus: "resolved" },
     createdAt,
-    actor,
+    actor: { clientName: null, ...actor },
   };
 }
 
@@ -27,6 +30,40 @@ describe("describeActivityEntry", () => {
         statusChange({ kind: "user", name: "Alex Martin" }),
       ),
     ).toBe("Status changed from New to Resolved by Alex Martin");
+  });
+
+  it("names the MCP client a Member acted through after the Member", () => {
+    expect(
+      describeActivityEntry(
+        statusChange({
+          kind: "user",
+          name: "Alex Martin",
+          clientName: "Claude Code",
+        }),
+      ),
+    ).toBe(
+      "Status changed from New to Resolved by Alex Martin via Claude Code",
+    );
+  });
+
+  it("names the MCP client of a deleted Comment's author", () => {
+    expect(
+      describeActivityEntry({
+        id: "d",
+        type: "feedback.comment_deleted",
+        data: {
+          visibility: "internal",
+          author: {
+            kind: "user",
+            id: "user_1",
+            name: "Alex Martin",
+            clientName: "Claude Code",
+          },
+        },
+        createdAt,
+        actor: { kind: "user", name: "Sam Lee", clientName: null },
+      }),
+    ).toBe("Internal note by Alex Martin via Claude Code deleted by Sam Lee");
   });
 
   it("names a change through an API token by the token's name", () => {
@@ -53,7 +90,7 @@ describe("describeActivityEntry", () => {
         author: { kind: "reviewer", id: null, name: authorName },
       },
       createdAt,
-      actor: { kind: "user", name: "Sam Lee" },
+      actor: { kind: "user", name: "Sam Lee", clientName: null },
     });
 
     expect(describeActivityEntry(deletion("reviewer", "Jane Client"))).toBe(
@@ -65,14 +102,12 @@ describe("describeActivityEntry", () => {
   });
 
   it("says who marked a Reply as needing no answer", () => {
-    const dismissal = (
-      actor: ConversationActivityEntry["actor"],
-    ): ConversationActivityEntry => ({
+    const dismissal = (actor: TestActor): ConversationActivityEntry => ({
       id: "n",
       type: "feedback.reply_not_needed",
       data: {},
       createdAt,
-      actor,
+      actor: { clientName: null, ...actor },
     });
 
     expect(
@@ -92,7 +127,7 @@ describe("describeActivityEntry", () => {
       type: "feedback.assignee_changed",
       data: { previousAssignee, newAssignee },
       createdAt,
-      actor: { kind: "user", name: "Sam Lee" },
+      actor: { kind: "user", name: "Sam Lee", clientName: null },
     });
     const alex = { memberId: "member_2", name: "Alex Martin" };
     const robin = { memberId: null, name: "Deleted user" };
@@ -117,7 +152,7 @@ describe("describeActivityEntry", () => {
       type: "feedback.priority_changed",
       data: { previousPriority, newPriority },
       createdAt,
-      actor: { kind: "user", name: "Sam Lee" },
+      actor: { kind: "user", name: "Sam Lee", clientName: null },
     });
 
     expect(describeActivityEntry(priorityChange(null, "high"))).toBe(
@@ -140,7 +175,7 @@ describe("describeActivityEntry", () => {
       type: "feedback.due_date_changed",
       data: { previousDueDate, newDueDate },
       createdAt,
-      actor: { kind: "user", name: "Sam Lee" },
+      actor: { kind: "user", name: "Sam Lee", clientName: null },
     });
 
     expect(describeActivityEntry(dueDateChange(null, "2026-12-16"))).toBe(
@@ -166,7 +201,7 @@ describe("describeActivityEntry", () => {
       type: "feedback.labels_changed",
       data: { added, removed },
       createdAt,
-      actor: { kind: "user", name: "Sam Lee" },
+      actor: { kind: "user", name: "Sam Lee", clientName: null },
     });
 
     expect(describeActivityEntry(labelsChange([bug, checkout], []))).toBe(
@@ -187,7 +222,7 @@ describe("describeActivityEntry", () => {
         type: "feedback.description_edited",
         data: {},
         createdAt,
-        actor: { kind: "reviewer", name: "Jane Client" },
+        actor: { kind: "reviewer", name: "Jane Client", clientName: null },
       }),
     ).toBe("Description edited by Jane Client");
   });
@@ -207,7 +242,7 @@ describe("describeActivityEntry", () => {
           type: "feedback.issue_link_created",
           data: { tracker, issue },
           createdAt,
-          actor: { kind: "system", name: "Faster Fixes" },
+          actor: { kind: "system", name: "Faster Fixes", clientName: null },
         }),
       ).toBe(`${named} created by Faster Fixes`);
       expect(
@@ -216,7 +251,7 @@ describe("describeActivityEntry", () => {
           type: "feedback.issue_link_removed",
           data: { tracker, issue },
           createdAt,
-          actor: { kind: "tracker", name: "Linear" },
+          actor: { kind: "tracker", name: "Linear", clientName: null },
         }),
       ).toBe(`${named} removed by Linear`);
     },
@@ -229,7 +264,7 @@ describe("describeActivityEntry", () => {
         type: "feedback.recording_removed",
         data: {},
         createdAt,
-        actor: { kind: "user", name: "Sam Lee" },
+        actor: { kind: "user", name: "Sam Lee", clientName: null },
       }),
     ).toBe("Recording removed by Sam Lee");
   });
@@ -237,13 +272,13 @@ describe("describeActivityEntry", () => {
   it("names the Attachment removed, where it was and who removed it", () => {
     const removed = (
       parent: "feedback" | "comment",
-      actor: ConversationActivityEntry["actor"],
+      actor: TestActor,
     ): ConversationActivityEntry => ({
       id: "x",
       type: "feedback.attachment_removed",
       data: { filename: "brief.pdf", parent },
       createdAt,
-      actor,
+      actor: { clientName: null, ...actor },
     });
 
     expect(
@@ -261,13 +296,13 @@ describe("describeActivityEntry", () => {
   it("says where a Feedback came from", () => {
     const created = (
       origin: "widget" | "video" | "import" | "api",
-      actor: ConversationActivityEntry["actor"],
+      actor: TestActor,
     ): ConversationActivityEntry => ({
       id: "c",
       type: "feedback.created",
       data: { origin },
       createdAt,
-      actor,
+      actor: { clientName: null, ...actor },
     });
     const reviewer = { kind: "reviewer" as const, name: "Jane Client" };
 
@@ -299,5 +334,23 @@ describe("describeActivityRun", () => {
         statusChange({ kind: "user", name: "Alex Martin" }),
       ]),
     ).toBe("3 changes by Alex Martin, Support agent");
+  });
+
+  it("tells a Member's changes by hand from those through an MCP client", () => {
+    expect(
+      describeActivityRun([
+        statusChange({ kind: "user", name: "Alex Martin" }),
+        statusChange({
+          kind: "user",
+          name: "Alex Martin",
+          clientName: "Claude Code",
+        }),
+        statusChange({
+          kind: "user",
+          name: "Alex Martin",
+          clientName: "Claude Code",
+        }),
+      ]),
+    ).toBe("3 changes by Alex Martin, Alex Martin via Claude Code");
   });
 });

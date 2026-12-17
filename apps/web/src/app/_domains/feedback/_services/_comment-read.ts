@@ -26,6 +26,7 @@ export function commentReadSelect(organizationId: string) {
     updatedAt: true,
     authorKind: true,
     authorName: true,
+    authorClientName: true,
     authorUserId: true,
     authorReviewerId: true,
     authorTokenId: true,
@@ -49,7 +50,8 @@ type CommentReadRow = Prisma.CommentGetPayload<{
 /**
  * A Comment with its author as an Actor: the id of the record behind it,
  * `null` once that record is gone, and the current name while it exists (for
- * a User, while still a Member), the copy kept at writing otherwise. Its
+ * a User, while still a Member), the copy kept at writing otherwise. A User
+ * author keeps the MCP client they wrote through, `null` from the dashboard. Its
  * Attachments carry a signed read valid `attachmentUrlExpiresIn` seconds, or
  * none when it is `null`.
  */
@@ -86,6 +88,7 @@ function toCommentAuthor(row: CommentReadRow) {
         kind,
         id: row.authorUserId,
         name: (isMember ? row.authorUser?.name : null) ?? row.authorName,
+        clientName: row.authorClientName,
       };
     }
     case "reviewer":

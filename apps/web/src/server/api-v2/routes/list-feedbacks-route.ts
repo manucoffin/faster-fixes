@@ -16,7 +16,7 @@ import {
   listFeedbacks,
 } from "@/app/_domains/feedback/_services/list-feedbacks";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { API_ATTACHMENT_URL_EXPIRES_IN } from "./attachment-schema";
 import {
@@ -292,7 +292,7 @@ export async function readFeedbackPage(
     due_before,
     due_after,
   }: ListFeedbacksQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   if (video && page_url) {
     throw new ProblemError({
@@ -329,7 +329,7 @@ export async function readFeedbackPage(
     ? readCursor(cursor, scope, CURSOR_VALUE_SCHEMA[field])
     : null;
 
-  const coveredIds = apiToken.projects.map(({ id }) => id);
+  const coveredIds = caller.projects.map(({ id }) => id);
   const projectIds = project
     ? coveredIds.filter((id) => project.includes(id))
     : coveredIds;

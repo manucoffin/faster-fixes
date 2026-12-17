@@ -72,7 +72,7 @@ const sendInviteInput = z.boolean().default(false);
 export const listReviewersTool = defineMcpTool({
   name: "list_reviewers",
   description: [
-    "Lists the Reviewers of every Project the API token covers, newest first, or of the default Project when the server's URL sets one: the people at the client who give Feedback.",
+    "Lists the Reviewers of every Project the credential reaches, newest first, or of the default Project when the server's URL sets one: the people at the client who give Feedback.",
     "Each carries its `id`, name, address, whether they are `active`, whether an email reaches them, what brought them and when they were last invited. The Reviewer link is never returned.",
   ].join(" "),
   operation: listReviewersRoute,

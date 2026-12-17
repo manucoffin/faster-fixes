@@ -77,6 +77,8 @@ export const feedbackStatusChangedEvent = eventType("feedback/status-changed", {
           kind: z.literal("user"),
           userId: z.string(),
           name: z.string(),
+          // The MCP client the Member acted through, absent from the dashboard.
+          clientName: z.string().optional(),
         }),
         z.object({
           kind: z.literal("api"),
@@ -109,6 +111,8 @@ export const feedbackUpdatedEvent = eventType("feedback/updated", {
         kind: z.literal("user"),
         userId: z.string(),
         name: z.string(),
+        // The MCP client the Member acted through, absent from the dashboard.
+        clientName: z.string().optional(),
       }),
       z.object({
         kind: z.literal("api"),

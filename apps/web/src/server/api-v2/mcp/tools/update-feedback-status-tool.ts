@@ -19,7 +19,7 @@ import { holdsFeedbackWrite } from "./update-feedback-tool";
 export const updateFeedbackStatusTool = defineMcpTool({
   name: "update_feedback_status",
   description:
-    "Updates the Status of a Feedback. Use `in_progress` when you start working on a fix, and `resolved` when the fix is complete. The change is attributed to the API token in the Activity.",
+    "Updates the Status of a Feedback. Use `in_progress` when you start working on a fix, and `resolved` when the fix is complete. The Activity attributes the change to the API token, or to the Member who connected the client.",
   operation: updateFeedbackRoute,
   hints: { openWorld: true },
   alsoRequires: (caller) => !holdsFeedbackWrite(caller),

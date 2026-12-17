@@ -5,6 +5,18 @@ description: Organization tokens that authenticate the API and the MCP server, w
 
 An API token authenticates the [API](/docs/api-reference/overview) and the [MCP server](/docs/mcp/setup) alike: one token serves your AI coding agent and your own tools. A token belongs to the Organization, not to the Member who created it.
 
+## Token or MCP connection
+
+When you work with Claude Code, a Claude app or VS Code yourself, prefer an [MCP connection](/docs/concepts/mcp-connections): you sign in from the client, and it acts as you. A Reply is signed with your name, the Activity reads "via Claude Code" after it, there is no secret to store, and any Member can connect without asking an `owner` or `admin`.
+
+Use an API token for what acts on its own or cannot sign in:
+
+- an autonomous agent, a CI job or a script;
+- the REST API, which does not accept an MCP connection;
+- the [`@fasterfixes/mcp` bridge](/docs/mcp/setup#the-bridge);
+- Cursor, Windsurf, Codex, Gemini CLI, Zed and the other clients that cannot sign in this way;
+- a self-hosted instance served over plain HTTP, where signing in is not offered.
+
 ## Creating a token
 
 An `owner` or `admin` of the Organization creates tokens:
@@ -33,7 +45,7 @@ A token holds the permissions chosen at creation, as one `read` / `write` pair p
 
 Write access does not include read access: select both to read and write a resource. `feedbacks:read` also covers Videos and the [Activity](/docs/api-reference/activity).
 
-The MCP server lists only the tools the token's scopes allow: a token without a scope does not see the tools that need it. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
+The MCP server lists only the tools the token's scopes allow: a token without a scope does not see the tools that need it. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
 
 A request whose token lacks the scope an operation requires answers `403`. Each operation of the [API reference](/docs/api-reference/overview) names the scope it requires.
 
@@ -84,7 +96,7 @@ It also shows the date of the token's last call to API v1. A token with a recent
 
 ## Request budget
 
-Requests draw on the Organization's request budget, shared by every token, by API v1 and v2 and by the MCP server. Each MCP tool call counts as one request: a read for a read-only tool, a write for any other. Connecting and listing the tools are not counted. Creating more tokens does not raise the budget. See [Rate limits](/docs/api-reference/rate-limits#mcp-tool-calls).
+Requests draw on the Organization's request budget, shared by every token, by API v1 and v2 and by the MCP server. Each MCP tool call counts as one request: a read for a read-only tool, a write for any other. Connecting and listing the tools are not counted. Creating more tokens does not raise the budget, and the calls of [MCP connections](/docs/concepts/mcp-connections#request-budget) count on it too. See [Rate limits](/docs/api-reference/rate-limits#mcp-tool-calls).
 
 ## Security
 

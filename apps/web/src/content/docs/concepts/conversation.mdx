@@ -114,7 +114,7 @@ The [triage fields](/docs/concepts/triage) read as:
 
 A Label is named as it was when the entry was written: a later rename or deletion leaves the entry as it is. A change made at once to several fields writes one entry per field, folded together. The values given when a Feedback is created or imported write no entry of their own, and a Feedback created through API v2 starts with "Created through the API", naming the token.
 
-Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name.
+Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name. A change a Member made through an [MCP connection](/docs/concepts/mcp-connections) reads "by Alex Martin via Claude Code", and their Comments carry the same mark. The Reviewer never sees the client.
 
 The Activity shows in the conversation, interleaved with the Comments by time. Consecutive entries fold into one line, which opens on a click. It is kept on every Plan, never shown to the Reviewer, and deleted with the Feedback.
 

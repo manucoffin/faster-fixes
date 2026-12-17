@@ -129,11 +129,30 @@ describe("createComment", () => {
         authorKind: "user",
         authorUserId: "user_1",
         authorName: "Alex Martin",
+        authorClientName: null,
         authorTokenId: null,
         notificationPending: false,
       },
       select: { id: true, createdAt: true },
     });
+  });
+
+  it("keeps the MCP client a Member wrote through", async () => {
+    const db = fakeDb();
+
+    await createComment(
+      { ...input, actor: { ...input.actor, clientName: "Claude Code" } },
+      db,
+    );
+
+    expect(db.comment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          authorName: "Alex Martin",
+          authorClientName: "Claude Code",
+        }),
+      }),
+    );
   });
 
   it("stores a Reply written by a Member and leaves the Status alone", async () => {

@@ -17,8 +17,10 @@ import {
   BatchItemTriageError,
   isTriageRefusal,
 } from "../_helpers/triage-refusal";
+import type { ActorOf } from "../_types/actor";
 import type { FeedbackStatus } from "../_types/feedback-status";
 import { assertAttachable, attachAttachments } from "./_attachment-attach";
+import { readMembership } from "./_comment-writer";
 import {
   type FeedbackTriageAtCreation,
   readTriageReferences,
@@ -58,16 +60,37 @@ const BATCH_TRANSACTION_TIMEOUT_MS = 30_000;
 type CreateFeedbackBatchInput = {
   /** The internal id of the Project the batch goes into. */
   projectId: string;
-  /** The Projects the API token's coverage reaches: the write's whole scope. */
+  /** The Projects the caller reaches: the write's whole scope. */
   projectIds: string[];
-  /** The token's Organization: the Plan the batch is measured against. */
+  /** The caller's Organization: the Plan the batch is measured against. */
   organizationId: string;
-  /** The calling API token: the Actor of each `feedback.created` entry. */
-  apiToken: { id: string; name: string };
   reviewerName?: string;
   source?: string;
   items: FeedbackBatchItem[];
-};
+} & FeedbackBatchImporter;
+
+/**
+ * Who imports, the Actor of each `feedback.created` entry: an API token, or a
+ * Member of the Organization through an MCP connection.
+ */
+type FeedbackBatchImporter =
+  | { apiToken: { id: string; name: string } }
+  | { member: { userId: string } };
+
+/** The importer's Actor and the name its entries keep a copy of. */
+async function readImporter(
+  db: typeof prisma,
+  organizationId: string,
+  importer: FeedbackBatchImporter,
+): Promise<{ actor: ActorOf<"api" | "user">; name: string }> {
+  if ("apiToken" in importer) {
+    const { id, name } = importer.apiToken;
+    return { actor: { kind: "api", apiTokenId: id }, name };
+  }
+  const { userId } = importer.member;
+  const { name } = await readMembership(db, organizationId, userId);
+  return { actor: { kind: "user", userId }, name };
+}
 
 /**
  * Imports a batch of Feedback into one Project, all or nothing (used for
@@ -83,10 +106,10 @@ export async function createFeedbackBatch(
     projectId,
     projectIds,
     organizationId,
-    apiToken,
     reviewerName,
     source,
     items,
+    ...importer
   }: CreateFeedbackBatchInput,
   db: typeof prisma = prisma,
 ) {
@@ -106,7 +129,11 @@ export async function createFeedbackBatch(
     }
   });
 
-  const uploader = { kind: "api" as const, apiTokenId: apiToken.id };
+  const { actor: uploader, name } = await readImporter(
+    db,
+    organizationId,
+    importer,
+  );
   await assertBatchAttachable(db, { items, uploader, organizationId });
   const triageData = await readBatchTriage(db, organizationId, items);
 
@@ -145,7 +172,7 @@ export async function createFeedbackBatch(
           projectId,
           reviewerId: reviewer.id,
           source,
-          apiToken,
+          importer: { actor: uploader, name },
         });
         await attachAttachments(tx, {
           attachmentIds: item.attachmentIds ?? [],
@@ -175,7 +202,7 @@ export async function createFeedbackBatch(
   };
 }
 
-/** One imported Feedback with its `feedback.created` entry, by the token. */
+/** One imported Feedback with its `feedback.created` entry, by the importer. */
 function createImportedFeedback(
   tx: Pick<Prisma.TransactionClient, "feedback">,
   item: FeedbackBatchItem,
@@ -184,13 +211,13 @@ function createImportedFeedback(
     projectId,
     reviewerId,
     source,
-    apiToken,
+    importer,
   }: {
     triage: ReturnType<typeof toTriageCreateData> | undefined;
     projectId: string;
     reviewerId: string;
     source: string | undefined;
-    apiToken: { id: string; name: string };
+    importer: { actor: ActorOf<"api" | "user">; name: string };
   },
 ) {
   const baseMetadata = withoutAreaSelection(item);
@@ -224,8 +251,8 @@ function createImportedFeedback(
           ...toActivityEntryRow(
             "feedback.created",
             { origin: "import" },
-            { kind: "api", apiTokenId: apiToken.id },
-            apiToken.name,
+            importer.actor,
+            importer.name,
           ),
           // Dated like the Feedback, so a migrated one opens its timeline.
           createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
@@ -278,7 +305,7 @@ async function assertBatchAttachable(
     organizationId,
   }: {
     items: FeedbackBatchItem[];
-    uploader: { kind: "api"; apiTokenId: string };
+    uploader: ActorOf<"api" | "user">;
     organizationId: string;
   },
 ) {

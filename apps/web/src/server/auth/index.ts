@@ -1,5 +1,6 @@
 import "server-only";
 
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { prisma } from "@workspace/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -9,11 +10,25 @@ import { after } from "next/server";
 import { databaseHooks } from "./config/database-hooks";
 import { emailAndPassword } from "./config/email-and-password";
 import { emailVerification } from "./config/email-verification";
+import { readMcpSignInFromEnv } from "./mcp-sign-in";
 import { customSessionPlugin } from "./plugins/custom-session";
-import { organizationPlugin } from "./plugins/organization";
+import {
+  MCP_AUTHORIZATION_SERVER_DISABLED_PATHS,
+  mcpAuthorizationServerPlugins,
+} from "./plugins/mcp-authorization-server";
+import {
+  organizationLeavePlugin,
+  organizationPlugin,
+} from "./plugins/organization";
 import { stripePlugin } from "./plugins/stripe";
 
+// Read once: Better Auth is built once per process.
+const mcpSignIn = readMcpSignInFromEnv();
+
 export const auth = betterAuth({
+  // The issuer of the MCP access tokens and the audience they are checked
+  // against are built on it, so it is the one the MCP server announces.
+  baseURL: mcpSignIn?.baseUrl,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
@@ -21,6 +36,7 @@ export const auth = betterAuth({
     `https://${process.env.DOMAIN_NAME}`,
     `https://www.${process.env.DOMAIN_NAME}`,
   ],
+  disabledPaths: mcpSignIn ? MCP_AUTHORIZATION_SERVER_DISABLED_PATHS : [],
   emailAndPassword,
   emailVerification,
   databaseHooks,
@@ -68,8 +84,15 @@ export const auth = betterAuth({
     customSessionPlugin,
     admin(),
     organizationPlugin,
+    organizationLeavePlugin,
     ...(stripePlugin ? [stripePlugin] : []),
     lastLoginMethod(),
+    ...(mcpSignIn
+      ? mcpAuthorizationServerPlugins({
+          signIn: mcpSignIn,
+          fetchClientMetadataResource,
+        })
+      : []),
     nextCookies(), // must be last plugin of the array
   ],
 });

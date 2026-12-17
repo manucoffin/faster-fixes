@@ -35,9 +35,15 @@ export type ActivityEntryDataByType = {
   };
   // The kind and the author of the deleted Comment, never its text. `id` is
   // the author's User, Reviewer or API token, null once that record is gone.
+  // `clientName` is the MCP client a User wrote through, absent otherwise.
   "feedback.comment_deleted": {
     visibility: CommentVisibility;
-    author: { kind: CommentAuthorKind; id: string | null; name: string };
+    author: {
+      kind: CommentAuthorKind;
+      id: string | null;
+      name: string;
+      clientName?: string;
+    };
   };
   // Null on either side for no assignee. `id` is the assignee's User.
   "feedback.assignee_changed": {

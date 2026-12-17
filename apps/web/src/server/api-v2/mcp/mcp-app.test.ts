@@ -86,13 +86,17 @@ describe("Connecting to /api/mcp", () => {
     expect(response.headers.get("X-Request-Id")).toBeTruthy();
   });
 
+  const CHALLENGE =
+    'Bearer resource_metadata="https://app.test/.well-known/oauth-protected-resource/api/mcp"';
+
   it.each([
-    ["missing", null],
-    ["malformed", "Basic abc"],
-    ["unknown", "Bearer ff_api_unknown"],
+    ["missing", null, CHALLENGE],
+    ["malformed", "Basic abc", CHALLENGE],
+    ["unknown", "Bearer ff_api_unknown", "Bearer"],
+    ["an unknown ff_ prefix", "Bearer ff_other_abc", "Bearer"],
   ])(
     "answers 401 with WWW-Authenticate and the v2 problem when the token is %s",
-    async (_case, authorization) => {
+    async (_case, authorization, challenge) => {
       const headers = new Headers({ "Content-Type": "application/json" });
       if (authorization) headers.set("Authorization", authorization);
       const response = await mcpApp.fetch(
@@ -100,7 +104,7 @@ describe("Connecting to /api/mcp", () => {
       );
 
       expect(response.status).toBe(401);
-      expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+      expect(response.headers.get("WWW-Authenticate")).toBe(challenge);
       expect(response.headers.get("Content-Type")).toBe(
         "application/problem+json",
       );
@@ -109,6 +113,15 @@ describe("Connecting to /api/mcp", () => {
       expect(body.request_id).toBe(response.headers.get("X-Request-Id"));
     },
   );
+
+  it("names no sign-in when the instance is served over plain HTTP outside localhost", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "http://faster-fixes.internal");
+
+    const response = await post(null);
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+  });
 
   it("answers 401 for an expired token", async () => {
     seedApiToken(

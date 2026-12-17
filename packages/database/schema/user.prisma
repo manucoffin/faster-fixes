@@ -35,6 +35,11 @@ model User {
   createdWebhookEndpoints  WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
   disabledWebhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointDisabledBy")
 
+  oauthClients       OauthClient[]
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens  OauthAccessToken[]
+  oauthConsents      OauthConsent[]
+
   @@unique([email])
   @@map("user")
 }
@@ -75,6 +80,9 @@ model Session {
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   impersonatedBy       String?
   activeOrganizationId String?
+
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens  OauthAccessToken[]
 
   @@unique([token])
   @@index([userId])

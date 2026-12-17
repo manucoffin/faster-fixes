@@ -24,7 +24,7 @@ function awaitingReplyFilter(value: boolean | undefined) {
 export const listFeedbacksTool = defineMcpTool({
   name: TOOL_NAME,
   description: [
-    "Lists the Feedback of every Project the API token covers as Markdown, newest first, or of the default Project when the server's URL sets one.",
+    "Lists the Feedback of every Project the credential reaches as Markdown, newest first, or of the default Project when the server's URL sets one.",
     "Narrow it by `project`, `status`, `page_url`, `video_id` (from `list_videos`), `reviewer_id`, `awaiting_reply`, `assignee`, `label`, `priority`, `due_before` or `due_after`.",
     "Sort on `-priority` to take the most urgent first, on `due_date` for the closest due date first, or on `awaiting_reply_since` to answer the people who are waiting first.",
     "Each Feedback names its Project, its Reviewer and its triage fields when set. A Feedback with a recording carries one Recording line: call `get_feedback` with its id to read the timeline, the conversation and the Screenshot.",

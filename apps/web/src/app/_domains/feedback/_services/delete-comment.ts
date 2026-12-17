@@ -46,6 +46,9 @@ export async function deleteComment(
           comment.authorReviewerId ??
           comment.authorTokenId,
         name: comment.authorName,
+        ...(comment.authorClientName && {
+          clientName: comment.authorClientName,
+        }),
       },
     },
     editor.actor,

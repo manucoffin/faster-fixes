@@ -1,5 +1,8 @@
 import type { ActorOf } from "@/app/_domains/feedback";
-import type { ApiV2Actor } from "@/server/api-v2/routes/comment-schema";
+import {
+  type ApiV2Actor,
+  toActorClient,
+} from "@/server/api-v2/routes/comment-schema";
 
 /** The Actor columns of an Activity entry, as stored. */
 export type ActivityActorColumns = {
@@ -10,6 +13,8 @@ export type ActivityActorColumns = {
   actorTracker: string | null;
   /** The display name copied when the change was made. */
   actorName: string;
+  /** The MCP client a `user` Actor acted through, `null` from the dashboard. */
+  actorClientName: string | null;
 };
 
 const TRACKERS = ["github", "linear", "jira", "trello"] as const;
@@ -31,7 +36,11 @@ export function toWebhookActor(
   const name = columns.actorName;
   switch (columns.actorKind) {
     case "user":
-      return { type: "user", user: { id: columns.actorUserId, name } };
+      return {
+        type: "user",
+        user: { id: columns.actorUserId, name },
+        client: toActorClient(columns.actorClientName),
+      };
     case "reviewer":
       return {
         type: "reviewer",
@@ -62,7 +71,11 @@ export function toStatusChangeWebhookActor(
 ): ApiV2Actor {
   switch (actor.kind) {
     case "user":
-      return { type: "user", user: { id: actor.userId, name: actor.name } };
+      return {
+        type: "user",
+        user: { id: actor.userId, name: actor.name },
+        client: toActorClient(actor.clientName),
+      };
     case "api":
       return {
         type: "api",

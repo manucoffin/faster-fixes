@@ -35,12 +35,14 @@ Every key is always present: a value that does not apply is `null`.
 | `type`     | Acted                                                                                                                                                             | Carries                                           |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `reviewer` | The Feedback's Reviewer, in the Widget or on a Video                                                                                                              | `reviewer: { id, name }`                          |
-| `user`     | A Member, in the dashboard                                                                                                                                        | `user: { id, name }`                              |
+| `user`     | A Member, in the dashboard or through an MCP connection                                                                                                           | `user: { id, name }`, `client`                    |
 | `api`      | A caller of API v2 or of the [MCP server](/docs/mcp/tools), by the token it used                                                                                  | `token: { id, name }`                             |
 | `tracker`  | A two-way synced [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) | `tracker`: `github`, `linear`, `jira` or `trello` |
 | `system`   | Faster Fixes itself                                                                                                                                               | Nothing more                                      |
 
 An `id` is `null` once its record is gone; `name` then keeps the name of that time.
+
+`client` is the MCP client a Member acted through with an [MCP connection](/docs/concepts/mcp-connections), such as `{ "name": "Claude Code" }`, and `null` for a change made in the dashboard. It keeps the name of that time. Payload version 1 does not carry it.
 
 A receiver that also writes through the API ignores its own changes by comparing `actor.token.id` with the `id` that [`GET /token`](/docs/api-reference/v2/token/get-token) returns for its token. Changes made through any other token still reach it. See [Write a receiver](/docs/webhooks/overview#write-a-receiver).
 
@@ -435,7 +437,8 @@ A Member raised the Priority and added a Label in one change.
     "user": {
       "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
       "name": "Alex"
-    }
+    },
+    "client": null
   },
   "data": {
     "feedback": {

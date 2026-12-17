@@ -7,8 +7,8 @@ import {
 } from "@/app/_domains/feedback";
 import { createComment } from "@/app/_domains/feedback/_services/create-comment";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
+import { type ApiCaller, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { ProblemSchema } from "../problem";
@@ -153,24 +153,24 @@ export const createCommentRoute = createApiV2Route({
 });
 
 /**
- * Writes the Comment as the calling token under the covered Feedback
- * `feedbackId` and reads it back.
+ * Writes the Comment as the caller, an API token or a Member, under the
+ * covered Feedback `feedbackId` and reads it back.
  */
 export async function postComment(
   feedbackId: string,
   { body = "", attachments, visibility, notify }: CommentCreate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  // The one scope that lets a token write to someone outside the Organization.
+  // The one scope that lets a caller write to someone outside the Organization.
   if (
     visibility === "reviewer" &&
-    !hasApiTokenScope(apiToken.scopes, "comments:reply")
+    !hasApiTokenScope(caller.scopes, "comments:reply")
   ) {
     throw new ProblemError({
       status: 403,
       code: "insufficient_scope",
       detail:
-        "Writing a Reply requires the `comments:reply` scope, which the API token does not hold.",
+        "Writing a Reply requires the `comments:reply` scope, which the credential does not hold.",
     });
   }
 
@@ -180,11 +180,10 @@ export async function postComment(
     visibility,
     notify,
     attachmentIds: attachments,
-    actor: { kind: "api", apiTokenId: apiToken.id },
-    projectIds: apiToken.projects.map((project) => project.id),
+    ...writerOf(caller),
   }).catch(rethrowAttachmentRefusal);
 
-  return readComment(feedbackId, id, apiToken);
+  return readComment(feedbackId, id, caller);
 }
 
 /**

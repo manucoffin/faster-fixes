@@ -5,8 +5,7 @@ import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
 
 const mcpSetupCommand = `claude mcp add --transport http faster-fixes \\
-  https://www.faster-fixes.com/api/mcp \\
-  --header "Authorization: Bearer ff_api_xxx"`;
+  https://www.faster-fixes.com/api/mcp`;
 
 export function WebsiteAnnotationMcp() {
   return (
@@ -46,7 +45,7 @@ export function WebsiteAnnotationMcp() {
 
           <div>
             <h3 className="text-lg font-medium">
-              Setup is one URL and a token, nothing to install.
+              Setup is one URL and a sign-in, nothing to install.
             </h3>
             <div className="mt-4 overflow-hidden rounded-2xl border bg-background">
               <div className="border-b px-5 py-3 font-mono text-xs text-muted-foreground">
@@ -58,14 +57,17 @@ export function WebsiteAnnotationMcp() {
             </div>
             <SectionBody className="mt-5 text-base">
               <p>
-                Claude Code, Cursor, Windsurf, VS Code, Codex, Gemini CLI and
-                Zed are each covered in the{" "}
-                <Link href={"/docs/mcp/setup" as Route}>MCP setup docs</Link>,
-                with a stdio bridge for clients that only launch a process. The
-                agent sees only the tools its token&apos;s scopes allow, and no
-                tool deletes anything. You revoke a token from the dashboard
-                without a redeploy. The server works on the Free plan, and a
-                self-hosted instance serves it at its own address.
+                In Claude Code, a Claude app or VS Code, you sign in to Faster
+                Fixes in the browser and choose what the agent may do. It acts
+                as you, never with more than your role allows. Autonomous
+                agents, CI, Cursor, Windsurf, Codex, Gemini CLI and Zed use an
+                API token instead, and a stdio bridge serves clients that only
+                launch a process. Each is covered in the{" "}
+                <Link href={"/docs/mcp/setup" as Route}>MCP setup docs</Link>.
+                No tool deletes anything, and you end a connection or revoke a
+                token from the dashboard without a redeploy. The server works on
+                the Free plan, and a self-hosted instance serves it at its own
+                address.
               </p>
             </SectionBody>
           </div>

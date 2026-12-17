@@ -26,6 +26,9 @@ model ActivityEntry {
   // Which Tracker, for a "tracker" Actor.
   actorTracker    String?
   actorName       String
+  // The MCP client a "user" Actor acted through, such as "Claude Code";
+  // null for a change made in the dashboard. Copied at writing, never edited.
+  actorClientName String?
 
   @@index([feedbackId, createdAt])
   @@index([actorUserId])

@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 
 import { listActivity } from "@/app/_domains/feedback/_services/list-activity";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import {
   commaSeparated,
@@ -162,7 +162,7 @@ export async function readActivityPage(
     created_after,
     created_before,
   }: ListActivityQuery,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCallerReach,
 ) {
   // The cursor is valid only for the filters and the sort it was issued for.
   const scope = {
@@ -179,8 +179,8 @@ export async function readActivityPage(
     : null;
 
   const page = await listActivity({
-    projectIds: apiToken.projects.map(({ id }) => id),
-    organizationId: apiToken.organizationId,
+    projectIds: caller.projects.map(({ id }) => id),
+    organizationId: caller.organizationId,
     filters: {
       feedbackIds: feedback,
       projectIds: project,

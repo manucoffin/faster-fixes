@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { getReviewer } from "@/app/_domains/project/_services/get-reviewer";
 import { regenerateReviewerToken } from "@/app/_domains/project/_services/regenerate-reviewer-token";
 
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import { type ApiCaller, writerOf } from "../api-caller";
 import { createApiV2Route } from "../create-api-v2-route";
 import { IdempotencyKeyHeaderSchema } from "../honour-idempotency-key";
 import { ProblemSchema } from "../problem";
@@ -112,25 +112,27 @@ export const createReviewerLinkRoute = createApiV2Route({
 });
 
 /**
- * Replaces the link of a covered Reviewer as the token, sends it when asked,
+ * Replaces the link of a covered Reviewer as the caller, sends it when asked,
  * and answers with the Reviewer as a read shows them, plus what the email did.
  */
 export async function postReviewerLink(
   id: string,
   body: ReviewerLinkCreate,
-  apiToken: AuthenticatedApiToken,
+  caller: ApiCaller,
 ) {
-  const projectIds = apiToken.projects.map((project) => project.id);
+  const writer = writerOf(caller);
   const issued = await regenerateReviewerToken({
     reviewerId: id,
     sendInvite: body.send_invite,
-    actor: { kind: "api", apiTokenId: apiToken.id },
-    projectIds,
+    ...writer,
   }).catch((error: unknown) => rethrowReviewerRefusal(error));
 
-  const reviewer = await getReviewer({ reviewerId: id, projectIds });
+  const reviewer = await getReviewer({
+    reviewerId: id,
+    projectIds: writer.projectIds,
+  });
   return {
-    ...reviewerSerializerFor(apiToken)(reviewer),
+    ...reviewerSerializerFor(caller)(reviewer),
     invite: serializeReviewerInvite(issued.invite),
   };
 }

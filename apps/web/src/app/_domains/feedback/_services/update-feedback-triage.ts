@@ -85,27 +85,29 @@ async function readRequestedLabels(
   return labels;
 }
 
-/** The Feedback as the writer may reach it: a token, in the Projects it covers. */
+/**
+ * The Feedback as the writer may reach it: a token or an MCP connection, in
+ * the Projects it covers.
+ */
 async function findTriagedFeedback(
   db: typeof prisma,
   feedbackId: string,
   writer: CommentWriter,
 ) {
-  const feedback =
-    "projectIds" in writer
-      ? await db.feedback.findFirst({
-          where: { id: feedbackId, projectId: { in: writer.projectIds } },
-          select: triageSelect,
-        })
-      : await db.feedback.findUnique({
-          where: { id: feedbackId },
-          select: triageSelect,
-        });
+  const feedback = writer.projectIds
+    ? await db.feedback.findFirst({
+        where: { id: feedbackId, projectId: { in: writer.projectIds } },
+        select: triageSelect,
+      })
+    : await db.feedback.findUnique({
+        where: { id: feedbackId },
+        select: triageSelect,
+      });
   if (!feedback) {
     throw new NotFoundError("Feedback not found.");
   }
   const name =
-    "projectIds" in writer
+    writer.actor.kind === "api"
       ? await readTokenName(db, writer.actor.apiTokenId)
       : (
           await readMembership(
@@ -124,7 +126,7 @@ function toChangedBy(
   name: string,
 ): FeedbackUpdate["changedBy"] {
   return writer.actor.kind === "user"
-    ? { kind: "user", userId: writer.actor.userId, name }
+    ? { ...writer.actor, name }
     : { kind: "api", apiTokenId: writer.actor.apiTokenId, name };
 }
 

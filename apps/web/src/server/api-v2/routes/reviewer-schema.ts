@@ -6,7 +6,7 @@ import {
 } from "@/app/_domains/project";
 
 import { hasApiTokenScope } from "../../api-tokens/has-api-token-scope";
-import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
+import type { ApiCallerReach } from "../api-caller";
 import { ProjectSummarySchema } from "./feedback-schema";
 
 export const REVIEWER_CREATED_VIA = ReviewerCreatedViaEnum.options;
@@ -120,10 +120,10 @@ export function serializeReviewer(
   };
 }
 
-/** The serializer for `apiToken`: the link only with `reviewers:write`. */
-export function reviewerSerializerFor(apiToken: AuthenticatedApiToken) {
+/** The serializer for `caller`: the link only with `reviewers:write`. */
+export function reviewerSerializerFor(caller: ApiCallerReach) {
   const options = {
-    withLink: hasApiTokenScope(apiToken.scopes, "reviewers:write"),
+    withLink: hasApiTokenScope(caller.scopes, "reviewers:write"),
   };
   return (reviewer: ReviewerRead) => serializeReviewer(reviewer, options);
 }

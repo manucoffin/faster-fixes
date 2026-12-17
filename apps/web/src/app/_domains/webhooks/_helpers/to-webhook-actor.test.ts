@@ -7,6 +7,7 @@ const NONE = {
   actorReviewerId: null,
   actorTokenId: null,
   actorTracker: null,
+  actorClientName: null,
 };
 
 function columns(overrides: Partial<ActivityActorColumns>) {
@@ -28,7 +29,28 @@ describe("toWebhookActor", () => {
           actorName: "Alex",
         }),
       ),
-    ).toEqual({ type: "user", user: { id: "user_1", name: "Alex" } });
+    ).toEqual({
+      type: "user",
+      user: { id: "user_1", name: "Alex" },
+      client: null,
+    });
+  });
+
+  it("names the MCP client a Member acted through", () => {
+    expect(
+      toWebhookActor(
+        columns({
+          actorKind: "user",
+          actorUserId: "user_1",
+          actorName: "Alex",
+          actorClientName: "Claude Code",
+        }),
+      ),
+    ).toEqual({
+      type: "user",
+      user: { id: "user_1", name: "Alex" },
+      client: { name: "Claude Code" },
+    });
   });
 
   it("names the Reviewer", () => {

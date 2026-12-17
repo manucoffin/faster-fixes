@@ -32,6 +32,7 @@ export function toActivityActorColumns(actor: Actor, name: string) {
     actorTokenId: actor.kind === "api" ? actor.apiTokenId : null,
     actorTracker: actor.kind === "tracker" ? actor.tracker : null,
     actorName: name,
+    actorClientName: readClientName(actor),
   };
 }
 
@@ -43,4 +44,9 @@ export function toActivityEntryRow<T extends ActivityEntryType>(
   actorName: string,
 ) {
   return { type, data, ...toActivityActorColumns(actor, actorName) };
+}
+
+/** The MCP client a `user` Actor acted through, `null` otherwise. */
+export function readClientName(actor: Actor) {
+  return actor.kind === "user" ? (actor.clientName ?? null) : null;
 }

@@ -46,7 +46,9 @@ export async function createReviewer(
     data: {
       projectId,
       name,
-      createdVia: writer.actor.kind === "api" ? "api" : "member",
+      // A writer bounded to Projects comes through the API: a token, or a
+      // Member's MCP connection.
+      createdVia: writer.projectIds ? "api" : "member",
       email: address,
       token: token.hash,
       tokenEncrypted: token.encrypted,

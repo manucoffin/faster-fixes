@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { endMemberMcpConnections } from "@/app/_domains/integration/_services/end-member-mcp-connections";
 import { prisma } from "@workspace/db";
 import type { DeleteMemberInput } from "./delete-member.schema";
 
@@ -34,8 +35,12 @@ export async function deleteMember(
     throw new ForbiddenError("Cannot remove the owner of the organization.");
   }
 
-  await db.member.delete({
-    where: { id: memberId },
+  await db.$transaction(async (tx) => {
+    await tx.member.delete({ where: { id: memberId } });
+    await endMemberMcpConnections(
+      { userId: member.userId, organizationId: member.organizationId },
+      tx,
+    );
   });
 
   return { success: true };
