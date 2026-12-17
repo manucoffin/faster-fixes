@@ -20,6 +20,10 @@ model Project {
   // Whether a Feedback becoming resolved emails its Reviewer.
   notifyReviewerOnResolved Boolean @default(false)
 
+  // Extra origins: other hosts of the same website the Widget answers on, such
+  // as a staging site or a preview. Stored normalised, at most 3.
+  extraOrigins String[] @default([])
+
   widgetConfig WidgetConfig?
   reviewers    Reviewer[]
   feedback     Feedback[]

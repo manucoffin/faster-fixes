@@ -6,6 +6,7 @@ import { updateProject } from "@/app/_domains/project/_services/update-project";
 import type { AuthenticatedApiToken } from "../../api-tokens/find-api-token";
 import { createApiV2Route } from "../create-api-v2-route";
 import { ProblemSchema } from "../problem";
+import { rethrowProjectRefusal } from "./project-refusal";
 import { PROJECT_EXAMPLE, ProjectSchema } from "./project-schema";
 
 const problemContent = {
@@ -23,9 +24,17 @@ const ProjectUpdateSchema = z
     domain: z.string().pipe(DomainSchema).optional().openapi({
       type: "string",
       description:
-        "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working.",
+        "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working. Refused on a stored Extra origin it would cover.",
       example: "https://shop.acme.com",
     }),
+    extra_origins: z
+      .array(z.string())
+      .optional()
+      .openapi({
+        description:
+          "Other hosts of the same website the Widget answers on, such as a staging site, each as a URL or a hostname. Replaces the list whole, and `[]` empties it. Entries are stored normalised like `domain`, duplicates dropped in the order written, at most 3. An entry the `domain` or its subdomains already cover is refused. Removing an entry applies to the next Widget request, and changes no Feedback and no Reviewer token.",
+        example: ["https://staging-agency.com"],
+      }),
     widget_enabled: z.boolean().optional().openapi({
       description:
         "Whether the Widget collects Feedback on the site. `false` stops it, for instance at the end of a review phase.",
@@ -58,7 +67,7 @@ export const updateProjectRoute = createApiV2Route({
   tags: ["Project"],
   summary: "Update a Project",
   description:
-    "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
+    "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. When the body holds `domain` or `extra_origins`, the Project they result in is checked before anything is written: a new `domain` that covers a stored Extra origin is refused on that entry, at its index in the stored list, unless the corrected `extra_origins` comes with it. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
   scopes: ["projects:write"],
   request: {
     params: z.object({
@@ -90,7 +99,7 @@ export const updateProjectRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`.",
+        "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3.",
       content: problemContent,
     },
     401: {
@@ -118,11 +127,12 @@ export function patchProject(
     projectId: id,
     name: body.name,
     domain: body.domain,
+    extraOrigins: body.extra_origins,
     widgetEnabled: body.widget_enabled,
     sharedReview: body.shared_review,
     notifyReviewerOnReply: body.notify_reviewer_on_reply,
     notifyReviewerOnResolved: body.notify_reviewer_on_resolved,
     actor: { kind: "api", apiTokenId: apiToken.id },
     projectIds: apiToken.projects.map((project) => project.id),
-  });
+  }).catch(rethrowProjectRefusal);
 }

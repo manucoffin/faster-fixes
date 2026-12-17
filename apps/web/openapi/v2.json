@@ -467,6 +467,16 @@
             "description": "The site the Widget is installed on, normalised.",
             "example": "https://www.acme.com"
           },
+          "extra_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other hosts of the same website the Widget answers on, such as a staging site, normalised. The Allowed origins are the `domain`, its subdomains, these hosts and localhost. `[]` when there are none, at most 3.",
+            "example": [
+              "staging-agency.com"
+            ]
+          },
           "widget_enabled": {
             "type": "boolean",
             "description": "Whether the Widget collects Feedback on the site.",
@@ -503,6 +513,7 @@
           "public_id",
           "name",
           "domain",
+          "extra_origins",
           "widget_enabled",
           "shared_review",
           "notify_reviewer_on_reply",
@@ -590,8 +601,18 @@
           },
           "domain": {
             "type": "string",
-            "description": "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working.",
+            "description": "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working. Refused on a stored Extra origin it would cover.",
             "example": "https://shop.acme.com"
+          },
+          "extra_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other hosts of the same website the Widget answers on, such as a staging site, each as a URL or a hostname. Replaces the list whole, and `[]` empties it. Entries are stored normalised like `domain`, duplicates dropped in the order written, at most 3. An entry the `domain` or its subdomains already cover is refused. Removing an entry applies to the next Widget request, and changes no Feedback and no Reviewer token.",
+            "example": [
+              "https://staging-agency.com"
+            ]
           },
           "widget_enabled": {
             "type": "boolean",
@@ -3628,6 +3649,9 @@
                       "public_id": "proj_7Kq2mXa9",
                       "name": "Marketing site",
                       "domain": "acme.com",
+                      "extra_origins": [
+                        "staging-agency.com"
+                      ],
                       "widget_enabled": true,
                       "shared_review": true,
                       "notify_reviewer_on_reply": true,
@@ -3806,6 +3830,9 @@
                   "public_id": "proj_7Kq2mXa9",
                   "name": "Marketing site",
                   "domain": "acme.com",
+                  "extra_origins": [
+                    "staging-agency.com"
+                  ],
                   "widget_enabled": true,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -3993,6 +4020,9 @@
                   "public_id": "proj_7Kq2mXa9",
                   "name": "Marketing site",
                   "domain": "acme.com",
+                  "extra_origins": [
+                    "staging-agency.com"
+                  ],
                   "widget_enabled": true,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -4115,7 +4145,7 @@
           "Project"
         ],
         "summary": "Update a Project",
-        "description": "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
+        "description": "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. When the body holds `domain` or `extra_origins`, the Project they result in is checked before anything is written: a new `domain` that covers a stored Extra origin is refused on that entry, at its index in the stored list, unless the corrected `extra_origins` comes with it. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -4170,6 +4200,9 @@
                   "public_id": "proj_7Kq2mXa9",
                   "name": "Marketing site",
                   "domain": "acme.com",
+                  "extra_origins": [
+                    "staging-agency.com"
+                  ],
                   "widget_enabled": false,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -4184,7 +4217,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`.",
+            "description": "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

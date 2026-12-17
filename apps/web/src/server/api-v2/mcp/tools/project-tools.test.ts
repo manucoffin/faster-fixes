@@ -228,6 +228,7 @@ describe("update_project", () => {
       public_id: `proj_public_${PROJECT_ID}`,
       name: `Project ${PROJECT_ID}`,
       domain: `https://${PROJECT_ID}.example.com`,
+      extra_origins: [],
       widget_enabled: false,
       shared_review: true,
       notify_reviewer_on_reply: true,

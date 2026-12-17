@@ -2,6 +2,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   blockRateLimit,
   createAssetDouble,
   deleteObjectsDouble,
@@ -568,6 +570,39 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       error: "Origin not allowed",
     });
     expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), {
+        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await POST(
+      uploadRequest(uploadForm(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
   });
 
   it("refuses an invalid reviewer token", async () => {

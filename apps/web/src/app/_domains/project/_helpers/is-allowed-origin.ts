@@ -1,3 +1,4 @@
+import { matchesExtraOrigin } from "./extra-origins";
 import { normalizeDomain } from "./normalize-domain";
 
 // Checked via URL.hostname — parsed, so "localhost.evil.com" does NOT match.
@@ -12,7 +13,10 @@ function isLocalhostUrl(url: string): boolean {
 }
 
 /** What the Allowed origins are read from: the whole Project, never a field. */
-export type AllowedOriginsProject = { domain: string };
+export type AllowedOriginsProject = {
+  domain: string;
+  extraOrigins: readonly string[];
+};
 
 /**
  * The URL a Widget request comes from: its `Origin` header, or its `Referer`
@@ -24,13 +28,14 @@ export function readRequestOrigin(headers: Headers): string | null {
 
 /**
  * Tells whether a URL is on one of the Project's Allowed origins: its
- * registered domain, or any subdomain of it, after normalization (lowercased,
- * www. stripped). Protocol, port, and path are ignored, so https://acme.com,
+ * registered domain, any subdomain of it, or one of its Extra origins, after
+ * normalization (lowercased, www. stripped). Protocol, port, and path are ignored, so https://acme.com,
  * http://www.acme.com, and https://staging.acme.com all match a project
  * domain of "acme.com".
  *
  * Subdomains match via a leading-dot boundary (".acme.com"), so look-alikes
- * like "evil-acme.com" and "acme.com.evil.com" do NOT match.
+ * like "evil-acme.com" and "acme.com.evil.com" do NOT match. An Extra origin
+ * matches its own host only: its subdomains are not implied.
  *
  * Localhost URLs are always allowed so developers can test the widget before
  * deploying. The browser Origin header cannot be spoofed by web pages, so
@@ -51,8 +56,17 @@ export function isAllowedOrigin(
   if (isLocalhostUrl(url)) return true;
 
   const requestDomain = normalizeDomain(url);
-  const expected = normalizeDomain(project.domain);
-  if (!requestDomain || !expected) return false;
+  if (!requestDomain) return false;
 
-  return requestDomain === expected || requestDomain.endsWith(`.${expected}`);
+  const expected = normalizeDomain(project.domain);
+  if (
+    expected &&
+    (requestDomain === expected || requestDomain.endsWith(`.${expected}`))
+  ) {
+    return true;
+  }
+
+  return project.extraOrigins.some((extraOrigin) =>
+    matchesExtraOrigin(requestDomain, extraOrigin),
+  );
 }

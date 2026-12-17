@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isAllowedOrigin, readRequestOrigin } from "./is-allowed-origin";
 
-const project = { domain: "acme.com" };
+const project = { domain: "acme.com", extraOrigins: [] };
 
 describe("isAllowedOrigin", () => {
   it("accepts the registered domain", () => {
@@ -24,7 +24,10 @@ describe("isAllowedOrigin", () => {
 
   it("normalizes the registered domain the same way as the origin", () => {
     expect(
-      isAllowedOrigin("https://acme.com", { domain: "https://www.ACME.com/" }),
+      isAllowedOrigin("https://acme.com", {
+        domain: "https://www.ACME.com/",
+        extraOrigins: [],
+      }),
     ).toBe(true);
   });
 
@@ -69,7 +72,67 @@ describe("isAllowedOrigin", () => {
 
   it("refuses when the origin or the registered domain cannot be normalized", () => {
     expect(isAllowedOrigin("not a url", project)).toBe(false);
-    expect(isAllowedOrigin("https://acme.com", { domain: "" })).toBe(false);
+    expect(
+      isAllowedOrigin("https://acme.com", { domain: "", extraOrigins: [] }),
+    ).toBe(false);
+  });
+});
+
+describe("isAllowedOrigin on an Extra origin", () => {
+  const withExtraOrigins = {
+    domain: "acme.com",
+    extraOrigins: ["staging-agency.com", "acme-preview.vercel.app"],
+  };
+
+  it("accepts an Extra origin, whatever the scheme and the port", () => {
+    expect(
+      isAllowedOrigin("https://staging-agency.com", withExtraOrigins),
+    ).toBe(true);
+    expect(
+      isAllowedOrigin(
+        "http://acme-preview.vercel.app:8080/page",
+        withExtraOrigins,
+      ),
+    ).toBe(true);
+  });
+
+  it("accepts the www form of an Extra origin", () => {
+    expect(
+      isAllowedOrigin("https://www.staging-agency.com", withExtraOrigins),
+    ).toBe(true);
+  });
+
+  it("keeps accepting the domain and its subdomains", () => {
+    expect(isAllowedOrigin("https://app.acme.com", withExtraOrigins)).toBe(
+      true,
+    );
+  });
+
+  it("does not imply the subdomains of an Extra origin", () => {
+    expect(
+      isAllowedOrigin("https://client.staging-agency.com", withExtraOrigins),
+    ).toBe(false);
+  });
+
+  it("refuses prefix and suffix look-alikes of an Extra origin", () => {
+    expect(
+      isAllowedOrigin("https://evil-staging-agency.com", withExtraOrigins),
+    ).toBe(false);
+    expect(
+      isAllowedOrigin("https://staging-agency.com.evil.com", withExtraOrigins),
+    ).toBe(false);
+    expect(
+      isAllowedOrigin(
+        "https://acme-preview.vercel.app.evil.com",
+        withExtraOrigins,
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a host that is neither the domain nor an Extra origin", () => {
+    expect(
+      isAllowedOrigin("https://other-preview.vercel.app", withExtraOrigins),
+    ).toBe(false);
   });
 });
 

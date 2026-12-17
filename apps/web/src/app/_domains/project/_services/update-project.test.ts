@@ -18,6 +18,7 @@ type StoredProject = {
   publicId: string;
   name: string;
   domain: string;
+  extraOrigins: string[];
   sharedReview: boolean;
   notifyReviewerOnReply: boolean;
   notifyReviewerOnResolved: boolean;
@@ -44,10 +45,12 @@ function fakeDb({
   role = "owner",
   widgetConfig = { enabled: true },
   exists = true,
+  extraOrigins = [],
 }: {
   role?: "owner" | "admin" | "member" | null;
   widgetConfig?: { enabled: boolean } | null;
   exists?: boolean;
+  extraOrigins?: string[];
 } = {}) {
   const stored: StoredProject = {
     id: PROJECT_ID,
@@ -55,6 +58,7 @@ function fakeDb({
     publicId: "proj_public",
     name: "Marketing site",
     domain: "acme.com",
+    extraOrigins,
     sharedReview: true,
     notifyReviewerOnReply: true,
     notifyReviewerOnResolved: false,
@@ -175,6 +179,43 @@ describe("updateProject from the dashboard", () => {
           "Only owners and admins can change the Project settings.",
         ),
       );
+      expect(db.project.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["owner", "admin"] as const)(
+    "lets an %s replace the Extra origins, stored normalised",
+    async (role) => {
+      const db = fakeDb({ role });
+
+      const project = await updateProject(
+        {
+          projectId: PROJECT_ID,
+          extraOrigins: ["https://www.Staging-Agency.com/review"],
+          ...member,
+        },
+        db,
+      );
+
+      expect(project.extraOrigins).toEqual(["staging-agency.com"]);
+    },
+  );
+
+  it.each([["a member", "member"] as const, ["no membership", null] as const])(
+    "refuses the Extra origins to a User with %s and writes nothing",
+    async (_case, role) => {
+      const db = fakeDb({ role });
+
+      await expect(
+        updateProject(
+          {
+            projectId: PROJECT_ID,
+            extraOrigins: ["staging-agency.com"],
+            ...member,
+          },
+          db,
+        ),
+      ).rejects.toThrow(ForbiddenError);
       expect(db.project.update).not.toHaveBeenCalled();
     },
   );

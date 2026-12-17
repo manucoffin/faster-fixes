@@ -9,6 +9,7 @@ export const projectReadSelect = {
   publicId: true,
   name: true,
   domain: true,
+  extraOrigins: true,
   sharedReview: true,
   notifyReviewerOnReply: true,
   notifyReviewerOnResolved: true,

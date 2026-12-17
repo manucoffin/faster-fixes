@@ -19,6 +19,11 @@ export const ProjectSchema = z
       description: "The site the Widget is installed on, normalised.",
       example: "https://www.acme.com",
     }),
+    extra_origins: z.array(z.string()).openapi({
+      description:
+        "Other hosts of the same website the Widget answers on, such as a staging site, normalised. The Allowed origins are the `domain`, its subdomains, these hosts and localhost. `[]` when there are none, at most 3.",
+      example: ["staging-agency.com"],
+    }),
     widget_enabled: z.boolean().openapi({
       description: "Whether the Widget collects Feedback on the site.",
       example: true,
@@ -56,6 +61,7 @@ export const PROJECT_EXAMPLE: ApiV2Project = {
   public_id: "proj_7Kq2mXa9",
   name: "Marketing site",
   domain: "acme.com",
+  extra_origins: ["staging-agency.com"],
   widget_enabled: true,
   shared_review: true,
   notify_reviewer_on_reply: true,
@@ -71,6 +77,7 @@ export function serializeProject(project: ProjectRead): ApiV2Project {
     public_id: project.publicId,
     name: project.name,
     domain: project.domain,
+    extra_origins: project.extraOrigins,
     widget_enabled: project.widgetEnabled,
     shared_review: project.sharedReview,
     notify_reviewer_on_reply: project.notifyReviewerOnReply,

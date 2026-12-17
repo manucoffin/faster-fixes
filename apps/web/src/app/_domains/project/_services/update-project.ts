@@ -1,6 +1,7 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
+import { resolveExtraOrigins } from "../_helpers/extra-origins";
 import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
 import { projectReadSelect, toProjectRead } from "./_project-read";
 
@@ -9,6 +10,8 @@ type UpdateProjectChanges = {
   name?: string;
   /** Already normalised by the domain schema. */
   domain?: string;
+  /** As written: normalised and checked here, against the resulting domain. */
+  extraOrigins?: string[];
   widgetEnabled?: boolean;
   sharedReview?: boolean;
   notifyReviewerOnReply?: boolean;
@@ -21,12 +24,17 @@ type UpdateProjectChanges = {
  * on the current domain each time it is read, so every Reviewer token and
  * Feedback link stays valid. Nothing is sent and no Webhook event is
  * published.
+ *
+ * When `domain` or `extraOrigins` is given, the state they result in is
+ * checked before anything is written: a new domain that covers a stored Extra
+ * origin is refused on that entry, unless the corrected list comes with it.
  */
 export async function updateProject(
   {
     projectId,
     name,
     domain,
+    extraOrigins,
     widgetEnabled,
     sharedReview,
     notifyReviewerOnReply,
@@ -45,6 +53,10 @@ export async function updateProject(
   const data = {
     name,
     domain,
+    extraOrigins:
+      domain === undefined && extraOrigins === undefined
+        ? undefined
+        : await checkExtraOrigins(db, projectId, domain, extraOrigins),
     sharedReview,
     notifyReviewerOnReply,
     notifyReviewerOnResolved,
@@ -84,6 +96,30 @@ export async function updateProject(
   });
 
   return toProjectRead(project);
+}
+
+/**
+ * The Extra origins to write once the patch applies, or `undefined` when it
+ * leaves the stored list as it is. The stored domain and list fill in what the
+ * patch leaves out, so a refusal on the stored list keeps its stored index.
+ */
+async function checkExtraOrigins(
+  db: Pick<typeof prisma, "project">,
+  projectId: string,
+  domain: string | undefined,
+  extraOrigins: string[] | undefined,
+) {
+  const stored = await db.project.findUnique({
+    where: { id: projectId },
+    select: { domain: true, extraOrigins: true },
+  });
+  if (!stored) throw new NotFoundError("Project not found.");
+
+  const resolved = resolveExtraOrigins(
+    domain ?? stored.domain,
+    extraOrigins ?? stored.extraOrigins,
+  );
+  return extraOrigins === undefined ? undefined : resolved;
 }
 
 export type UpdateProjectOutput = Awaited<ReturnType<typeof updateProject>>;

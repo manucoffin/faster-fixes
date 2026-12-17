@@ -28,6 +28,7 @@ type UpdateData = Partial<
     StoredProject,
     | "name"
     | "domain"
+    | "extraOrigins"
     | "sharedReview"
     | "notifyReviewerOnReply"
     | "notifyReviewerOnResolved"
@@ -92,6 +93,7 @@ describe("PATCH /api/v2/projects/{id}", () => {
       public_id: `proj_public_${PROJECT_ID}`,
       name: "Shop",
       domain: `https://${PROJECT_ID}.example.com`,
+      extra_origins: [],
       widget_enabled: true,
       shared_review: true,
       notify_reviewer_on_reply: true,
@@ -149,6 +151,12 @@ describe("PATCH /api/v2/projects/{id}", () => {
   it.each([
     ["`null` on name", { name: null }, "#/name"],
     ["`null` on domain", { domain: null }, "#/domain"],
+    ["`null` on extra_origins", { extra_origins: null }, "#/extra_origins"],
+    [
+      "an Extra origin that is not text",
+      { extra_origins: [42] },
+      "#/extra_origins/0",
+    ],
     ["`null` on widget_enabled", { widget_enabled: null }, "#/widget_enabled"],
     ["`null` on shared_review", { shared_review: null }, "#/shared_review"],
     [
@@ -213,6 +221,206 @@ describe("PATCH /api/v2/projects/{id}", () => {
     expect(((await response.json()) as ResponseBody).code).toBe(
       "insufficient_scope",
     );
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
+  function seedExtraOrigins(extraOrigins: string[]) {
+    seedProjectTable([
+      { ...projectRow(PROJECT_ID, { extraOrigins }), domain: "acme.com" },
+    ]);
+  }
+
+  beforeEach(() => seedExtraOrigins([]));
+
+  async function refusals(response: Response) {
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody;
+    expect(problem.code).toBe("validation_failed");
+    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+    return problem.errors?.map(({ pointer, code }) => ({ pointer, code }));
+  }
+
+  it("replaces the list whole, normalised, duplicates dropped in the order written", async () => {
+    seedExtraOrigins(["old-staging.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      extra_origins: [
+        "https://www.Staging-Agency.com/review?step=2",
+        "client-preview.vercel.app",
+        "staging-agency.com:8443",
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      extra_origins: ["staging-agency.com", "client-preview.vercel.app"],
+    });
+  });
+
+  it("empties the list on []", async () => {
+    seedExtraOrigins(["staging-agency.com"]);
+
+    const response = await patch(PROJECT_ID, { extra_origins: [] });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ extra_origins: [] });
+  });
+
+  it("leaves the list alone when the field is absent", async () => {
+    seedExtraOrigins(["staging-agency.com"]);
+
+    const response = await patch(PROJECT_ID, { name: "Shop" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      name: "Shop",
+      extra_origins: ["staging-agency.com"],
+    });
+  });
+
+  it("accepts three entries once duplicates are dropped", async () => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: [
+        "a.agency.com",
+        "b.agency.com",
+        "A.agency.com",
+        "c.agency.com",
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      extra_origins: ["a.agency.com", "b.agency.com", "c.agency.com"],
+    });
+  });
+
+  it.each([
+    ["not a host", "not a host", "invalid_host"],
+    ["a single label", "intranet", "invalid_host"],
+    ["localhost", "localhost:3000", "invalid_host"],
+    ["an IP address", "http://192.168.1.10", "invalid_host"],
+    [
+      "a `*`, until patterns are accepted",
+      "client-*.vercel.app",
+      "invalid_host",
+    ],
+    ["the domain itself", "https://www.acme.com", "covered_by_domain"],
+    ["a subdomain of the domain", "staging.acme.com", "covered_by_domain"],
+  ])("refuses %s on its entry", async (_case, entry, code) => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["staging-agency.com", entry],
+    });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/extra_origins/1", code },
+    ]);
+  });
+
+  it("refuses the first entry past three as too_big", async () => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: [
+        "a.agency.com",
+        "b.agency.com",
+        "c.agency.com",
+        "d.agency.com",
+        "e.agency.com",
+      ],
+    });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/extra_origins/3", code: "too_big" },
+    ]);
+  });
+
+  it("points at every faulty entry in one answer, each detail naming its entry", async () => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["bad host", "staging-agency.com", "app.acme.com"],
+    });
+
+    expect(response.status).toBe(400);
+    const problem = (await response.json()) as ResponseBody & {
+      errors: { pointer: string; code: string; detail: string }[];
+    };
+    expect(problem.errors).toEqual([
+      {
+        pointer: "#/extra_origins/0",
+        code: "invalid_host",
+        detail: expect.stringContaining("`bad host`"),
+      },
+      {
+        pointer: "#/extra_origins/2",
+        code: "covered_by_domain",
+        detail: expect.stringContaining("`app.acme.com`"),
+      },
+    ]);
+  });
+
+  it("refuses a domain that covers a stored entry, on that entry's stored index", async () => {
+    seedExtraOrigins(["staging-agency.com", "client.agency.com"]);
+
+    const response = await patch(PROJECT_ID, { domain: "agency.com" });
+
+    expect(await refusals(response)).toEqual([
+      { pointer: "#/extra_origins/1", code: "covered_by_domain" },
+    ]);
+  });
+
+  it("accepts a new domain sent with the corrected list in one request", async () => {
+    seedExtraOrigins(["staging-agency.com", "client.agency.com"]);
+
+    const response = await patch(PROJECT_ID, {
+      domain: "agency.com",
+      extra_origins: ["staging-agency.com"],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      domain: "agency.com",
+      extra_origins: ["staging-agency.com"],
+    });
+  });
+
+  it("keeps the stored list on a domain change that covers none of it", async () => {
+    seedExtraOrigins(["staging-agency.com"]);
+
+    const response = await patch(PROJECT_ID, { domain: "shop.example.org" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      domain: "shop.example.org",
+      extra_origins: ["staging-agency.com"],
+    });
+  });
+
+  it("checks nothing on a patch holding neither the domain nor the list", async () => {
+    // A stored entry the domain covers, which no write through the API leaves.
+    seedExtraOrigins(["app.acme.com"]);
+
+    const response = await patch(PROJECT_ID, { shared_review: false });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("lets a token restricted to the Project write the list", async () => {
+    seedToken(["projects:write"], [PROJECT_ID]);
+
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["staging-agency.com"],
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("answers 403 insufficient_scope with projects:read alone", async () => {
+    seedToken(["projects:read"]);
+
+    const response = await patch(PROJECT_ID, {
+      extra_origins: ["staging-agency.com"],
+    });
+
+    expect(response.status).toBe(403);
     expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
   });
 });

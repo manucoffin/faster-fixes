@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   createAssetDouble,
   FEEDBACK_ID,
   feedbackRow,
@@ -189,6 +191,42 @@ describe("PUT /api/v1/feedback/:id/recording", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Origin not allowed",
+    });
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await PUT(
+      attachRequest(recordingForm(), { origin: EXTRA_ORIGIN }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(204);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await PUT(
+      attachRequest(recordingForm(), {
+        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
+      }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await PUT(
+      attachRequest(recordingForm(), { origin: EXTRA_ORIGIN }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
     });
   });
 
