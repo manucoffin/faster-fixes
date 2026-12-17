@@ -37,7 +37,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 132,500 for Edit and Delete in the panel, at 132,052 bytes with
 // the edit and the deletion shared by the popover and the panel, and the
 // removable chips lent to the conversation file rather than carried twice.
-const IIFE_MAX_BYTES = 132_500;
+// Raised to 135,000 for opening a Feedback from its link, at 134,130 bytes
+// with what the link opens, the neutral line, its styles and its label, and
+// the panel closing on a Feedback gone, with room for small fixes.
+const IIFE_MAX_BYTES = 135_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
