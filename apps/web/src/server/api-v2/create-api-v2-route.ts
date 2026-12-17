@@ -8,6 +8,11 @@ import { requireApiTokenScope } from "./require-api-token-scope";
 /** One tag per resource: the group of the operation in the reference. */
 export const API_V2_TAGS = [
   {
+    name: "Activity",
+    description:
+      "What happened to each Feedback: every change, from what to what, when, and which Actor made it. Read only.",
+  },
+  {
     name: "Attachments",
     description:
       "Files added on purpose to a Feedback or a Comment, uploaded in three steps: create, send the bytes, complete.",

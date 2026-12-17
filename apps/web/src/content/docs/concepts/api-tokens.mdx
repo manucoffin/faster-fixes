@@ -31,7 +31,7 @@ A token holds the permissions chosen at creation, as one `read` / `write` pair p
 
 `comments:reply` lets a token reply to a Comment, and requires `comments:write`.
 
-Write access does not include read access: select both to read and write a resource. `feedbacks:read` also covers Videos.
+Write access does not include read access: select both to read and write a resource. `feedbacks:read` also covers Videos and the [Activity](/docs/api-reference/activity).
 
 The MCP server lists only the tools the token's scopes allow: a token without a scope does not see the tools that need it. See [Which scopes to give](/docs/mcp/setup#which-scopes-to-give).
 

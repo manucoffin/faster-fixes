@@ -33,6 +33,7 @@ export {
 export type { GetFeedbackOutput } from "./_services/get-feedback";
 export type { VideoRead } from "./_services/_video-read";
 export type { CommentRead } from "./_services/_comment-read";
+export type { ListActivityOutput } from "./_services/list-activity";
 export type { AttachmentRead } from "./_services/_attachment-read";
 export {
   AttachmentNotAttachableError,

@@ -209,7 +209,7 @@ https://www.faster-fixes.com/api/mcp?project=proj_xxx
 
 With the bridge, set `FASTER_FIXES_PROJECT` instead.
 
-The default fills `project` wherever a call leaves it out: on `list_feedbacks`, `list_videos`, `list_reviewers`, `create_feedbacks` and `create_reviewer`. A call that names a Project uses that one. A tool that takes an id, such as `get_feedback`, reads any Project the token covers.
+The default fills `project` wherever a call leaves it out: on `list_feedbacks`, `list_activity`, `list_videos`, `list_reviewers`, `create_feedbacks` and `create_reviewer`. A call that names a Project uses that one. A tool that takes an id, such as `get_feedback`, reads any Project the token covers, and so does `list_activity` given a `feedback_id` without `project`.
 
 The default is a filter, not a limit: the token's Project coverage is the only boundary. To keep an agent out of the other Projects, create a token restricted to the Projects it needs. A default that names no Project the token covers is reported as an error by every tool that uses it, naming the setting to correct.
 
@@ -219,7 +219,7 @@ A tool the token cannot use is not listed to the agent, and calling it answers a
 
 | Profile         | Scopes                                                                                  | Tools it adds                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Read only       | `feedbacks:read`, `projects:read`, `comments:read`                                      | `list_projects`, `list_feedbacks`, `get_feedback` with the conversation, `list_videos`, `list_members`, `list_labels`                     |
+| Read only       | `feedbacks:read`, `projects:read`, `comments:read`                                      | `list_projects`, `list_feedbacks`, `get_feedback` with the conversation, `list_activity`, `list_videos`, `list_members`, `list_labels`    |
 | Fix Feedback    | The above, and `feedbacks:write`, `comments:write`                                      | `update_feedback`, `create_feedbacks`, `add_internal_note`                                                                                |
 | Also reply      | The above, and `comments:reply`                                                         | `reply_to_reviewer`: the agent writes to the Reviewer, a person outside the Organization                                                  |
 | Also administer | The above, and `projects:write`, `reviewers:read`, `reviewers:write`, with All projects | `create_project`, `update_project`, `list_reviewers`, `create_reviewer`, `update_reviewer`, `renew_reviewer_link`, `send_reviewer_invite` |

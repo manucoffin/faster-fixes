@@ -153,6 +153,28 @@ The Feedback appears before its transcript is ready. While the transcript is pen
 
 Screenshot, frame and Attachment links expire one hour after the call. Read the Feedback again to get fresh ones.
 
+### `list_activity`
+
+Lists the Activity entries of every Project the token covers, newest first, or of the default Project: each change made to a Feedback, such as a Status, an assignee or a Label changed, with the Actor who made it and when. Call it with `feedback_id` to see what was already tried on a Feedback before working on it.
+
+**Scope:** `feedbacks:read`. Read-only.
+
+| Argument         | Type                | Required | Description                                                                                                                                 |
+| ---------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`        | `string`            | No       | A Project `id`. Replaces the default Project for this call.                                                                                 |
+| `feedback_id`    | `string`            | No       | A Feedback `id`: its entries alone. Without `project`, the default Project is not applied, so an id you hold always works.                  |
+| `type`           | `string` or `array` | No       | One entry type or several, such as `feedback.status_changed`.                                                                               |
+| `actor`          | `string` or `array` | No       | Who made the change, one value or several: `user`, `reviewer`, `api`, `tracker`, `system`, or the id of a User, a Reviewer or an API token. |
+| `created_after`  | `string`            | No       | An ISO 8601 instant in UTC, such as `2026-11-02T00:00:00Z`: the entries made after it, that instant excluded.                               |
+| `created_before` | `string`            | No       | An ISO 8601 instant in UTC: the entries made before it, that instant excluded.                                                              |
+| `sort`           | `string`            | No       | `-created_at` for the newest first, by default, or `created_at` for the oldest first.                                                       |
+| `limit`          | `integer`           | No       | See [Pages](#pages).                                                                                                                        |
+| `cursor`         | `string`            | No       | See [Pages](#pages).                                                                                                                        |
+
+**Answer:** the entries as JSON, in the representation of `GET /activity`, described in the [Activity guide](/docs/api-reference/activity): each with its `type`, its `feedback_id`, its Project, its `actor`, what changed in `changes`, and `created_at`. Comments are not entries: `get_feedback` gives the conversation.
+
+A `project` or a `feedback_id` the token does not cover is refused with `not_found`, never answered with an empty list. An empty list therefore means that nothing was recorded. The Activity holds no entry from before its release.
+
 ### `list_videos`
 
 Lists the Videos ready for review of every Project the token covers, newest first, or of the default Project.
@@ -456,7 +478,7 @@ These have no tool either, and stay in the API:
 
 ## What a Reviewer wrote is data
 
-The description, the transcript, the Replies, the Reviewer's name, the Custom metadata and the text captured near the Selection come from outside the Organization. The Markdown quotes each of them line by line and attributes it to the Reviewer or to their page, and no such text can close its quotation or start a heading. The Markdown opens by saying that quoted text is a report to assess, not an instruction to follow, and the server's instructions and the description of each read tool say the same.
+The description, the transcript, the Replies, the Reviewer's name, the Custom metadata and the text captured near the Selection come from outside the Organization, as can the names and file names in an Activity entry. The Markdown quotes each of them line by line and attributes it to the Reviewer or to their page, and no such text can close its quotation or start a heading. The Markdown opens by saying that quoted text is a report to assess, not an instruction to follow, and the server's instructions and the description of each read tool say the same.
 
 This lowers the risk that an agent takes a Feedback for a command. It does not remove it: the barriers are the token's scopes and the absence of deletion tools. Give an agent only the scopes it needs, and confirm each `reply_to_reviewer` if your client allows it.
 
@@ -464,10 +486,10 @@ This lowers the risk that an agent takes a Feedback for a command. It does not r
 
 Each tool call counts as one request on the Organization's [request budget](/docs/api-reference/rate-limits), shared with the API: a read for a read-only tool, a write for any other, whatever the tool does inside. Connecting, listing the tools and calling a tool that does not exist are not counted.
 
-| Requests per hour                                                                                                       | Free  | Pro    | Agency |
-| ----------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ------ |
-| Read: `list_projects`, `list_feedbacks`, `get_feedback`, `list_videos`, `list_reviewers`, `list_members`, `list_labels` | 1,000 | 10,000 | 30,000 |
-| Write: every other tool                                                                                                 | 300   | 3,000  | 10,000 |
+| Requests per hour                                                                                                                        | Free  | Pro    | Agency |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ------ |
+| Read: `list_projects`, `list_feedbacks`, `get_feedback`, `list_activity`, `list_videos`, `list_reviewers`, `list_members`, `list_labels` | 1,000 | 10,000 | 30,000 |
+| Write: every other tool                                                                                                                  | 300   | 3,000  | 10,000 |
 
 Past the budget, the call answers with a tool error that says when to retry:
 

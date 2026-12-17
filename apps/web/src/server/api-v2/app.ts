@@ -8,6 +8,7 @@ import {
   createAttachmentRoute,
   reserveAttachment,
 } from "./routes/create-attachment-route";
+import { serializeActivityEntry } from "./routes/activity-schema";
 import { serializeComment } from "./routes/comment-schema";
 import {
   commentLocation,
@@ -90,6 +91,10 @@ import { serializeLabel } from "./routes/label-schema";
 import { listLabelsRoute, readLabelPage } from "./routes/list-labels-route";
 import { patchLabel, updateLabelRoute } from "./routes/update-label-route";
 import { getVideoRoute, readVideo } from "./routes/get-video-route";
+import {
+  listActivityRoute,
+  readActivityPage,
+} from "./routes/list-activity-route";
 import {
   listCommentsRoute,
   readCommentPage,
@@ -445,6 +450,17 @@ apiV2App.openapi(deleteCommentRoute, async (c) => {
   const { id, comment_id } = c.req.valid("param");
   await removeComment(id, comment_id, c.get("apiToken"));
   return c.body(null, 204);
+});
+
+apiV2App.openapi(listActivityRoute, async (c) => {
+  const { entries, nextCursor } = await readActivityPage(
+    c.req.valid("query"),
+    c.get("apiToken"),
+  );
+  return c.json(
+    { data: entries.map(serializeActivityEntry), next_cursor: nextCursor },
+    200,
+  );
 });
 
 apiV2App.openapi(createAttachmentRoute, async (c) => {

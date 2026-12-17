@@ -64,8 +64,14 @@ export function seedApiToken(row: ReturnType<typeof apiTokenRow>) {
 }
 
 export const apiV2Prisma = {
-  agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-  activityEntry: { create: vi.fn(), createMany: vi.fn() },
+  agentToken: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+  },
+  activityEntry: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+  user: { findMany: vi.fn() },
   attachment: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -302,6 +308,9 @@ export function resetApiV2Doubles() {
   apiV2Prisma.comment.findFirst.mockResolvedValue(null);
   apiV2Prisma.comment.findMany.mockResolvedValue([]);
   apiV2Prisma.reviewer.findMany.mockResolvedValue([]);
+  apiV2Prisma.activityEntry.findMany.mockResolvedValue([]);
+  apiV2Prisma.user.findMany.mockResolvedValue([]);
+  apiV2Prisma.agentToken.findMany.mockResolvedValue([]);
   apiV2Prisma.video.findFirst.mockResolvedValue(null);
   apiV2Prisma.video.findMany.mockResolvedValue([]);
   apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
@@ -1712,5 +1721,132 @@ export function fakeWebhookDeliveryTable(
       row._count.attempts = row.attempts.length;
       return created;
     },
+  );
+}
+
+/** Who made the change an Activity entry records, as stored. */
+type ActivityRowActor =
+  | { kind: "user"; userId: string | null; name: string }
+  | { kind: "reviewer"; reviewerId: string | null; name: string }
+  | { kind: "api"; tokenId: string | null; name: string }
+  | { kind: "tracker"; tracker: string; name: string }
+  | { kind: "system"; name: string };
+
+type ActivityRowOverrides = {
+  type?: string;
+  data?: Record<string, unknown>;
+  feedbackId?: string;
+  projectId?: string;
+  createdAt?: string;
+  actor?: ActivityRowActor;
+};
+
+/** A stored Activity entry, with the Project of its Feedback. */
+export function activityEntryRow(
+  id: string,
+  {
+    type = "feedback.description_edited",
+    data = {},
+    feedbackId = "feedback_1",
+    projectId = PROJECT_ID,
+    createdAt = "2026-11-04T10:00:00.000Z",
+    actor = { kind: "user", userId: "user_1", name: "Alex Martin (kept)" },
+  }: ActivityRowOverrides = {},
+) {
+  return {
+    id,
+    feedbackId,
+    type,
+    data,
+    createdAt: new Date(createdAt),
+    actorKind: actor.kind,
+    actorUserId: actor.kind === "user" ? actor.userId : null,
+    actorReviewerId: actor.kind === "reviewer" ? actor.reviewerId : null,
+    actorTokenId: actor.kind === "api" ? actor.tokenId : null,
+    actorTracker: actor.kind === "tracker" ? actor.tracker : null,
+    actorName: actor.name,
+    feedback: {
+      projectId,
+      project: { id: projectId, name: `Project ${projectId}` },
+    },
+  };
+}
+
+/** A User as it is now, and their Member id in the Organization if any. */
+type StoredUser = { id: string; name: string; memberId: string | null };
+
+type ActivityTable = {
+  entries: ReturnType<typeof activityEntryRow>[];
+  /** Each stored Feedback and its Project, besides those of `entries`. */
+  feedbacks?: Record<string, string>;
+  users?: StoredUser[];
+  reviewers?: { id: string; name: string }[];
+  tokens?: { id: string; name: string }[];
+};
+
+type ByIdWhere = { where: { id: { in: string[] } } };
+
+/**
+ * Stands in for Postgres on the Activity: the entries of the Feedback of the
+ * covered Projects in the list's order, the covered Feedback among those
+ * asked for, and the records they cite by id.
+ */
+export function fakeActivityTable({
+  entries,
+  feedbacks = {},
+  users = [],
+  reviewers = [],
+  tokens = [],
+}: ActivityTable) {
+  apiV2Prisma.activityEntry.findMany.mockImplementation(
+    async ({
+      where: { feedback, ...where },
+      ...rest
+    }: FindManyArgs & {
+      where: { feedback: { projectId: { in: string[] } } };
+    }) =>
+      fakeKeysetFindMany(
+        entries.filter((row) =>
+          feedback.projectId.in.includes(row.feedback.projectId),
+        ),
+      )({ where, ...rest }),
+  );
+  const feedbackProjects = {
+    ...Object.fromEntries(
+      entries.map((row) => [row.feedbackId, row.feedback.projectId]),
+    ),
+    ...feedbacks,
+  };
+  apiV2Prisma.feedback.findMany.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: { id: { in: string[] }; projectId: { in: string[] } };
+    }) =>
+      where.id.in
+        .filter((id) => {
+          const projectId = feedbackProjects[id];
+          return (
+            projectId !== undefined && where.projectId.in.includes(projectId)
+          );
+        })
+        .map((id) => ({ id })),
+  );
+  apiV2Prisma.user.findMany.mockImplementation(async ({ where }: ByIdWhere) =>
+    users
+      .filter(({ id }) => where.id.in.includes(id))
+      .map(({ id, name, memberId }) => ({
+        id,
+        name,
+        members: memberId ? [{ id: memberId }] : [],
+      })),
+  );
+  apiV2Prisma.reviewer.findMany.mockImplementation(
+    async ({ where }: ByIdWhere) =>
+      reviewers.filter(({ id }) => where.id.in.includes(id)),
+  );
+  apiV2Prisma.agentToken.findMany.mockImplementation(
+    async ({ where }: ByIdWhere) =>
+      tokens.filter(({ id }) => where.id.in.includes(id)),
   );
 }

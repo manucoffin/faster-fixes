@@ -58,26 +58,46 @@ const storedStatusChange = {
   data: { previousStatus: "new", newStatus: "in_progress" },
   createdAt: new Date("2026-12-14T11:00:00Z"),
   actorKind: "api",
+  feedbackId: "feedback_1",
   actorName: "CI bot",
-  actorUser: null,
-  actorReviewer: null,
-  actorToken: { name: "CI bot" },
+  actorUserId: null as string | null,
+  actorReviewerId: null as string | null,
+  actorTokenId: "token_1" as string | null,
+  actorTracker: null as string | null,
 };
+
+type StoredUser = { id: string; name: string; members: { id: string }[] };
+type StoredRecord = { id: string; name: string };
+
+/** A `findMany` over `records` that honours `where: { id: { in } }`. */
+function findManyById<T extends { id: string }>(records: T[]) {
+  return vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+    Promise.resolve(records.filter(({ id }) => where.id.in.includes(id))),
+  );
+}
 
 function fakeDb({
   feedback = storedFeedback as typeof storedFeedback | null,
   membership = { role: "member" } as { role: string } | null,
   comments = [storedNote] as unknown[],
   activityEntries = [storedStatusChange] as unknown[],
+  users = [] as StoredUser[],
+  reviewers = [{ id: "reviewer_1", name: "Jane Client" }] as StoredRecord[],
+  tokens = [{ id: "token_1", name: "CI bot" }] as StoredRecord[],
 } = {}) {
   return {
     feedback: { findUnique: vi.fn().mockResolvedValue(feedback) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     comment: { findMany: vi.fn().mockResolvedValue(comments) },
     activityEntry: { findMany: vi.fn().mockResolvedValue(activityEntries) },
+    user: { findMany: findManyById(users) },
+    reviewer: { findMany: findManyById(reviewers) },
+    agentToken: { findMany: findManyById(tokens) },
   } as unknown as FakeDb & {
     comment: { findMany: ReturnType<typeof vi.fn> };
     activityEntry: { findMany: ReturnType<typeof vi.fn> };
+    user: { findMany: ReturnType<typeof vi.fn> };
+    agentToken: { findMany: ReturnType<typeof vi.fn> };
   };
 }
 
@@ -192,10 +212,11 @@ describe("getFeedbackConversation", () => {
           ...storedStatusChange,
           actorKind: "user",
           actorName: "Sam Lee",
-          actorToken: null,
-          actorUser: { name: "Samuel Lee", members: [] },
+          actorTokenId: null,
+          actorUserId: "user_3",
         },
       ],
+      users: [{ id: "user_3", name: "Samuel Lee", members: [] }],
     });
 
     const { activityEntries } = await getFeedbackConversation(
@@ -292,9 +313,10 @@ describe("getFeedbackConversation", () => {
   it("names an Actor by its current name, and by the kept copy once its record is gone", async () => {
     const db = fakeDb({
       activityEntries: [
-        { ...storedStatusChange, actorToken: { name: "Renamed bot" } },
-        { ...storedStatusChange, id: "entry_2", actorToken: null },
+        storedStatusChange,
+        { ...storedStatusChange, id: "entry_2", actorTokenId: null },
       ],
+      tokens: [{ id: "token_1", name: "Renamed bot" }],
     });
 
     const { activityEntries } = await getFeedbackConversation(
@@ -318,8 +340,8 @@ describe("getFeedbackConversation", () => {
           data: { origin: "video" },
           actorKind: "reviewer",
           actorName: "Jane Client",
-          actorToken: null,
-          actorReviewer: { name: "Jane Client" },
+          actorTokenId: null,
+          actorReviewerId: "reviewer_1",
         },
       ],
     });
@@ -364,7 +386,7 @@ describe("getFeedbackConversation", () => {
           data: {},
           actorKind: "user",
           actorName: "Sam Lee",
-          actorToken: null,
+          actorTokenId: null,
         },
       ],
     });
@@ -417,6 +439,145 @@ describe("getFeedbackConversation", () => {
     ).rejects.toThrow(new ForbiddenError("Access denied."));
     expect(db.comment.findMany).not.toHaveBeenCalled();
     expect(db.activityEntry.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getFeedbackConversation, the people an Activity entry cites", () => {
+  const sam = {
+    id: "user_2",
+    name: "Samuel Lee",
+    members: [{ id: "member_2" }],
+  };
+  const robin = { id: "user_3", name: "Robin Park", members: [] };
+
+  function assigneeChange(
+    previousAssignee: { id: string | null; name: string } | null,
+    newAssignee: { id: string | null; name: string } | null,
+  ) {
+    return {
+      ...storedStatusChange,
+      type: "feedback.assignee_changed",
+      data: { previousAssignee, newAssignee },
+    };
+  }
+
+  function commentDeletion(author: {
+    kind: string;
+    id: string | null;
+    name: string;
+  }) {
+    return {
+      ...storedStatusChange,
+      type: "feedback.comment_deleted",
+      data: { visibility: "internal", author },
+    };
+  }
+
+  async function readData(entries: unknown[]) {
+    const db = fakeDb({ activityEntries: entries, users: [sam, robin] });
+    const { activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
+    return activityEntries.map(({ data }) => data);
+  }
+
+  it("names a renamed assignee by their current name, with their Member id", async () => {
+    await expect(
+      readData([assigneeChange(null, { id: "user_2", name: "Sam Lee" })]),
+    ).resolves.toEqual([
+      {
+        previousAssignee: null,
+        newAssignee: { memberId: "member_2", name: "Samuel Lee" },
+      },
+    ]);
+  });
+
+  it("names an assignee who left, or whose account is gone, by the kept copy", async () => {
+    await expect(
+      readData([
+        assigneeChange(
+          { id: "user_3", name: "Robin P." },
+          { id: "user_gone", name: "Deleted user" },
+        ),
+      ]),
+    ).resolves.toEqual([
+      {
+        previousAssignee: { memberId: null, name: "Robin P." },
+        newAssignee: { memberId: null, name: "Deleted user" },
+      },
+    ]);
+  });
+
+  it("names the author of a deleted Comment by their current name", async () => {
+    await expect(
+      readData([commentDeletion({ kind: "user", id: "user_2", name: "Sam" })]),
+    ).resolves.toEqual([
+      {
+        visibility: "internal",
+        author: { kind: "user", id: "user_2", name: "Samuel Lee" },
+      },
+    ]);
+  });
+
+  it("keeps the User id and the copy of an author who left, and drops the id of one gone", async () => {
+    await expect(
+      readData([
+        commentDeletion({ kind: "user", id: "user_3", name: "Robin P." }),
+        commentDeletion({
+          kind: "user",
+          id: "user_gone",
+          name: "Deleted user",
+        }),
+        commentDeletion({ kind: "api", id: "token_gone", name: "Old bot" }),
+      ]),
+    ).resolves.toEqual([
+      {
+        visibility: "internal",
+        author: { kind: "user", id: "user_3", name: "Robin P." },
+      },
+      {
+        visibility: "internal",
+        author: { kind: "user", id: null, name: "Deleted user" },
+      },
+      {
+        visibility: "internal",
+        author: { kind: "api", id: null, name: "Old bot" },
+      },
+    ]);
+  });
+
+  it("keeps the name and the id a Label had when the entry was written", async () => {
+    const labels = {
+      added: [{ id: "label_gone", name: "Checkout" }],
+      removed: [{ id: "label_1", name: "Bug" }],
+    };
+
+    await expect(
+      readData([
+        {
+          ...storedStatusChange,
+          type: "feedback.labels_changed",
+          data: labels,
+        },
+      ]),
+    ).resolves.toEqual([labels]);
+  });
+
+  it("reads the people of many entries in one query per kind of record", async () => {
+    const entries = Array.from({ length: 30 }, (_, index) =>
+      assigneeChange(
+        { id: `user_${index}`, name: "Someone" },
+        { id: "user_2", name: "Sam Lee" },
+      ),
+    );
+    const db = fakeDb({ activityEntries: entries, users: [sam] });
+
+    await getFeedbackConversation(input, db, ceilingAllowed);
+
+    expect(db.user.findMany).toHaveBeenCalledTimes(1);
+    expect(db.agentToken.findMany).toHaveBeenCalledTimes(1);
   });
 });
 

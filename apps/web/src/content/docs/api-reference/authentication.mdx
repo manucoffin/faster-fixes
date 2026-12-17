@@ -48,7 +48,7 @@ Reading the Signing secret needs `webhooks:write`, since the secret signs reques
 
 `write` does not include `read`. A token that updates Feedback and also reads it needs both `feedbacks:write` and `feedbacks:read`.
 
-`feedbacks:read` also covers Videos, `listMembers` and Labels: `listLabels` and `getLabel`.
+`feedbacks:read` also covers Videos, `listMembers`, Labels (`listLabels` and `getLabel`) and the [Activity](/docs/api-reference/activity), `listActivity`.
 
 `feedbacks:write` also covers `createFeedback` and the Labels: `createLabel`, `updateLabel` and `deleteLabel`. The Labels are shared by every Project of the Organization, so these three also need a token that covers every Project. See [Feedback and triage](/docs/api-reference/feedback-and-triage#manage-labels).
 

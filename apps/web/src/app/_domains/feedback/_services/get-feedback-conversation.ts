@@ -2,7 +2,6 @@ import { areReviewerEmailsStopped } from "@/app/_domains/project";
 import { getEmailCeiling } from "@/server/auth/subscription";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
-import { z } from "zod";
 
 import {
   CommentAuthorKindEnum,
@@ -13,106 +12,17 @@ import {
   canEditComment,
   canRemoveFeedbackAttachment,
 } from "../_helpers/comment-permissions";
-import { FeedbackDueDateSchema } from "../_helpers/feedback-due-date";
-import { FeedbackPriorityEnum } from "../_helpers/feedback-priority";
-import { FeedbackStatusEnum } from "../_helpers/feedback-status";
 import { type ReplyEmailCase, toReplyEmailMark } from "../_helpers/reply-email";
+import {
+  activityEntryReadSelect,
+  FeedbackOriginEnum,
+  toActivityEntryReads,
+} from "./_activity-read";
 import { parentAttachmentsSelect, toAttachmentLinks } from "./_attachment-read";
 import type { GetFeedbackConversationInput } from "./get-feedback-conversation.schema";
 
 // Signed like the Screenshot: the inbox reads the conversation again as it is used.
 const INBOX_ATTACHMENT_URL_EXPIRES_IN = 3600;
-
-const FeedbackOriginEnum = z.enum(["widget", "video", "import", "api"]);
-const ActorKindEnum = z.enum(["user", "reviewer", "api", "tracker", "system"]);
-
-const CitedUserSchema = z
-  .object({ id: z.string().nullable(), name: z.string() })
-  .nullable();
-const CitedLabelsSchema = z.array(
-  z.object({ id: z.string(), name: z.string() }),
-);
-const CitedIssueSchema = z.object({
-  tracker: z.enum(["github", "linear", "jira", "trello"]),
-  issue: z.object({ key: z.string(), url: z.string() }),
-});
-
-const ActivityEntryContentSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("feedback.created"),
-    data: z.object({ origin: FeedbackOriginEnum }),
-  }),
-  z.object({
-    type: z.literal("feedback.status_changed"),
-    data: z.object({
-      previousStatus: FeedbackStatusEnum,
-      newStatus: FeedbackStatusEnum,
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.comment_deleted"),
-    data: z.object({
-      visibility: CommentVisibilityEnum,
-      author: z.object({
-        kind: CommentAuthorKindEnum,
-        id: z.string().nullable(),
-        name: z.string(),
-      }),
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.assignee_changed"),
-    data: z.object({
-      previousAssignee: CitedUserSchema,
-      newAssignee: CitedUserSchema,
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.priority_changed"),
-    data: z.object({
-      previousPriority: FeedbackPriorityEnum.nullable(),
-      newPriority: FeedbackPriorityEnum.nullable(),
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.due_date_changed"),
-    data: z.object({
-      previousDueDate: FeedbackDueDateSchema.nullable(),
-      newDueDate: FeedbackDueDateSchema.nullable(),
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.labels_changed"),
-    data: z.object({ added: CitedLabelsSchema, removed: CitedLabelsSchema }),
-  }),
-  z.object({
-    type: z.literal("feedback.description_edited"),
-    data: z.object({}),
-  }),
-  z.object({
-    type: z.literal("feedback.issue_link_created"),
-    data: CitedIssueSchema,
-  }),
-  z.object({
-    type: z.literal("feedback.issue_link_removed"),
-    data: CitedIssueSchema,
-  }),
-  z.object({
-    type: z.literal("feedback.recording_removed"),
-    data: z.object({}),
-  }),
-  z.object({
-    type: z.literal("feedback.attachment_removed"),
-    data: z.object({
-      filename: z.string(),
-      parent: z.enum(["feedback", "comment"]),
-    }),
-  }),
-  z.object({
-    type: z.literal("feedback.reply_not_needed"),
-    data: z.object({}),
-  }),
-]);
 
 /**
  * The conversation of a Feedback as a Member reads it: its Comments, both
@@ -202,29 +112,24 @@ export async function getFeedbackConversation(
     db.activityEntry.findMany({
       where: { feedbackId },
       orderBy: order,
-      select: {
-        id: true,
-        type: true,
-        data: true,
-        createdAt: true,
-        actorKind: true,
-        actorName: true,
-        actorUser: { select: { name: true, members: currentMembership } },
-        actorReviewer: { select: { name: true } },
-        actorToken: { select: { name: true } },
-      },
+      select: activityEntryReadSelect,
     }),
     readReplyEmailCase(feedback, readEmailCeiling),
   ]);
 
-  const [feedbackAttachments, commentAttachments] = await Promise.all([
-    toAttachmentLinks(feedback.attachments, INBOX_ATTACHMENT_URL_EXPIRES_IN),
-    Promise.all(
-      comments.map((comment) =>
-        toAttachmentLinks(comment.attachments, INBOX_ATTACHMENT_URL_EXPIRES_IN),
+  const [feedbackAttachments, commentAttachments, activityEntries] =
+    await Promise.all([
+      toAttachmentLinks(feedback.attachments, INBOX_ATTACHMENT_URL_EXPIRES_IN),
+      Promise.all(
+        comments.map((comment) =>
+          toAttachmentLinks(
+            comment.attachments,
+            INBOX_ATTACHMENT_URL_EXPIRES_IN,
+          ),
+        ),
       ),
-    ),
-  ]);
+      toActivityEntryReads(entries, feedback.project.organizationId, db),
+    ]);
 
   return {
     feedback: {
@@ -269,27 +174,12 @@ export async function getFeedbackConversation(
         notifiedAt: comment.notifiedAt,
       };
     }),
-    activityEntries: entries.flatMap((entry) => {
-      const content = ActivityEntryContentSchema.safeParse(entry);
-      // An entry of a type this detail does not draw yet is left out.
-      if (!content.success) return [];
-      return [
-        {
-          id: entry.id,
-          createdAt: entry.createdAt,
-          ...content.data,
-          actor: {
-            kind: ActorKindEnum.parse(entry.actorKind),
-            // The current name while the record exists, the kept copy after.
-            name:
-              readCurrentMember(entry.actorUser)?.name ??
-              entry.actorReviewer?.name ??
-              entry.actorToken?.name ??
-              entry.actorName,
-          },
-        },
-      ];
-    }),
+    activityEntries: activityEntries.map(
+      ({ feedbackId: _, actor, ...entry }) => ({
+        ...entry,
+        actor: { kind: actor.kind, name: actor.name },
+      }),
+    ),
   };
 }
 

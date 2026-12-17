@@ -47,6 +47,7 @@ describe("list_feedbacks", () => {
     expect(tools.map(({ name }) => name)).toEqual([
       "list_feedbacks",
       "get_feedback",
+      "list_activity",
       "list_videos",
       "list_members",
       "list_labels",
