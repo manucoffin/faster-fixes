@@ -30,7 +30,10 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 130,000 for the Pin popover's Attachments, at 128,937 bytes with
 // the read-only and removable chips, their rules (moved from the Attachments
 // file) and the size formatting, with room for small fixes.
-const IIFE_MAX_BYTES = 130_000;
+// Raised to 132,000 for the conversation panel, at 131,230 bytes with the
+// loader of the conversation file, the choice between the panel and the
+// popover, and the panel's five labels; the panel itself lives in that file.
+const IIFE_MAX_BYTES = 132_000;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.
