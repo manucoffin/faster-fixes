@@ -54,6 +54,11 @@ const RECORDER_MAX_BYTES = 98_000;
 // Set from its first measured build, 6,684 bytes, plus a margin of about 10%.
 const ATTACHMENTS_MAX_BYTES = 7_400;
 
+// The same rule for the conversation file the script loads the first time
+// the panel of the Reviewer's own Feedback opens. Set from its first measured
+// build, 5,894 bytes, plus a margin of about 10%.
+const CONVERSATION_MAX_BYTES = 6_500;
+
 function checkCeiling(outDir: string, fileName: string, maxBytes: number) {
   const file = readFileSync(join(outDir, fileName));
   console.log(
@@ -125,6 +130,25 @@ export default defineConfig([
     deps: { alwaysBundle: ["@fasterfixes/core"] },
     onSuccess(config) {
       checkCeiling(config.outDir, "attachments.iife.js", ATTACHMENTS_MAX_BYTES);
+    },
+  },
+  {
+    // The conversation file, `dist/conversation.iife.js`, which the script
+    // inserts the first time the panel opens. A framework Embed reaches the
+    // same code through the ESM build's dynamic `import()` instead.
+    entry: { conversation: "./src/conversation/script.ts" },
+    format: "iife",
+    dts: false,
+    clean: false,
+    minify: true,
+    platform: "browser",
+    deps: { alwaysBundle: ["@fasterfixes/core"] },
+    onSuccess(config) {
+      checkCeiling(
+        config.outDir,
+        "conversation.iife.js",
+        CONVERSATION_MAX_BYTES,
+      );
     },
   },
 ]);

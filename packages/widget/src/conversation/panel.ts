@@ -1,0 +1,165 @@
+import type { FeedbackItem } from "@fasterfixes/core";
+
+import { pagePath, rowLabel } from "../feedback-list.js";
+import type { ConversationPanel, ConversationPanelInput } from "./contract.js";
+import { CONVERSATION_CSS } from "./panel-styles.js";
+import { placePanel } from "./placement.js";
+import { describeStatus } from "./status.js";
+
+const styled = new WeakSet<ShadowRoot>();
+
+function adoptStyles(container: ShadowRoot) {
+  if (styled.has(container)) return;
+  styled.add(container);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(CONVERSATION_CSS);
+  container.adoptedStyleSheets = [...container.adoptedStyleSheets, sheet];
+}
+
+/**
+ * The panel a Pin of the Reviewer's own Feedback, or its row, opens: the
+ * Status, the page, and the Feedback's card. It docks on the Widget's side and
+ * leaves the page usable, so a click on the page never closes it; its close
+ * control and Escape do.
+ */
+export function createConversationPanel({
+  document,
+  container,
+  labels,
+  position,
+  toolbar,
+  createCloseIcon,
+  onClose,
+}: ConversationPanelInput): ConversationPanel {
+  adoptStyles(container);
+
+  const panel = document.createElement("div");
+  panel.className = "conversation";
+  panel.setAttribute("part", "conversation");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "false");
+  panel.setAttribute("aria-label", labels.conversationTitle);
+  // The focus lands on the panel, not on a field, so a phone keeps its keyboard closed.
+  panel.tabIndex = -1;
+
+  const header = document.createElement("header");
+  header.className = "conversation-header";
+  const dot = document.createElement("span");
+  dot.className = "status-dot";
+  const status = document.createElement("span");
+  status.className = "conversation-status";
+  const path = document.createElement("span");
+  path.className = "conversation-path";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "icon-action";
+  closeButton.setAttribute("aria-label", labels.closeButton);
+  closeButton.appendChild(createCloseIcon());
+  header.append(dot, status, path, closeButton);
+
+  const scroll = document.createElement("div");
+  scroll.className = "conversation-scroll";
+  const card = document.createElement("section");
+  card.className = "conversation-card";
+  const cardTitle = document.createElement("h2");
+  cardTitle.className = "conversation-card-title";
+  cardTitle.textContent = labels.conversationTitle;
+  const description = document.createElement("p");
+  description.className = "comment";
+  card.append(cardTitle, description);
+  scroll.append(card);
+  panel.append(header, scroll);
+
+  let item: FeedbackItem | null = null;
+  let returnFocus: (() => void) | null = null;
+  let listening: AbortController | null = null;
+  let observer: ResizeObserver | null = null;
+
+  function render() {
+    if (!item) return;
+    const { color, word } = describeStatus(item.status, labels);
+    dot.style.backgroundColor = color;
+    status.textContent = word;
+    path.textContent = pagePath(item.pageUrl);
+    path.title = item.pageUrl;
+    description.textContent = rowLabel(item, labels);
+  }
+
+  function place() {
+    const view = document.defaultView;
+    if (!view) return;
+    const { side, inset, top, bottom } = placePanel(
+      position,
+      toolbar.getBoundingClientRect(),
+      { width: view.innerWidth, height: view.innerHeight },
+    );
+    panel.dataset.side = side;
+    panel.style.left = side === "left" ? `${inset}px` : "";
+    panel.style.right = side === "right" ? `${inset}px` : "";
+    panel.style.top = `${top}px`;
+    panel.style.bottom = `${bottom}px`;
+  }
+
+  function close() {
+    listening?.abort();
+    listening = null;
+    observer?.disconnect();
+    observer = null;
+    panel.remove();
+    item = null;
+    returnFocus = null;
+  }
+
+  function dismiss() {
+    if (!item) return;
+    const returnTo = returnFocus;
+    close();
+    returnTo?.();
+    onClose();
+  }
+
+  closeButton.addEventListener("click", dismiss);
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") dismiss();
+  });
+
+  return {
+    open(nextItem, nextReturnFocus) {
+      close();
+      item = nextItem;
+      returnFocus = nextReturnFocus;
+      render();
+      container.appendChild(panel);
+      place();
+      listening = new AbortController();
+      document.defaultView?.addEventListener("resize", place, {
+        signal: listening.signal,
+      });
+      // The toolbar grows and shrinks with feedback mode; the panel stays clear of it.
+      observer = new ResizeObserver(place);
+      observer.observe(toolbar);
+      scroll.scrollTop = 0;
+      panel.focus();
+    },
+    dismiss,
+    sync(items) {
+      if (!item) return;
+      const current = item;
+      const next = items.find((candidate) => candidate.id === current.id);
+      if (!next) {
+        close();
+        onClose();
+        return;
+      }
+      item = next;
+      render();
+    },
+    close,
+    get itemId() {
+      return item?.id ?? null;
+    },
+    get hasFocus() {
+      return panel.contains(container.activeElement);
+    },
+  };
+}

@@ -72,6 +72,11 @@ export const LABEL_OVERRIDES: TextLabels = {
   attachmentUploading: "Envoi du fichier…",
   attachmentLimitReached: "Vous pouvez joindre jusqu'à 5 fichiers.",
   attachmentResizing: "Redimensionnement…",
+  conversationTitle: "Votre retour",
+  statusNew: "Nouveau",
+  statusInProgress: "En cours",
+  statusResolved: "Résolu",
+  statusArchived: "Archivé",
 };
 
 /**

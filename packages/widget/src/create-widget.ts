@@ -2,6 +2,8 @@ import type { FeedbackClient, WidgetConfig } from "@fasterfixes/core";
 
 import { resolveAttachmentsOffer } from "./attachment-offer.js";
 import type { LoadAttachments } from "./attachments/contract.js";
+import type { LoadConversation } from "./conversation/contract.js";
+import { resolveConversationOffer } from "./conversation-offer.js";
 import { createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { mountWidget } from "./mount.js";
@@ -29,6 +31,11 @@ export type CreateWidgetOptions = DisplayOptions & {
    * Without it there is no paperclip.
    */
   loadAttachments?: LoadAttachments;
+  /**
+   * Fetches the conversation file the first time the panel opens. Without it
+   * every Feedback opens the popover.
+   */
+  loadConversation?: LoadConversation;
 };
 
 /**
@@ -39,8 +46,14 @@ export type CreateWidgetOptions = DisplayOptions & {
  * config already resolved. The public `init` resolves both, then calls this.
  */
 export function createWidget(input: CreateWidgetOptions): Widget {
-  const { client, reviewerToken, config, loadRecorder, loadAttachments } =
-    input;
+  const {
+    client,
+    reviewerToken,
+    config,
+    loadRecorder,
+    loadAttachments,
+    loadConversation,
+  } = input;
   const result = validateDisplayOptions(input);
   if (
     !result.valid ||
@@ -67,6 +80,11 @@ export function createWidget(input: CreateWidgetOptions): Widget {
       client,
       reviewerToken,
       load: loadAttachments,
+    }),
+    loadConversation: resolveConversationOffer({
+      config,
+      client,
+      load: loadConversation,
     }),
   });
 }

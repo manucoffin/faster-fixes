@@ -129,6 +129,15 @@ export type Labels = {
   // Refusals of an image above 4 MB, each receiving the file name.
   attachmentGifTooLarge: (name: string) => string;
   attachmentResizeFailed: (name: string) => string;
+
+  // The conversation panel of the Reviewer's own Feedback. Names the panel
+  // and titles the Feedback's card.
+  conversationTitle: string;
+  // The Status words of the panel's header, those of the Feedback page.
+  statusNew: string;
+  statusInProgress: string;
+  statusResolved: string;
+  statusArchived: string;
 };
 
 function formatNarratedDuration(seconds: number) {
@@ -227,6 +236,11 @@ export const DEFAULT_LABELS: Labels = {
     `${name} was not added. GIF files must be 4 MB or less.`,
   attachmentResizeFailed: (name) =>
     `${name} was not added. This image could not be resized.`,
+  conversationTitle: "Your feedback",
+  statusNew: "New",
+  statusInProgress: "In Progress",
+  statusResolved: "Resolved",
+  statusArchived: "Archived",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";
