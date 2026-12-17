@@ -13,7 +13,7 @@ export function createScriptModuleLoader<T>(
 ): () => Promise<T | null> {
   let pending: Promise<T | null> | null = null;
   return () => {
-    pending ??= new Promise((resolve) => {
+    pending ??= new Promise<T | null>((resolve) => {
       const script = document.createElement("script");
       script.src = src;
       script.async = true;
@@ -23,7 +23,10 @@ export function createScriptModuleLoader<T>(
       );
       script.addEventListener("error", () => resolve(null));
       document.head.appendChild(script);
-    });
+    })
+      // Trusted Types with no policy for script URLs throws on `src`: the file
+      // is then unavailable, as when it fails to load.
+      .catch(() => null);
     return pending;
   };
 }
