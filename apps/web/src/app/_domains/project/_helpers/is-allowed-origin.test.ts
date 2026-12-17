@@ -136,6 +136,67 @@ describe("isAllowedOrigin on an Extra origin", () => {
   });
 });
 
+describe("isAllowedOrigin on an Extra origin holding a `*`", () => {
+  const withPatterns = {
+    domain: "acme.com",
+    extraOrigins: ["mysite-*.vercel.app", "*.mysite.pages.dev"],
+  };
+
+  it.each([
+    "https://mysite-git-main-myteam.vercel.app",
+    "https://mysite-a.vercel.app",
+    "http://mysite-pr-12.vercel.app:3000/review?x=1",
+    "https://preview-12.mysite.pages.dev",
+  ])("accepts %s, which the pattern matches", (url) => {
+    expect(isAllowedOrigin(url, withPatterns)).toBe(true);
+  });
+
+  it("needs at least one character in place of the `*`", () => {
+    expect(isAllowedOrigin("https://mysite-.vercel.app", withPatterns)).toBe(
+      false,
+    );
+  });
+
+  it("never lets the `*` cross a dot", () => {
+    expect(isAllowedOrigin("https://mysite-a.b.vercel.app", withPatterns)).toBe(
+      false,
+    );
+    expect(isAllowedOrigin("https://a.b.mysite.pages.dev", withPatterns)).toBe(
+      false,
+    );
+  });
+
+  it("refuses prefix and suffix look-alikes of a pattern", () => {
+    expect(
+      isAllowedOrigin("https://mysite-a.vercel.app.evil.com", withPatterns),
+    ).toBe(false);
+    expect(
+      isAllowedOrigin("https://evil-mysite-a.vercel.app", withPatterns),
+    ).toBe(false);
+  });
+
+  it("does not imply the subdomains of what a pattern matches", () => {
+    expect(
+      isAllowedOrigin("https://app.mysite-a.vercel.app", withPatterns),
+    ).toBe(false);
+  });
+
+  it("tries a pattern on the host as sent, www. included", () => {
+    expect(isAllowedOrigin("https://www.mysite.pages.dev", withPatterns)).toBe(
+      true,
+    );
+    expect(
+      isAllowedOrigin("https://www.mysite-a.vercel.app", withPatterns),
+    ).toBe(true);
+  });
+
+  it("refuses the bare host under the `*`", () => {
+    expect(isAllowedOrigin("https://mysite.pages.dev", withPatterns)).toBe(
+      false,
+    );
+  });
+});
+
 describe("readRequestOrigin", () => {
   it("reads the origin header", () => {
     const headers = new Headers({

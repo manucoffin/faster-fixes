@@ -9,7 +9,9 @@ import { ProblemError } from "../problem-error";
 function refusalDetail({ entry, reason }: ExtraOriginRefusal): string {
   switch (reason) {
     case "invalid_host":
-      return `\`${entry}\` is not a host. Send a hostname such as staging-agency.com, or a URL.`;
+      return `\`${entry}\` is not a host. Send a hostname such as staging-agency.com, a pattern with one \`*\` such as mysite-*.vercel.app, or a URL.`;
+    case "wildcard_too_broad":
+      return `\`${entry}\` is too broad: the \`*\` cannot sit in the public suffix, and the label directly under the public suffix keeps a literal part, as in mysite-*.vercel.app.`;
     case "covered_by_domain":
       return `\`${entry}\` is already an Allowed origin: the \`domain\` and its subdomains cover it.`;
     case "too_big":

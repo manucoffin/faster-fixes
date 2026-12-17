@@ -259,6 +259,25 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
     });
   });
 
+  it("accepts patterns holding one `*`, normalised", async () => {
+    const response = await patch(PROJECT_ID, {
+      extra_origins: [
+        "https://Mysite-*.vercel.app/preview",
+        "*-myteam.vercel.app",
+        "*.mysite.pages.dev",
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      extra_origins: [
+        "mysite-*.vercel.app",
+        "*-myteam.vercel.app",
+        "*.mysite.pages.dev",
+      ],
+    });
+  });
+
   it("empties the list on []", async () => {
     seedExtraOrigins(["staging-agency.com"]);
 
@@ -301,11 +320,11 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
     ["a single label", "intranet", "invalid_host"],
     ["localhost", "localhost:3000", "invalid_host"],
     ["an IP address", "http://192.168.1.10", "invalid_host"],
-    [
-      "a `*`, until patterns are accepted",
-      "client-*.vercel.app",
-      "invalid_host",
-    ],
+    ["two `*`", "*-*.mysite.pages.dev", "invalid_host"],
+    ["`*` under a private suffix", "*.vercel.app", "wildcard_too_broad"],
+    ["`*` under a public suffix", "*.com", "wildcard_too_broad"],
+    ["`*` in the public suffix", "mysite.*", "wildcard_too_broad"],
+    ["a pattern inside the domain", "*.acme.com", "covered_by_domain"],
     ["the domain itself", "https://www.acme.com", "covered_by_domain"],
     ["a subdomain of the domain", "staging.acme.com", "covered_by_domain"],
   ])("refuses %s on its entry", async (_case, entry, code) => {

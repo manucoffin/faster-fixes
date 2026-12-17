@@ -50,11 +50,74 @@ describe("resolveExtraOrigins", () => {
     ["localhost", "localhost"],
     ["an IP address", "192.168.1.10"],
     ["blank text", "  "],
-    ["a `*`, until patterns are accepted", "acme-*.vercel.app"],
+    ["two `*`", "*-*.mysite.pages.dev"],
+    ["a `*` that leaves an empty edge to a label", "-*.vercel.app"],
   ])("refuses %s as invalid_host", (_case, entry) => {
     expect(refusalsOf("acme.com", [entry])).toEqual([
       { index: 0, entry, reason: "invalid_host" },
     ]);
+  });
+
+  it.each([
+    "mysite-*.vercel.app",
+    "*-myteam.vercel.app",
+    "mysite-*-myteam.vercel.app",
+    "*.mysite.pages.dev",
+    "*.staging-agency.com",
+    "staging-*.agency.co.uk",
+    "*.mysite.netlify.app",
+  ])("accepts the pattern %s", (entry) => {
+    expect(resolveExtraOrigins("acme.com", [entry])).toEqual([entry]);
+  });
+
+  it("normalises a pasted URL holding a `*` like any other entry", () => {
+    expect(
+      resolveExtraOrigins("acme.com", [
+        "https://www.MySite-*.Vercel.app:443/preview?x=1#top",
+      ]),
+    ).toEqual(["mysite-*.vercel.app"]);
+  });
+
+  it.each([
+    ["the label under a private suffix", "*.vercel.app"],
+    ["the label under a public suffix", "*.com"],
+    ["the label under a two-label suffix", "*.co.uk"],
+    ["the public suffix", "mysite.*"],
+    ["a label of the public suffix", "mysite.*.uk"],
+    ["a private suffix", "mysite.*.app"],
+  ])("refuses a `*` in %s as wildcard_too_broad", (_case, entry) => {
+    expect(refusalsOf("acme.com", [entry])).toEqual([
+      { index: 0, entry, reason: "wildcard_too_broad" },
+    ]);
+  });
+
+  it("refuses a pattern whose every match is a subdomain of the domain", () => {
+    expect(
+      refusalsOf("acme.com", ["*.acme.com", "preview-*.app.acme.com"]),
+    ).toEqual([
+      { index: 0, entry: "*.acme.com", reason: "covered_by_domain" },
+      {
+        index: 1,
+        entry: "preview-*.app.acme.com",
+        reason: "covered_by_domain",
+      },
+    ]);
+  });
+
+  it("accepts a pattern that also matches hosts outside the domain", () => {
+    expect(resolveExtraOrigins("acme.com", ["acm*.com", "*acme.com"])).toEqual([
+      "acm*.com",
+      "*acme.com",
+    ]);
+  });
+
+  it("accepts a host a pattern of the list already covers", () => {
+    expect(
+      resolveExtraOrigins("acme.com", [
+        "mysite-*.vercel.app",
+        "mysite-preview.vercel.app",
+      ]),
+    ).toEqual(["mysite-*.vercel.app", "mysite-preview.vercel.app"]);
   });
 
   it.each(["acme.com", "www.acme.com", "staging.acme.com", "a.b.acme.com"])(

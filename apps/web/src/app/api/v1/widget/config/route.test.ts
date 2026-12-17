@@ -99,6 +99,22 @@ describe("GET /api/v1/widget/config", () => {
     });
   });
 
+  it("accepts a host an Extra origin pattern matches, and no look-alike", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ extraOrigins: ["mysite-*.vercel.app"] }),
+    );
+
+    const preview = await GET(
+      configRequest({ origin: "https://mysite-git-main.vercel.app" }),
+    );
+    const lookAlike = await GET(
+      configRequest({ origin: "https://mysite-a.vercel.app.evil.com" }),
+    );
+
+    expect(preview.status).toBe(200);
+    expect(lookAlike.status).toBe(403);
+  });
+
   it("refuses a subdomain of an Extra origin, which is not implied", async () => {
     const response = await GET(
       configRequest({ origin: `https://pr-1.${EXTRA_ORIGIN_HOST}` }),

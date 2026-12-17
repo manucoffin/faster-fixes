@@ -233,6 +233,9 @@ importers:
       superjson:
         specifier: ^2.2.6
         version: 2.2.6
+      tldts:
+        specifier: ^7.4.15
+        version: 7.4.15
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5

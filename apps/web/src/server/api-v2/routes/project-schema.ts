@@ -21,8 +21,8 @@ export const ProjectSchema = z
     }),
     extra_origins: z.array(z.string()).openapi({
       description:
-        "Other hosts of the same website the Widget answers on, such as a staging site, normalised. The Allowed origins are the `domain`, its subdomains, these hosts and localhost. `[]` when there are none, at most 3.",
-      example: ["staging-agency.com"],
+        "Other hosts of the same website the Widget answers on, such as a staging site, normalised. An entry may hold one `*`, standing for one or more characters other than a dot, as in `mysite-*.vercel.app`. The Allowed origins are the `domain`, its subdomains, these hosts and localhost. `[]` when there are none, at most 3.",
+      example: ["staging-agency.com", "mysite-*.vercel.app"],
     }),
     widget_enabled: z.boolean().openapi({
       description: "Whether the Widget collects Feedback on the site.",
@@ -61,7 +61,7 @@ export const PROJECT_EXAMPLE: ApiV2Project = {
   public_id: "proj_7Kq2mXa9",
   name: "Marketing site",
   domain: "acme.com",
-  extra_origins: ["staging-agency.com"],
+  extra_origins: ["staging-agency.com", "mysite-*.vercel.app"],
   widget_enabled: true,
   shared_review: true,
   notify_reviewer_on_reply: true,

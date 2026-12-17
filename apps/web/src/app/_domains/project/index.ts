@@ -14,7 +14,7 @@ export {
   type ExtraOriginRefusal,
   ExtraOriginsRefusedError,
 } from "./_helpers/extra-origins-refused-error";
-export { EXTRA_ORIGINS_CEILING } from "./_helpers/extra-origins";
+export { EXTRA_ORIGINS_CEILING } from "./_helpers/extra-origins-ceiling";
 export type { ReviewerRead } from "./_services/_reviewer-read";
 export { ReviewerEmailTakenError } from "./_helpers/reviewer-email-taken-error";
 export {

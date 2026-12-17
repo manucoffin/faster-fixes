@@ -3,6 +3,7 @@ import { BadRequestError } from "@/server/errors/domain-errors";
 /** Why one entry of a Project's Extra origins is refused. */
 export type ExtraOriginRefusalReason =
   | "invalid_host"
+  | "wildcard_too_broad"
   | "covered_by_domain"
   | "too_big";
 

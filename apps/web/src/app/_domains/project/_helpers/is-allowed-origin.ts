@@ -4,6 +4,15 @@ import { normalizeDomain } from "./normalize-domain";
 // Checked via URL.hostname — parsed, so "localhost.evil.com" does NOT match.
 const LOCALHOST_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
 
+/** The hostname as the browser sent it, `www.` included. */
+function readSentHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/\.$/, "");
+  } catch {
+    return null;
+  }
+}
+
 function isLocalhostUrl(url: string): boolean {
   try {
     return LOCALHOST_HOSTNAMES.has(new URL(url).hostname);
@@ -35,7 +44,8 @@ export function readRequestOrigin(headers: Headers): string | null {
  *
  * Subdomains match via a leading-dot boundary (".acme.com"), so look-alikes
  * like "evil-acme.com" and "acme.com.evil.com" do NOT match. An Extra origin
- * matches its own host only: its subdomains are not implied.
+ * matches its own host only, or the hosts its one `*` stands for, never
+ * across a dot: its subdomains are not implied.
  *
  * Localhost URLs are always allowed so developers can test the widget before
  * deploying. The browser Origin header cannot be spoofed by web pages, so
@@ -66,7 +76,11 @@ export function isAllowedOrigin(
     return true;
   }
 
+  // A pattern is also tried on the host as sent, so that `*.mysite.pages.dev`
+  // covers `www.mysite.pages.dev`.
+  const sentHost = readSentHost(url);
+  const hosts = sentHost ? [requestDomain, sentHost] : [requestDomain];
   return project.extraOrigins.some((extraOrigin) =>
-    matchesExtraOrigin(requestDomain, extraOrigin),
+    hosts.some((host) => matchesExtraOrigin(host, extraOrigin)),
   );
 }

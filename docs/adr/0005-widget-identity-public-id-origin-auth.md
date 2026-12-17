@@ -37,7 +37,7 @@ Two decisions of the public API redesign (issue #722) change the rule above. It 
 **Extra origins.** The Allowed origins become the Project's domain, its subdomains and its **Extra origins**, plus localhost.
 
 - An Extra origin is a host or a host pattern declared on the Project for another environment of the same website: a PR preview, a staging host on another domain.
-- A pattern holds at most one `*`, which never crosses a dot. The label carrying it keeps a literal part (`*.vercel.app` is refused, `mysite-*.vercel.app` passes) and it cannot sit in the public suffix. Subdomains of an Extra origin are not implied.
+- A pattern holds at most one `*`, which never crosses a dot. It stands for one or more characters, cannot sit in the public suffix, and the label directly under the public suffix keeps a literal part: `*.vercel.app` is refused, while `mysite-*.vercel.app` and `*.mysite.pages.dev` pass. The public suffix is read from the Public Suffix List with its private section, which makes `vercel.app` or `pages.dev` a suffix. Subdomains of an Extra origin are not implied.
 - **The guard against one Project serving unrelated sites is a ceiling**, 3 per Project on every Plan, not a check of the host. An allowlist of preview hosts was rejected because it excludes an agency's own staging domain; a proof of ownership was rejected because it does not prove "same website".
 - The other deterrents: one inbox for the Project, and a Reviewer link always built on the Project's domain.
 - Removing an Extra origin is an immediate filter on Widget requests. It invalidates no Reviewer token.

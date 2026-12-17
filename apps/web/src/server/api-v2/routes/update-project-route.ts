@@ -32,8 +32,8 @@ const ProjectUpdateSchema = z
       .optional()
       .openapi({
         description:
-          "Other hosts of the same website the Widget answers on, such as a staging site, each as a URL or a hostname. Replaces the list whole, and `[]` empties it. Entries are stored normalised like `domain`, duplicates dropped in the order written, at most 3. An entry the `domain` or its subdomains already cover is refused. Removing an entry applies to the next Widget request, and changes no Feedback and no Reviewer token.",
-        example: ["https://staging-agency.com"],
+          "Other hosts of the same website the Widget answers on, such as a staging site, each as a URL or a hostname. An entry may hold one `*`, which stands for one or more characters other than a dot, so that `mysite-*.vercel.app` covers every preview of a site. The `*` cannot sit in the public suffix (the Public Suffix List, its private section included, so `vercel.app` is one), and the label directly under the public suffix keeps a literal part: `*.vercel.app` is refused. Replaces the list whole, and `[]` empties it. Entries are stored normalised like `domain`, duplicates dropped in the order written, at most 3. An entry the `domain` or its subdomains already cover is refused. Removing an entry applies to the next Widget request, and changes no Feedback and no Reviewer token.",
+        example: ["https://staging-agency.com", "mysite-*.vercel.app"],
       }),
     widget_enabled: z.boolean().optional().openapi({
       description:
@@ -99,7 +99,7 @@ export const updateProjectRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3.",
+        "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3.",
       content: problemContent,
     },
     401: {
