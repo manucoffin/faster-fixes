@@ -189,6 +189,7 @@ export const projectsRouter = router({
         name: input.name,
         domain: input.domain,
         extraOrigins: input.extraOrigins,
+        openOrigins: input.openOrigins,
         widgetEnabled: input.widgetEnabled,
         actor: { kind: "user", userId: ctx.session.user.id },
       }),

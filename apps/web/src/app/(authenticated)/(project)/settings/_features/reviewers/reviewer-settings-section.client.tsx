@@ -40,9 +40,15 @@ export function ReviewerSettingsSection({
   const updateMutation = useMutation(
     trpc.authenticated.projects.reviewerSettings.update.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: settingsQueryOptions.queryKey,
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: settingsQueryOptions.queryKey,
+          }),
+          // The Open origins dialog words its warning on Shared review.
+          queryClient.invalidateQueries(
+            trpc.authenticated.projects.get.queryOptions({ projectId }),
+          ),
+        ]);
         toast.success("Settings updated.");
       },
       onError: (error) => toast.error(error.message),

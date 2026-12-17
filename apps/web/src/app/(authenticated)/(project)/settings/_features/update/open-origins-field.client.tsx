@@ -1,0 +1,134 @@
+"use client";
+
+import type { GetProjectOutput } from "@/app/(authenticated)/(project)/settings/_services/get-project";
+import type { UpdateProjectInput } from "@/app/(authenticated)/(project)/settings/_services/update-project.schema";
+import { Badge } from "@workspace/ui/components/badge";
+import { Button } from "@workspace/ui/components/button";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@workspace/ui/components/form";
+import { Input } from "@workspace/ui/components/input";
+import { PlusIcon, XIcon } from "lucide-react";
+import Link from "next/link";
+import { useId } from "react";
+import { useFormContext, useWatch } from "react-hook-form";
+
+type OpenOriginsFieldProps = {
+  disabled: boolean;
+  project: Pick<GetProjectOutput, "openOriginsCeiling" | "outsideOpenOrigins">;
+};
+
+export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
+  const { control, setValue, clearErrors } =
+    useFormContext<UpdateProjectInput>();
+  const openOrigins = useWatch({ control, name: "openOrigins" }) ?? [];
+  const labelId = useId();
+  const descriptionId = useId();
+  const ceiling = project.openOriginsCeiling;
+  // On Free the stored list is kept but opens nothing until the Plan returns.
+  const isSuspended = ceiling === 0;
+
+  const replaceList = (next: string[]) => {
+    // A refusal names an index, which a removal shifts: drop them all rather
+    // than show one under the wrong entry. The next save reports them again.
+    clearErrors("openOrigins");
+    setValue("openOrigins", next, { shouldDirty: true });
+  };
+
+  return (
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={descriptionId}
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-col gap-1">
+        <span id={labelId} className="text-sm leading-none font-medium">
+          Open origins
+        </span>
+        <p id={descriptionId} className="text-sm text-muted-foreground">
+          Allowed origins where anyone can give feedback without a link, such as
+          staging.acme.com or mysite-*.vercel.app.
+          {ceiling ? ` Up to ${ceiling} per project on your plan.` : null}
+        </p>
+      </div>
+
+      {openOrigins.map((value, index) => (
+        <FormField
+          // Inputs are controlled, so an index key keeps each value in place.
+          key={index}
+          control={control}
+          name={`openOrigins.${index}`}
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="sr-only">Open origin {index + 1}</FormLabel>
+              <div className="flex items-center gap-2">
+                <FormControl>
+                  <Input
+                    placeholder="mysite-*.vercel.app"
+                    disabled={disabled}
+                    // Editing would add an entry, which Free refuses.
+                    readOnly={isSuspended}
+                    {...field}
+                  />
+                </FormControl>
+                {isSuspended ? (
+                  <Badge variant="secondary">Suspended</Badge>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove open origin ${index + 1}`}
+                  disabled={disabled}
+                  onClick={() =>
+                    replaceList(openOrigins.filter((__, i) => i !== index))
+                  }
+                >
+                  <XIcon />
+                </Button>
+              </div>
+              {project.outsideOpenOrigins.includes(value) ? (
+                <p className="text-sm text-muted-foreground">
+                  Not an allowed origin. Nothing is open here.
+                </p>
+              ) : null}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      ))}
+
+      {isSuspended ? (
+        <p className="text-sm text-muted-foreground">
+          Open origins are available on Pro and Agency.{" "}
+          <Link
+            href="/account/billing"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            View plans
+          </Link>
+        </p>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          // A self-hosted instance has no ceiling.
+          disabled={
+            disabled || (ceiling !== null && openOrigins.length >= ceiling)
+          }
+          onClick={() => replaceList([...openOrigins, ""])}
+        >
+          <PlusIcon />
+          Add origin
+        </Button>
+      )}
+    </div>
+  );
+}
