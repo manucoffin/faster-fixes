@@ -20,7 +20,13 @@ All requests require two headers:
 | `x-api-key`        | The Project public ID (`proj_...`). Despite the header name, it is public and carries no secret |
 | `x-reviewer-token` | The Reviewer token of the Reviewer submitting or reading Feedback                               |
 
-Requests are also checked against the Project's allowed origins: the browser's `Origin` header must be the Project's domain, one of its subdomains, or localhost.
+Requests are also checked against the Project's Allowed origins: the browser's `Origin` header, or its `Referer` when it sends no `Origin`, must be on one of them. They are:
+
+- the Project's domain and every subdomain of it;
+- its [Extra origins](/docs/concepts/preview-and-staging-sites): hosts, or patterns with one `*` standing for one or more characters other than a dot. An Extra origin does not cover its own subdomains;
+- localhost.
+
+The whole host is compared, so a look-alike such as `acme.com.evil.com` does not match. Scheme, port and a leading `www.` are ignored. A change to the Project applies from the next request. A request from any other host answers `403` with `Origin not allowed`.
 
 ---
 
