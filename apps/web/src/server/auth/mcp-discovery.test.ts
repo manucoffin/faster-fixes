@@ -11,7 +11,7 @@ const {
   readResourceMetadataUrl,
   TEST_BASE_URL,
 } = await import("./scripted-mcp-client");
-const { MCP_CONNECTION_SCOPES } = await import("./mcp-sign-in");
+const { MCP_CONNECTION_SCOPES } = await import("./mcp-permission-groups");
 
 const RESOURCE = `${TEST_BASE_URL}/api/mcp`;
 const RESOURCE_METADATA_URL = `${TEST_BASE_URL}/.well-known/oauth-protected-resource/api/mcp`;

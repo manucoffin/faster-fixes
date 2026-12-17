@@ -1,26 +1,8 @@
-import type { ApiTokenScope } from "@/server/api-tokens/has-api-token-scope";
-
 /** Where the MCP server is served, below the app's base URL. */
 export const MCP_RESOURCE_PATH = "/api/mcp";
 
 const PROTECTED_RESOURCE_METADATA_PATH =
   "/.well-known/oauth-protected-resource";
-
-/**
- * The scopes an MCP connection may hold: those of API tokens that a tool
- * uses, so no webhook scope.
- */
-export const MCP_CONNECTION_SCOPES = [
-  "feedbacks:read",
-  "comments:read",
-  "projects:read",
-  "reviewers:read",
-  "feedbacks:write",
-  "comments:write",
-  "comments:reply",
-  "projects:write",
-  "reviewers:write",
-] as const satisfies readonly ApiTokenScope[];
 
 /**
  * Where sign-in to the MCP server is offered: the base URL, the resource the

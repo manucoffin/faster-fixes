@@ -12,6 +12,7 @@ import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import { getAuthTables } from "@better-auth/core/db";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { admin, organization } from "better-auth/plugins";
 
 import type { AuthenticateMcpCaller } from "../api-v2/mcp/authenticate-mcp-caller";
 import { createMcpApp } from "../api-v2/mcp/create-mcp-app";
@@ -78,12 +79,17 @@ export function createScriptedMcpServer({
     secret: "scripted-mcp-client-secret-of-at-least-32-chars",
     emailAndPassword: { enabled: true },
     disabledPaths: signIn ? MCP_AUTHORIZATION_SERVER_DISABLED_PATHS : [],
-    plugins: signIn
-      ? mcpAuthorizationServerPlugins({
-          signIn,
-          fetchClientMetadataResource: fetchFromDocuments(clientDocuments),
-        })
-      : [],
+    plugins: [
+      // The tables the app's flow reads: Members and impersonated sessions.
+      admin(),
+      organization(),
+      ...(signIn
+        ? mcpAuthorizationServerPlugins({
+            signIn,
+            fetchClientMetadataResource: fetchFromDocuments(clientDocuments),
+          })
+        : []),
+    ],
     telemetry: { enabled: false },
     logger: { disabled: true },
   } satisfies BetterAuthOptions;
@@ -149,7 +155,7 @@ export function authorizationRequestUrl(params: Record<string, string> = {}) {
     client_id: CLAUDE_CODE_CLIENT_ID,
     redirect_uri: "http://localhost:5555/callback",
     scope: "feedbacks:read offline_access",
-    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge: "aHrCvJncYoCEOQmCWjTgDgS2m_LyOoCn1_ennIS2O3I",
     code_challenge_method: "S256",
     state: "state-1",
     resource: `${TEST_BASE_URL}/api/mcp`,
@@ -210,4 +216,158 @@ export async function discover(server: Pick<ScriptedMcpServer, "fetch">) {
     await server.fetch(authorizationServerMetadataUrl(issuer))
   ).json()) as Record<string, unknown>;
   return { challenge, resourceMetadata, authorizationServer };
+}
+
+/** The PKCE verifier of the challenge `authorizationRequestUrl` sends. */
+const CODE_VERIFIER = "dBjftJeZ4CVP-mJ0kHVF6-PNMXHlF-K_kXm2ex0rRfw";
+
+/**
+ * Makes the User of `email` a Member of a new Organization with `role`, and
+ * answers the Organization's id.
+ */
+export function addMembership(
+  server: Pick<ScriptedMcpServer, "db">,
+  {
+    email = "alex@acme.test",
+    role = "owner",
+    organizationName = "Acme",
+  }: { email?: string; role?: string; organizationName?: string } = {},
+) {
+  const user = server.db.user?.find((row) => row.email === email);
+  if (!user) throw new Error(`No User ${email}`);
+  const organizationId = `org-${organizationName.toLowerCase()}`;
+  const now = new Date();
+  server.db.organization?.push({
+    id: organizationId,
+    name: organizationName,
+    slug: organizationName.toLowerCase(),
+    createdAt: now,
+  });
+  server.db.member?.push({
+    id: `member-${organizationId}-${String(user.id)}`,
+    organizationId,
+    userId: user.id,
+    role,
+    createdAt: now,
+  });
+  return organizationId;
+}
+
+/** Sends the browser to the authorization endpoint, and answers where it lands. */
+export async function authorize(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  params: Record<string, string> = {},
+) {
+  const response = await server.fetch(authorizationRequestUrl(params), {
+    headers: { cookie },
+    redirect: "manual",
+  });
+  return new URL(response.headers.get("Location") ?? "/", TEST_BASE_URL);
+}
+
+/**
+ * What the consent page posts: the Member's answer, with the signed query of
+ * the page it was shown on.
+ */
+export async function answerConsent(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  consentPage: URL,
+  answer: { accept: boolean; scope?: string },
+) {
+  return server.fetch(`${TEST_BASE_URL}/api/auth/oauth2/consent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: TEST_BASE_URL,
+      cookie,
+    },
+    body: JSON.stringify({
+      ...answer,
+      oauth_query: consentPage.search.slice(1),
+    }),
+  });
+}
+
+type TokenResponse = {
+  access_token: string;
+  refresh_token: string;
+  scope: string;
+  expires_in: number;
+};
+
+async function requestToken(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  params: Record<string, string>,
+) {
+  return server.fetch(`${TEST_BASE_URL}/api/auth/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: CLAUDE_CODE_CLIENT_ID,
+      resource: `${TEST_BASE_URL}/api/mcp`,
+      ...params,
+    }).toString(),
+  });
+}
+
+/** Exchanges the code the client was sent back with for its tokens. */
+export async function exchangeCode(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  redirect: string,
+) {
+  const code = new URL(redirect).searchParams.get("code") ?? "";
+  return requestToken(server, {
+    grant_type: "authorization_code",
+    code,
+    code_verifier: CODE_VERIFIER,
+    redirect_uri: "http://localhost:5555/callback",
+  });
+}
+
+/** Trades a refresh token for new tokens. */
+export async function refresh(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  refreshToken: string,
+) {
+  return requestToken(server, {
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  });
+}
+
+/**
+ * The whole sign-in of a signed-in Member: authorization, consent with
+ * `scope`, and the code exchange. Answers the token response.
+ */
+export async function connect(
+  server: Pick<ScriptedMcpServer, "fetch">,
+  cookie: string,
+  { scope }: { scope?: string } = {},
+) {
+  const consentPage = await authorize(server, cookie, {
+    scope:
+      "feedbacks:read comments:read projects:read reviewers:read offline_access",
+  });
+  const answer = await answerConsent(server, cookie, consentPage, {
+    accept: true,
+    scope,
+  });
+  if (!answer.ok) throw new Error(`Consent answered ${answer.status}`);
+  const { url } = (await answer.json()) as { url: string };
+  const tokens = await exchangeCode(server, url);
+  if (!tokens.ok) {
+    throw new Error(`Token answered ${tokens.status} ${await tokens.text()}`);
+  }
+  return (await tokens.json()) as TokenResponse;
+}
+
+/** The claims of a JWT, unverified. */
+export function readJwtClaims(token: string) {
+  const [, payload = ""] = token.split(".");
+  return JSON.parse(Buffer.from(payload, "base64url").toString()) as Record<
+    string,
+    unknown
+  >;
 }
