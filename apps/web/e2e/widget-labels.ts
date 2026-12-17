@@ -85,6 +85,7 @@ export const LABEL_OVERRIDES: TextLabels = {
   sendReply: "Envoyer la réponse",
   replyFailed: "Votre réponse n'est pas partie. Réessayez.",
   downloadAttachment: "Télécharger",
+  feedbackUnavailable: "Ce retour n'est plus disponible.",
 };
 
 /**

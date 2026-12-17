@@ -40,6 +40,7 @@ export function createConversationPanel({
   deleteFeedback,
   renderAttachmentChips,
   onClose,
+  onGone,
 }: ConversationPanelInput): ConversationPanel {
   adoptStyles(container);
 
@@ -214,8 +215,13 @@ export function createConversationPanel({
       // A save or a deletion under way settles the card itself.
       if (card.busy) return;
       if (!next) {
+        // Focus goes back only when it was in the panel, never taken from the page.
+        const returnTo = panel.contains(container.activeElement)
+          ? returnFocus
+          : null;
         close();
-        onClose();
+        returnTo?.();
+        onGone();
         return;
       }
       item = next;

@@ -153,6 +153,9 @@ export type Labels = {
   // name, and the link of its full-size view.
   openAttachmentImage: (name: string) => string;
   downloadAttachment: string;
+  // Beside the toolbar when the Feedback a link names is deleted or hidden
+  // from this Reviewer. Gives no reason, so it reveals neither.
+  feedbackUnavailable: string;
 };
 
 const RELATIVE_UNITS = [
@@ -285,6 +288,7 @@ export const DEFAULT_LABELS: Labels = {
   replyFailed: "Your reply was not sent. Try again.",
   openAttachmentImage: (name) => `Open ${name}`,
   downloadAttachment: "Download",
+  feedbackUnavailable: "This feedback is no longer available.",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

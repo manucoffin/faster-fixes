@@ -1,4 +1,4 @@
-import { createDiagnosticsRecorder } from "@fasterfixes/core";
+import { ApiError, createDiagnosticsRecorder } from "@fasterfixes/core";
 import type {
   DiagnosticsRecorder,
   FeedbackClient,
@@ -26,6 +26,7 @@ import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
 import { createIcon } from "./icons.js";
 import type { Widget } from "./instance.js";
+import { decideLinkedSurface, takeLinkedFeedback } from "./linked-feedback.js";
 import {
   isNavigableUrl,
   storePendingFeedback,
@@ -53,6 +54,7 @@ import {
 import { createWidgetState } from "./state.js";
 import { accentRule, WIDGET_CSS } from "./styles.js";
 import { createToolbar } from "./toolbar.js";
+import { createUnavailableNotice } from "./unavailable-notice.js";
 
 type MountInput = {
   options: ResolvedDisplayOptions;
@@ -181,6 +183,7 @@ export function mountWidget({
     if (next !== "idle") {
       closePinPopover();
       closePanel();
+      notice.hide();
     }
     // The card stands beside the collapsed button, in the list's place.
     toolbar.setActive(next === "annotating" || next === "selected");
@@ -308,6 +311,7 @@ export function mountWidget({
 
   function openPinPopover(item: FeedbackItem, pin: HTMLElement) {
     closePanel();
+    notice.hide();
     pinPopover.open(item, {
       follow: (floating) => anchorBelow(pin, floating),
       returnFocus: () => pin.focus(),
@@ -319,6 +323,7 @@ export function mountWidget({
   // Beside the list, on the side away from the screen edge the list slides from.
   function openListPopover(item: FeedbackItem) {
     closePanel();
+    notice.hide();
     const side = options.position.includes("right") ? "left" : "right";
     pinPopover.open(item, {
       follow: (floating) => anchorBeside(list.element, floating, side),
@@ -371,12 +376,25 @@ export function mountWidget({
         loadReplies: async (feedbackId) => {
           const { getReplies } = client;
           if (!getReplies) return [];
-          const { replies } = await getReplies.call(
-            client,
-            feedbackId,
-            reviewerToken,
-          );
-          return replies;
+          try {
+            const { replies } = await getReplies.call(
+              client,
+              feedbackId,
+              reviewerToken,
+            );
+            return replies;
+          } catch (error) {
+            // Deleted, or hidden since: the same as gone from the list.
+            if (
+              error instanceof ApiError &&
+              error.status === 404 &&
+              panel?.itemId === feedbackId
+            ) {
+              panel.dismiss();
+              notice.show();
+            }
+            throw error;
+          }
         },
         sendReply: async (feedbackId, body) => {
           const { createReply } = client;
@@ -388,15 +406,21 @@ export function mountWidget({
         deleteFeedback,
         renderAttachmentChips,
         onClose: () => pinLayer.setActive(null),
+        onGone() {
+          pinLayer.setActive(null);
+          notice.show();
+        },
       });
       closePinPopover();
       setListOpen(false);
+      notice.hide();
       panel.open(item, () => {
         const pin = state.current.showPins ? pinLayer.pinOf(item.id) : null;
         (pin ?? toolbar).focus();
       });
-      // Marks its Pin, or outlines its element when it has none.
-      pinLayer.setActive(item);
+      // Marks its Pin, or outlines its element when it has none; on another
+      // page, the same selector may match an unrelated element.
+      pinLayer.setActive(item.pageUrl === window.location.href ? item : null);
     });
   }
 
@@ -417,16 +441,21 @@ export function mountWidget({
       setFeedbackItems(feedback);
       if (!pendingChecked) {
         pendingChecked = true;
-        restorePendingFeedback();
+        // Taken either way, so the link wins over a row's pending item.
+        const pendingId = takePendingFeedback(sessionStore);
+        const linkedId = takeLinkedFeedback();
+        if (linkedId) openLinkedFeedback(linkedId);
+        else restorePendingFeedback(pendingId);
       }
     } catch {
-      // The Widget works without pins when the list cannot be loaded
+      // The Widget works without pins when the list cannot be loaded. Not
+      // knowing whether the linked Feedback exists, it shows nothing for it.
+      if (!destroyed) takeLinkedFeedback();
     }
   }
 
   // Set by a list row for another page, just before navigating there.
-  function restorePendingFeedback() {
-    const pendingId = takePendingFeedback(sessionStore);
+  function restorePendingFeedback(pendingId: string | null) {
     const pending = state.current.feedbackItems.find(
       ({ id }) => id === pendingId,
     );
@@ -437,6 +466,41 @@ export function mountWidget({
         pendingTimers.push(
           setTimeout(() => scrollToTarget(pending), PENDING_SCROLL_DELAY_MS),
         );
+      }, PENDING_ACTIVATE_DELAY_MS),
+    );
+  }
+
+  // Named by the "Open on the site" link. Never navigates: a site that
+  // redirects would loop.
+  function openLinkedFeedback(id: string) {
+    const item = state.current.feedbackItems.find(
+      (candidate) => candidate.id === id,
+    );
+    const pinOf = () => (state.current.showPins ? pinLayer.pinOf(id) : null);
+    const surface = decideLinkedSurface(item, {
+      panelOffered: loadConversation !== null,
+      hasPin: pinOf() !== null,
+    });
+    if (!item || surface === "unavailable") {
+      notice.show();
+      return;
+    }
+    const openBesideList = () => {
+      setListOpen(true);
+      openListPopover(item);
+    };
+    if (surface === "list-popover") {
+      openBesideList();
+      return;
+    }
+    if (item.pageUrl === window.location.href) scrollToTarget(item);
+    pendingTimers.push(
+      setTimeout(() => {
+        const pin = pinOf();
+        const openPopover = () =>
+          pin ? openPinPopover(item, pin) : openBesideList();
+        if (surface === "panel") openFeedback(item, openPopover);
+        else openPopover();
       }, PENDING_ACTIVATE_DELAY_MS),
     );
   }
@@ -458,6 +522,7 @@ export function mountWidget({
       }
       closePanel();
       pinPopover.close();
+      notice.hide();
       pinLayer.setActive(item);
     });
   }
@@ -630,7 +695,10 @@ export function mountWidget({
 
   function setListOpen(open: boolean) {
     if (!open && popoverOnList) closePinPopover();
-    if (open) closePanel();
+    if (open) {
+      closePanel();
+      notice.hide();
+    }
     list.setOpen(open);
     toolbar.setListShown(open);
   }
@@ -673,13 +741,17 @@ export function mountWidget({
   });
   toolbar.setListShown(false);
 
+  const notice = createUnavailableNotice(document, options.labels, () =>
+    toolbar.focus(),
+  );
+
   const stack = document.createElement("div");
   stack.className = "stack";
   applyStackLayout(stack, options.position);
   // First, so it sits nearest the screen edge in the toolbar's place.
-  stack.append(...narrated.pill, toolbar.element, list.element);
+  stack.append(...narrated.pill, toolbar.element, notice.element, list.element);
   if (narrated.card) stack.append(narrated.card);
-  shadow.append(overlay, hint, stack);
+  shadow.append(overlay, hint, stack, notice.status);
 
   // A client-side route change shows the new page's pins and drops the active item.
   const stopWatchingLocation = watchLocation(() => {
@@ -713,6 +785,7 @@ export function mountWidget({
       setMode("idle");
       closePinPopover();
       closePanel();
+      notice.hide();
       list.close();
       host.remove();
       state.set({ isVisible: false });

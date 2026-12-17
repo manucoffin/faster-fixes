@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   captureLinkedFeedback,
+  decideLinkedSurface,
+  hasLinkedFeedback,
   takeLinkedFeedback,
 } from "./linked-feedback.js";
 
@@ -42,8 +44,10 @@ describe("linked Feedback", () => {
     fakeWindow("https://example.com/?ff_feedback=fb_1");
     captureLinkedFeedback();
 
+    expect(hasLinkedFeedback()).toBe(true);
     expect(takeLinkedFeedback()).toBe("fb_1");
     expect(takeLinkedFeedback()).toBeNull();
+    expect(hasLinkedFeedback()).toBe(false);
   });
 
   it("keeps the id across a second init on the same page load", () => {
@@ -71,5 +75,52 @@ describe("linked Feedback", () => {
     expect(replaceState).not.toHaveBeenCalled();
     expect(location.href).toBe("https://example.com/?q=a+b");
     expect(takeLinkedFeedback()).toBeNull();
+  });
+});
+
+describe("what a linked Feedback opens", () => {
+  const offered = { panelOffered: true };
+
+  it("opens the panel for the Reviewer's own, with a Pin or without", () => {
+    expect(
+      decideLinkedSurface({ own: true }, { ...offered, hasPin: true }),
+    ).toBe("panel");
+    expect(
+      decideLinkedSurface({ own: true }, { ...offered, hasPin: false }),
+    ).toBe("panel");
+  });
+
+  it("opens the popover at the Pin of another Reviewer's", () => {
+    expect(
+      decideLinkedSurface({ own: false }, { ...offered, hasPin: true }),
+    ).toBe("pin-popover");
+  });
+
+  it("opens the list and the popover beside it for another Reviewer's with no Pin", () => {
+    expect(
+      decideLinkedSurface({ own: false }, { ...offered, hasPin: false }),
+    ).toBe("list-popover");
+  });
+
+  it("shows the neutral line for a Feedback not in the list", () => {
+    expect(decideLinkedSurface(undefined, { ...offered, hasPin: false })).toBe(
+      "unavailable",
+    );
+  });
+
+  it("lets the popover stand in for the panel when it is not offered", () => {
+    const notOffered = { panelOffered: false };
+    expect(
+      decideLinkedSurface({ own: true }, { ...notOffered, hasPin: true }),
+    ).toBe("pin-popover");
+    expect(
+      decideLinkedSurface({ own: true }, { ...notOffered, hasPin: false }),
+    ).toBe("list-popover");
+  });
+
+  it("keeps the popover for an item from a server older than `own`", () => {
+    expect(decideLinkedSurface({}, { ...offered, hasPin: true })).toBe(
+      "pin-popover",
+    );
   });
 });

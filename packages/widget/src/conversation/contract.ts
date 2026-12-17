@@ -39,8 +39,10 @@ export type ConversationPanelInput = {
   deleteFeedback: (item: FeedbackItem) => Promise<void>;
   /** Draws the removable Attachments of the edit. Lent by the script, which holds them. */
   renderAttachmentChips: typeof renderAttachmentChips;
-  /** The panel closed on its own: its close control, Escape, or its Feedback gone. */
+  /** The Reviewer closed the panel: its close control, Escape, or the deletion. */
   onClose: () => void;
+  /** The panel closed because the list read again no longer has its Feedback. */
+  onGone: () => void;
 };
 
 /** The panel docked on the Widget's side for the Reviewer's own Feedback. */

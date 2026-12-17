@@ -1,7 +1,7 @@
 import { FasterFixesClient, resolveReviewerToken } from "@fasterfixes/core";
 
 import { createWidget } from "./create-widget.js";
-import { captureLinkedFeedback } from "./linked-feedback.js";
+import { captureLinkedFeedback, hasLinkedFeedback } from "./linked-feedback.js";
 import { createDeferredWidget, createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { validateOptions } from "./options.js";
@@ -42,6 +42,8 @@ function start(
   // Fetched alongside the config for the automatic Recording; with it off,
   // only on "Start recording".
   if (options.captureRecording) void loadRecorder();
+  // A link opens a Feedback as soon as the list loads, likely in the panel.
+  if (hasLinkedFeedback()) void loadConversation();
 
   // The script tag may run in the head, before `document.body` exists.
   Promise.all([client.getConfig(), whenBodyReady(document)])
