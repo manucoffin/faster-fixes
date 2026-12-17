@@ -149,6 +149,10 @@ export type Labels = {
   replyPlaceholder: string;
   sendReply: string;
   replyFailed: string;
+  // An image Attachment in the panel: its tile's name, receiving the file
+  // name, and the link of its full-size view.
+  openAttachmentImage: (name: string) => string;
+  downloadAttachment: string;
 };
 
 const RELATIVE_UNITS = [
@@ -279,6 +283,8 @@ export const DEFAULT_LABELS: Labels = {
   replyPlaceholder: "Write a reply",
   sendReply: "Send reply",
   replyFailed: "Your reply was not sent. Try again.",
+  openAttachmentImage: (name) => `Open ${name}`,
+  downloadAttachment: "Download",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";

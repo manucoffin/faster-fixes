@@ -1,5 +1,7 @@
 import type { Labels, Reply } from "@fasterfixes/core";
 
+import { drawAttachmentTiles } from "./attachment-tiles.js";
+import type { TilesInput } from "./attachment-tiles.js";
 import { buildMarkdownNodes, describeReplyMarkdown } from "./reply-markdown.js";
 
 type RepliesLabels = Pick<
@@ -10,9 +12,15 @@ type RepliesLabels = Pick<
   | "repliesFailed"
   | "replyTime"
   | "retryButton"
+  | "openAttachmentImage"
 >;
 
-function drawReply(document: Document, reply: Reply, labels: RepliesLabels) {
+function drawReply(
+  document: Document,
+  reply: Reply,
+  labels: RepliesLabels,
+  openImage: TilesInput["openImage"],
+) {
   const entry = document.createElement("li");
   entry.className = "reply";
   entry.dataset.author = reply.author.kind;
@@ -27,7 +35,7 @@ function drawReply(document: Document, reply: Reply, labels: RepliesLabels) {
   time.textContent = labels.replyTime(date);
   meta.append(author, ", ", time);
   entry.append(meta);
-  // A Reply made of files alone has no text; its files come with the Attachment tiles.
+  // A Reply made of files alone has no text, only its tiles.
   if (reply.body) {
     const body = document.createElement("div");
     body.className = "reply-body";
@@ -36,6 +44,11 @@ function drawReply(document: Document, reply: Reply, labels: RepliesLabels) {
     );
     entry.append(body);
   }
+  const tiles = drawAttachmentTiles(document, reply.attachments, {
+    labels,
+    openImage,
+  });
+  if (tiles) entry.append(tiles);
   return entry;
 }
 
@@ -48,6 +61,7 @@ export function createRepliesSection(
   document: Document,
   labels: RepliesLabels,
   onRetry: () => void,
+  openImage: TilesInput["openImage"],
 ) {
   const section = document.createElement("section");
   section.className = "replies";
@@ -80,7 +94,7 @@ export function createRepliesSection(
       false,
     );
     list.replaceChildren(
-      ...replies.map((reply) => drawReply(document, reply, labels)),
+      ...replies.map((reply) => drawReply(document, reply, labels, openImage)),
     );
   }
 

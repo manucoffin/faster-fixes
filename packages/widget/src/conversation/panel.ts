@@ -1,4 +1,4 @@
-import type { FeedbackItem } from "@fasterfixes/core";
+import type { FeedbackAttachment, FeedbackItem } from "@fasterfixes/core";
 
 import { pagePath } from "../feedback-list.js";
 import type { ConversationPanel, ConversationPanelInput } from "./contract.js";
@@ -6,6 +6,7 @@ import { CONVERSATION_CSS } from "./panel-styles.js";
 import { placePanel } from "./placement.js";
 import { createReplyComposer } from "./composer.js";
 import { createFeedbackCard } from "./feedback-card.js";
+import { createImageViewer } from "./image-viewer.js";
 import { createRepliesSection } from "./replies.js";
 import { describeStatus } from "./status.js";
 
@@ -66,6 +67,10 @@ export function createConversationPanel({
   closeButton.appendChild(createCloseIcon());
   header.append(dot, status, path, closeButton);
 
+  const viewer = createImageViewer(document, { labels, createCloseIcon });
+  const openImage = (attachment: FeedbackAttachment, tile: HTMLElement) =>
+    viewer.open(panel, attachment, tile);
+
   const scroll = document.createElement("div");
   scroll.className = "conversation-scroll";
   const card = createFeedbackCard(document, {
@@ -75,12 +80,18 @@ export function createConversationPanel({
     renderAttachmentChips,
     // Its Pin went with the Feedback, so the focus falls back to the toolbar.
     onDeleted: () => dismiss(),
+    openImage,
   });
-  const replies = createRepliesSection(document, labels, () => {
-    // The Retry control leaves the page; the focus stays in the panel.
-    panel.focus();
-    readReplies();
-  });
+  const replies = createRepliesSection(
+    document,
+    labels,
+    () => {
+      // The Retry control leaves the page; the focus stays in the panel.
+      panel.focus();
+      readReplies();
+    },
+    openImage,
+  );
   scroll.append(card.element, replies.element);
   const composer = createReplyComposer(
     document,
@@ -151,6 +162,7 @@ export function createConversationPanel({
     repliesRequest++;
     listening?.abort();
     listening = null;
+    viewer.close();
     observer?.disconnect();
     observer = null;
     panel.remove();

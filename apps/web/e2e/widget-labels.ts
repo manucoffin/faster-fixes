@@ -84,6 +84,7 @@ export const LABEL_OVERRIDES: TextLabels = {
   replyPlaceholder: "Écrire une réponse",
   sendReply: "Envoyer la réponse",
   replyFailed: "Votre réponse n'est pas partie. Réessayez.",
+  downloadAttachment: "Télécharger",
 };
 
 /**
@@ -106,6 +107,7 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   attachmentGifTooLarge: "GIF trop lourd : ",
   attachmentResizeFailed: "Non redimensionné : ",
   replyTime: "Écrit : ",
+  openAttachmentImage: "Ouvrir : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 

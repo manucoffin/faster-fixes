@@ -200,6 +200,124 @@ export const CONVERSATION_CSS = `
     opacity: 0.4;
   }
 
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .reply[data-author="reviewer"] .tiles {
+    justify-content: flex-end;
+  }
+
+  .reply-body + .tiles {
+    margin-top: 6px;
+  }
+
+  .reply-meta + .tiles {
+    margin-top: 0;
+  }
+
+  .tile {
+    all: initial;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 96px;
+    height: 72px;
+    padding: 4px;
+    overflow: hidden;
+    border: 1px solid #3f3f46;
+    border-radius: 8px;
+    background-color: #27272a;
+    color: #d4d4d8;
+    font: 10px/1.2 var(--ff-font-family);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .tile:hover {
+    border-color: #52525b;
+  }
+
+  .tile:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 2px;
+  }
+
+  .tile img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .tile-ext {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .tile-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .image-viewer {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-sizing: border-box;
+    padding: 24px;
+    background-color: rgba(0, 0, 0, 0.8);
+    outline: none;
+    cursor: zoom-out;
+  }
+
+  .image-viewer-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    padding: 6px 6px 6px 12px;
+    border-radius: 10px;
+    background-color: var(--ff-background);
+    cursor: auto;
+  }
+
+  .image-viewer-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .image-viewer-bar a.action {
+    text-decoration: none;
+  }
+
+  .image-viewer-picture {
+    max-width: 100%;
+    max-height: calc(100% - 60px);
+    border-radius: 6px;
+    object-fit: contain;
+    cursor: auto;
+  }
+
   .composer {
     flex: none;
     padding: 10px 14px 12px;

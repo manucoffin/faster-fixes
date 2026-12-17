@@ -1,6 +1,8 @@
 import type { FeedbackItem } from "@fasterfixes/core";
 
 import { rowLabel } from "../feedback-list.js";
+import { drawAttachmentTiles } from "./attachment-tiles.js";
+import type { TilesInput } from "./attachment-tiles.js";
 import { canSaveDescription, escapeFromCard } from "./card-rules.js";
 import type { CardView } from "./card-rules.js";
 import type { ConversationPanelInput } from "./contract.js";
@@ -11,6 +13,7 @@ type CardInput = Pick<
 > & {
   /** The Feedback was deleted from the card: the panel closes. */
   onDeleted: () => void;
+  openImage: TilesInput["openImage"];
 };
 
 function button(document: Document, text: string, variant: string) {
@@ -35,6 +38,7 @@ export function createFeedbackCard(
     deleteFeedback,
     renderAttachmentChips,
     onDeleted,
+    openImage,
   }: CardInput,
 ) {
   const card = document.createElement("section");
@@ -55,7 +59,8 @@ export function createFeedbackCard(
   const deleteButton = button(document, labels.deleteButton, "secondary");
   deleteButton.classList.add("action-destructive");
   viewActions.append(editButton, deleteButton);
-  viewPane.append(description, viewActions);
+  const viewAttachments = document.createElement("div");
+  viewPane.append(description, viewAttachments, viewActions);
 
   const editPane = document.createElement("div");
   const textarea = document.createElement("textarea");
@@ -99,6 +104,11 @@ export function createFeedbackCard(
   function render() {
     if (!item) return;
     description.textContent = rowLabel(item, labels);
+    const tiles = drawAttachmentTiles(document, item.attachments, {
+      labels,
+      openImage,
+    });
+    viewAttachments.replaceChildren(...(tiles ? [tiles] : []));
     renderAttachmentChips(
       document,
       editAttachments,
