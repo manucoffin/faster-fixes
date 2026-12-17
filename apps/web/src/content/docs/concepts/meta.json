@@ -5,6 +5,7 @@
     "conversation",
     "triage",
     "reviewer-tokens",
+    "preview-and-staging-sites",
     "emails-to-reviewers",
     "api-tokens"
   ]

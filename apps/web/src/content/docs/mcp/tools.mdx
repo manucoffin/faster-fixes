@@ -332,16 +332,17 @@ Creates a Project for a client site. The agent can then read its `public_id` and
 
 **Scope:** `projects:write`, with a token that reaches **All projects**. A token restricted to a list of Projects does not see it.
 
-| Argument                      | Type      | Required | Description                                                                          |
-| ----------------------------- | --------- | -------- | ------------------------------------------------------------------------------------ |
-| `name`                        | `string`  | Yes      | The name the dashboard and the emails show.                                          |
-| `domain`                      | `string`  | Yes      | The site the Widget is installed on, as a URL or a hostname.                         |
-| `widget_enabled`              | `boolean` | No       | Whether the Widget collects Feedback on the site.                                    |
-| `shared_review`               | `boolean` | No       | Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget. |
-| `notify_reviewer_on_reply`    | `boolean` | No       | Whether a Reply of the team emails the Feedback's Reviewer.                          |
-| `notify_reviewer_on_resolved` | `boolean` | No       | Whether a Feedback becoming resolved emails its Reviewer.                            |
+| Argument                      | Type      | Required | Description                                                                                       |
+| ----------------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `name`                        | `string`  | Yes      | The name the dashboard and the emails show.                                                       |
+| `domain`                      | `string`  | Yes      | The site the Widget is installed on, as a URL or a hostname.                                      |
+| `extra_origins`               | `array`   | No       | Up to 3 other hosts where the Widget answers, such as `mysite-*.vercel.app`. Empty when left out. |
+| `widget_enabled`              | `boolean` | No       | Whether the Widget collects Feedback on the site.                                                 |
+| `shared_review`               | `boolean` | No       | Whether a Reviewer sees the Feedback of the Project's other Reviewers in the Widget.              |
+| `notify_reviewer_on_reply`    | `boolean` | No       | Whether a Reply of the team emails the Feedback's Reviewer.                                       |
+| `notify_reviewer_on_resolved` | `boolean` | No       | Whether a Feedback becoming resolved emails its Reviewer.                                         |
 
-A setting left out takes the dashboard's default.
+A setting left out takes the dashboard's default. Each entry of `extra_origins` is a host, or a pattern with one `*`, for a staging site or the previews of the site: see [Preview and staging sites](/docs/concepts/preview-and-staging-sites). A faulty entry is refused, naming the entry and the reason.
 
 **Answer:** the Project as JSON, with its `id` and its `public_id`.
 
@@ -351,13 +352,14 @@ Changes a Project's name, domain or settings, for example to turn the Widget off
 
 **Scope:** `projects:write`.
 
-| Argument     | Type     | Required | Description                                                            |
-| ------------ | -------- | -------- | ---------------------------------------------------------------------- |
-| `project_id` | `string` | Yes      | The Project `id`.                                                      |
-| `name`       | `string` | No       | As in `create_project`.                                                |
-| `domain`     | `string` | No       | As in `create_project`. A new domain keeps the Feedback and Reviewers. |
+| Argument        | Type     | Required | Description                                                            |
+| --------------- | -------- | -------- | ---------------------------------------------------------------------- |
+| `project_id`    | `string` | Yes      | The Project `id`.                                                      |
+| `name`          | `string` | No       | As in `create_project`.                                                |
+| `domain`        | `string` | No       | As in `create_project`. A new domain keeps the Feedback and Reviewers. |
+| `extra_origins` | `array`  | No       | As in `create_project`. Replaces the list whole, and `[]` empties it.  |
 
-It also takes the four settings of `create_project`.
+It also takes the four settings of `create_project`. A new domain that covers a stored Extra origin is refused on that entry, unless the corrected `extra_origins` comes with it.
 
 **Answer:** the Project as JSON.
 

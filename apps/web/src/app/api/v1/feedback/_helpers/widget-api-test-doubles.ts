@@ -21,6 +21,9 @@ export const PROJECT_ID = "project_1";
 export const PROJECT_PUBLIC_ID = "proj_public_1";
 export const PROJECT_DOMAIN = "client.test";
 export const ALLOWED_ORIGIN = "https://client.test";
+/** An Extra origin of the Project, on another domain than its own. */
+export const EXTRA_ORIGIN_HOST = "client-preview.vercel.app";
+export const EXTRA_ORIGIN = `https://${EXTRA_ORIGIN_HOST}`;
 export const REVIEWER_ID = "reviewer_1";
 export const REVIEWER_NAME = "Dana";
 export const REVIEWER_TOKEN = "reviewer_token_characterization";
@@ -36,6 +39,7 @@ export function projectRow(overrides: Record<string, unknown> = {}) {
     publicId: PROJECT_PUBLIC_ID,
     organizationId: ORGANIZATION_ID,
     domain: PROJECT_DOMAIN,
+    extraOrigins: [EXTRA_ORIGIN_HOST],
     sharedReview: true,
     widgetConfig: null,
     ...overrides,

@@ -188,6 +188,7 @@ export const projectsRouter = router({
         projectId: input.projectId,
         name: input.name,
         domain: input.domain,
+        extraOrigins: input.extraOrigins,
         widgetEnabled: input.widgetEnabled,
         actor: { kind: "user", userId: ctx.session.user.id },
       }),
@@ -227,6 +228,7 @@ export const projectsRouter = router({
       .query(({ input, ctx }) =>
         getReviewerLink({
           reviewerId: input.reviewerId,
+          url: input.url,
           actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),

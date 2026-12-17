@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createProject } from "./create-project";
+import { ExtraOriginsRefusedError } from "../_helpers/extra-origins-refused-error";
 import {
   FullProjectCoverageRequiredError,
   ProjectsCeilingReachedError,
@@ -48,12 +49,18 @@ function fakeDb({
         async ({
           data,
         }: {
-          data: { name: string; domain: string; publicId: string };
+          data: {
+            name: string;
+            domain: string;
+            extraOrigins: string[];
+            publicId: string;
+          };
         }) => ({
           id: "project_new",
           publicId: data.publicId,
           name: data.name,
           domain: data.domain,
+          extraOrigins: data.extraOrigins,
           sharedReview: true,
           notifyReviewerOnReply: true,
           notifyReviewerOnResolved: false,
@@ -95,6 +102,7 @@ describe("createProject from the dashboard", () => {
         id: "project_new",
         name: "Marketing site",
         domain: "acme.com",
+        extraOrigins: [],
         widgetEnabled: true,
       });
       expect(project).not.toHaveProperty("apiKeyHash");
@@ -115,6 +123,44 @@ describe("createProject from the dashboard", () => {
       expect(db.project.create).not.toHaveBeenCalled();
     },
   );
+
+  it("refuses a Member who is neither owner nor admin before looking at the Extra origins", async () => {
+    const db = fakeDb({ role: "member" });
+
+    await expect(
+      createProject(
+        {
+          ...input,
+          extraOrigins: ["*.vercel.app"],
+          organizationId: ORGANIZATION_ID,
+          actor: member,
+        },
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("refuses Extra origins the domain covers, and creates nothing", async () => {
+    const db = fakeDb();
+
+    const refusal = await createProject(
+      {
+        ...input,
+        extraOrigins: ["staging-agency.com", "app.acme.com"],
+        organizationId: ORGANIZATION_ID,
+        actor: member,
+      },
+      db,
+    ).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ExtraOriginsRefusedError);
+    expect(refusal).toMatchObject({
+      refusals: [
+        { index: 1, entry: "app.acme.com", reason: "covered_by_domain" },
+      ],
+    });
+    expect(db.project.create).not.toHaveBeenCalled();
+  });
 
   it("refuses at the Plan's ceiling with the message and the denial the dashboard reads", async () => {
     const db = fakeDb({ projectCount: FREE_PROJECTS_CEILING });
@@ -223,6 +269,11 @@ describe("createOnboardingProject", () => {
       publicId: expect.any(String),
     });
     expect(db.project.count).toHaveBeenCalled();
+    expect(db.project.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ extraOrigins: [] }),
+      }),
+    );
   });
 
   it("returns the existing Project on a refresh, without reading the ceiling", async () => {

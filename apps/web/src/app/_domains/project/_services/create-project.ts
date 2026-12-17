@@ -2,6 +2,7 @@ import { checkResourceLimit } from "@/server/auth/subscription";
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
+import { resolveExtraOrigins } from "../_helpers/extra-origins";
 import { generateApiKey } from "../_helpers/generate-api-key";
 import { generatePublicId } from "../_helpers/generate-public-id";
 import { projectReadSelect, toProjectRead } from "./_project-read";
@@ -27,6 +28,8 @@ type CreateProjectInput = {
   name: string;
   /** Already normalised by the domain schema. */
   domain: string;
+  /** As written: normalised and checked here, against `domain`. Empty when absent. */
+  extraOrigins?: string[];
   widgetEnabled?: boolean;
   sharedReview?: boolean;
   notifyReviewerOnReply?: boolean;
@@ -36,12 +39,15 @@ type CreateProjectInput = {
 /**
  * Creates a Project in the creator's Organization, within its Plan's Projects
  * ceiling, and reads it back. A setting left out takes the database default,
- * the one the dashboard creates with.
+ * the one the dashboard creates with. The Extra origins are checked against
+ * the domain by the same function as an update, and a refusal creates
+ * nothing.
  */
 export async function createProject(
   {
     name,
     domain,
+    extraOrigins = [],
     widgetEnabled,
     sharedReview,
     notifyReviewerOnReply,
@@ -73,6 +79,8 @@ export async function createProject(
     throw new FullProjectCoverageRequiredError();
   }
 
+  const resolvedExtraOrigins = resolveExtraOrigins(domain, extraOrigins);
+
   const ceiling = await checkResourceLimit(organizationId, "projects", db);
   if (!ceiling.allowed) {
     throw new ProjectsCeilingReachedError(ceiling.denial.metadata);
@@ -85,6 +93,7 @@ export async function createProject(
     data: {
       name,
       domain,
+      extraOrigins: resolvedExtraOrigins,
       publicId: generatePublicId(),
       apiKeyHash: hash,
       apiKeyLastFour: lastFour,

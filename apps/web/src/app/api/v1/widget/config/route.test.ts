@@ -10,6 +10,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   blockRateLimit,
   ORGANIZATION_ID,
   projectRow,
@@ -71,6 +73,52 @@ describe("GET /api/v1/widget/config", () => {
 
   it("refuses an origin outside the project's registered domain", async () => {
     const response = await GET(configRequest({ origin: "https://evil.test" }));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await GET(configRequest({ origin: EXTRA_ORIGIN }));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses an Extra origin once it is removed from the Project", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ extraOrigins: [] }),
+    );
+
+    const response = await GET(configRequest({ origin: EXTRA_ORIGIN }));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("accepts a host an Extra origin pattern matches, and no look-alike", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ extraOrigins: ["mysite-*.vercel.app"] }),
+    );
+
+    const preview = await GET(
+      configRequest({ origin: "https://mysite-git-main.vercel.app" }),
+    );
+    const lookAlike = await GET(
+      configRequest({ origin: "https://mysite-a.vercel.app.evil.com" }),
+    );
+
+    expect(preview.status).toBe(200);
+    expect(lookAlike.status).toBe(403);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await GET(
+      configRequest({ origin: `https://pr-1.${EXTRA_ORIGIN_HOST}` }),
+    );
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({

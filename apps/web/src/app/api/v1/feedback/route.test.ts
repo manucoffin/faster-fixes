@@ -12,6 +12,8 @@
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   ALLOWED_ORIGIN,
   attachmentRow,
   attachmentTable,
@@ -161,6 +163,53 @@ describe("POST /api/v1/feedback", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Origin not allowed",
+    });
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), {
+        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await POST(
+      submitRequest(feedbackFormData(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await POST(
+      submitRequest(feedbackFormData(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
     });
   });
 
@@ -841,6 +890,48 @@ describe("GET /api/v1/feedback", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Origin not allowed",
+    });
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: `https://pr-1.${EXTRA_ORIGIN_HOST}` }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await GET(
+      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN, reviewerToken: null }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
     });
   });
 

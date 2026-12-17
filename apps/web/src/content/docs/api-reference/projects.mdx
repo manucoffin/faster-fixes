@@ -34,6 +34,7 @@ The response is `201` with the whole Project and a `Location` header:
   "public_id": "proj_7Kq2mXa9",
   "name": "Marketing site",
   "domain": "acme.com",
+  "extra_origins": [],
   "widget_enabled": true,
   "shared_review": true,
   "notify_reviewer_on_reply": true,
@@ -46,6 +47,8 @@ The response is `201` with the whole Project and a `Location` header:
 Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry after a timeout does not create a second Project.
 
 `domain` is accepted as a URL or a hostname and stored normalised, exactly as the dashboard stores it: lower case, without scheme, `www.`, port or path. A value that is not a valid hostname answers `400` `validation_failed` on `#/domain`. Two Projects of the Organization may share a domain.
+
+The Widget answers on the domain and its subdomains. For a preview or a staging site elsewhere, send [`extra_origins`](#extra-origins) too.
 
 ## Install the Widget
 
@@ -101,13 +104,67 @@ curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c
   -d '{ "widget_enabled": false }'
 ```
 
-`name` and `domain` are changed the same way. `id`, `public_id` and the two timestamps are read-only, and any other field answers `400`.
+`name`, `domain` and `extra_origins` are changed the same way. `id`, `public_id` and the two timestamps are read-only, and any other field answers `400`.
+
+## Extra origins
+
+`extra_origins` lists up to 3 other hosts of the same website where the Widget answers as on the domain: a staging site on another domain, or the previews of each pull request. Each entry is a host, or a pattern with one `*` standing for one or more characters other than a dot, as in `mysite-*.vercel.app`. See [Preview and staging sites](/docs/concepts/preview-and-staging-sites) for the pattern rules and worked patterns for common hosts.
+
+The field is on every Project you read, `[]` when there are none. Send it when you create the Project, or replace it with `PATCH`:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "extra_origins": ["https://staging-agency.com/", "mysite-*-myteam.vercel.app"] }'
+```
+
+- The list sent replaces the stored one whole, so send every entry you keep. `[]` empties it, and a `PATCH` without the field leaves it as it is. `null` answers `400`.
+- Entries are stored normalised like the domain: lower case, without scheme, `www.`, port or path. Duplicates are dropped, keeping the order sent, and the ceiling of 3 is counted after them. The answer above returns `["staging-agency.com", "mysite-*-myteam.vercel.app"]`.
+- Removing an entry stops the Widget there from the next request. It deletes no Feedback, invalidates no Reviewer token and publishes no Webhook event.
+- The Reviewer's [`link`](/docs/api-reference/reviewers) stays on the domain. A link for another URL is copied in the dashboard: see [Reviewer tokens](/docs/concepts/reviewer-tokens#a-link-for-another-url).
+
+### Refused entries
+
+A faulty list answers `400` `validation_failed` and writes nothing. `errors` points at every faulty entry at once, by its index in the list sent:
+
+| `code`               | When                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `invalid_host`       | Not a host, or more than one `*`. An IP address, a single label and `localhost` are refused too.                      |
+| `wildcard_too_broad` | The `*` is in the public suffix, as in `mysite.*`, or leaves nothing literal directly under it, as in `*.vercel.app`. |
+| `covered_by_domain`  | The `domain` or one of its subdomains already covers it.                                                              |
+| `too_big`            | The first entry past the ceiling of 3.                                                                                |
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is invalid. See `errors` for each faulty field.",
+  "code": "validation_failed",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "errors": [
+    {
+      "pointer": "#/extra_origins/1",
+      "code": "wildcard_too_broad",
+      "detail": "`*.vercel.app` is too broad: the `*` cannot sit in the public suffix, and the label directly under the public suffix keeps a literal part, as in mysite-*.vercel.app."
+    }
+  ]
+}
+```
 
 ## Change the domain
 
 A site that moves keeps its Project. Send the new `domain`: the Feedback, the Reviewers and their Feedback links stay as they are, and no Reviewer token is invalidated. A Reviewer link is built on the Project's current domain each time it is read, so the next link you read or send points at the new site. A Reviewer who already opened the Widget on the old site opens their new link once on the new one.
 
 Update the Embed on the new site with the same `public_id`: it does not change.
+
+The Extra origins are kept. A new domain that covers one of them, such as `agency.com` while `staging.agency.com` is listed, is refused with `covered_by_domain` on that entry, even when the request does not send `extra_origins`: the index is then the entry's place in the stored list. Send the new domain and the corrected list together, so the move is one request:
+
+```json
+{ "domain": "agency.com", "extra_origins": ["mysite-*-myteam.vercel.app"] }
+```
 
 ## Delete a Project
 

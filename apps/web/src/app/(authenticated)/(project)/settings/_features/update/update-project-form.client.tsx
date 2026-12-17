@@ -39,6 +39,9 @@ import { Switch } from "@workspace/ui/components/switch";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { extraOriginRefusalMessage } from "./extra-origin-refusal-message";
+import { ExtraOriginsField } from "./extra-origins-field.client";
+
 type UpdateProjectFormProps = {
   projectId: string;
 };
@@ -100,6 +103,16 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
         toast.success("Project updated");
       },
       onError: (error) => {
+        const refusals = error.data?.extraOriginRefusals;
+        if (refusals) {
+          // The form always sends the whole list, so each index is an input.
+          for (const { index, reason } of refusals) {
+            form.setError(`extraOrigins.${index}`, {
+              message: extraOriginRefusalMessage(reason),
+            });
+          }
+          return;
+        }
         form.setError("root", { message: error.message });
       },
     }),
@@ -111,6 +124,7 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
       projectId,
       name: project.name,
       domain: project.domain,
+      extraOrigins: project.extraOrigins,
       widgetEnabled: project.widgetConfig?.enabled ?? true,
     },
   });
@@ -178,6 +192,8 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
             </FormItem>
           )}
         />
+
+        <ExtraOriginsField disabled={updateProject.isPending} />
 
         <FormField
           control={form.control}

@@ -6,6 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   attachmentRow,
   attachmentTable,
   blockRateLimit,
@@ -113,6 +115,48 @@ describe("POST /api/v1/feedback/attachments", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Origin not allowed",
+    });
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await POST(
+      uploadRequest(pdfFile(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await POST(
+      uploadRequest(pdfFile(), { origin: `https://pr-1.${EXTRA_ORIGIN_HOST}` }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await POST(
+      uploadRequest(pdfFile(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await POST(
+      uploadRequest(pdfFile(), { origin: EXTRA_ORIGIN, reviewerToken: null }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
     });
   });
 
