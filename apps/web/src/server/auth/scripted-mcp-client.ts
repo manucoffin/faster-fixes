@@ -14,8 +14,15 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { admin, organization } from "better-auth/plugins";
 
-import type { AuthenticateMcpCaller } from "../api-v2/mcp/authenticate-mcp-caller";
+import {
+  type AuthenticateMcpCaller,
+  authenticateWithApiToken,
+  createAuthenticateMcpCaller,
+  createAuthenticateWithMcpConnection,
+} from "../api-v2/mcp/authenticate-mcp-caller";
 import { createMcpApp } from "../api-v2/mcp/create-mcp-app";
+import { createInMemoryMcpConnectionStore } from "../api-v2/mcp/in-memory-mcp-connection-store";
+import { createMcpAccessTokenVerifier } from "./mcp-access-token";
 import { createMcpDiscoveryHandlers } from "./mcp-discovery";
 import { readMcpSignIn } from "./mcp-sign-in";
 import {
@@ -59,12 +66,15 @@ function fetchFromDocuments(
 /**
  * Builds the authorization server of `baseUrl` with its own empty memory,
  * and the `fetch` a scripted client talks to. With a base URL that offers no
- * sign-in, the plugins are left out, as in production.
+ * sign-in, the plugins are left out, as in production. `/api/mcp`
+ * authenticates as in production, an API token through the v2 lookup and an
+ * MCP connection through its access token and this memory, unless
+ * `authenticate` replaces that step.
  */
 export function createScriptedMcpServer({
   baseUrl = TEST_BASE_URL,
   clientDocuments = { [CLAUDE_CODE_CLIENT_ID]: CLAUDE_CODE_CLIENT_DOCUMENT },
-  authenticate = async () => null,
+  authenticate,
   database = {},
 }: {
   baseUrl?: string;
@@ -102,7 +112,22 @@ export function createScriptedMcpServer({
   const auth = betterAuth({ ...options, database: memoryAdapter(db) });
 
   const discovery = createMcpDiscoveryHandlers(signIn ? auth : null, signIn);
-  const mcpApp = createMcpApp(authenticate, () => signIn);
+  const mcpApp = createMcpApp(
+    authenticate ??
+      createAuthenticateMcpCaller({
+        apiToken: authenticateWithApiToken,
+        mcpConnection: signIn
+          ? createAuthenticateWithMcpConnection({
+              verifyAccessToken: createMcpAccessTokenVerifier({
+                auth: async () => auth,
+                signIn,
+              }),
+              store: createInMemoryMcpConnectionStore(db),
+            })
+          : null,
+      }),
+    () => signIn,
+  );
 
   /** Routes a request as the app does, by path. */
   async function appFetch(input: string | URL | Request, init?: RequestInit) {
@@ -231,11 +256,16 @@ export function addMembership(
     email = "alex@acme.test",
     role = "owner",
     organizationName = "Acme",
-  }: { email?: string; role?: string; organizationName?: string } = {},
+    organizationId = `org-${organizationName.toLowerCase()}`,
+  }: {
+    email?: string;
+    role?: string;
+    organizationName?: string;
+    organizationId?: string;
+  } = {},
 ) {
   const user = server.db.user?.find((row) => row.email === email);
   if (!user) throw new Error(`No User ${email}`);
-  const organizationId = `org-${organizationName.toLowerCase()}`;
   const now = new Date();
   server.db.organization?.push({
     id: organizationId,
@@ -344,11 +374,18 @@ export async function refresh(
 export async function connect(
   server: Pick<ScriptedMcpServer, "fetch">,
   cookie: string,
-  { scope }: { scope?: string } = {},
+  {
+    scope,
+    requestedScope = "feedbacks:read comments:read projects:read reviewers:read offline_access",
+  }: {
+    /** What the Member accepts; everything asked for when left out. */
+    scope?: string;
+    /** What the client asks for. */
+    requestedScope?: string;
+  } = {},
 ) {
   const consentPage = await authorize(server, cookie, {
-    scope:
-      "feedbacks:read comments:read projects:read reviewers:read offline_access",
+    scope: requestedScope,
   });
   const answer = await answerConsent(server, cookie, consentPage, {
     accept: true,

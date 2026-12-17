@@ -10,6 +10,7 @@ import {
 } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 
+import { MCP_ORGANIZATION_CLAIM } from "../mcp-access-token";
 import { MCP_CONNECTION_SCOPES } from "../mcp-permission-groups";
 import type { McpSignIn } from "../mcp-sign-in";
 
@@ -22,9 +23,6 @@ type McpAuthorizationServerOptions = {
    */
   fetchClientMetadataResource: ClientMetadataResourceFetch;
 };
-
-/** The claim of an access token that names the Organization of its connection. */
-const MCP_ORGANIZATION_CLAIM = "organization_id";
 
 const MCP_CONSENT_PAGE = "/mcp/consent";
 
