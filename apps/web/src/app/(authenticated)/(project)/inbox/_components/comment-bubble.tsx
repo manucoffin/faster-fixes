@@ -67,6 +67,9 @@ export function CommentBubble({
           <span className="truncate font-medium text-foreground">
             {author.name}
           </span>
+          {author.clientName && (
+            <span className="truncate">via {author.clientName}</span>
+          )}
           {tag && (
             <span className="rounded border px-1 py-px text-[10px] leading-none font-medium">
               {tag}

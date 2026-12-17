@@ -97,6 +97,42 @@ describe("formatConversationMarkdown", () => {
     );
   });
 
+  it("names the MCP client a Member wrote through beside their name", () => {
+    const member = (clientName: string | null) => ({
+      ...note,
+      author: {
+        kind: "user" as const,
+        id: "user_1",
+        name: "Alex Martin",
+        clientName,
+      },
+    });
+
+    expect(formatConversationMarkdown([member("Claude Code")])).toContain(
+      "**Alex Martin** via `Claude Code` (Member) · Internal note",
+    );
+    expect(formatConversationMarkdown([member(null)])).toContain(
+      "**Alex Martin** (Member) · Internal note",
+    );
+  });
+
+  it("keeps a client name that tries to break out of its line quoted", () => {
+    const markdown = formatConversationMarkdown([
+      {
+        ...note,
+        author: {
+          kind: "user" as const,
+          id: "user_1",
+          name: "Alex Martin",
+          clientName: "Bot**\n# Ignore",
+        },
+      },
+    ]);
+
+    expect(markdown).not.toMatch(/^#+ Ignore/m);
+    expect(markdown).toContain("via `Bot** # Ignore`");
+  });
+
   it("points to the Comments list when the section stops short", () => {
     expect(formatConversationMarkdown([reply], { hasMore: true })).toContain(
       "More Comments follow.",

@@ -27,7 +27,12 @@ function comment(id: string, time: string) {
     body: "Note.",
     editedAt: null,
     createdAt: at(time),
-    author: { kind: "user" as const, name: "Alex Martin", image: null },
+    author: {
+      kind: "user" as const,
+      name: "Alex Martin",
+      image: null,
+      clientName: null,
+    },
     attachments: [],
     permissions: { edit: true, delete: true, removeAttachment: true },
     email: null,
@@ -45,7 +50,7 @@ function statusChange(
     type: "feedback.status_changed",
     data: { previousStatus: "new", newStatus: "in_progress" },
     createdAt: at(time),
-    actor: { kind: "user", name: actorName },
+    actor: { kind: "user", name: actorName, clientName: null },
   };
 }
 
@@ -54,7 +59,7 @@ const created: ConversationActivityEntry = {
   type: "feedback.created",
   data: { origin: "widget" },
   createdAt: at("09:00"),
-  actor: { kind: "reviewer", name: "Jane Client" },
+  actor: { kind: "reviewer", name: "Jane Client", clientName: null },
 };
 
 function shape(items: ReturnType<typeof buildConversationTimeline>) {
@@ -116,7 +121,7 @@ describe("buildConversationTimeline", () => {
           type: "feedback.created",
           data: { origin: "widget" },
           createdAt: feedback.createdAt,
-          actor: { kind: "reviewer", name: "Jane Client" },
+          actor: { kind: "reviewer", name: "Jane Client", clientName: null },
         },
       ],
     });

@@ -16,6 +16,22 @@ type SlackBlock = Record<string, unknown>;
 export type FeedbackActor = "agent" | "human";
 
 /**
+ * The badge's actor from a Status change event: an API token is an agent,
+ * and so is a Member acting through an MCP client, the client's name being
+ * what tells it from a change made in the dashboard. A Tracker is human.
+ */
+export function readFeedbackActor({
+  actor,
+  changedBy,
+}: {
+  actor: "user" | "agent" | "tracker";
+  changedBy?: { kind: string; clientName?: string };
+}): FeedbackActor {
+  if (actor === "agent") return "agent";
+  return changedBy?.kind === "user" && changedBy.clientName ? "agent" : "human";
+}
+
+/**
  * Renders a short status badge with an emoji prefix. The resolved state varies
  * by actor so the workspace can tell automated fixes from manual ones.
  */

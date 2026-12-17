@@ -5,6 +5,7 @@ import { getFeedbackStatusLabel } from "@/app/_domains/feedback/_helpers/feedbac
 import {
   type ConversationActivityEntry,
   listActivityActorNames,
+  nameWithClient,
 } from "./conversation-timeline";
 
 const CREATION_BY_ORIGIN = {
@@ -53,7 +54,7 @@ function describeChange(entry: ConversationActivityEntry) {
       // An author removing their own Comment is named once.
       return author.name === entry.actor.name
         ? `${kind} deleted`
-        : `${kind} by ${author.name} deleted`;
+        : `${kind} by ${nameWithClient(author)} deleted`;
     }
     case "feedback.assignee_changed": {
       const { previousAssignee, newAssignee } = entry.data;
@@ -130,7 +131,10 @@ function describeIssue({
     : `${ISSUE_BY_TRACKER[tracker]} ${issue.key}`;
 }
 
-// A change through an API token names the token, so two integrations read apart.
+// A change through an API token names the token, so two integrations read
+// apart; one through an MCP connection names the client after the Member.
 function describeActor(actor: ConversationActivityEntry["actor"]) {
-  return actor.kind === "api" ? `via API · ${actor.name}` : `by ${actor.name}`;
+  return actor.kind === "api"
+    ? `via API · ${actor.name}`
+    : `by ${nameWithClient(actor)}`;
 }

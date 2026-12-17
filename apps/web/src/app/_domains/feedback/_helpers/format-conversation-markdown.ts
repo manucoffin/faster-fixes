@@ -24,14 +24,21 @@ const VISIBILITY_LABELS: Record<ConversationComment["visibility"], string> = {
   reviewer: "Reply, shown to the Reviewer",
 };
 
-// A Member and the API are named by the Organization; a Reviewer is not.
-function formatAuthorName({ kind, name }: ConversationComment["author"]) {
-  return kind === "reviewer" ? quoteMarkdownInline(name) : `**${name}**`;
+// A Member and the API are named by the Organization; a Reviewer is not, nor
+// is an MCP client, whose name comes from its own document.
+function formatAuthorName(author: ConversationComment["author"]) {
+  if (author.kind === "reviewer") return quoteMarkdownInline(author.name);
+  const client =
+    author.kind === "user" && author.clientName
+      ? ` via ${quoteMarkdownInline(author.clientName)}`
+      : "";
+  return `**${author.name}**${client}`;
 }
 
 /**
  * The conversation of a Feedback as a Markdown section, oldest first, each
- * Comment labelled with its author and its visibility. `hasMore` says the
+ * Comment labelled with its author, the MCP client a Member wrote through,
+ * and its visibility. `hasMore` says the
  * section stops short of the whole conversation.
  */
 export function formatConversationMarkdown(

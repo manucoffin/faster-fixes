@@ -42,6 +42,7 @@ const storedNote = {
   authorKind: "user",
   authorUserId: "user_1",
   authorName: "Alex Martin",
+  authorClientName: null as string | null,
   authorUser: {
     name: "Alex Martin",
     image: "avatars/alex.png",
@@ -64,6 +65,7 @@ const storedStatusChange = {
   actorReviewerId: null as string | null,
   actorTokenId: "token_1" as string | null,
   actorTracker: null as string | null,
+  actorClientName: null as string | null,
 };
 
 type StoredUser = { id: string; name: string; members: { id: string }[] };
@@ -135,6 +137,7 @@ describe("getFeedbackConversation", () => {
             kind: "user",
             name: "Alex Martin",
             image: "avatars/alex.png",
+            clientName: null,
           },
           attachments: [],
           permissions: { edit: true, delete: true, removeAttachment: true },
@@ -148,7 +151,7 @@ describe("getFeedbackConversation", () => {
           type: "feedback.status_changed",
           data: { previousStatus: "new", newStatus: "in_progress" },
           createdAt: new Date("2026-12-14T11:00:00Z"),
-          actor: { kind: "api", name: "CI bot" },
+          actor: { kind: "api", name: "CI bot", clientName: null },
         },
       ],
     });
@@ -182,6 +185,7 @@ describe("getFeedbackConversation", () => {
       kind: "user",
       name: "Alex Martin",
       image: null,
+      clientName: null,
     });
   });
 
@@ -356,7 +360,7 @@ describe("getFeedbackConversation", () => {
       expect.objectContaining({
         type: "feedback.created",
         data: { origin: "video" },
-        actor: { kind: "reviewer", name: "Jane Client" },
+        actor: { kind: "reviewer", name: "Jane Client", clientName: null },
       }),
     ]);
   });
@@ -401,9 +405,38 @@ describe("getFeedbackConversation", () => {
       expect.objectContaining({
         type: "feedback.reply_not_needed",
         data: {},
-        actor: { kind: "user", name: "Sam Lee" },
+        actor: { kind: "user", name: "Sam Lee", clientName: null },
       }),
     ]);
+  });
+
+  it("names the MCP client a Member acted through, on an Activity entry and a Comment", async () => {
+    const db = fakeDb({
+      comments: [{ ...storedNote, authorClientName: "Claude Code" }],
+      activityEntries: [
+        {
+          ...storedStatusChange,
+          actorKind: "user",
+          actorName: "Alex Martin",
+          actorUserId: "user_1",
+          actorTokenId: null,
+          actorClientName: "Claude Code",
+        },
+      ],
+    });
+
+    const { comments, activityEntries } = await getFeedbackConversation(
+      input,
+      db,
+      ceilingAllowed,
+    );
+
+    expect(comments[0]?.author.clientName).toBe("Claude Code");
+    expect(activityEntries[0]?.actor).toEqual({
+      kind: "user",
+      name: "Alex Martin",
+      clientName: "Claude Code",
+    });
   });
 
   it("leaves out an entry it cannot read", async () => {

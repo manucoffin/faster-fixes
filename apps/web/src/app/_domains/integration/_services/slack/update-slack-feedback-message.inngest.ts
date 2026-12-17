@@ -1,4 +1,7 @@
-import { buildFeedbackBlocks } from "../../_helpers/slack/build-feedback-blocks";
+import {
+  buildFeedbackBlocks,
+  readFeedbackActor,
+} from "../../_helpers/slack/build-feedback-blocks";
 import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
@@ -20,7 +23,7 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
     triggers: [{ event: feedbackStatusChangedEvent }],
   },
   async ({ event }) => {
-    const { feedbackId, newStatus, actor } = event.data;
+    const { feedbackId, newStatus } = event.data;
 
     const message = await prisma.feedbackSlackMessage.findUnique({
       where: { feedbackId },
@@ -75,9 +78,7 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
         frameHeight: feedback.frameHeight,
       },
       status: newStatus,
-      // The badge only distinguishes automated resolutions from human ones;
-      // "user" and "tracker" both map to a human-driven change.
-      actor: actor === "agent" ? "agent" : "human",
+      actor: readFeedbackActor(event.data),
       dashboardUrl: buildFeedbackDashboardUrl(feedback),
       // Read at each build, so a rebuild drops the button after a removal and
       // adds it for a Recording that came in late.

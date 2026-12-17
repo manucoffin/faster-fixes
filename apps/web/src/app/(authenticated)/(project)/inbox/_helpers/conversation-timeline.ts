@@ -51,9 +51,24 @@ export function buildConversationTimeline({
   return items;
 }
 
-/** The distinct names of the Actors of a run of entries, in order of appearance. */
+/**
+ * The distinct names of the Actors of a run of entries, in order of
+ * appearance. A Member acting through an MCP client is named with it, so
+ * "Alex Martin" and "Alex Martin via Claude Code" read apart.
+ */
 export function listActivityActorNames(entries: ConversationActivityEntry[]) {
-  return [...new Set(entries.map(({ actor }) => actor.name))];
+  return [...new Set(entries.map(({ actor }) => nameWithClient(actor)))];
+}
+
+/** A name followed by the MCP client it acted through, when there is one. */
+export function nameWithClient({
+  name,
+  clientName,
+}: {
+  name: string;
+  clientName?: string | null;
+}) {
+  return clientName ? `${name} via ${clientName}` : name;
 }
 
 function toCreationEntry(
@@ -64,6 +79,6 @@ function toCreationEntry(
     type: "feedback.created",
     data: { origin: feedback.origin },
     createdAt: feedback.createdAt,
-    actor: { kind: "reviewer", name: feedback.reviewerName },
+    actor: { kind: "reviewer", name: feedback.reviewerName, clientName: null },
   };
 }
