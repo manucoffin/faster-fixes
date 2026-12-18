@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FeedbackPageRequestError } from "./use-feedback-page-query";
 
 /** The card's acts that take no input, each a `POST` under `email/`. */
-type ReviewerEmailCardAction = "resend" | "cancel";
+type ReviewerEmailCardAction = "resend" | "cancel" | "remove" | "resume";
 
 async function postCardAction(
   feedbackId: string,

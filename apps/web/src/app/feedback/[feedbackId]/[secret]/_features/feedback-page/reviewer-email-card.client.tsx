@@ -189,10 +189,11 @@ function ReviewerEmailCardBody({
       );
     case "stopped":
       return (
-        <p className="text-sm">
-          Emails are off. You stopped them for{" "}
-          <span className="font-medium">{card.email}</span>.
-        </p>
+        <StoppedEmails
+          feedbackId={feedbackId}
+          secret={secret}
+          email={card.email ?? ""}
+        />
       );
     case "confirmed":
     case "changed":
@@ -330,21 +331,43 @@ type ChangeAddressProps = {
   email: string;
 };
 
-// "Change address" on a confirmed address, which keeps receiving meanwhile.
+// "Change address" on a confirmed address, which keeps receiving meanwhile,
+// and "Stop emails", which erases it at once.
 function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
   const [isChanging, setIsChanging] = useState(false);
+  const stop = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "remove",
+  });
 
   if (!isChanging) {
     return (
-      <div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setIsChanging(true)}
-        >
-          Change address
-        </Button>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={stop.isPending}
+            onClick={() => setIsChanging(true)}
+          >
+            Change address
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={stop.isPending}
+            onClick={stop.run}
+          >
+            Stop emails
+          </Button>
+        </div>
+        <CardActionStatus
+          errorMessage={stop.errorMessage}
+          successMessage={null}
+        />
       </div>
     );
   }
@@ -362,6 +385,60 @@ function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
       }
       onDone={() => setIsChanging(false)}
     />
+  );
+}
+
+type StoppedEmailsProps = {
+  feedbackId: string;
+  secret: string;
+  email: string;
+};
+
+// The address used the Stop link of an email: only the Reviewer undoes it.
+function StoppedEmails({ feedbackId, secret, email }: StoppedEmailsProps) {
+  const turnBackOn = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "resume",
+  });
+  const remove = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "remove",
+  });
+  const isPending = turnBackOn.isPending || remove.isPending;
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <p>
+        Emails are off. You stopped them for{" "}
+        <span className="font-medium">{email}</span>.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isPending}
+          onClick={turnBackOn.run}
+        >
+          Turn emails back on
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={isPending}
+          onClick={remove.run}
+        >
+          Remove address
+        </Button>
+      </div>
+      <CardActionStatus
+        errorMessage={turnBackOn.errorMessage ?? remove.errorMessage}
+        successMessage={null}
+      />
+    </div>
   );
 }
 
