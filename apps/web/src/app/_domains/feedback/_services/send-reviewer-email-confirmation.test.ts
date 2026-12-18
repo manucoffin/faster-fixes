@@ -1,0 +1,182 @@
+import { withEmailConfirmation } from "@/app/_domains/project";
+import type { MailOptions, Mailer } from "@/lib/mailer/types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
+import { sendReviewerEmailConfirmation } from "./send-reviewer-email-confirmation";
+
+type FakeDb = NonNullable<Parameters<typeof sendReviewerEmailConfirmation>[1]>;
+
+type FakeFeedback = {
+  videoId: string | null;
+  origin: string;
+};
+
+type FakeReviewer = {
+  id: string;
+  isActive: boolean;
+  pendingEmail: string | null;
+};
+
+const LINK_GENERATION = "generation_1";
+
+/**
+ * One Feedback, its Reviewer and Project, and a mailer that collects. The
+ * database knows the Feedback only: reading or charging the Email ceiling
+ * would throw.
+ */
+function fakeWorld({
+  feedback = {},
+  reviewer = {},
+}: {
+  feedback?: Partial<FakeFeedback> | null;
+  reviewer?: Partial<FakeReviewer>;
+} = {}) {
+  const row =
+    feedback === null
+      ? null
+      : {
+          id: "feedback_1",
+          videoId: null,
+          origin: "widget",
+          ...feedback,
+          reviewer: {
+            id: "reviewer_1",
+            isActive: true,
+            linkGeneration: LINK_GENERATION,
+            pendingEmail: "marie@example.com",
+            ...reviewer,
+          },
+          project: {
+            name: "Marketing site",
+            domain: "acme.test",
+            organization: { name: "Acme" },
+          },
+        };
+
+  const db = {
+    feedback: { findUnique: vi.fn().mockResolvedValue(row) },
+  } as unknown as FakeDb;
+
+  const sent: MailOptions[] = [];
+  const mail: Mailer = {
+    emails: {
+      send: async (options) => {
+        sent.push(options);
+        return { success: true, message: "sent" };
+      },
+    },
+  };
+
+  return { db, mail, sent };
+}
+
+function send(world: ReturnType<typeof fakeWorld>) {
+  return sendReviewerEmailConfirmation(
+    { reviewerId: "reviewer_1", feedbackId: "feedback_1" },
+    world.db,
+    world.mail,
+  );
+}
+
+describe("sendReviewerEmailConfirmation", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+    vi.stubEnv("INSTANCE_NAME", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("sends the address awaiting confirmation one email from the Organization", async () => {
+    const world = fakeWorld();
+
+    const result = await send(world);
+
+    expect(result).toEqual({ sent: true });
+    expect(world.sent).toHaveLength(1);
+    const email = world.sent[0];
+    expect(email?.to).toBe("marie@example.com");
+    expect(email?.from).toMatch(/^"Acme via Faster Fixes" </);
+    expect(email?.subject).toBe(
+      "Confirm your email address for replies from Acme",
+    );
+    expect(email).not.toHaveProperty("replyTo");
+  });
+
+  it("signs with the instance's name on a self-hosted instance", async () => {
+    vi.stubEnv("INSTANCE_NAME", "Studio Reviews");
+    const world = fakeWorld();
+
+    await send(world);
+
+    expect(world.sent[0]?.from).toMatch(/^"Acme via Studio Reviews" </);
+  });
+
+  it("links to the Feedback page it was asked from, carrying the confirmation secret", async () => {
+    const world = fakeWorld();
+
+    await send(world);
+
+    const link = withEmailConfirmation(
+      buildFeedbackLinkUrl({
+        feedbackId: "feedback_1",
+        reviewerId: "reviewer_1",
+        linkGeneration: LINK_GENERATION,
+      }),
+      { reviewerId: "reviewer_1", pendingEmail: "marie@example.com" },
+    );
+    expect(link).toMatch(/\/feedback\/feedback_1\/[^/?]+\?confirm=[\w-]+$/);
+    const email = world.sent[0];
+    expect(email?.body).toContain(link);
+    expect(email?.text).toContain(link);
+  });
+
+  it("says who asks and about which website, in HTML and in plain text, with the fixed sentences and the privacy notice", async () => {
+    const world = fakeWorld();
+
+    await send(world);
+
+    const email = world.sent[0];
+    for (const part of [email?.body, email?.text]) {
+      expect(part).toContain("Acme");
+      expect(part).toContain("Marketing site");
+      expect(part).toContain("acme.test");
+      expect(part).toContain("Confirm email address");
+      expect(part).toContain(
+        "The link works for 7 days. Answers to this email are not read.",
+      );
+      expect(part).toContain(
+        "If this was not you, ignore this email. The address is erased after 7 days and no other email is sent.",
+      );
+      expect(part).toMatch(/privacy/i);
+    }
+    expect(email?.text).not.toContain("<html");
+  });
+
+  it("carries no Stop link and no List-Unsubscribe header", async () => {
+    const world = fakeWorld();
+
+    await send(world);
+
+    const email = world.sent[0];
+    expect(email).not.toHaveProperty("headers");
+    expect(email?.body).not.toContain("/stop/");
+    expect(email?.body).not.toMatch(/stop these emails/i);
+  });
+
+  it.each([
+    ["no address awaiting any more", { reviewer: { pendingEmail: null } }],
+    ["a deactivated Reviewer", { reviewer: { isActive: false } }],
+    ["a deleted Feedback", { feedback: null }],
+    ["a Feedback of another Reviewer", { reviewer: { id: "reviewer_2" } }],
+  ] as const)("sends nothing for %s", async (_, overrides) => {
+    const world = fakeWorld(overrides);
+
+    const result = await send(world);
+
+    expect(result.sent).toBe(false);
+    expect(world.sent).toEqual([]);
+  });
+});

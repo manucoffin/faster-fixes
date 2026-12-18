@@ -98,6 +98,16 @@ model Reviewer {
   // carried: the 24-hour rule applies to sending the same link again only.
   invitedAt                DateTime?
   invitedLinkGeneration    String?
+  // An address the Reviewer typed on the Feedback page or the Share link page
+  // and has not confirmed yet: never emailed but for its confirmation, never
+  // shown to a Member, and outside the unique pair. Trimmed and lower-cased.
+  pendingEmail             String?
+  // When its confirmation email was last requested: the confirmation link
+  // works for 7 days from it, and the address is erased after them.
+  pendingEmailRequestedAt  DateTime?
+  // When the Reviewer confirmed `email` themself. Null when a Member or an
+  // API caller set it, which is what the page reads as "Added by".
+  emailConfirmedAt         DateTime?
 
   feedback        Feedback[]
   comments        Comment[]

@@ -15,6 +15,7 @@ import { refreshJiraWebhooks } from "@/app/_domains/integration/_services/jira/r
 import { scanTestimonialRequests } from "@/app/_domains/testimonial/_services/scan-testimonial-requests.inngest";
 import { sendTestimonialRequestSequence } from "@/app/_domains/testimonial/_services/send-testimonial-request-sequence.inngest";
 import { processNarratedRecording } from "@/app/_domains/feedback/_services/process-narrated-recording.inngest";
+import { deliverReviewerEmailConfirmation } from "@/app/_domains/feedback/_services/deliver-reviewer-email-confirmation.inngest";
 import { deliverReviewerInviteEmail } from "@/app/_domains/project/_services/deliver-reviewer-invite-email.inngest";
 import { sendReviewerNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-reviewer-notification.inngest";
 import { sendMemberReplyNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-member-reply-notification.inngest";
@@ -85,6 +86,7 @@ export const { GET, POST, PUT } = serve({
     notifyNarratedRecordingLimitReached,
     notifyEmailCeilingReached,
     deliverReviewerInviteEmail,
+    deliverReviewerEmailConfirmation,
     sendReviewerNotificationWhenWindowCloses,
     sendMemberReplyNotificationWhenWindowCloses,
     publishFeedbackCreated,

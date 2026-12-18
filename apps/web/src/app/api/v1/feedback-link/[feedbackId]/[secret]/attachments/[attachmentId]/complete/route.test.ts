@@ -72,8 +72,17 @@ const linkedFeedback = {
     id: REVIEWER_ID,
     isActive: true,
     linkGeneration: LINK_GENERATION,
+    email: null,
+    pendingEmail: null,
+    emailConfirmedAt: null,
+    stoppedEmailFingerprints: [],
   },
-  project: { organization: { name: "Acme Studio" } },
+  project: {
+    domain: "client.example",
+    notifyReviewerOnReply: true,
+    notifyReviewerOnResolved: false,
+    organization: { name: "Acme Studio" },
+  },
 };
 
 function uploading(overrides: Partial<Row> = {}): Row {

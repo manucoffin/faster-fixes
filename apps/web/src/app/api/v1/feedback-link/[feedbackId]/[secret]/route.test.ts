@@ -49,8 +49,17 @@ function storedFeedback(overrides: Row = {}): Row {
       id: REVIEWER_ID,
       isActive: true,
       linkGeneration: LINK_GENERATION,
+      email: null,
+      pendingEmail: null,
+      emailConfirmedAt: null,
+      stoppedEmailFingerprints: [],
     },
-    project: { organization: { name: "Acme Studio" } },
+    project: {
+      domain: "client.example",
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: false,
+      organization: { name: "Acme Studio" },
+    },
     attachments: [],
     comments: [],
     ...overrides,
@@ -159,6 +168,7 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
     expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
     expect(await response.json()).toEqual({
       organization: { name: "Acme Studio" },
+      project: { domain: "client.example" },
       feedback: {
         id: FEEDBACK_ID,
         status: "in_progress",
@@ -168,6 +178,59 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
         attachments: [],
       },
       replies: [],
+      emailCard: {
+        state: "asked",
+        email: null,
+        pendingEmail: null,
+        addedByOrganization: false,
+        sendsEmails: true,
+      },
+    });
+  });
+
+  it("shows the Replies by email card Waiting once an address awaits confirmation", async () => {
+    stored = storedFeedback({
+      reviewer: {
+        id: REVIEWER_ID,
+        isActive: true,
+        linkGeneration: LINK_GENERATION,
+        email: null,
+        pendingEmail: "jane@client.example",
+        emailConfirmedAt: null,
+        stoppedEmailFingerprints: [],
+      },
+    });
+
+    const response = await readFeedbackPage();
+
+    expect(
+      ((await response.json()) as { emailCard: unknown }).emailCard,
+    ).toEqual({
+      state: "waiting",
+      email: null,
+      pendingEmail: "jane@client.example",
+      addedByOrganization: false,
+      sendsEmails: true,
+    });
+  });
+
+  it("says the Project sends no email when both of its switches are off", async () => {
+    stored = storedFeedback({
+      project: {
+        domain: "client.example",
+        notifyReviewerOnReply: false,
+        notifyReviewerOnResolved: false,
+        organization: { name: "Acme Studio" },
+      },
+    });
+
+    const response = await readFeedbackPage();
+
+    expect(
+      ((await response.json()) as { emailCard: unknown }).emailCard,
+    ).toMatchObject({
+      state: "asked",
+      sendsEmails: false,
     });
   });
 

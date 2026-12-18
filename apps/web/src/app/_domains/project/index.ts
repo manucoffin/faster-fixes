@@ -5,6 +5,7 @@ export {
   canEmailReviewer,
   fingerprintReviewerEmail,
 } from "./_helpers/stop-link";
+export { withEmailConfirmation } from "./_helpers/email-confirmation-link";
 export type { ProjectRead } from "./_services/_project-read";
 export {
   FullProjectCoverageRequiredError,

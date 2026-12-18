@@ -180,6 +180,14 @@ export const reviewerInviteEmailRequestedEvent = eventType(
   },
 );
 
+// Emitted when a Reviewer asks for a confirmation link from the Feedback
+// page. It names the Reviewer and the Feedback, never the address: the
+// handler reads the address awaiting confirmation when it runs.
+export const reviewerEmailConfirmationRequestedEvent = eventType(
+  "reviewer/email-confirmation.requested",
+  { schema: z.object({ reviewerId: z.string(), feedbackId: z.string() }) },
+);
+
 // Emitted when something the Reviewer of a Feedback may be emailed about
 // happens: a Reply of the team, or the Feedback becoming resolved. The handler waits for the window to close,
 // keyed by the pair, then judges every condition once.

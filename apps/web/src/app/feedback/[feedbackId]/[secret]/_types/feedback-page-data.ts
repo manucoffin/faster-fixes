@@ -1,8 +1,10 @@
+import type { ReviewerEmailCard } from "@/app/_domains/feedback/_helpers/reviewer-email-card";
 import type { AttachmentLink } from "@/app/_domains/feedback/_types/attachment-link";
 
 /** The body of `GET /api/v1/feedback-link/:feedbackId/:secret`. */
 export type FeedbackPageData = {
   organization: { name: string };
+  project: { domain: string };
   feedback: {
     id: string;
     status: string;
@@ -19,4 +21,5 @@ export type FeedbackPageData = {
     author: { kind: "team" | "reviewer"; name: string };
     attachments: AttachmentLink[];
   }[];
+  emailCard: ReviewerEmailCard;
 };

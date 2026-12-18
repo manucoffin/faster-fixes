@@ -36,6 +36,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
   return NextResponse.json(
     {
       organization: { name: feedback.organizationName },
+      project: { domain: feedback.projectDomain },
       feedback: {
         id: feedback.id,
         status: feedback.status,
@@ -45,6 +46,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
         attachments: feedback.attachments,
       },
       replies: feedback.replies,
+      emailCard: feedback.emailCard,
     },
     { headers: FEEDBACK_PAGE_HEADERS },
   );

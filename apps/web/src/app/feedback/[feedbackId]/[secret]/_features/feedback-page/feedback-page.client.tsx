@@ -17,6 +17,7 @@ import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-
 import { getFeedbackSiteLink } from "../../_helpers/feedback-site-link";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 import { FeedbackPageReplyForm } from "./feedback-page-reply-form.client";
+import { ReviewerEmailCard } from "./reviewer-email-card.client";
 import {
   FeedbackPageRequestError,
   useFeedbackPageQuery,
@@ -129,6 +130,14 @@ function FeedbackPageContent({
           ) : null}
         </div>
       ) : null}
+
+      <ReviewerEmailCard
+        feedbackId={feedbackId}
+        secret={secret}
+        card={data.emailCard}
+        organizationName={data.organization.name}
+        projectDomain={data.project.domain}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">Replies</h2>
