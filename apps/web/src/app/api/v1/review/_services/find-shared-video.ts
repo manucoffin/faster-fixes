@@ -16,6 +16,8 @@ export async function findSharedVideo(secret: string) {
       width: true,
       height: true,
       annotationsOpen: true,
+      // What a Reviewer coming through this link is stamped with.
+      shareTokenHash: true,
       fileAsset: { select: { key: true } },
       posterAsset: { select: { key: true } },
       project: {

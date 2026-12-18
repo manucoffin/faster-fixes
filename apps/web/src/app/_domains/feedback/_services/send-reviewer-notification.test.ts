@@ -62,6 +62,8 @@ type FakeReviewer = {
   emailConfirmedAt: Date | null;
   /** An address the Reviewer typed on the card and has not confirmed yet. */
   pendingEmail?: string | null;
+  /** The Share link a Reviewer of a Video last came through. */
+  videoShareTokenHash?: string | null;
 };
 
 const NOW = new Date("2026-12-15T12:00:00.000Z");
@@ -148,7 +150,11 @@ function fakeWorld({
   /** Whether the Reviewer's address used the Stop link. */
   stopped?: boolean;
   /** The Video `feedback_1` is about, `null` once deleted or for a page. */
-  video?: { title: string; shareTokenEncrypted: string } | null;
+  video?: {
+    title: string;
+    shareTokenEncrypted: string;
+    shareTokenHash: string;
+  } | null;
 } = {}) {
   const table = [...comments];
   const feedbackTable = [
@@ -691,11 +697,16 @@ describe("sendReviewerNotification", () => {
       const shareLink = generateShareLinkSecret();
       const world = fakeWorld({
         ...setup,
-        reviewer: { emailConfirmedAt: NOW, ...setup.reviewer },
+        reviewer: {
+          emailConfirmedAt: NOW,
+          videoShareTokenHash: shareLink.hash,
+          ...setup.reviewer,
+        },
         feedback: { origin: "video", videoId: "video_1", ...setup.feedback },
         video: {
           title: "Homepage cut v2",
           shareTokenEncrypted: shareLink.encrypted,
+          shareTokenHash: shareLink.hash,
         },
       });
       const pageOf = (feedbackId: string) =>
@@ -805,6 +816,21 @@ describe("sendReviewerNotification", () => {
         reason: "reviewer_unreachable",
       });
       expect(world.sent).toEqual([]);
+    });
+
+    it("sends nothing once the Share link the Reviewer came through was revoked, and clears the marks", async () => {
+      // A new link revokes the old one: the email must not hand it over.
+      const world = videoWorld({
+        reviewer: { videoShareTokenHash: generateShareLinkSecret().hash },
+      });
+
+      await expect(world.close()).resolves.toEqual({
+        sent: false,
+        reason: "share_link_unavailable",
+      });
+      expect(world.sent).toEqual([]);
+      expect(world.units).toEqual([]);
+      expect(world.table[0]?.notificationPending).toBe(false);
     });
 
     it("sends nothing once the Share link can no longer be rebuilt, clears the marks, and catches nothing up", async () => {

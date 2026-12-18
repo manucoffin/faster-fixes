@@ -62,7 +62,7 @@ The email does not leave at once. It waits 10 minutes after the last Reply on th
 
 ### When nothing is sent
 
-When the window closes, nothing is sent if the reviewer is deactivated, has no email address or stopped the emails; if the feedback was deleted or imported; if it is about a Video that was deleted or whose Share link was revoked; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
+When the window closes, nothing is sent if the reviewer is deactivated, has no email address or stopped the emails; if the feedback was deleted or imported; if it is about a Video that was deleted or whose Share link was revoked since the reviewer last opened it; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
 
 Each email counts once against the Email ceiling, however many Replies it holds.
 

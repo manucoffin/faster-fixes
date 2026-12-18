@@ -64,7 +64,7 @@ const emailInput = z
   .email()
   .transform((email) => email.toLowerCase())
   .describe(
-    "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project. The Reviewer may also set it themself, and it is published once they confirmed it.",
+    "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Widget Reviewers of the Project. The Reviewer may also set it themself, and it is published once they confirmed it.",
   );
 
 const sendInviteInput = z.boolean().default(false);
@@ -197,7 +197,7 @@ export const updateReviewerTool = defineMcpTool({
         .nullable()
         .optional()
         .describe(
-          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project. Replaces an address the Reviewer set themself, and one they were still confirming.",
+          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Widget Reviewers of the Project. Replaces an address the Reviewer set themself, and one they were still confirming.",
         ),
       active: z
         .boolean()

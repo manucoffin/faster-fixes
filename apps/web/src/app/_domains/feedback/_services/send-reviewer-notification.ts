@@ -86,11 +86,18 @@ export async function sendReviewerNotification(
       ...REMINDER_SELECT,
       origin: true,
       videoId: true,
-      video: { select: { title: true, shareTokenEncrypted: true } },
+      video: {
+        select: {
+          title: true,
+          shareTokenEncrypted: true,
+          shareTokenHash: true,
+        },
+      },
       reviewer: {
         select: {
           id: true,
           isActive: true,
+          videoShareTokenHash: true,
           email: true,
           emailConfirmedAt: true,
           stoppedEmailFingerprints: true,
@@ -312,12 +319,17 @@ async function claimOtherResolutions(
  * Where each Feedback of the email opens: its Feedback page, or for a
  * Feedback about a Video the Share link page opened on it, which never makes
  * the opener that Reviewer. `null` when the Video's Share link can no longer
- * be rebuilt: the email would point at a page that does not open.
+ * be rebuilt, or was revoked since the Reviewer last came through it: the
+ * email would point at a dead page or hand them a link they were not given.
  */
 function buildLinkOf(feedback: {
   videoId: string | null;
-  video: { shareTokenEncrypted: string } | null;
-  reviewer: { id: string; linkGeneration: string };
+  video: { shareTokenEncrypted: string; shareTokenHash: string } | null;
+  reviewer: {
+    id: string;
+    linkGeneration: string;
+    videoShareTokenHash: string | null;
+  };
 }): ((feedbackId: string) => string) | null {
   const { video, reviewer } = feedback;
   if (feedback.videoId === null) {
@@ -328,7 +340,10 @@ function buildLinkOf(feedback: {
         linkGeneration: reviewer.linkGeneration,
       });
   }
-  return video ? buildShareLinkPageUrlOf(video.shareTokenEncrypted) : null;
+  if (!video || reviewer.videoShareTokenHash !== video.shareTokenHash) {
+    return null;
+  }
+  return buildShareLinkPageUrlOf(video.shareTokenEncrypted);
 }
 
 async function readDropReason(

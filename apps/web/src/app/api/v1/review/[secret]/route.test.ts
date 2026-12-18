@@ -30,6 +30,7 @@ import {
   reviewRouteParams,
   reviewUrl,
   SCREENSHOT_KEY,
+  SHARE_LINK_SECRET_HASH,
   signedUrl,
   storageDouble,
   VIDEO_FILE_KEY,
@@ -492,6 +493,23 @@ describe("GET /api/v1/review/:secret", () => {
       name: OTHER_REVIEWER_NAME,
       emailCard: askedCard,
     });
+  });
+
+  it("records that the caller's Reviewer came through this Share link, and no other Reviewer", async () => {
+    // Stamped by the link a new one revoked: emails to them are held.
+    reviewApiTables.reviewers = [
+      reviewerRow({ videoShareTokenHash: "revoked_link_hash" }),
+      otherReviewerRow({ videoShareTokenHash: "revoked_link_hash" }),
+    ];
+
+    await readReview();
+
+    expect(reviewApiTables.reviewers[0]?.videoShareTokenHash).toBe(
+      SHARE_LINK_SECRET_HASH,
+    );
+    expect(reviewApiTables.reviewers[1]?.videoShareTokenHash).toBe(
+      "revoked_link_hash",
+    );
   });
 
   it("answers a null Reviewer without the header", async () => {

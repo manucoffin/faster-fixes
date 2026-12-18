@@ -17,6 +17,7 @@ import { findDesignatedVideoReviewer } from "../_services/find-designated-video-
 import { findSharedVideo } from "../_services/find-shared-video";
 import { findVideoReviewerWithEmailCard } from "../_services/find-video-reviewer-with-email-card";
 import { listVideoFeedbacks } from "../_services/list-video-feedbacks";
+import { updateVideoReviewerShareLink } from "../_services/update-video-reviewer-share-link";
 
 type RouteParams = { params: Promise<{ secret: string }> };
 
@@ -47,6 +48,14 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       video.posterAsset ? getSignedAssetUrl(video.posterAsset) : null,
       readEmailConfirmation(req, video.id),
     ]);
+
+  // The Reviewer's browser opened this link, so emails may point to it.
+  if (reviewer) {
+    await updateVideoReviewerShareLink({
+      reviewerId: reviewer.id,
+      shareTokenHash: video.shareTokenHash,
+    });
+  }
 
   return NextResponse.json({
     video: {

@@ -20,6 +20,7 @@ import {
   reviewUrl,
   VIDEO_ID,
   videoRow,
+  SHARE_LINK_SECRET_HASH,
 } from "../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -78,6 +79,7 @@ describe("POST /api/v1/review/:secret/reviewers", () => {
       name: "Patient Heron",
     });
     expect(created?.token).toBe(NEW_SECRET_HASH);
+    expect(created?.videoShareTokenHash).toBe(SHARE_LINK_SECRET_HASH);
   });
 
   it("answers the existing Reviewer when the same secret claims its name again", async () => {

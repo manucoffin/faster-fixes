@@ -119,7 +119,14 @@ async function sendVideoReviewerEmailConfirmation(
       id: true,
       isActive: true,
       pendingEmail: true,
-      video: { select: { title: true, shareTokenEncrypted: true } },
+      videoShareTokenHash: true,
+      video: {
+        select: {
+          title: true,
+          shareTokenEncrypted: true,
+          shareTokenHash: true,
+        },
+      },
       project: { select: { organization: { select: { name: true } } } },
     },
   });
@@ -130,6 +137,12 @@ async function sendVideoReviewerEmailConfirmation(
   }
   if (!reviewer.video) {
     return { sent: false, reason: "no_feedback_page" } as const;
+  }
+
+  // A Share link revoked since the Reviewer came through it is not theirs to
+  // receive. The address is erased by the 7-day rule.
+  if (reviewer.videoShareTokenHash !== reviewer.video.shareTokenHash) {
+    return { sent: false, reason: "share_link_unavailable" } as const;
   }
 
   const pageUrl = buildReviewerShareLinkPageUrl(

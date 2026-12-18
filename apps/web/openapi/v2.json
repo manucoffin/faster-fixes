@@ -964,7 +964,7 @@
           "email": {
             "type": "string",
             "format": "email",
-            "description": "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project. Nothing is sent to it unless `send_invite` is `true`.",
+            "description": "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Widget Reviewers of the Project. Nothing is sent to it unless `send_invite` is `true`.",
             "example": "dana@client.com"
           },
           "send_invite": {
@@ -994,7 +994,7 @@
               "null"
             ],
             "format": "email",
-            "description": "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project. Nothing is sent to it. It replaces an address the Reviewer set themself, and one they were still confirming. A `video` Reviewer sets their address themself: `null` removes it, any other value is refused. Refused for an `import` Reviewer.",
+            "description": "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Widget Reviewers of the Project. Nothing is sent to it. It replaces an address the Reviewer set themself, and one they were still confirming. A `video` Reviewer sets their address themself: `null` removes it, any other value is refused. Refused for an `import` Reviewer.",
             "example": "dana@client.com"
           },
           "active": {

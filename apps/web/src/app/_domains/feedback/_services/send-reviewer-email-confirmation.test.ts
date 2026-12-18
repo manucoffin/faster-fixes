@@ -265,13 +265,19 @@ function fakeVideoWorld({
   reviewer = {},
   video,
 }: {
-  reviewer?: Partial<FakeReviewer>;
-  video?: { title: string; shareTokenEncrypted: string } | null;
+  reviewer?: Partial<FakeReviewer> & { videoShareTokenHash?: string | null };
+  video?: {
+    title: string;
+    shareTokenEncrypted: string;
+    shareTokenHash: string;
+  } | null;
 } = {}) {
   const row = {
     id: "reviewer_1",
     isActive: true,
     pendingEmail: "marie@example.com",
+    // On the Video's current Share link unless a test says otherwise.
+    videoShareTokenHash: video?.shareTokenHash ?? null,
     ...reviewer,
     video: video === undefined ? null : video,
     project: { organization: { name: "Acme" } },
@@ -314,11 +320,12 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   }
 
   it("links to the Share link page with the Reviewer designated and the confirmation secret", async () => {
-    const { secret, encrypted } = generateShareLinkSecret();
+    const { secret, encrypted, hash } = generateShareLinkSecret();
     const world = fakeVideoWorld({
       video: {
         title: "Spring campaign, cut 2",
         shareTokenEncrypted: encrypted,
+        shareTokenHash: hash,
       },
     });
 
@@ -340,11 +347,12 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   });
 
   it("says which Video the request is about, with no Stop link", async () => {
-    const { encrypted } = generateShareLinkSecret();
+    const { encrypted, hash } = generateShareLinkSecret();
     const world = fakeVideoWorld({
       video: {
         title: "Spring campaign, cut 2",
         shareTokenEncrypted: encrypted,
+        shareTokenHash: hash,
       },
     });
 
@@ -361,12 +369,31 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   });
 
   it("sends nothing once the Share link can no longer be rebuilt", async () => {
-    const { encrypted } = generateShareLinkSecret();
+    const { encrypted, hash } = generateShareLinkSecret();
     vi.stubEnv("BETTER_AUTH_SECRET", "rotated-auth-secret");
     const world = fakeVideoWorld({
       video: {
         title: "Spring campaign, cut 2",
         shareTokenEncrypted: encrypted,
+        shareTokenHash: hash,
+      },
+    });
+
+    const result = await sendForVideo(world);
+
+    expect(result).toEqual({ sent: false, reason: "share_link_unavailable" });
+    expect(world.sent).toEqual([]);
+  });
+
+  it("sends nothing once the Share link the Reviewer came through was revoked", async () => {
+    const revoked = generateShareLinkSecret();
+    const current = generateShareLinkSecret();
+    const world = fakeVideoWorld({
+      reviewer: { videoShareTokenHash: revoked.hash },
+      video: {
+        title: "Spring campaign, cut 2",
+        shareTokenEncrypted: current.encrypted,
+        shareTokenHash: current.hash,
       },
     });
 
@@ -380,12 +407,13 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
     ["no address awaiting any more", { pendingEmail: null }],
     ["a deactivated Reviewer", { isActive: false }],
   ])("sends nothing for %s", async (_, reviewer) => {
-    const { encrypted } = generateShareLinkSecret();
+    const { encrypted, hash } = generateShareLinkSecret();
     const world = fakeVideoWorld({
       reviewer,
       video: {
         title: "Spring campaign, cut 2",
         shareTokenEncrypted: encrypted,
+        shareTokenHash: hash,
       },
     });
 

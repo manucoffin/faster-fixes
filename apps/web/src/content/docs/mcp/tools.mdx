@@ -449,12 +449,12 @@ Creates a Reviewer of a Project, and sends them the Invite email if asked.
 
 **Permission group:** Manage Projects and Reviewers.
 
-| Argument      | Type      | Required | Description                                                                                              |
-| ------------- | --------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `project`     | `string`  | No       | A Project `id`. Required unless the URL sets a default Project, which it replaces for this call.         |
-| `name`        | `string`  | Yes      | The name the dashboard shows on the Reviewer's Feedback.                                                 |
-| `email`       | `string`  | No       | The address the Invite email and the Reviewer notifications go to. Unique among the Project's Reviewers. |
-| `send_invite` | `boolean` | No       | `true` sends the Invite email once the Reviewer is created. Needs `email`. `false` by default.           |
+| Argument      | Type      | Required | Description                                                                                                     |
+| ------------- | --------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `project`     | `string`  | No       | A Project `id`. Required unless the URL sets a default Project, which it replaces for this call.                |
+| `name`        | `string`  | Yes      | The name the dashboard shows on the Reviewer's Feedback.                                                        |
+| `email`       | `string`  | No       | The address the Invite email and the Reviewer notifications go to. Unique among the Project's Widget Reviewers. |
+| `send_invite` | `boolean` | No       | `true` sends the Invite email once the Reviewer is created. Needs `email`. `false` by default.                  |
 
 **Answer:** the Reviewer as JSON, with their `link`, and `invite`, which says whether the email left. An address another Reviewer of the Project holds is refused, naming that Reviewer.
 
