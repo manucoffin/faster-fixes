@@ -13,12 +13,12 @@ export type RequestReviewerEmailConfirmationDeps = {
   now?: () => Date;
   sendEvent?: (data: {
     reviewerId: string;
-    feedbackId: string;
+    feedbackId: string | null;
   }) => Promise<unknown>;
 };
 
 /**
- * A Reviewer asks, from the Feedback page, to be emailed at an address. The
+ * A Reviewer asks, from the Feedback page or the Share link page, to be emailed at an address. The
  * address goes to the slot awaiting confirmation, never to the Reviewer's
  * address, and a background function emails it its confirmation link. The
  * address the Reviewer already holds changes nothing. No Activity entry, no
@@ -32,7 +32,8 @@ export async function requestReviewerEmailConfirmation(
     email,
   }: RequestReviewerEmailConfirmationInput & {
     reviewerId: string;
-    feedbackId: string;
+    /** The Feedback page it was asked from; null on the Share link page. */
+    feedbackId: string | null;
   },
   {
     db = prisma,

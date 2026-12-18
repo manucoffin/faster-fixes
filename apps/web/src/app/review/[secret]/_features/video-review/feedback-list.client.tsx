@@ -28,6 +28,7 @@ type FeedbackListProps = {
   getFeedbackLink: (feedbackId: string) => string;
   onSelect: (feedback: ReviewFeedbackItem) => void;
   composer: ReactNode;
+  emailCard: ReactNode;
 };
 
 export function FeedbackList({
@@ -42,6 +43,7 @@ export function FeedbackList({
   getFeedbackLink,
   onSelect,
   composer,
+  emailCard,
 }: FeedbackListProps) {
   const columnRef = useDocumentTopVariable<HTMLElement>();
 
@@ -54,6 +56,7 @@ export function FeedbackList({
     >
       {/* At the head of the list column: beside the player on desktop, right
           under it on a phone. */}
+      {emailCard}
       {composer}
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-medium">

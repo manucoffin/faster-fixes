@@ -4,6 +4,8 @@
  * reaches them.
  */
 
+import { fingerprintReviewerEmail } from "@/app/_domains/project";
+import { signEmailConfirmation } from "@/app/_domains/project/_helpers/email-confirmation-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
@@ -19,6 +21,8 @@ import {
   OTHER_REVIEWER_SECRET,
   otherReviewerRow,
   resetReviewApiDoubles,
+  reviewerRow,
+  REVIEWER_SECRET,
   REVIEWER_ID,
   REVIEWER_NAME,
   reviewApiTables,
@@ -79,6 +83,14 @@ const videoBlock = {
   posterUrl: signedUrl(VIDEO_POSTER_KEY),
 };
 
+const askedCard = {
+  state: "asked",
+  email: null,
+  pendingEmail: null,
+  addedByOrganization: false,
+  sendsEmails: true,
+};
+
 const linkNotFound = {
   error: "This link no longer works.",
   code: "link_not_found",
@@ -102,7 +114,14 @@ describe("GET /api/v1/review/:secret", () => {
     await expect(response.json()).resolves.toEqual({
       video: videoBlock,
       feedback: [],
-      reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+      reviewer: {
+        id: REVIEWER_ID,
+        name: REVIEWER_NAME,
+        emailCard: askedCard,
+      },
+      organization: { name: ORGANIZATION_NAME },
+      sendsReviewerEmails: true,
+      emailConfirmation: null,
     });
   });
 
@@ -471,6 +490,7 @@ describe("GET /api/v1/review/:secret", () => {
     expect(body.reviewer).toEqual({
       id: OTHER_REVIEWER_ID,
       name: OTHER_REVIEWER_NAME,
+      emailCard: askedCard,
     });
   });
 
@@ -521,5 +541,179 @@ describe("GET /api/v1/review/:secret", () => {
       error: "Rate limit exceeded. Retry after 1800 seconds.",
       code: "rate_limited",
     });
+  });
+});
+
+describe("GET /api/v1/review/:secret, the Replies by email card", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+    resetReviewApiDoubles();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  function readWithQuery(
+    query: string,
+    init: Parameters<typeof reviewRequest>[1] = {},
+  ) {
+    return GET(
+      reviewRequest(`${reviewUrl()}?${query}`, init),
+      reviewRouteParams(),
+    );
+  }
+
+  function confirmationQuery(reviewerId: string, pendingEmail: string) {
+    const confirm = signEmailConfirmation({ reviewerId, pendingEmail });
+    return `reviewer=${reviewerId}&confirm=${confirm}`;
+  }
+
+  it.each([
+    ["waiting", { pendingEmail: "jane@client.example" }],
+    [
+      "confirmed",
+      { email: "jane@client.example", emailConfirmedAt: CREATED_AT },
+    ],
+    [
+      "changed",
+      {
+        email: "jane@client.example",
+        emailConfirmedAt: CREATED_AT,
+        pendingEmail: "jane@new.example",
+      },
+    ],
+  ])("carries the %s state for the calling Reviewer", async (state, row) => {
+    reviewApiTables.reviewers = [reviewerRow(row)];
+
+    const body = (await (await readReview()).json()) as {
+      reviewer: { emailCard: { state: string } };
+    };
+
+    expect(body.reviewer.emailCard.state).toBe(state);
+  });
+
+  it("carries the stopped state for an address that used the Stop link", async () => {
+    reviewApiTables.reviewers = [
+      reviewerRow({
+        email: "jane@client.example",
+        stoppedEmailFingerprints: [
+          fingerprintReviewerEmail("jane@client.example"),
+        ],
+      }),
+    ];
+
+    const body = (await (await readReview()).json()) as {
+      reviewer: { emailCard: { state: string; addedByOrganization: boolean } };
+    };
+
+    expect(body.reviewer.emailCard).toMatchObject({
+      state: "stopped",
+      addedByOrganization: true,
+    });
+  });
+
+  it("says when the Project sends no email to Reviewers", async () => {
+    reviewApiTables.reviewers = [
+      reviewerRow({
+        project: {
+          notifyReviewerOnReply: false,
+          notifyReviewerOnResolved: false,
+        },
+      }),
+    ];
+
+    const body = (await (await readReview()).json()) as {
+      reviewer: { emailCard: { sendsEmails: boolean } };
+    };
+
+    expect(body.reviewer.emailCard.sendsEmails).toBe(false);
+  });
+
+  it("never carries another Reviewer's address", async () => {
+    reviewApiTables.reviewers.push(
+      otherReviewerRow({
+        email: "heron@client.example",
+        pendingEmail: "heron@new.example",
+      }),
+    );
+    reviewApiTables.feedbacks = [
+      feedbackRow({
+        id: "feedback_2",
+        reviewerId: OTHER_REVIEWER_ID,
+        reviewer: { id: OTHER_REVIEWER_ID, name: OTHER_REVIEWER_NAME },
+      }),
+    ];
+
+    for (const reviewerSecret of [REVIEWER_SECRET, null]) {
+      const text = await (await readReview({ reviewerSecret })).text();
+      expect(text).not.toContain("heron@");
+    }
+  });
+
+  it("shows which address a live confirmation link would confirm, and confirms nothing", async () => {
+    reviewApiTables.reviewers = [
+      reviewerRow({
+        pendingEmail: "jane@client.example",
+        pendingEmailRequestedAt: new Date(),
+      }),
+    ];
+
+    const response = await readWithQuery(
+      confirmationQuery(REVIEWER_ID, "jane@client.example"),
+    );
+
+    const body = (await response.json()) as { emailConfirmation: unknown };
+    expect(body.emailConfirmation).toEqual({ email: "jane@client.example" });
+    expect(reviewApiTables.reviewers[0]).toMatchObject({
+      email: null,
+      pendingEmail: "jane@client.example",
+    });
+  });
+
+  it("shows the confirmation to a browser that is not the Reviewer, without making it the Reviewer", async () => {
+    reviewApiTables.reviewers = [
+      reviewerRow({
+        pendingEmail: "jane@client.example",
+        pendingEmailRequestedAt: new Date(),
+      }),
+    ];
+
+    const response = await readWithQuery(
+      confirmationQuery(REVIEWER_ID, "jane@client.example"),
+      { reviewerSecret: null },
+    );
+
+    const body = (await response.json()) as {
+      reviewer: unknown;
+      emailConfirmation: unknown;
+    };
+    expect(body.reviewer).toBeNull();
+    expect(body.emailConfirmation).toEqual({ email: "jane@client.example" });
+  });
+
+  it.each([
+    ["a replaced address", REVIEWER_ID, "first@client.example"],
+    ["a Reviewer of another Video", OTHER_REVIEWER_ID, "jane@client.example"],
+  ])("answers invalid for a link to %s", async (_case, reviewerId, address) => {
+    reviewApiTables.reviewers = [
+      reviewerRow({
+        pendingEmail: "jane@client.example",
+        pendingEmailRequestedAt: new Date(),
+      }),
+      otherReviewerRow({
+        videoId: "video_2",
+        pendingEmail: "jane@client.example",
+        pendingEmailRequestedAt: new Date(),
+      }),
+    ];
+
+    const response = await readWithQuery(
+      confirmationQuery(reviewerId, address),
+    );
+
+    const body = (await response.json()) as { emailConfirmation: unknown };
+    expect(body.emailConfirmation).toBe("invalid");
   });
 });

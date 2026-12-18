@@ -1,5 +1,7 @@
 import { withEmailConfirmation } from "@/app/_domains/project";
+import { generateShareLinkSecret } from "@/app/_domains/video";
 import type { MailOptions, Mailer } from "@/lib/mailer/types";
+import { APP_URL } from "@/app/_constants/app";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
@@ -252,5 +254,152 @@ describe("sendReviewerEmailConfirmation", () => {
 
     expect(result).toEqual({ sent: true });
     expect(world.sent).toHaveLength(1);
+  });
+});
+
+/**
+ * A Reviewer of a Video asking from the Share link page: the event carries no
+ * Feedback, and the database knows the Reviewer and their Video only.
+ */
+function fakeVideoWorld({
+  reviewer = {},
+  video,
+}: {
+  reviewer?: Partial<FakeReviewer>;
+  video?: { title: string; shareTokenEncrypted: string } | null;
+} = {}) {
+  const row = {
+    id: "reviewer_1",
+    isActive: true,
+    pendingEmail: "marie@example.com",
+    ...reviewer,
+    video: video === undefined ? null : video,
+    project: { organization: { name: "Acme" } },
+  };
+  const db = {
+    reviewer: {
+      findUnique: vi.fn().mockResolvedValue(row),
+      // Reading who else holds the address would throw: no check for a Video.
+    },
+  } as unknown as FakeDb;
+
+  const sent: MailOptions[] = [];
+  const mail: Mailer = {
+    emails: {
+      send: async (options) => {
+        sent.push(options);
+        return { success: true, message: "sent" };
+      },
+    },
+  };
+  return { db, mail, sent };
+}
+
+describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+    vi.stubEnv("INSTANCE_NAME", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function sendForVideo(world: ReturnType<typeof fakeVideoWorld>) {
+    return sendReviewerEmailConfirmation(
+      { reviewerId: "reviewer_1", feedbackId: null },
+      world.db,
+      world.mail,
+    );
+  }
+
+  it("links to the Share link page with the Reviewer designated and the confirmation secret", async () => {
+    const { secret, encrypted } = generateShareLinkSecret();
+    const world = fakeVideoWorld({
+      video: {
+        title: "Spring campaign, cut 2",
+        shareTokenEncrypted: encrypted,
+      },
+    });
+
+    const result = await sendForVideo(world);
+
+    expect(result).toEqual({ sent: true });
+    const email = world.sent[0];
+    expect(email?.to).toBe("marie@example.com");
+    expect(email?.from).toMatch(/^"Acme via Faster Fixes" </);
+    expect(email?.subject).toBe(
+      "Confirm your email address for replies from Acme",
+    );
+    const link = withEmailConfirmation(
+      `${APP_URL}/review/${secret}?reviewer=reviewer_1`,
+      { reviewerId: "reviewer_1", pendingEmail: "marie@example.com" },
+    );
+    expect(email?.body).toContain(link.replaceAll("&", "&amp;"));
+    expect(email?.text).toContain(link);
+  });
+
+  it("says which Video the request is about, with no Stop link", async () => {
+    const { encrypted } = generateShareLinkSecret();
+    const world = fakeVideoWorld({
+      video: {
+        title: "Spring campaign, cut 2",
+        shareTokenEncrypted: encrypted,
+      },
+    });
+
+    await sendForVideo(world);
+
+    const email = world.sent[0];
+    for (const part of [email?.body, email?.text]) {
+      expect(part).toContain("Spring campaign, cut 2");
+      expect(part).toContain("Confirm email address");
+      expect(part).toMatch(/privacy/i);
+    }
+    expect(email).not.toHaveProperty("headers");
+    expect(email?.body).not.toContain("/stop/");
+  });
+
+  it("sends nothing once the Share link can no longer be rebuilt", async () => {
+    const { encrypted } = generateShareLinkSecret();
+    vi.stubEnv("BETTER_AUTH_SECRET", "rotated-auth-secret");
+    const world = fakeVideoWorld({
+      video: {
+        title: "Spring campaign, cut 2",
+        shareTokenEncrypted: encrypted,
+      },
+    });
+
+    const result = await sendForVideo(world);
+
+    expect(result).toEqual({ sent: false, reason: "share_link_unavailable" });
+    expect(world.sent).toEqual([]);
+  });
+
+  it.each([
+    ["no address awaiting any more", { pendingEmail: null }],
+    ["a deactivated Reviewer", { isActive: false }],
+  ])("sends nothing for %s", async (_, reviewer) => {
+    const { encrypted } = generateShareLinkSecret();
+    const world = fakeVideoWorld({
+      reviewer,
+      video: {
+        title: "Spring campaign, cut 2",
+        shareTokenEncrypted: encrypted,
+      },
+    });
+
+    const result = await sendForVideo(world);
+
+    expect(result.sent).toBe(false);
+    expect(world.sent).toEqual([]);
+  });
+
+  it("sends nothing for a Widget Reviewer, who has no Share link page", async () => {
+    const world = fakeVideoWorld({ video: null });
+
+    const result = await sendForVideo(world);
+
+    expect(result).toEqual({ sent: false, reason: "no_feedback_page" });
   });
 });

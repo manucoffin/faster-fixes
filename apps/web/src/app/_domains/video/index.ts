@@ -5,6 +5,7 @@ export { readVideoSelection } from "./_helpers/read-video-selection";
 export type { VideoSelection } from "./_types/video-selection";
 export { formatBytes } from "./_helpers/format-bytes";
 export {
+  buildReviewerShareLinkPageUrl,
   buildShareLinkPageUrlOf,
   generateShareLinkSecret,
 } from "./_helpers/share-link-secret";

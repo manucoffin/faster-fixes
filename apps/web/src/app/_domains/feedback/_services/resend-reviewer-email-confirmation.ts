@@ -11,7 +11,7 @@ export type ResendReviewerEmailConfirmationDeps = {
   now?: () => Date;
   sendEvent?: (data: {
     reviewerId: string;
-    feedbackId: string;
+    feedbackId: string | null;
   }) => Promise<unknown>;
 };
 
@@ -23,7 +23,7 @@ export type ResendReviewerEmailConfirmationDeps = {
  * no Webhook event.
  */
 export async function resendReviewerEmailConfirmation(
-  { reviewerId, feedbackId }: { reviewerId: string; feedbackId: string },
+  { reviewerId, feedbackId }: { reviewerId: string; feedbackId: string | null },
   {
     db = prisma,
     now = () => new Date(),

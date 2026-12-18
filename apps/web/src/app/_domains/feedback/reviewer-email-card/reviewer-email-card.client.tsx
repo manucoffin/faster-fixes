@@ -11,8 +11,12 @@ import {
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { useState, type ReactNode } from "react";
-import type { FeedbackPageData } from "../../_types/feedback-page-data";
-import { useConfirmReviewerEmail } from "./use-confirm-reviewer-email";
+import type { ReviewerEmailCard as ReviewerEmailCardData } from "../_helpers/reviewer-email-card";
+import type { ReviewerEmailCardEndpoint } from "./send-reviewer-email-card-request";
+import {
+  useConfirmReviewerEmail,
+  type ReviewerEmailConfirmationLink,
+} from "./use-confirm-reviewer-email";
 import { useRequestReviewerEmailConfirmation } from "./use-request-reviewer-email-confirmation";
 import { useReviewerEmailCardAction } from "./use-reviewer-email-card-action";
 
@@ -23,36 +27,39 @@ export type ConfirmationNotice =
   | null;
 
 type ReviewerEmailCardProps = {
-  feedbackId: string;
-  secret: string;
-  card: FeedbackPageData["emailCard"];
+  endpoint: ReviewerEmailCardEndpoint;
+  /**
+   * The calling Reviewer's card. Null for a browser that is not a Reviewer,
+   * which sees the card only to confirm a link it was opened from.
+   */
+  card: ReviewerEmailCardData | null;
   /** A live confirmation link the page was opened from. */
-  confirmation: { secret: string; email: string } | null;
+  confirmation: ReviewerEmailConfirmationLink | null;
   confirmationNotice: ConfirmationNotice;
   onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
   organizationName: string;
-  projectDomain: string;
+  /** What the address covers, after "on": the Project's domain, or "this video". */
+  scope: string;
 };
 
 /**
- * Where the Reviewer gives the address replies are emailed to. Absent when
- * the Project sends no email and there is nothing to show or confirm.
+ * Where the Reviewer gives the address replies are emailed to, on the
+ * Feedback page and the Share link page. Absent when there is nothing to
+ * show or confirm, as when the Project sends no email.
  */
 export function ReviewerEmailCard({
-  feedbackId,
-  secret,
+  endpoint,
   card,
   confirmation,
   confirmationNotice,
   onConfirmationEnded,
   organizationName,
-  projectDomain,
+  scope,
 }: ReviewerEmailCardProps) {
   if (
-    card.state === "asked" &&
-    !card.sendsEmails &&
     confirmation === null &&
-    confirmationNotice === null
+    confirmationNotice === null &&
+    (card === null || (card.state === "asked" && !card.sendsEmails))
   ) {
     return null;
   }
@@ -66,24 +73,23 @@ export function ReviewerEmailCard({
         Replies by email
       </h2>
       <ConfirmationNoticeLine notice={confirmationNotice} />
-      {confirmation === null ? (
-        <ReviewerEmailCardBody
-          feedbackId={feedbackId}
-          secret={secret}
-          card={card}
-          organizationName={organizationName}
-          projectDomain={projectDomain}
-        />
-      ) : (
+      {confirmation !== null ? (
         <ReviewerEmailConfirmation
-          feedbackId={feedbackId}
-          secret={secret}
+          endpoint={endpoint}
           confirmation={confirmation}
           onConfirmationEnded={onConfirmationEnded}
-          projectDomain={projectDomain}
+          scope={scope}
         />
-      )}
-      {card.sendsEmails ? null : (
+      ) : null}
+      {confirmation === null && card !== null ? (
+        <ReviewerEmailCardBody
+          endpoint={endpoint}
+          card={card}
+          organizationName={organizationName}
+          scope={scope}
+        />
+      ) : null}
+      {card === null || card.sendsEmails ? null : (
         <p className="text-sm text-muted-foreground">
           {organizationName} is not sending emails at the moment.
         </p>
@@ -112,23 +118,21 @@ function ConfirmationNoticeLine({ notice }: ConfirmationNoticeLineProps) {
 
 type ReviewerEmailConfirmationProps = Pick<
   ReviewerEmailCardProps,
-  "feedbackId" | "secret" | "onConfirmationEnded" | "projectDomain"
+  "endpoint" | "onConfirmationEnded" | "scope"
 > & {
   confirmation: NonNullable<ReviewerEmailCardProps["confirmation"]>;
 };
 
 // Opening the email's link confirmed nothing: this button does.
 function ReviewerEmailConfirmation({
-  feedbackId,
-  secret,
+  endpoint,
   confirmation,
   onConfirmationEnded,
-  projectDomain,
+  scope,
 }: ReviewerEmailConfirmationProps) {
   const { confirm, isPending, errorMessage } = useConfirmReviewerEmail({
-    feedbackId,
-    secret,
-    confirmation: confirmation.secret,
+    endpoint,
+    confirmation,
     onConfirmed: (email) => onConfirmationEnded({ kind: "confirmed", email }),
     onLinkDead: () => onConfirmationEnded({ kind: "link-dead" }),
   });
@@ -137,7 +141,7 @@ function ReviewerEmailConfirmation({
     <div className="flex flex-col gap-3 text-sm">
       <p>
         Confirm <span className="font-medium">{confirmation.email}</span> to get
-        replies on {projectDomain} by email.
+        replies on {scope} by email.
       </p>
       <div>
         <Button type="button" size="sm" disabled={isPending} onClick={confirm}>
@@ -155,26 +159,26 @@ function ReviewerEmailConfirmation({
 
 type ReviewerEmailCardBodyProps = Pick<
   ReviewerEmailCardProps,
-  "feedbackId" | "secret" | "card" | "organizationName" | "projectDomain"
->;
+  "endpoint" | "organizationName" | "scope"
+> & {
+  card: ReviewerEmailCardData;
+};
 
 function ReviewerEmailCardBody({
-  feedbackId,
-  secret,
+  endpoint,
   card,
   organizationName,
-  projectDomain,
+  scope,
 }: ReviewerEmailCardBodyProps) {
   switch (card.state) {
     case "asked":
       return (
         <ReviewerEmailForm
-          feedbackId={feedbackId}
-          secret={secret}
+          endpoint={endpoint}
           description={
             <>
               Get an email when {organizationName} replies to your feedback on{" "}
-              {projectDomain}. We send a link to confirm the address first.
+              {scope}. We send a link to confirm the address first.
             </>
           }
         />
@@ -182,56 +186,44 @@ function ReviewerEmailCardBody({
     case "waiting":
       return (
         <WaitingForConfirmation
-          feedbackId={feedbackId}
-          secret={secret}
+          endpoint={endpoint}
           pendingEmail={card.pendingEmail ?? ""}
         />
       );
     case "stopped":
-      return (
-        <StoppedEmails
-          feedbackId={feedbackId}
-          secret={secret}
-          email={card.email ?? ""}
-        />
-      );
+      return <StoppedEmails endpoint={endpoint} email={card.email ?? ""} />;
     case "confirmed":
     case "changed":
       return (
         <ConfirmedAddress
-          feedbackId={feedbackId}
-          secret={secret}
+          endpoint={endpoint}
           card={card}
           organizationName={organizationName}
-          projectDomain={projectDomain}
+          scope={scope}
         />
       );
   }
 }
 
 type WaitingForConfirmationProps = {
-  feedbackId: string;
-  secret: string;
+  endpoint: ReviewerEmailCardEndpoint;
   pendingEmail: string;
 };
 
 function WaitingForConfirmation({
-  feedbackId,
-  secret,
+  endpoint,
   pendingEmail,
 }: WaitingForConfirmationProps) {
   const [isReplacing, setIsReplacing] = useState(false);
   const sendAgain = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "resend",
   });
 
   if (isReplacing) {
     return (
       <ReviewerEmailForm
-        feedbackId={feedbackId}
-        secret={secret}
+        endpoint={endpoint}
         description={
           <>
             The link sent to{" "}
@@ -284,22 +276,21 @@ function WaitingForConfirmation({
 
 type ConfirmedAddressProps = Pick<
   ReviewerEmailCardProps,
-  "feedbackId" | "secret" | "organizationName" | "projectDomain"
+  "endpoint" | "organizationName" | "scope"
 > & {
-  card: FeedbackPageData["emailCard"];
+  card: ReviewerEmailCardData;
 };
 
 function ConfirmedAddress({
-  feedbackId,
-  secret,
+  endpoint,
   card,
   organizationName,
-  projectDomain,
+  scope,
 }: ConfirmedAddressProps) {
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p>
-        Replies on {projectDomain} are sent to{" "}
+        Replies on {scope} are sent to{" "}
         <span className="font-medium">{card.email}</span>.
         {card.addedByOrganization ? (
           <span className="text-muted-foreground">
@@ -310,34 +301,27 @@ function ConfirmedAddress({
       </p>
       {card.state === "changed" ? (
         <PendingChange
-          feedbackId={feedbackId}
-          secret={secret}
+          endpoint={endpoint}
           pendingEmail={card.pendingEmail ?? ""}
         />
       ) : (
-        <ChangeAddress
-          feedbackId={feedbackId}
-          secret={secret}
-          email={card.email ?? ""}
-        />
+        <ChangeAddress endpoint={endpoint} email={card.email ?? ""} />
       )}
     </div>
   );
 }
 
 type ChangeAddressProps = {
-  feedbackId: string;
-  secret: string;
+  endpoint: ReviewerEmailCardEndpoint;
   email: string;
 };
 
 // "Change address" on a confirmed address, which keeps receiving meanwhile,
 // and "Stop emails", which erases it at once.
-function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
+function ChangeAddress({ endpoint, email }: ChangeAddressProps) {
   const [isChanging, setIsChanging] = useState(false);
   const stop = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "remove",
   });
 
@@ -374,8 +358,7 @@ function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
 
   return (
     <ReviewerEmailForm
-      feedbackId={feedbackId}
-      secret={secret}
+      endpoint={endpoint}
       description={
         <>
           Replies keep going to{" "}
@@ -389,21 +372,18 @@ function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
 }
 
 type StoppedEmailsProps = {
-  feedbackId: string;
-  secret: string;
+  endpoint: ReviewerEmailCardEndpoint;
   email: string;
 };
 
 // The address used the Stop link of an email: only the Reviewer undoes it.
-function StoppedEmails({ feedbackId, secret, email }: StoppedEmailsProps) {
+function StoppedEmails({ endpoint, email }: StoppedEmailsProps) {
   const turnBackOn = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "resume",
   });
   const remove = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "remove",
   });
   const isPending = turnBackOn.isPending || remove.isPending;
@@ -443,25 +423,18 @@ function StoppedEmails({ feedbackId, secret, email }: StoppedEmailsProps) {
 }
 
 type PendingChangeProps = {
-  feedbackId: string;
-  secret: string;
+  endpoint: ReviewerEmailCardEndpoint;
   pendingEmail: string;
 };
 
 // The Changed state: the confirmed address above keeps receiving meanwhile.
-function PendingChange({
-  feedbackId,
-  secret,
-  pendingEmail,
-}: PendingChangeProps) {
+function PendingChange({ endpoint, pendingEmail }: PendingChangeProps) {
   const sendAgain = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "resend",
   });
   const cancel = useReviewerEmailCardAction({
-    feedbackId,
-    secret,
+    endpoint,
     action: "cancel",
   });
   const isPending = sendAgain.isPending || cancel.isPending;
@@ -527,22 +500,19 @@ function CardActionStatus({
 }
 
 type ReviewerEmailFormProps = {
-  feedbackId: string;
-  secret: string;
+  endpoint: ReviewerEmailCardEndpoint;
   description: ReactNode;
   /** Closes the form, after a request or without one. Absent in the Asked state. */
   onDone?: () => void;
 };
 
 function ReviewerEmailForm({
-  feedbackId,
-  secret,
+  endpoint,
   description,
   onDone,
 }: ReviewerEmailFormProps) {
   const { form, onSubmit, isPending } = useRequestReviewerEmailConfirmation({
-    feedbackId,
-    secret,
+    endpoint,
     onRequested: onDone,
   });
 

@@ -15,9 +15,10 @@ import { emailTailwindConfig } from "./tailwind.config";
 
 export type ReviewerEmailConfirmationEmailProps = {
   organizationName: string;
-  /** What the Reviewer's replies are about: a Project and its domain. */
-  projectName: string;
-  projectDomain: string;
+  /** What the Reviewer's replies are about: a website, or a Video. */
+  about:
+    | { kind: "website"; projectName: string; projectDomain: string }
+    | { kind: "video"; videoTitle: string };
   confirmationLink: string;
   privacyNoticeUrl: string;
 };
@@ -29,8 +30,7 @@ export type ReviewerEmailConfirmationEmailProps = {
  */
 export function ReviewerEmailConfirmationEmail({
   organizationName,
-  projectName,
-  projectDomain,
+  about,
   confirmationLink,
   privacyNoticeUrl,
 }: ReviewerEmailConfirmationEmailProps) {
@@ -47,8 +47,18 @@ export function ReviewerEmailConfirmationEmail({
 
               <Text className="mt-0 mb-[32px] text-[16px] leading-[24px] text-foreground">
                 Someone asked to receive the replies of {organizationName} to
-                their feedback on <strong>{projectName}</strong> (
-                {projectDomain}) at this address.
+                their{" "}
+                {about.kind === "website" ? (
+                  <>
+                    feedback on <strong>{about.projectName}</strong> (
+                    {about.projectDomain})
+                  </>
+                ) : (
+                  <>
+                    comments on the video <strong>{about.videoTitle}</strong>
+                  </>
+                )}{" "}
+                at this address.
               </Text>
 
               <Section className="mb-[32px] text-center">

@@ -21,6 +21,9 @@ export async function findSharedVideo(secret: string) {
       project: {
         select: {
           organizationId: true,
+          // Whether the "Replies by email" card asks a new Reviewer at all.
+          notifyReviewerOnReply: true,
+          notifyReviewerOnResolved: true,
           // What a Reply written through an API token is signed with.
           organization: { select: { name: true } },
         },

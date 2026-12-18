@@ -1,4 +1,5 @@
 import { withEmailConfirmation } from "@/app/_domains/project";
+import { buildReviewerShareLinkPageUrl } from "@/app/_domains/video";
 import { mailer } from "@/lib/mailer/client";
 import { NO_REPLY_EMAIL } from "@/lib/mailer/constants";
 import { formatReviewerSender } from "@/lib/mailer/instance-name";
@@ -16,19 +17,25 @@ import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
 
 /**
  * Sends the confirmation email of the address a Reviewer is awaiting, with a
- * link to the Feedback page it was asked from. Reads the address now, so an
- * address cancelled or confirmed since the request sends nothing. An address
- * another Widget Reviewer of the Project holds, deactivated ones included,
- * sends nothing either: the request answered as for any address, so the page
- * never reveals that it exists. It carries
- * no Stop link and no `List-Unsubscribe` header, and is outside the Email
- * ceiling: it counts no unit and leaves when the ceiling is reached.
+ * link to the page it was asked from: the Feedback page of `feedbackId`, or,
+ * with no Feedback, the Share link page of the Reviewer's Video. Reads the
+ * address now, so an address cancelled or confirmed since the request sends
+ * nothing. An address another Widget Reviewer of the Project holds,
+ * deactivated ones included, sends nothing either: the request answered as
+ * for any address, so the page never reveals that it exists. Reviewers of a
+ * Video may share an address. It carries no Stop link and no
+ * `List-Unsubscribe` header, and is outside the Email ceiling: it counts no
+ * unit and leaves when the ceiling is reached.
  */
 export async function sendReviewerEmailConfirmation(
-  { reviewerId, feedbackId }: { reviewerId: string; feedbackId: string },
+  { reviewerId, feedbackId }: { reviewerId: string; feedbackId: string | null },
   db: typeof prisma = prisma,
   mail: Mailer = mailer,
 ) {
+  if (feedbackId === null) {
+    return sendVideoReviewerEmailConfirmation(reviewerId, db, mail);
+  }
+
   const feedback = await db.feedback.findUnique({
     where: { id: feedbackId },
     select: {
@@ -85,14 +92,85 @@ export async function sendReviewerEmailConfirmation(
     { reviewerId: reviewer.id, pendingEmail: reviewer.pendingEmail },
   );
 
-  const organizationName = feedback.project.organization.name;
+  await deliverConfirmationEmail(mail, {
+    to: reviewer.pendingEmail,
+    organizationName: feedback.project.organization.name,
+    about: {
+      kind: "website",
+      projectName: feedback.project.name,
+      projectDomain: feedback.project.domain,
+    },
+    confirmationLink,
+  });
+
+  return { sent: true } as const;
+}
+
+// The Share link page has no Feedback of its own: the link designates the
+// Reviewer on the Video's current Share link.
+async function sendVideoReviewerEmailConfirmation(
+  reviewerId: string,
+  db: typeof prisma,
+  mail: Mailer,
+) {
+  const reviewer = await db.reviewer.findUnique({
+    where: { id: reviewerId },
+    select: {
+      id: true,
+      isActive: true,
+      pendingEmail: true,
+      video: { select: { title: true, shareTokenEncrypted: true } },
+      project: { select: { organization: { select: { name: true } } } },
+    },
+  });
+
+  if (!reviewer) return { sent: false, reason: "feedback_gone" } as const;
+  if (!reviewer.isActive || reviewer.pendingEmail === null) {
+    return { sent: false, reason: "nothing_awaiting" } as const;
+  }
+  if (!reviewer.video) {
+    return { sent: false, reason: "no_feedback_page" } as const;
+  }
+
+  const pageUrl = buildReviewerShareLinkPageUrl(
+    reviewer.video.shareTokenEncrypted,
+    reviewer.id,
+  );
+  if (pageUrl === null) {
+    return { sent: false, reason: "share_link_unavailable" } as const;
+  }
+
+  await deliverConfirmationEmail(mail, {
+    to: reviewer.pendingEmail,
+    organizationName: reviewer.project.organization.name,
+    about: { kind: "video", videoTitle: reviewer.video.title },
+    confirmationLink: withEmailConfirmation(pageUrl, {
+      reviewerId: reviewer.id,
+      pendingEmail: reviewer.pendingEmail,
+    }),
+  });
+
+  return { sent: true } as const;
+}
+
+async function deliverConfirmationEmail(
+  mail: Mailer,
+  {
+    to,
+    organizationName,
+    about,
+    confirmationLink,
+  }: Pick<
+    ReviewerEmailConfirmationEmailProps,
+    "organizationName" | "about" | "confirmationLink"
+  > & { to: string },
+) {
   const { html, text } = await renderEmail(
     createElement<ReviewerEmailConfirmationEmailProps>(
       ReviewerEmailConfirmationEmail,
       {
         organizationName,
-        projectName: feedback.project.name,
-        projectDomain: feedback.project.domain,
+        about,
         confirmationLink,
         privacyNoticeUrl: getReviewerPrivacyNoticeUrl(),
       },
@@ -101,13 +179,11 @@ export async function sendReviewerEmailConfirmation(
 
   await mail.emails.send({
     from: formatReviewerSender(organizationName, NO_REPLY_EMAIL),
-    to: reviewer.pendingEmail,
+    to,
     subject: `Confirm your email address for replies from ${organizationName}`,
     body: html,
     text,
   });
-
-  return { sent: true } as const;
 }
 
 async function isEmailHeldByAnotherWidgetReviewer(

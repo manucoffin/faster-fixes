@@ -88,8 +88,9 @@ model Reviewer {
   // The random value every Feedback link of this Reviewer is derived from
   // (ADR-0039). "New link" replaces it with the token, killing those links.
   linkGeneration           String    @default(uuid())
-  // Optional, never an identity. Trimmed and lower-cased by the services. Only
-  // a Widget Reviewer holds one, so the unique pair binds those only.
+  // Optional, never an identity. Trimmed and lower-cased by the services.
+  // Unique among the Widget Reviewers of a Project only: Reviewers of a Video
+  // may share an address.
   email                    String?
   // Keyed fingerprints of the addresses that used the Stop link, never the
   // addresses themselves. An address whose fingerprint is here gets nothing.
@@ -115,6 +116,8 @@ model Reviewer {
   attachments     Attachment[]
 
   @@unique([videoId, name])
+  // Partial in the database, `WHERE "videoId" IS NULL` (migration
+  // 20261218130000): Prisma cannot describe the predicate.
   @@unique([projectId, email])
   @@index([projectId])
   @@map("reviewer")

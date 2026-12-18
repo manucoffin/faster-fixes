@@ -5,11 +5,16 @@ import { PublicMessage } from "@/app/_components/public-message";
 import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
 import { FeedbackStatusPill } from "@/app/_domains/feedback/_components/feedback-status-pill";
+import {
+  type ConfirmationNotice,
+  ReviewerEmailCard,
+} from "@/app/_domains/feedback/reviewer-email-card/reviewer-email-card.client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -17,10 +22,6 @@ import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-
 import { getFeedbackSiteLink } from "../../_helpers/feedback-site-link";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 import { FeedbackPageReplyForm } from "./feedback-page-reply-form.client";
-import {
-  type ConfirmationNotice,
-  ReviewerEmailCard,
-} from "./reviewer-email-card.client";
 import {
   FeedbackPageRequestError,
   useFeedbackPageQuery,
@@ -115,6 +116,7 @@ function FeedbackPageContent({
   confirmationNotice,
   onConfirmationEnded,
 }: FeedbackPageContentProps) {
+  const queryClient = useQueryClient();
   const { feedback } = data;
   const siteLink = feedback.pageUrl
     ? getFeedbackSiteLink(feedback.pageUrl, feedback.id)
@@ -169,8 +171,15 @@ function FeedbackPageContent({
       ) : null}
 
       <ReviewerEmailCard
-        feedbackId={feedbackId}
-        secret={secret}
+        endpoint={{
+          url: (path) =>
+            `/api/v1/feedback-link/${encodeURIComponent(feedbackId)}/${encodeURIComponent(secret)}/${path}`,
+          headers: () => ({}),
+          onActed: () =>
+            queryClient.invalidateQueries({
+              queryKey: ["feedback-page", feedbackId, secret],
+            }),
+        }}
         card={data.emailCard}
         confirmation={
           confirmation !== null &&
@@ -182,7 +191,7 @@ function FeedbackPageContent({
         confirmationNotice={confirmationNotice}
         onConfirmationEnded={onConfirmationEnded}
         organizationName={data.organization.name}
-        projectDomain={data.project.domain}
+        scope={data.project.domain}
       />
 
       <section className="flex flex-col gap-3">

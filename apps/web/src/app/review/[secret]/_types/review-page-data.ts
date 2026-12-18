@@ -1,4 +1,5 @@
 import type { FeedbackStatus } from "@/app/_domains/feedback";
+import type { ReviewerEmailCard } from "@/app/_domains/feedback/_helpers/reviewer-email-card";
 import type { AttachmentLink } from "@/app/_domains/feedback/_types/attachment-link";
 import type { VideoSelection } from "@/app/_domains/video/_types/video-selection";
 
@@ -43,5 +44,20 @@ export type ReviewFeedbackWrite = Omit<ReviewFeedbackItem, "replies">;
 export type ReviewPageData = {
   video: ReviewVideo;
   feedback: ReviewFeedbackItem[];
-  reviewer: { id: string; name: string } | null;
+  /** The browser's own Reviewer, with their "Replies by email" card. */
+  reviewer: { id: string; name: string; emailCard: ReviewerEmailCard } | null;
+  organization: { name: string };
+  /** Whether the Project emails Reviewers at all. */
+  sendsReviewerEmails: boolean;
+  /**
+   * The page was opened from a confirmation email: the address its secret
+   * would confirm, or `invalid` when the link no longer works. Null without.
+   */
+  emailConfirmation: { email: string } | "invalid" | null;
+};
+
+/** A confirmation link the page was opened from, as its URL carries it. */
+export type ReviewEmailConfirmationParams = {
+  reviewerId: string;
+  secret: string;
 };

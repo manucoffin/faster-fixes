@@ -42,12 +42,30 @@ export function generateShareLinkSecret() {
  * secret: the page can no longer be linked to.
  */
 export function buildShareLinkPageUrlOf(shareTokenEncrypted: string) {
-  let secret: string;
+  const pageUrl = readShareLinkPageUrl(shareTokenEncrypted);
+  if (pageUrl === null) return null;
+  return (feedbackId: string) =>
+    `${pageUrl}?feedback=${encodeURIComponent(feedbackId)}`;
+}
+
+/**
+ * The Share link page with one Reviewer designated, which a confirmation link
+ * needs to know whose address it confirms. `null` like the builder above.
+ */
+export function buildReviewerShareLinkPageUrl(
+  shareTokenEncrypted: string,
+  reviewerId: string,
+) {
+  const pageUrl = readShareLinkPageUrl(shareTokenEncrypted);
+  if (pageUrl === null) return null;
+  return `${pageUrl}?reviewer=${encodeURIComponent(reviewerId)}`;
+}
+
+function readShareLinkPageUrl(shareTokenEncrypted: string) {
   try {
-    secret = decryptShareLinkSecret(shareTokenEncrypted);
+    const secret = decryptShareLinkSecret(shareTokenEncrypted);
+    return `${APP_URL}/review/${encodeURIComponent(secret)}`;
   } catch {
     return null;
   }
-  return (feedbackId: string) =>
-    `${APP_URL}/review/${encodeURIComponent(secret)}?feedback=${encodeURIComponent(feedbackId)}`;
 }
