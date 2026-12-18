@@ -66,7 +66,7 @@ While the open submissions of a Project are used up, its inbox and settings show
 
 Each Organization has two ceilings on the emails Faster Fixes sends to its Reviewers. They are abuse guards: a leaked token or a runaway script cannot turn an account into a source of spam.
 
-The **Email ceiling** counts every email handed to the mailer for a Reviewer, Invite emails and Reviewer notifications alike. One email counts once, however many Replies or Feedback it holds.
+The **Email ceiling** counts every email handed to the mailer for a Reviewer, Invite emails and Reviewer notifications alike. The confirmation email a Reviewer receives after adding their own address is outside it: it counts nothing and leaves even when the ceiling is reached. See [Confirmation emails](#confirmation-emails). One email counts once, however many Replies or Feedback it holds.
 
 | Plan   | Emails per period |
 | ------ | ----------------- |
@@ -108,6 +108,22 @@ The same Reviewer link can be sent to a Reviewer once per 24 hours. A resend wit
 These are not the request budget. They carry `retry_after` and the `Retry-After` header, the `X-RateLimit-*` headers still describe the budget, and the refused request counts as a write. Wait `retry_after` seconds before sending the same Invite email again, or issue a new link, which the 24-hour rule does not apply to.
 
 The Email ceiling never refuses a request: the Invite email operation answers `200` with `invite.sent: false`. When a ceiling stops the email sent with a creation or a new link, the Reviewer is created or the link replaced, and `invite` reports it. See [Reviewers](/docs/api-reference/reviewers#the-invite-email).
+
+## Confirmation emails
+
+A Reviewer who adds their own address in the **Replies by email** card of the Feedback page or the Share link page receives one [confirmation email](/docs/concepts/emails-to-reviewers#the-confirmation-email). Two counters bound them, on every instance, self-hosted included:
+
+| Counter             | Counted per | Per hour |
+| ------------------- | ----------- | -------- |
+| Confirmation emails | Reviewer    | 10       |
+| Confirmation emails | Project     | 100      |
+
+- **Send confirmation link**, **Use another address**, **Change address** and **Send again** all count against both. A Reviewer's many Feedback links share the counter of that Reviewer.
+- The counter per Project bounds what an Open origin or a Share link can cause, where anyone becomes a Reviewer.
+- A request for an address another Reviewer already holds counts like any other, though no email leaves.
+- Past either counter, nothing is stored and the card says "Too many attempts. Try again later."
+- Confirming, cancelling, removing an address and turning emails back on count only against the page's own counters.
+- The values cannot be changed, and these counters do not draw on the Organization's request budget.
 
 ## Stop link
 

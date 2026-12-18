@@ -11,7 +11,7 @@ A report a **Reviewer** submits, through the **Widget** on a customer's site or 
 _Avoid_: Issue (reserved for tracker-side artifacts), Ticket, Bug report, Annotation (the act of giving Feedback on a Video, never the Feedback itself), Comment (a message posted under a Feedback afterwards, never its Description).
 
 **Reviewer**:
-A person who submits Feedback without a Faster Fixes account: the end-user of the customer's site, through the Widget, or the holder of a Video's **Share link**. Or anyone giving Feedback on an **Open origin**. Known by a name, and reachable at an email address when one was given; the address is neither an identity nor a way to sign in. On a Video the name is given by the person or generated for them, unique per Video and held by the browser that first claimed it: the same name is the same Reviewer. On an Open origin the name need not be unique: the browser is the identity. A Member can change a Reviewer's name, and deactivates and restores a Reviewer. Every Reviewer records what brought them: a Member in the dashboard, the API, an Open origin, a Video, or an import. The Reviewer an import creates holds that import's Feedback and is no person: an import never attaches Feedback to a person who shares its name.
+A person who submits Feedback without a Faster Fixes account: the end-user of the customer's site, through the Widget, or the holder of a Video's **Share link**. Or anyone giving Feedback on an **Open origin**. Known by a name, and reachable at an email address when one was given, by a Member, by an API caller or by the Reviewer, who confirms it from the email it receives first; the address is neither an identity nor a way to sign in. On a Video the name is given by the person or generated for them, unique per Video and held by the browser that first claimed it: the same name is the same Reviewer. On an Open origin the name need not be unique: the browser is the identity. A Member can change a Reviewer's name, and deactivates and restores a Reviewer. Every Reviewer records what brought them: a Member in the dashboard, the API, an Open origin, a Video, or an import. The Reviewer an import creates holds that import's Feedback and is no person: an import never attaches Feedback to a person who shares its name.
 _Avoid_: Reporter, Submitter, User, Guest, Revoke (for deactivating a Reviewer; kept for the Share link and an Installation).
 
 **Project**:
@@ -79,7 +79,7 @@ The email sent to a Reviewer about a Reply or a resolution on their Feedback. No
 _Avoid_: Alert, Digest.
 
 **Stop link**:
-The link in every email to a Reviewer that ends the emails sent to that Reviewer.
+The link in every Invite email and Reviewer notification that ends the emails sent to that Reviewer. The Reviewer alone turns the emails back on, from the Feedback page or the Share link page.
 _Avoid_: Unsubscribe link (there is no subscription).
 
 ### Video review
@@ -349,7 +349,7 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - An **Organization** has zero to a hundred **Labels**
 - A **Feedback** has one **Activity**; every **Activity entry** names one **Actor**
 - An **Open origin** is always one of its Project's **Allowed origins**; an origin that stops being allowed stops being open
-- A **Reviewer** has zero or one email address, unique among the Widget Reviewers of its **Project**
+- A **Reviewer** has zero or one email address, given by a Member, by an API caller or by the Reviewer, who confirms it; unique among the Widget Reviewers of its **Project**
 - A **Notification channel** announces a Feedback and its Status, never a **Comment**
 - A **Member** has at most one **MCP connection** per MCP client and **Organization**
 - A **Diagnostic Trail** contains many **Console Entries** and many **Network Entries**
