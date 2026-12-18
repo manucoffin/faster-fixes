@@ -36,7 +36,7 @@ const ReviewerCreateSchema = z
       .optional()
       .openapi({
         description:
-          "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project. Nothing is sent to it unless `send_invite` is `true`.",
+          "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Widget Reviewers of the Project. Nothing is sent to it unless `send_invite` is `true`.",
         example: "dana@client.com",
       }),
     send_invite: z.boolean().optional().openapi({

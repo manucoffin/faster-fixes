@@ -79,6 +79,8 @@ At the first Feedback, the browser makes a secret and sends it with the name. Th
 
 Such a Reviewer is otherwise like any other: rename them, give them an email address so that they are told about your Replies, deactivate or delete them. The **Source** of the Reviewers list says **Open origin**, and `created_via` is `open_origin` in the [API](/docs/api-reference/reviewers#where-a-reviewer-came-from).
 
+Nothing on an Open origin asks for an email address: the Widget asks for a name only. Such a Reviewer becomes reachable in one of two ways. An `owner` or `admin` adds an address with **Edit email** in the Reviewers list, or the Reviewer adds one themself in the **Replies by email** card of a Feedback page, opened from a Feedback link you sent them with **Copy Feedback link** in the inbox, and confirms it from the email it receives. Until one of them does, your Replies reach them in the Widget and on the Feedback page only. See [A Reviewer adds their own address](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address).
+
 ## What Shared review shows
 
 [Shared review](/docs/concepts/reviewer-tokens#shared-review) decides what visitors read, as it does for Reviewers:

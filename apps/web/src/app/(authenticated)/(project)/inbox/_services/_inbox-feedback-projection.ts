@@ -11,9 +11,16 @@ import type { Prisma } from "@workspace/db/types";
 
 export const inboxFeedbackInclude = {
   // The source and the Status let the panel mark and act on a Reviewer from
-  // an Open origin, whose name need not be unique.
+  // an Open origin, whose name need not be unique. The address lets it remove
+  // the one a Reviewer of a Video set themself, who is on no Reviewers list.
   reviewer: {
-    select: { id: true, name: true, createdVia: true, isActive: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      createdVia: true,
+      isActive: true,
+    },
   },
   video: { select: { title: true } },
   assignee: {

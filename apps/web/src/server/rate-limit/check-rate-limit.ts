@@ -47,6 +47,20 @@ const RATE_LIMITS = {
     max: 30,
     windowMs: 3_600_000,
   } satisfies RateLimitConfig,
+  // The confirmation emails a Reviewer asks for from the "Replies by email"
+  // card, per Reviewer and not per Feedback, so the many Feedback links of one
+  // Reviewer do not multiply it. On every instance.
+  "reviewer-email-confirmation": {
+    max: 10,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  // The confirmation emails of every Reviewer of a Project together, on every
+  // instance and not configurable: on an Open origin or a Share link anyone
+  // becomes a Reviewer, so the per-Reviewer counter alone bounds nothing.
+  "reviewer-email-confirmation:project": {
+    max: 100,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
   // Per Stop link, on every instance: opening its page and confirming both
   // count, so a leaked link cannot be hammered.
   "stop-link": { max: 10, windowMs: 3_600_000 } satisfies RateLimitConfig,

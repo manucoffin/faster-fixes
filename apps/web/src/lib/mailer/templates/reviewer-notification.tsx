@@ -29,7 +29,10 @@ export type ReviewerNotificationReply = {
 
 export type ReviewerNotificationEmailProps = {
   organizationName: string;
-  projectName: string;
+  /** The Project's name, or the Video's title for a Feedback about a Video. */
+  reviewedName: string;
+  /** Whether the Reviewer confirmed the address themself, on the page. */
+  addressSetByReviewer: boolean;
   /** A short reminder of what the Reviewer reported. */
   feedbackReminder: string;
   /** Oldest first. */
@@ -44,11 +47,13 @@ export type ReviewerNotificationEmailProps = {
 /**
  * The Reviewer notification for Replies of the team: their full text, a
  * reminder of the Feedback, its resolution when it travels with them, and a
- * button to the Feedback page. Never holds the Reviewer token.
+ * button to the Feedback page, or to the Share link page opened on the
+ * Feedback when it is about a Video. Never holds the Reviewer token.
  */
 export function ReviewerNotificationEmail({
   organizationName,
-  projectName,
+  reviewedName,
+  addressSetByReviewer,
   feedbackReminder,
   replies,
   resolved,
@@ -73,7 +78,7 @@ export function ReviewerNotificationEmail({
               </Text>
 
               <Text className="mt-0 mb-[8px] text-[14px] text-muted-foreground">
-                Your feedback on {projectName}:
+                Your feedback on {reviewedName}:
               </Text>
               <Text className="mt-0 mb-[32px] border-l-[3px] border-border pl-[12px] text-[14px] leading-[20px] text-muted-foreground">
                 {feedbackReminder}
@@ -132,8 +137,9 @@ export function ReviewerNotificationEmail({
               <Hr className="my-[32px] border-border" />
 
               <Text className="mt-0 mb-[8px] text-[12px] text-muted-foreground">
-                You receive this email because {organizationName} added your
-                address to review {projectName}.{" "}
+                {addressSetByReviewer
+                  ? `You receive this email because you asked for replies on ${reviewedName}.`
+                  : `You receive this email because ${organizationName} added your address to review ${reviewedName}.`}{" "}
                 <Link
                   href={stopLink}
                   className="text-muted-foreground underline"

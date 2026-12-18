@@ -61,6 +61,17 @@ beforeEach(() => {
     reviewerRow("reviewer_lee", { email: "lee@client.com" }),
     reviewerRow("reviewer_gone", { email: "gone@client.com", isActive: false }),
     reviewerRow("reviewer_video", { createdVia: "video" }),
+    reviewerRow("reviewer_video_reachable", {
+      createdVia: "video",
+      email: "visitor@client.com",
+      emailConfirmedAt: "2026-11-02T10:00:00.000Z",
+      pendingEmail: "visitor@new.client.com",
+    }),
+    reviewerRow("reviewer_self_set", {
+      email: "self@client.com",
+      emailConfirmedAt: "2026-11-02T10:00:00.000Z",
+      pendingEmail: "self@new.client.com",
+    }),
     reviewerRow("reviewer_import", { createdVia: "import" }),
     reviewerRow("reviewer_other", { projectId: OTHER_PROJECT_ID }),
     reviewerRow("reviewer_elsewhere", { projectId: "project_of_another_org" }),
@@ -242,6 +253,66 @@ describe("PATCH /api/v2/reviewers/{id}", () => {
       expect(row(id).isActive).toBe(true);
     },
   );
+
+  it("publishes a self-confirmed address as `email`, never the one awaiting confirmation", async () => {
+    const { response, body } = await patch("reviewer_self_set", {});
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      email: "self@client.com",
+      receives_emails: true,
+    });
+    expect(JSON.stringify(body)).not.toContain("self@new.client.com");
+  });
+
+  it("replaces what the Reviewer set and was confirming when the caller sets an address", async () => {
+    const { response, body } = await patch("reviewer_self_set", {
+      email: "team@client.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(body.email).toBe("team@client.com");
+    expect(row("reviewer_self_set")).toMatchObject({
+      email: "team@client.com",
+      pendingEmail: null,
+      pendingEmailRequestedAt: null,
+      emailConfirmedAt: null,
+    });
+  });
+
+  it("removes the address of a `video` Reviewer with `email: null`", async () => {
+    const { response, body } = await patch("reviewer_video_reachable", {
+      email: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      email: null,
+      receives_emails: false,
+      created_via: "video",
+    });
+    expect(row("reviewer_video_reachable")).toMatchObject({
+      email: null,
+      pendingEmail: null,
+      emailConfirmedAt: null,
+    });
+  });
+
+  it("answers 400 reviewer_not_editable on an address for a `video` Reviewer, and changes nothing", async () => {
+    const { response, body } = await patch("reviewer_video_reachable", {
+      email: "other@client.com",
+    });
+
+    expect(response.status).toBe(400);
+    expect(body.code).toBe("reviewer_not_editable");
+    expect(body.errors).toEqual([
+      expect.objectContaining({ pointer: "#/email" }),
+    ]);
+    expect(row("reviewer_video_reachable")).toMatchObject({
+      email: "visitor@client.com",
+      pendingEmail: "visitor@new.client.com",
+    });
+  });
 
   it.each(["reviewer_video", "reviewer_import"])(
     "deactivates %s with `active`",

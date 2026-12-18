@@ -5,14 +5,19 @@ import { PublicMessage } from "@/app/_components/public-message";
 import { AttachmentList } from "@/app/_domains/feedback/_components/attachment-list.client";
 import { CommentMarkdown } from "@/app/_domains/feedback/_components/comment-markdown";
 import { FeedbackStatusPill } from "@/app/_domains/feedback/_components/feedback-status-pill";
+import {
+  type ConfirmationNotice,
+  ReviewerEmailCard,
+} from "@/app/_domains/feedback/reviewer-email-card/reviewer-email-card.client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
 import { getFeedbackSiteLink } from "../../_helpers/feedback-site-link";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
@@ -25,10 +30,31 @@ import {
 type FeedbackPageProps = {
   feedbackId: string;
   secret: string;
+  /** The secret of the confirmation email the page was opened from. */
+  confirmation: string | null;
 };
 
-export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
-  const feedbackPageQuery = useFeedbackPageQuery(feedbackId, secret);
+export function FeedbackPage({
+  feedbackId,
+  secret,
+  confirmation: initialConfirmation,
+}: FeedbackPageProps) {
+  const [confirmation, setConfirmation] = useState(initialConfirmation);
+  const [confirmationNotice, setConfirmationNotice] =
+    useState<ConfirmationNotice>(null);
+  const feedbackPageQuery = useFeedbackPageQuery(
+    feedbackId,
+    secret,
+    confirmation,
+  );
+
+  // Once used, the confirmation secret leaves the address bar, and the page
+  // reads itself again without it.
+  function endConfirmation(notice: NonNullable<ConfirmationNotice>) {
+    setConfirmationNotice(notice);
+    setConfirmation(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }
 
   return matchQueryStatus(feedbackPageQuery, {
     Loading: (
@@ -61,6 +87,13 @@ export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
         data={data}
         feedbackId={feedbackId}
         secret={secret}
+        confirmation={confirmation}
+        confirmationNotice={
+          data.emailConfirmation === "invalid"
+            ? { kind: "link-dead" }
+            : confirmationNotice
+        }
+        onConfirmationEnded={endConfirmation}
       />
     ),
   });
@@ -70,13 +103,20 @@ type FeedbackPageContentProps = {
   data: FeedbackPageData;
   feedbackId: string;
   secret: string;
+  confirmation: string | null;
+  confirmationNotice: ConfirmationNotice;
+  onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
 };
 
 function FeedbackPageContent({
   data,
   feedbackId,
   secret,
+  confirmation,
+  confirmationNotice,
+  onConfirmationEnded,
 }: FeedbackPageContentProps) {
+  const queryClient = useQueryClient();
   const { feedback } = data;
   const siteLink = feedback.pageUrl
     ? getFeedbackSiteLink(feedback.pageUrl, feedback.id)
@@ -129,6 +169,30 @@ function FeedbackPageContent({
           ) : null}
         </div>
       ) : null}
+
+      <ReviewerEmailCard
+        endpoint={{
+          url: (path) =>
+            `/api/v1/feedback-link/${encodeURIComponent(feedbackId)}/${encodeURIComponent(secret)}/${path}`,
+          headers: () => ({}),
+          onActed: () =>
+            queryClient.invalidateQueries({
+              queryKey: ["feedback-page", feedbackId, secret],
+            }),
+        }}
+        card={data.emailCard}
+        confirmation={
+          confirmation !== null &&
+          data.emailConfirmation !== null &&
+          data.emailConfirmation !== "invalid"
+            ? { secret: confirmation, email: data.emailConfirmation.email }
+            : null
+        }
+        confirmationNotice={confirmationNotice}
+        onConfirmationEnded={onConfirmationEnded}
+        organizationName={data.organization.name}
+        scope={data.project.domain}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">Replies</h2>

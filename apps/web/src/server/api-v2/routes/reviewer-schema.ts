@@ -33,7 +33,7 @@ export const ReviewerSchema = z
     name: z.string().openapi({ example: "Dana Whitfield" }),
     email: z.string().nullable().openapi({
       description:
-        "The address emails are sent to, in lower case; `null` when none was given.",
+        "The address emails are sent to, in lower case; `null` when none was given. Set by a Member, by an API caller, or by the Reviewer on the Feedback page or the Share link page, in which case it appears only once the Reviewer confirmed it.",
       example: "dana@client.com",
     }),
     active: z.boolean().openapi({
@@ -43,7 +43,7 @@ export const ReviewerSchema = z
     }),
     receives_emails: z.boolean().openapi({
       description:
-        "Whether an email can reach the Reviewer: active, with an address that did not use the Stop link.",
+        "Whether an email can reach the Reviewer: active, with an address that did not use the Stop link. Becomes `true` when the Reviewer confirms an address they set themself.",
       example: true,
     }),
     created_via: ReviewerCreatedViaSchema,

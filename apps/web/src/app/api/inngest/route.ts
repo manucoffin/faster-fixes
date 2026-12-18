@@ -15,6 +15,7 @@ import { refreshJiraWebhooks } from "@/app/_domains/integration/_services/jira/r
 import { scanTestimonialRequests } from "@/app/_domains/testimonial/_services/scan-testimonial-requests.inngest";
 import { sendTestimonialRequestSequence } from "@/app/_domains/testimonial/_services/send-testimonial-request-sequence.inngest";
 import { processNarratedRecording } from "@/app/_domains/feedback/_services/process-narrated-recording.inngest";
+import { deliverReviewerEmailConfirmation } from "@/app/_domains/feedback/_services/deliver-reviewer-email-confirmation.inngest";
 import { deliverReviewerInviteEmail } from "@/app/_domains/project/_services/deliver-reviewer-invite-email.inngest";
 import { sendReviewerNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-reviewer-notification.inngest";
 import { sendMemberReplyNotificationWhenWindowCloses } from "@/app/_domains/feedback/_services/send-member-reply-notification.inngest";
@@ -46,6 +47,7 @@ import { purgeExpiredIdempotencyKeys } from "@/app/_domains/organization/_servic
 import { purgeEndedMcpConnections } from "@/app/_domains/integration/_services/purge-ended-mcp-connections.inngest";
 import { purgeExpiredEmailCeilingUnits } from "@/app/_domains/subscription/_services/purge-expired-email-ceiling-units.inngest";
 import { purgeExpiredOpenOriginAddressCounters } from "@/app/_domains/project/_services/purge-expired-open-origin-address-counters.inngest";
+import { purgeExpiredUnconfirmedReviewerEmails } from "@/app/_domains/project/_services/purge-expired-unconfirmed-reviewer-emails.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -85,6 +87,7 @@ export const { GET, POST, PUT } = serve({
     notifyNarratedRecordingLimitReached,
     notifyEmailCeilingReached,
     deliverReviewerInviteEmail,
+    deliverReviewerEmailConfirmation,
     sendReviewerNotificationWhenWindowCloses,
     sendMemberReplyNotificationWhenWindowCloses,
     publishFeedbackCreated,
@@ -100,6 +103,7 @@ export const { GET, POST, PUT } = serve({
     remindApiV1Callers,
     purgeExpiredEmailCeilingUnits,
     purgeExpiredOpenOriginAddressCounters,
+    purgeExpiredUnconfirmedReviewerEmails,
     purgeEndedMcpConnections,
   ],
 });

@@ -140,7 +140,18 @@ export function usePostFeedback({
   function handleClaimed(identity: ReviewerIdentity) {
     updatePageData((page) => ({
       ...page,
-      reviewer: { id: identity.reviewerId, name: identity.name },
+      // A Reviewer who just claimed a name holds no address yet.
+      reviewer: {
+        id: identity.reviewerId,
+        name: identity.name,
+        emailCard: {
+          state: "asked",
+          email: null,
+          pendingEmail: null,
+          addedByOrganization: false,
+          sendsEmails: page.sendsReviewerEmails,
+        },
+      },
     }));
     if (pendingDraft) postFeedback.mutate({ draft: pendingDraft, identity });
     setPendingDraft(null);

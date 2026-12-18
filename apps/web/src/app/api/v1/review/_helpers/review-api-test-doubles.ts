@@ -69,6 +69,8 @@ export function videoRow(overrides: Row = {}): Row {
     project: {
       organizationId: ORGANIZATION_ID,
       organization: { name: ORGANIZATION_NAME },
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: true,
     },
     ...overrides,
   };
@@ -83,6 +85,13 @@ export function reviewerRow(overrides: Row = {}): Row {
     name: REVIEWER_NAME,
     token: REVIEWER_SECRET_HASH,
     isActive: true,
+    email: null,
+    pendingEmail: null,
+    pendingEmailRequestedAt: null,
+    emailConfirmedAt: null,
+    stoppedEmailFingerprints: [],
+    // Read through the Reviewer by the "Replies by email" card.
+    project: { notifyReviewerOnReply: true, notifyReviewerOnResolved: true },
     ...overrides,
   };
 }
@@ -461,7 +470,10 @@ export const reviewApiPrisma = {
   video: { findFirst: findFirstIn(() => reviewApiTables.videos) },
   reviewer: {
     findFirst: findFirstIn(() => reviewApiTables.reviewers),
+    findUnique: findFirstIn(() => reviewApiTables.reviewers),
     create: createIn(() => reviewApiTables.reviewers, "reviewer"),
+    update: updateIn(() => reviewApiTables.reviewers),
+    updateMany: updateManyIn(() => reviewApiTables.reviewers),
   },
   feedback: {
     findFirst: findFirstIn(() => reviewApiTables.feedbacks),
@@ -520,6 +532,8 @@ export const inngestSendDouble = vi.fn();
 export function resetReviewApiDoubles() {
   vi.clearAllMocks();
   vi.stubEnv("STORAGE_BUCKET_NAME", STORAGE_BUCKET);
+  // What the Stop link and confirmation secrets derive their keys from.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   reviewApiTables.videos = [videoRow()];
   reviewApiTables.reviewers = [reviewerRow()];
@@ -563,6 +577,20 @@ function rateLimitRow(count: number, windowStartOffsetMs: number) {
 
 export function allowRateLimit() {
   reviewApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
+}
+
+/**
+ * Each limiter row reaches the count given for its key on its next charge,
+ * 30 minutes into the window, and 1 otherwise. Returns the keys charged.
+ */
+export function countRateLimits(counts: Record<string, number>) {
+  reviewApiPrisma.$queryRaw.mockImplementation(async (...call: unknown[]) =>
+    rateLimitRow(counts[call[2] as string] ?? 1, 1_800_000),
+  );
+  return () =>
+    reviewApiPrisma.$queryRaw.mock.calls.map(
+      (call: unknown[]) => call[2] as string,
+    );
 }
 
 /** Pushes the counter past any review ceiling, 30 minutes into the window. */

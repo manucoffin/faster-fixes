@@ -20,6 +20,9 @@ type FakeReviewer = {
   tokenEncrypted: string | null;
   linkGeneration: string;
   stoppedEmailFingerprints: string[];
+  pendingEmail: string | null;
+  pendingEmailRequestedAt: Date | null;
+  emailConfirmedAt: Date | null;
   invitedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -101,6 +104,9 @@ function fakeDb(world: World) {
             name?: string;
             email?: string | null;
             isActive?: boolean;
+            pendingEmail?: null;
+            pendingEmailRequestedAt?: null;
+            emailConfirmedAt?: null;
           };
         }) => {
           const reviewer = find(where.id)!;
@@ -108,6 +114,15 @@ function fakeDb(world: World) {
           if (data.name !== undefined) reviewer.name = data.name;
           if (data.email !== undefined) reviewer.email = data.email;
           if (data.isActive !== undefined) reviewer.isActive = data.isActive;
+          if (data.pendingEmail !== undefined) {
+            reviewer.pendingEmail = data.pendingEmail;
+          }
+          if (data.pendingEmailRequestedAt !== undefined) {
+            reviewer.pendingEmailRequestedAt = data.pendingEmailRequestedAt;
+          }
+          if (data.emailConfirmedAt !== undefined) {
+            reviewer.emailConfirmedAt = data.emailConfirmedAt;
+          }
           reviewer.updatedAt = new Date("2026-12-15T12:00:00Z");
           return Promise.resolve(asRead(reviewer));
         },
@@ -129,6 +144,9 @@ function reviewer(overrides: Partial<FakeReviewer> = {}): FakeReviewer {
     tokenEncrypted: null,
     linkGeneration: "generation_1",
     stoppedEmailFingerprints: [],
+    pendingEmail: null,
+    pendingEmailRequestedAt: null,
+    emailConfirmedAt: null,
     invitedAt: null,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-01T00:00:00Z"),
@@ -308,6 +326,136 @@ describe("updateReviewer", () => {
     ).resolves.toMatchObject({ id: "reviewer_1", name: "Marie" });
     expect(db.reviewer.update).not.toHaveBeenCalled();
     expect(marie).toEqual(reviewer());
+  });
+
+  // What a Reviewer left on the card: a self-confirmed address and a new one
+  // still awaiting its confirmation.
+  const selfConfirmed = {
+    email: "marie@example.com",
+    emailConfirmedAt: new Date("2026-12-10T00:00:00Z"),
+    pendingEmail: "marie@new.example.com",
+    pendingEmailRequestedAt: new Date("2026-12-14T00:00:00Z"),
+  };
+
+  it.each([
+    ["changes", "dana@example.com", "dana@example.com"],
+    ["removes", null, null],
+    ["sets again", "marie@example.com", "marie@example.com"],
+  ])(
+    "empties the address awaiting confirmation and the confirmed time when a Member %s the address",
+    async (_, email, expected) => {
+      const marie = reviewer(selfConfirmed);
+      const db = fakeDb({ reviewers: [marie], membership: admin });
+
+      await updateReviewer({ reviewerId: "reviewer_1", email, ...user }, db);
+
+      expect(marie).toMatchObject({
+        email: expected,
+        pendingEmail: null,
+        pendingEmailRequestedAt: null,
+        emailConfirmedAt: null,
+      });
+    },
+  );
+
+  it("empties what the Reviewer was confirming when an API caller sets an address", async () => {
+    const marie = reviewer({
+      pendingEmail: "marie@example.com",
+      pendingEmailRequestedAt: new Date("2026-12-14T00:00:00Z"),
+    });
+    const db = fakeDb({ reviewers: [marie], membership: null });
+
+    await updateReviewer(
+      { reviewerId: "reviewer_1", email: "dana@example.com", ...token },
+      db,
+    );
+
+    expect(marie).toMatchObject({
+      email: "dana@example.com",
+      pendingEmail: null,
+      pendingEmailRequestedAt: null,
+    });
+  });
+
+  it("leaves what the Reviewer confirmed and is confirming when the patch does not touch the address", async () => {
+    const marie = reviewer(selfConfirmed);
+    const db = fakeDb({ reviewers: [marie], membership: admin });
+
+    await updateReviewer(
+      { reviewerId: "reviewer_1", name: "Marie Curie", active: false, ...user },
+      db,
+    );
+
+    expect(marie).toMatchObject({ name: "Marie Curie", ...selfConfirmed });
+  });
+
+  it.each([
+    ["null", null],
+    ["an empty string", ""],
+  ])(
+    "removes the address of a Reviewer of a Video given %s",
+    async (_, email) => {
+      const visitor = reviewer({
+        createdVia: "video",
+        videoId: "video_1",
+        name: "Visitor",
+        ...selfConfirmed,
+      });
+      const db = fakeDb({ reviewers: [visitor], membership: admin });
+
+      const result = await updateReviewer(
+        { reviewerId: "reviewer_1", email, ...user },
+        db,
+      );
+
+      expect(result).toMatchObject({ email: null, receivesEmails: false });
+      expect(visitor).toMatchObject({
+        name: "Visitor",
+        email: null,
+        pendingEmail: null,
+        pendingEmailRequestedAt: null,
+        emailConfirmedAt: null,
+      });
+    },
+  );
+
+  it("refuses an address for a Reviewer of a Video, and changes nothing", async () => {
+    const visitor = reviewer({
+      createdVia: "video",
+      videoId: "video_1",
+      ...selfConfirmed,
+    });
+    const db = fakeDb({ reviewers: [visitor], membership: admin });
+
+    const refusal = updateReviewer(
+      {
+        reviewerId: "reviewer_1",
+        email: "someone@example.com",
+        active: false,
+        ...user,
+      },
+      db,
+    );
+
+    await expect(refusal).rejects.toMatchObject({
+      reason: "reviewer_not_editable",
+      fields: ["email"],
+    });
+    expect(visitor).toEqual(
+      reviewer({ createdVia: "video", videoId: "video_1", ...selfConfirmed }),
+    );
+  });
+
+  it("refuses removing the address of the import Reviewer", async () => {
+    const importer = reviewer({ createdVia: "import" });
+    const db = fakeDb({ reviewers: [importer], membership: admin });
+
+    await expect(
+      updateReviewer({ reviewerId: "reviewer_1", email: null, ...user }, db),
+    ).rejects.toMatchObject({
+      reason: "reviewer_not_editable",
+      fields: ["email"],
+    });
   });
 
   it.each(["video", "import"])(

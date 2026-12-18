@@ -120,6 +120,8 @@ The response is `201` with the Reviewer, a `Location` header and the `invite` fi
 
 `receives_emails` is `true` when an email can reach the Reviewer: active, with an address that did not use the Stop link.
 
+`email` may have been set by the Reviewer themself, in the **Replies by email** card of the Feedback page or the Share link page. Such an address is published only once the Reviewer confirmed it from the email it received: until then `email` keeps its previous value, `null` or the address it replaces, and nothing in the API says an address is waiting. Once confirmed, it reads like one you set, and `receives_emails` becomes `true`. See [A Reviewer adds their own address](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address).
+
 ## Where a Reviewer came from
 
 Every Reviewer of the Projects the token covers is listed, whatever brought them. `created_via` says what did:
@@ -132,7 +134,7 @@ Every Reviewer of the Projects the token covers is listed, whatever brought them
 | `video`       | A name claimed on a Video's Share link. `video` names that Video, `{ id, title }`.                         |
 | `import`      | An import of Feedback. Each Project has at most one such Reviewer, which every import of the Project uses. |
 
-A `video` or `import` Reviewer is not a person you invited: their `name` and `email` cannot be changed through the API, and they have no Reviewer link.
+A `video` or `import` Reviewer is not a person you invited: their `name` cannot be changed through the API, no address can be set for them, and they have no Reviewer link. A `video` Reviewer gets an address only by setting it themself on the Share link page, and you can [remove it](#update-a-reviewer).
 
 An `open_origin` Reviewer is a person who gave their name in the Widget on an [Open origin](/docs/concepts/open-origins). They can be renamed, given an address, deactivated and deleted like any other. Several may share a name: tell them apart by `id`.
 
@@ -217,10 +219,10 @@ curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8
 ```
 
 - `name` renames the Reviewer, to correct it or to remove a person's name on request.
-- `email` sets or changes the address, and `null` removes it. An address held by another Reviewer of the Project answers `409` `reviewer_email_taken`.
+- `email` sets or changes the address, and `null` removes it. An address held by another Reviewer of the Project answers `409` `reviewer_email_taken`. It replaces an address the Reviewer set themself, and one they were still confirming: their pending confirmation link stops working.
 - `active: false` deactivates the Reviewer and `active: true` restores them.
 
-The patch applies as a whole or not at all: a refused address leaves the name unchanged too. Nothing is sent, and neither the link nor the Feedback links change. `name` or `email` on a `video` or `import` Reviewer answers `400` `reviewer_not_editable` on the field; `active` is accepted on every Reviewer. A Reviewer cannot move to another Project: `project` is refused as an unknown field.
+The patch applies as a whole or not at all: a refused address leaves the name unchanged too. Nothing is sent, and neither the link nor the Feedback links change. `name` or `email` on a `video` or `import` Reviewer answers `400` `reviewer_not_editable` on the field, except `email: null` on a `video` Reviewer, which removes the address they set, to honour a request to erase it. `active` is accepted on every Reviewer. A Reviewer cannot move to another Project: `project` is refused as an unknown field.
 
 ## Deactivate or delete
 

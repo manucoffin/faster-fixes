@@ -37,6 +37,18 @@ export function reviewReviewerRequired(): NextResponse {
   );
 }
 
+/**
+ * A confirmation secret that no longer confirms anything: malformed, expired,
+ * superseded, cancelled or for another Reviewer. One answer for all.
+ */
+export function reviewConfirmationDead(): NextResponse {
+  return reviewError(
+    "This confirmation link no longer works. Enter your address again.",
+    "confirmation_link_dead",
+    410,
+  );
+}
+
 export function reviewAnnotationsClosed(): NextResponse {
   return reviewError(
     "Annotations are closed on this video.",

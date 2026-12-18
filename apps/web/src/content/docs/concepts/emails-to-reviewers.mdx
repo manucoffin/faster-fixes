@@ -1,19 +1,20 @@
 ---
 title: Emails to Reviewers
-description: Give a reviewer an email address, send them their review link and tell them when the team replies or resolves their feedback.
+description: Give a reviewer an email address or let them add their own, send them their review link and tell them when the team replies or resolves their feedback.
 ---
 
-A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the Invite email and the reviewer link it carries, the emails a reviewer receives when the team replies or resolves their feedback, and the email Members receive when a reviewer answers.
+A reviewer can be given an email address, so that Faster Fixes can write to them on your behalf. This page covers the address, the one a reviewer adds themself, the Invite email and the reviewer link it carries, the emails a reviewer receives when the team replies or resolves their feedback, and the email Members receive when a reviewer answers.
 
 ## The email address
 
-An `owner` or `admin` adds an address when creating a reviewer, or later with **Edit email** in the [Reviewers](https://faster-fixes.com/reviewers) list.
+An `owner` or `admin` adds an address when creating a reviewer, or later with **Edit email** in the [Reviewers](https://faster-fixes.com/reviewers) list. An integration does the same through the [API](/docs/api-reference/reviewers#update-a-reviewer). A reviewer can also [add their own address](#a-reviewer-adds-their-own-address) and confirm it.
 
 - The address is optional. A reviewer with a name only keeps working as before.
 - It is never an identity and never a way to sign in: the reviewer still reaches the widget through their [review link](/docs/concepts/reviewer-tokens).
 - One address belongs to one reviewer per project, whatever its letter case. The same address can be used in another project.
 - Changing an address sends nothing and leaves the review link as it is. If the previous address belonged to someone else, use **New link** so they cannot keep using the link they were sent.
 - A deactivated reviewer keeps their address. Deleting the reviewer frees it.
+- A reviewer of a Video gets an address only by adding it themself on the Share link page. They are on no Reviewers list: an `owner` or `admin` removes their address with **Remove email** under **Reported by** in a Feedback's panel, and cannot type one. Reviewers of a Video may share an address.
 
 ## The Invite email
 
@@ -53,7 +54,7 @@ A **New link** whose email could never leave is refused instead, before anything
 
 When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a feedback, its reviewer is emailed. An Internal note and the reviewer's own Reply start nothing. An integration can keep a Reply silent with `notify: false`, and reads whether it was emailed in `notified_at`: see [Comments](/docs/api-reference/comments#emails-to-the-reviewer).
 
-The email holds the full text of each Reply, with the author's name (the organization's name for a Reply written through an API token), a short reminder of what the reviewer reported, and a button to the feedback page where they can answer. It comes from "&lt;Your organization&gt; via Faster Fixes", has no reply address and says answers to it are not read. It never holds the review link.
+The email holds the full text of each Reply, with the author's name (the organization's name for a Reply written through an API token), a short reminder of what the reviewer reported, and a button to the feedback page where they can answer. For a feedback about a Video, the button opens the Video's Share link page at that feedback, and the email names the Video. It carries nothing that makes the person who opens it that reviewer: on another device, they read the page as any holder of the Share link does. It comes from "&lt;Your organization&gt; via Faster Fixes", has no reply address and says answers to it are not read. It never holds the review link.
 
 ### The window
 
@@ -61,7 +62,7 @@ The email does not leave at once. It waits 10 minutes after the last Reply on th
 
 ### When nothing is sent
 
-When the window closes, nothing is sent if the reviewer is deactivated, has no email address or stopped the emails; if the feedback was deleted, imported, or is about a video; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
+When the window closes, nothing is sent if the reviewer is deactivated, has no email address or stopped the emails; if the feedback was deleted or imported; if it is about a Video that was deleted or whose Share link was revoked since the reviewer last opened it; if Reply emails are off for the project; or if the organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers). The Reply stays posted. Those Replies are never sent later, even once the reason goes away.
 
 Each email counts once against the Email ceiling, however many Replies it holds.
 
@@ -103,4 +104,59 @@ The switch is read when the window closes, so turning it off stops an email that
 
 ## Stopping the emails
 
-Every email to a reviewer holds a Stop link. Following it and confirming ends the emails to that reviewer for this project, and a mail client's own unsubscribe button does the same. The Reviewers list then shows **Emails stopped**, and an Invite email to that address is refused. Only the reviewer can stop the emails: the dashboard offers no way to turn them back on.
+Every Invite email and every email about a Reply or a resolution holds a Stop link. Following it and confirming ends the emails to that reviewer for this project, and a mail client's own unsubscribe button does the same. Opening the link alone changes nothing. The Reviewers list then shows **Emails stopped**, and an Invite email to that address is refused.
+
+Only the reviewer can stop the emails, and only the reviewer can turn them back on, with **Turn emails back on** in the [Replies by email](#a-reviewer-adds-their-own-address) card of the Feedback page or the Share link page. The dashboard shows the stop and offers no way to undo it. The only email without a Stop link is the [confirmation email](#the-confirmation-email).
+
+## A reviewer adds their own address
+
+A reviewer can give, change or remove the address your Replies are sent to, without asking you. This is how a reviewer of a Video, a reviewer who came through an [Open origin](/docs/concepts/open-origins) or a reviewer you created with a name only becomes reachable. Nothing changes in the widget.
+
+### The card
+
+The **Replies by email** card is on two pages:
+
+- the [Feedback page](/docs/concepts/conversation#the-feedback-page), between the feedback and its Replies;
+- the Share link page of a Video, at the top of the list, once the browser is a reviewer of the Video: after their first comment and their name. The name prompt still asks for a name only.
+
+The card says what the address covers: the reviewer's replies on the project's domain, or on this video. It holds one field and **Send confirmation link**. An address that is not a valid email address is refused on the spot.
+
+### The confirmation email
+
+An address typed on the card is not used until it is proven. Faster Fixes sends one email to it, and no other email leaves for that address until it is confirmed.
+
+The email comes from "&lt;Your organization&gt; via Faster Fixes", with the subject "Confirm your email address for replies from &lt;Your organization&gt;". It says who asks and about what (the project's name and domain, or the Video's title), holds one **Confirm email address** button, says the link works for 7 days and that answers are not read, and ends with "If this was not you, ignore this email." and a link to the privacy notice. It has no Stop link: the address is not the reviewer's yet, and ignoring the email ends everything.
+
+The button opens the page the address was typed on. **Opening the link is not enough**: the page shows the address with one **Confirm email address** button, and that one click confirms it. A mail scanner that opens every link in an inbox therefore confirms nothing. The page then says "Email address confirmed. Replies are sent to &lt;address&gt;." On the Share link page, the confirmation works on any device, even one that never claimed the reviewer's name, and does not make that browser the reviewer.
+
+Every email sent for the same address works, and **Send again** restarts the 7 days. The link stops working when the reviewer uses another address or cancels, when an `owner` or `admin` edits the address, after 7 days, and when the page itself no longer opens (**New link** on the reviewer, a revoked Share link). A link that no longer works opens the same page with "This confirmation link no longer works. Enter your address again." An address never confirmed is erased after 7 days.
+
+The confirmation email does not count against the [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers) and leaves even when it is reached. Its own limits are in [Rate limits](/docs/api-reference/rate-limits#confirmation-emails).
+
+### What the team sees
+
+Nothing, until the address is confirmed. An address waiting for its confirmation appears nowhere in the dashboard or the API. Once confirmed, it is the reviewer's address like one you typed: the Reviewers list, the composer line and the API's `email` and `receives_emails` show it, and the reviewer receives the same emails, under the same project switches, ceiling and Stop link. Adding, confirming, changing or removing an address writes no Activity entry, publishes no Webhook event and emails no Member.
+
+### The five states
+
+- **Asked**: no address. The card asks for one, and says a link is sent first to confirm it.
+- **Waiting for confirmation**: "Confirm your address. We sent a link to &lt;address&gt;." No email is sent until the link is opened. The card offers **Send again** and **Use another address**.
+- **Confirmed**: "Replies on &lt;domain&gt; are sent to &lt;address&gt;.", followed by "Added by &lt;Your organization&gt;." when a Member or an integration set it. The card offers **Change address** and **Stop emails**.
+- **Changed**: the confirmed address, and under it a new one waiting for its confirmation. The confirmed address keeps receiving until the new one is confirmed. The card offers **Send again** and **Cancel**.
+- **Stopped**: "Emails are off. You stopped them for &lt;address&gt;." after the [Stop link](#stopping-the-emails) of an email. The card offers **Turn emails back on** and **Remove address**.
+
+When the project sends no email to reviewers, with both switches off, the card does not ask for an address. A reviewer who has one still sees it, with "&lt;Your organization&gt; is not sending emails at the moment.", and can still remove it.
+
+An address you typed is shown on the card in clear to whoever holds the Feedback link, marked **Added by** your organization. The reviewer can change, stop or remove it like one they set themself.
+
+### Stopping from the page or from an email
+
+**Stop emails** on the card removes the address at once: nothing is kept but the stop of any address that used a Stop link before. The Stop link of an email keeps the address and records the stop, so the card then shows the Stopped state. From there, **Turn emails back on** erases the record of the stop and the emails start again, and **Remove address** erases the address. Confirming an address that used the Stop link also turns its emails back on.
+
+### When an address is already used
+
+An address stays unique among the widget reviewers of a project. When a reviewer asks for a confirmation link for an address another widget reviewer of the project holds, deactivated ones included, the card answers as for any address and shows the Waiting state, but no email is sent, and the address is erased after 7 days. The page never says whether an address is already used, so a Feedback link cannot reveal who your reviewers are. If another reviewer takes the address before the link is clicked, the link no longer works.
+
+### Your edits come first
+
+An address an `owner` or `admin` types, or an integration sets, replaces whatever the reviewer was confirming: their pending link stops working. You can also edit or remove an address a reviewer set themself, for example to honour a request to erase it.

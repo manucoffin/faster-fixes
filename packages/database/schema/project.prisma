@@ -72,6 +72,10 @@ model Reviewer {
   // nulls as distinct, so the unique pair binds video Reviewers only.
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // The hash of the Share link a Reviewer of a Video last came through. Once a
+  // new link replaces it, the Reviewer gets no email until they open the page
+  // through the new one: an email must not hand them a link they were not given.
+  videoShareTokenHash String?
 
   name                     String
   // What brought the Reviewer: "member" (the dashboard), "api", "open_origin",
@@ -88,8 +92,9 @@ model Reviewer {
   // The random value every Feedback link of this Reviewer is derived from
   // (ADR-0039). "New link" replaces it with the token, killing those links.
   linkGeneration           String    @default(uuid())
-  // Optional, never an identity. Trimmed and lower-cased by the services. Only
-  // a Widget Reviewer holds one, so the unique pair binds those only.
+  // Optional, never an identity. Trimmed and lower-cased by the services.
+  // Unique among the Widget Reviewers of a Project only: Reviewers of a Video
+  // may share an address.
   email                    String?
   // Keyed fingerprints of the addresses that used the Stop link, never the
   // addresses themselves. An address whose fingerprint is here gets nothing.
@@ -98,6 +103,16 @@ model Reviewer {
   // carried: the 24-hour rule applies to sending the same link again only.
   invitedAt                DateTime?
   invitedLinkGeneration    String?
+  // An address the Reviewer typed on the Feedback page or the Share link page
+  // and has not confirmed yet: never emailed but for its confirmation, never
+  // shown to a Member, and outside the unique pair. Trimmed and lower-cased.
+  pendingEmail             String?
+  // When its confirmation email was last requested: the confirmation link
+  // works for 7 days from it, and the address is erased after them.
+  pendingEmailRequestedAt  DateTime?
+  // When the Reviewer confirmed `email` themself. Null when a Member or an
+  // API caller set it, which is what the page reads as "Added by".
+  emailConfirmedAt         DateTime?
 
   feedback        Feedback[]
   comments        Comment[]
@@ -105,6 +120,8 @@ model Reviewer {
   attachments     Attachment[]
 
   @@unique([videoId, name])
+  // Partial in the database, `WHERE "videoId" IS NULL` (migration
+  // 20261218130000): Prisma cannot describe the predicate.
   @@unique([projectId, email])
   @@index([projectId])
   @@map("reviewer")
@@ -126,6 +143,10 @@ model Feedback {
   // (ADR-0020). `projectId` stays required and equals the Video's Project.
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // The hash of the Share link a Reviewer of a Video last came through. Once a
+  // new link replaces it, the Reviewer gets no email until they open the page
+  // through the new one: an email must not hand them a link they were not given.
+  videoShareTokenHash String?
 
   status      String  @default("new")
   description String
