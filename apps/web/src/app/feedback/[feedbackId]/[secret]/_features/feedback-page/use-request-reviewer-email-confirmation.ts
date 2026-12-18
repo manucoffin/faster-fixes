@@ -35,15 +35,18 @@ async function postEmailConfirmationRequest(
 }
 
 /**
- * The address field of the "Replies by email" card: asks for a confirmation
- * link, then reads the page again so the card shows what is awaiting.
+ * The address field of the "Replies by email" card, for a first address, for
+ * another one while waiting, or for a change: asks for a confirmation link,
+ * then reads the page again so the card shows what is awaiting.
  */
 export function useRequestReviewerEmailConfirmation({
   feedbackId,
   secret,
+  onRequested,
 }: {
   feedbackId: string;
   secret: string;
+  onRequested?: () => void;
 }) {
   const queryClient = useQueryClient();
   const form = useForm<
@@ -60,6 +63,7 @@ export function useRequestReviewerEmailConfirmation({
       postEmailConfirmationRequest(feedbackId, secret, input),
     onSuccess: async () => {
       form.reset({ email: "" });
+      onRequested?.();
       await queryClient.invalidateQueries({
         queryKey: ["feedback-page", feedbackId, secret],
       });

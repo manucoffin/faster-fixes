@@ -56,6 +56,8 @@ type FakeReviewer = {
   email: string | null;
   stoppedEmailFingerprints: string[];
   linkGeneration: string;
+  /** An address the Reviewer typed on the card and has not confirmed yet. */
+  pendingEmail?: string | null;
 };
 
 const NOW = new Date("2026-12-15T12:00:00.000Z");
@@ -522,6 +524,16 @@ describe("sendReviewerNotification", () => {
       reason: "nothing_pending",
     });
     expect(world.sent).toEqual([]);
+  });
+
+  it("emails a Reviewer changing address at the confirmed one until the new one is confirmed", async () => {
+    const world = fakeWorld({
+      reviewer: { pendingEmail: "marie.new@example.com" },
+    });
+
+    await world.close();
+
+    expect(world.sent.map((email) => email.to)).toEqual(["marie@example.com"]);
   });
 
   it("signs a Reply written through an API token with the Organization's name", async () => {

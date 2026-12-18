@@ -10,9 +10,11 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
+import { useState, type ReactNode } from "react";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 import { useConfirmReviewerEmail } from "./use-confirm-reviewer-email";
 import { useRequestReviewerEmailConfirmation } from "./use-request-reviewer-email-confirmation";
+import { useReviewerEmailCardAction } from "./use-reviewer-email-card-action";
 
 /** What the card says once a confirmation link was used. */
 export type ConfirmationNotice =
@@ -169,21 +171,21 @@ function ReviewerEmailCardBody({
         <ReviewerEmailForm
           feedbackId={feedbackId}
           secret={secret}
-          organizationName={organizationName}
-          projectDomain={projectDomain}
+          description={
+            <>
+              Get an email when {organizationName} replies to your feedback on{" "}
+              {projectDomain}. We send a link to confirm the address first.
+            </>
+          }
         />
       );
     case "waiting":
       return (
-        <div className="flex flex-col gap-1 text-sm">
-          <p>
-            Confirm your address. We sent a link to{" "}
-            <span className="font-medium">{card.pendingEmail}</span>.
-          </p>
-          <p className="text-muted-foreground">
-            No email is sent until you open it. The link works for 7 days.
-          </p>
-        </div>
+        <WaitingForConfirmation
+          feedbackId={feedbackId}
+          secret={secret}
+          pendingEmail={card.pendingEmail ?? ""}
+        />
       );
     case "stopped":
       return (
@@ -195,55 +197,282 @@ function ReviewerEmailCardBody({
     case "confirmed":
     case "changed":
       return (
-        <div className="flex flex-col gap-2 text-sm">
-          <p>
-            Replies on {projectDomain} are sent to{" "}
-            <span className="font-medium">{card.email}</span>.
-            {card.addedByOrganization ? (
-              <span className="text-muted-foreground">
-                {" "}
-                Added by {organizationName}.
-              </span>
-            ) : null}
-          </p>
-          {card.state === "changed" ? (
-            <p className="border-t border-dashed pt-2 text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {card.pendingEmail}
-              </span>{" "}
-              waits for its confirmation.
-            </p>
-          ) : null}
-        </div>
+        <ConfirmedAddress
+          feedbackId={feedbackId}
+          secret={secret}
+          card={card}
+          organizationName={organizationName}
+          projectDomain={projectDomain}
+        />
       );
   }
+}
+
+type WaitingForConfirmationProps = {
+  feedbackId: string;
+  secret: string;
+  pendingEmail: string;
+};
+
+function WaitingForConfirmation({
+  feedbackId,
+  secret,
+  pendingEmail,
+}: WaitingForConfirmationProps) {
+  const [isReplacing, setIsReplacing] = useState(false);
+  const sendAgain = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "resend",
+  });
+
+  if (isReplacing) {
+    return (
+      <ReviewerEmailForm
+        feedbackId={feedbackId}
+        secret={secret}
+        description={
+          <>
+            The link sent to{" "}
+            <span className="font-medium text-foreground">{pendingEmail}</span>{" "}
+            stops working once you send one to another address.
+          </>
+        }
+        onDone={() => setIsReplacing(false)}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-col gap-1">
+        <p>
+          Confirm your address. We sent a link to{" "}
+          <span className="font-medium">{pendingEmail}</span>.
+        </p>
+        <p className="text-muted-foreground">
+          No email is sent until you open it. The link works for 7 days.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={sendAgain.isPending}
+          onClick={sendAgain.run}
+        >
+          Send again
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => setIsReplacing(true)}
+        >
+          Use another address
+        </Button>
+      </div>
+      <CardActionStatus
+        errorMessage={sendAgain.errorMessage}
+        successMessage={sendAgain.isSuccess ? "We sent the link again." : null}
+      />
+    </div>
+  );
+}
+
+type ConfirmedAddressProps = Pick<
+  ReviewerEmailCardProps,
+  "feedbackId" | "secret" | "organizationName" | "projectDomain"
+> & {
+  card: FeedbackPageData["emailCard"];
+};
+
+function ConfirmedAddress({
+  feedbackId,
+  secret,
+  card,
+  organizationName,
+  projectDomain,
+}: ConfirmedAddressProps) {
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <p>
+        Replies on {projectDomain} are sent to{" "}
+        <span className="font-medium">{card.email}</span>.
+        {card.addedByOrganization ? (
+          <span className="text-muted-foreground">
+            {" "}
+            Added by {organizationName}.
+          </span>
+        ) : null}
+      </p>
+      {card.state === "changed" ? (
+        <PendingChange
+          feedbackId={feedbackId}
+          secret={secret}
+          pendingEmail={card.pendingEmail ?? ""}
+        />
+      ) : (
+        <ChangeAddress
+          feedbackId={feedbackId}
+          secret={secret}
+          email={card.email ?? ""}
+        />
+      )}
+    </div>
+  );
+}
+
+type ChangeAddressProps = {
+  feedbackId: string;
+  secret: string;
+  email: string;
+};
+
+// "Change address" on a confirmed address, which keeps receiving meanwhile.
+function ChangeAddress({ feedbackId, secret, email }: ChangeAddressProps) {
+  const [isChanging, setIsChanging] = useState(false);
+
+  if (!isChanging) {
+    return (
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setIsChanging(true)}
+        >
+          Change address
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <ReviewerEmailForm
+      feedbackId={feedbackId}
+      secret={secret}
+      description={
+        <>
+          Replies keep going to{" "}
+          <span className="font-medium text-foreground">{email}</span> until you
+          confirm the new address.
+        </>
+      }
+      onDone={() => setIsChanging(false)}
+    />
+  );
+}
+
+type PendingChangeProps = {
+  feedbackId: string;
+  secret: string;
+  pendingEmail: string;
+};
+
+// The Changed state: the confirmed address above keeps receiving meanwhile.
+function PendingChange({
+  feedbackId,
+  secret,
+  pendingEmail,
+}: PendingChangeProps) {
+  const sendAgain = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "resend",
+  });
+  const cancel = useReviewerEmailCardAction({
+    feedbackId,
+    secret,
+    action: "cancel",
+  });
+  const isPending = sendAgain.isPending || cancel.isPending;
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-dashed pt-3">
+      <p className="text-muted-foreground">
+        <span className="font-medium text-foreground">{pendingEmail}</span>{" "}
+        waits for its confirmation. We sent a link to it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isPending}
+          onClick={sendAgain.run}
+        >
+          Send again
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={isPending}
+          onClick={cancel.run}
+        >
+          Cancel
+        </Button>
+      </div>
+      <CardActionStatus
+        errorMessage={sendAgain.errorMessage ?? cancel.errorMessage}
+        successMessage={sendAgain.isSuccess ? "We sent the link again." : null}
+      />
+    </div>
+  );
+}
+
+type CardActionStatusProps = {
+  errorMessage: string | null;
+  successMessage: string | null;
+};
+
+function CardActionStatus({
+  errorMessage,
+  successMessage,
+}: CardActionStatusProps) {
+  if (errorMessage) {
+    return (
+      <p role="alert" className="text-xs text-destructive">
+        {errorMessage}
+      </p>
+    );
+  }
+  if (successMessage) {
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        {successMessage}
+      </p>
+    );
+  }
+  return null;
 }
 
 type ReviewerEmailFormProps = {
   feedbackId: string;
   secret: string;
-  organizationName: string;
-  projectDomain: string;
+  description: ReactNode;
+  /** Closes the form, after a request or without one. Absent in the Asked state. */
+  onDone?: () => void;
 };
 
 function ReviewerEmailForm({
   feedbackId,
   secret,
-  organizationName,
-  projectDomain,
+  description,
+  onDone,
 }: ReviewerEmailFormProps) {
   const { form, onSubmit, isPending } = useRequestReviewerEmailConfirmation({
     feedbackId,
     secret,
+    onRequested: onDone,
   });
 
   return (
     <Form {...form}>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
-          Get an email when {organizationName} replies to your feedback on{" "}
-          {projectDomain}. We send a link to confirm the address first.
-        </p>
+        <p className="text-sm text-muted-foreground">{description}</p>
         <FormField
           control={form.control}
           name="email"
@@ -258,12 +487,24 @@ function ReviewerEmailForm({
                     placeholder="you@example.com"
                     className="min-w-0 flex-1"
                     disabled={isPending}
+                    autoFocus={onDone !== undefined}
                     {...field}
                   />
                 </FormControl>
                 <Button type="submit" size="sm" disabled={isPending}>
                   Send confirmation link
                 </Button>
+                {onDone ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={isPending}
+                    onClick={onDone}
+                  >
+                    Cancel
+                  </Button>
+                ) : null}
               </div>
               <FormMessage />
             </FormItem>
