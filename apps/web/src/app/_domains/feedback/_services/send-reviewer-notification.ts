@@ -1,4 +1,5 @@
 import { buildStopLink, canEmailReviewer } from "@/app/_domains/project";
+import { buildShareLinkPageUrlOf } from "@/app/_domains/video";
 import { mailer } from "@/lib/mailer/client";
 import { NO_REPLY_EMAIL } from "@/lib/mailer/constants";
 import { formatReviewerSender } from "@/lib/mailer/instance-name";
@@ -42,7 +43,7 @@ export type SendReviewerNotificationDeps = {
 export type ReviewerNotificationDropReason =
   | "reviewer_unreachable"
   | "feedback_imported"
-  | "feedback_about_video"
+  | "share_link_unavailable"
   | "replies_off"
   | "resolutions_off"
   | "email_ceiling_reached";
@@ -63,7 +64,9 @@ const REMINDER_SELECT = {
  * later either. Replies go out in one email for the Feedback, with its
  * resolution when claimed too. A resolution with no Reply also takes the
  * Reviewer's other pending resolutions that have no pending Reply, and one
- * email lists them all. Each email counts one unit of the Email ceiling.
+ * email lists them all. Each email counts one unit of the Email ceiling. A
+ * Feedback about a Video is judged the same way and opens the Share link page
+ * on it; when that link can no longer be rebuilt nothing is sent.
  */
 export async function sendReviewerNotification(
   { feedbackId }: { feedbackId: string },
@@ -83,11 +86,13 @@ export async function sendReviewerNotification(
       ...REMINDER_SELECT,
       origin: true,
       videoId: true,
+      video: { select: { title: true, shareTokenEncrypted: true } },
       reviewer: {
         select: {
           id: true,
           isActive: true,
           email: true,
+          emailConfirmedAt: true,
           stoppedEmailFingerprints: true,
           linkGeneration: true,
         },
@@ -125,13 +130,14 @@ export async function sendReviewerNotification(
     return { sent: false, reason: "nothing_pending" } as const;
   }
 
-  const { reviewer, project } = feedback;
+  const { reviewer, project, video } = feedback;
+  const linkOf = buildLinkOf(feedback);
   const includeReplies =
     claimedReplyIds.length > 0 && project.notifyReviewerOnReply;
   const includeResolution =
     resolutionClaimed && project.notifyReviewerOnResolved;
   const dropReason = await readDropReason(
-    feedback,
+    { ...feedback, linkable: linkOf !== null },
     {
       includeReplies,
       includeResolution,
@@ -142,7 +148,12 @@ export async function sendReviewerNotification(
   if (dropReason === "email_ceiling_reached") {
     await announceCeilingReached(project.organizationId);
   }
-  if (dropReason) return { sent: false, reason: dropReason } as const;
+  if (dropReason || !linkOf) {
+    return {
+      sent: false,
+      reason: dropReason ?? "share_link_unavailable",
+    } as const;
+  }
 
   // Read after the claim, so a Reply edited up to now goes out in its last
   // state and a Reply deleted up to now is not read.
@@ -167,17 +178,14 @@ export async function sendReviewerNotification(
     return { sent: false, reason: "nothing_pending" } as const;
   }
 
-  const linkOf = (id: string) =>
-    buildFeedbackLinkUrl({
-      feedbackId: id,
-      reviewerId: reviewer.id,
-      linkGeneration: reviewer.linkGeneration,
-    });
   const resolvedIds = includeResolution ? [feedbackId] : [];
   const stopLink = buildStopLink(reviewer.id);
+  // A Reviewer of a Video has all their Feedback on that Video.
+  const reviewedName = video?.title ?? project.name;
   const common = {
     organizationName: project.organization.name,
-    projectName: project.name,
+    reviewedName,
+    addressSetByReviewer: reviewer.emailConfirmedAt !== null,
     stopLink: stopLink.url,
     privacyNoticeUrl: getReviewerPrivacyNoticeUrl(),
   };
@@ -202,7 +210,7 @@ export async function sendReviewerNotification(
     );
     const verb = includeResolution ? "replied to and resolved" : "replied to";
     email = {
-      subject: `${project.organization.name} ${verb} your feedback on ${project.name}`,
+      subject: `${project.organization.name} ${verb} your feedback on ${reviewedName}`,
       html,
       text,
     };
@@ -227,7 +235,7 @@ export async function sendReviewerNotification(
     const what =
       items.length === 1 ? "your feedback" : `${items.length} of your feedback`;
     email = {
-      subject: `${project.organization.name} resolved ${what} on ${project.name}`,
+      subject: `${project.organization.name} resolved ${what} on ${reviewedName}`,
       html,
       text,
     };
@@ -300,10 +308,33 @@ async function claimOtherResolutions(
   });
 }
 
+/**
+ * Where each Feedback of the email opens: its Feedback page, or for a
+ * Feedback about a Video the Share link page opened on it, which never makes
+ * the opener that Reviewer. `null` when the Video's Share link can no longer
+ * be rebuilt: the email would point at a page that does not open.
+ */
+function buildLinkOf(feedback: {
+  videoId: string | null;
+  video: { shareTokenEncrypted: string } | null;
+  reviewer: { id: string; linkGeneration: string };
+}): ((feedbackId: string) => string) | null {
+  const { video, reviewer } = feedback;
+  if (feedback.videoId === null) {
+    return (feedbackId) =>
+      buildFeedbackLinkUrl({
+        feedbackId,
+        reviewerId: reviewer.id,
+        linkGeneration: reviewer.linkGeneration,
+      });
+  }
+  return video ? buildShareLinkPageUrlOf(video.shareTokenEncrypted) : null;
+}
+
 async function readDropReason(
   feedback: {
     origin: string;
-    videoId: string | null;
+    linkable: boolean;
     reviewer: Parameters<typeof canEmailReviewer>[0];
     project: { organizationId: string };
   },
@@ -316,7 +347,7 @@ async function readDropReason(
 ): Promise<ReviewerNotificationDropReason | null> {
   if (!canEmailReviewer(feedback.reviewer)) return "reviewer_unreachable";
   if (feedback.origin === "import") return "feedback_imported";
-  if (feedback.videoId !== null) return "feedback_about_video";
+  if (!feedback.linkable) return "share_link_unavailable";
   // Each kind follows its own Project switch; nothing left means nothing sent.
   if (!kinds.includeReplies && !kinds.includeResolution) {
     return kinds.claimedReplies ? "replies_off" : "resolutions_off";

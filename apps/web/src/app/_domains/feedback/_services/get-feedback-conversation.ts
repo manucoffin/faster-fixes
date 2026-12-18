@@ -214,10 +214,7 @@ async function readReplyEmailCase(
   const { reviewer, project } = feedback;
   if (feedback.origin === "import") return "imported";
   if (!reviewer.isActive) return "reviewer_deactivated";
-  // A Reviewer of a Video is given no address in this slice.
-  if (reviewer.email === null || feedback.origin === "video") {
-    return "no_email";
-  }
+  if (reviewer.email === null) return "no_email";
   if (areReviewerEmailsStopped(reviewer)) return "emails_stopped";
   if (!project.notifyReviewerOnReply) return "replies_off";
   const ceiling = await readEmailCeiling(project.organizationId);

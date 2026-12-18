@@ -2,6 +2,8 @@ import {
   buildStopLink,
   fingerprintReviewerEmail,
 } from "@/app/_domains/project";
+import { generateShareLinkSecret } from "@/app/_domains/video";
+import { APP_URL } from "@/app/_constants/app";
 import type { MailOptions, Mailer } from "@/lib/mailer/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +58,8 @@ type FakeReviewer = {
   email: string | null;
   stoppedEmailFingerprints: string[];
   linkGeneration: string;
+  /** When the Reviewer confirmed the address themself, on the page. */
+  emailConfirmedAt: Date | null;
   /** An address the Reviewer typed on the card and has not confirmed yet. */
   pendingEmail?: string | null;
 };
@@ -130,6 +134,7 @@ function fakeWorld({
   emailCeilingReached = false,
   feedbackGone = false,
   stopped = false,
+  video = null,
 }: {
   comments?: StoredComment[];
   reviewer?: Partial<FakeReviewer>;
@@ -142,6 +147,8 @@ function fakeWorld({
   feedbackGone?: boolean;
   /** Whether the Reviewer's address used the Stop link. */
   stopped?: boolean;
+  /** The Video `feedback_1` is about, `null` once deleted or for a page. */
+  video?: { title: string; shareTokenEncrypted: string } | null;
 } = {}) {
   const table = [...comments];
   const feedbackTable = [
@@ -163,6 +170,7 @@ function fakeWorld({
       ? [fingerprintReviewerEmail("marie@example.com")]
       : [],
     linkGeneration: "gen_1",
+    emailConfirmedAt: null,
     ...reviewerOverrides,
   };
   const state = {
@@ -223,6 +231,7 @@ function fakeWorld({
         return row
           ? {
               ...row,
+              video,
               reviewer,
               project: {
                 name: "Marketing site",
@@ -628,9 +637,9 @@ describe("sendReviewerNotification", () => {
         () => {},
       ],
       [
-        "a Feedback about a Video",
+        "a Feedback about a Video that was deleted",
         { feedback: { videoId: "video_1" } },
-        "feedback_about_video",
+        "share_link_unavailable",
         () => {},
       ],
       [
@@ -675,6 +684,148 @@ describe("sendReviewerNotification", () => {
     const unreachable = fakeWorld({ notifyReviewerOnReply: false });
     await unreachable.close();
     expect(unreachable.announcements).toEqual([]);
+  });
+
+  describe("a Feedback about a Video", () => {
+    function videoWorld(setup: Parameters<typeof fakeWorld>[0] = {}) {
+      const shareLink = generateShareLinkSecret();
+      const world = fakeWorld({
+        ...setup,
+        reviewer: { emailConfirmedAt: NOW, ...setup.reviewer },
+        feedback: { origin: "video", videoId: "video_1", ...setup.feedback },
+        video: {
+          title: "Homepage cut v2",
+          shareTokenEncrypted: shareLink.encrypted,
+        },
+      });
+      const pageOf = (feedbackId: string) =>
+        `${APP_URL}/review/${shareLink.secret}?feedback=${feedbackId}`;
+      return { ...world, pageOf };
+    }
+
+    it("emails the Reply of the team with the Share link page opened on the Feedback", async () => {
+      const world = videoWorld();
+
+      await expect(world.close()).resolves.toEqual({
+        sent: true,
+        replyCount: 1,
+        resolvedCount: 0,
+      });
+      expect(world.sent).toHaveLength(1);
+      const email = world.sent[0];
+      expect(email?.to).toBe("marie@example.com");
+      expect(email?.from).toMatch(/^"Acme via Faster Fixes" </);
+      expect(email?.subject).toBe(
+        "Acme replied to your feedback on Homepage cut v2",
+      );
+      expect(email?.body).toContain(world.pageOf("feedback_1"));
+      expect(email?.text).toContain(world.pageOf("feedback_1"));
+      expect(email?.text).toContain("Your feedback on Homepage cut v2");
+      expect(email?.body).not.toContain("Marketing site");
+      expect(world.units).toEqual(["org_1"]);
+    });
+
+    it("carries the Stop link, its headers and the privacy notice, and neither the Reviewer token nor a Feedback link", async () => {
+      const world = videoWorld();
+
+      await world.close();
+
+      const email = world.sent[0];
+      const stopUrl = buildStopLink("reviewer_1").url;
+      expect(email?.headers).toEqual({
+        "List-Unsubscribe": `<${stopUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      });
+      expect(email?.body).toContain(stopUrl);
+      expect(email?.body).toMatch(/privacy/i);
+      expect(email?.body).toContain("you asked for replies on Homepage cut v2");
+      const feedbackLink = buildFeedbackLinkUrl({
+        feedbackId: "feedback_1",
+        reviewerId: "reviewer_1",
+        linkGeneration: "gen_1",
+      });
+      for (const part of [email?.body, email?.text]) {
+        expect(part).not.toContain(feedbackLink);
+        expect(part).not.toContain("/feedback/");
+        expect(part).not.toContain("ff_token");
+        expect(part).not.toContain("gen_1");
+      }
+    });
+
+    it("emails a resolution when the Project sends those", async () => {
+      const world = videoWorld({
+        comments: [],
+        feedback: { status: "resolved", resolutionNoticePending: true },
+      });
+
+      await expect(world.close()).resolves.toEqual({
+        sent: true,
+        replyCount: 0,
+        resolvedCount: 1,
+      });
+      expect(world.sent[0]?.subject).toBe(
+        "Acme resolved your feedback on Homepage cut v2",
+      );
+      expect(world.sent[0]?.body).toContain(world.pageOf("feedback_1"));
+    });
+
+    it("lists several resolutions of the Reviewer in one email, each opening the page at its own Feedback", async () => {
+      const world = videoWorld({
+        comments: [],
+        feedback: { status: "resolved", resolutionNoticePending: true },
+        otherFeedback: [
+          resolvedFeedback("feedback_2", {
+            origin: "video",
+            videoId: "video_1",
+            createdAt: new Date(NOW.getTime() - 50 * MINUTE),
+          }),
+        ],
+      });
+
+      await expect(world.close()).resolves.toEqual({
+        sent: true,
+        replyCount: 0,
+        resolvedCount: 2,
+      });
+      expect(world.sent).toHaveLength(1);
+      const email = world.sent[0];
+      expect(email?.subject).toBe(
+        "Acme resolved 2 of your feedback on Homepage cut v2",
+      );
+      expect(email?.body).toContain(world.pageOf("feedback_1"));
+      expect(email?.body).toContain(world.pageOf("feedback_2"));
+      expect(world.units).toEqual(["org_1"]);
+    });
+
+    it("sends nothing to a Reviewer of a Video with no address", async () => {
+      const world = videoWorld({ reviewer: { email: null } });
+
+      await expect(world.close()).resolves.toEqual({
+        sent: false,
+        reason: "reviewer_unreachable",
+      });
+      expect(world.sent).toEqual([]);
+    });
+
+    it("sends nothing once the Share link can no longer be rebuilt, clears the marks, and catches nothing up", async () => {
+      const world = videoWorld();
+      // Encrypted under the auth secret before its rotation.
+      vi.stubEnv("BETTER_AUTH_SECRET", "rotated-auth-secret");
+
+      await expect(world.close()).resolves.toEqual({
+        sent: false,
+        reason: "share_link_unavailable",
+      });
+      expect(world.sent).toEqual([]);
+      expect(world.units).toEqual([]);
+      expect(world.table[0]?.notificationPending).toBe(false);
+
+      await expect(world.close()).resolves.toEqual({
+        sent: false,
+        reason: "nothing_pending",
+      });
+      expect(world.sent).toEqual([]);
+    });
   });
 
   describe("a resolution", () => {

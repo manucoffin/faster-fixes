@@ -734,10 +734,37 @@ describe("getFeedbackConversation, whether a Reply emails the Reviewer", () => {
     ).resolves.toBe("imported");
   });
 
-  it("says the Reviewer of a Video is not emailed", async () => {
+  it("says the Reviewer of a Video with a confirmed address will be emailed", async () => {
     await expect(readCase(withFeedback({ origin: "video" }))).resolves.toBe(
-      "no_email",
+      "will_email",
     );
+  });
+
+  it("says the Reviewer of a Video has no email address only when they have none", async () => {
+    await expect(
+      readCase(withFeedback({ origin: "video", reviewer: { email: null } })),
+    ).resolves.toBe("no_email");
+  });
+
+  it("gives the Reviewer of a Video every other reason as for a page", async () => {
+    const stopped = withFeedback({
+      origin: "video",
+      reviewer: {
+        stoppedEmailFingerprints: [
+          fingerprintReviewerEmail("jane@example.com"),
+        ],
+      },
+    });
+
+    await expect(readCase(stopped)).resolves.toBe("emails_stopped");
+    await expect(
+      readCase(withFeedback({ origin: "video", notifyReviewerOnReply: false })),
+    ).resolves.toBe("replies_off");
+    await expect(
+      readCase(
+        withFeedback({ origin: "video", reviewer: { isActive: false } }),
+      ),
+    ).resolves.toBe("reviewer_deactivated");
   });
 
   it("says the Organization's email limit is reached once the Email ceiling is", async () => {

@@ -22,7 +22,10 @@ export type ResolvedFeedbackItem = {
 
 export type ReviewerResolutionNotificationEmailProps = {
   organizationName: string;
-  projectName: string;
+  /** The Project's name, or the Video's title for a Feedback about a Video. */
+  reviewedName: string;
+  /** Whether the Reviewer confirmed the address themself, on the page. */
+  addressSetByReviewer: boolean;
   /** Oldest first. */
   feedback: ResolvedFeedbackItem[];
   stopLink: string;
@@ -31,12 +34,13 @@ export type ReviewerResolutionNotificationEmailProps = {
 
 /**
  * The Reviewer notification for resolutions with no Reply: each resolved
- * Feedback with its reminder and its own Feedback link. Never holds the
- * Reviewer token.
+ * Feedback with its reminder and its own link: its Feedback page, or the
+ * Share link page opened on it. Never holds the Reviewer token.
  */
 export function ReviewerResolutionNotificationEmail({
   organizationName,
-  projectName,
+  reviewedName,
+  addressSetByReviewer,
   feedback,
   stopLink,
   privacyNoticeUrl,
@@ -59,7 +63,7 @@ export function ReviewerResolutionNotificationEmail({
               </Text>
 
               <Text className="mt-0 mb-[16px] text-[14px] text-muted-foreground">
-                Your feedback on {projectName} was marked as resolved. Open it
+                Your feedback on {reviewedName} was marked as resolved. Open it
                 to check the fix.
               </Text>
 
@@ -101,8 +105,9 @@ export function ReviewerResolutionNotificationEmail({
               <Hr className="my-[32px] border-border" />
 
               <Text className="mt-0 mb-[8px] text-[12px] text-muted-foreground">
-                You receive this email because {organizationName} added your
-                address to review {projectName}.{" "}
+                {addressSetByReviewer
+                  ? `You receive this email because you asked for replies on ${reviewedName}.`
+                  : `You receive this email because ${organizationName} added your address to review ${reviewedName}.`}{" "}
                 <Link
                   href={stopLink}
                   className="text-muted-foreground underline"
