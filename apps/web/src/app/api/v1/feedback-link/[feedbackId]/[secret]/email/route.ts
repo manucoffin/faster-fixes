@@ -6,9 +6,9 @@
 
 import { requestReviewerEmailConfirmation } from "@/app/_domains/feedback/_services/request-reviewer-email-confirmation";
 import { RequestReviewerEmailConfirmationSchema } from "@/app/_domains/feedback/_services/request-reviewer-email-confirmation.schema";
+import { chargeReviewerEmailConfirmationCounter } from "@/app/_domains/feedback/_services/charge-reviewer-email-confirmation-counter";
 import { findLinkedFeedback } from "@/app/_domains/feedback/_services/find-linked-feedback";
 import { NotFoundError } from "@/server/errors/domain-errors";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -36,12 +36,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   );
   if (!parsed.success) return feedbackLinkInvalidRequest(parsed.error);
 
-  // Keyed by the Reviewer, whichever of their Feedback links it came through.
-  const rateLimit = await checkRateLimit(
-    feedback.reviewerId,
-    "reviewer-email-confirmation",
-  );
-  if (!rateLimit.allowed) return feedbackLinkRateLimitResponse(rateLimit);
+  const refused = await chargeReviewerEmailConfirmationCounter(feedback);
+  if (refused) return feedbackLinkRateLimitResponse(refused);
 
   try {
     await requestReviewerEmailConfirmation({

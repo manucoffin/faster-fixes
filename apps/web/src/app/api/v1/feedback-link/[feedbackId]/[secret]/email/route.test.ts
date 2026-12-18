@@ -25,6 +25,9 @@ const { signFeedbackLink } =
   await import("@/app/_domains/feedback/_helpers/feedback-link");
 
 const REVIEWER_ID = "reviewer_1";
+const PROJECT_ID = "project_1";
+const REVIEWER_COUNTER = `v1:reviewer-email-confirmation:${REVIEWER_ID}`;
+const PROJECT_COUNTER = `v1:reviewer-email-confirmation:project:${PROJECT_ID}`;
 const LINK_GENERATION = "generation_1";
 
 type Row = Record<string, unknown>;
@@ -34,6 +37,7 @@ let reviewer: Row;
 function storedFeedback(id: string): Row {
   return {
     id,
+    projectId: PROJECT_ID,
     videoId: null,
     origin: "widget",
     status: "new",
@@ -84,6 +88,9 @@ function rateLimitRow(count: number) {
   return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
+/** The count each limiter row reaches on its next charge; 1 by default. */
+let nextCounts: Record<string, number>;
+
 /** The limiter rows the route charged, by key. */
 function chargedKeys() {
   return prismaDouble.$queryRaw.mock.calls.map(
@@ -117,7 +124,10 @@ beforeEach(() => {
   prismaDouble.reviewer.update.mockImplementation(
     async ({ data }: { data: Row }) => Object.assign(reviewer, data),
   );
-  prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
+  nextCounts = {};
+  prismaDouble.$queryRaw.mockImplementation(async (...call: unknown[]) =>
+    rateLimitRow(nextCounts[call[2] as string] ?? 1),
+  );
   inngestDouble.send.mockResolvedValue({ ids: ["event_1"] });
 });
 
@@ -162,7 +172,7 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
     expect(inngestDouble.send).not.toHaveBeenCalled();
   });
 
-  it("counts per Reviewer, whichever of their Feedback links the request came through", async () => {
+  it("counts per Reviewer, whichever of their Feedback links the request came through, and per Project", async () => {
     await askForLink({ email: "jane@client.example" });
     await askForLink(
       { email: "jane@client.example" },
@@ -170,13 +180,15 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
     );
 
     expect(chargedKeys()).toEqual([
-      `v1:reviewer-email-confirmation:${REVIEWER_ID}`,
-      `v1:reviewer-email-confirmation:${REVIEWER_ID}`,
+      REVIEWER_COUNTER,
+      PROJECT_COUNTER,
+      REVIEWER_COUNTER,
+      PROJECT_COUNTER,
     ]);
   });
 
   it("refuses the eleventh request of the hour in the rate-limit shape and stores nothing", async () => {
-    prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(11));
+    nextCounts[REVIEWER_COUNTER] = 11;
 
     const response = await askForLink({ email: "jane@client.example" });
 
@@ -187,8 +199,30 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
     expect(inngestDouble.send).not.toHaveBeenCalled();
   });
 
-  it("accepts the tenth request of the hour", async () => {
-    prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(10));
+  it("leaves the Project's counter alone when the Reviewer's refuses", async () => {
+    nextCounts[REVIEWER_COUNTER] = 11;
+
+    await askForLink({ email: "jane@client.example" });
+
+    expect(chargedKeys()).toEqual([REVIEWER_COUNTER]);
+  });
+
+  it("refuses the hundred and first request of the hour for the Project in the rate-limit shape and stores nothing", async () => {
+    nextCounts[PROJECT_COUNTER] = 101;
+
+    const response = await askForLink({ email: "jane@client.example" });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).not.toBeNull();
+    expect(response.headers.get("X-RateLimit-Limit")).toBe("100");
+    expect(await response.json()).toMatchObject({ code: "rate_limited" });
+    expect(reviewer.pendingEmail).toBeNull();
+    expect(inngestDouble.send).not.toHaveBeenCalled();
+  });
+
+  it("accepts the tenth request of the hour for the Reviewer and the hundredth for the Project", async () => {
+    nextCounts[REVIEWER_COUNTER] = 10;
+    nextCounts[PROJECT_COUNTER] = 100;
 
     const response = await askForLink({ email: "jane@client.example" });
 

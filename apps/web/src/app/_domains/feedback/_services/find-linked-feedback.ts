@@ -25,6 +25,7 @@ export async function findLinkedFeedback(
     // Only what the Feedback page shows, plus what decides the link is live.
     select: {
       id: true,
+      projectId: true,
       videoId: true,
       origin: true,
       status: true,
@@ -72,6 +73,7 @@ export async function findLinkedFeedback(
   return {
     id: feedback.id,
     reviewerId: feedback.reviewer.id,
+    projectId: feedback.projectId,
     organizationName: feedback.project.organization.name,
     projectDomain: feedback.project.domain,
     emailCard: buildReviewerEmailCard(feedback),

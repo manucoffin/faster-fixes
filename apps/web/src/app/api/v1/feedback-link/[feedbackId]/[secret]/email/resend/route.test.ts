@@ -37,6 +37,7 @@ let reviewer: Row;
 function storedFeedback(id: string): Row {
   return {
     id,
+    projectId: "project_1",
     videoId: null,
     origin: "widget",
     status: "new",
@@ -147,16 +148,30 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/resend", () => {
     );
   });
 
-  it("counts against the Reviewer's confirmation requests", async () => {
+  it("counts against the Reviewer's and the Project's confirmation requests", async () => {
     await act();
 
     expect(chargedKeys()).toEqual([
       `v1:reviewer-email-confirmation:${REVIEWER_ID}`,
+      "v1:reviewer-email-confirmation:project:project_1",
     ]);
   });
 
   it("refuses the eleventh request of the hour in the rate-limit shape and sends nothing", async () => {
     prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(11));
+
+    const response = await act();
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ code: "rate_limited" });
+    expect(reviewer.pendingEmailRequestedAt).toEqual(REQUESTED_AT);
+    expect(inngestDouble.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses the hundred and first request of the hour for the Project and sends nothing", async () => {
+    prismaDouble.$queryRaw
+      .mockResolvedValueOnce(rateLimitRow(1))
+      .mockResolvedValueOnce(rateLimitRow(101));
 
     const response = await act();
 

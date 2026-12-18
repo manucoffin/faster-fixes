@@ -25,18 +25,29 @@ const LINK_GENERATION = "generation_1";
  * database knows the Feedback only: reading or charging the Email ceiling
  * would throw.
  */
+type FakeHolder = {
+  id: string;
+  videoId: string | null;
+  email: string;
+  isActive: boolean;
+};
+
 function fakeWorld({
   feedback = {},
   reviewer = {},
+  otherReviewers = [],
 }: {
   feedback?: Partial<FakeFeedback> | null;
   reviewer?: Partial<FakeReviewer>;
+  /** The other Reviewers of the Project, active or not. */
+  otherReviewers?: FakeHolder[];
 } = {}) {
   const row =
     feedback === null
       ? null
       : {
           id: "feedback_1",
+          projectId: "project_1",
           videoId: null,
           origin: "widget",
           ...feedback,
@@ -56,6 +67,27 @@ function fakeWorld({
 
   const db = {
     feedback: { findUnique: vi.fn().mockResolvedValue(row) },
+    reviewer: {
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: {
+            projectId: string;
+            videoId: null;
+            email: string;
+            id: { not: string };
+          };
+        }) =>
+          otherReviewers.find(
+            (other) =>
+              where.projectId === "project_1" &&
+              other.videoId === where.videoId &&
+              other.email === where.email &&
+              other.id !== where.id.not,
+          ) ?? null,
+      ),
+    },
   } as unknown as FakeDb;
 
   const sent: MailOptions[] = [];
@@ -178,5 +210,47 @@ describe("sendReviewerEmailConfirmation", () => {
 
     expect(result.sent).toBe(false);
     expect(world.sent).toEqual([]);
+  });
+
+  it.each([
+    ["an active", true],
+    ["a deactivated", false],
+  ])(
+    "sends nothing for an address %s Widget Reviewer of the Project holds",
+    async (_, isActive) => {
+      const world = fakeWorld({
+        otherReviewers: [
+          {
+            id: "reviewer_2",
+            videoId: null,
+            email: "marie@example.com",
+            isActive,
+          },
+        ],
+      });
+
+      const result = await send(world);
+
+      expect(result).toEqual({ sent: false, reason: "address_taken" });
+      expect(world.sent).toEqual([]);
+    },
+  );
+
+  it("still sends when only a Reviewer of a Video holds the address", async () => {
+    const world = fakeWorld({
+      otherReviewers: [
+        {
+          id: "reviewer_2",
+          videoId: "video_1",
+          email: "marie@example.com",
+          isActive: true,
+        },
+      ],
+    });
+
+    const result = await send(world);
+
+    expect(result).toEqual({ sent: true });
+    expect(world.sent).toHaveLength(1);
   });
 });

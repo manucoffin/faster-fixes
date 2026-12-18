@@ -4,10 +4,10 @@
  * API and not in the OpenAPI document.
  */
 
+import { chargeReviewerEmailConfirmationCounter } from "@/app/_domains/feedback/_services/charge-reviewer-email-confirmation-counter";
 import { findLinkedFeedback } from "@/app/_domains/feedback/_services/find-linked-feedback";
 import { resendReviewerEmailConfirmation } from "@/app/_domains/feedback/_services/resend-reviewer-email-confirmation";
 import { NotFoundError } from "@/server/errors/domain-errors";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -28,12 +28,9 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
   const feedback = await findLinkedFeedback({ feedbackId, secret });
   if (!feedback) return feedbackLinkNotFound();
 
-  // The counter of asking for a link: "Send again" has none of its own.
-  const rateLimit = await checkRateLimit(
-    feedback.reviewerId,
-    "reviewer-email-confirmation",
-  );
-  if (!rateLimit.allowed) return feedbackLinkRateLimitResponse(rateLimit);
+  // The counters of asking for a link: "Send again" has none of its own.
+  const refused = await chargeReviewerEmailConfirmationCounter(feedback);
+  if (refused) return feedbackLinkRateLimitResponse(refused);
 
   try {
     await resendReviewerEmailConfirmation({

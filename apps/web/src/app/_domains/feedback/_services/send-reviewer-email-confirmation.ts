@@ -17,7 +17,10 @@ import { buildFeedbackLinkUrl } from "../_helpers/feedback-link";
 /**
  * Sends the confirmation email of the address a Reviewer is awaiting, with a
  * link to the Feedback page it was asked from. Reads the address now, so an
- * address cancelled or confirmed since the request sends nothing. It carries
+ * address cancelled or confirmed since the request sends nothing. An address
+ * another Widget Reviewer of the Project holds, deactivated ones included,
+ * sends nothing either: the request answered as for any address, so the page
+ * never reveals that it exists. It carries
  * no Stop link and no `List-Unsubscribe` header, and is outside the Email
  * ceiling: it counts no unit and leaves when the ceiling is reached.
  */
@@ -30,6 +33,7 @@ export async function sendReviewerEmailConfirmation(
     where: { id: feedbackId },
     select: {
       id: true,
+      projectId: true,
       videoId: true,
       origin: true,
       reviewer: {
@@ -60,6 +64,16 @@ export async function sendReviewerEmailConfirmation(
   // Only a page Feedback has a Feedback page to come back to.
   if (feedback.videoId !== null || feedback.origin === "import") {
     return { sent: false, reason: "no_feedback_page" } as const;
+  }
+
+  if (
+    await isEmailHeldByAnotherWidgetReviewer(db, {
+      projectId: feedback.projectId,
+      reviewerId: reviewer.id,
+      email: reviewer.pendingEmail,
+    })
+  ) {
+    return { sent: false, reason: "address_taken" } as const;
   }
 
   const confirmationLink = withEmailConfirmation(
@@ -94,6 +108,21 @@ export async function sendReviewerEmailConfirmation(
   });
 
   return { sent: true } as const;
+}
+
+async function isEmailHeldByAnotherWidgetReviewer(
+  db: typeof prisma,
+  {
+    projectId,
+    reviewerId,
+    email,
+  }: { projectId: string; reviewerId: string; email: string },
+) {
+  const holder = await db.reviewer.findFirst({
+    where: { projectId, videoId: null, email, id: { not: reviewerId } },
+    select: { id: true },
+  });
+  return holder !== null;
 }
 
 export type SendReviewerEmailConfirmationOutput = Awaited<
