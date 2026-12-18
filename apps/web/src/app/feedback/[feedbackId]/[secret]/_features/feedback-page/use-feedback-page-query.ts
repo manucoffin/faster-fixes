@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 
 /** A refusal of the Feedback page's route, carrying its code. */
@@ -19,9 +19,14 @@ export class FeedbackPageRequestError extends Error {
 async function fetchFeedbackPage(
   feedbackId: string,
   secret: string,
+  confirmation: string | null,
 ): Promise<FeedbackPageData | null> {
+  const query =
+    confirmation === null
+      ? ""
+      : `?${new URLSearchParams({ confirm: confirmation }).toString()}`;
   const response = await fetch(
-    `/api/v1/feedback-link/${encodeURIComponent(feedbackId)}/${encodeURIComponent(secret)}`,
+    `/api/v1/feedback-link/${encodeURIComponent(feedbackId)}/${encodeURIComponent(secret)}${query}`,
     { cache: "no-store" },
   );
 
@@ -36,10 +41,20 @@ async function fetchFeedbackPage(
   );
 }
 
-export function useFeedbackPageQuery(feedbackId: string, secret: string) {
+/**
+ * `confirmation` is the secret of a confirmation email the page was opened
+ * from: the read then says which address it would confirm.
+ */
+export function useFeedbackPageQuery(
+  feedbackId: string,
+  secret: string,
+  confirmation: string | null,
+) {
   return useQuery({
-    queryKey: ["feedback-page", feedbackId, secret],
-    queryFn: () => fetchFeedbackPage(feedbackId, secret),
+    queryKey: ["feedback-page", feedbackId, secret, confirmation],
+    queryFn: () => fetchFeedbackPage(feedbackId, secret, confirmation),
+    // Dropping the confirmation secret reads the page again: keep showing it.
+    placeholderData: keepPreviousData,
     // A refused read is final for the hour: retrying only spends the limit.
     retry: false,
     refetchOnWindowFocus: false,

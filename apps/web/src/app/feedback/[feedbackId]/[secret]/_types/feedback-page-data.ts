@@ -22,4 +22,9 @@ export type FeedbackPageData = {
     attachments: AttachmentLink[];
   }[];
   emailCard: ReviewerEmailCard;
+  /**
+   * The page was opened from a confirmation email: the address its secret
+   * would confirm, or `invalid` when the link no longer works. Null without.
+   */
+  emailConfirmation: { email: string } | "invalid" | null;
 };

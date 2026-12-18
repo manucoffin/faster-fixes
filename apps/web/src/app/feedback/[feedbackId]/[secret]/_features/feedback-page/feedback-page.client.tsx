@@ -12,12 +12,15 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FeedbackLinkNotFound } from "../../../../_components/feedback-link-not-found";
 import { getFeedbackSiteLink } from "../../_helpers/feedback-site-link";
 import type { FeedbackPageData } from "../../_types/feedback-page-data";
 import { FeedbackPageReplyForm } from "./feedback-page-reply-form.client";
-import { ReviewerEmailCard } from "./reviewer-email-card.client";
+import {
+  type ConfirmationNotice,
+  ReviewerEmailCard,
+} from "./reviewer-email-card.client";
 import {
   FeedbackPageRequestError,
   useFeedbackPageQuery,
@@ -26,10 +29,31 @@ import {
 type FeedbackPageProps = {
   feedbackId: string;
   secret: string;
+  /** The secret of the confirmation email the page was opened from. */
+  confirmation: string | null;
 };
 
-export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
-  const feedbackPageQuery = useFeedbackPageQuery(feedbackId, secret);
+export function FeedbackPage({
+  feedbackId,
+  secret,
+  confirmation: initialConfirmation,
+}: FeedbackPageProps) {
+  const [confirmation, setConfirmation] = useState(initialConfirmation);
+  const [confirmationNotice, setConfirmationNotice] =
+    useState<ConfirmationNotice>(null);
+  const feedbackPageQuery = useFeedbackPageQuery(
+    feedbackId,
+    secret,
+    confirmation,
+  );
+
+  // Once used, the confirmation secret leaves the address bar, and the page
+  // reads itself again without it.
+  function endConfirmation(notice: NonNullable<ConfirmationNotice>) {
+    setConfirmationNotice(notice);
+    setConfirmation(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }
 
   return matchQueryStatus(feedbackPageQuery, {
     Loading: (
@@ -62,6 +86,13 @@ export function FeedbackPage({ feedbackId, secret }: FeedbackPageProps) {
         data={data}
         feedbackId={feedbackId}
         secret={secret}
+        confirmation={confirmation}
+        confirmationNotice={
+          data.emailConfirmation === "invalid"
+            ? { kind: "link-dead" }
+            : confirmationNotice
+        }
+        onConfirmationEnded={endConfirmation}
       />
     ),
   });
@@ -71,12 +102,18 @@ type FeedbackPageContentProps = {
   data: FeedbackPageData;
   feedbackId: string;
   secret: string;
+  confirmation: string | null;
+  confirmationNotice: ConfirmationNotice;
+  onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
 };
 
 function FeedbackPageContent({
   data,
   feedbackId,
   secret,
+  confirmation,
+  confirmationNotice,
+  onConfirmationEnded,
 }: FeedbackPageContentProps) {
   const { feedback } = data;
   const siteLink = feedback.pageUrl
@@ -135,6 +172,15 @@ function FeedbackPageContent({
         feedbackId={feedbackId}
         secret={secret}
         card={data.emailCard}
+        confirmation={
+          confirmation !== null &&
+          data.emailConfirmation !== null &&
+          data.emailConfirmation !== "invalid"
+            ? { secret: confirmation, email: data.emailConfirmation.email }
+            : null
+        }
+        confirmationNotice={confirmationNotice}
+        onConfirmationEnded={onConfirmationEnded}
         organizationName={data.organization.name}
         projectDomain={data.project.domain}
       />

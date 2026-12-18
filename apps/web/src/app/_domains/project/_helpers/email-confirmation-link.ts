@@ -52,3 +52,38 @@ export function withEmailConfirmation(
   const separator = pageUrl.includes("?") ? "&" : "?";
   return `${pageUrl}${separator}${EMAIL_CONFIRMATION_PARAM}=${signEmailConfirmation(parts)}`;
 }
+
+/** How long a confirmation link works, from the last request for its address. */
+export const EMAIL_CONFIRMATION_LIFETIME_MS = 7 * 24 * 3_600_000;
+
+type AwaitingConfirmation = {
+  id: string;
+  pendingEmail: string | null;
+  pendingEmailRequestedAt: Date | null;
+};
+
+/**
+ * The address a confirmation secret confirms, or null when the link no longer
+ * works: malformed, for an address no longer awaiting, or older than 7 days.
+ * The caller never learns which.
+ */
+export function getConfirmableEmail(
+  secret: string,
+  reviewer: AwaitingConfirmation,
+  now: Date,
+) {
+  const { pendingEmail, pendingEmailRequestedAt } = reviewer;
+  if (pendingEmail === null || pendingEmailRequestedAt === null) return null;
+  if (
+    now.getTime() - pendingEmailRequestedAt.getTime() >=
+    EMAIL_CONFIRMATION_LIFETIME_MS
+  ) {
+    return null;
+  }
+  return isEmailConfirmationSecretValid(secret, {
+    reviewerId: reviewer.id,
+    pendingEmail,
+  })
+    ? pendingEmail
+    : null;
+}

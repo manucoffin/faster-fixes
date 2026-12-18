@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaDouble = {
   feedback: { findUnique: vi.fn() },
+  // Read-only: the double has no write, so a read that wrote would throw.
+  reviewer: { findUnique: vi.fn() },
   $queryRaw: vi.fn(),
 };
 
@@ -19,6 +21,7 @@ vi.mock("@/server/storage", () => ({ createStorage: () => storageDouble }));
 const { GET } = await import("./route");
 const { signFeedbackLink } =
   await import("@/app/_domains/feedback/_helpers/feedback-link");
+const { withEmailConfirmation } = await import("@/app/_domains/project");
 
 const FEEDBACK_ID = "feedback_1";
 const REVIEWER_ID = "reviewer_1";
@@ -111,10 +114,14 @@ function validSecret(overrides: Partial<Record<string, string>> = {}) {
   });
 }
 
-function readFeedbackPage(secret = validSecret(), feedbackId = FEEDBACK_ID) {
+function readFeedbackPage(
+  secret = validSecret(),
+  feedbackId = FEEDBACK_ID,
+  query = "",
+) {
   return GET(
     new NextRequest(
-      `https://app.test/api/v1/feedback-link/${feedbackId}/${secret}`,
+      `https://app.test/api/v1/feedback-link/${feedbackId}/${secret}${query}`,
     ),
     { params: Promise.resolve({ feedbackId, secret }) },
   );
@@ -185,7 +192,64 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
         addedByOrganization: false,
         sendsEmails: true,
       },
+      emailConfirmation: null,
     });
+  });
+
+  it("opened from a confirmation email, names the address to confirm and confirms nothing", async () => {
+    const awaiting = {
+      id: REVIEWER_ID,
+      pendingEmail: "jane@client.example",
+      pendingEmailRequestedAt: new Date(Date.now() - 3_600_000),
+    };
+    prismaDouble.reviewer.findUnique.mockResolvedValue(awaiting);
+    const confirm = new URL(
+      withEmailConfirmation("https://app.test/p", {
+        reviewerId: REVIEWER_ID,
+        pendingEmail: "jane@client.example",
+      }),
+    ).search;
+
+    const response = await readFeedbackPage(
+      validSecret(),
+      FEEDBACK_ID,
+      confirm,
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { emailConfirmation: unknown })
+        .emailConfirmation,
+    ).toEqual({ email: "jane@client.example" });
+  });
+
+  it("answers a dead confirmation secret with `invalid` and the page as usual", async () => {
+    prismaDouble.reviewer.findUnique.mockResolvedValue({
+      id: REVIEWER_ID,
+      pendingEmail: "jane@client.example",
+      pendingEmailRequestedAt: new Date(Date.now() - 8 * 24 * 3_600_000),
+    });
+    const confirm = new URL(
+      withEmailConfirmation("https://app.test/p", {
+        reviewerId: REVIEWER_ID,
+        pendingEmail: "jane@client.example",
+      }),
+    ).search;
+
+    const expired = await readFeedbackPage(validSecret(), FEEDBACK_ID, confirm);
+    const malformed = await readFeedbackPage(
+      validSecret(),
+      FEEDBACK_ID,
+      "?confirm=nope",
+    );
+
+    for (const response of [expired, malformed]) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        emailConfirmation: "invalid",
+        emailCard: { state: "asked" },
+      });
+    }
   });
 
   it("shows the Replies by email card Waiting once an address awaits confirmation", async () => {

@@ -27,6 +27,18 @@ export function feedbackLinkNotFound(): NextResponse {
   return feedbackLinkError("This link no longer works.", "link_not_found", 404);
 }
 
+/**
+ * A confirmation secret that no longer confirms anything: malformed, expired,
+ * superseded, cancelled or for an address taken meanwhile. One answer for all.
+ */
+export function feedbackLinkConfirmationDead(): NextResponse {
+  return feedbackLinkError(
+    "This confirmation link no longer works. Enter your address again.",
+    "confirmation_link_dead",
+    410,
+  );
+}
+
 /** A body the route's schema refused, answered with the first issue's message. */
 export function feedbackLinkInvalidRequest(error: z.ZodError): NextResponse {
   return feedbackLinkError(
