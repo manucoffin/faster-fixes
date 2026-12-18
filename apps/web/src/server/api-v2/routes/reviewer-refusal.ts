@@ -38,7 +38,7 @@ export function rethrowReviewerRefusal(
       status: 400,
       code: error.reason,
       detail:
-        "The name and email address of a `video` or `import` Reviewer cannot be changed. Only `active` can.",
+        "The name of a `video` or `import` Reviewer cannot be changed, and no `email` can be set for them. The address of a `video` Reviewer can be removed with `email: null`.",
       errors: error.fields.map((field) => ({
         pointer: `#/${field}`,
         code: error.reason,

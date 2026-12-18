@@ -34,7 +34,7 @@ const ReviewerUpdateSchema = z
       .optional()
       .openapi({
         description:
-          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project. Nothing is sent to it. Refused for a `video` or an `import` Reviewer.",
+          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project. Nothing is sent to it. It replaces an address the Reviewer set themself, and one they were still confirming. A `video` Reviewer sets their address themself: `null` removes it, any other value is refused. Refused for an `import` Reviewer.",
         example: "dana@client.com",
       }),
     active: z.boolean().optional().openapi({
@@ -55,7 +55,7 @@ export const updateReviewerRoute = createApiV2Route({
   tags: ["Reviewer"],
   summary: "Update a Reviewer",
   description:
-    "Changes a Reviewer with a JSON Merge Patch and returns them whole: a field absent from the body is left unchanged, and an empty body changes nothing. The patch applies as a whole or not at all, so a refused address leaves the name as it was. Nothing is sent, and neither the Reviewer link nor the Feedback links change. The name and the address of a `video` or an `import` Reviewer cannot be changed; `active` can. A Reviewer of a Project the token does not cover answers `404`. `application/json` is accepted as well.",
+    "Changes a Reviewer with a JSON Merge Patch and returns them whole: a field absent from the body is left unchanged, and an empty body changes nothing. The patch applies as a whole or not at all, so a refused address leaves the name as it was. Nothing is sent, and neither the Reviewer link nor the Feedback links change. The name of a `video` or an `import` Reviewer cannot be changed, nor an address set for them; the address of a `video` Reviewer can be removed, and `active` can change for both. A Reviewer of a Project the token does not cover answers `404`. `application/json` is accepted as well.",
   scopes: ["reviewers:write"],
   request: {
     params: z.object({
@@ -91,7 +91,7 @@ export const updateReviewerRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field such as `project`, `null` on `name` or `active`, a blank `name`, or an `email` that is not an address (`validation_failed`). Or `name` or `email` is sent for a `video` or an `import` Reviewer (`reviewer_not_editable`). Each faulty field is pointed at in `errors`.",
+        "The body is invalid: an unknown field such as `project`, `null` on `name` or `active`, a blank `name`, or an `email` that is not an address (`validation_failed`). Or `name` is sent for a `video` or an `import` Reviewer, or an `email` other than `null` (`reviewer_not_editable`). Each faulty field is pointed at in `errors`.",
       content: problemContent,
     },
     401: {

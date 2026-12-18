@@ -415,6 +415,10 @@ type ReviewerRowOverrides = {
   withEncryptedToken?: boolean;
   /** Whether `email` used the Stop link. */
   emailsStopped?: boolean;
+  /** An address the Reviewer typed on the card and has not confirmed. */
+  pendingEmail?: string | null;
+  /** When the Reviewer confirmed `email` themself; `null` → set by the team. */
+  emailConfirmedAt?: string | null;
   createdAt?: string;
   /** Omitted → the creation instant. */
   updatedAt?: string;
@@ -452,6 +456,8 @@ export function reviewerRow(
     isActive = true,
     withEncryptedToken = true,
     emailsStopped = false,
+    pendingEmail = null,
+    emailConfirmedAt = null,
     createdAt = "2026-10-20T09:00:00.000Z",
     updatedAt,
   }: ReviewerRowOverrides = {},
@@ -472,6 +478,9 @@ export function reviewerRow(
     email,
     stoppedEmailFingerprints:
       emailsStopped && email ? [fingerprintReviewerEmail(email)] : [],
+    pendingEmail,
+    pendingEmailRequestedAt: pendingEmail ? new Date(createdAt) : null,
+    emailConfirmedAt: emailConfirmedAt ? new Date(emailConfirmedAt) : null,
     invitedAt: null as Date | null,
     invitedLinkGeneration: null,
     createdAt: new Date(createdAt),

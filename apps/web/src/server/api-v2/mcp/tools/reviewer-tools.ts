@@ -64,7 +64,7 @@ const emailInput = z
   .email()
   .transform((email) => email.toLowerCase())
   .describe(
-    "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project.",
+    "The address the Invite email and the Reviewer notifications go to, stored in lower case. Unique among the Reviewers of the Project. The Reviewer may also set it themself, and it is published once they confirmed it.",
   );
 
 const sendInviteInput = z.boolean().default(false);
@@ -185,7 +185,7 @@ export const updateReviewerTool = defineMcpTool({
   description: [
     "Renames a Reviewer, changes or removes their address, deactivates or restores them. Only the arguments sent change, and nothing is sent to the Reviewer.",
     "A deactivated Reviewer keeps their Feedback, but their link stops working until they are restored with the same link.",
-    "The name and address of a `video` or `import` Reviewer cannot be changed. Answers the Reviewer as JSON, without their link.",
+    "The name of a `video` or `import` Reviewer cannot be changed, nor an address set for them; the address of a `video` Reviewer can be removed with `email: null`. Answers the Reviewer as JSON, without their link.",
   ].join(" "),
   operation: updateReviewerRoute,
   hints: {},
@@ -197,7 +197,7 @@ export const updateReviewerTool = defineMcpTool({
         .nullable()
         .optional()
         .describe(
-          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project.",
+          "The address the Invite email and the Reviewer notifications go to, stored in lower case; `null` removes it. Unique among the Reviewers of the Project. Replaces an address the Reviewer set themself, and one they were still confirming.",
         ),
       active: z
         .boolean()

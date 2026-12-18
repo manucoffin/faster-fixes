@@ -39,19 +39,25 @@ export async function updateReviewer(
 
   await authorizeReviewerWrite(db, reviewer.projectId, writer);
 
+  const address =
+    email === undefined ? undefined : normalizeReviewerEmail(email);
+
   // A Video's browser claimed the name, and the next import finds its
-  // Reviewer by name: neither holds a person to write to. Both can be
-  // deactivated and restored.
+  // Reviewer by name: neither holds a person a Member may write to. A
+  // Reviewer of a Video sets their address themself, so a Member may only
+  // remove it, to honour an erasure request. Both can be deactivated and
+  // restored.
   if (reviewer.createdVia === "video" || reviewer.createdVia === "import") {
+    const refusesAddress =
+      address !== undefined &&
+      (reviewer.createdVia === "import" || address !== null);
     const fields = [
       ...(name === undefined ? [] : (["name"] as const)),
-      ...(email === undefined ? [] : (["email"] as const)),
+      ...(refusesAddress ? (["email"] as const) : []),
     ];
     if (fields.length > 0) throw new ReviewerNotEditableError(fields);
   }
 
-  const address =
-    email === undefined ? undefined : normalizeReviewerEmail(email);
   if (address) {
     await requireFreeReviewerEmail(db, {
       projectId: reviewer.projectId,
@@ -72,7 +78,21 @@ export async function updateReviewer(
 
   const updated = await db.reviewer.update({
     where: { id: reviewerId },
-    data: { name, email: address, isActive: active },
+    data: {
+      name,
+      isActive: active,
+      // The team has the last word: its write of the address replaces what
+      // the Reviewer was confirming, which kills their confirmation link, and
+      // the address is no longer one the Reviewer confirmed.
+      ...(address === undefined
+        ? {}
+        : {
+            email: address,
+            pendingEmail: null,
+            pendingEmailRequestedAt: null,
+            emailConfirmedAt: null,
+          }),
+    },
     select: reviewerReadSelect,
   });
 

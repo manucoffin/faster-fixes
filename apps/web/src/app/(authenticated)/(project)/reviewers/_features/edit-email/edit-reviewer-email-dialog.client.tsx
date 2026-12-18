@@ -86,7 +86,8 @@ export function EditReviewerEmailDialog({
           <DialogTitle>Edit email address</DialogTitle>
           <DialogDescription>
             The address of <span className="font-medium">{reviewerName}</span>.
-            Clear the field to remove it. Nothing is sent when it changes.
+            Clear the field to remove it. Nothing is sent when it changes, and
+            it replaces any address the reviewer set themself.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
