@@ -1,4 +1,5 @@
 import { resolveOrganizationPlan } from "@/server/auth/subscription";
+import { isCloud } from "@/utils/environment/env";
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
@@ -9,8 +10,9 @@ function ceiling(limit: number, used: number) {
 
 /**
  * The Organization with its Plan and the Plan's ceilings, each with what is
- * used: the Projects and the Members. Off the cloud no ceiling applies, so
- * every `limit` is `null`.
+ * used: the Projects and the Members, and the Open origins a Project may
+ * hold, which has no `used` since it applies to each Project. Off the cloud
+ * no ceiling applies, so every `limit` is `null`.
  */
 export async function getOrganizationCeilings(
   organizationId: string,
@@ -33,6 +35,10 @@ export async function getOrganizationCeilings(
     planName: plan.planName,
     projects: ceiling(plan.limits.projects, projects),
     members: ceiling(plan.limits.seats, members),
+    // The self-hosted plan reports Agency, whose ceiling is a cloud one.
+    openOriginsPerProject: {
+      limit: isCloud() ? plan.limits.openOriginsPerProject : null,
+    },
   };
 }
 

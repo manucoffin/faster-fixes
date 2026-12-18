@@ -45,6 +45,7 @@ import { remindApiV1Callers } from "@/app/_domains/organization/_services/remind
 import { purgeExpiredIdempotencyKeys } from "@/app/_domains/organization/_services/purge-expired-idempotency-keys.inngest";
 import { purgeEndedMcpConnections } from "@/app/_domains/integration/_services/purge-ended-mcp-connections.inngest";
 import { purgeExpiredEmailCeilingUnits } from "@/app/_domains/subscription/_services/purge-expired-email-ceiling-units.inngest";
+import { purgeExpiredOpenOriginAddressCounters } from "@/app/_domains/project/_services/purge-expired-open-origin-address-counters.inngest";
 import { serve } from "inngest/next";
 
 // Required by v4 checkpointing: client maxRuntime ("50s") must sit below this.
@@ -98,6 +99,7 @@ export const { GET, POST, PUT } = serve({
     purgeExpiredIdempotencyKeys,
     remindApiV1Callers,
     purgeExpiredEmailCeilingUnits,
+    purgeExpiredOpenOriginAddressCounters,
     purgeEndedMcpConnections,
   ],
 });

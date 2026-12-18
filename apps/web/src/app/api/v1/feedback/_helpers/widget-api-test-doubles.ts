@@ -26,6 +26,9 @@ export const ALLOWED_ORIGIN = "https://client.test";
 /** An Extra origin of the Project, on another domain than its own. */
 export const EXTRA_ORIGIN_HOST = "client-preview.vercel.app";
 export const EXTRA_ORIGIN = `https://${EXTRA_ORIGIN_HOST}`;
+/** An Open origin, inside the Project's domain. */
+export const OPEN_ORIGIN_HOST = "staging.client.test";
+export const OPEN_ORIGIN = `https://${OPEN_ORIGIN_HOST}`;
 export const REVIEWER_ID = "reviewer_1";
 export const REVIEWER_NAME = "Dana";
 export const REVIEWER_TOKEN = "reviewer_token_characterization";
@@ -44,17 +47,35 @@ export function projectRow(overrides: Record<string, unknown> = {}) {
     extraOrigins: [EXTRA_ORIGIN_HOST],
     sharedReview: true,
     widgetConfig: null,
+    openOrigins: [],
     ...overrides,
   };
 }
 
-export function reviewerRow() {
+export function reviewerRow(overrides: Record<string, unknown> = {}) {
   return {
     id: REVIEWER_ID,
     projectId: PROJECT_ID,
     name: REVIEWER_NAME,
     isActive: true,
+    createdVia: "member",
+    tokenEncrypted: "encrypted_reviewer_token",
+    ...overrides,
   };
+}
+
+/**
+ * A Reviewer born on an Open origin whose token their browser made, nobody
+ * having used "New link" for them.
+ */
+export function browserHeldReviewerRow(
+  overrides: Record<string, unknown> = {},
+) {
+  return reviewerRow({
+    createdVia: "open_origin",
+    tokenEncrypted: null,
+    ...overrides,
+  });
 }
 
 /** A stored Feedback, as the edit and delete routes read it back. */
@@ -94,7 +115,7 @@ export function subscriptionRow(overrides: Record<string, unknown> = {}) {
 
 export const widgetApiPrisma = {
   project: { findFirst: vi.fn() },
-  reviewer: { findFirst: vi.fn() },
+  reviewer: { findFirst: vi.fn(), create: vi.fn() },
   subscription: { findFirst: vi.fn() },
   asset: { findMany: vi.fn(), deleteMany: vi.fn() },
   attachment: {
@@ -382,6 +403,9 @@ export function resetWidgetApiDoubles() {
   });
   widgetApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
+  // The counters per address of an Open origin are keyed by a hash under a
+  // key derived from the auth secret.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
   inngestSendDouble.mockResolvedValue(undefined);
@@ -404,8 +428,52 @@ function rateLimitRow(count: number, windowStartOffsetMs: number) {
   return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
 }
 
+/**
+ * The rate limit rows the database double holds, by key, as the limiter's
+ * upsert leaves them: a fixed window anchored at its first request.
+ */
+export const rateLimitTable = new Map<
+  string,
+  { count: number; lastRequest: bigint }
+>();
+
+// The values `checkRateLimit` passes its upsert: id, key, now, then the
+// window's start twice and now again.
+function upsertRateLimitRow(
+  _query: TemplateStringsArray,
+  _id: string,
+  key: string,
+  now: bigint,
+  windowStart: bigint,
+) {
+  const row = rateLimitTable.get(key);
+  const next =
+    !row || row.lastRequest < windowStart
+      ? { count: 1, lastRequest: now }
+      : { count: row.count + 1, lastRequest: row.lastRequest };
+  rateLimitTable.set(key, next);
+  return Promise.resolve([next]);
+}
+
+/** Every counter starts empty and counts each charge in `rateLimitTable`. */
 export function allowRateLimit() {
-  widgetApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
+  rateLimitTable.clear();
+  widgetApiPrisma.$queryRaw.mockImplementation(upsertRateLimitRow);
+}
+
+/**
+ * Sets a counter of `rateLimitTable` to `count` charges, its window opened
+ * `windowStartOffsetMs` ago.
+ */
+export function fillRateLimit(
+  key: string,
+  count: number,
+  windowStartOffsetMs = 0,
+) {
+  rateLimitTable.set(key, {
+    count,
+    lastRequest: BigInt(Date.now() - windowStartOffsetMs),
+  });
 }
 
 /** Pushes the counter past any widget ceiling, 30 minutes into the window. */

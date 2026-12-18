@@ -68,6 +68,7 @@ describe("GET /api/v2/projects", () => {
       name: `Project ${OTHER_PROJECT_ID}`,
       domain: `https://${OTHER_PROJECT_ID}.example.com`,
       extra_origins: [],
+      open_origins: [],
       widget_enabled: true,
       shared_review: true,
       notify_reviewer_on_reply: true,

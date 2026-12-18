@@ -35,6 +35,7 @@ The response is `201` with the whole Project and a `Location` header:
   "name": "Marketing site",
   "domain": "acme.com",
   "extra_origins": [],
+  "open_origins": [],
   "widget_enabled": true,
   "shared_review": true,
   "notify_reviewer_on_reply": true,
@@ -48,7 +49,7 @@ Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry aft
 
 `domain` is accepted as a URL or a hostname and stored normalised, exactly as the dashboard stores it: lower case, without scheme, `www.`, port or path. A value that is not a valid hostname answers `400` `validation_failed` on `#/domain`. Two Projects of the Organization may share a domain.
 
-The Widget answers on the domain and its subdomains. For a preview or a staging site elsewhere, send [`extra_origins`](#extra-origins) too.
+The Widget answers on the domain and its subdomains. For a preview or a staging site elsewhere, send [`extra_origins`](#extra-origins) too, and [`open_origins`](#open-origins) where anyone may give Feedback without a link.
 
 ## Install the Widget
 
@@ -104,7 +105,7 @@ curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c
   -d '{ "widget_enabled": false }'
 ```
 
-`name`, `domain` and `extra_origins` are changed the same way. `id`, `public_id` and the two timestamps are read-only, and any other field answers `400`.
+`name`, `domain`, `extra_origins` and `open_origins` are changed the same way. `id`, `public_id` and the two timestamps are read-only, and any other field answers `400`.
 
 ## Extra origins
 
@@ -127,14 +128,15 @@ curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c
 
 ### Refused entries
 
-A faulty list answers `400` `validation_failed` and writes nothing. `errors` points at every faulty entry at once, by its index in the list sent:
+A faulty list, of Extra origins or of [Open origins](#open-origins), answers `400` `validation_failed` and writes nothing. `errors` points at every faulty entry at once, by its index in the list sent:
 
-| `code`               | When                                                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `invalid_host`       | Not a host, or more than one `*`. An IP address, a single label and `localhost` are refused too.                      |
-| `wildcard_too_broad` | The `*` is in the public suffix, as in `mysite.*`, or leaves nothing literal directly under it, as in `*.vercel.app`. |
-| `covered_by_domain`  | The `domain` or one of its subdomains already covers it.                                                              |
-| `too_big`            | The first entry past the ceiling of 3.                                                                                |
+| `code`                    | When                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `invalid_host`            | Not a host, or more than one `*`. An IP address, a single label and `localhost` are refused too.                      |
+| `wildcard_too_broad`      | The `*` is in the public suffix, as in `mysite.*`, or leaves nothing literal directly under it, as in `*.vercel.app`. |
+| `covered_by_domain`       | The `domain` or one of its subdomains already covers it.                                                              |
+| `too_big`                 | The first entry past the ceiling of 3.                                                                                |
+| `outside_allowed_origins` | An Open origin that is not inside the Allowed origins of the resulting Project.                                       |
 
 ```json
 {
@@ -154,6 +156,60 @@ A faulty list answers `400` `validation_failed` and writes nothing. `errors` poi
 }
 ```
 
+## Open origins
+
+`open_origins` lists the Allowed origins where anyone can give Feedback without a Reviewer link: the Widget shows to every visitor there, and each becomes a Reviewer at their first Feedback. See [Open origins](/docs/concepts/open-origins) for what a visitor sees and how to handle spam.
+
+The field is on every Project you read, `[]` by default. Send it when you create the Project, or replace it with `PATCH`, as `extra_origins`:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects/9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "open_origins": ["staging.acme.com", "mysite-git-*-myteam.vercel.app"] }'
+```
+
+- Each entry is written like an Extra origin, a host or a pattern with one `*`, and stored normalised with duplicates dropped, in the order sent.
+- **Each entry must fall inside the Allowed origins.** It is inside when the `domain` covers it, as `staging.acme.com` on a Project of `acme.com`, or when every host it matches is matched by one Extra origin: `mysite-git-*-myteam.vercel.app` is inside `mysite-*-myteam.vercel.app`. A pattern is never inside an exact host. Anything else answers `400` `validation_failed` with `outside_allowed_origins` on the entry: add the host to `extra_origins` first, in the same request if you like.
+- Subdomains are not implied: `acme.com` does not open `app.acme.com`. `localhost` cannot be written, so it is never open.
+- No pattern is refused for being wide. An Open origin is public whatever it matches, since a script outside a browser can send any `Origin`.
+- `[]` closes everything at once. Closing deletes nothing: reopen an origin and the people born there are recognised again.
+- A `PATCH` that only changes `extra_origins` does not check `open_origins`. Removing an Extra origin closes the Open origins it covered and leaves them in the list, returned as stored: an entry outside the Allowed origins opens nothing.
+
+Writing the field needs `projects:write` and a token that covers the Project, as every Project setting. The MCP server reads it and cannot write it: see [Tools](/docs/mcp/tools).
+
+### The Plan's ceiling per Project
+
+| Plan                              | Open origins per Project |
+| --------------------------------- | ------------------------ |
+| Free                              | 0                        |
+| Pro                               | 3                        |
+| Agency                            | 10                       |
+| [Self-hosted](/docs/self-hosting) | No ceiling               |
+
+`GET /organization` returns it as `open_origins_per_project`, `{ limit }`. A list is refused only when it adds an entry that is not already stored:
+
+- On Free, adding an entry answers `403` `plan_feature_unavailable`. Stored entries stay in the list, suspended: they open nothing until the Organization is back on a paid Plan.
+- A list that adds an entry and holds more than the ceiling answers `403` `plan_limit_reached` with `resource: "open_origins"`, `limit`, and `current`, the number the Project holds now. An Organization that moves from Agency to Pro with 10 Open origins keeps them all working, and can swap an entry only once the list fits within 3.
+- Removing entries is always allowed, on every Plan.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "The Plan allows 3 Open origins per Project and this one holds 2. A list that adds an entry must hold at most 3. Remove one or upgrade the Plan.",
+  "code": "plan_limit_reached",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "resource": "open_origins",
+  "limit": 3,
+  "current": 2
+}
+```
+
+Validation is reported before the Plan: a list with a faulty entry answers `400`, whatever the Plan. Nothing is written on any refusal.
+
 ## Change the domain
 
 A site that moves keeps its Project. Send the new `domain`: the Feedback, the Reviewers and their Feedback links stay as they are, and no Reviewer token is invalidated. A Reviewer link is built on the Project's current domain each time it is read, so the next link you read or send points at the new site. A Reviewer who already opened the Widget on the old site opens their new link once on the new one.
@@ -165,6 +221,8 @@ The Extra origins are kept. A new domain that covers one of them, such as `agenc
 ```json
 { "domain": "agency.com", "extra_origins": ["mysite-*-myteam.vercel.app"] }
 ```
+
+The Open origins are checked the same way. A new domain that leaves one of them outside the Allowed origins, such as `acme.org` while `staging.acme.com` is open, is refused with `outside_allowed_origins` on that entry. Send the new domain and the corrected `open_origins` together.
 
 ## Delete a Project
 

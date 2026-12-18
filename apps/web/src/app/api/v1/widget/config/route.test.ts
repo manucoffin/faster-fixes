@@ -10,12 +10,19 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  browserHeldReviewerRow,
   EXTRA_ORIGIN,
   EXTRA_ORIGIN_HOST,
   blockRateLimit,
+  fillRateLimit,
+  OPEN_ORIGIN,
+  OPEN_ORIGIN_HOST,
   ORGANIZATION_ID,
+  PROJECT_ID,
   projectRow,
+  rateLimitTable,
   resetWidgetApiDoubles,
+  reviewerRow,
   subscriptionRow,
   widgetApiPrisma,
   widgetRequest,
@@ -37,8 +44,16 @@ vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => ({
 }));
 
 const { GET } = await import("./route");
+const { rateLimitKey } = await import("@/server/rate-limit/check-rate-limit");
 
 const ROUTE_URL = "https://app.test/api/v1/widget/config";
+
+// What the config gained for Open origins, for the Reviewer of the default
+// token on the Project's own domain, which nothing opens.
+const CALLER_ON_A_CLOSED_ORIGIN = {
+  openOrigin: false,
+  reviewer: "accepted",
+};
 
 function configRequest(overrides = {}) {
   return widgetRequest(ROUTE_URL, { method: "GET", ...overrides });
@@ -157,6 +172,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
       conversationOffered: true,
+      ...CALLER_ON_A_CLOSED_ORIGIN,
     });
     expect(widgetApiPrisma.subscription.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { referenceId: ORGANIZATION_ID } }),
@@ -176,6 +192,8 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
       conversationOffered: true,
+      openOrigin: false,
+      reviewer: "unknown",
     });
     expect(widgetApiPrisma.reviewer.findFirst).not.toHaveBeenCalled();
   });
@@ -193,6 +211,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 180,
       attachmentsOffered: true,
       conversationOffered: true,
+      ...CALLER_ON_A_CLOSED_ORIGIN,
     });
   });
 
@@ -211,6 +230,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 60,
       attachmentsOffered: true,
       conversationOffered: true,
+      ...CALLER_ON_A_CLOSED_ORIGIN,
     });
   });
 
@@ -240,6 +260,7 @@ describe("GET /api/v1/widget/config", () => {
       narratedRecordingMaxDurationSeconds: 300,
       attachmentsOffered: true,
       conversationOffered: true,
+      ...CALLER_ON_A_CLOSED_ORIGIN,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
   });
@@ -365,6 +386,203 @@ describe("GET /api/v1/widget/config", () => {
     );
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("GET /api/v1/widget/config: who the caller is on its origin", () => {
+  type CallerFields = {
+    openOrigin: boolean;
+    sharedReview?: boolean;
+    reviewer: string;
+  };
+
+  async function readCaller(
+    overrides: Parameters<typeof configRequest>[0] = {},
+  ) {
+    const response = await GET(configRequest(overrides));
+    expect(response.status).toBe(200);
+    const { openOrigin, sharedReview, reviewer } =
+      (await response.json()) as CallerFields;
+    return { openOrigin, sharedReview, reviewer };
+  }
+
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+  });
+
+  describe("on an Open origin", () => {
+    const onOpenOrigin = { origin: OPEN_ORIGIN };
+
+    it("accepts a token somebody handed out, and tells Shared review", async () => {
+      await expect(readCaller(onOpenOrigin)).resolves.toEqual({
+        openOrigin: true,
+        sharedReview: true,
+        reviewer: "accepted",
+      });
+    });
+
+    it("accepts a browser-held token", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        browserHeldReviewerRow(),
+      );
+
+      await expect(readCaller(onOpenOrigin)).resolves.toMatchObject({
+        reviewer: "accepted",
+      });
+    });
+
+    it("says deactivated for a deactivated Reviewer", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        browserHeldReviewerRow({ isActive: false }),
+      );
+
+      await expect(readCaller(onOpenOrigin)).resolves.toMatchObject({
+        reviewer: "deactivated",
+      });
+    });
+
+    it("says unknown for a token nobody holds in the Project", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+
+      await expect(readCaller(onOpenOrigin)).resolves.toMatchObject({
+        openOrigin: true,
+        reviewer: "unknown",
+      });
+    });
+
+    it("tells Shared review off", async () => {
+      widgetApiPrisma.project.findFirst.mockResolvedValue(
+        projectRow({ openOrigins: [OPEN_ORIGIN_HOST], sharedReview: false }),
+      );
+
+      await expect(readCaller(onOpenOrigin)).resolves.toMatchObject({
+        sharedReview: false,
+      });
+    });
+  });
+
+  describe("on another Allowed origin", () => {
+    it("accepts a token somebody handed out, and tells no Shared review", async () => {
+      await expect(readCaller()).resolves.toEqual({
+        openOrigin: false,
+        sharedReview: undefined,
+        reviewer: "accepted",
+      });
+    });
+
+    it("says unknown for a browser-held token", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        browserHeldReviewerRow(),
+      );
+
+      await expect(readCaller()).resolves.toMatchObject({
+        reviewer: "unknown",
+      });
+    });
+
+    it("says deactivated for a deactivated Reviewer", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        reviewerRow({ isActive: false }),
+      );
+
+      await expect(readCaller()).resolves.toMatchObject({
+        reviewer: "deactivated",
+      });
+    });
+
+    it("says unknown for a token nobody holds in the Project", async () => {
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+
+      await expect(readCaller()).resolves.toMatchObject({
+        reviewer: "unknown",
+      });
+    });
+  });
+
+  describe("on an origin that closed", () => {
+    it("says unknown for the browser-held token of a Reviewer born there", async () => {
+      widgetApiPrisma.project.findFirst.mockResolvedValue(projectRow());
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        browserHeldReviewerRow(),
+      );
+
+      await expect(readCaller({ origin: OPEN_ORIGIN })).resolves.toEqual({
+        openOrigin: false,
+        sharedReview: undefined,
+        reviewer: "unknown",
+      });
+    });
+
+    it("says closed once the Plan moves to Free", async () => {
+      widgetApiPrisma.subscription.findFirst.mockResolvedValue(null);
+      widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+        browserHeldReviewerRow(),
+      );
+
+      await expect(readCaller({ origin: OPEN_ORIGIN })).resolves.toMatchObject({
+        openOrigin: false,
+        reviewer: "unknown",
+      });
+    });
+  });
+});
+
+describe("GET /api/v1/widget/config: the counter it charges", () => {
+  const OPEN_READS = rateLimitKey(PROJECT_ID, "open:read");
+  const READS = rateLimitKey(PROJECT_ID, "read");
+
+  beforeEach(() => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ openOrigins: [OPEN_ORIGIN_HOST] }),
+    );
+    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
+  });
+
+  it.each([
+    ["a browser-held token", () => browserHeldReviewerRow()],
+    ["an unknown token", () => null],
+    ["a deactivated Reviewer", () => reviewerRow({ isActive: false })],
+  ])("charges %s on an Open origin to the open reads", async (_case, row) => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(row());
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(OPEN_READS)?.count).toBe(1);
+    expect(rateLimitTable.has(READS)).toBe(false);
+  });
+
+  it("charges a token somebody handed out to `read`, on an Open origin too", async () => {
+    fillRateLimit(OPEN_READS, 1000);
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(READS)?.count).toBe(1);
+  });
+
+  it("charges any caller off an Open origin to `read`, as today", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+
+    const response = await GET(configRequest());
+
+    expect(response.status).toBe(200);
+    expect(rateLimitTable.get(READS)?.count).toBe(1);
+    expect(rateLimitTable.has(OPEN_READS)).toBe(false);
+  });
+
+  it("refuses a browser-held token past the open reads", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(
+      browserHeldReviewerRow(),
+    );
+    fillRateLimit(OPEN_READS, 1000);
+
+    const response = await GET(configRequest({ origin: OPEN_ORIGIN }));
+
+    expect(response.status).toBe(429);
   });
 });
 

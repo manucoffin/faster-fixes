@@ -1,7 +1,8 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
-import { resolveExtraOrigins } from "../_helpers/extra-origins";
+import { resolveProjectOrigins } from "../_helpers/open-origins";
+import { enforceOpenOriginsPlan } from "./_open-origins-plan";
 import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
 import { projectReadSelect, toProjectRead } from "./_project-read";
 
@@ -12,6 +13,8 @@ type UpdateProjectChanges = {
   domain?: string;
   /** As written: normalised and checked here, against the resulting domain. */
   extraOrigins?: string[];
+  /** As written: normalised and checked here, against the resulting Allowed origins. */
+  openOrigins?: string[];
   widgetEnabled?: boolean;
   sharedReview?: boolean;
   notifyReviewerOnReply?: boolean;
@@ -25,9 +28,14 @@ type UpdateProjectChanges = {
  * Feedback link stays valid. Nothing is sent and no Webhook event is
  * published.
  *
- * When `domain` or `extraOrigins` is given, the state they result in is
- * checked before anything is written: a new domain that covers a stored Extra
- * origin is refused on that entry, unless the corrected list comes with it.
+ * When `domain`, `extraOrigins` or `openOrigins` is given, the state they
+ * result in is checked before anything is written: a new domain that covers a
+ * stored Extra origin, or leaves a stored Open origin outside the Allowed
+ * origins, is refused on that entry, unless the corrected list comes with it.
+ * A patch that only changes `extraOrigins` does not check the Open origins:
+ * removing an Extra origin closes what it covered and keeps the list. Open
+ * origins are then held to the Plan's ceiling per Project, which refuses a
+ * list only when it adds an entry.
  */
 export async function updateProject(
   {
@@ -35,6 +43,7 @@ export async function updateProject(
     name,
     domain,
     extraOrigins,
+    openOrigins,
     widgetEnabled,
     sharedReview,
     notifyReviewerOnReply,
@@ -50,13 +59,22 @@ export async function updateProject(
     "Only owners and admins can change the Project settings.",
   );
 
+  const origins =
+    domain === undefined &&
+    extraOrigins === undefined &&
+    openOrigins === undefined
+      ? undefined
+      : await checkOrigins(db, projectId, {
+          domain,
+          extraOrigins,
+          openOrigins,
+        });
+
   const data = {
     name,
     domain,
-    extraOrigins:
-      domain === undefined && extraOrigins === undefined
-        ? undefined
-        : await checkExtraOrigins(db, projectId, domain, extraOrigins),
+    extraOrigins: origins?.extraOrigins,
+    openOrigins: origins?.openOrigins,
     sharedReview,
     notifyReviewerOnReply,
     notifyReviewerOnResolved,
@@ -99,27 +117,50 @@ export async function updateProject(
 }
 
 /**
- * The Extra origins to write once the patch applies, or `undefined` when it
- * leaves the stored list as it is. The stored domain and list fill in what the
- * patch leaves out, so a refusal on the stored list keeps its stored index.
+ * The Extra origins and Open origins to write once the patch applies, each
+ * `undefined` when the patch leaves the stored list as it is. The stored
+ * domain and lists fill in what the patch leaves out, so a refusal on a stored
+ * list keeps its stored index. The Plan is checked after validation.
  */
-async function checkExtraOrigins(
-  db: Pick<typeof prisma, "project">,
+async function checkOrigins(
+  db: typeof prisma,
   projectId: string,
-  domain: string | undefined,
-  extraOrigins: string[] | undefined,
+  patch: Pick<UpdateProjectChanges, "domain" | "extraOrigins" | "openOrigins">,
 ) {
   const stored = await db.project.findUnique({
     where: { id: projectId },
-    select: { domain: true, extraOrigins: true },
+    select: {
+      organizationId: true,
+      domain: true,
+      extraOrigins: true,
+      openOrigins: true,
+    },
   });
   if (!stored) throw new NotFoundError("Project not found.");
 
-  const resolved = resolveExtraOrigins(
-    domain ?? stored.domain,
-    extraOrigins ?? stored.extraOrigins,
-  );
-  return extraOrigins === undefined ? undefined : resolved;
+  const checksOpenOrigins =
+    patch.domain !== undefined || patch.openOrigins !== undefined;
+  const resolved = resolveProjectOrigins({
+    domain: patch.domain ?? stored.domain,
+    extraOrigins: patch.extraOrigins ?? stored.extraOrigins,
+    openOrigins: checksOpenOrigins
+      ? (patch.openOrigins ?? stored.openOrigins)
+      : undefined,
+  });
+  if (resolved.openOrigins && patch.openOrigins !== undefined) {
+    await enforceOpenOriginsPlan(
+      db,
+      stored.organizationId,
+      stored.openOrigins,
+      resolved.openOrigins,
+    );
+  }
+  return {
+    extraOrigins:
+      patch.extraOrigins === undefined ? undefined : resolved.extraOrigins,
+    openOrigins:
+      patch.openOrigins === undefined ? undefined : resolved.openOrigins,
+  };
 }
 
 export type UpdateProjectOutput = Awaited<ReturnType<typeof updateProject>>;

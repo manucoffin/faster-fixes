@@ -21,7 +21,9 @@ type DeleteReviewerButtonProps = {
   projectId: string;
   reviewerId: string;
   reviewerName: string;
-  feedbackCount: number;
+  /** Unknown where the Reviewer is reached from one of their Feedback. */
+  feedbackCount?: number;
+  onDeleted?: () => void;
 };
 
 export function DeleteReviewerButton({
@@ -29,6 +31,7 @@ export function DeleteReviewerButton({
   reviewerId,
   reviewerName,
   feedbackCount,
+  onDeleted,
 }: DeleteReviewerButtonProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -36,9 +39,35 @@ export function DeleteReviewerButton({
   const deleteReviewer = useMutation(
     trpc.authenticated.projects.reviewer.delete.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries(
-          trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
-        );
+        onDeleted?.();
+        // Their Feedback goes with them, so every read of the board is stale.
+        await Promise.all([
+          queryClient.invalidateQueries(
+            trpc.authenticated.projects.reviewer.list.queryOptions({
+              projectId,
+            }),
+          ),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.list.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.countToHandle.queryKey({
+                projectId,
+              }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.listArchived.queryKey({
+                projectId,
+              }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.video.get.pathKey(),
+          }),
+        ]);
         toast.success("Reviewer deleted.");
       },
       onError: (error) => {
@@ -64,8 +93,12 @@ export function DeleteReviewerButton({
           <AlertDialogTitle>Delete reviewer</AlertDialogTitle>
           <AlertDialogDescription>
             Deleting <span className="font-medium">{reviewerName}</span> also
-            deletes their {feedbackCount} feedback, with its comments and files.
-            This cannot be undone. Deactivating keeps the feedback.
+            deletes{" "}
+            {feedbackCount === undefined
+              ? "all their"
+              : `their ${feedbackCount}`}{" "}
+            feedback, with its comments and files. This cannot be undone.
+            Deactivating keeps the feedback.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

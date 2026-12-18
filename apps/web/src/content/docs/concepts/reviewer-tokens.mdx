@@ -5,6 +5,8 @@ description: How reviewer authentication works and how to share review links wit
 
 Reviewers are the people who leave feedback, typically clients or stakeholders. They don't need a Faster Fixes account. Access is managed through tokens.
 
+On an [Open origin](/docs/concepts/open-origins), the widget also shows to visitors without a token. A visitor gives their name with their first feedback and becomes a Reviewer, and their browser makes the token itself. See [A token made by the browser](#a-token-made-by-the-browser).
+
 ## How tokens work
 
 1. Each reviewer gets a unique token when created, in the dashboard or through the [API](/docs/api-reference/reviewers)
@@ -28,6 +30,14 @@ The URL must be one of the project's Allowed origins: its domain, a subdomain of
 
 A reviewer created before **Copy link** existed has a link that cannot be shown again. Their link keeps working, and the Reviewers list shows **Link unavailable** in place of **Copy link**. Use **New link** to replace it with one you can copy at any time; the previous link stops working.
 
+### A token made by the browser
+
+A visitor of an Open origin has no link. At their first feedback, their browser makes a token and sends it with their name, and the Reviewer is created with it. The browser keeps it like any token, so the visitor is recognised on their next visit with the same browser.
+
+- The server stores its hash only, never the encrypted copy, so no link can be built from it: the Reviewers list shows **Link unavailable**, and the Invite email cannot be sent.
+- It works on the Open origins of the project only. When an origin is closed, the people born there lose the widget, and are recognised again once it reopens.
+- **New link** gives such a Reviewer a link like any other. From then on they count as invited: the new link works on every Allowed origin, and the token their browser made stops working, so their browser recognises them again only once they open the new link.
+
 ## Shared review
 
 **Shared review** decides whether the Reviewers of a project see each other's feedback in the widget. It is on by default. An `owner` or `admin` changes it in the project's **Settings**, under **Reviewers**, with **Reviewers see each other's feedback.**
@@ -43,14 +53,16 @@ Turning Shared review on makes every existing feedback visible to every reviewer
 
 Shared review never shows another reviewer's Replies: a [conversation](/docs/widget/conversation) is read by the feedback's own reviewer only, and another reviewer's pin opens with no trace of one.
 
+On an Open origin, Shared review also decides what visitors read: with it on, anyone visiting the origin sees every feedback of the project, and the name field says so. Turning it on while an origin is open asks for confirmation. See [Open origins](/docs/concepts/open-origins#what-shared-review-shows).
+
 Shared review applies to the widget only. A video review stays shared between its reviewers, and the [Feedback page](/docs/concepts/conversation#the-feedback-page) shows one feedback to whoever holds its link.
 
 ## Security
 
 - A request is matched against a SHA-256 hash of the token, and the stored hash cannot be used as a token
-- So that the link can be copied again, the token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin` and to an API token holding `reviewers:write`
-- The widget answers only on the project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers): its domain, its subdomains, its Extra origins and localhost. A request from any other site is refused, and an Allowed origin still grants nothing without a reviewer token
-- Rate limiting prevents abuse (500 submissions per hour per project)
+- So that the link can be copied again, the token handed out by a Member or an API token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin` and to an API token holding `reviewers:write`
+- The widget answers only on the project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers): its domain, its subdomains, its Extra origins and localhost. A request from any other site is refused, and an Allowed origin still grants nothing without a reviewer token, except an [Open origin](/docs/concepts/open-origins)
+- Rate limiting prevents abuse (500 submissions per hour per project). Visitors of an Open origin are counted apart, so they never use up this budget: see [Rate limits](/docs/api-reference/rate-limits#open-origins)
 
 ## Managing reviewers
 

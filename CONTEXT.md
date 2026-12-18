@@ -115,7 +115,7 @@ An **Allowed origin** where anyone can give Feedback without a **Reviewer token*
 _Avoid_: Public origin, Anonymous feedback, Guest.
 
 **Reviewer token**:
-The per-Reviewer secret that authorizes reading and submitting Feedback. Created in the dashboard, delivered to a Reviewer via URL param or localStorage. Rebuildable: an `owner` or `admin` can copy its **Reviewer link** at any time, and only "New link" changes it. This — not the Project public ID — is the gate on Feedback access, except on an **Open origin**, where there is none to hold.
+The per-Reviewer secret that authorizes reading and submitting Feedback. Created in the dashboard, delivered to a Reviewer via URL param or localStorage. Rebuildable: an `owner` or `admin` can copy its **Reviewer link** at any time, and only "New link" changes it. The exception is the token a browser makes on an **Open origin** when its visitor becomes a **Reviewer**: stored hashed only, it is not rebuildable and has no **Reviewer link** until "New link", and it is accepted on the Project's Open origins only. This — not the Project public ID — is the gate on Feedback access, except on an **Open origin**, where there is none to hold.
 
 **Reviewer link**:
 The URL of the customer's site that carries the **Reviewer token**. Opening it gives the browser the token.

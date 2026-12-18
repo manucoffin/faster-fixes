@@ -16,8 +16,8 @@ type ListFeedbacksInput = {
   projectId: string;
   /** The page the widget is open on. Omitted → the whole Project. */
   pageUrl?: string;
-  /** The Reviewer of the token. */
-  reviewerId: string;
+  /** The Reviewer of the token, or `null` for a visitor of an Open origin. */
+  reviewerId: string | null;
   /** The Project's Shared review setting. */
   sharedReview: boolean;
 };
@@ -28,7 +28,8 @@ type ListFeedbacksInput = {
  * hides a Feedback, its Attachments are hidden with it. The caller has already resolved the Project, matched the
  * origin and checked the Reviewer token. With Shared review on, that is every
  * Feedback of the Project; off, only the Reviewer's own, never an imported one,
- * and nothing hints at the others.
+ * and nothing hints at the others. A visitor, who owns nothing, reads every
+ * Feedback with Shared review on, none with it off, and no Feedback is theirs.
  */
 export async function listFeedbacks({
   projectId,
@@ -36,13 +37,17 @@ export async function listFeedbacks({
   reviewerId,
   sharedReview,
 }: ListFeedbacksInput) {
+  // Shared review off leaves a Reviewer their own Feedback, and a visitor none.
+  const ownOnly = sharedReview ? null : reviewerId;
+  if (!sharedReview && !ownOnly) return [];
+
   const feedbackList = await prisma.feedback.findMany({
     where: {
       projectId,
       ...(pageUrl ? { pageUrl } : {}),
       // An import may attribute its Feedback to a Widget Reviewer of the same
       // name, so the origin is excluded as well.
-      ...(sharedReview ? {} : { reviewerId, origin: { not: "import" } }),
+      ...(ownOnly ? { reviewerId: ownOnly, origin: { not: "import" } } : {}),
     },
     orderBy: { createdAt: "desc" },
     // Keep the heavy Diagnostic Trail out of the widget's hot read path, and
@@ -77,7 +82,7 @@ export async function listFeedbacks({
       reviewer: f.reviewer,
       createdAt: f.createdAt,
       narratedRecording: formatNarratedRecording(f),
-      own: isReviewersOwn(f, reviewerId),
+      own: reviewerId ? isReviewersOwn(f, reviewerId) : false,
       ...formatWidgetAttachments(
         await Promise.all(
           f.attachments.map((attachment) =>

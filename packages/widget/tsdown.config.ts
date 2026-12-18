@@ -40,7 +40,20 @@ import packageJson from "./package.json" with { type: "json" };
 // Raised to 135,000 for opening a Feedback from its link, at 134,130 bytes
 // with what the link opens, the neutral line, its styles and its label, and
 // the panel closing on a Feedback gone, with room for small fixes.
-const IIFE_MAX_BYTES = 135_000;
+// Raised to 136,500 for the Widget shown to visitors of an Open origin, at
+// 135,291 bytes with the visitor operation, the Reviewer creation, the
+// identity read from the config and the list read without a token, with room
+// for small fixes; the name field and the held files raise it again.
+// Raised to 138,500 for the name a visitor gives with their first Feedback,
+// at 137,563 bytes with the name field, the line on who reads, their four
+// labels and styles, and the Reviewer created before the Feedback, with room
+// for small fixes. The files a visitor's first Feedback holds until Submit fit
+// under it, at 137,888 bytes.
+// Raised to 139,500 for a narrated Recording sent as a first Feedback, at
+// 138,941 bytes with the name field on the Recording's card, the Reviewer
+// created before the Recording and the neutral line on its refusal, with room
+// for small fixes.
+const IIFE_MAX_BYTES = 139_500;
 
 // The same rule for the recorder file the script loads for Reviewers only. Set
 // from its first measured build, 74,581 bytes, plus a margin of about 10%.

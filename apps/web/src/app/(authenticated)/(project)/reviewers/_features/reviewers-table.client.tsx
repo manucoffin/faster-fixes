@@ -14,8 +14,8 @@ import type { ListReviewersOutput } from "../_services/list-reviewers";
 import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
 import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
 import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
-import { DeactivateReviewerButton } from "./deactivate/deactivate-reviewer-button.client";
-import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
+import { DeactivateReviewerButton } from "../../_features/reviewer-actions/deactivate-reviewer-button.client";
+import { DeleteReviewerButton } from "../../_features/reviewer-actions/delete-reviewer-button.client";
 import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
 import { RenameReviewerDialog } from "./rename/rename-reviewer-dialog.client";
 import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
@@ -97,7 +97,9 @@ export function ReviewersTable({
                     {reviewer.hasLink ? (
                       <CopyReviewerLinkButton reviewerId={reviewer.id} />
                     ) : (
-                      <ReviewerLinkUnavailableNote />
+                      <ReviewerLinkUnavailableNote
+                        fromOpenOrigin={reviewer.createdVia === "open_origin"}
+                      />
                     )}
                     {reviewer.email && (
                       <SendReviewerInviteButton
@@ -113,6 +115,10 @@ export function ReviewersTable({
                       email={reviewer.email}
                       emailsStopped={reviewer.emailsStopped}
                       reviewerName={reviewer.name}
+                      browserHeldToken={
+                        reviewer.createdVia === "open_origin" &&
+                        !reviewer.hasLink
+                      }
                       onRegenerated={onTokenRegenerated}
                     />
                     <DeactivateReviewerButton

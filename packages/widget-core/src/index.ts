@@ -3,6 +3,9 @@ export type { ClientOptions } from "./client.js";
 
 export type {
   WidgetConfig,
+  ReviewerTokenStatus,
+  VisitorAccess,
+  CreateReviewerResponse,
   WidgetPosition,
   FeedbackStatus,
   FeedbackItem,

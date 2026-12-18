@@ -68,6 +68,7 @@ export const createProjectTool = defineMcpTool({
   description: [
     "Creates a Project for a client site in the Organization. Only `name` and `domain` are required; each setting left out takes the dashboard's default.",
     "Set `extra_origins` for the staging or preview hosts where the Widget must answer as well.",
+    "Open origins, where anyone can give Feedback without a link, are not set here: a Member opens them in the dashboard's Project settings.",
     "Answers the whole Project as JSON, with its `id`, which the other tools take, and its `public_id`, which the Widget's Embed is configured with.",
   ].join(" "),
   operation: createProjectRoute,
@@ -93,6 +94,7 @@ export const updateProjectTool = defineMcpTool({
   description: [
     "Changes a Project's name, domain, Extra origins or settings. Only the arguments sent change; the others are left as they are.",
     "A new domain keeps the Project's Feedback and Reviewers, and no Reviewer link stops working.",
+    "`open_origins` cannot be changed here: a Member opens or closes them in the dashboard's Project settings.",
     "Answers the whole Project as JSON.",
   ].join(" "),
   operation: updateProjectRoute,

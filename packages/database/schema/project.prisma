@@ -23,6 +23,10 @@ model Project {
   // Extra origins: other hosts of the same website the Widget answers on, such
   // as a staging site or a preview. Stored normalised, at most 3.
   extraOrigins String[] @default([])
+  // Open origins: Allowed origins where anyone can give Feedback without a
+  // Reviewer token. Stored normalised; an entry outside the Allowed origins
+  // is kept and opens nothing.
+  openOrigins  String[] @default([])
 
   widgetConfig WidgetConfig?
   reviewers    Reviewer[]

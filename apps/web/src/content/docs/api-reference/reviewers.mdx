@@ -134,6 +134,8 @@ Every Reviewer of the Projects the token covers is listed, whatever brought them
 
 A `video` or `import` Reviewer is not a person you invited: their `name` and `email` cannot be changed through the API, and they have no Reviewer link.
 
+An `open_origin` Reviewer is a person who gave their name in the Widget on an [Open origin](/docs/concepts/open-origins). They can be renamed, given an address, deactivated and deleted like any other. Several may share a name: tell them apart by `id`.
+
 ## The Reviewer link
 
 `link` is the URL a Reviewer opens to give Feedback: your Project's domain with their token. Anyone who holds it gives Feedback as that Reviewer, so it is returned only to a token holding `reviewers:write`. Hand it over through your own channel, or let Faster Fixes send it by [Invite email](#the-invite-email). The bare Reviewer token is never returned on its own.
@@ -143,7 +145,8 @@ A `video` or `import` Reviewer is not a person you invited: their `name` and `em
 - for a token without `reviewers:write`;
 - for a `video` Reviewer, who reviews through the Video's Share link;
 - for the `import` Reviewer, who gives no Feedback through the Widget;
-- for a Reviewer created before links could be shown again. Their link still works. [Issue a new link](#issue-a-new-link) to get one you can read.
+- for a Reviewer created before links could be shown again. Their link still works. [Issue a new link](#issue-a-new-link) to get one you can read;
+- for an `open_origin` Reviewer whose token was made by their own browser. It is stored hashed only, so no link can be built from it. [Issue a new link](#issue-a-new-link) to give them one.
 
 The link is built on the Project's current domain each time it is read, so it follows a domain change. A deactivated Reviewer keeps their link, which works again once they are restored.
 
@@ -171,15 +174,15 @@ Send an [`Idempotency-Key`](/docs/api-reference/idempotency): a retry gets the f
 
 What you can know and fix refuses the request before anything happens:
 
-| Status | `code`                         | When                                                                                |
-| ------ | ------------------------------ | ----------------------------------------------------------------------------------- |
-| `400`  | `reviewer_has_no_link`         | The Reviewer is a `video` or `import` one.                                          |
-| `400`  | `reviewer_inactive`            | The Reviewer is deactivated. Restore them first.                                    |
-| `400`  | `reviewer_has_no_email`        | The Reviewer has no address. Set `email` first.                                     |
-| `400`  | `reviewer_emails_stopped`      | The address used the Stop link. Share the link another way.                         |
-| `400`  | `reviewer_link_unavailable`    | The link cannot be rebuilt. Issue a new link with `send_invite: true`. Invite only. |
-| `429`  | `invite_recently_sent`         | The same link went to this Reviewer less than 24 hours ago. Invite only.            |
-| `429`  | `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling. Invite only.                     |
+| Status | `code`                         | When                                                                                                                                       |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | `reviewer_has_no_link`         | The Reviewer is a `video` or `import` one.                                                                                                 |
+| `400`  | `reviewer_inactive`            | The Reviewer is deactivated. Restore them first.                                                                                           |
+| `400`  | `reviewer_has_no_email`        | The Reviewer has no address. Set `email` first.                                                                                            |
+| `400`  | `reviewer_emails_stopped`      | The address used the Stop link. Share the link another way.                                                                                |
+| `400`  | `reviewer_link_unavailable`    | The link cannot be rebuilt, or the Reviewer came from an Open origin and has none. Issue a new link with `send_invite: true`. Invite only. |
+| `429`  | `invite_recently_sent`         | The same link went to this Reviewer less than 24 hours ago. Invite only.                                                                   |
+| `429`  | `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling. Invite only.                                                                            |
 
 Both `429` carry `retry_after`, in seconds, and the `Retry-After` header. They are not the request budget: see [Rate limits](/docs/api-reference/rate-limits#the-invite-email-through-the-api).
 
@@ -198,6 +201,8 @@ curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8
 ```
 
 It answers `200` with the Reviewer and the new `link`. Nothing is sent unless `send_invite` is `true`. With it, the new link goes by Invite email even within 24 hours of the previous one. If that email could never leave, because the Reviewer is deactivated, has no address or used the Stop link, the request is refused with `400` and the previous link keeps working, so a Reviewer is never cut off by mistake.
+
+For an `open_origin` Reviewer, the new link turns them into an invited Reviewer: it works on every Allowed origin, not only on the Open origins. The token their browser made stops working, so their browser recognises them again only once they open the new link.
 
 ## Update a Reviewer
 

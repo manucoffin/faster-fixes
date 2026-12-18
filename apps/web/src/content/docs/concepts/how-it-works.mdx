@@ -7,7 +7,7 @@ Faster Fixes has three main components: the widget, the API, and the consumption
 
 ## 1. Widget (client-side)
 
-The widget runs in the reviewer's browser. In feedback mode, a hint next to the cursor names the two ways to make a Selection: click an element, or drag a rectangle over an area of the page. A drag selects an area that is not a single element, such as a gap between elements, part of a large image or chart, or whitespace. A tiny movement during a click still counts as a click, and touch screens keep tapping to select an element.
+The widget runs in the reviewer's browser: a Reviewer who opened their [review link](/docs/concepts/reviewer-tokens), or any visitor of an [Open origin](/docs/concepts/open-origins), who becomes a Reviewer with their first Feedback. In feedback mode, a hint next to the cursor names the two ways to make a Selection: click an element, or drag a rectangle over an area of the page. A drag selects an area that is not a single element, such as a gap between elements, part of a large image or chart, or whitespace. A tiny movement during a click still counts as a click, and touch screens keep tapping to select an element.
 
 When they make a Selection:
 
@@ -24,7 +24,7 @@ All data is sent to the Faster Fixes API as a multipart form upload. The Recordi
 
 ## 2. API (server-side)
 
-The API receives feedback, validates the request (API key, reviewer token, origin), stores the data, and uploads the screenshot to cloud storage. It then triggers background jobs:
+The API receives feedback, validates the request (Project public ID, origin, and the reviewer token, which an Open origin does not require), stores the data, and uploads the screenshot to cloud storage. It then triggers background jobs:
 
 - Create a GitHub issue (if GitHub integration is enabled)
 

@@ -68,6 +68,9 @@ export const PLAN_LIMITS = {
     // Plans: only the narrated Recording allowance reads them.
     narratedRecordings: 5,
     narratedRecordingMaxDurationSeconds: 60,
+    // Per Project, not per Organization: only the Open origins ceiling reads
+    // it, and a self-hosted instance has none.
+    openOriginsPerProject: 0,
   },
   [SubscriptionPlanName.Pro]: {
     projects: 5,
@@ -87,6 +90,7 @@ export const PLAN_LIMITS = {
     attachmentStorage: 5 * GB,
     narratedRecordings: 50,
     narratedRecordingMaxDurationSeconds: 180,
+    openOriginsPerProject: 3,
   },
   [SubscriptionPlanName.Agency]: {
     projects: Infinity,
@@ -106,6 +110,7 @@ export const PLAN_LIMITS = {
     attachmentStorage: 25 * GB,
     narratedRecordings: 200,
     narratedRecordingMaxDurationSeconds: 300,
+    openOriginsPerProject: 10,
   },
 } as const;
 
@@ -168,6 +173,16 @@ function narratedRecordingFeature(plan: SubscriptionPlanName) {
     id: "narrated_recordings",
     label: `${limits.narratedRecordings} narrated recordings${window}, up to ${formatDurationInMinutes(limits.narratedRecordingMaxDurationSeconds)} each`,
     highlighted: false,
+  };
+}
+
+/** A paid Plan's Open origins line: its ceiling per Project. */
+function openOriginsFeature(plan: SubscriptionPlanName): PlanFeature {
+  return {
+    id: "open_origins",
+    label: `${PLAN_LIMITS[plan].openOriginsPerProject} open origins per project`,
+    highlighted: false,
+    href: "/docs/concepts/open-origins",
   };
 }
 
@@ -255,6 +270,7 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
       highlighted: false,
     },
     narratedRecordingFeature(SubscriptionPlanName.Pro),
+    openOriginsFeature(SubscriptionPlanName.Pro),
     {
       id: "github_integration",
       label: "GitHub integration",
@@ -329,6 +345,7 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
       highlighted: false,
     },
     narratedRecordingFeature(SubscriptionPlanName.Agency),
+    openOriginsFeature(SubscriptionPlanName.Agency),
     {
       id: "priority_support",
       label: "Priority email support",

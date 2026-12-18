@@ -111,6 +111,10 @@ describe("POST /api/v2/reviewers/{id}/invite", () => {
     ["reviewer_has_no_email", { email: null }],
     ["reviewer_emails_stopped", { emailsStopped: true }],
     ["reviewer_link_unavailable", { withEncryptedToken: false }],
+    [
+      "reviewer_link_unavailable",
+      { createdVia: "open_origin", withEncryptedToken: false },
+    ],
     ["reviewer_has_no_link", { createdVia: "video" }],
     ["reviewer_has_no_link", { createdVia: "import" }],
   ] as const)(

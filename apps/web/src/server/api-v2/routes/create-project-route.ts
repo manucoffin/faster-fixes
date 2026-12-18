@@ -45,6 +45,14 @@ const ProjectCreateSchema = z
           "Other hosts of the same website the Widget answers on, such as a staging site, each as a URL or a hostname. An entry may hold one `*`, which stands for one or more characters other than a dot, so that `mysite-*.vercel.app` covers every preview of a site. The `*` cannot sit in the public suffix (the Public Suffix List, its private section included, so `vercel.app` is one), and the label directly under the public suffix keeps a literal part: `*.vercel.app` is refused. Checked against the `domain` sent with it: an entry the `domain` or its subdomains already cover is refused. Entries are stored normalised like `domain`, duplicates dropped in the order written, at most 3. Defaults to `[]`.",
         example: ["https://staging-agency.com", "mysite-*.vercel.app"],
       }),
+    open_origins: z
+      .array(z.string())
+      .optional()
+      .openapi({
+        description:
+          "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Checked against the `domain` and `extra_origins` sent with it. Defaults to `[]`. On the cloud, it is refused on Free (`403` `plan_feature_unavailable`) and past the Plan's ceiling per Project (`403` `plan_limit_reached`). A self-hosted instance has no ceiling.",
+        example: ["mysite-git-*.vercel.app"],
+      }),
     widget_enabled: z.boolean().optional().openapi({
       description:
         "Whether the Widget collects Feedback on the site. Defaults to `true`.",
@@ -123,7 +131,7 @@ export const createProjectRoute = createApiV2Route({
     },
     400: {
       description:
-        "The body is invalid: an unknown field, a missing or blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3. Nothing is created.",
+        "The body is invalid: an unknown field, a missing or blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3. Each refused Open origin is pointed at as `#/open_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, and `outside_allowed_origins` when it is not inside the Allowed origins of the resulting Project. Faulty Extra origins and Open origins are reported together. Nothing is created.",
       content: problemContent,
     },
     401: {
@@ -132,7 +140,7 @@ export const createProjectRoute = createApiV2Route({
     },
     403: {
       description:
-        "The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), or the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+        'The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource: "projects"`, `limit` and `current`), the Plan does not include Open origins and `open_origins` is not empty (`plan_feature_unavailable`), or `open_origins` is longer than the Plan allows per Project (`plan_limit_reached`, with `resource: "open_origins"`, `limit` and `current`). Validation errors are reported first.',
       content: {
         "application/problem+json": { schema: PlanLimitProblemSchema },
       },
@@ -171,6 +179,7 @@ export function postProject(body: ProjectCreate, caller: ApiCaller) {
     name: body.name,
     domain: body.domain,
     extraOrigins: body.extra_origins,
+    openOrigins: body.open_origins,
     widgetEnabled: body.widget_enabled,
     sharedReview: body.shared_review,
     notifyReviewerOnReply: body.notify_reviewer_on_reply,

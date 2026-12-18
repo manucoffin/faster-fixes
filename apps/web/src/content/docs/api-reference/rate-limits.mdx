@@ -40,6 +40,28 @@ The [Feedback page](/docs/api-reference/comments#the-feedback-link), where a Rev
 
 They do not draw on the Organization's request budget. Past any one, the page asks the Reviewer to try again later. A leaked Feedback link therefore cannot flood the inbox or fill the Organization's Attachment storage.
 
+## Open origins
+
+On an [Open origin](/docs/concepts/open-origins), anyone can give Feedback without a link. The visitors there, and the Reviewers they became whose browser still holds the token it made, are counted apart, so that spam never blocks the Reviewers you invited:
+
+| Counter            | Counted per            | Per hour |
+| ------------------ | ---------------------- | -------- |
+| Reviewer creations | IP address and Project | 10       |
+| Submissions        | IP address and Project | 60       |
+| Open submissions   | Project                | 100      |
+| Reviewer creations | Project                | 100      |
+| Open reads         | Project                | 1,000    |
+
+- A submission is a Feedback, an edit, a deletion, an Attachment, a Reply or a narrated Recording. A read is the Widget's config, its list of Feedback and the Replies.
+- The counters per address are checked first: a request they refuse does not touch the Project's counters.
+- Reviewers invited with a link keep the Widget's own limits, 500 submissions and 1,000 reads per hour per Project, which these counters never draw on.
+- Past the open reads, the Widget still works for visitors, without Pins.
+- The same values hold on every Plan and on a [self-hosted instance](/docs/self-hosting#the-clients-address). They cannot be changed.
+
+The address is the first one of `X-Forwarded-For`, else `X-Real-IP`. An IPv6 address counts by its /64. When neither header holds an address, the counters per address are skipped and only those of the Project apply. An address is never stored in clear: a counter is keyed by a keyed hash of the address and the Project, and an hourly job deletes the counters whose hour is over.
+
+While the open submissions of a Project are used up, its inbox and settings show **Open feedback is paused** to every Member, with the time it resumes. None of these counters draws on the Organization's request budget.
+
 ## Emails to Reviewers
 
 Each Organization has two ceilings on the emails Faster Fixes sends to its Reviewers. They are abuse guards: a leaked token or a runaway script cannot turn an account into a source of spam.
@@ -139,6 +161,7 @@ X-RateLimit-Reset: 1797238800
   "plan": "pro",
   "projects": { "limit": 5, "used": 3 },
   "members": { "limit": 5, "used": 2 },
+  "open_origins_per_project": { "limit": 3 },
   "request_budget": {
     "reads": {
       "limit": 10000,
@@ -162,3 +185,5 @@ X-RateLimit-Reset: 1797238800
 ```
 
 `resets_at` is `null` when no request has opened the counter's current hour, or no Invite email the current 24 hours. On `email_ceiling` it is the end of the current period. `limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance.
+
+`open_origins_per_project` is the most [Open origins](/docs/api-reference/projects#open-origins) one Project may hold: `0` on Free, `3` on Pro and `10` on Agency. It has no `used`, since the ceiling applies to each Project.

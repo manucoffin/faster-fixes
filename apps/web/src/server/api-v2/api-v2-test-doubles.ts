@@ -358,6 +358,7 @@ type ProjectRowOverrides = {
   /** `null` → no stored Widget setting. */
   widgetEnabled?: boolean | null;
   extraOrigins?: string[];
+  openOrigins?: string[];
 };
 
 /**
@@ -371,6 +372,7 @@ export function projectRow(
     updatedAt,
     widgetEnabled = true,
     extraOrigins = [],
+    openOrigins = [],
   }: ProjectRowOverrides = {},
 ) {
   return {
@@ -379,6 +381,7 @@ export function projectRow(
     name: `Project ${id}`,
     domain: `https://${id}.example.com`,
     extraOrigins,
+    openOrigins,
     apiKeyHash: "legacy_key_hash",
     apiKeyLastFour: "a1b2",
     organizationId: ORGANIZATION_ID,

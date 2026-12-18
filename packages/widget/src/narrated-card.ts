@@ -1,7 +1,10 @@
 import type { Labels } from "@fasterfixes/core";
 
+import type { VisitorNamePrompt } from "./comment-popover.js";
 import { confirmOnSecondPress } from "./narrated-confirm.js";
 import { createActionButton } from "./popover-shell.js";
+import { isVisitorNameValid } from "./visitor-identity.js";
+import { createVisitorNameField } from "./visitor-name-field.js";
 
 /** The Widget modes of the narrated Recording flow that show a card. */
 export type NarratedCardMode =
@@ -43,7 +46,7 @@ type CardView = {
   body?: HTMLElement[];
   actions: HTMLButtonElement[];
   /** Takes the focus when the card opens. */
-  focus: HTMLButtonElement;
+  focus: HTMLButtonElement | HTMLInputElement;
 };
 
 /** The stopped Recording, for the card after the stop. */
@@ -60,6 +63,11 @@ export type NarratedCardTake = {
   how: "stopped" | "atLimit" | "unsent" | "stoppedOnPageLoad" | "sendResumed";
   /** The note kept with the take, put in the field when the card opens. */
   note?: string;
+  /**
+   * The failed send was refused by an Open origin, for a limit or because it
+   * closed: the card says to come back later.
+   */
+  refused?: boolean;
 };
 
 export type NarratedCard = {
@@ -104,7 +112,9 @@ function toMinutes(seconds: number) {
 
 /**
  * The card beside the toolbar that carries every step of the narrated
- * Recording flow. One element, its content replaced as the mode changes.
+ * Recording flow. One element, its content replaced as the mode changes. With
+ * `visitor`, the card after the stop asks a required name above "Send" until
+ * the browser has an identity.
  */
 export function createNarratedCard(
   document: Document,
@@ -120,6 +130,7 @@ export function createNarratedCard(
     onCommentInstead,
     onRetryMicrophone,
   }: NarratedCardActions,
+  visitor: VisitorNamePrompt | null = null,
 ): NarratedCard {
   const card = document.createElement("div");
   card.className = "card";
@@ -141,6 +152,35 @@ export function createNarratedCard(
   note.setAttribute("aria-label", labels.narratedNotePlaceholder);
   note.rows = 3;
   note.addEventListener("input", () => onNoteChange(note.value.trim()));
+
+  const { element: nameField, input: nameInput } = createVisitorNameField(
+    document,
+    labels,
+    {
+      sharedReview: visitor?.sharedReview ?? false,
+      id: "ff-narrated-visitor-readers",
+    },
+  );
+  // The "Send" of the card shown, which waits for a valid name.
+  let sendButton: HTMLButtonElement | null = null;
+  function nameMissing() {
+    return isNameAsked() && !isVisitorNameValid(nameInput.value);
+  }
+  // Read at each card: once the first Feedback created the Reviewer, the next
+  // asks nothing.
+  function isNameAsked() {
+    return visitor !== null && visitor.identity.token === null;
+  }
+  nameInput.addEventListener("input", () => {
+    if (visitor) visitor.identity.name = nameInput.value;
+    if (sendButton) sendButton.disabled = nameMissing();
+  });
+  // Enter in the name field sends, as a one-line field does in a form.
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (sendButton && !sendButton.disabled) sendButton.click();
+  });
 
   // Rebuilt in place as the upload goes, so the focus never moves.
   const progress = document.createElement("div");
@@ -250,6 +290,15 @@ export function createNarratedCard(
       control.disabled = sending;
     }
     note.disabled = sending;
+    const nameAsked = isNameAsked();
+    // The name typed in the comment form, or at an earlier card, is kept.
+    if (nameAsked && visitor) nameInput.value = visitor.identity.name;
+    nameInput.disabled = sending;
+    send.disabled = sending || nameMissing();
+    sendButton = send;
+    const body = nameAsked ? [note, nameField] : [note];
+    // Focus goes where the next step is: the name while it is missing.
+    const focus = nameAsked && nameMissing() ? nameInput : send;
     const title = {
       stopped: labels.narratedReadyTitle,
       atLimit: labels.narratedStoppedTitle,
@@ -263,7 +312,7 @@ export function createNarratedCard(
       lines.unshift(labels.narratedStoppedOnPageLoad);
     }
     if (!sending) {
-      return { title, lines, body: [note], actions, focus: send };
+      return { title, lines, body, actions, focus };
     }
     setProgress(0);
     const keepOpen = document.createElement("p");
@@ -272,9 +321,9 @@ export function createNarratedCard(
     return {
       title,
       lines,
-      body: [note, progress, progressText, keepOpen],
+      body: [...body, progress, progressText, keepOpen],
       actions,
-      focus: send,
+      focus,
     };
   }
 
@@ -290,13 +339,15 @@ export function createNarratedCard(
 
   // The take stays on the origin; the note, kept but not shown, goes with
   // the retry. No automatic retry: the Reviewer decides.
-  function sendFailed(): CardView {
+  function sendFailed({ refused }: NarratedCardTake): CardView {
     const retry = button(labels.retryButton, "primary", () =>
       onSend(note.value.trim()),
     );
     return {
       title: labels.narratedSendFailedTitle,
-      lines: [labels.narratedKeptLocally],
+      lines: refused
+        ? [labels.openFeedbackRefused, labels.narratedKeptLocally]
+        : [labels.narratedKeptLocally],
       actions: [discardButton(), retry],
       focus: retry,
     };
@@ -381,6 +432,8 @@ export function createNarratedCard(
       const actions = document.createElement("div");
       actions.className = "actions";
       actions.append(...view.actions);
+      // Only "Send" waits for the name; it is rebuilt with every card.
+      if (mode !== "narrated-ready") sendButton = null;
       card.replaceChildren(title, ...lines, ...(view.body ?? []), actions);
       card.hidden = false;
       if (takeFocus) {

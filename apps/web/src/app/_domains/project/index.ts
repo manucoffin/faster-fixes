@@ -11,9 +11,13 @@ export {
   ProjectsCeilingReachedError,
 } from "./_helpers/project-creation-refused-error";
 export {
-  type ExtraOriginRefusal,
-  ExtraOriginsRefusedError,
-} from "./_helpers/extra-origins-refused-error";
+  type OriginRefusal,
+  OriginsRefusedError,
+} from "./_helpers/origins-refused-error";
+export {
+  OpenOriginsCeilingReachedError,
+  OpenOriginsFeatureUnavailableError,
+} from "./_helpers/open-origins-plan";
 export { EXTRA_ORIGINS_CEILING } from "./_helpers/extra-origins-ceiling";
 export type { ReviewerRead } from "./_services/_reviewer-read";
 export { ReviewerEmailTakenError } from "./_helpers/reviewer-email-taken-error";

@@ -13,6 +13,7 @@ import { createAreaFrame } from "./area-frame.js";
 import { renderAttachmentChips } from "./attachment-chips.js";
 import type { AttachmentsOffer } from "./attachment-offer.js";
 import { createCommentPopover } from "./comment-popover.js";
+import { submitComment } from "./comment-submission.js";
 import type {
   ConversationPanel,
   LoadConversation,
@@ -55,11 +56,22 @@ import { createWidgetState } from "./state.js";
 import { accentRule, WIDGET_CSS } from "./styles.js";
 import { createToolbar } from "./toolbar.js";
 import { createUnavailableNotice } from "./unavailable-notice.js";
+import { isOpenFeedbackRefusal } from "./visitor-identity.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
 
 type MountInput = {
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
-  reviewerToken: string;
+  /**
+   * The identity every write sends. A visitor of an Open origin starts
+   * without a token: they read the list only with Shared review on, and own
+   * no Feedback until their first Submit creates the Reviewer.
+   */
+  reviewer: ReviewerIdentity;
+  /** Whether a visitor reads every Feedback of the Project. */
+  sharedReview: boolean;
+  /** Whether the page is on an Open origin, where limits give a neutral refusal. */
+  openOrigin: boolean;
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
   /**
@@ -123,7 +135,9 @@ function applyStackLayout(stack: HTMLElement, position: WidgetPosition) {
 export function mountWidget({
   options,
   client,
-  reviewerToken,
+  reviewer,
+  sharedReview,
+  openOrigin,
   branding,
   loadRecorder,
   narratedRecording,
@@ -133,6 +147,18 @@ export function mountWidget({
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
+
+  // Read at mount: a visitor is asked their name until their first Feedback.
+  const visitor =
+    reviewer.token === null ? { identity: reviewer, sharedReview } : null;
+
+  // The token every write sends. A visitor's Feedback are never their own, so
+  // only submitting the comment form reaches this without one.
+  function identity() {
+    const { token } = reviewer;
+    if (!token) throw new Error("No reviewer identity yet");
+    return token;
+  }
 
   const shadow = host.attachShadow({ mode: "open" });
   const sheet = new CSSStyleSheet();
@@ -271,7 +297,7 @@ export function mountWidget({
       removedAttachmentIds.length > 0
         ? { comment, removeAttachments: removedAttachmentIds }
         : { comment },
-      reviewerToken,
+      identity(),
     );
     if (destroyed) return;
     setFeedbackItems(
@@ -291,7 +317,7 @@ export function mountWidget({
   }
 
   async function deleteFeedback(item: FeedbackItem) {
-    await client.deleteFeedback(item.id, reviewerToken);
+    await client.deleteFeedback(item.id, identity());
     if (destroyed) return;
     setFeedbackItems(
       state.current.feedbackItems.filter(({ id }) => id !== item.id),
@@ -380,7 +406,7 @@ export function mountWidget({
             const { replies } = await getReplies.call(
               client,
               feedbackId,
-              reviewerToken,
+              identity(),
             );
             return replies;
           } catch (error) {
@@ -400,7 +426,7 @@ export function mountWidget({
           const { createReply } = client;
           // The panel is offered only with both Reply methods.
           if (!createReply) throw new Error("Replies are not offered");
-          return createReply.call(client, feedbackId, reply, reviewerToken);
+          return createReply.call(client, feedbackId, reply, identity());
         },
         uploadAttachment: attachments?.upload ?? null,
         createRemoveIcon: () => createIcon(document, "close", 12),
@@ -438,7 +464,12 @@ export function mountWidget({
 
   async function loadFeedback() {
     try {
-      const { feedback } = await client.getFeedback(reviewerToken);
+      // A visitor with Shared review off reads nobody's Feedback: the list
+      // stays empty, unasked.
+      const { feedback } =
+        reviewer.token || sharedReview
+          ? await client.getFeedback(reviewer.token)
+          : { feedback: [] };
       if (destroyed) return;
       setFeedbackItems(feedback);
       if (!pendingChecked) {
@@ -554,7 +585,7 @@ export function mountWidget({
     );
     if (!screenshot) return;
     try {
-      await client.attachScreenshot(feedbackId, screenshot, reviewerToken);
+      await client.attachScreenshot(feedbackId, screenshot, identity());
       if (!destroyed) void loadFeedback();
     } catch (err) {
       console.warn("[faster-fixes] screenshot upload failed:", err);
@@ -570,7 +601,7 @@ export function mountWidget({
         feedbackId,
         file.file,
         { durationMs: file.durationMs, formatVersion: file.formatVersion },
-        reviewerToken,
+        identity(),
       ),
     );
   }
@@ -642,7 +673,7 @@ export function mountWidget({
     shadow,
     options.labels,
     {
-      async onSubmit(comment, attachmentIds) {
+      async onSubmit(comment, uploadAttachments) {
         if (!selection) return;
         const { screenshot } = selection;
         const payload = buildFeedbackPayload({
@@ -655,14 +686,29 @@ export function mountWidget({
         });
         // Compressed while the Reviewer typed, so this is settled in practice.
         const recordingFile = await selection.recording;
-        const created = await client.createFeedback(
-          {
-            ...payload,
-            ...(recordingFile && { recordingFollows: true }),
-            ...(attachmentIds.length > 0 && { attachments: attachmentIds }),
-          },
-          reviewerToken,
-        );
+        let created: FeedbackItem;
+        try {
+          created = await submitComment({
+            identity: reviewer,
+            uploadAttachments,
+            createFeedback: (token, attachmentIds) =>
+              client.createFeedback(
+                {
+                  ...payload,
+                  ...(recordingFile && { recordingFollows: true }),
+                  ...(attachmentIds.length > 0 && {
+                    attachments: attachmentIds,
+                  }),
+                },
+                token,
+              ),
+          });
+        } catch (error) {
+          if (openOrigin && isOpenFeedbackRefusal(error)) {
+            throw new Error(options.labels.openFeedbackRefused);
+          }
+          throw error;
+        }
         // Without a capture, the fallback must not run either: it would take one.
         if (screenshot) void attachScreenshot(created.id, screenshot);
         if (recordingFile) attachRecording(created.id, recordingFile);
@@ -675,6 +721,7 @@ export function mountWidget({
       },
     },
     attachments,
+    visitor,
   );
 
   const list = createFeedbackList(
@@ -724,7 +771,9 @@ export function mountWidget({
     shadow,
     options,
     client,
-    reviewerToken,
+    reviewer,
+    visitor,
+    openOrigin,
     loadRecorder,
     offer: narratedRecording,
     takesPart: narratedTakesPart,

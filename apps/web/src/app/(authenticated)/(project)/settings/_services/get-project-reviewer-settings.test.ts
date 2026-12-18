@@ -9,6 +9,7 @@ function fakeDb(
   project: {
     organizationId: string;
     sharedReview: boolean;
+    openOrigins: string[];
     notifyReviewerOnReply: boolean;
     notifyReviewerOnResolved: boolean;
   } | null,
@@ -24,6 +25,7 @@ const input = { projectId: "project_1", userId: "user_1" };
 const project = {
   organizationId: "org_1",
   sharedReview: false,
+  openOrigins: [],
   notifyReviewerOnReply: true,
   notifyReviewerOnResolved: false,
 };
@@ -52,10 +54,25 @@ describe("getProjectReviewerSettings", () => {
         getProjectReviewerSettings(input, fakeDb(project, { role })),
       ).resolves.toEqual({
         sharedReview: false,
+        hasOpenOrigins: false,
         notifyReviewerOnReply: true,
         notifyReviewerOnResolved: false,
         canUpdate,
       });
     },
   );
+
+  it("tells whether an Open origin is listed, so turning Shared review on warns", async () => {
+    await expect(
+      getProjectReviewerSettings(
+        input,
+        fakeDb(
+          { ...project, openOrigins: ["staging.acme.com"] },
+          {
+            role: "owner",
+          },
+        ),
+      ),
+    ).resolves.toMatchObject({ hasOpenOrigins: true });
+  });
 });

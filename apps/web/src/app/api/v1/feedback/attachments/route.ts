@@ -14,13 +14,7 @@
 
 import { WIDGET_ATTACHMENT_MAX_SIZE } from "@/app/_domains/feedback/_helpers/attachment-types";
 import { createReceivedAttachment } from "@/app/_domains/feedback/_services/create-received-attachment";
-import {
-  isAllowedOrigin,
-  readRequestOrigin,
-} from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { readFormDataWithin } from "../_helpers/read-form-data-within";
@@ -28,7 +22,10 @@ import {
   formatWidgetAttachment,
   WIDGET_ATTACHMENT_URL_EXPIRES_IN,
 } from "../_helpers/format-widget-attachments";
-import { widgetErrorResponse } from "../_helpers/widget-error-response";
+import {
+  widgetAccessRefusedResponse,
+  widgetErrorResponse,
+} from "../_helpers/widget-error-response";
 
 // The file's cap and room for the multipart envelope, below the cloud host's
 // 4.5 MB request body limit. The file itself is held to its cap after reading.
@@ -36,33 +33,9 @@ const UPLOAD_MAX_BYTES = WIDGET_ATTACHMENT_MAX_SIZE + 64 * 1024;
 
 // POST /api/v1/feedback/attachments — upload one file
 export async function POST(req: NextRequest) {
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewer = await findReviewerByToken(
-    req.headers.get("x-reviewer-token"),
-    project.id,
-  );
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "submit");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, "submit");
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   const body = await readFormDataWithin(req, UPLOAD_MAX_BYTES);
   if (!body.ok) {

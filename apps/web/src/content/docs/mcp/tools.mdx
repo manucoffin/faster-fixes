@@ -394,7 +394,9 @@ Creates a Project for a client site. The agent can then read its `public_id` and
 
 A setting left out takes the dashboard's default. Each entry of `extra_origins` is a host, or a pattern with one `*`, for a staging site or the previews of the site: see [Preview and staging sites](/docs/concepts/preview-and-staging-sites). A faulty entry is refused, naming the entry and the reason.
 
-**Answer:** the Project as JSON, with its `id` and its `public_id`.
+[Open origins](/docs/concepts/open-origins) cannot be set here: `open_origins` is refused as an argument, and nothing is created. An agent reads text written by strangers, and opening an origin can publish a Project's Feedback, so a Member opens them in the dashboard's Project settings.
+
+**Answer:** the Project as JSON, with its `id` and its `public_id`. It carries `open_origins`, as every Project the tools return.
 
 ### `update_project`
 
@@ -411,7 +413,7 @@ Changes a Project's name, domain or settings, for example to turn the Widget off
 | `domain`        | `string` | No       | As in `create_project`. A new domain keeps the Feedback and Reviewers. |
 | `extra_origins` | `array`  | No       | As in `create_project`. Replaces the list whole, and `[]` empties it.  |
 
-It also takes the four settings of `create_project`. A new domain that covers a stored Extra origin is refused on that entry, unless the corrected `extra_origins` comes with it.
+It also takes the four settings of `create_project`. A new domain that covers a stored Extra origin, or leaves a stored Open origin outside the Allowed origins, is refused on that entry, unless the corrected `extra_origins` comes with it. `open_origins` is refused as an argument, as in `create_project`: a Member opens or closes them in the dashboard.
 
 **Answer:** the Project as JSON.
 

@@ -40,9 +40,15 @@ export function ReviewerSettingsSection({
   const updateMutation = useMutation(
     trpc.authenticated.projects.reviewerSettings.update.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: settingsQueryOptions.queryKey,
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: settingsQueryOptions.queryKey,
+          }),
+          // The Open origins dialog words its warning on Shared review.
+          queryClient.invalidateQueries(
+            trpc.authenticated.projects.get.queryOptions({ projectId }),
+          ),
+        ]);
         toast.success("Settings updated.");
       },
       onError: (error) => toast.error(error.message),
@@ -93,6 +99,12 @@ export function ReviewerSettingsSection({
                 Every existing feedback of this project, including feedback
                 submitted while this was off, becomes visible to every Reviewer
                 of the project.
+                {settings.hasOpenOrigins ? (
+                  <span className="mt-2 block font-medium text-foreground">
+                    Anyone visiting an open origin will be able to read the
+                    feedback of others.
+                  </span>
+                ) : null}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

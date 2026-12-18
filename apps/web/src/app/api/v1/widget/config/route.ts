@@ -1,42 +1,34 @@
 /**
- * The widget API's HTTP boundary for the widget config: Project resolution, the
- * Allowed origins match and the rate limit live here, so the `_services/`
- * function below stays transport-agnostic. No Reviewer token is required: the
- * config is read by the embedding page before anyone identifies.
+ * The widget API's HTTP boundary for the widget config: the shared Widget
+ * access check resolves the Project, matches the Allowed origins and charges
+ * the rate limit, so the `_services/` function below stays
+ * transport-agnostic. No Reviewer token is required: the config is read by the
+ * embedding page before anyone identifies. When one is sent, the answer says
+ * what it is worth on this origin, so the Widget knows what to mount.
  */
 
-import {
-  isAllowedOrigin,
-  readRequestOrigin,
-} from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { requireWidgetCaller } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { widgetAccessRefusedResponse } from "../../feedback/_helpers/widget-error-response";
 import { getWidgetConfig } from "./_services/get-widget-config";
 
 export async function GET(req: NextRequest) {
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(readRequestOrigin(req.headers), project)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "read");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetCaller(req.headers);
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, caller } = access;
 
   const config = await getWidgetConfig({
     organizationId: project.organizationId,
     widgetConfig: project.widgetConfig,
   });
 
-  return NextResponse.json(config);
+  return NextResponse.json({
+    ...config,
+    openOrigin: caller.openOrigin,
+    // Shared review is told on an Open origin only, where a visitor's form
+    // says who reads.
+    ...(caller.openOrigin ? { sharedReview: project.sharedReview } : {}),
+    reviewer: caller.reviewer,
+  });
 }

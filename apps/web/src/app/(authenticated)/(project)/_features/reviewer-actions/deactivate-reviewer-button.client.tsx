@@ -34,9 +34,22 @@ export function DeactivateReviewerButton({
   const deactivateReviewer = useMutation(
     trpc.authenticated.projects.reviewer.update.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries(
-          trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
-        );
+        // The Reviewers list and the Feedback panel both show the Status.
+        await Promise.all([
+          queryClient.invalidateQueries(
+            trpc.authenticated.projects.reviewer.list.queryOptions({
+              projectId,
+            }),
+          ),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.list.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.video.get.pathKey(),
+          }),
+        ]);
         toast.success("Reviewer deactivated.");
       },
       onError: (error) => {

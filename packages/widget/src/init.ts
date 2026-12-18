@@ -5,6 +5,7 @@ import { captureLinkedFeedback, hasLinkedFeedback } from "./linked-feedback.js";
 import { createDeferredWidget, createInertWidget } from "./instance.js";
 import type { Widget } from "./instance.js";
 import { validateOptions } from "./options.js";
+import { resolveWidgetStart } from "./visibility.js";
 import type { WidgetOptions } from "./options.js";
 import type { LoadAttachments } from "./attachments/contract.js";
 import type { LoadConversation } from "./conversation/contract.js";
@@ -31,7 +32,6 @@ function start(
   // not leave the parameter in a visitor's URL.
   captureLinkedFeedback();
   const reviewerToken = resolveReviewerToken();
-  if (!reviewerToken) return createInertWidget();
 
   const { projectId, ...options } = result.options;
   const client = new FasterFixesClient({
@@ -40,22 +40,30 @@ function start(
   });
   const deferred = createDeferredWidget();
   // Fetched alongside the config for the automatic Recording; with it off,
-  // only on "Start recording".
-  if (options.captureRecording) void loadRecorder();
-  // A link opens a Feedback as soon as the list loads, likely in the panel.
-  if (hasLinkedFeedback()) void loadConversation();
+  // only on "Start recording". Without a token, nothing is loaded before the
+  // origin is known to be open: most sites have nothing open.
+  const preload = () => {
+    if (options.captureRecording) void loadRecorder();
+    // A link opens a Feedback as soon as the list loads, likely in the panel.
+    if (hasLinkedFeedback()) void loadConversation();
+  };
+  if (reviewerToken) preload();
 
   // The script tag may run in the head, before `document.body` exists.
-  Promise.all([client.getConfig(), whenBodyReady(document)])
-    .then(([config]) => {
+  Promise.all([
+    resolveWidgetStart(client, reviewerToken),
+    whenBodyReady(document),
+  ])
+    .then(([started]) => {
       // A later `init` or `destroy` may have landed while the request ran.
-      if (deferred.destroyed) return;
+      if (!started || deferred.destroyed) return;
+      if (!reviewerToken) preload();
       deferred.attach(
         createWidget({
           ...options,
           client,
-          reviewerToken,
-          config,
+          reviewerToken: started.reviewerToken,
+          config: started.config,
           loadRecorder,
           loadAttachments,
           loadConversation,
@@ -63,7 +71,7 @@ function start(
       );
     })
     .catch(() => {
-      // Config fetch failed: the Widget stays unmounted, like the React Embed
+      // The Widget stays unmounted, like the React Embed
     });
 
   return deferred.widget;

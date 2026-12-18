@@ -43,6 +43,10 @@ beforeEach(() => {
   seedReviewers([
     member,
     reviewerRow("reviewer_import", { createdVia: "import" }),
+    reviewerRow("reviewer_open_origin", {
+      createdVia: "open_origin",
+      withEncryptedToken: false,
+    }),
     reviewerRow("reviewer_other_project", { projectId: OTHER_PROJECT_ID }),
     reviewerRow("reviewer_other_org", {
       projectId: "project_of_another_org",
@@ -88,6 +92,15 @@ describe("GET /api/v2/reviewers/{id}", () => {
 
     expect(status).toBe(200);
     expect(body).toMatchObject({ created_via: "import", link: null });
+  });
+
+  it("answers no link for a Reviewer born on an Open origin, whose browser holds the token", async () => {
+    seedApiTokenScopes(["reviewers:read", "reviewers:write"]);
+
+    const { status, body } = await read("reviewer_open_origin");
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ created_via: "open_origin", link: null });
   });
 
   it("needs reviewers:read, which reviewers:write alone does not give", async () => {

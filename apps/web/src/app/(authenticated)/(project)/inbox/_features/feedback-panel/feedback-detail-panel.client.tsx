@@ -58,14 +58,13 @@ export function FeedbackDetailPanel({
 
   const sections = getFeedbackDetailSections(feedback);
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next) void setIsPlayerOpen(null);
+    onOpenChange(next);
+  };
+
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) void setIsPlayerOpen(null);
-        onOpenChange(next);
-      }}
-    >
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full gap-0 overflow-hidden sm:max-w-7xl">
         <SheetTitle className="sr-only">Feedback detail</SheetTitle>
         <SheetDescription className="sr-only">
@@ -130,6 +129,8 @@ export function FeedbackDetailPanel({
               hasLinearLink={hasLinearLink}
               hasJiraLink={hasJiraLink}
               hasTrelloLink={hasTrelloLink}
+              // Deleting the Reviewer deletes this Feedback with them.
+              onReviewerDeleted={() => handleOpenChange(false)}
             />
           </TabsContent>
         </Tabs>

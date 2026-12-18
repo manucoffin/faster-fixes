@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { ExtraOriginsRefusedError } from "./extra-origins-refused-error";
-import { resolveExtraOrigins } from "./extra-origins";
+import { resolveProjectOrigins } from "./open-origins";
+import { OriginsRefusedError } from "./origins-refused-error";
+
+function resolveExtraOrigins(domain: string, entries: string[]) {
+  return resolveProjectOrigins({ domain, extraOrigins: entries }).extraOrigins;
+}
 
 function refusalsOf(domain: string, entries: string[]) {
   try {
     resolveExtraOrigins(domain, entries);
   } catch (error) {
-    if (error instanceof ExtraOriginsRefusedError) return error.refusals;
+    if (error instanceof OriginsRefusedError) {
+      return error.refusals.map(({ field, ...refusal }) => {
+        expect(field).toBe("extraOrigins");
+        return refusal;
+      });
+    }
     throw error;
   }
   throw new Error("The Extra origins were accepted.");

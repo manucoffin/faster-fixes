@@ -2,9 +2,10 @@ import { checkResourceLimit } from "@/server/auth/subscription";
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
-import { resolveExtraOrigins } from "../_helpers/extra-origins";
+import { resolveProjectOrigins } from "../_helpers/open-origins";
 import { generateApiKey } from "../_helpers/generate-api-key";
 import { generatePublicId } from "../_helpers/generate-public-id";
+import { enforceOpenOriginsPlan } from "./_open-origins-plan";
 import { projectReadSelect, toProjectRead } from "./_project-read";
 import {
   FullProjectCoverageRequiredError,
@@ -30,6 +31,8 @@ type CreateProjectInput = {
   domain: string;
   /** As written: normalised and checked here, against `domain`. Empty when absent. */
   extraOrigins?: string[];
+  /** As written: normalised and checked here, against the Allowed origins. Empty when absent. */
+  openOrigins?: string[];
   widgetEnabled?: boolean;
   sharedReview?: boolean;
   notifyReviewerOnReply?: boolean;
@@ -40,14 +43,16 @@ type CreateProjectInput = {
  * Creates a Project in the creator's Organization, within its Plan's Projects
  * ceiling, and reads it back. A setting left out takes the database default,
  * the one the dashboard creates with. The Extra origins are checked against
- * the domain by the same function as an update, and a refusal creates
- * nothing.
+ * the domain, and the Open origins against the Allowed origins, by the same
+ * function as an update, then held to the Plan's ceiling per Project, and a
+ * refusal creates nothing.
  */
 export async function createProject(
   {
     name,
     domain,
     extraOrigins = [],
+    openOrigins = [],
     widgetEnabled,
     sharedReview,
     notifyReviewerOnReply,
@@ -79,7 +84,13 @@ export async function createProject(
     throw new FullProjectCoverageRequiredError();
   }
 
-  const resolvedExtraOrigins = resolveExtraOrigins(domain, extraOrigins);
+  const origins = resolveProjectOrigins({ domain, extraOrigins, openOrigins });
+  await enforceOpenOriginsPlan(
+    db,
+    organizationId,
+    [],
+    origins.openOrigins ?? [],
+  );
 
   const ceiling = await checkResourceLimit(organizationId, "projects", db);
   if (!ceiling.allowed) {
@@ -93,7 +104,8 @@ export async function createProject(
     data: {
       name,
       domain,
-      extraOrigins: resolvedExtraOrigins,
+      extraOrigins: origins.extraOrigins,
+      openOrigins: origins.openOrigins,
       publicId: generatePublicId(),
       apiKeyHash: hash,
       apiKeyLastFour: lastFour,

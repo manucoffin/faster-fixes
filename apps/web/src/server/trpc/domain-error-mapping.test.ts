@@ -6,7 +6,10 @@ import {
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
-import { ExtraOriginsRefusedError } from "@/app/_domains/project";
+import {
+  type OriginRefusal,
+  OriginsRefusedError,
+} from "@/app/_domains/project";
 import { JiraReauthRequiredError } from "@/app/_domains/integration/_services/jira/jira-errors";
 import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
@@ -37,13 +40,31 @@ const testRouter = router({
   jira: publicProcedure.query(() => {
     throw new JiraReauthRequiredError("jira_installation_1");
   }),
-  extraOrigins: publicProcedure.query(() => {
-    throw new ExtraOriginsRefusedError([
-      { index: 0, entry: "*.vercel.app", reason: "wildcard_too_broad" },
-      { index: 2, entry: "app.acme.com", reason: "covered_by_domain" },
-    ]);
+  origins: publicProcedure.query(() => {
+    throw new OriginsRefusedError(ORIGIN_REFUSALS);
   }),
 });
+
+const ORIGIN_REFUSALS: OriginRefusal[] = [
+  {
+    field: "extraOrigins",
+    index: 0,
+    entry: "*.vercel.app",
+    reason: "wildcard_too_broad",
+  },
+  {
+    field: "extraOrigins",
+    index: 2,
+    entry: "app.acme.com",
+    reason: "covered_by_domain",
+  },
+  {
+    field: "openOrigins",
+    index: 0,
+    entry: "elsewhere.com",
+    reason: "outside_allowed_origins",
+  },
+];
 
 const caller = createCallerFactory(testRouter)({} as Context);
 
@@ -179,19 +200,16 @@ describe("the error formatter next to the mapping middleware", () => {
     );
   });
 
-  it("names each refused Extra origin with its index and reason", async () => {
-    const { status, body } = await fetchProcedure("extraOrigins");
+  it("names each refused Extra origin and Open origin with its list, index and reason", async () => {
+    const { status, body } = await fetchProcedure("origins");
 
     expect(status).toBe(400);
-    expect(body.error.json.data.extraOriginRefusals).toEqual([
-      { index: 0, entry: "*.vercel.app", reason: "wildcard_too_broad" },
-      { index: 2, entry: "app.acme.com", reason: "covered_by_domain" },
-    ]);
+    expect(body.error.json.data.originRefusals).toEqual(ORIGIN_REFUSALS);
   });
 
-  it("carries no Extra origin refusal on any other failure", async () => {
+  it("carries no origin refusal on any other failure", async () => {
     const { body } = await fetchProcedure("missing");
 
-    expect(body.error.json.data.extraOriginRefusals).toBeNull();
+    expect(body.error.json.data.originRefusals).toBeNull();
   });
 });

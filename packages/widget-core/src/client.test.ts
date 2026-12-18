@@ -426,3 +426,119 @@ describe("FasterFixesClient.createReply", () => {
     });
   });
 });
+
+describe("FasterFixesClient.getConfig", () => {
+  it("sends the Reviewer token when there is one", async () => {
+    const fetchDouble = stubFetch(
+      Response.json({ enabled: true, branding: false, reviewer: "accepted" }),
+    );
+
+    const config = await client.getConfig("reviewer_token");
+
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/widget/config");
+    expect(init?.headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "reviewer_token",
+    });
+    expect(config.reviewer).toBe("accepted");
+  });
+
+  it("sends the Project alone without a token", async () => {
+    const fetchDouble = stubFetch(
+      Response.json({ enabled: true, branding: false }),
+    );
+
+    await client.getConfig();
+
+    expect(fetchDouble.mock.calls[0]![1]?.headers).toEqual({
+      "X-API-Key": "project_key",
+    });
+  });
+});
+
+describe("FasterFixesClient.getVisitorAccess", () => {
+  it("asks with the Project in the query and no header at all", async () => {
+    const fetchDouble = stubFetch(Response.json({ open: false }));
+
+    const access = await client.getVisitorAccess();
+
+    expect(access).toEqual({ open: false });
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe(
+      "https://api.test/api/v1/widget/visitor?project=project_key",
+    );
+    expect(init?.method).toBe("GET");
+    expect(init?.headers).toBeUndefined();
+  });
+
+  it("returns the config of an open origin", async () => {
+    const config = {
+      enabled: true,
+      branding: false,
+      openOrigin: true,
+      sharedReview: true,
+      reviewer: "unknown",
+    };
+    stubFetch(Response.json({ open: true, config }));
+
+    await expect(client.getVisitorAccess()).resolves.toEqual({
+      open: true,
+      config,
+    });
+  });
+
+  it("rejects with the status when the server is older than the operation", async () => {
+    stubFetch(new Response("Not found", { status: 404 }));
+
+    await expect(client.getVisitorAccess()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+    });
+  });
+});
+
+describe("FasterFixesClient.createReviewer", () => {
+  it("posts the name with the secret as the Reviewer token", async () => {
+    const reviewer = { id: "reviewer_1", name: "Marie" };
+    const fetchDouble = stubFetch(Response.json({ reviewer }, { status: 201 }));
+
+    const created = await client.createReviewer("Marie", "a".repeat(48));
+
+    expect(created).toEqual({ reviewer });
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/widget/reviewer");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({
+      "X-API-Key": "project_key",
+      "X-Reviewer-Token": "a".repeat(48),
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(init?.body as string)).toEqual({ name: "Marie" });
+  });
+
+  it("rejects with the status when a limit is reached", async () => {
+    stubFetch(
+      Response.json(
+        { error: "Rate limit exceeded. Try again later." },
+        { status: 429 },
+      ),
+    );
+
+    await expect(
+      client.createReviewer("Marie", "a".repeat(48)),
+    ).rejects.toMatchObject({ name: "ApiError", status: 429 });
+  });
+});
+
+describe("FasterFixesClient.getFeedback", () => {
+  it("reads the list without a token for a visitor", async () => {
+    const fetchDouble = stubFetch(Response.json({ feedback: [] }));
+
+    await client.getFeedback(null);
+
+    const [url, init] = fetchDouble.mock.calls[0]!;
+    expect(url).toBe("https://api.test/api/v1/feedback");
+    expect(init?.headers).toEqual({ "X-API-Key": "project_key" });
+  });
+});

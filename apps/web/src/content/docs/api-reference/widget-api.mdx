@@ -13,12 +13,14 @@ To read Feedback, change its Status or import Feedback from your own tools, a no
 
 ## Authentication
 
-All requests require two headers:
+Requests carry two headers:
 
 | Header             | Description                                                                                     |
 | ------------------ | ----------------------------------------------------------------------------------------------- |
 | `x-api-key`        | The Project public ID (`proj_...`). Despite the header name, it is public and carries no secret |
 | `x-reviewer-token` | The Reviewer token of the Reviewer submitting or reading Feedback                               |
+
+Every operation needs both, except four: [Visitor access](#visitor-access), which takes the Project in its query and no header, [Become a Reviewer](#become-a-reviewer), [Widget config](#widget-config), and [List feedback](#list-feedback) on an Open origin.
 
 Requests are also checked against the Project's Allowed origins: the browser's `Origin` header, or its `Referer` when it sends no `Origin`, must be on one of them. They are:
 
@@ -27,6 +29,20 @@ Requests are also checked against the Project's Allowed origins: the browser's `
 - localhost.
 
 The whole host is compared, so a look-alike such as `acme.com.evil.com` does not match. Scheme, port and a leading `www.` are ignored. A change to the Project applies from the next request. A request from any other host answers `403` with `Origin not allowed`.
+
+### Open origins
+
+On an [Open origin](/docs/concepts/open-origins), a browser without a Reviewer token is a visitor: it reads the Widget config and the list, and becomes a Reviewer with its first Feedback. A token the browser made there is accepted on the Open origins of the Project only, until a Member issues a new link. What the browser holds decides what it gets:
+
+| The browser holds                                       | On an Open origin                                        | On any other Allowed origin |
+| ------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
+| No token                                                | A visitor                                                | No Widget                   |
+| An active token a Member or an API token handed out     | That Reviewer                                            | That Reviewer               |
+| An active token the browser made on an Open origin      | That Reviewer                                            | No Widget                   |
+| The token of a deactivated Reviewer                     | No Widget                                                | No Widget                   |
+| An unknown token: replaced, deleted, of another Project | A visitor. A new token replaces it at the first Feedback | No Widget                   |
+
+Where a token is not accepted, every operation that needs one answers `403` with `Invalid reviewer token`.
 
 ---
 
@@ -107,6 +123,8 @@ GET /feedback
 ```
 
 Returns all feedback for the project. Optionally filter by page URL.
+
+On an Open origin, it also answers without a token: every Feedback of the Project, each with `own: false`, when Shared review is on, and an empty list when it is off. A token that is sent and not accepted is still refused.
 
 ### Query parameters
 
@@ -301,9 +319,85 @@ Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/review
 
 ---
 
+## Visitor access
+
+```
+GET /widget/visitor?project=proj_...
+```
+
+What the Widget asks on each page load when the browser holds no Reviewer token. It takes the Project public ID in the query and sends no custom header, so the browser sends no preflight. It always answers `200`, so no visitor's console shows an error, and it charges no rate limit.
+
+```json
+{ "open": false }
+```
+
+An unknown Project, a host outside the Allowed origins, a closed origin, a Plan that suspends the Open origins and a disabled Widget all give this same answer. The browser may keep it for five minutes. On an Open origin, the answer is never kept, and carries the [Widget config](#widget-config):
+
+```json
+{
+  "open": true,
+  "config": {
+    "enabled": true,
+    "openOrigin": true,
+    "sharedReview": true,
+    "reviewer": "unknown"
+  }
+}
+```
+
+The config above is shortened. A server older than Open origins answers `404`, and the Widget then shows nothing.
+
+---
+
+## Become a Reviewer
+
+```
+POST /widget/reviewer
+Content-Type: application/json
+X-Reviewer-Token: <token made by the browser>
+```
+
+Creates the Reviewer of a visitor of an Open origin, at their first Feedback. The browser makes the token itself, 24 random bytes in hexadecimal like any Reviewer token, and sends it with the name. The server stores its hash only.
+
+### Body
+
+| Field  | Type     | Required | Description                                                                                 |
+| ------ | -------- | -------- | ------------------------------------------------------------------------------------------- |
+| `name` | `string` | Yes      | Trimmed, inner spaces collapsed, 1 to 50 characters. Not unique: two Reviewers may share it |
+
+### Response
+
+`201`, with the Reviewer created:
+
+```json
+{ "reviewer": { "id": "uuid", "name": "Marie" } }
+```
+
+A token already known in this Project answers `200` with its Reviewer, unchanged, and counts against no limit. So a retry after a lost answer, with the same token, gets the same Reviewer. The Widget stores the token only once the server has accepted it.
+
+Refusals, in this order:
+
+| Status | When                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `401`  | An unknown Project                                                                                     |
+| `403`  | A host outside the Allowed origins, an origin that is not open, or the token of a deactivated Reviewer |
+| `400`  | A token that is not 48 hexadecimal characters                                                          |
+| `422`  | A name that is empty or longer than 50 characters                                                      |
+| `429`  | A limit of the Open origin is reached. See [Rate limits](#rate-limits)                                 |
+
+---
+
 ## Widget config
 
-`GET /widget/config` returns the Project's Widget settings. `attachmentsOffered: true` tells the Widget the server takes Attachments. A server older than Attachments leaves it out, and the Widget then shows no paperclip.
+`GET /widget/config` returns the Project's Widget settings. It takes no Reviewer token. When one is sent in `x-reviewer-token`, the answer says what it is worth on this origin:
+
+| Field          | Description                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `openOrigin`   | `true` on an Open origin.                                                                                                            |
+| `sharedReview` | Whether a visitor reads the Feedback of others. Sent on an Open origin only, where the name field says who reads.                    |
+| `reviewer`     | `accepted` when the token is accepted here, `deactivated` for a deactivated Reviewer, and `unknown` for no token or any other token. |
+
+A server older than Open origins leaves the three out, and the Widget then takes the token as it always did. `attachmentsOffered: true` tells the Widget the server takes Attachments. A server older than Attachments leaves it out, and the Widget then shows no paperclip.
 
 `conversationOffered: true` tells the Widget the server reads and posts Replies. A server older than the [conversation in the Widget](/docs/widget/conversation) leaves it out, and the Widget then opens every Feedback in the Pin's popover.
 
@@ -315,3 +409,5 @@ Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/review
 | -------------------------------------------------------- | ------------------- |
 | Write operations (submit, upload, update, delete, Reply) | 500 requests/hour   |
 | Read operations                                          | 1,000 requests/hour |
+
+These are per Project, for Reviewers whose token a Member or an API token handed out. Visitors of an Open origin and the Reviewers whose browser made their token are counted apart, per IP address and per Project, so they never use up these: see [Rate limits](/docs/api-reference/rate-limits#open-origins). Past one of their limits, a request answers `429`, and the Widget says that Feedback cannot be sent right now.

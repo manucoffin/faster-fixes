@@ -476,6 +476,22 @@ export const WIDGET_CSS = `
     color: #71717a;
   }
 
+  /* The name a visitor of an Open origin gives with their first Feedback. */
+  .visitor-name {
+    margin-top: 8px;
+  }
+
+  .visitor-name-input {
+    min-height: 0;
+    resize: none;
+  }
+
+  .visitor-readers {
+    margin: 6px 0 0;
+    color: #71717a;
+    font-size: 12px;
+  }
+
   .recording-included {
     margin: 8px 0 0;
     color: #71717a;

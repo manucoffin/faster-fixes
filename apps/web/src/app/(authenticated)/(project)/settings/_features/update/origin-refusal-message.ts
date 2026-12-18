@@ -1,13 +1,11 @@
 import {
   EXTRA_ORIGINS_CEILING,
-  type ExtraOriginRefusal,
+  type OriginRefusal,
 } from "@/app/_domains/project";
 
-/** The sentence shown under an Extra origin the Project domain refused. */
-export function extraOriginRefusalMessage(
-  reason: ExtraOriginRefusal["reason"],
-): string {
-  switch (reason) {
+/** The sentence shown under an Extra origin or an Open origin the Project domain refused. */
+export function originRefusalMessage(refusal: OriginRefusal): string {
+  switch (refusal.reason) {
     case "invalid_host":
       return "Enter a host such as staging-agency.com, or a pattern with one * such as mysite-*.vercel.app.";
     case "wildcard_too_broad":
@@ -16,5 +14,7 @@ export function extraOriginRefusalMessage(
       return "The domain already covers this origin.";
     case "too_big":
       return `A project has at most ${EXTRA_ORIGINS_CEILING} extra origins.`;
+    case "outside_allowed_origins":
+      return "Not an allowed origin. Add it to the domain or the extra origins first.";
   }
 }

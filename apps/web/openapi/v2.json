@@ -270,6 +270,9 @@
               }
             ]
           },
+          "open_origins_per_project": {
+            "$ref": "#/components/schemas/PerProjectCeiling"
+          },
           "request_budget": {
             "$ref": "#/components/schemas/RequestBudget"
           },
@@ -296,6 +299,7 @@
           "plan",
           "projects",
           "members",
+          "open_origins_per_project",
           "request_budget",
           "email_ceiling",
           "invite_email_ceiling",
@@ -324,6 +328,23 @@
           "used"
         ],
         "description": "The Projects ceiling."
+      },
+      "PerProjectCeiling": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The most Open origins a Project may hold: `0` on Free, which does not include them, and `null` on a self-hosted instance, which has no ceiling.",
+            "example": 3
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "description": "The Open origins ceiling, which applies to each Project, so it has no `used`."
       },
       "RequestBudget": {
         "type": "object",
@@ -482,6 +503,16 @@
               "mysite-*.vercel.app"
             ]
           },
+          "open_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed origins where anyone can give Feedback without a Reviewer token, normalised, written like `extra_origins`. Returned as stored: an entry left outside the Allowed origins once an Extra origin was removed is kept, and opens nothing. `[]` when there are none.",
+            "example": [
+              "mysite-git-*.vercel.app"
+            ]
+          },
           "widget_enabled": {
             "type": "boolean",
             "description": "Whether the Widget collects Feedback on the site.",
@@ -519,6 +550,7 @@
           "name",
           "domain",
           "extra_origins",
+          "open_origins",
           "widget_enabled",
           "shared_review",
           "notify_reviewer_on_reply",
@@ -579,6 +611,16 @@
               "mysite-*.vercel.app"
             ]
           },
+          "open_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Checked against the `domain` and `extra_origins` sent with it. Defaults to `[]`. On the cloud, it is refused on Free (`403` `plan_feature_unavailable`) and past the Plan's ceiling per Project (`403` `plan_limit_reached`). A self-hosted instance has no ceiling.",
+            "example": [
+              "mysite-git-*.vercel.app"
+            ]
+          },
           "widget_enabled": {
             "type": "boolean",
             "description": "Whether the Widget collects Feedback on the site. Defaults to `true`.",
@@ -617,7 +659,7 @@
           },
           "domain": {
             "type": "string",
-            "description": "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working. Refused on a stored Extra origin it would cover.",
+            "description": "The site the Widget is installed on, as a URL or a hostname, stored normalised. Feedback and Reviewers stay: every Reviewer link is rebuilt on the new domain with the same Reviewer token, and no Feedback link stops working. Refused on a stored Extra origin it would cover, and on a stored Open origin it would leave outside the Allowed origins.",
             "example": "https://shop.acme.com"
           },
           "extra_origins": {
@@ -629,6 +671,16 @@
             "example": [
               "https://staging-agency.com",
               "mysite-*.vercel.app"
+            ]
+          },
+          "open_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed origins where anyone can give Feedback without a Reviewer token, such as a preview, each as a URL or a hostname. An entry is written like an Extra origin, with at most one `*`, and must fall inside the Allowed origins: the `domain` or one of its subdomains covers it, or one Extra origin matches every host it matches, so `mysite-git-*.vercel.app` is inside `mysite-*.vercel.app` while a pattern is never inside an exact host. Subdomains are not implied: `acme.com` does not open `app.acme.com`. Entries are stored normalised like `domain`, duplicates dropped in the order written. Replaces the list whole, and `[]` empties it. Checked against the `domain` and `extra_origins` the patch results in. A patch that only changes `extra_origins` leaves this list as it is: an entry an Extra origin no longer covers is kept and opens nothing. On the cloud, an entry not already stored is refused on Free (`403` `plan_feature_unavailable`), and on a list longer than the Plan's ceiling per Project (`403` `plan_limit_reached`); a list that only removes entries is always accepted. A self-hosted instance has no ceiling.",
+            "example": [
+              "mysite-git-*.vercel.app"
             ]
           },
           "widget_enabled": {
@@ -4428,6 +4480,9 @@
                     "limit": 5,
                     "used": 2
                   },
+                  "open_origins_per_project": {
+                    "limit": 3
+                  },
                   "request_budget": {
                     "reads": {
                       "limit": 10000,
@@ -4588,6 +4643,9 @@
                       "extra_origins": [
                         "staging-agency.com",
                         "mysite-*.vercel.app"
+                      ],
+                      "open_origins": [
+                        "mysite-git-*.vercel.app"
                       ],
                       "widget_enabled": true,
                       "shared_review": true,
@@ -4775,6 +4833,9 @@
                     "staging-agency.com",
                     "mysite-*.vercel.app"
                   ],
+                  "open_origins": [
+                    "mysite-git-*.vercel.app"
+                  ],
                   "widget_enabled": true,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -4789,7 +4850,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown field, a missing or blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3. Nothing is created.",
+            "description": "The body is invalid: an unknown field, a missing or blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3. Each refused Open origin is pointed at as `#/open_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, and `outside_allowed_origins` when it is not inside the Allowed origins of the resulting Project. Faulty Extra origins and Open origins are reported together. Nothing is created.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -4820,7 +4881,7 @@
             }
           },
           "403": {
-            "description": "The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), or the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource`, `limit` and `current`).",
+            "description": "The token does not hold `projects:write` (`insufficient_scope`), does not cover every Project (`full_project_coverage_required`), the Organization holds as many Projects as its Plan allows (`plan_limit_reached`, with `resource: \"projects\"`, `limit` and `current`), the Plan does not include Open origins and `open_origins` is not empty (`plan_feature_unavailable`), or `open_origins` is longer than the Plan allows per Project (`plan_limit_reached`, with `resource: \"open_origins\"`, `limit` and `current`). Validation errors are reported first.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -4966,6 +5027,9 @@
                     "staging-agency.com",
                     "mysite-*.vercel.app"
                   ],
+                  "open_origins": [
+                    "mysite-git-*.vercel.app"
+                  ],
                   "widget_enabled": true,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -5088,7 +5152,7 @@
           "Project"
         ],
         "summary": "Update a Project",
-        "description": "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. When the body holds `domain` or `extra_origins`, the Project they result in is checked before anything is written: a new `domain` that covers a stored Extra origin is refused on that entry, at its index in the stored list, unless the corrected `extra_origins` comes with it. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
+        "description": "Changes a Project with a JSON Merge Patch and returns it whole: a field absent from the body is left unchanged, and an empty body changes nothing. No field can be cleared, so `null` is refused on it. A new `domain` keeps the Project's Feedback and Reviewers: the Reviewer link follows the domain and no Reviewer token or Feedback link is invalidated. When the body holds `domain`, `extra_origins` or `open_origins`, the Project they result in is checked before anything is written: a new `domain` that covers a stored Extra origin, or leaves a stored Open origin outside the Allowed origins, is refused on that entry, at its index in the stored list, unless the corrected list comes with it. A token restricted to some Projects may update those it covers. `application/json` is accepted as well.",
         "security": [
           {
             "bearerAuth": [
@@ -5147,6 +5211,9 @@
                     "staging-agency.com",
                     "mysite-*.vercel.app"
                   ],
+                  "open_origins": [
+                    "mysite-git-*.vercel.app"
+                  ],
                   "widget_enabled": false,
                   "shared_review": true,
                   "notify_reviewer_on_reply": true,
@@ -5161,7 +5228,7 @@
             }
           },
           "400": {
-            "description": "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3.",
+            "description": "The body is invalid: an unknown or read-only field, `null` on a field, a blank `name`, a `domain` that is not a valid hostname, or a setting that is not a boolean. Each faulty field is pointed at in `errors`. Each refused Extra origin is pointed at as `#/extra_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, `wildcard_too_broad` when its `*` sits in the public suffix or leaves nothing literal directly under it, `covered_by_domain` when the `domain` or its subdomains cover it, and `too_big` on the first entry past 3. Each refused Open origin is pointed at as `#/open_origins/{index}`, with `invalid_host` when it is not a host or holds more than one `*`, and `outside_allowed_origins` when it is not inside the Allowed origins of the resulting Project. Faulty Extra origins and Open origins are reported together.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5192,7 +5259,7 @@
             }
           },
           "403": {
-            "description": "The token does not hold `projects:write`.",
+            "description": "The token does not hold `projects:write` (`insufficient_scope`), the Plan does not include Open origins and `open_origins` adds an entry (`plan_feature_unavailable`), or `open_origins` adds an entry to a list longer than the Plan allows per Project (`plan_limit_reached`, with `resource: \"open_origins\"`, `limit` and `current`, the number the Project holds). Validation errors are reported first, and nothing is written.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -5207,7 +5274,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/PlanLimitProblem"
                 }
               }
             }

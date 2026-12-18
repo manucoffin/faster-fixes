@@ -3,11 +3,10 @@ import "server-only";
 import { getPublicSuffix } from "tldts";
 
 import { EXTRA_ORIGINS_CEILING } from "./extra-origins-ceiling";
-import {
-  type ExtraOriginRefusal,
-  type ExtraOriginRefusalReason,
-  ExtraOriginsRefusedError,
-} from "./extra-origins-refused-error";
+import type {
+  ExtraOriginRefusalReason,
+  OriginRefusal,
+} from "./origins-refused-error";
 import {
   isValidDomain,
   normalizeDomain,
@@ -62,7 +61,7 @@ function isTooBroad(pattern: string): boolean {
 
 // A pattern's matches all end with what follows its `*`, which never crosses a
 // dot, so the endsWith test holds for patterns as for hosts.
-function isCoveredByDomain(host: string, domain: string): boolean {
+export function isCoveredByDomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
@@ -93,42 +92,52 @@ function refusalReasonOf(
 
 /**
  * The Extra origins a Project with `domain` may store, from `entries` in the
- * order written: each normalised, duplicates dropped. Throws an
- * `ExtraOriginsRefusedError` carrying every faulty entry, at its index in
- * `entries`: not a host, a pattern too broad, already covered by the domain
- * or one of its subdomains, or the first entry past the ceiling, counted once
- * duplicates are dropped.
+ * order written: each normalised, duplicates dropped. Every faulty entry is
+ * returned among `refusals`, at its index in `entries`: not a host, a pattern
+ * too broad, already covered by the domain or one of its subdomains, or the
+ * first entry past the ceiling, counted once duplicates are dropped.
  */
-export function resolveExtraOrigins(
+export function collectExtraOrigins(
   domain: string,
   entries: readonly string[],
-): string[] {
+): { origins: string[]; refusals: OriginRefusal[] } {
   const normalizedDomain = normalizeDomain(domain) ?? domain;
-  const extraOrigins: string[] = [];
-  const refusals: ExtraOriginRefusal[] = [];
+  const origins: string[] = [];
+  const refusals: OriginRefusal[] = [];
   let pastCeiling = false;
 
   entries.forEach((entry, index) => {
     const host = normalizeExtraOrigin(entry);
     if (!host) {
-      refusals.push({ index, entry, reason: "invalid_host" });
+      refusals.push({
+        field: "extraOrigins",
+        index,
+        entry,
+        reason: "invalid_host",
+      });
       return;
     }
     const reason = refusalReasonOf(host, normalizedDomain);
     if (reason) {
-      refusals.push({ index, entry, reason });
+      refusals.push({ field: "extraOrigins", index, entry, reason });
       return;
     }
-    if (extraOrigins.includes(host)) return;
-    if (extraOrigins.length === EXTRA_ORIGINS_CEILING) {
+    if (origins.includes(host)) return;
+    if (origins.length === EXTRA_ORIGINS_CEILING) {
       // Only the first entry past the ceiling is pointed at.
-      if (!pastCeiling) refusals.push({ index, entry, reason: "too_big" });
+      if (!pastCeiling) {
+        refusals.push({
+          field: "extraOrigins",
+          index,
+          entry,
+          reason: "too_big",
+        });
+      }
       pastCeiling = true;
       return;
     }
-    extraOrigins.push(host);
+    origins.push(host);
   });
 
-  if (refusals.length > 0) throw new ExtraOriginsRefusedError(refusals);
-  return extraOrigins;
+  return { origins, refusals };
 }
