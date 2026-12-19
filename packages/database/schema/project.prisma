@@ -120,9 +120,7 @@ model Reviewer {
   attachments     Attachment[]
 
   @@unique([videoId, name])
-  // Partial in the database, `WHERE "videoId" IS NULL` (migration
-  // 20261218130000): Prisma cannot describe the predicate.
-  @@unique([projectId, email])
+  @@unique([projectId, email], where: { videoId: null })
   @@index([projectId])
   @@map("reviewer")
 }
