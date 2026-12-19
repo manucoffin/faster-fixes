@@ -70,8 +70,8 @@ model Reviewer {
 
   // Set for a Reviewer of a Video; null for a Widget Reviewer. Postgres treats
   // nulls as distinct, so the unique pair binds video Reviewers only.
-  videoId String?
-  video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  videoId             String?
+  video               Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
   // The hash of the Share link a Reviewer of a Video last came through. Once a
   // new link replaces it, the Reviewer gets no email until they open the page
   // through the new one: an email must not hand them a link they were not given.
@@ -143,10 +143,6 @@ model Feedback {
   // (ADR-0020). `projectId` stays required and equals the Video's Project.
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  // The hash of the Share link a Reviewer of a Video last came through. Once a
-  // new link replaces it, the Reviewer gets no email until they open the page
-  // through the new one: an email must not hand them a link they were not given.
-  videoShareTokenHash String?
 
   status      String  @default("new")
   description String
