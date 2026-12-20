@@ -20,7 +20,7 @@ type ReviewEmailCardProps = {
   /** The confirmation link the page was opened from, until it is used. */
   confirmation: ReviewEmailConfirmationParams | null;
   confirmationNotice: ConfirmationNotice;
-  onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
+  onConfirmationEnded: (notice: ConfirmationNotice) => void;
 };
 
 /**
@@ -64,9 +64,9 @@ export function ReviewEmailCard({
     },
   };
 
-  function endConfirmation(notice: NonNullable<ConfirmationNotice>) {
+  function endConfirmation(notice: ConfirmationNotice) {
     if (
-      notice.kind === "confirmed" &&
+      notice?.kind === "confirmed" &&
       data.reviewer !== null &&
       data.reviewer.id === confirmation?.reviewerId
     ) {

@@ -40,9 +40,9 @@ export function VideoReview({
     useState<ConfirmationNotice>(null);
   const reviewPageQuery = useReviewPageQuery(secret, confirmation);
 
-  // Once used, the confirmation leaves the address bar; a designated Feedback
-  // stays.
-  function endConfirmation(notice: NonNullable<ConfirmationNotice>) {
+  // Once used or left behind by another act, the confirmation leaves the
+  // address bar; a designated Feedback stays.
+  function endConfirmation(notice: ConfirmationNotice) {
     setConfirmationNotice(notice);
     setConfirmation(null);
     const url = new URL(window.location.href);

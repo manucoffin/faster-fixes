@@ -10,7 +10,7 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { ReviewerEmailCard as ReviewerEmailCardData } from "../_helpers/reviewer-email-card";
 import type { ReviewerEmailCardEndpoint } from "./send-reviewer-email-card-request";
 import {
@@ -36,7 +36,8 @@ type ReviewerEmailCardProps = {
   /** A live confirmation link the page was opened from. */
   confirmation: ReviewerEmailConfirmationLink | null;
   confirmationNotice: ConfirmationNotice;
-  onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
+  /** Drops the confirmation link and shows `notice`, or clears it when `null`. */
+  onConfirmationEnded: (notice: ConfirmationNotice) => void;
   organizationName: string;
   /** What the address covers, after "on": the Project's domain, or "this video". */
   scope: string;
@@ -56,39 +57,70 @@ export function ReviewerEmailCard({
   organizationName,
   scope,
 }: ReviewerEmailCardProps) {
+  const cardRef = useRef<HTMLElement>(null);
+
+  // No address is asked for while the Project sends no email.
+  const shownCard =
+    card === null || (card.state === "asked" && !card.sendsEmails)
+      ? null
+      : card;
+
   if (
     confirmation === null &&
     confirmationNotice === null &&
-    (card === null || (card.state === "asked" && !card.sendsEmails))
+    shownCard === null
   ) {
     return null;
   }
 
+  const cardEndpoint: ReviewerEmailCardEndpoint = {
+    ...endpoint,
+    onActed: async (answer) => {
+      // The notice describes the state this act just replaced.
+      onConfirmationEnded(null);
+      await endpoint.onActed(answer);
+      // The button that had the focus is gone with the previous state.
+      cardRef.current?.focus();
+    },
+  };
+
+  function endConfirmation(notice: ConfirmationNotice) {
+    onConfirmationEnded(notice);
+    cardRef.current?.focus();
+  }
+
   return (
     <section
+      ref={cardRef}
+      tabIndex={-1}
       aria-labelledby="replies-by-email"
-      className="flex flex-col gap-3 rounded-lg border p-4"
+      className="flex flex-col gap-3 rounded-lg border p-4 outline-none"
     >
       <h2 id="replies-by-email" className="text-sm font-semibold">
         Replies by email
       </h2>
-      <ConfirmationNoticeLine notice={confirmationNotice} />
-      {confirmation !== null ? (
-        <ReviewerEmailConfirmation
-          endpoint={endpoint}
-          confirmation={confirmation}
-          onConfirmationEnded={onConfirmationEnded}
-          scope={scope}
+      <div aria-live="polite" className="flex flex-col gap-3">
+        <ConfirmationNoticeLine
+          notice={confirmationNotice}
+          canEnterAddress={shownCard !== null}
         />
-      ) : null}
-      {confirmation === null && card !== null ? (
-        <ReviewerEmailCardBody
-          endpoint={endpoint}
-          card={card}
-          organizationName={organizationName}
-          scope={scope}
-        />
-      ) : null}
+        {confirmation !== null ? (
+          <ReviewerEmailConfirmation
+            endpoint={cardEndpoint}
+            confirmation={confirmation}
+            onConfirmationEnded={endConfirmation}
+            scope={scope}
+          />
+        ) : null}
+        {confirmation === null && shownCard !== null ? (
+          <ReviewerEmailCardBody
+            endpoint={cardEndpoint}
+            card={shownCard}
+            organizationName={organizationName}
+            scope={scope}
+          />
+        ) : null}
+      </div>
       {card === null || card.sendsEmails ? null : (
         <p className="text-sm text-muted-foreground">
           {organizationName} is not sending emails at the moment.
@@ -98,19 +130,27 @@ export function ReviewerEmailCard({
   );
 }
 
-type ConfirmationNoticeLineProps = { notice: ConfirmationNotice };
+type ConfirmationNoticeLineProps = {
+  notice: ConfirmationNotice;
+  /** Whether the card below takes an address. */
+  canEnterAddress: boolean;
+};
 
-function ConfirmationNoticeLine({ notice }: ConfirmationNoticeLineProps) {
+function ConfirmationNoticeLine({
+  notice,
+  canEnterAddress,
+}: ConfirmationNoticeLineProps) {
   if (notice === null) return null;
   if (notice.kind === "link-dead") {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        This confirmation link no longer works. Enter your address again.
+      <p className="text-sm text-muted-foreground">
+        This confirmation link no longer works.
+        {canEnterAddress ? " Enter your address again." : null}
       </p>
     );
   }
   return (
-    <p role="status" className="text-sm font-medium text-success">
+    <p className="text-sm font-medium text-success">
       Email address confirmed. Replies are sent to {notice.email}.
     </p>
   );
@@ -186,6 +226,8 @@ function ReviewerEmailCardBody({
     case "waiting":
       return (
         <WaitingForConfirmation
+          // Another address starts over, without "We sent the link again."
+          key={card.pendingEmail}
           endpoint={endpoint}
           pendingEmail={card.pendingEmail ?? ""}
         />
@@ -301,6 +343,7 @@ function ConfirmedAddress({
       </p>
       {card.state === "changed" ? (
         <PendingChange
+          key={card.pendingEmail}
           endpoint={endpoint}
           pendingEmail={card.pendingEmail ?? ""}
         />
@@ -490,11 +533,7 @@ function CardActionStatus({
     );
   }
   if (successMessage) {
-    return (
-      <p role="status" className="text-xs text-muted-foreground">
-        {successMessage}
-      </p>
-    );
+    return <p className="text-xs text-muted-foreground">{successMessage}</p>;
   }
   return null;
 }
@@ -548,7 +587,11 @@ function ReviewerEmailForm({
                     size="sm"
                     variant="ghost"
                     disabled={isPending}
-                    onClick={onDone}
+                    onClick={(event) => {
+                      // This button goes with the form: the card keeps the focus.
+                      event.currentTarget.closest("section")?.focus();
+                      onDone();
+                    }}
                   >
                     Cancel
                   </Button>

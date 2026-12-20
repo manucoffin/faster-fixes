@@ -48,9 +48,9 @@ export function FeedbackPage({
     confirmation,
   );
 
-  // Once used, the confirmation secret leaves the address bar, and the page
-  // reads itself again without it.
-  function endConfirmation(notice: NonNullable<ConfirmationNotice>) {
+  // Once used or left behind by another act, the confirmation secret leaves the
+  // address bar, and the page reads itself again without it.
+  function endConfirmation(notice: ConfirmationNotice) {
     setConfirmationNotice(notice);
     setConfirmation(null);
     window.history.replaceState(null, "", window.location.pathname);
@@ -89,7 +89,7 @@ export function FeedbackPage({
         secret={secret}
         confirmation={confirmation}
         confirmationNotice={
-          data.emailConfirmation === "invalid"
+          confirmation !== null && data.emailConfirmation === "invalid"
             ? { kind: "link-dead" }
             : confirmationNotice
         }
@@ -105,7 +105,7 @@ type FeedbackPageContentProps = {
   secret: string;
   confirmation: string | null;
   confirmationNotice: ConfirmationNotice;
-  onConfirmationEnded: (notice: NonNullable<ConfirmationNotice>) => void;
+  onConfirmationEnded: (notice: ConfirmationNotice) => void;
 };
 
 function FeedbackPageContent({
