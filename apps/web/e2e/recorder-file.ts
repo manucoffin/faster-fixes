@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 // Read on use, never at import: Knip loads this module from the repo root.
-function readWidgetFile(path: string) {
+export function readWidgetFile(path: string) {
   return readFileSync(
     join(process.cwd(), "node_modules/@fasterfixes/widget", path),
   );
