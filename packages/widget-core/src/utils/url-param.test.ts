@@ -129,4 +129,29 @@ describe("resolveReviewerToken", () => {
     expect(history.state).toEqual({ router: "home" });
     expect(stored.get(STORAGE_KEY_TOKEN)).toBe("rt_1");
   });
+
+  // Reading `localStorage` itself throws when the browser blocks site data.
+  function blockStorage() {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Access is denied.", "SecurityError");
+      },
+    });
+  }
+
+  it("finds no token when storage is blocked", () => {
+    stubWindow("https://example.com/");
+    blockStorage();
+
+    expect(resolveReviewerToken()).toBeNull();
+  });
+
+  it("uses and strips the URL's token when storage is blocked", () => {
+    const { location } = stubWindow("https://example.com/?ff_token=rt_1");
+    blockStorage();
+
+    expect(resolveReviewerToken()).toBe("rt_1");
+    expect(location.href).toBe("https://example.com/");
+  });
 });
