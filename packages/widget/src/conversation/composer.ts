@@ -69,12 +69,12 @@ export function createReplyComposer({
   let feedbackId: string | null = null;
   // One tray per Feedback, kept while the panel lives, so its files survive
   // closing the panel or opening another Feedback.
-  const trays = new Map<string, { tray: AttachmentTray; add: HTMLElement }>();
+  const trays = new Map<string, AttachmentTray>();
 
   function trayOf(id: string) {
     if (!uploadAttachment) return null;
-    let entry = trays.get(id);
-    if (!entry) {
+    let tray = trays.get(id);
+    if (!tray) {
       const add = document.createElement("button");
       add.type = "button";
       add.className = "attachment-add";
@@ -82,7 +82,7 @@ export function createReplyComposer({
       add.setAttribute("aria-label", labels.attachFiles);
       add.title = labels.attachFiles;
       add.addEventListener("click", () => picker.click());
-      const tray = createAttachmentTray({
+      tray = createAttachmentTray({
         document,
         container,
         labels,
@@ -94,16 +94,15 @@ export function createReplyComposer({
           if (feedbackId === id) syncButton();
         },
       });
-      entry = { tray, add };
-      trays.set(id, entry);
+      trays.set(id, tray);
     }
-    return entry;
+    return tray;
   }
 
   function syncButton() {
     if (!feedbackId) return;
     const draft = drafts.get(feedbackId);
-    const tray = trays.get(feedbackId)?.tray;
+    const tray = trays.get(feedbackId);
     button.disabled = !canSendReply(draft, {
       count: tray?.count ?? 0,
       busy: tray?.busy ?? false,
@@ -115,9 +114,9 @@ export function createReplyComposer({
     const draft = drafts.get(feedbackId);
     field.value = draft.text;
     field.disabled = draft.sending;
-    const entry = trayOf(feedbackId);
-    if (entry) entry.add.toggleAttribute("disabled", draft.sending);
-    filesSlot.replaceChildren(...(entry ? [entry.tray.element] : []));
+    const tray = trayOf(feedbackId);
+    tray?.setLocked(draft.sending);
+    filesSlot.replaceChildren(...(tray ? [tray.element] : []));
     failed.textContent = draft.failed ? labels.replyFailed : "";
     syncButton();
   }
@@ -126,7 +125,7 @@ export function createReplyComposer({
     if (!feedbackId || files.length === 0) return;
     // Files added while a Reply sends would be cleared with the ones it took.
     if (drafts.get(feedbackId).sending) return;
-    trayOf(feedbackId)?.tray.add(files);
+    trayOf(feedbackId)?.add(files);
   }
 
   field.addEventListener("input", () => {
@@ -146,7 +145,7 @@ export function createReplyComposer({
     const id = feedbackId;
     if (!id) return;
     const draft = drafts.get(id);
-    const tray = trays.get(id)?.tray;
+    const tray = trays.get(id);
     if (
       !canSendReply(draft, {
         count: tray?.count ?? 0,

@@ -68,6 +68,7 @@ export function createAttachmentTray({
   let chips: Chip[] = [];
   // The held chip being uploaded on Submit, shown as uploading.
   let sending: Chip | null = null;
+  let isLocked = false;
 
   function drawList() {
     const items = chips.map(presentation === "tiles" ? renderTile : renderChip);
@@ -98,6 +99,7 @@ export function createAttachmentTray({
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "attachment-remove";
+    remove.disabled = isLocked;
     remove.setAttribute("aria-label", labels.removeAttachment(chip.name));
     remove.append(createRemoveIcon());
     remove.addEventListener("click", () => {
@@ -281,6 +283,13 @@ export function createAttachmentTray({
     },
     get ids() {
       return uploadedIds();
+    },
+    setLocked(locked) {
+      isLocked = locked;
+      addControl?.toggleAttribute("disabled", locked);
+      for (const remove of list.querySelectorAll(".attachment-remove")) {
+        remove.toggleAttribute("disabled", locked);
+      }
     },
     clear() {
       for (const chip of chips) drop(chip);

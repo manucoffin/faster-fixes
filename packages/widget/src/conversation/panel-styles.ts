@@ -415,7 +415,8 @@ export const CONVERSATION_CSS = `
     outline-offset: 2px;
   }
 
-  .attachment-add:disabled {
+  .attachment-add:disabled,
+  .attachment-tile .attachment-remove:disabled {
     opacity: 0.5;
     cursor: default;
   }

@@ -55,6 +55,11 @@ export type AttachmentTray = {
   readonly busy: boolean;
   /** The ids of the uploaded chips, in their order. */
   readonly ids: string[];
+  /**
+   * Disables the remove controls and the "+" tile until unlocked, for an owner
+   * whose request already took the ids.
+   */
+  setLocked: (locked: boolean) => void;
   /** Drops every chip and the line; an upload still running is ignored. */
   clear: () => void;
 };
