@@ -532,7 +532,8 @@ function ReviewerEmailForm({
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
-                    className="min-w-0 flex-1"
+                    // Wraps the buttons under it rather than shrinking.
+                    className="min-w-48 flex-1"
                     disabled={isPending}
                     autoFocus={onDone !== undefined}
                     {...field}
