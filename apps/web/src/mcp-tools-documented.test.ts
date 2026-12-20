@@ -19,7 +19,7 @@ const { MCP_CATALOGUE } = await import("./server/api-v2/mcp/mcp-catalogue");
 
 const toolsPage = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  "content/docs/mcp/tools.mdx",
+  "content/docs/(documentation)/mcp/tools.mdx",
 );
 
 // A tool is documented by a heading that is its name in code, such as

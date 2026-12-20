@@ -51,6 +51,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // The API reference has no index page of its own.
+        source: "/docs/api-reference",
+        destination: "/docs/api-reference/overview",
+        permanent: false,
+      },
+      {
         // ADR-0031: renamed in the docs only, the path and token prefix keep "agent".
         source: "/docs/api-reference/agent-api",
         destination: "/docs/api-reference/rest-api",

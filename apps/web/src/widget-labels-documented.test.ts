@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const customizationPage = path.join(
   sourceDir,
-  "content/docs/widget/customization.mdx",
+  "content/docs/(documentation)/widget/customization.mdx",
 );
 
 // The labels tables run from this heading to the next `##` section.
@@ -92,7 +92,7 @@ describe("the customization page", () => {
 
     expect(
       missing,
-      `labels missing from content/docs/widget/customization.mdx: ${missing.join(", ")}`,
+      `labels missing from content/docs/(documentation)/widget/customization.mdx: ${missing.join(", ")}`,
     ).toEqual([]);
   });
 });

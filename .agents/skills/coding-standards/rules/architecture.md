@@ -41,6 +41,7 @@ src/app/
 │   └── user/
 ├── (auth)/        # route groups
 ├── (authenticated)/
+├── (docs)/        # the docs, with their own header
 ├── (public)/
 ├── admin/
 ├── api/

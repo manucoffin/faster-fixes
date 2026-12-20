@@ -1,5 +1,4 @@
 {
   "title": "MCP Server",
-  "defaultOpen": true,
   "pages": ["setup", "tools", "skill"]
 }

@@ -28,6 +28,7 @@ const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const SCANNED = [
   { directory: "content/docs", extension: ".mdx" },
   { directory: "content/blog", extension: ".mdx" },
+  { directory: "app/(docs)", extension: ".tsx" },
   { directory: "app/(public)", extension: ".tsx" },
   { directory: "app/(authenticated)", extension: ".tsx" },
   { directory: "app/admin", extension: ".tsx" },
@@ -121,9 +122,9 @@ describe("the docs, blog and page copy of this app", () => {
   it("finds the renamed pages and the token section", () => {
     expect(files.map(relative)).toEqual(
       expect.arrayContaining([
-        "content/docs/api-reference/rest-api.mdx",
-        "content/docs/api-reference/widget-api.mdx",
-        "content/docs/concepts/api-tokens.mdx",
+        "content/docs/api-reference/(api)/rest-api.mdx",
+        "content/docs/api-reference/(api)/widget-api.mdx",
+        "content/docs/(documentation)/concepts/api-tokens.mdx",
         "content/blog/marker-io-alternatives.mdx",
         "app/(public)/integrations/mcp/_features/mcp-faq-section.tsx",
         "app/(authenticated)/integrations/page.tsx",

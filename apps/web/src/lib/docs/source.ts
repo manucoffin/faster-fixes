@@ -36,7 +36,7 @@ export const source = loader(
   {
     docs: docs.toFumadocsSource(),
     openapi: await openapi.staticSource({
-      baseDir: "api-reference/v2",
+      baseDir: "api-reference/(endpoints)/v2",
       groupBy: "tag",
       meta: true,
       name: referencePageName,

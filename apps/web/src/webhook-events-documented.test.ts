@@ -24,10 +24,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // its full examples before any comparison.
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
-const eventsPage = path.join(sourceDir, "content/docs/webhooks/events.mdx");
+const eventsPage = path.join(
+  sourceDir,
+  "content/docs/(documentation)/webhooks/events.mdx",
+);
 const payloadVersion1Page = path.join(
   sourceDir,
-  "content/docs/webhooks/payload-version-1.mdx",
+  "content/docs/(documentation)/webhooks/payload-version-1.mdx",
 );
 
 const JSON_BLOCK = /^```json\n([\s\S]*?)^```$/gm;

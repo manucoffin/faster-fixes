@@ -1,6 +1,5 @@
 {
   "title": "Widget",
-  "defaultOpen": true,
   "pages": [
     "overview",
     "install",

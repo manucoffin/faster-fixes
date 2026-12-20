@@ -1,0 +1,17 @@
+{
+  "title": "Endpoints",
+  "pages": [
+    "v2/feedback",
+    "v2/comments",
+    "v2/attachments",
+    "v2/activity",
+    "v2/project",
+    "v2/reviewer",
+    "v2/label",
+    "v2/member",
+    "v2/video",
+    "v2/token",
+    "v2/organization",
+    "v2/webhook-endpoints"
+  ]
+}

@@ -3,7 +3,7 @@ name: framework-embed
 description: Checklist for a framework Embed on the closed list in ADR-0016, now complete (React, Vue, Angular, Svelte). Use when rebuilding, auditing or extending one of those packages, or when asked for a new framework package that wraps `@fasterfixes/widget`, which first needs an ADR amendment.
 ---
 
-ADR-0016 (its 2026-09-28 amendment) is the what and why: the closed list of framework Embeds, one package per rendering runtime, the seven-member control contract, options forwarded unchanged. This skill is the how. The **worked example** is the Vue Embed: `packages/widget-vue`, `examples/vue`, `apps/web/e2e/vue-embed.spec.ts`, `apps/web/src/content/docs/widget/install/vue.mdx`. At every step, open the Vue file first and mirror it; diverge only where the framework's idiom forces it.
+ADR-0016 (its 2026-09-28 amendment) is the what and why: the closed list of framework Embeds, one package per rendering runtime, the seven-member control contract, options forwarded unchanged. This skill is the how. The **worked example** is the Vue Embed: `packages/widget-vue`, `examples/vue`, `apps/web/e2e/vue-embed.spec.ts`, `apps/web/src/content/docs/(documentation)/widget/install/vue.mdx`. At every step, open the Vue file first and mirror it; diverge only where the framework's idiom forces it.
 
 Every framework on ADR-0016's closed list has its Embed. A framework outside it needs a new amendment first: stop and ask. The package shape (install entry, accessor name, peer range) is decided with the user before code, since the ADR leaves it open.
 
@@ -76,13 +76,13 @@ Run `pnpm build:packages` before the suite: the example resolves the Embed from 
 
 ## 5. Docs
 
-- `apps/web/src/content/docs/widget/install/<fw>.mdx` with the skeleton of `vue.mdx`: Installation, Setup, Options (with Theming), Where to mount (one subsection per meta-framework, e.g. Analog for Angular, SvelteKit for Svelte, with the root file and any SSR nuance), Next steps.
+- `apps/web/src/content/docs/(documentation)/widget/install/<fw>.mdx` with the skeleton of `vue.mdx`: Installation, Setup, Options (with Theming), Where to mount (one subsection per meta-framework, e.g. Analog for Angular, SvelteKit for Svelte, with the root file and any SSR nuance), Next steps.
 - `install/meta.json`: the page after the existing framework Embeds, before `script-embed`.
 - A card on `widget/overview.mdx` and `getting-started/quickstart.mdx`, and a click-through test for it in `apps/web/e2e/docs.spec.ts`.
 - `widget/control-the-widget.mdx`: the framework in the intro sentence, and a tab in every `<Tabs groupId="embed">` block, in closed-list order: React, Vue, Angular, Svelte, then Script embed.
 - `widget/install/script-embed.mdx` "Framework apps": point the framework to its install page and drop it from the hand-wired example.
 - `widget/customization.mdx`: name the Embed where it lists them.
-- Framework lists: `apps/web/src/content/docs/index.mdx`, the homepage FAQ in `apps/web/src/app/(public)/(home)/_features/faq-section.tsx`, `packages/widget/README.md`, and the root `README.md` (npm badge, quick start snippet, packages table, licence line).
+- Framework lists: `apps/web/src/content/docs/(documentation)/index.mdx`, the homepage FAQ in `apps/web/src/app/(public)/(home)/_features/faq-section.tsx`, `packages/widget/README.md`, and the root `README.md` (npm badge, quick start snippet, packages table, licence line).
 
 Done when `pnpm --filter web build` succeeds and a text search for `@fasterfixes/vue` across `apps/web/src/content`, `README.md` and `packages/widget/README.md` shows the new package beside it everywhere.
 

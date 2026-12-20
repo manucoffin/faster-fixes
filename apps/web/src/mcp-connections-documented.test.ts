@@ -21,7 +21,7 @@ const { findPermissionGroupOfTool, MCP_PERMISSION_GROUPS } =
 
 const docsDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  "content/docs",
+  "content/docs/(documentation)",
 );
 const connectionsPage = readFileSync(
   path.join(docsDir, "concepts/mcp-connections.mdx"),

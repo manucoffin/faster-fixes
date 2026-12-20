@@ -91,7 +91,7 @@ Faster Fixes is the source of truth: each Issue link records its Mirrored Status
 | Trello      | Member authorization                    | Trello board  | Lists mapped to Statuses per Project link (ADR-0024)    |
 | Slack       | Custom bot install OAuth (ADR-0006)     | Slack channel | Notification channel only: no Issue, no sync back       |
 
-An Installation whose authorization was refused or revoked is marked **Reconnect required** until a User re-authorizes it. Setup and exact mappings per Tracker are documented in `apps/web/src/content/docs/integrations/`.
+An Installation whose authorization was refused or revoked is marked **Reconnect required** until a User re-authorizes it. Setup and exact mappings per Tracker are documented in `apps/web/src/content/docs/(documentation)/integrations/`.
 
 ## Plans
 

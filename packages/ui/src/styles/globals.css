@@ -188,12 +188,14 @@
 }
 
 /* sidebar keeps the blue accent for active items, lightened in dark mode */
-#nd-sidebar {
+#nd-sidebar,
+#nd-sidebar-mobile {
   --color-fd-primary: var(--sidebar-primary);
   --color-fd-primary-foreground: var(--sidebar-primary-foreground);
 }
 
-.dark #nd-sidebar {
+.dark #nd-sidebar,
+.dark #nd-sidebar-mobile {
   --color-fd-primary: oklch(0.65 0.1073 242.7919);
 }
 

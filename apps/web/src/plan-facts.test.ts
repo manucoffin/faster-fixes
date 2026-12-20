@@ -403,7 +403,7 @@ describe("the blog and the docs", () => {
     expect(files.map(relative)).toEqual(
       expect.arrayContaining([
         "content/blog/marker-io-alternatives.mdx",
-        "content/docs/widget/narrated-recording.mdx",
+        "content/docs/(documentation)/widget/narrated-recording.mdx",
       ]),
     );
   });
@@ -411,7 +411,10 @@ describe("the blog and the docs", () => {
   // Without this, a renamed table would leave the rules above matching nothing.
   it("find the narrated Recording limits on its page", () => {
     const source = readFileSync(
-      path.join(sourceDir, "content/docs/widget/narrated-recording.mdx"),
+      path.join(
+        sourceDir,
+        "content/docs/(documentation)/widget/narrated-recording.mdx",
+      ),
       "utf8",
     );
     const unmatched = NARRATED_MDX_RULES.filter(

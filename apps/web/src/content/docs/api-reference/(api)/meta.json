@@ -1,0 +1,21 @@
+{
+  "title": "API",
+  "pages": [
+    "overview",
+    "migrate-from-v1",
+    "authentication",
+    "pagination",
+    "errors",
+    "idempotency",
+    "rate-limits",
+    "feedback-and-triage",
+    "comments",
+    "attachments",
+    "activity",
+    "projects",
+    "reviewers",
+    "webhook-endpoints",
+    "widget-api",
+    "rest-api"
+  ]
+}
