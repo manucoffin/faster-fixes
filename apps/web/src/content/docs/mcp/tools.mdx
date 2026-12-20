@@ -433,7 +433,7 @@ Lists the Reviewers of every Project the credential reaches, newest first, or of
 | ------------- | --------- | -------- | ----------------------------------------------------------------------------------------- |
 | `project`     | `string`  | No       | A Project `id`. Replaces the default Project for this call.                               |
 | `created_via` | `array`   | No       | Only the Reviewers brought by one of `member`, `api`, `open_origin`, `video` or `import`. |
-| `email`       | `string`  | No       | Only the Reviewer with this address.                                                      |
+| `email`       | `string`  | No       | Only the Reviewers with this address. Reviewers of a Video may share one.                 |
 | `active`      | `boolean` | No       | `true` for the active Reviewers only, `false` for the deactivated ones only.              |
 | `sort`        | `string`  | No       | `created_at` or `updated_at`, prefixed with `-` for descending. `-created_at` by default. |
 | `limit`       | `integer` | No       | See [Pages](#pages).                                                                      |
@@ -473,7 +473,7 @@ Renames a Reviewer, changes or removes their address, deactivates or restores th
 | `email`       | `string` or `null` | No       | The new address. `null` removes it.                     |
 | `active`      | `boolean`          | No       | `false` deactivates the Reviewer, `true` restores them. |
 
-A deactivated Reviewer keeps their Feedback, but their link stops working until they are restored. The name and address of a `video` or `import` Reviewer cannot be changed.
+A deactivated Reviewer keeps their Feedback, but their link stops working until they are restored. The name of a `video` or `import` Reviewer cannot be changed, nor an address set for them. `email: null` removes the address a `video` Reviewer set themself.
 
 **Answer:** the Reviewer as JSON, without their link.
 

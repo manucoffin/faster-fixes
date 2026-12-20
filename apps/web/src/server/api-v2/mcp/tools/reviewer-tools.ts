@@ -95,7 +95,9 @@ export const listReviewersTool = defineMcpTool({
         ),
       email: emailInput
         .optional()
-        .describe("Only the Reviewer with this address."),
+        .describe(
+          "Only the Reviewers with this address. Reviewers of a Video may share one.",
+        ),
       active: z
         .boolean()
         .optional()

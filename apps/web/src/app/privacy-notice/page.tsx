@@ -56,12 +56,14 @@ export default function PrivacyNoticePage() {
 
         <h2>Stopping the emails</h2>
         <p>
-          Every email links to a page that stops the emails sent to you. Once
-          stopped, that email address receives nothing more for that website. To
-          remember the stop, a fingerprint of the address is kept, never a
-          second copy of the address itself. You can turn the emails back on
-          yourself from the &quot;Replies by email&quot; card of your feedback
-          page or the video&apos;s review page, which erases that fingerprint.
+          Every email links to a page that stops the emails sent to you, except
+          the one that asks you to confirm your address, which you can ignore.
+          Once stopped, that email address receives nothing more for that
+          website. To remember the stop, a fingerprint of the address is kept,
+          never a second copy of the address itself. You can turn the emails
+          back on yourself from the &quot;Replies by email&quot; card of your
+          feedback page or the video&apos;s review page, which erases that
+          fingerprint.
         </p>
 
         <h2>Removing your address yourself</h2>

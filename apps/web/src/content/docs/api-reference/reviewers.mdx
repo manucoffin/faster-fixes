@@ -24,8 +24,8 @@ PROJECT=$(curl -s "$API/projects" \
 PROJECT_ID=$(echo "$PROJECT" | jq -r .id)
 echo "Embed the Widget with $(echo "$PROJECT" | jq -r .public_id)"
 
-# 2. Find the Reviewer by address.
-REVIEWER_ID=$(curl -s "$API/reviewers?project=$PROJECT_ID&email=dana@client.com" \
+# 2. Find the Reviewer by address, leaving out the Reviewers of a Video.
+REVIEWER_ID=$(curl -s "$API/reviewers?project=$PROJECT_ID&email=dana@client.com&created_via=member,api,open_origin" \
   -H "Authorization: Bearer $TOKEN" | jq -r '.data[0].id // empty')
 
 # 3. Or create them, and send the Invite email in the same request.
@@ -53,10 +53,10 @@ Deleting a Reviewer needs `reviewers:write` and `feedbacks:write` together: see 
 
 ## Find or create by address
 
-One address belongs to one Reviewer per Project, whatever its letter case. To avoid a duplicate, look the address up first:
+One address belongs to one Widget Reviewer per Project, whatever its letter case. Reviewers of a Video may share an address, with each other and with a Widget Reviewer. To avoid a duplicate, look the address up first and leave them out with `created_via`:
 
 ```bash
-curl "https://www.faster-fixes.com/api/v2/reviewers?project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f&email=dana@client.com" \
+curl "https://www.faster-fixes.com/api/v2/reviewers?project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f&email=dana@client.com&created_via=member,api,open_origin" \
   -H "Authorization: Bearer ff_api_xxx"
 ```
 
@@ -219,7 +219,7 @@ curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8
 ```
 
 - `name` renames the Reviewer, to correct it or to remove a person's name on request.
-- `email` sets or changes the address, and `null` removes it. An address held by another Reviewer of the Project answers `409` `reviewer_email_taken`. It replaces an address the Reviewer set themself, and one they were still confirming: their pending confirmation link stops working.
+- `email` sets or changes the address, and `null` removes it. An address held by another Widget Reviewer of the Project answers `409` `reviewer_email_taken`. It replaces an address the Reviewer set themself, and one they were still confirming: their pending confirmation link stops working.
 - `active: false` deactivates the Reviewer and `active: true` restores them.
 
 The patch applies as a whole or not at all: a refused address leaves the name unchanged too. Nothing is sent, and neither the link nor the Feedback links change. `name` or `email` on a `video` or `import` Reviewer answers `400` `reviewer_not_editable` on the field, except `email: null` on a `video` Reviewer, which removes the address they set, to honour a request to erase it. `active` is accepted on every Reviewer. A Reviewer cannot move to another Project: `project` is refused as an unknown field.
