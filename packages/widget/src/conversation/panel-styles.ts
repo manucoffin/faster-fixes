@@ -1,6 +1,12 @@
 // The panel's own lines, adopted by the Widget's shadow root when the panel
 // is first created. The status dot, the close control and the Description
 // reuse the script's stylesheet.
+//
+// With little room, above an on-screen keyboard, the conversation gives up all
+// its height first: a basis of 0, and its vertical space in pseudo-elements,
+// since a padding would not shrink. Then the composer's files scroll, the
+// tiles before the lines under them. The 4px paddings and negative margins of
+// the two scrollers keep the "+" tile's focus outline from being clipped.
 export const CONVERSATION_CSS = `
   .conversation {
     position: fixed;
@@ -54,10 +60,17 @@ export const CONVERSATION_CSS = `
   }
 
   .conversation-scroll {
-    flex: 1 1 auto;
-    padding: 14px;
+    flex: 1 1 0;
+    padding: 0 14px;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .conversation-scroll::before,
+  .conversation-scroll::after {
+    display: block;
+    height: 14px;
+    content: "";
   }
 
   .conversation-card {
@@ -318,23 +331,45 @@ export const CONVERSATION_CSS = `
   }
 
   .composer {
-    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     padding: 10px 14px 12px;
     border-top: 1px solid #3f3f46;
   }
 
   .composer-field {
+    flex: none;
     min-height: 0;
     max-height: 160px;
     resize: none;
+  }
+
+  .composer-files {
+    display: contents;
+  }
+
+  .composer .attachment-tray {
+    display: flex;
+    flex-direction: column;
+    margin: 0 -4px -4px;
+    padding: 0 4px 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .composer .attachment-tray > p {
+    overflow-wrap: anywhere;
   }
 
   .attachment-tiles {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin: 8px 0 0;
-    padding: 0;
+    margin: 4px -4px -4px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     list-style: none;
   }
 
@@ -415,7 +450,8 @@ export const CONVERSATION_CSS = `
     outline-offset: 2px;
   }
 
-  .attachment-add:disabled {
+  .attachment-add:disabled,
+  .attachment-tile .attachment-remove:disabled {
     opacity: 0.5;
     cursor: default;
   }

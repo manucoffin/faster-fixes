@@ -372,6 +372,23 @@ export function mountWidget({
   // opening that was since superseded opens nothing.
   let panelRequest = 0;
 
+  async function closeWhenGone<T>(feedbackId: string, request: Promise<T>) {
+    try {
+      return await request;
+    } catch (error) {
+      // Deleted, or hidden since: the same as gone from the list.
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        panel?.itemId === feedbackId
+      ) {
+        panel.dismiss();
+        notice.show();
+      }
+      throw error;
+    }
+  }
+
   /**
    * Opens the Reviewer's own Feedback in the panel when it is offered, else
    * the popover `openPopover` draws, which also stands in when the panel's
@@ -402,31 +419,20 @@ export function mountWidget({
         loadReplies: async (feedbackId) => {
           const { getReplies } = client;
           if (!getReplies) return [];
-          try {
-            const { replies } = await getReplies.call(
-              client,
-              feedbackId,
-              identity(),
-            );
-            return replies;
-          } catch (error) {
-            // Deleted, or hidden since: the same as gone from the list.
-            if (
-              error instanceof ApiError &&
-              error.status === 404 &&
-              panel?.itemId === feedbackId
-            ) {
-              panel.dismiss();
-              notice.show();
-            }
-            throw error;
-          }
+          const { replies } = await closeWhenGone(
+            feedbackId,
+            getReplies.call(client, feedbackId, identity()),
+          );
+          return replies;
         },
         sendReply: async (feedbackId, reply) => {
           const { createReply } = client;
           // The panel is offered only with both Reply methods.
           if (!createReply) throw new Error("Replies are not offered");
-          return createReply.call(client, feedbackId, reply, identity());
+          return closeWhenGone(
+            feedbackId,
+            createReply.call(client, feedbackId, reply, identity()),
+          );
         },
         uploadAttachment: attachments?.upload ?? null,
         createRemoveIcon: () => createIcon(document, "close", 12),

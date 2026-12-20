@@ -485,7 +485,9 @@ test.describe("a narrated Recording whose upload was cut by a page load", () => 
       await page.evaluate(() => document.activeElement === document.body),
     ).toBe(true);
     // Announced as a status, since the focus stays on the page.
-    await expect(page.getByRole("status")).toContainText(SEND_RESUMED_TITLE);
+    await expect(
+      page.getByRole("status").filter({ hasText: SEND_RESUMED_TITLE }),
+    ).toHaveCount(1);
   });
 
   test("ends in Recording sent. with no second Feedback when the first upload had arrived", async ({
