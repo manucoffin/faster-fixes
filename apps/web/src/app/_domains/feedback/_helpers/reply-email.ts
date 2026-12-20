@@ -10,6 +10,7 @@ export const ReplyEmailCaseEnum = z.enum([
   "reviewer_deactivated",
   "no_email",
   "emails_stopped",
+  "share_link_replaced",
   "replies_off",
   "email_ceiling_reached",
 ]);

@@ -27,6 +27,7 @@ type CommentComposerProps = {
 const NOT_EMAILED_REASONS = {
   no_email: "they have no email address",
   emails_stopped: "they stopped the emails",
+  share_link_replaced: "they have not opened the Video's new Share link yet",
   replies_off: "Reply emails are off for this Project",
   reviewer_deactivated: "they are deactivated",
   email_ceiling_reached: "the Organization's email limit is reached",

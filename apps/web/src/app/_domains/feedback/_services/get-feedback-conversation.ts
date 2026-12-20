@@ -58,8 +58,10 @@ export async function getFeedbackConversation(
           isActive: true,
           email: true,
           stoppedEmailFingerprints: true,
+          videoShareTokenHash: true,
         },
       },
+      video: { select: { shareTokenHash: true } },
       project: {
         select: { organizationId: true, notifyReviewerOnReply: true },
       },
@@ -206,16 +208,22 @@ async function readReplyEmailCase(
       isActive: boolean;
       email: string | null;
       stoppedEmailFingerprints: string[];
+      videoShareTokenHash: string | null;
     };
+    video: { shareTokenHash: string } | null;
     project: { organizationId: string; notifyReviewerOnReply: boolean };
   },
   readEmailCeiling: (organizationId: string) => Promise<{ allowed: boolean }>,
 ): Promise<ReplyEmailCase> {
-  const { reviewer, project } = feedback;
+  const { reviewer, project, video } = feedback;
   if (feedback.origin === "import") return "imported";
   if (!reviewer.isActive) return "reviewer_deactivated";
   if (reviewer.email === null) return "no_email";
   if (areReviewerEmailsStopped(reviewer)) return "emails_stopped";
+  // An email would hand them a Share link they were not given.
+  if (video && reviewer.videoShareTokenHash !== video.shareTokenHash) {
+    return "share_link_replaced";
+  }
   if (!project.notifyReviewerOnReply) return "replies_off";
   const ceiling = await readEmailCeiling(project.organizationId);
   return ceiling.allowed ? "will_email" : "email_ceiling_reached";

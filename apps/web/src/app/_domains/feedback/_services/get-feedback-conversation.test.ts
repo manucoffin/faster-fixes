@@ -28,7 +28,9 @@ const storedFeedback = {
     isActive: true,
     email: "jane@example.com" as string | null,
     stoppedEmailFingerprints: [] as string[],
+    videoShareTokenHash: null as string | null,
   },
+  video: null as { shareTokenHash: string } | null,
   project: { organizationId: "org_1", notifyReviewerOnReply: true },
   attachments: [] as unknown[],
 };
@@ -658,6 +660,7 @@ describe("getFeedbackConversation, whether a Reply emails the Reviewer", () => {
     patch: {
       origin?: string;
       reviewer?: Partial<typeof storedFeedback.reviewer>;
+      video?: typeof storedFeedback.video;
       notifyReviewerOnReply?: boolean;
     } = {},
   ) =>
@@ -666,6 +669,7 @@ describe("getFeedbackConversation, whether a Reply emails the Reviewer", () => {
         ...storedFeedback,
         origin: patch.origin ?? storedFeedback.origin,
         reviewer: { ...storedFeedback.reviewer, ...patch.reviewer },
+        video: patch.video ?? null,
         project: {
           ...storedFeedback.project,
           notifyReviewerOnReply: patch.notifyReviewerOnReply ?? true,
@@ -735,9 +739,23 @@ describe("getFeedbackConversation, whether a Reply emails the Reviewer", () => {
   });
 
   it("says the Reviewer of a Video with a confirmed address will be emailed", async () => {
-    await expect(readCase(withFeedback({ origin: "video" }))).resolves.toBe(
-      "will_email",
-    );
+    const db = withFeedback({
+      origin: "video",
+      video: { shareTokenHash: "hash_1" },
+      reviewer: { videoShareTokenHash: "hash_1" },
+    });
+
+    await expect(readCase(db)).resolves.toBe("will_email");
+  });
+
+  it("says the Reviewer of a Video has not opened its new Share link", async () => {
+    const db = withFeedback({
+      origin: "video",
+      video: { shareTokenHash: "hash_2" },
+      reviewer: { videoShareTokenHash: "hash_1" },
+    });
+
+    await expect(readCase(db)).resolves.toBe("share_link_replaced");
   });
 
   it("says the Reviewer of a Video has no email address only when they have none", async () => {
