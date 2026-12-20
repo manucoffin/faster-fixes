@@ -49,6 +49,11 @@ export function RemoveReviewerEmailButton({
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.video.get.pathKey(),
           }),
+          // The line under the composer says whether a Reply is emailed.
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.getConversation.pathKey(),
+          }),
         ]);
         toast.success("Email address removed.");
       },
