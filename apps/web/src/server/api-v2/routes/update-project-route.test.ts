@@ -634,6 +634,37 @@ describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
     });
   });
 
+  it("removes an Extra origin sent with the domain unchanged and keeps the Open origin it covered", async () => {
+    seedOrigins(["mysite-*.vercel.app"], ["mysite-git-*.vercel.app"]);
+
+    const response = await patch(PROJECT_ID, {
+      domain: "https://www.Acme.com/",
+      extra_origins: [],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      domain: "acme.com",
+      extra_origins: [],
+      open_origins: ["mysite-git-*.vercel.app"],
+    });
+  });
+
+  it("changes another field sent with the domain unchanged while a stored entry is outside", async () => {
+    seedOrigins([], ["mysite-git-*.vercel.app"]);
+
+    const response = await patch(PROJECT_ID, {
+      name: "Shop",
+      domain: "acme.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      name: "Shop",
+      open_origins: ["mysite-git-*.vercel.app"],
+    });
+  });
+
   it("lets a token restricted to the Project write the list", async () => {
     seedToken(["projects:write"], [PROJECT_ID]);
 

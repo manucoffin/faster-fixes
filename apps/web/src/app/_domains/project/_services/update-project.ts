@@ -1,6 +1,7 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
+import { normalizeDomain } from "../_helpers/normalize-domain";
 import { resolveProjectOrigins } from "../_helpers/open-origins";
 import { enforceOpenOriginsPlan } from "./_open-origins-plan";
 import { authorizeProjectEditor, type ProjectEditor } from "./_project-editor";
@@ -32,10 +33,10 @@ type UpdateProjectChanges = {
  * result in is checked before anything is written: a new domain that covers a
  * stored Extra origin, or leaves a stored Open origin outside the Allowed
  * origins, is refused on that entry, unless the corrected list comes with it.
- * A patch that only changes `extraOrigins` does not check the Open origins:
- * removing an Extra origin closes what it covered and keeps the list. Open
- * origins are then held to the Plan's ceiling per Project, which refuses a
- * list only when it adds an entry.
+ * The stored Open origins are not checked when the domain stays the same, sent
+ * or not: removing an Extra origin closes what it covered and keeps the list.
+ * Open origins are then held to the Plan's ceiling per Project, which refuses
+ * a list only when it adds an entry.
  */
 export async function updateProject(
   {
@@ -138,8 +139,11 @@ async function checkOrigins(
   });
   if (!stored) throw new NotFoundError("Project not found.");
 
-  const checksOpenOrigins =
-    patch.domain !== undefined || patch.openOrigins !== undefined;
+  // A form sends the stored domain back with every save: that is no domain change.
+  const changesDomain =
+    patch.domain !== undefined &&
+    patch.domain !== (normalizeDomain(stored.domain) ?? stored.domain);
+  const checksOpenOrigins = changesDomain || patch.openOrigins !== undefined;
   const resolved = resolveProjectOrigins({
     domain: patch.domain ?? stored.domain,
     extraOrigins: patch.extraOrigins ?? stored.extraOrigins,
