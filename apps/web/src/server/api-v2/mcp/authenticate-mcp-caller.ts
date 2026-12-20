@@ -1,3 +1,4 @@
+import { isUserBanned } from "@/server/auth/is-user-banned";
 import type { VerifyMcpAccessToken } from "@/server/auth/mcp-access-token";
 import {
   MCP_CONNECTION_SCOPES,
@@ -47,14 +48,6 @@ export const authenticateWithApiToken: AuthenticateMcpCaller = async (
   return apiCallerOf(apiToken);
 };
 
-/** Whether the User is banned at `now`: a ban past its end no longer holds. */
-function isBanned(
-  user: { banned: boolean; banExpires: Date | null },
-  now: Date,
-) {
-  return user.banned && !(user.banExpires && user.banExpires <= now);
-}
-
 /**
  * The caller an MCP connection makes, `null` when it no longer holds: no
  * consent, no membership, or a banned User. Its rights are the scopes of the
@@ -71,7 +64,7 @@ export function mcpConnectionCallerOf({
   now: Date;
 }): McpCaller | null {
   if (!connection?.role || !connection.user) return null;
-  if (isBanned(connection.user, now)) return null;
+  if (isUserBanned(connection.user, now)) return null;
 
   const scopes = connection.scopes.filter((scope) =>
     MCP_CONNECTION_SCOPES.includes(scope as ApiTokenScope),
