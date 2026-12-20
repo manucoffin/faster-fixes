@@ -440,7 +440,7 @@ describe("create_feedbacks with a Member as caller", () => {
     });
   }
 
-  it("stays an import, its entry attributed to the Member", async () => {
+  it("stays an import, its entry attributed to the Member and the client", async () => {
     apiV2Prisma.member.findFirst.mockImplementation(
       async ({
         where,
@@ -467,6 +467,7 @@ describe("create_feedbacks with a Member as caller", () => {
               actorUserId: MEMBER_USER_ID,
               actorTokenId: null,
               actorName: SAM.name,
+              actorClientName: "Claude Code",
             }) as unknown,
           },
         }) as unknown,

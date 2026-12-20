@@ -75,7 +75,7 @@ type CreateFeedbackBatchInput = {
  */
 type FeedbackBatchImporter =
   | { apiToken: { id: string; name: string } }
-  | { member: { userId: string } };
+  | { member: { userId: string; clientName: string } };
 
 /** The importer's Actor and the name its entries keep a copy of. */
 async function readImporter(
@@ -87,9 +87,9 @@ async function readImporter(
     const { id, name } = importer.apiToken;
     return { actor: { kind: "api", apiTokenId: id }, name };
   }
-  const { userId } = importer.member;
+  const { userId, clientName } = importer.member;
   const { name } = await readMembership(db, organizationId, userId);
-  return { actor: { kind: "user", userId }, name };
+  return { actor: { kind: "user", userId, clientName }, name };
 }
 
 /**

@@ -196,7 +196,9 @@ export async function importFeedbackBatch(
     organizationId: caller.organizationId,
     ...(actor.kind === "api"
       ? { apiToken: { id: actor.apiTokenId, name: actor.name } }
-      : { member: { userId: actor.userId } }),
+      : {
+          member: { userId: actor.userId, clientName: actor.clientName },
+        }),
     reviewerName: reviewer_name,
     source,
     items: items.map((item) => ({
