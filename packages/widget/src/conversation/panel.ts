@@ -148,9 +148,7 @@ export function createConversationPanel({
         scroll.scrollTop = list.length > 0 ? scroll.scrollHeight : 0;
       },
       () => {
-        // A quiet read keeps the Replies shown, the one just sent included.
-        if (request !== repliesRequest || quiet) return;
-        replies.showFailed();
+        if (request === repliesRequest) replies.showFailed();
       },
     );
   }
@@ -195,6 +193,7 @@ export function createConversationPanel({
     panel.remove();
     composer.hide();
     card.clear();
+    replies.clear();
     item = null;
     returnFocus = null;
   }

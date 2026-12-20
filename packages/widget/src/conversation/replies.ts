@@ -55,7 +55,8 @@ function drawReply(
 /**
  * The Replies under the Feedback's card, as a chat: the team on the left, the
  * Reviewer on the right. A status line stands in while they load, when there
- * are none, and when they could not be read, with Retry.
+ * are none, and when they could not be read, with Retry. A Reply just sent
+ * shows under any of these lines.
  */
 export function createRepliesSection(
   document: Document,
@@ -81,39 +82,44 @@ export function createRepliesSection(
 
   function showLine(text: string, withRetry: boolean) {
     line.textContent = text;
-    retry.remove();
-    if (withRetry) section.insertBefore(retry, list);
+    if (!withRetry) retry.remove();
+    // Inserting it again would drop the focus it may hold.
+    else if (!retry.isConnected) section.insertBefore(retry, list);
   }
 
-  let shown: readonly Reply[] = [];
-
-  function show(replies: readonly Reply[]) {
-    shown = replies;
-    showLine(
-      replies.length === 0 ? labels.noReplies : labels.repliesTitle,
-      false,
-    );
-    list.replaceChildren(
-      ...replies.map((reply) => drawReply(document, reply, labels, openImage)),
-    );
-  }
+  // Until a load succeeds, the list holds only the Replies just sent.
+  let loaded = false;
 
   return {
     element: section,
+    /** Forgets the Feedback's Replies, so the next one opened starts empty. */
+    clear() {
+      loaded = false;
+      list.replaceChildren();
+    },
     showLoading() {
-      shown = [];
       showLine(labels.repliesLoading, false);
-      list.replaceChildren();
     },
+    /** Silent once the Replies were read: those shown are still good. */
     showFailed() {
-      shown = [];
-      showLine(labels.repliesFailed, true);
-      list.replaceChildren();
+      if (!loaded) showLine(labels.repliesFailed, true);
     },
-    show,
+    show(replies: readonly Reply[]) {
+      loaded = true;
+      showLine(
+        replies.length === 0 ? labels.noReplies : labels.repliesTitle,
+        false,
+      );
+      list.replaceChildren(
+        ...replies.map((reply) =>
+          drawReply(document, reply, labels, openImage),
+        ),
+      );
+    },
     /** Adds the Reply just sent, before the Replies are read again. */
     append(reply: Reply) {
-      show([...shown, reply]);
+      if (loaded) showLine(labels.repliesTitle, false);
+      list.append(drawReply(document, reply, labels, openImage));
     },
   };
 }
