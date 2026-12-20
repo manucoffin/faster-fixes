@@ -49,6 +49,7 @@ export function createReplyComposer({
   field.maxLength = REPLY_BODY_MAX_LENGTH;
   field.rows = 2;
   const filesSlot = document.createElement("div");
+  filesSlot.className = "composer-files";
   const picker = document.createElement("input");
   picker.type = "file";
   picker.multiple = true;
