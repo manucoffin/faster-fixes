@@ -1,4 +1,8 @@
-import type { VerifyMcpAccessToken } from "@/server/auth/mcp-access-token";
+import { isUserBanned } from "@/server/auth/is-user-banned";
+import type {
+  McpAccessTokenClaims,
+  VerifyMcpAccessToken,
+} from "@/server/auth/mcp-access-token";
 import {
   MCP_CONNECTION_SCOPES,
   narrowScopesToRole,
@@ -9,7 +13,6 @@ import type { ApiTokenScope } from "../../api-tokens/has-api-token-scope";
 import { type ApiCaller, apiCallerOf } from "../api-caller";
 import { updateApiTokenLastUsed } from "../update-api-token-last-used";
 import type {
-  McpConnectionKey,
   McpConnectionStore,
   StoredMcpConnection,
 } from "./mcp-connection-store";
@@ -47,45 +50,41 @@ export const authenticateWithApiToken: AuthenticateMcpCaller = async (
   return apiCallerOf(apiToken);
 };
 
-/** Whether the User is banned at `now`: a ban past its end no longer holds. */
-function isBanned(
-  user: { banned: boolean; banExpires: Date | null },
-  now: Date,
-) {
-  return user.banned && !(user.banExpires && user.banExpires <= now);
-}
-
 /**
  * The caller an MCP connection makes, `null` when it no longer holds: no
- * consent, no membership, or a banned User. Its rights are the scopes of the
- * consent narrowed by the Role of the moment, never the token's `scope`
- * claim (ADR-0042). It reaches every Project of the Organization.
+ * consent, no membership, a banned User, or a token issued before the
+ * connection began. Its rights are the scopes of the consent narrowed by the
+ * Role of the moment, never the token's `scope` claim (ADR-0042). It reaches
+ * every Project of the Organization.
  */
 export function mcpConnectionCallerOf({
-  key,
+  token,
   connection,
   now,
 }: {
-  key: McpConnectionKey;
+  token: McpAccessTokenClaims;
   connection: StoredMcpConnection | null;
   now: Date;
 }): McpCaller | null {
   if (!connection?.role || !connection.user) return null;
-  if (isBanned(connection.user, now)) return null;
+  if (isUserBanned(connection.user, now)) return null;
+  // A token outlives an ending by up to an hour: the same client signing in
+  // again begins a new connection, which must not let the old tokens back in.
+  if (token.issuedAt < connection.createdAt) return null;
 
   const scopes = connection.scopes.filter((scope) =>
     MCP_CONNECTION_SCOPES.includes(scope as ApiTokenScope),
   );
   return {
-    organizationId: key.organizationId,
+    organizationId: token.organizationId,
     scopes: narrowScopesToRole(scopes, connection.role),
     projects: connection.projects,
     coveredProjectIds: null,
     actor: {
       kind: "user",
-      userId: key.userId,
+      userId: token.userId,
       // A document with no name still names its client by its address.
-      clientName: connection.clientName ?? key.clientId,
+      clientName: connection.clientName ?? token.clientId,
     },
   };
 }
@@ -104,14 +103,14 @@ export function createAuthenticateWithMcpConnection({
   store: McpConnectionStore;
 }): AuthenticateMcpCaller {
   return async (request) => {
-    const token = readBearer(request.headers.get("Authorization"));
+    const bearer = readBearer(request.headers.get("Authorization"));
+    if (!bearer) return null;
+    const token = await verifyAccessToken(bearer);
     if (!token) return null;
-    const key = await verifyAccessToken(token);
-    if (!key) return null;
 
     const now = new Date();
-    const connection = await store.findConnection(key);
-    const caller = mcpConnectionCallerOf({ key, connection, now });
+    const connection = await store.findConnection(token);
+    const caller = mcpConnectionCallerOf({ token, connection, now });
     if (!caller || !connection) return null;
 
     // Not awaited, as for an API token: telemetry must not slow the call.

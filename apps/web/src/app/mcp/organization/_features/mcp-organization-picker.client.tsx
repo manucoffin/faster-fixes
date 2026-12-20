@@ -79,7 +79,7 @@ export function McpOrganizationPicker({
         onValueChange={setSelected}
         disabled={isPicking}
         aria-label="Organization"
-        className="gap-0 divide-y rounded-lg border"
+        className="grid-cols-1 gap-0 divide-y rounded-lg border"
       >
         {organizations.map((organization) => (
           <Label

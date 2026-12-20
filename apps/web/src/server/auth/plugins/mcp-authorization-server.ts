@@ -17,6 +17,7 @@ import {
 import { jwt } from "better-auth/plugins";
 import { z } from "zod";
 
+import { isUserBanned } from "../is-user-banned";
 import { MCP_ORGANIZATION_CLAIM } from "../mcp-access-token";
 import {
   MCP_FLOW_ORGANIZATION_MAX_AGE_SECONDS,
@@ -315,6 +316,18 @@ export function mcpAuthorizationServerPlugins({
             error: "invalid_grant",
             error_description:
               "The User is no longer a Member of the Organization.",
+          });
+        }
+        if (
+          user &&
+          isUserBanned(
+            { banned: user.banned, banExpires: user.banExpires },
+            new Date(),
+          )
+        ) {
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_grant",
+            error_description: "The User is banned.",
           });
         }
         return { [MCP_ORGANIZATION_CLAIM]: referenceId };

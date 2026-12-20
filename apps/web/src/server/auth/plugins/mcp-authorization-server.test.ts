@@ -670,6 +670,21 @@ describe("The tokens of an MCP connection", () => {
     expect(await response.json()).toMatchObject({ error: "invalid_grant" });
   });
 
+  it("refuses the refresh of a banned User, and lets the same refresh token through once the ban has ended", async () => {
+    const { server, cookie } = await signedInMember();
+    const tokens = await connect(server, cookie);
+    const [user] = server.db.user ?? [];
+    if (!user) throw new Error("No User");
+
+    user.banned = true;
+    const refused = await refresh(server, tokens.refresh_token);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "invalid_grant" });
+
+    user.banExpires = new Date(Date.now() - 1000);
+    expect((await refresh(server, tokens.refresh_token)).status).toBe(200);
+  });
+
   it("rotates the refresh token, and the new one lasts 30 days from the refresh", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

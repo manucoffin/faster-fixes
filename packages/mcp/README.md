@@ -8,7 +8,7 @@ Clients leave Feedback on your site through the Widget. The Faster Fixes MCP ser
 
 ## Do you need this package?
 
-If your client connects to an MCP server by URL, you do not. Connect it to `https://www.faster-fixes.com/api/mcp` with your API token in an `Authorization: Bearer` header, and install nothing. The [Setup guide](https://faster-fixes.com/docs/mcp/setup) shows how for each client.
+If your client connects to an MCP server by URL, you do not. Connect it to `https://www.faster-fixes.com/api/mcp` and install nothing: sign in from your browser when your client supports it, as Claude Code, the Claude apps and VS Code do, or send your API token in an `Authorization: Bearer` header. The [Setup guide](https://faster-fixes.com/docs/mcp/setup) shows how for each client.
 
 Use this package when your client only launches local processes.
 

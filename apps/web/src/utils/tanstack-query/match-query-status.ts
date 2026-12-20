@@ -3,6 +3,7 @@ import type { JSX } from "react";
 
 type QueryLike<TData> = {
   isLoading: boolean;
+  isPending?: boolean;
   isError: boolean;
   error: unknown;
   data: TData | undefined;
@@ -13,6 +14,10 @@ type QueryLike<TData> = {
  *
  * Useful for rendering different UI based on the state of a query.
  * Works with both Tanstack Query and tRPC query results.
+ *
+ * A disabled query with no data yet is loading, not empty: it waits for what
+ * it depends on, such as the active Organization. Where a query stays disabled
+ * for good, render nothing instead of matching it.
  *
  * **Note:** if you don't provide an `Empty` component and the query is empty,
  * the data in the Success component will be also typed as undefined.
@@ -88,8 +93,8 @@ export function matchQueryStatus<
     Success: (data: TQuery) => JSX.Element;
   },
 ): JSX.Element {
-  // placeholder for label
-  if (query.isLoading) {
+  // `isLoading` alone is false while the query is disabled.
+  if (query.isLoading || query.isPending) {
     return Loading;
   }
 

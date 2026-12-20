@@ -171,64 +171,67 @@ export function OrganizationMembersTab() {
             );
           })}
 
-          {matchQueryStatus(invitationsQuery, {
-            Loading: (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  <Skeleton className="h-8 w-full" />
-                </TableCell>
-              </TableRow>
-            ),
-            Errored: (error) => (
-              <TableRow>
-                <TableCell colSpan={5} className="text-sm text-destructive">
-                  Failed to load the pending invitations.{" "}
-                  {getErrorMessage(error)}
-                </TableCell>
-              </TableRow>
-            ),
-            // No pending invitation, or a member who cannot manage them: the
-            // member rows above are the whole table.
-            Empty: <></>,
-            Success: ({ data }) => (
-              <>
-                {data.map((invitation) => (
-                  <TableRow key={invitation.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="text-xs">
-                            <Mail className="size-4" />
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium text-muted-foreground">
-                          {invitation.email}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {invitation.email}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={getRoleBadgeVariant(
-                          invitation.role ?? "member",
-                        )}
-                      >
-                        {getRoleLabel(invitation.role ?? "member")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">Pending</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <InvitationActionsDropdown invitationId={invitation.id} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </>
-            ),
-          })}
+          {/* The query stays disabled for a Member who cannot manage them. */}
+          {canManage &&
+            matchQueryStatus(invitationsQuery, {
+              Loading: (
+                <TableRow>
+                  <TableCell colSpan={5}>
+                    <Skeleton className="h-8 w-full" />
+                  </TableCell>
+                </TableRow>
+              ),
+              Errored: (error) => (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-sm text-destructive">
+                    Failed to load the pending invitations.{" "}
+                    {getErrorMessage(error)}
+                  </TableCell>
+                </TableRow>
+              ),
+              // No pending invitation: the member rows above are the whole table.
+              Empty: <></>,
+              Success: ({ data }) => (
+                <>
+                  {data.map((invitation) => (
+                    <TableRow key={invitation.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="text-xs">
+                              <Mail className="size-4" />
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium text-muted-foreground">
+                            {invitation.email}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {invitation.email}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={getRoleBadgeVariant(
+                            invitation.role ?? "member",
+                          )}
+                        >
+                          {getRoleLabel(invitation.role ?? "member")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">Pending</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <InvitationActionsDropdown
+                          invitationId={invitation.id}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </>
+              ),
+            })}
 
           {hasNoRows && (
             <TableRow>

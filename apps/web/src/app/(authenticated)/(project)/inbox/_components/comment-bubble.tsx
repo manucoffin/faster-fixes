@@ -63,7 +63,7 @@ export function CommentBubble({
           isReviewer ? "items-start" : "items-end",
         )}
       >
-        <header className="flex items-center gap-2 text-xs text-muted-foreground">
+        <header className="flex max-w-full items-center gap-2 text-xs text-muted-foreground">
           <span className="truncate font-medium text-foreground">
             {author.name}
           </span>
@@ -71,17 +71,18 @@ export function CommentBubble({
             <span className="truncate">via {author.clientName}</span>
           )}
           {tag && (
-            <span className="rounded border px-1 py-px text-[10px] leading-none font-medium">
+            <span className="shrink-0 rounded border px-1 py-px text-[10px] leading-none font-medium">
               {tag}
             </span>
           )}
           <time
+            className="shrink-0"
             dateTime={createdAt.toISOString()}
             title={createdAt.toLocaleString()}
           >
             {formatDistanceToNow(createdAt, { addSuffix: true })}
           </time>
-          {comment.editedAt && <span>edited</span>}
+          {comment.editedAt && <span className="shrink-0">edited</span>}
           {actions}
         </header>
 
