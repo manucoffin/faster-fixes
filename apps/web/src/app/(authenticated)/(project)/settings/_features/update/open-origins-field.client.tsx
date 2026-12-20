@@ -14,8 +14,11 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { PlusIcon, XIcon } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+
+// The target of "Manage open origins" in the saturation notice.
+const ANCHOR_ID = "open-origins";
 
 type OpenOriginsFieldProps = {
   disabled: boolean;
@@ -28,9 +31,17 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
   const openOrigins = useWatch({ control, name: "openOrigins" }) ?? [];
   const labelId = useId();
   const descriptionId = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
   const ceiling = project.openOriginsCeiling;
   // On Free the stored list is kept but opens nothing until the Plan returns.
   const isSuspended = ceiling === 0;
+
+  // The list renders once the Project is read, after the browser and the router
+  // looked for the anchor and did not find it.
+  useEffect(() => {
+    if (window.location.hash !== `#${ANCHOR_ID}`) return;
+    groupRef.current?.scrollIntoView();
+  }, []);
 
   const replaceList = (next: string[]) => {
     // A refusal names an index, which a removal shifts: drop them all rather
@@ -41,8 +52,8 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
 
   return (
     <div
-      // The target of "Manage open origins" in the saturation notice.
-      id="open-origins"
+      ref={groupRef}
+      id={ANCHOR_ID}
       role="group"
       aria-labelledby={labelId}
       aria-describedby={descriptionId}
