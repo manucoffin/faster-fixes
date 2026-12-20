@@ -40,7 +40,7 @@ export function StopEmailsConfirmation({
     return (
       <PublicMessage
         title="Emails stopped"
-        description="This address will receive no more emails about this website's feedback."
+        description="This address will receive no more emails about your feedback. You can turn them back on from your feedback page or the video's review page."
       />
     );
   }
@@ -60,7 +60,7 @@ export function StopEmailsConfirmation({
   return (
     <PublicMessage
       title="Stop these emails?"
-      description="You will receive no more emails about this website's feedback: no invitations, no replies, no updates."
+      description="You will receive no more emails about your feedback: no invitations, no replies, no updates."
     >
       <div className="flex flex-col items-center gap-3">
         <Button
