@@ -39,8 +39,10 @@ export async function confirmReviewerEmail(
 
   const fingerprint = fingerprintReviewerEmail(email);
   try {
-    await db.reviewer.update({
-      where: { id: reviewerId },
+    // Only while that address still awaits: a Member's edit, a "Cancel" or the
+    // erasure since the read above has the last word.
+    const { count } = await db.reviewer.updateMany({
+      where: { id: reviewerId, pendingEmail: email },
       data: {
         email,
         emailConfirmedAt: at,
@@ -51,6 +53,7 @@ export async function confirmReviewerEmail(
         ),
       },
     });
+    if (count === 0) return { confirmed: false } as const;
   } catch (error) {
     // Another Widget Reviewer of the Project took the address since the
     // request: the link no longer works, and the page reveals nothing more.

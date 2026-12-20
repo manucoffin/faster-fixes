@@ -44,6 +44,10 @@ function fakeWorld(initial: Partial<StoredReviewer> | null = {}) {
         Object.assign(row!, data);
         return Promise.resolve(row);
       }),
+      updateMany: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
+        Object.assign(row!, data);
+        return Promise.resolve({ count: 1 });
+      }),
     },
   } as unknown as FakeDb;
   const events: unknown[] = [];

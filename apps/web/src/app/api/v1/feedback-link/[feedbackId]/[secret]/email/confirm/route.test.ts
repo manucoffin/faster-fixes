@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaDouble = {
   feedback: { findUnique: vi.fn() },
-  reviewer: { findUnique: vi.fn(), update: vi.fn() },
+  reviewer: { findUnique: vi.fn(), updateMany: vi.fn() },
   $queryRaw: vi.fn(),
 };
 
@@ -118,8 +118,12 @@ beforeEach(() => {
   prismaDouble.reviewer.findUnique.mockImplementation(async () => ({
     ...reviewer,
   }));
-  prismaDouble.reviewer.update.mockImplementation(
-    async ({ data }: { data: Row }) => Object.assign(reviewer, data),
+  prismaDouble.reviewer.updateMany.mockImplementation(
+    async ({ where, data }: { where: Row; data: Row }) => {
+      if (where.pendingEmail !== reviewer.pendingEmail) return { count: 0 };
+      Object.assign(reviewer, data);
+      return { count: 1 };
+    },
   );
   prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
 });
@@ -182,7 +186,7 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/confirm", () => {
       expect(response.status).toBe(410);
       expect(await response.json()).toEqual(deadConfirmation);
       expect(reviewer.email).toBeNull();
-      expect(prismaDouble.reviewer.update).not.toHaveBeenCalled();
+      expect(prismaDouble.reviewer.updateMany).not.toHaveBeenCalled();
     },
   );
 

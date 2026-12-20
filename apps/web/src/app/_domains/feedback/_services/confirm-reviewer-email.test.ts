@@ -35,7 +35,13 @@ const DAY = 24 * 3_600_000;
 // breaks the unique pair.
 function fakeWorld(
   initial: Partial<StoredReviewer> = {},
-  { takenEmails = [] as string[] } = {},
+  {
+    takenEmails = [] as string[],
+    /** A write of someone else, landing just before the confirmation's own. */
+    beforeConfirmWrite = undefined as
+      | ((row: StoredReviewer) => void)
+      | undefined,
+  } = {},
 ) {
   const row: StoredReviewer = {
     id: "reviewer_1",
@@ -64,6 +70,28 @@ function fakeWorld(
         Object.assign(row, data);
         return Promise.resolve(row);
       }),
+      updateMany: vi.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: Partial<StoredReviewer>;
+          data: Partial<StoredReviewer>;
+        }) => {
+          beforeConfirmWrite?.(row);
+          if (where.id !== row.id || where.pendingEmail !== row.pendingEmail) {
+            return Promise.resolve({ count: 0 });
+          }
+          if (data.email && takenEmails.includes(data.email)) {
+            return Promise.reject(
+              Object.assign(new Error("Unique constraint"), { code: "P2002" }),
+            );
+          }
+          writes.push(data);
+          Object.assign(row, data);
+          return Promise.resolve({ count: 1 });
+        },
+      ),
     },
   } as unknown as FakeDb;
   let clock = REQUESTED_AT;
@@ -196,6 +224,30 @@ describe("confirming a Reviewer's own address", () => {
       confirmed: false,
     });
     expect(world.reviewer().email).toBeNull();
+  });
+
+  it("leaves the address a Member typed while the link was being confirmed", async () => {
+    const world = fakeWorld(
+      {},
+      {
+        beforeConfirmWrite: (row) =>
+          Object.assign(row, {
+            email: "typed@example.com",
+            emailConfirmedAt: null,
+            pendingEmail: null,
+            pendingEmailRequestedAt: null,
+          }),
+      },
+    );
+    await world.ask("marie@example.com");
+
+    expect(await world.confirm(world.emailedSecret())).toEqual({
+      confirmed: false,
+    });
+    expect(world.reviewer()).toMatchObject({
+      email: "typed@example.com",
+      emailConfirmedAt: null,
+    });
   });
 
   it("erases the stop recorded for the confirmed address, and only that one", async () => {
