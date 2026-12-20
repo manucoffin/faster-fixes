@@ -12,6 +12,8 @@ export type McpConnectionKey = {
  */
 export type StoredMcpConnection = {
   consentId: string;
+  /** When the connection began. Connecting again while it exists keeps it. */
+  createdAt: Date;
   /** The scopes the Member accepted, before the Role narrows them. */
   scopes: string[];
   /** The client's name, as its metadata document gives it. */

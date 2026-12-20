@@ -15,6 +15,7 @@ export const prismaMcpConnectionStore: McpConnectionStore = {
       },
       select: {
         id: true,
+        createdAt: true,
         scopes: true,
         client: { select: { name: true } },
         user: { select: { banned: true, banExpires: true } },
@@ -35,6 +36,7 @@ export const prismaMcpConnectionStore: McpConnectionStore = {
 
     return {
       consentId: consent.id,
+      createdAt: consent.createdAt,
       scopes: consent.scopes,
       clientName: consent.client.name,
       role: membership?.role ?? null,

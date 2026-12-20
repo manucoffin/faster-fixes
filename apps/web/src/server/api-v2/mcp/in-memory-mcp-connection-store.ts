@@ -42,6 +42,7 @@ export function createInMemoryMcpConnectionStore(
       const user = db.user?.find((row) => row.id === userId);
       return {
         consentId: String(consent.id),
+        createdAt: consent.createdAt as Date,
         scopes: (consent.scopes as string[] | undefined) ?? [],
         clientName: typeof client?.name === "string" ? client.name : null,
         role: typeof membership?.role === "string" ? membership.role : null,

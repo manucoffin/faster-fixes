@@ -10,6 +10,8 @@ export type McpAccessTokenClaims = {
   userId: string;
   clientId: string;
   organizationId: string;
+  /** To the second, as the token says it. */
+  issuedAt: Date;
 };
 
 /** Checks an access token, and answers its claims or `null`. */
@@ -57,7 +59,7 @@ export function createMcpAccessTokenVerifier({
         verifyOptions: {
           issuer: baseURL,
           audience: signIn.resource,
-          requiredClaims: ["sub", "azp", MCP_ORGANIZATION_CLAIM],
+          requiredClaims: ["sub", "azp", "iat", MCP_ORGANIZATION_CLAIM],
         },
       });
     } catch {
@@ -68,15 +70,21 @@ export function createMcpAccessTokenVerifier({
     // server does not do: no client of ours is given one.
     if (payload.cnf !== undefined) return null;
 
-    const { sub, azp } = payload;
+    const { sub, azp, iat } = payload;
     const organizationId = payload[MCP_ORGANIZATION_CLAIM];
     if (
       typeof sub !== "string" ||
       typeof azp !== "string" ||
+      typeof iat !== "number" ||
       typeof organizationId !== "string"
     ) {
       return null;
     }
-    return { userId: sub, clientId: azp, organizationId };
+    return {
+      userId: sub,
+      clientId: azp,
+      organizationId,
+      issuedAt: new Date(iat * 1000),
+    };
   };
 }

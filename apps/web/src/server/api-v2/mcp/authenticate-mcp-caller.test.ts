@@ -426,6 +426,22 @@ describe("A client connected again", () => {
     expect(names.map(groupOf)).toEqual(names.map(() => "read"));
   });
 
+  it("keeps the first machine's token working when the second connects later", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+      const { server, cookie } = await memberOfAcme();
+      const first = await connectClaudeCode(server, cookie);
+
+      vi.setSystemTime(new Date("2026-12-01T10:10:00Z"));
+      await connectClaudeCode(server, cookie);
+
+      expect((await initialize(server, first.access_token)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives the tools to the first machine at its next call when the second widens", async () => {
     const { server, cookie } = await memberOfAcme();
     const first = await connectClaudeCode(
@@ -498,6 +514,29 @@ describe("An MCP connection ended from the dashboard", () => {
     expect(await toolNamesFor(server, tokens.access_token)).toEqual([
       "list_projects",
     ]);
+  });
+
+  it("keeps refusing the tokens of an ended connection once the client signs in again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+      const { server, cookie } = await memberOfAcme();
+      const lost = await connectClaudeCode(server, cookie);
+
+      vi.setSystemTime(new Date("2026-12-01T10:05:00Z"));
+      await endConnection(server, userIdOf(server));
+      vi.setSystemTime(new Date("2026-12-01T10:10:00Z"));
+      const current = await connectClaudeCode(server, cookie);
+
+      const response = await initialize(server, lost.access_token);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("WWW-Authenticate")).toMatch(
+        /error="invalid_token"/,
+      );
+      expect((await initialize(server, current.access_token)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leaves the same client connected to another Organization", async () => {
