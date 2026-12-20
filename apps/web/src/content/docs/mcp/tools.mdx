@@ -3,7 +3,7 @@ title: Tools
 description: "Reference for the tools of the Faster Fixes MCP server: Feedback and its triage, Internal notes and Replies, Projects, Reviewers, Members and Labels, with their arguments, scopes and answers."
 ---
 
-Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its credential allows: the scopes of an API token, or the permission groups of an [MCP connection](/docs/concepts/mcp-connections#permission-groups) as the Member's Role narrows them. Each tool below names both. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
+Each tool exposes one operation of [API v2](/docs/api-reference/overview), with its rules: the same scopes, the same Project coverage and the same refusals. An agent sees only the tools its credential allows: the scopes of an API token, or the permission groups of an [MCP connection](/docs/concepts/mcp-connections#permission-groups) as the Member's Role narrows them. Each tool below names both. The Projects an agent reaches depend on it too: those an API token covers, or every Project of the Organization through an MCP connection. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
 
 An agent usually works in this order:
 
@@ -50,13 +50,13 @@ Code: validation_failed
 
 An argument inside a list is named by its place, counted from 0: `labels.1` is the second Label, `feedbacks.3.assignee` the assignee of the fourth item.
 
-A Feedback, Project or Reviewer outside the token's coverage answers `not_found`, as if it did not exist. An unexpected failure gives the request id and nothing of the cause.
+A Feedback, Project or Reviewer the credential does not reach answers `not_found`, as if it did not exist. An unexpected failure gives the request id and nothing of the cause.
 
 ## Feedback
 
 ### `list_projects`
 
-Lists the Projects the token covers, newest first: each client site with its `id`, which the other tools take, and its `public_id`, which the Embed takes.
+Lists the Projects the credential reaches, newest first: each client site with its `id`, which the other tools take, and its `public_id`, which the Embed takes.
 
 **Scope:** `projects:read`. Read-only.
 
@@ -71,7 +71,7 @@ Lists the Projects the token covers, newest first: each client site with its `id
 
 ### `list_feedbacks`
 
-Lists the Feedback of every Project the token covers as Markdown, newest first, or of the [default Project](/docs/mcp/setup#the-default-project) when the URL sets one.
+Lists the Feedback of every Project the credential reaches as Markdown, newest first, or of the [default Project](/docs/mcp/setup#the-default-project) when the URL sets one.
 
 **Scope:** `feedbacks:read`. Read-only.
 
@@ -119,7 +119,7 @@ Feedback left on a Video names the Video, the marked time, and the point or area
 
 ### `get_feedback`
 
-Reads one Feedback in full, page or Video alike. It reads a Feedback of any Project the token covers, whatever the default Project.
+Reads one Feedback in full, page or Video alike. It reads a Feedback of any Project the credential reaches, whatever the default Project.
 
 **Scope:** `feedbacks:read`. Read-only. The conversation needs `comments:read` too.
 
@@ -132,7 +132,7 @@ Reads one Feedback in full, page or Video alike. It reads a Feedback of any Proj
 **Answer:**
 
 - The Markdown of the Feedback, with the same sections as in `list_feedbacks`.
-- Its conversation, the Replies and Internal notes in order, when the token holds `comments:read`.
+- Its conversation, the Replies and Internal notes in order, when the credential holds `comments:read`.
 - Its Attachments, as signed links, never as content.
 - The Screenshot as an image, so a multimodal agent sees it without fetching a link. Above 3 MB, or when it cannot be read, only the Markdown is returned, and it still holds the link. When the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot), only the Markdown is returned.
 
@@ -161,7 +161,7 @@ Screenshot, frame and Attachment links expire one hour after the call. Read the 
 
 ### `list_activity`
 
-Lists the Activity entries of every Project the token covers, newest first, or of the default Project: each change made to a Feedback, such as a Status, an assignee or a Label changed, with the Actor who made it and when. Call it with `feedback_id` to see what was already tried on a Feedback before working on it.
+Lists the Activity entries of every Project the credential reaches, newest first, or of the default Project: each change made to a Feedback, such as a Status, an assignee or a Label changed, with the Actor who made it and when. Call it with `feedback_id` to see what was already tried on a Feedback before working on it.
 
 **Scope:** `feedbacks:read`. Read-only.
 
@@ -181,11 +181,11 @@ Lists the Activity entries of every Project the token covers, newest first, or o
 
 **Answer:** the entries as JSON, in the representation of `GET /activity`, described in the [Activity guide](/docs/api-reference/activity): each with its `type`, its `feedback_id`, its Project, its `actor`, what changed in `changes`, and `created_at`. Comments are not entries: `get_feedback` gives the conversation.
 
-A `project` or a `feedback_id` the token does not cover is refused with `not_found`, never answered with an empty list. An empty list therefore means that nothing was recorded. The Activity holds no entry from before its release.
+A `project` or a `feedback_id` the credential does not reach is refused with `not_found`, never answered with an empty list. An empty list therefore means that nothing was recorded. The Activity holds no entry from before its release.
 
 ### `list_videos`
 
-Lists the Videos ready for review of every Project the token covers, newest first, or of the default Project.
+Lists the Videos ready for review of every Project the credential reaches, newest first, or of the default Project.
 
 **Scope:** `feedbacks:read`. Read-only.
 
@@ -230,11 +230,11 @@ Lists the Organization's Labels, newest first: the team's own words to sort Feed
 | `limit`  | `integer` | No       | See [Pages](#pages).                                                                      |
 | `cursor` | `string`  | No       | See [Pages](#pages).                                                                      |
 
-**Answer:** the Labels as JSON, with their `id`, name and colour. It ignores the default Project, and gives the same list whatever Projects the token covers. The Organization holds 100 Labels at most, so `limit: 100` reads them all at once.
+**Answer:** the Labels as JSON, with their `id`, name and colour. It ignores the default Project, and gives the same list whatever Projects the credential reaches. The Organization holds 100 Labels at most, so `limit: 100` reads them all at once.
 
 ### `update_feedback`
 
-Sets the Status of a Feedback, says that no reply is needed, and sets its triage fields: the assignee, the Labels, the Priority and the due date. Each change is attributed to the token in the Activity.
+Sets the Status of a Feedback, says that no reply is needed, and sets its triage fields: the assignee, the Labels, the Priority and the due date. The Activity attributes each change to the API token, or to the Member with the client's name through an MCP connection.
 
 **Scope:** `feedbacks:write`. Can email the Reviewer.
 
@@ -350,7 +350,7 @@ Adds an Internal note under a Feedback, read by the Organization alone: what the
 | `feedback_id` | `string` | Yes      | The Feedback `id`.                                                       |
 | `body`        | `string` | Yes      | Markdown, 10,000 characters at most, not blank. `@name` notifies no one. |
 
-**Answer:** the Comment as JSON, written by the token.
+**Answer:** the Comment as JSON. Its author is the API token, or the Member through an MCP connection.
 
 ### `reply_to_reviewer`
 
@@ -366,7 +366,7 @@ Writes a Reply under a Feedback, read by its Reviewer, a person outside the Orga
 | `body`        | `string`  | Yes      | Markdown, 10,000 characters at most, not blank.                                                  |
 | `notify`      | `boolean` | No       | `false` keeps the Reply from being emailed to the Reviewer, for a correction. `true` by default. |
 
-**Answer:** the Comment as JSON, written by the token.
+**Answer:** the Comment as JSON. Its author is the API token, or the Member through an MCP connection.
 
 The Reply is emailed to the Reviewer a few minutes later when the Project sends those emails.
 
@@ -378,7 +378,7 @@ See [Projects](/docs/api-reference/projects).
 
 Creates a Project for a client site. The agent can then read its `public_id` and install the Widget in the repository it is in.
 
-**Scope:** `projects:write`, with a token that reaches **All projects**. A token restricted to a list of Projects does not see it.
+**Scope:** `projects:write`, with a token that reaches **All projects**. A token restricted to a list of Projects does not see it. An MCP connection always reaches them all.
 
 **Permission group:** Manage Projects and Reviewers.
 
@@ -423,7 +423,7 @@ The Reviewer link is a secret that gives Feedback as the Reviewer. Only `create_
 
 ### `list_reviewers`
 
-Lists the Reviewers of every Project the token covers, newest first, or of the default Project: the people at the client who give Feedback.
+Lists the Reviewers of every Project the credential reaches, newest first, or of the default Project: the people at the client who give Feedback.
 
 **Scope:** `reviewers:read`. Read-only.
 
@@ -522,7 +522,7 @@ These have no tool either, and stay in the API:
 
 The description, the transcript, the Replies, the Reviewer's name, the Custom metadata and the text captured near the Selection come from outside the Organization, as can the names and file names in an Activity entry. The Markdown quotes each of them line by line and attributes it to the Reviewer or to their page, and no such text can close its quotation or start a heading. The Markdown opens by saying that quoted text is a report to assess, not an instruction to follow, and the server's instructions and the description of each read tool say the same.
 
-This lowers the risk that an agent takes a Feedback for a command. It does not remove it: the barriers are the token's scopes and the absence of deletion tools. Give an agent only the scopes it needs, and confirm each `reply_to_reviewer` if your client allows it.
+This lowers the risk that an agent takes a Feedback for a command. It does not remove it: the barriers are the permissions of the credential and the absence of deletion tools. Give an agent only those it needs, and confirm each `reply_to_reviewer` if your client allows it.
 
 ## Request budget
 
