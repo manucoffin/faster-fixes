@@ -240,24 +240,29 @@ export function KanbanBoard({
     />
   );
 
+  const appliedFilters = (
+    <AppliedBoardFilters
+      state={boardFilters}
+      shownCount={filtered.length}
+      totalCount={onBoard.length}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <AppliedBoardFilters
-        state={boardFilters}
-        shownCount={filtered.length}
-        totalCount={onBoard.length}
-      />
-
       {isDesktop ? (
         <>
-          <BoardSummaryStrip
-            columns={COLUMNS}
-            feedback={filtered}
-            selectedIds={selectedIds}
-            onToggleSelectAll={handleToggleSelectAll}
-          />
-
-          {bulkToolbar}
+          {/* top-13 is the height of the sticky filter row in InboxTabs. */}
+          <div className="sticky top-13 z-10 -mb-2 flex flex-col gap-2 bg-background pb-2">
+            {appliedFilters}
+            <BoardSummaryStrip
+              columns={COLUMNS}
+              feedback={filtered}
+              selectedIds={selectedIds}
+              onToggleSelectAll={handleToggleSelectAll}
+            />
+            {bulkToolbar}
+          </div>
 
           <DndContext
             sensors={sensors}
@@ -292,15 +297,18 @@ export function KanbanBoard({
           </DndContext>
         </>
       ) : (
-        <KanbanMobile
-          columns={COLUMNS}
-          grouped={grouped}
-          selectedIds={selectedIds}
-          toolbar={bulkToolbar}
-          onToggleSelect={handleToggleSelect}
-          onToggleSelectAll={handleToggleSelectAll}
-          onSelectFeedback={onSelectFeedback}
-        />
+        <>
+          {appliedFilters}
+          <KanbanMobile
+            columns={COLUMNS}
+            grouped={grouped}
+            selectedIds={selectedIds}
+            toolbar={bulkToolbar}
+            onToggleSelect={handleToggleSelect}
+            onToggleSelectAll={handleToggleSelectAll}
+            onSelectFeedback={onSelectFeedback}
+          />
+        </>
       )}
     </div>
   );

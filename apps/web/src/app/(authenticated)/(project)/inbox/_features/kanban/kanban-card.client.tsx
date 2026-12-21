@@ -192,7 +192,14 @@ export function KanbanCard({
       : undefined;
 
   return (
-    <div ref={setNodeRef} style={style} {...listeners} {...attributes}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      // Keeps a card focused from the keyboard clear of the sticky board header.
+      className="scroll-mt-70 **:scroll-mt-70"
+      {...listeners}
+      {...attributes}
+    >
       <KanbanCardView
         feedback={feedback}
         isSelected={isSelected}

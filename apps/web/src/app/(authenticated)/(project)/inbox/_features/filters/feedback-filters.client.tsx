@@ -102,7 +102,7 @@ export function FeedbackFilters({
   const selectedValue = serializeBoardSource(source);
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit lg:min-w-0 lg:flex-nowrap">
       <BoardFilterPopover
         state={boardFilters}
         awaitingReplyCount={awaitingReplyCount}

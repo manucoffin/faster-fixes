@@ -19,6 +19,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
+import { cn } from "@workspace/ui/lib/utils";
 import { AlertCircle, Archive, Inbox, SquareKanban } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import * as React from "react";
@@ -92,7 +93,14 @@ export function InboxTabs() {
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={view} onValueChange={setView}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2",
+            // One line of fixed height (h-13): the board header sticks right under it.
+            view === "board" &&
+              "lg:sticky lg:top-0 lg:z-20 lg:-my-2 lg:h-13 lg:flex-nowrap lg:bg-background",
+          )}
+        >
           <TabsList>
             <TabsTrigger value="board">
               <SquareKanban className="mr-1.5 size-4" />

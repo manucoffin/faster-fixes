@@ -39,70 +39,66 @@ export function KanbanMobile({
   onToggleSelectAll,
   onSelectFeedback,
 }: KanbanMobileProps) {
-  const [activeColumn, setActiveColumn] = React.useState<string>(columns[0].id);
+  const [activeColumnId, setActiveColumnId] = React.useState(columns[0].id);
+  const activeColumn =
+    columns.find((col) => col.id === activeColumnId) ?? columns[0];
+  const activeItemIds = (grouped[activeColumn.id] ?? []).map((i) => i.id);
+  const selectedCount = activeItemIds.filter((id) =>
+    selectedIds.has(id),
+  ).length;
 
   return (
-    <Tabs value={activeColumn} onValueChange={setActiveColumn}>
-      <TabsList className="w-full">
-        {columns.map((col) => (
-          <TabsTrigger key={col.id} value={col.id}>
-            <span
-              className={cn(
-                "mr-1.5 size-2 rounded-full",
-                getFeedbackStatusAppearance(col.id).swatchClassName,
-              )}
-            />
-            {col.title}
-            <span className="ml-1.5 tabular-nums">
-              ({(grouped[col.id] ?? []).length})
-            </span>
-          </TabsTrigger>
-        ))}
-      </TabsList>
-
-      {columns.map((col) => {
-        const items = grouped[col.id] ?? [];
-        const itemIds = items.map((i) => i.id);
-        const selectedCount = itemIds.filter((id) =>
-          selectedIds.has(id),
-        ).length;
-
-        return (
-          <TabsContent
-            key={col.id}
-            value={col.id}
-            className="flex flex-col gap-4"
-          >
-            {items.length > 0 && (
-              // pl-3 lines this checkbox up with the ones inside the cards.
-              <label className="flex h-7 items-center gap-2 pl-3 text-xs text-muted-foreground">
-                <ColumnSelectCheckbox
-                  columnTitle={col.title}
-                  itemIds={itemIds}
-                  selectedIds={selectedIds}
-                  onToggle={() => onToggleSelectAll(col.id, itemIds)}
-                />
-                <span className="tabular-nums">
-                  {selectedCount === 0
-                    ? `Select all ${items.length}`
-                    : `${selectedCount} of ${items.length} selected`}
-                </span>
-              </label>
-            )}
-
-            {toolbar}
-
-            <DndContext>
-              <MobileCardList
-                items={items}
-                selectedIds={selectedIds}
-                onToggleSelect={onToggleSelect}
-                onSelectFeedback={onSelectFeedback}
+    <Tabs value={activeColumnId} onValueChange={setActiveColumnId}>
+      <div className="sticky top-0 z-10 -mt-2 flex flex-col gap-2 bg-background py-2">
+        <TabsList className="w-full">
+          {columns.map((col) => (
+            <TabsTrigger key={col.id} value={col.id}>
+              <span
+                className={cn(
+                  "mr-1.5 size-2 rounded-full",
+                  getFeedbackStatusAppearance(col.id).swatchClassName,
+                )}
               />
-            </DndContext>
-          </TabsContent>
-        );
-      })}
+              {col.title}
+              <span className="ml-1.5 tabular-nums">
+                ({(grouped[col.id] ?? []).length})
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {activeItemIds.length > 0 && (
+          // pl-3 lines this checkbox up with the ones inside the cards.
+          <label className="flex h-7 items-center gap-2 pl-3 text-xs text-muted-foreground">
+            <ColumnSelectCheckbox
+              columnTitle={activeColumn.title}
+              itemIds={activeItemIds}
+              selectedIds={selectedIds}
+              onToggle={() => onToggleSelectAll(activeColumn.id, activeItemIds)}
+            />
+            <span className="tabular-nums">
+              {selectedCount === 0
+                ? `Select all ${activeItemIds.length}`
+                : `${selectedCount} of ${activeItemIds.length} selected`}
+            </span>
+          </label>
+        )}
+
+        {toolbar}
+      </div>
+
+      {columns.map((col) => (
+        <TabsContent key={col.id} value={col.id}>
+          <DndContext>
+            <MobileCardList
+              items={grouped[col.id] ?? []}
+              selectedIds={selectedIds}
+              onToggleSelect={onToggleSelect}
+              onSelectFeedback={onSelectFeedback}
+            />
+          </DndContext>
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }
