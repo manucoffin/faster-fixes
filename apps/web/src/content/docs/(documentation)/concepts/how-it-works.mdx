@@ -1,56 +1,51 @@
 ---
 title: How It Works
-description: Architecture overview of the feedback capture and delivery pipeline.
+description: How a Feedback travels from your site to your dashboard, your coding agent and your tools.
 ---
 
-Faster Fixes has three main components: the widget, the API, and the consumption layer (dashboard + MCP).
+Faster Fixes has three parts: the Widget on your site, the API that stores what it sends, and the places where you read and fix Feedback.
 
-## 1. Widget (client-side)
+## 1. The Widget captures
 
-The widget runs in the reviewer's browser: a Reviewer who opened their [review link](/docs/concepts/reviewer-tokens), or any visitor of an [Open origin](/docs/concepts/open-origins), who becomes a Reviewer with their first Feedback. In feedback mode, a hint next to the cursor names the two ways to make a Selection: click an element, or drag a rectangle over an area of the page. A drag selects an area that is not a single element, such as a gap between elements, part of a large image or chart, or whitespace. A tiny movement during a click still counts as a click, and touch screens keep tapping to select an element.
+The Widget shows to a Reviewer who opened their [Reviewer link](/docs/concepts/reviewer-tokens), and to every visitor of an [Open origin](/docs/concepts/open-origins). The Reviewer clicks an element or drags over an area of the page, writes a comment and submits.
 
-When they make a Selection:
+The Widget attaches the context a developer needs:
 
-- A screenshot of the viewport is captured (excluding widget UI), unless the site [turned it off](/docs/widget/recording#turning-off-the-screenshot)
-- A smart DOM selector is generated with fallback strategies. For an area, it targets the area's container: the smallest element that holds the whole rectangle.
-- On React sites, the React component tree is extracted (dev builds)
-- Browser metadata is collected (name, version, OS, viewport)
-- Where the Selection sat on screen is recorded: the element and the click point, or the rectangle of the area
-- Recent console logs and network requests are captured (the Diagnostic Trail)
-- Custom metadata declared by your site, such as a user ID or a release version, is attached. See [Custom metadata](/docs/widget/custom-metadata).
-- A Recording of the last minute on the page is attached: the page's content as it changed and the Reviewer's interactions, without typed values. See [Recording](/docs/widget/recording).
+- a Screenshot of the viewport;
+- the page URL and a DOM selector of the element or the area;
+- the React component tree, on development builds of React sites;
+- the browser, its version, the OS and the viewport;
+- the recent console logs and network requests, called the Diagnostic Trail;
+- a [Recording](/docs/widget/recording) of the last minute on the page, without typed values;
+- the [Custom metadata](/docs/widget/custom-metadata) your site declares, such as a user ID or a release version.
 
-All data is sent to the Faster Fixes API as a multipart form upload. The Recording follows in a second request, once the Feedback is created, so a slow or failed upload never holds up the Feedback.
+## 2. The API stores and forwards
 
-## 2. API (server-side)
+The API accepts a Feedback only from an [Allowed origin](/docs/concepts/preview-and-staging-sites#where-the-widget-answers) of the Project, and with a Reviewer token unless the origin is open. It stores the Feedback, then sends it to what you connected:
 
-The API receives feedback, validates the request (Project public ID, origin, and the reviewer token, which an Open origin does not require), stores the data, and uploads the screenshot to cloud storage. It then triggers background jobs:
+- an issue in [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello);
+- a message in [Slack](/docs/integrations/slack);
+- a signed request to your own [Webhook endpoint](/docs/webhooks/overview).
 
-- Create a GitHub issue (if GitHub integration is enabled)
+## 3. You read and fix
 
-## 3. Consumption layer
-
-Feedback can be consumed two ways:
-
-- **Dashboard**: A web interface where developers view, filter, assign, and manage feedback. Supports bulk actions, status management, and markdown export.
-- **MCP Server**: An AI agent interface at `/api/mcp`. The agent calls `list_feedbacks` to get structured feedback, `update_feedback` to mark items as resolved, and `reply_to_reviewer` to ask the Reviewer when a Feedback is unclear. The developer never leaves their terminal.
-
-A [Webhook endpoint](/docs/webhooks/overview) can also be notified when something happens to a Feedback: a signed request reaches your own server when a Feedback is submitted, triaged or its Status changes, and when a Comment is posted on it.
+- **Dashboard**: a board where the team reads, [triages](/docs/concepts/triage) and resolves Feedback, and [replies to the Reviewer](/docs/concepts/conversation).
+- **MCP server**: your AI coding agent lists the Feedback, reads one with its full context, fixes the code and marks it resolved. See [MCP setup](/docs/mcp/setup).
+- **API**: your own scripts and tools do the same over REST. See the [API reference](/docs/api-reference/overview).
 
 ## Data flow
 
 ```
 Reviewer clicks an element or drags over an area
         ↓
-Widget captures context (screenshot, selector, component tree, browser info, console & network logs, Custom metadata, Recording)
+Widget captures the context
         ↓
-Feedback submitted to Faster Fixes API
+API stores the Feedback
         ↓
-Recording uploaded to the created Feedback
-        ↓
-    ┌───────────┬──────────────┐
-    ↓           ↓              ↓
-Dashboard   MCP Server    GitHub Issue
-    ↓           ↓              ↓
-Developer   AI Agent     Issue Tracker
+    ┌───────────┬──────────────┬──────────────┐
+    ↓           ↓              ↓              ↓
+Dashboard   MCP server     Trackers       Webhooks
+    ↓           ↓          and Slack          ↓
+Developer   AI agent           ↓         Your server
+                          Your team
 ```

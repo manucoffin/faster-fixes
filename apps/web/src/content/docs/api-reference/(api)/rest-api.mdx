@@ -10,15 +10,15 @@ description: List and read Feedback, list Videos and update Status from your own
   configuration, follow [Migrate from v1](/docs/api-reference/migrate-from-v1).
 </Callout>
 
-The REST API is the API you call from your own tools and agents. The [Widget API](/docs/api-reference/widget-api) is the one the Widget calls on behalf of Reviewers: you never call it yourself.
-
-Use the REST API to list and read Feedback and update its Status from your own tools (a script, a dashboard, a no-code scenario) or an AI agent. The [MCP server](/docs/mcp/setup) is a caller of this same API.
-
-To be notified when a Feedback is submitted, triaged or its Status changes, or gets a Comment, rather than polling this API, register a Webhook endpoint. See [Webhooks](/docs/webhooks/overview).
-
-The path `/api/v1/agent` and the token prefix `ff_agent_` keep a historical name: they belong to this API, and there is no other.
-
 **Base URL:** `https://www.faster-fixes.com/api/v1/agent`
+
+| Endpoint                                                | Purpose                           | Scope                     |
+| ------------------------------------------------------- | --------------------------------- | ------------------------- |
+| [`GET /feedbacks`](#list-feedbacks)                     | List a Project's Feedback         | `feedbacks:read`          |
+| [`GET /feedbacks/:id`](#get-a-feedback)                 | Read one Feedback, with Recording | `feedbacks:read`          |
+| [`GET /videos`](#list-videos)                           | List a Project's Videos           | `feedbacks:read`          |
+| [`POST /feedbacks/:id/status`](#update-feedback-status) | Change a Feedback's Status        | `feedbacks:update_status` |
+| [`POST /feedbacks`](#create-feedbacks)                  | Import Feedback in a batch        | `feedbacks:create`        |
 
 ## Authentication
 
@@ -28,7 +28,7 @@ All requests require a Bearer token in the `Authorization` header:
 Authorization: Bearer ff_agent_xxx
 ```
 
-Create an API token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). See [API Tokens](/docs/concepts/api-tokens) for details.
+See [API Tokens](/docs/concepts/api-tokens) to create one.
 
 ---
 
@@ -105,11 +105,9 @@ GET /feedbacks?project=proj_xxx
 }
 ```
 
-`customMetadata` holds the key/value pairs your site attached with the widget's `customMetadata` option, or `null` when it attached none.
-
-`screenshotUrl` is a signed URL that expires one hour after the response. Request the listing again to get a fresh one. It is `null` when the Feedback has no Screenshot, for example because the site [turned it off](/docs/widget/recording#turning-off-the-screenshot).
-
-`recording` summarizes the Feedback's [Recording](/docs/widget/recording), or is `null` when it has none:
+- `customMetadata` holds the key/value pairs your site attached with the widget's `customMetadata` option, or `null` when it attached none.
+- `screenshotUrl` is a signed URL that expires one hour after the response. It is `null` when the Feedback has no Screenshot.
+- `recording` summarizes the Feedback's [Recording](/docs/widget/recording), or is `null` when it has none. The timeline and the link to the Recording file are returned by [Get a feedback](#get-a-feedback) only.
 
 | Field           | Type             | Description                                                                                                                      |
 | --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,11 +116,9 @@ GET /feedbacks?project=proj_xxx
 | `form`          | `string`         | `automatic` or `narrated`, see [Narrated Recording](#narrated-recording)                                                         |
 | `firstSentence` | `string \| null` | The first sentence the Reviewer said in a narrated Recording, once its transcript is `ready`. Always `null` for an automatic one |
 
-The listing never carries the timeline or a link to the Recording file. [Get a feedback](#get-a-feedback) returns both.
-
 ### Narrated Recording in a listing
 
-A listing gives a [narrated Recording](/docs/widget/narrated-recording) as a summary only: its `form`, its duration and the first sentence said. Its `diagnosticTrail` is `null` in the listing, since the Trail of a narrated Recording covers the whole Recording and can be large, and the transcript is never listed. Call [Get a feedback](#get-a-feedback) for the Diagnostic Trail, the timeline and the whole transcript.
+A listing gives a [narrated Recording](/docs/widget/narrated-recording) as a summary only. Call [Get a feedback](#get-a-feedback) for the Diagnostic Trail, the timeline and the transcript.
 
 ```json
 {
@@ -142,20 +138,20 @@ A listing gives a [narrated Recording](/docs/widget/narrated-recording) as a sum
 }
 ```
 
-A narrated Recording has no Selection, so `selector`, `clickX` and `clickY` are `null`, and it has no Screenshot. `comment` is the Reviewer's written note, which is optional: it is an empty string when they wrote none, never the first sentence said.
-
-When the team removed the narrated Recording, `recording` is `null` and the Feedback stays in the listing.
+- `diagnosticTrail`, `selector`, `clickX`, `clickY` and `screenshotUrl` are `null`.
+- `comment` is the Reviewer's written note, an empty string when they wrote none. It is never the first sentence said.
+- When the team removed the narrated Recording, `recording` is `null` and the Feedback stays in the listing.
 
 ### Page Selection
 
-A page item's Selection is either an element, which the Reviewer clicked, or an area, a rectangle of the viewport they dragged. The Widget stores its geometry under `metadata.selection`, in viewport CSS pixels:
+A page item's Selection is either an element the Reviewer clicked, or an area, a rectangle of the viewport they dragged. Its geometry is under `metadata.selection`, in viewport CSS pixels:
 
 | Form    | `metadata.selection`                                                   | `selector`                | `clickX`, `clickY` |
 | ------- | ---------------------------------------------------------------------- | ------------------------- | ------------------ |
 | Element | `{ viewport, element: { left, top, width, height }, click: { x, y } }` | The clicked element       | The click point    |
 | Area    | `{ viewport, area: { left, top, width, height } }`                     | The container of the area | `null`             |
 
-The container is the smallest element holding the whole area. For an area, `selector`, `metadata.elementDescription`, `metadata.reactComponentPath` and `metadata.sourceFile` describe that container: read them as where the area sits in the code, not as the element the comment is about. An item from an earlier Widget has no `metadata.selection`.
+The container is the smallest element holding the whole area. For an area, `selector`, `metadata.elementDescription`, `metadata.reactComponentPath` and `metadata.sourceFile` describe that container, not the element the comment is about. An item from an earlier Widget has no `metadata.selection`.
 
 ```json
 {
@@ -178,7 +174,7 @@ The top-level `selection` key belongs to Video feedback and stays `null` on a pa
 
 ### Video feedback
 
-Every item has the same keys, whether it was left on a page or on a Video. Without a filter, the listing mixes both, and `videoId` lets you group items by Video.
+Every item has the same keys, whether it was left on a page or on a Video. Without a filter, the listing mixes both.
 
 | Field                                                             | Page item      | Video item                   |
 | ----------------------------------------------------------------- | -------------- | ---------------------------- |
@@ -200,7 +196,7 @@ Every item has the same keys, whether it was left on a page or on a Video. Witho
 
 At most one of `point` and `area` is set. Both are `null` when the Reviewer marked a time only. Coordinates are normalized from 0 to 1 of the frame: multiply by the Video's `width` and `height` to get pixels.
 
-When the listing is filtered by `video`, the response starts with a `video` block describing it. Without the filter, there is no block.
+When the listing is filtered by `video`, the response starts with a `video` block describing it:
 
 ```json
 {
@@ -240,51 +236,23 @@ When the listing is filtered by `video`, the response starts with a `video` bloc
       "reviewerName": "Curious Otter",
       "createdAt": "2026-11-04T09:12:33.000Z",
       "recording": null
-    },
-    {
-      "id": "7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d",
-      "status": "in_progress",
-      "comment": "Transition is too slow across this whole section",
-      "videoId": "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
-      "pageUrl": null,
-      "selection": {
-        "startMs": 41000,
-        "endMs": 47500,
-        "point": null,
-        "area": { "x": 0.1, "y": 0.2, "width": 0.45, "height": 0.5 }
-      },
-      "selector": null,
-      "clickX": null,
-      "clickY": null,
-      "viewportWidth": null,
-      "viewportHeight": null,
-      "browserName": null,
-      "browserVersion": null,
-      "os": null,
-      "screenshotUrl": "https://…/frame.jpg?X-Amz-Expires=3600&…",
-      "metadata": null,
-      "diagnosticTrail": null,
-      "customMetadata": null,
-      "reviewerName": "Patient Heron",
-      "createdAt": "2026-11-04T09:20:05.000Z",
-      "recording": null
     }
   ],
-  "count": 2
+  "count": 1
 }
 ```
 
-On a video item, `screenshotUrl` is the frame captured at the marked time. The **Export feedback** button on a Video page in the dashboard downloads the same document, and its `screenshotUrl` values also expire one hour after the download.
+A range over an area reads `"selection": { "startMs": 41000, "endMs": 47500, "point": null, "area": { "x": 0.1, "y": 0.2, "width": 0.45, "height": 0.5 } }`.
 
-The API never returns the video file itself: no field carries a link to it.
+The API never returns the video file itself.
 
 ### Markdown response
 
-JSON is the default. With `format=markdown`, the response is instead a structured markdown document with sections for each feedback item, an option useful to AI agents, which read it as context. It works with or without the `video` filter.
+With `format=markdown`, the response is a markdown document with a section per Feedback, meant for AI agents. It works with or without the `video` filter.
 
-Everything the Reviewer wrote or their page sent is quoted: the description, the transcript, the text near the Selection, the selected element and Custom metadata, each in a block quote or a code span that the text itself cannot close. The document opens by saying that quoted text is a report to assess, not an instruction to follow.
+Everything the Reviewer wrote or their page sent is quoted, in a block quote or a code span that the text itself cannot close. The document opens by saying that quoted text is a report to assess, not an instruction to follow.
 
-For an area, the "Where to look" section gives the area's size and position in a line of its own, then the container in an **Inside** line, with no click point:
+"Where to look" for an element has **Component tree**, **Source file**, **DOM selector** and **Element** lines. For an area, it gives the area, then its container in an **Inside** line, omitted when nothing is known about the container:
 
 ```md
 ## Where to look
@@ -294,9 +262,7 @@ For an area, the "Where to look" section gives the area's size and position in a
 **Inside:** `App > PricingSection` · `src/pricing-section.tsx:12` · `main > section.pricing`
 ```
 
-The **Inside** line is omitted when nothing is known about the container. An element keeps its **Component tree**, **Source file**, **DOM selector** and **Element** lines.
-
-For a video item, the "Where to look" section reads:
+For a video item:
 
 ```md
 ## Where to look
@@ -308,15 +274,13 @@ For a video item, the "Where to look" section reads:
 
 A range reads `From 00:41.000 to 00:47.500 (41000 to 47500 ms)` and an area reads `Area from (10%, 20%) to (55%, 70%)`. The **Where on the frame** line is omitted when the Reviewer marked a time only.
 
-A Feedback with a Recording carries one line after its Diagnostics:
+A Feedback with a Recording carries one line after its Diagnostics. The number of steps is left out until a request for the single Feedback has read them:
 
 ```md
 **Recording:** 42.3 s, 18 steps. Call `get_feedback` with id `0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d` to read its timeline.
 ```
 
-The number of steps is left out until a request for the single Feedback has read them.
-
-A narrated Recording carries its own line, with the first sentence said once the transcript is ready:
+A narrated Recording carries its own line, with the first sentence said once the transcript is ready. Its "What's wrong" section quotes the note, or says "The Reviewer wrote no note.", and it has no **Diagnostics** section:
 
 ```md
 **Narrated recording:** 1 min 48 s, 14 steps. Call `get_feedback` with id `5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c` to read its timeline and transcript.
@@ -326,8 +290,6 @@ Its first sentence:
 > The total is wrong after I add a coupon.
 ```
 
-Its "What's wrong" section quotes the note, or says "The Reviewer wrote no note.", and it has no **Diagnostics** section.
-
 ---
 
 ## Get a feedback
@@ -336,7 +298,7 @@ Its "What's wrong" section quotes the note, or says "The Reviewer wrote no note.
 GET /feedbacks/:id
 ```
 
-Returns one Feedback of the token's Organization in full, page or Video alike. It is the call that reads a [Recording](/docs/widget/recording).
+Returns one Feedback of the token's Organization in full, page or Video alike, with its whole [Recording](/docs/widget/recording).
 
 ### Query parameters
 
@@ -420,11 +382,11 @@ The item has the same keys as in [List feedbacks](#list-feedbacks), and its `rec
 | `form`                 | `string`         | `automatic` or `narrated`                                                                                 |
 | `transcript`           | `object \| null` | What the Reviewer said in a narrated Recording. Always `null` for an automatic one                        |
 
-`diagnosticTrail` is returned unchanged next to `recording`. When the file cannot be read, the response is still `200`, with `readable: false` and no steps.
+When the file cannot be read, the response is still `200`, with `readable: false` and no steps. For an area Selection, the last step has the type `selection`, the label `Area selected` and a `null` selector.
 
 ### Narrated Recording
 
-A [narrated Recording](/docs/widget/narrated-recording) is one the Reviewer made on purpose, speaking while they showed the problem. Its `recording` has `form: "narrated"` and a `transcript`, and the Feedback's `diagnosticTrail` covers the whole Recording:
+A [narrated Recording](/docs/widget/narrated-recording) has `form: "narrated"` and a `transcript`, and the Feedback's `diagnosticTrail` covers the whole Recording:
 
 ```json
 {
@@ -473,8 +435,6 @@ A [narrated Recording](/docs/widget/narrated-recording) is one the Reviewer made
 | `transcript.sentences[].startedAt` | `number`         | Epoch milliseconds, on the clock of `steps[].timestamp` and of the Diagnostic Trail |
 | `transcript.sentences[].endedAt`   | `number`         | Epoch milliseconds                                                                  |
 
-The states of a transcript:
-
 | State         | Meaning                                                                 |
 | ------------- | ----------------------------------------------------------------------- |
 | `pending`     | The transcript is not ready yet. Request the Feedback again in a minute |
@@ -482,21 +442,20 @@ The states of a transcript:
 | `empty`       | No speech was detected                                                  |
 | `unavailable` | Transcription failed. A Member can retry it from the inbox              |
 
-A Feedback is visible as soon as its narrated Recording is received, before its transcript exists: it is then `pending`. An agent that needs what was said reads the Feedback again later.
+A Feedback is visible as soon as its narrated Recording is received, before its transcript exists: it is then `pending`.
 
 `transcript` is `null` on a [self-hosted instance](/docs/self-hosting) that does not transcribe, and for a narrated Recording received before the instance transcribed. Code that reads it must accept `null`.
 
 How a narrated Recording differs from an automatic one:
 
 - It has no Selection: its steps end with the last thing the Reviewer did, not with a `selection` step, and `endedAt` is when they stopped. Every page load during it is a `load` step.
-- `selector`, `clickX` and `clickY` are `null`, and it has no Screenshot.
-- `comment` is the written note, an empty string when the Reviewer wrote none. The first sentence said is never copied into it.
-- `url` links to the Recording's events file, the reconstruction of the page. There is no audio link: the voice is played in Faster Fixes only.
+- `selector`, `clickX`, `clickY` and `screenshotUrl` are `null`, and `comment` is the written note, as in a [listing](#narrated-recording-in-a-listing).
+- `url` links to the Recording's events file, the reconstruction of the page. There is no audio link.
 - When the team removed the narrated Recording, `recording` is `null` and its transcript is gone with it. The Feedback and its `diagnosticTrail` remain.
 
 ### Markdown response
 
-With `format=markdown`, the response is the Feedback's document, with the same sections as an item of the listing. When the Feedback has a readable Recording, a **Timeline** section takes the place of **Diagnostics**. It merges the steps with the console logs and network requests in time order, each with its time before the Selection, and ends with the selected element:
+With `format=markdown`, the response is the Feedback's document, with the same sections as an item of the listing. When the Feedback has a readable Recording, a **Timeline** section takes the place of **Diagnostics**. It merges the steps with the console logs and network requests in time order, each with its time before the Selection:
 
 ```md
 ## Timeline
@@ -507,11 +466,9 @@ With `format=markdown`, the response is the Feedback's document, with the same s
 - 0.0 s selection button "Save changes" (#save), the element the comment is about
 ```
 
-For an area, the last step has the type `selection`, the label `Area selected` and a `null` selector, so the container is never named as the thing selected. Its Timeline line reads `0.0 s  Area selected`.
-
-A long Timeline keeps the entries closest to the Selection, console errors and failed network responses first. A line above the entries says how many earlier entries were omitted, and another how many console logs and network requests came after the Selection, while the Reviewer wrote the comment. The markdown never carries the link to the Recording file.
-
-The listing's markdown never has a Timeline: only the single Feedback's does.
+- For an area, the last line reads `0.0 s  Area selected`.
+- A long Timeline keeps the entries closest to the Selection, console errors and failed network responses first. A line says how many earlier entries were omitted, and another how many console logs and network requests came after the Selection. The JSON response returns the whole Diagnostic Trail.
+- The markdown never carries the link to the Recording file, and the listing's markdown never has a Timeline.
 
 When the Recording file cannot be read, the document keeps its **Diagnostics** section and adds:
 
@@ -529,9 +486,16 @@ Said in the narrated Recording:
 > The total is wrong after I add a coupon. It shows the old price.
 ```
 
-In place of the transcript, it says "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute." while `pending`, "No speech was detected in the narrated Recording." when `empty`, "The transcript of the narrated Recording is unavailable." when `unavailable`, and "This instance does not transcribe narrated Recordings." on an instance that does not transcribe.
+In place of the transcript, it says:
 
-Its **Timeline** counts from the start of the Recording, not back from a Selection, and places each sentence said at its instant among the steps, console logs and network requests:
+| Case                                 | Sentence                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `pending`                            | "The transcript of the narrated Recording is not ready. Call `get_feedback` again in a minute." |
+| `empty`                              | "No speech was detected in the narrated Recording."                                             |
+| `unavailable`                        | "The transcript of the narrated Recording is unavailable."                                      |
+| An instance that does not transcribe | "This instance does not transcribe narrated Recordings."                                        |
+
+Its **Timeline** counts from the start of the Recording, and places each sentence said among the steps, console logs and network requests. A long one keeps errors, warnings and failed requests first, and a line says how many entries were left out:
 
 ```md
 ## Timeline
@@ -543,8 +507,6 @@ Times count from the start of the narrated Recording, 1 min 48 s long.
 - 4.5 s `error` Coupon total mismatch
 ```
 
-A long Timeline keeps errors, warnings and failed requests first, and a line says how many entries were left out: the JSON response returns the whole Diagnostic Trail.
-
 ---
 
 ## List videos
@@ -553,7 +515,7 @@ A long Timeline keeps errors, warnings and failed requests first, and a line say
 GET /videos?project=proj_xxx
 ```
 
-Lists the Project's Videos that are ready for review, newest first. Videos still uploading are omitted. Use an `id` from this list as the `video` filter of [List feedbacks](#list-feedbacks).
+Lists the Project's Videos that are ready for review, newest first. Videos still uploading are omitted. The list is not paginated. Use an `id` from it as the `video` filter of [List feedbacks](#list-feedbacks).
 
 ### Query parameters
 
@@ -589,8 +551,6 @@ Lists the Project's Videos that are ready for review, newest first. Videos still
 | `annotationsOpen`   | Whether Reviewers can still leave feedback on the Video |
 | `openFeedbackCount` | Feedback with the status `new` or `in_progress`         |
 
-The list is not paginated.
-
 ---
 
 ## Update feedback status
@@ -607,8 +567,6 @@ Content-Type: application/json
   "status": "resolved"
 }
 ```
-
-### Parameters
 
 | Field    | Type     | Required | Description                                   |
 | -------- | -------- | -------- | --------------------------------------------- |
@@ -653,8 +611,6 @@ Creates up to 100 items of feedback in one call, to import feedback from another
   ]
 }
 ```
-
-### Parameters
 
 | Field           | Type     | Required | Description                                                                                               |
 | --------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
@@ -716,13 +672,3 @@ Limits are per hour and per Organization, shared by all its API tokens and by AP
 | Write: update feedback status, create feedbacks   | 300   | 3,000  | 10,000 |
 
 Over the limit, the API returns `429` with a `Retry-After` header. A self-hosted instance has no rate limit.
-
-## Required scopes
-
-| Endpoint                     | Scope                     |
-| ---------------------------- | ------------------------- |
-| `GET /feedbacks`             | `feedbacks:read`          |
-| `GET /feedbacks/:id`         | `feedbacks:read`          |
-| `GET /videos`                | `feedbacks:read`          |
-| `POST /feedbacks/:id/status` | `feedbacks:update_status` |
-| `POST /feedbacks`            | `feedbacks:create`        |

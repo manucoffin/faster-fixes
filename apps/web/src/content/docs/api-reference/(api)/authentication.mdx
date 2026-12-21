@@ -4,22 +4,22 @@ description: Send an API token as a bearer token. Its scopes, its Project covera
 metaTitle: Authenticate requests to the Faster Fixes API
 ---
 
-Every request to the API sends an [API token](/docs/concepts/api-tokens) in the `Authorization` header, as a bearer token:
+Every request sends an [API token](/docs/concepts/api-tokens) in the `Authorization` header, as a bearer token:
 
 ```bash
 curl https://www.faster-fixes.com/api/v2/token \
   -H "Authorization: Bearer ff_api_xxx"
 ```
 
-Create a token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). An `owner` or `admin` of the Organization can create one. Tokens created before v2 start with `ff_agent_` and keep working on v1 and v2 alike.
+An `owner` or `admin` of the Organization creates tokens in [Integrations](https://faster-fixes.com/integrations). Tokens created before v2 start with `ff_agent_` and keep working on v1 and v2 alike.
 
-A request without a token, or with a token that is unknown, revoked or expired, answers `401` `unauthorized`. The only request that needs no token is `GET /openapi.json`.
+A missing, unknown, revoked or expired token answers `401` `unauthorized`. Only `GET /openapi.json` needs no token.
 
 ## Scopes
 
-A token holds scopes, chosen when it is created. Each operation of the reference names the scope it requires. A request whose token lacks it answers `403` `insufficient_scope`, and `detail` names the missing scope.
+A token holds scopes, chosen when it is created. Each endpoint page names the scope it requires. A token that lacks it answers `403` `insufficient_scope`, and `detail` names the missing scope.
 
-Scopes come in one `read` / `write` pair per resource:
+Scopes come in one `read` / `write` pair per resource. `write` does not include `read`: a token that updates Feedback and also reads it needs both.
 
 | Resource  | Read             | Write             |
 | --------- | ---------------- | ----------------- |
@@ -40,19 +40,14 @@ The scopes of Projects, Reviewers and Webhooks allow these operations:
 | `webhooks:read`   | `listWebhookEndpoints`, `getWebhookEndpoint`, `listWebhookDeliveries`, `getWebhookDelivery`                                                                                                                                 |
 | `webhooks:write`  | `createWebhookEndpoint`, `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `testWebhookEndpoint`, `getWebhookSigningSecret`, `rotateWebhookSigningSecret`, `expirePreviousWebhookSigningSecret`, `redeliverWebhookDelivery` |
 
-Reading the Signing secret needs `webhooks:write`, since the secret signs requests your receiver trusts. A Delivery holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`. See [Webhook endpoints](/docs/api-reference/webhook-endpoints).
+Rules the pairs do not show:
 
-`deleteReviewer` needs two scopes at once, `reviewers:write` and `feedbacks:write`, since it deletes the Reviewer's Feedback too. A token holding only one answers `403` `insufficient_scope`, and `detail` names both. See [Reviewers](/docs/api-reference/reviewers#delete-a-reviewer).
-
-`comments:reply` lets a token write a Reply, which the Reviewer of the Feedback reads, and read the Feedback link. It requires `comments:write`. See [Comments](/docs/api-reference/comments) for what each `comments:*` scope allows.
-
-`write` does not include `read`. A token that updates Feedback and also reads it needs both `feedbacks:write` and `feedbacks:read`.
-
-`feedbacks:read` also covers Videos, `listMembers`, Labels (`listLabels` and `getLabel`) and the [Activity](/docs/api-reference/activity), `listActivity`.
-
-`feedbacks:write` also covers `createFeedback` and the Labels: `createLabel`, `updateLabel` and `deleteLabel`. The Labels are shared by every Project of the Organization, so these three also need a token that covers every Project. See [Feedback and triage](/docs/api-reference/feedback-and-triage#manage-labels).
-
-[Attachments](/docs/api-reference/attachments) have no scope of their own. Uploading needs a write scope on Feedback or on Comments, `feedbacks:write` or `comments:write`. Reading and removing one follow its parent: `feedbacks:read` and `feedbacks:write` for an Attachment of a Feedback, `comments:read` and `comments:write` for one of a Comment.
+- **Webhooks.** Reading the Signing secret needs `webhooks:write`. A Delivery holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`. See [Webhook endpoints](/docs/api-reference/v2/webhook-endpoints).
+- **`deleteReviewer`** needs both `reviewers:write` and `feedbacks:write`, since it deletes the Reviewer's Feedback too. See [Reviewers](/docs/guides/onboard-a-client#delete-a-reviewer).
+- **`comments:reply`** lets a token write a Reply, which the Reviewer of the Feedback reads, and read the Feedback link. It requires `comments:write`. See [Comments](/docs/api-reference/v2/comments).
+- **`feedbacks:read`** also covers Videos, `listMembers`, Labels (`listLabels` and `getLabel`) and the [Activity](/docs/api-reference/v2/activity), `listActivity`.
+- **`feedbacks:write`** also covers `createFeedback` and the Labels: `createLabel`, `updateLabel` and `deleteLabel`. These three also need a token that covers every Project. See [Feedback and triage](/docs/guides/triage-feedback#manage-labels).
+- **[Attachments](/docs/api-reference/v2/attachments)** have no scope of their own. Uploading needs `feedbacks:write` or `comments:write`. Reading and removing one follow its parent: `feedbacks:read` and `feedbacks:write` for an Attachment of a Feedback, `comments:read` and `comments:write` for one of a Comment.
 
 ### Legacy scopes
 
@@ -63,7 +58,7 @@ Tokens created before v2 may hold two narrower scopes, which can no longer be ch
 | `feedbacks:update_status` | `PATCH /feedbacks/{id}`, with `status` as the only field |
 | `feedbacks:create`        | `POST /feedbacks/batch`, without `attachments`           |
 
-A legacy scope never grants more than it did on v1. Neither sets `assignee`, `labels`, `priority` or `due_date`: a `PATCH` or an import item that sends one answers `403` `insufficient_scope`, and nothing is written. `feedbacks:create` does not allow `POST /feedbacks`, and neither scope changes a Label. `feedbacks:write` covers both, so a new token with `feedbacks:write` can call every write operation of v1 and v2.
+Neither sets `assignee`, `labels`, `priority` or `due_date`: a `PATCH` or an import item that sends one answers `403` `insufficient_scope`, and nothing is written. `feedbacks:create` does not allow `POST /feedbacks`, and neither scope changes a Label. `feedbacks:write` covers both.
 
 ## Project coverage
 
@@ -72,25 +67,21 @@ A token reaches either every Project of the Organization, including Projects cre
 A token restricted to a list:
 
 - Sees lists filtered to its Projects. `GET /feedbacks` without a `project` filter returns the Feedback of every Project it covers.
-- Answers `404` `not_found` for a resource outside its Projects, exactly as for a resource that does not exist, so it cannot learn that the resource exists.
-- Cannot hold `webhooks:read` or `webhooks:write`. A Webhook endpoint can cover every Project, so these scopes need a token that covers every Project too. Every Webhook endpoint operation answers `403` `full_project_coverage_required` to a restricted token.
-- Cannot create a Project. `createProject` answers `403` `full_project_coverage_required`, so a token made for one client cannot add to the account. It can still update and delete the Projects it covers.
-- Cannot create, change or delete a Label, which every Project shares: these answer `403` `full_project_coverage_required`. It still reads the Labels, and puts them on the Feedback it covers.
+- Answers `404` `not_found` for a resource outside its Projects, exactly as for a resource that does not exist.
+- Answers `403` `full_project_coverage_required` when it:
+  - Calls any Webhook endpoint operation. It cannot hold `webhooks:read` or `webhooks:write`.
+  - Creates a Project. It can still update and delete the Projects it covers.
+  - Creates, changes or deletes a Label. It still reads the Labels, and puts them on the Feedback it covers.
 
-The list never widens. Deleting a Project removes it from every token's list, the token that deleted it included. A token whose list ends up empty stays valid and reaches nothing: the dashboard flags it.
+The list never widens. Deleting a Project removes it from every token's list. A token whose list ends up empty stays valid and reaches nothing.
 
 ## Expiry
 
-A token expires after 30, 90 or 365 days, or never, as chosen when it is created. An expired token answers `401` `unauthorized`, like a revoked one. Its expiry cannot be extended: create a new token instead.
+A token expires after 30, 90 or 365 days, or never, as chosen when it is created. An expired token answers `401` `unauthorized`. Its expiry cannot be extended: create a new token instead.
 
 ## Read the calling token
 
-`GET /token` returns the token the request authenticates with, so a tool can check what it may do before it tries. Any token can call it, whatever its scopes.
-
-```bash
-curl https://www.faster-fixes.com/api/v2/token \
-  -H "Authorization: Bearer ff_api_xxx"
-```
+[`GET /token`](/docs/api-reference/v2/token/get-token) returns the token the request authenticates with, so a tool can check what it may do before it tries. Any token can call it, whatever its scopes.
 
 ```json
 {
@@ -103,4 +94,4 @@ curl https://www.faster-fixes.com/api/v2/token \
 }
 ```
 
-`projects` is `null` for a token that reaches every Project. `expires_at` is `null` for a token that never expires. The secret, and its last four characters, are never returned.
+`projects` is `null` for a token that reaches every Project. `expires_at` is `null` for a token that never expires. The secret is never returned.

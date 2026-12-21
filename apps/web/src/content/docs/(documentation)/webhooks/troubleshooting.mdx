@@ -7,7 +7,7 @@ Every request Faster Fixes sends, and your server's answer, is recorded on the e
 
 ## Find a failed delivery
 
-Open the endpoint from the **Webhooks** section of [Integrations](https://faster-fixes.com/integrations), then its **Deliveries** tab. Click a Delivery to see:
+The **Deliveries** tab of an endpoint, in the **Webhooks** section of [Integrations](https://faster-fixes.com/integrations), shows for each Delivery:
 
 - its Webhook event `id`, to find it in your server's logs,
 - when its next Attempt is scheduled, or why it stopped,
@@ -43,16 +43,16 @@ A version 1 endpoint is disabled when REST API v1 ends, and cannot be enabled ag
 To bring it back:
 
 1. Read its last failed Attempts and fix your receiver.
-2. Click **Send test event** to check the fix.
-3. Click **Enable endpoint**.
+2. Send a test event to check the fix.
+3. Enable the endpoint.
 4. Catch up through [List feedbacks](/docs/api-reference/v2/feedback/list-feedbacks): Webhook events that happened while it was Disabled are never sent.
 
 ## Redeliver
 
-Click **Redeliver** on a Delivery to send it again:
+**Redeliver** sends a Delivery again:
 
 - It makes one Attempt at once and shows your server's response.
 - It carries the same Webhook event, same `id` and body, signed again.
 - A success ends the Delivery's remaining automatic Attempts.
 
-When **Redeliver** is unavailable, the button says why. A redelivery more than 7 days after the event carries an expired `screenshot_url`, or `screenshotUrl` on a version 1 endpoint.
+A redelivery more than 7 days after the event carries an expired `screenshot_url`, or `screenshotUrl` on a version 1 endpoint.

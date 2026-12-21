@@ -17,7 +17,7 @@ Every list operation returns one page at a time, in the same envelope:
 
 ## Page size: `limit`
 
-`limit` sets how many items a page holds: 50 by default, 100 at most. A `limit` above 100 is not refused: it is read as 100.
+`limit` sets how many items a page holds: 50 by default, 100 at most. A `limit` above 100 is read as 100.
 
 ## Next page: `cursor`
 
@@ -28,9 +28,7 @@ curl "https://www.faster-fixes.com/api/v2/feedbacks?status=new&cursor=eyJ2IjoiMj
   -H "Authorization: Bearer ff_api_xxx"
 ```
 
-A cursor is opaque: do not build or edit one. It does not expire, so you can resume paging later.
-
-A cursor is valid only for the filters and the sort of the request that returned it. Sent with other filters, another `sort`, or altered, it answers `400` `invalid_cursor`. To start over, omit `cursor`.
+A cursor is opaque and does not expire. Sent with other filters, another `sort`, or altered, it answers `400` `invalid_cursor`. To start over, omit `cursor`.
 
 ```js
 let cursor = null;
@@ -54,9 +52,7 @@ do {
 
 `sort` names the field a list is ordered by. Prefix it with `-` for descending order. Lists accept `created_at` and `updated_at`, and default to `-created_at`, newest first.
 
-Items sharing a value are ordered by `id`, so the order is stable and paging never skips or repeats an item.
-
-Some fields may have no value, such as the `priority`, `due_date` and `awaiting_reply_since` of a Feedback. Sorted on one of them, the items with no value come last, in both directions, and paging crosses from the ones to the others without skipping any.
+Items sharing a value are ordered by `id`, so paging never skips or repeats an item. Sorted on a field that may have no value, such as the `priority`, `due_date` or `awaiting_reply_since` of a Feedback, the items with no value come last, in both directions.
 
 ## Filters
 
@@ -66,12 +62,9 @@ Each filter is one query parameter, named after the field it narrows. A filter t
 GET /feedbacks?status=new,in_progress&project=9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f
 ```
 
-Several values of one filter match any of them. Several filters must all match. The reference page of each list names its filters.
+Several values of one filter match any of them. Several filters must all match. The endpoint page of each list names its filters.
 
-One filter is the exception: the values of `label`, on `GET /feedbacks`, add up. `label=A,B` keeps the Feedback that carry both A and B. See [Feedback and triage](/docs/api-reference/feedback-and-triage#filter-and-sort-by-the-triage-fields).
-
-A Project is filtered by its `id`. The public ID of a Project, `proj_...`, is not accepted.
-
-A `project` outside the token's coverage adds nothing to a list, so it may answer an empty page. One list is the exception: on `GET /activity`, a `project` or a `feedback` the token does not cover answers `404` `not_found`, even beside covered values. See [Activity](/docs/api-reference/activity#a-feedback-or-project-out-of-reach).
-
-Query parameters are checked strictly: an unknown parameter answers `400` `validation_failed`, with an `unknown_field` entry in `errors`. A misspelled filter never returns an unfiltered list.
+- **`label`** on `GET /feedbacks` is the exception: `label=A,B` keeps the Feedback that carry both A and B. See [Feedback and triage](/docs/guides/triage-feedback#filter-and-sort-by-the-triage-fields).
+- **`project`** takes the `id` of a Project. Its public ID, `proj_...`, is not accepted.
+- **A `project` outside the token's coverage** adds nothing to a list, so it may answer an empty page. On `GET /activity`, a `project` or a `feedback` the token does not cover answers `404` `not_found` instead, even beside covered values. See [Activity](/docs/guides/sync-the-activity#a-feedback-or-project-out-of-reach).
+- **An unknown parameter** answers `400` `validation_failed`, with an `unknown_field` entry in `errors`.

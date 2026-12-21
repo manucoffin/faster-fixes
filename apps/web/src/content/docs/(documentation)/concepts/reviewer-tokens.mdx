@@ -1,100 +1,72 @@
 ---
 title: Reviewer Tokens
-description: How reviewer authentication works and how to share review links with clients.
+description: How Reviewers get access to the Widget, and how to share and manage their links.
 ---
 
-Reviewers are the people who leave feedback, typically clients or stakeholders. They don't need a Faster Fixes account. Access is managed through tokens.
-
-On an [Open origin](/docs/concepts/open-origins), the widget also shows to visitors without a token. A visitor gives their name with their first feedback and becomes a Reviewer, and their browser makes the token itself. See [A token made by the browser](#a-token-made-by-the-browser).
+Reviewers are the people who leave Feedback, typically clients or stakeholders. They need no Faster Fixes account: each one opens your site through a link that carries their token.
 
 ## How tokens work
 
-1. Each reviewer gets a unique token when created, in the dashboard or through the [API](/docs/api-reference/reviewers)
-2. The token is appended to your website URL: `https://yoursite.com?ff_token=<token>`
-3. When the reviewer opens this link, the widget activates and attributes feedback to them
-4. The token is persisted in the reviewer's browser (`localStorage`), so subsequent visits don't require the URL parameter
+1. Each Reviewer gets a unique token when created, in the dashboard or through the [API](/docs/api-reference/v2/reviewer).
+2. Their Reviewer link is your site's URL with the token added: `https://yoursite.com?ff_token=<token>`.
+3. When the Reviewer opens the link, the Widget shows and attributes their Feedback to them.
+4. The browser keeps the token in `localStorage`, so later visits need no link.
 
-## Sharing the review link
+Without a token, the Widget stays hidden, except on an [Open origin](/docs/concepts/open-origins).
 
-In your project dashboard, go to [Reviewers](https://faster-fixes.com/reviewers) → **Create Reviewer**. Give each reviewer a descriptive name (e.g. "Sarah - Product Manager"). Copy the generated review link and share it with your client.
+## Sharing the Reviewer link
 
-The link is always built on your project's domain. An `owner` or `admin` can copy it again at any time with **Copy link** in the Reviewers list: it is the same link every time, so a client who lost it gets back the one they already had. It changes only when you use **New link**.
+Create one Reviewer per person in [Reviewers](https://faster-fixes.com/reviewers), so each Feedback is attributed to whoever wrote it, then send each one their link.
+
+An `owner` or `admin` can copy the link again at any time with **Copy link**. It is the same link every time, and changes only with **New link**. You can also send it by email: see [The Invite email](/docs/concepts/emails-to-reviewers#the-invite-email).
 
 ### A link for another URL
 
-To send a reviewer to a preview, a staging site or a precise page, open the menu next to **Copy link** and choose **Copy link for another URL**. Paste the URL: the link is that URL with the reviewer's token added, its path, query and fragment kept. It carries the same token, so the links already sent keep working.
+The link points at the Project's domain. To send a Reviewer to a preview, a staging site or a precise page, use **Copy link for another URL**. The link carries the same token, so the links already sent keep working.
 
-The URL must be one of the project's Allowed origins: its domain, a subdomain of it, one of its Extra origins, or localhost. Any other URL is refused and nothing is copied. The browser keeps the token per origin, so a reviewer opens a link once on each new host. See [Preview and staging sites](/docs/concepts/preview-and-staging-sites).
-
-### Reviewers created before links could be copied
-
-A reviewer created before **Copy link** existed has a link that cannot be shown again. Their link keeps working, and the Reviewers list shows **Link unavailable** in place of **Copy link**. Use **New link** to replace it with one you can copy at any time; the previous link stops working.
+The URL must be on one of the Project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers). The browser keeps the token per origin, so a Reviewer opens a link once on each new host. See [Preview and staging sites](/docs/concepts/preview-and-staging-sites).
 
 ### A token made by the browser
 
-A visitor of an Open origin has no link. At their first feedback, their browser makes a token and sends it with their name, and the Reviewer is created with it. The browser keeps it like any token, so the visitor is recognised on their next visit with the same browser.
+A visitor of an [Open origin](/docs/concepts/open-origins) has no link. At their first Feedback, they give their name, their browser makes a token, and the Reviewer is created with it.
 
-- The server stores its hash only, never the encrypted copy, so no link can be built from it: the Reviewers list shows **Link unavailable**, and the Invite email cannot be sent.
-- It works on the Open origins of the project only. When an origin is closed, the people born there lose the widget, and are recognised again once it reopens.
-- **New link** gives such a Reviewer a link like any other. From then on they count as invited: the new link works on every Allowed origin, and the token their browser made stops working, so their browser recognises them again only once they open the new link.
+Such a token works on the Project's Open origins only, and has no link to copy: the Reviewers list shows **Link unavailable**. Use **New link** to give the Reviewer a link that works on every Allowed origin. The token their browser made then stops working.
+
+**Link unavailable** also shows for a Reviewer created before links could be copied. Their link keeps working, and **New link** replaces it with one you can copy.
 
 ## Shared review
 
-**Shared review** decides whether the Reviewers of a project see each other's feedback in the widget. It is on by default. An `owner` or `admin` changes it in the project's **Settings**, under **Reviewers**, with **Reviewers see each other's feedback.**
+**Shared review** decides whether the Reviewers of a Project see each other's Feedback in the Widget. It is on by default. An `owner` or `admin` changes it in the Project's **Settings**, under **Reviewers**.
 
-| Shared review | What a reviewer sees in the widget                                                                                                                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **On**        | Every feedback of the project, from every reviewer, and imported feedback.                                                                                                                                                   |
-| **Off**       | Their own feedback only. Other reviewers' feedback leaves no trace: no pin, no count, no placeholder. Imported feedback is shown to nobody. Asking for another reviewer's feedback by its id answers as if it did not exist. |
+| Shared review | What a Reviewer sees in the Widget                                         |
+| ------------- | -------------------------------------------------------------------------- |
+| **On**        | Every Feedback of the Project, from every Reviewer, and imported Feedback. |
+| **Off**       | Their own Feedback only.                                                   |
 
-Whatever the setting, a reviewer edits and deletes only their own feedback.
+- A Reviewer edits and deletes only their own Feedback, whatever the setting.
+- Replies are never shared: a [conversation](/docs/widget/conversation) is read by the Feedback's own Reviewer only.
+- Turning it on shows every existing Feedback to every Reviewer, including Feedback submitted while it was off.
+- On an Open origin, it also applies to visitors: see [Open origins](/docs/concepts/open-origins#what-shared-review-shows).
 
-Turning Shared review on makes every existing feedback visible to every reviewer of the project, including feedback submitted while it was off. The dashboard asks for confirmation first. Changing the setting changes no feedback, sends no email and publishes no webhook event: it only changes what the widget shows from the next request.
+## Managing Reviewers
 
-Shared review never shows another reviewer's Replies: a [conversation](/docs/widget/conversation) is read by the feedback's own reviewer only, and another reviewer's pin opens with no trace of one.
+An `owner` or `admin` manages Reviewers from the [Reviewers](https://faster-fixes.com/reviewers) list:
 
-On an Open origin, Shared review also decides what visitors read: with it on, anyone visiting the origin sees every feedback of the project, and the name field says so. Turning it on while an origin is open asks for confirmation. See [Open origins](/docs/concepts/open-origins#what-shared-review-shows).
+| Action         | Effect                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Copy link**  | Copy the Reviewer's current link. Its menu holds **Copy link for another URL**.                                                         |
+| **New link**   | Replace the Reviewer's token. The previous link and their [Feedback links](/docs/concepts/conversation#the-feedback-page) stop working. |
+| **Rename**     | Change the Reviewer's name. The link stays the same.                                                                                    |
+| **Edit email** | Add, change or remove the Reviewer's address. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers#the-email-address).          |
+| **Deactivate** | Close the Reviewer's access. Their link and Feedback links stop working, and their Feedback is kept.                                    |
+| **Restore**    | Reopen a deactivated Reviewer's access. The same link works again.                                                                      |
+| **Delete**     | Permanently remove a deactivated Reviewer with all their Feedback, its Comments and its files. This cannot be undone.                   |
 
-Shared review applies to the widget only. A video review stays shared between its reviewers, and the [Feedback page](/docs/concepts/conversation#the-feedback-page) shows one feedback to whoever holds its link.
+To end a Reviewer's access and keep what they reported, deactivate them. Do this once a review phase ends.
 
 ## Security
 
-- A request is matched against a SHA-256 hash of the token, and the stored hash cannot be used as a token
-- So that the link can be copied again, the token handed out by a Member or an API token is also stored encrypted with AES-256-GCM, under a key derived from the instance's authentication secret. It is never stored in clear, and it leaves the server only inside a review link, shown to an `owner` or `admin` and to an API token holding `reviewers:write`
-- The widget answers only on the project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers): its domain, its subdomains, its Extra origins and localhost. A request from any other site is refused, and an Allowed origin still grants nothing without a reviewer token, except an [Open origin](/docs/concepts/open-origins)
-- Rate limiting prevents abuse (500 submissions per hour per project). Visitors of an Open origin are counted apart, so they never use up this budget: see [Rate limits](/docs/api-reference/rate-limits#open-origins)
-
-## Managing reviewers
-
-An `owner` or `admin` manages reviewers from the [Reviewers](https://faster-fixes.com/reviewers) list:
-
-| Action         | Effect                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Copy link**  | Copy the reviewer's current link. Changes nothing. Its menu holds **Copy link for another URL**.                                                       |
-| **New link**   | Replace the reviewer's token. The previous link and every [Feedback link](/docs/concepts/conversation#the-feedback-page) of the reviewer stop working. |
-| **Rename**     | Change the reviewer's name, to correct it or to remove it on request. The link stays the same and nothing is sent.                                     |
-| **Edit email** | Add, change or remove the reviewer's address. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers#the-email-address).                         |
-| **Deactivate** | Close the reviewer's access. Their link and Feedback links stop working, and their feedback is kept.                                                   |
-| **Restore**    | Reopen a deactivated reviewer's access. The same link works again.                                                                                     |
-| **Delete**     | Permanently remove a deactivated reviewer with all their feedback, its comments and its files. This cannot be undone.                                  |
-
-Deleting a reviewer deletes their feedback too: Screenshots, Recordings and Attachments included. The confirmation says how many feedback go with them. To end a reviewer's access and keep what they reported, deactivate them instead. The dashboard offers **Delete** only on a deactivated reviewer.
-
-## Where a reviewer came from
-
-The **Source** column of the Reviewers list says who created each reviewer:
-
-| Source          | Created by                            |
-| --------------- | ------------------------------------- |
-| **Dashboard**   | A Member, in the dashboard.           |
-| **API**         | An integration, through an API token. |
-| **Open origin** | A visit to an Open origin.            |
-
-The list holds people only. The reviewers of a Video stay on that Video's page, and the reviewer an import of feedback attaches to is not shown. The API returns them all, with the same information in `created_via`: see [Reviewers](/docs/api-reference/reviewers#where-a-reviewer-came-from).
-
-## Best practices
-
-- **One token per person**: create a separate reviewer for each person so feedback is clearly attributed.
-- **Use descriptive names**: names like "Sarah - Product Manager" make it easy to identify who left each piece of feedback.
-- **Deactivate after review**: deactivate reviewers once the review phase ends to prevent stale feedback. Their feedback stays.
-- **Never share a single token across multiple reviewers.**
+- The token is the gate: the Project ID in your Embed is public and grants nothing by itself.
+- The Widget answers only on the Project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers). A request from any other site is refused.
+- A Project accepts 500 submissions per hour from its invited Reviewers. Visitors of an Open origin are counted apart: see [Rate limits](/docs/api-reference/rate-limits#open-origins).
+- Tokens are stored hashed, with an encrypted copy so that the link can be shown again to an `owner` or `admin`.

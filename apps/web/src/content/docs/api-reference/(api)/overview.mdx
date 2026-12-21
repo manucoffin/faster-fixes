@@ -12,13 +12,13 @@ The Faster Fixes API lets your own tools, scripts and AI agents read Feedback, s
 https://www.faster-fixes.com/api/v2
 ```
 
-A self-hosted instance serves the same API on its own origin, at `/api/v2`. Every path in this reference is relative to that base URL: `GET /feedbacks` is `GET https://www.faster-fixes.com/api/v2/feedbacks`.
+Every path in this reference is relative to that base URL. A self-hosted instance serves the same API on its own origin, at `/api/v2`.
 
-The OpenAPI 3.1 document of the API is published at `/api/v2/openapi.json`. It needs no token: use it to generate a client, or to import the API into a tool such as Postman.
+The OpenAPI 3.1 document is published at `/api/v2/openapi.json`, and needs no token.
 
 ## v2 beside v1
 
-v2 sits beside the [REST API v1](/docs/api-reference/rest-api), at `/api/v1/agent`. v1 is deprecated: it gains no operation, and it ends on <ApiV1Date of="sunset" />, when it starts answering `410`. To move a script, an integration or an MCP configuration, follow [Migrate from v1](/docs/api-reference/migrate-from-v1). Until then, the same token works on both versions, and both draw on one [request budget](/docs/api-reference/rate-limits).
+The [REST API v1](/docs/api-reference/rest-api), at `/api/v1/agent`, is deprecated. It ends on <ApiV1Date of="sunset" />, when it starts answering `410`: follow [Migrate from v1](/docs/api-reference/migrate-from-v1). Until then, the same token works on both versions, and both draw on one [request budget](/docs/api-reference/rate-limits).
 
 v2 covers everything v1 can do, with these differences:
 
@@ -46,9 +46,9 @@ Once v2 is stable, it only grows: new operations, new optional parameters, new f
 
 Write your client so that an addition never breaks it:
 
-- **Ignore unknown fields.** A response may carry fields your client does not know yet. Do not fail on them, and do not reject a response whose shape has more than you expect.
-- **Ignore unknown enum values.** A field such as `status` may take a value that did not exist when you wrote your client. Handle it as a fallback case instead of failing.
-- **Test `code`, not `detail`.** The `code` of an error is stable. Its `detail` is a sentence that may be reworded.
+- **Ignore unknown fields** in a response.
+- **Ignore unknown enum values.** Handle a new value of a field such as `status` as a fallback case.
+- **Test `code`, not `detail`.** The `code` of an error is stable. Its `detail` may be reworded.
 
 ## Next steps
 

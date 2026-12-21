@@ -3,87 +3,62 @@ title: Conversation in the Widget
 description: How a Reviewer reads the Replies to their own Feedback and answers them in a panel of the Widget, on the page the Feedback is about.
 ---
 
-## What it is
+When your team answers a Feedback, its Reviewer reads the [Reply](/docs/concepts/conversation#comments) on the site itself, in a panel of the Widget, and answers there. The page stays usable beside the panel.
 
-When your team answers a Feedback, its Reviewer reads the [Reply](/docs/concepts/conversation#comments) on the site itself, with the Widget open, and answers there. The page stays usable beside the conversation, so the Reviewer looks at what the Feedback is about while they write.
+There is nothing to set up, and no Embed option, method or event.
 
-There is nothing to set up. A recent Widget offers the conversation as soon as your server does, and no Embed gains an option, a method or an event.
+## The panel
 
-## What opens the panel
+A Reviewer opens the panel from the Pin of their own Feedback, or from its row in the Widget's list. A Feedback with no Pin on the page, such as a Resolved one or a [narrated Recording](/docs/widget/narrated-recording), opens from its row.
 
-A Pin of the Reviewer's own Feedback, or its row in the Feedback list, opens a panel docked on the side of the screen the Widget is anchored to. The Pin of the open Feedback stays marked. A second click on that Pin closes the panel.
+The panel holds:
 
-A Feedback with no Pin on the page, because it is Resolved or Archived, or because it is a [narrated Recording](/docs/widget/narrated-recording), opens the same panel from its row. When its element still exists on the page, the element is outlined. A row for a Feedback given on another page navigates there first, then opens the panel.
+- the Status of the Feedback;
+- the Reviewer's Description and its [Attachments](/docs/widget/attachments), which they can edit or delete;
+- the team's Replies and their own, oldest first, rendered as Markdown;
+- a reply field.
 
-Only one surface is open at a time. Opening the list, entering feedback mode, starting a narrated Recording or calling `hide()` closes the panel. A client-side route change leaves it open.
-
-The panel never covers the toolbar on a wide screen, so the Reviewer can start another Feedback while it is open. Under 640 px, it takes the width of the screen, and its height follows the on-screen keyboard so the reply field stays above it.
-
-The panel closes by its close control or by Escape, never by a click on the page. Escape first closes an image shown full size, then an edit or a confirmation, then the panel. The focus goes to the panel when it opens and returns to the Pin or the row it came from when it closes, else to the toolbar.
-
-## What it holds
-
-- **The header**: the Status in words, "New", "In Progress", "Resolved" or "Archived", with its dot, the path of the page, and the close control.
-- **Your feedback**: the Reviewer's Description and its [Attachments](/docs/widget/attachments), with **Edit** and **Delete**. Edit changes the Description and removes Attachments, under the rules of the Pin's popover: nothing can be added. Delete asks "Delete this feedback?", then closes the panel.
-- **The Replies**, oldest first: the team on the left, the Reviewer on the right in the accent color. Each one carries its author's name and how long ago it was written, such as "3 hours ago", with the exact date and time on hover. A Reply written through an [API token](/docs/concepts/api-tokens) is signed with the Organization's name.
-- **The reply field**, pinned at the bottom.
-
-The panel opens on the latest Reply, or on the Feedback when there is none, where "No replies yet." stands in. The Replies are read again each time the panel opens, so an answer posted since the page loaded is there. While they load, the Feedback and the reply field already show with "Loading replies…". When they cannot be read, "The replies could not be loaded." shows with **Retry**, and the reply field stays usable.
-
-A Reply is shown in Markdown, with the rules of the [Feedback page](/docs/concepts/conversation#the-feedback-page): lists, links and code render, raw HTML shows as the text it is, an image shows as a link to its URL, and only `http`, `https` and `mailto` links open, in a new tab. The Description stays plain text.
-
-Nothing internal reaches the Widget: no Internal note, no triage field, no Awaiting reply state and no Activity. A Reply posted while the panel is open shows at the next opening, or after the Reviewer sends one.
+Nothing internal reaches the Widget: no Internal note, no triage field and no Activity.
 
 ## Replying
 
-The Reviewer writes in "Write a reply" and sends with **Send reply**. Enter adds a line and never sends. The button is disabled until there is a text or a file, so a Reply is never empty. A Reply is 10,000 characters at most.
+A Reply is 10,000 characters at most, and is accepted whatever the Status, so the Reviewer can say a fix did not hold.
 
-On success, the field empties and the Reply joins the conversation. When the sending fails, the text and the files stay, under "Your reply was not sent. Try again." Text and files not yet sent are also kept when the panel closes, until the page is reloaded. Nothing is written to the browser's storage.
-
-A Reply is accepted whatever the Status, Resolved and Archived included, so the Reviewer can say a fix did not hold. It reaches your team as a Reply posted on the Feedback page would: the Feedback becomes [Awaiting reply](/docs/concepts/conversation#awaiting-reply), the Members are emailed and the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated) is published.
+It reaches your team like a Reply posted on the Feedback page: the Feedback becomes [Awaiting reply](/docs/guides/reply-to-reviewers#awaiting-reply), the Members who follow it are emailed and the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated) is published.
 
 ## Files
 
-A Reply takes up to five files, with the limits, resizing and sentences of the [comment form](/docs/widget/attachments#in-the-comment-form). The "+" tile, named "Attach files", opens the picker, and files dropped anywhere on the panel are added, also while the Feedback is being edited. Each file shows as a tile, with its picture or its extension and a remove control named after the file, such as "Remove brief.pdf", and "Uploading…" or "Resizing…" while that lasts. **Send reply** waits for them. A Reply may hold files and no text.
-
-The Attachments of the Feedback and of each Reply show as tiles, an image as its picture. A click on an image opens it full size over the page, with its name and **Download**. A click on any other file downloads it in a new tab.
-
-When the server does not take Attachments, the "+" tile and the drop are absent.
+A Reply takes up to five files, under the rules of the [comment form](/docs/widget/attachments#in-the-comment-form). It may hold files and no text.
 
 ## Another Reviewer's Feedback
 
-With [Shared review](/docs/concepts/reviewer-tokens#shared-review) on, the Pin of another Reviewer's Feedback opens the compact popover: the Status, the Reviewer's name, the Description and the Attachments. It shows no Edit, no Delete and no trace of a conversation. The Replies are read by the Feedback's own Reviewer only, whatever Shared review says, and the Widget gives no hint that another Reviewer's Feedback has any.
+The Replies are read by the Feedback's own Reviewer only. With [Shared review](/docs/concepts/reviewer-tokens#shared-review) on, the Pin of another Reviewer's Feedback shows its Status, its Description and its Attachments, and no trace of a conversation.
 
-An imported Feedback is nobody's own: it opens the popover for every Reviewer, and its Replies are read by none.
+An imported Feedback is nobody's own: its Replies are read by no Reviewer.
 
 ## Opening from the Feedback page
 
-The **Open on the site** link of the [Feedback page](/docs/concepts/conversation#the-feedback-page) opens the page the Feedback is about with `ff_feedback=<Feedback id>` added to its URL. The Widget reads it, removes it from the URL at once and, once the Feedback of the page are loaded, opens that Feedback:
+The **Open on the site** link of the [Feedback page](/docs/concepts/conversation#the-feedback-page) opens the page the Feedback is about with `ff_feedback=<Feedback id>` added to its URL. The Widget reads the parameter, removes it from the URL and opens that Feedback, scrolled to its element.
 
-| The Feedback                         | What opens                                                                                               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| The Reviewer's own, with a Pin       | The page scrolls to the element and the panel opens, the Pin marked                                      |
-| The Reviewer's own, with no Pin      | The panel opens. The element is scrolled to and outlined when it still exists on the page                |
-| Another Reviewer's, with a Pin       | The page scrolls to the element and the popover opens                                                    |
-| Another Reviewer's, with no Pin      | The list opens, with the popover beside it                                                               |
-| Deleted, or hidden from the Reviewer | "This feedback is no longer available.", beside the toolbar, until it is closed or another surface opens |
-
-The line gives no reason, so it reveals neither a deletion nor that Shared review is off. The Widget never navigates to another page from the link, and shows nothing when the Feedback of the page cannot be loaded.
-
-The link never carries the [Reviewer token](/docs/concepts/reviewer-tokens): the Widget opens for a browser that already holds one. A visitor without a token sees the site as usual. The rest of the URL is kept character for character, so the Pins of the page still match, and a router that writes the old URL back has `ff_feedback` removed again, without opening the Feedback twice.
+- The link never carries the [Reviewer token](/docs/concepts/reviewer-tokens): the Widget opens only in a browser that already holds one.
+- The rest of the URL is left untouched, so the Pins of the page still match.
+- A Feedback that was deleted, or that the Reviewer cannot see, shows "This feedback is no longer available."
 
 ## With an older server
 
-The Widget offers the conversation only when the server announces it, through `conversationOffered` in the [Widget config](/docs/api-reference/widget-api#widget-config). On a [self-hosted](/docs/self-hosting) server older than the feature, a recent Widget keeps the Pin's popover, Edit and Delete included, until the server is updated. Update the server before the Widget. An older Widget keeps working against a recent server.
+The Widget offers the conversation only when the server announces it, through `conversationOffered` in the [Widget config](/docs/api-reference/widget-api#widget-config). On a [self-hosted](/docs/self-hosting) server older than the feature, the Reviewer can still edit and delete their Feedback, without the panel. Update the server before the Widget.
 
 To carry the conversation in an interface of your own, see the [headless client](/docs/widget/headless-client#replies).
 
 ## Page weight
 
-The panel, its styles, the Markdown parser and the full-size view are a file of their own, loaded the first time a Reviewer opens the panel, or at once when the URL carries `ff_feedback` and the browser holds a Reviewer token. On the script embed it is `dist/conversation.iife.js` from the CDN, at the Widget's version, with the script's nonce; the framework packages load it as a separate chunk of your bundle. See [Content Security Policy](/docs/widget/content-security-policy).
+The panel is a file of its own, loaded the first time a Reviewer opens it, or at once when the URL carries `ff_feedback`:
 
-When the file cannot be loaded, the Reviewer's own Feedback opens the popover with Edit and Delete, and no error shows.
+- **Script embed**: `dist/conversation.iife.js` from the CDN, at the Widget's version, with the script's nonce. See [Content Security Policy](/docs/widget/content-security-policy).
+- **Framework packages**: a separate chunk of your bundle.
+
+When the file cannot be loaded, the Reviewer can still edit and delete their Feedback, and no error shows.
 
 ## Labels
 
-Every sentence above is a label you can override, like the others. See [Conversation labels](/docs/widget/customization#conversation-labels).
+Every string the panel shows can be replaced. See [Conversation labels](/docs/widget/customization#conversation-labels).

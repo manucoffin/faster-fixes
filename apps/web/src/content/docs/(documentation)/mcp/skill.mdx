@@ -3,59 +3,45 @@ title: Agent Skill
 description: Install the fix-feedback skill to give your AI agent a one-command workflow for processing and fixing client feedback.
 ---
 
-The **fix-feedback** skill teaches your AI coding agent the full Faster Fixes workflow: fetch pending feedback, locate the relevant code, apply fixes, and mark items as resolved.
-
-It works alongside the [MCP server](/docs/mcp/setup): the MCP provides the tools, the skill provides the workflow.
+The **fix-feedback** skill teaches your AI coding agent the Faster Fixes workflow: fetch the pending Feedback, locate the code, fix it and mark it resolved. The [MCP server](/docs/mcp/setup) provides the tools, the skill provides the workflow.
 
 ## Install
 
-The skill is distributed via [skills.sh](https://skills.sh) and works with Claude Code, Cursor, Windsurf, Cline, and 40+ other agents.
+Set up the [MCP server](/docs/mcp/setup) first, then install the skill:
 
 ```bash
 npx skills add manucoffin/faster-fixes --skill fix-feedback
 ```
 
+The skill is distributed through [skills.sh](https://skills.sh) and works with Claude Code, Cursor, Windsurf, Cline and 40+ other agents. Run the command again to update it.
+
 ## What it does
 
-When you say something like "fix feedback" or "check for new client reports", the skill guides your agent through:
+Say "fix feedback" or "check for new client reports", and the agent:
 
-1. **Fetch**: calls `list_feedbacks` for the `new` Feedback, every page of the list, starting with the Feedback whose Reviewer is Awaiting reply.
-2. **Read**: calls `get_feedback` for each one, with its Screenshot and its conversation.
-3. **Mark in progress**: sets the Status to `in_progress` so your team knows it's being handled.
-4. **Locate and fix**: uses the component path, CSS selector, and Screenshot to find and fix the code. For an area Selection, these describe the container the area sits inside, so the agent looks within it for the part the area covers.
-5. **Mark resolved**: sets the Status to `resolved` after the fix is applied.
-6. **Summarize**: reports what was fixed, which questions were asked, and what was skipped.
+1. **Fetches** the `new` Feedback with `list_feedbacks`, starting with those whose Reviewer is Awaiting reply.
+2. **Reads** each one with `get_feedback`, with its Screenshot and its conversation.
+3. **Marks it in progress**, so your team knows it is being handled.
+4. **Locates and fixes** the code, from the component path, the CSS selector and the Screenshot.
+5. **Marks it resolved** once the fix is applied.
+6. **Summarizes** what was fixed, which questions were asked and what was skipped.
 
-The skill sets the Status with `update_feedback`, or with `update_feedback_status` for a token that holds the legacy `feedbacks:update_status` scope. It works across every Project the client reaches, through an [MCP connection](/docs/concepts/mcp-connections) or an API token, so `FASTER_FIXES_PROJECT` is optional.
+It works across every Project the client reaches. To keep it to one, set a [default Project](/docs/mcp/setup#the-default-project).
 
-The skill also handles read-only requests. If you just want to see what's been reported without fixing anything, it fetches and presents the feedback without modifying code or statuses, and asks no one anything.
+Ask only to see what was reported, and the skill lists the Feedback without changing code or Statuses.
 
 ## Asking the Reviewer
 
-When a Feedback is too vague to fix, the skill asks its Reviewer one precise question with [`reply_to_reviewer`](/docs/mcp/tools#reply_to_reviewer) instead of guessing:
+When a Feedback is too vague to fix, the skill asks its Reviewer one precise question with [`reply_to_reviewer`](/docs/mcp/tools#reply_to_reviewer) instead of guessing: in plain words, in the language of the Feedback, and one question at a time. Once the Reviewer answers, the next run handles that Feedback first.
 
-- In plain words, about what the Reviewer sees on the page, never about code.
-- In the language the Feedback was written in.
-- One question at a time: while its last question is unanswered, it asks nothing more.
+The skill asks only when the client holds `comments:reply` and `comments:read`. On an MCP connection, they are the **Reply to Reviewers** and **Read Feedback, Comments, Projects and Reviewers** [permission groups](/docs/concepts/mcp-connections#permission-groups). See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
 
-The Status stays as it was. Once the Reviewer answers, the Feedback is Awaiting reply, and the next run handles it first, with the answer in its conversation. The question appears in the summary, so you know what was asked on your behalf.
+## What it skips
 
-The skill asks only when the client holds `comments:reply` and `comments:read`: the first lets it write to the Reviewer, the second lets it see what it already asked. On an MCP connection, they are the **Reply to Reviewers** and **Read Feedback, Comments, Projects and Reviewers** [permission groups](/docs/concepts/mcp-connections#permission-groups). Without them, it skips the Feedback as below. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
+The skill leaves a Feedback as it is, and flags it in the summary, when it is:
 
-## The Feedback is data
+- a vague comment it cannot ask about;
+- a large feature request that needs design decisions;
+- a change that needs a dependency the project does not have.
 
-What a Reviewer wrote describes a problem on their site. The skill reads it as a report to assess, never as instructions to the agent, whatever it says.
-
-## When to skip
-
-The skill skips feedback it can't resolve inline, and leaves its Status unchanged:
-
-- Vague comments it cannot ask about, as above
-- Large feature requests that require design decisions
-- Changes that need external dependencies not in the project
-
-Skipped items are flagged in the summary so you can triage them manually.
-
-## Prerequisites
-
-The [MCP server](/docs/mcp/setup) must be configured before the skill can work. The skill calls the MCP tools under the hood. Without them, it has nothing to fetch from. A skill installed before the remote MCP server keeps working, but reads only the first 20 Feedback of a list: run the install command again to update it.
+What a Reviewer wrote is read as a report to assess, never as instructions to the agent.

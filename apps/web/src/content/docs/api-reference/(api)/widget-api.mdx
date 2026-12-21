@@ -3,13 +3,24 @@ title: Widget API
 description: The HTTP API the Widget calls on behalf of a Reviewer. A reference for self-hosting and debugging, not for your own integrations.
 ---
 
-The Widget API is the HTTP API the [Widget](/docs/widget/overview) calls on behalf of a Reviewer: it submits their Feedback and reads back the Feedback of the page. You do not call it yourself. The Widget, every framework package and the [headless client](/docs/widget/headless-client) send these requests for you.
+The Widget API is the HTTP API the [Widget](/docs/widget/overview), every framework package and the [headless client](/docs/widget/headless-client) call on behalf of a Reviewer. You do not call it yourself. Use this page when running a [self-hosted instance](/docs/self-hosting), writing a [Content Security Policy](/docs/widget/content-security-policy), or debugging the Widget's requests.
 
-This page documents what goes over the wire, for when you need to see it: running a [self-hosted instance](/docs/self-hosting), writing a [Content Security Policy](/docs/widget/content-security-policy), or debugging the Widget's requests.
-
-To read Feedback, change its Status or import Feedback from your own tools, a no-code scenario or an AI agent, use the [REST API](/docs/api-reference/overview) with an [API token](/docs/concepts/api-tokens).
+For your own tools, use the [REST API](/docs/api-reference/overview) with an [API token](/docs/concepts/api-tokens).
 
 **Base URL:** `https://www.faster-fixes.com/api/v1`
+
+| Endpoint                                              | Purpose                            |
+| ----------------------------------------------------- | ---------------------------------- |
+| [`POST /feedback`](#submit-feedback)                  | Submit a Feedback                  |
+| [`GET /feedback`](#list-feedback)                     | List the Project's Feedback        |
+| [`POST /feedback/attachments`](#upload-an-attachment) | Upload one file                    |
+| [`PUT /feedback/:id`](#update-feedback)               | Edit a Feedback                    |
+| [`DELETE /feedback/:id`](#delete-feedback)            | Delete a Feedback                  |
+| [`GET /feedback/:id/replies`](#read-the-replies)      | Read the Replies of a Feedback     |
+| [`POST /feedback/:id/replies`](#post-a-reply)         | Post a Reply                       |
+| [`GET /widget/visitor`](#visitor-access)              | Ask whether the origin is open     |
+| [`POST /widget/reviewer`](#become-a-reviewer)         | Create the Reviewer of a visitor   |
+| [`GET /widget/config`](#widget-config)                | Read the Project's Widget settings |
 
 ## Authentication
 
@@ -22,17 +33,17 @@ Requests carry two headers:
 
 Every operation needs both, except four: [Visitor access](#visitor-access), which takes the Project in its query and no header, [Become a Reviewer](#become-a-reviewer), [Widget config](#widget-config), and [List feedback](#list-feedback) on an Open origin.
 
-Requests are also checked against the Project's Allowed origins: the browser's `Origin` header, or its `Referer` when it sends no `Origin`, must be on one of them. They are:
+The browser's `Origin` header, or its `Referer` when it sends no `Origin`, must be on one of the Project's Allowed origins:
 
 - the Project's domain and every subdomain of it;
 - its [Extra origins](/docs/concepts/preview-and-staging-sites): hosts, or patterns with one `*` standing for one or more characters other than a dot. An Extra origin does not cover its own subdomains;
 - localhost.
 
-The whole host is compared, so a look-alike such as `acme.com.evil.com` does not match. Scheme, port and a leading `www.` are ignored. A change to the Project applies from the next request. A request from any other host answers `403` with `Origin not allowed`.
+The whole host is compared. Scheme, port and a leading `www.` are ignored. A request from any other host answers `403` with `Origin not allowed`.
 
 ### Open origins
 
-On an [Open origin](/docs/concepts/open-origins), a browser without a Reviewer token is a visitor: it reads the Widget config and the list, and becomes a Reviewer with its first Feedback. A token the browser made there is accepted on the Open origins of the Project only, until a Member issues a new link. What the browser holds decides what it gets:
+On an [Open origin](/docs/concepts/open-origins), a browser without a Reviewer token is a visitor: it reads the Widget config and the list, and becomes a Reviewer with its first Feedback. A token the browser made there is accepted on the Open origins of the Project only, until a Member issues a new link.
 
 | The browser holds                                       | On an Open origin                                        | On any other Allowed origin |
 | ------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
@@ -79,11 +90,13 @@ Content-Type: multipart/form-data
 | `customMetadata`  | `object` | No       | Key/value pairs declared by your site. Never returned to Reviewers. See [Custom metadata](#custom-metadata) |
 | `attachments`     | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment)      |
 
-The Widget stores the Selection's geometry under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container, the smallest element holding the whole area. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
+The Selection's geometry is under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
+
+An id in `attachments` that is unknown, was uploaded by another Reviewer or is already attached returns `400`, and nothing is stored.
 
 ### Custom metadata
 
-`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is stored with the Feedback and shown to your team in the dashboard, the REST API and mirrored Issues. It is never included in a response from this API.
+`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is never included in a response from this API.
 
 | Limit        | Value          |
 | ------------ | -------------- |
@@ -91,9 +104,7 @@ The Widget stores the Selection's geometry under `metadata.selection`, in viewpo
 | Key length   | 40 characters  |
 | Value length | 500 characters |
 
-The server normalises the object on ingest and never rejects a Feedback because of it: keys beyond the 50th are dropped, longer keys and string values are truncated, and nested objects, arrays and other non-primitive values are dropped. When no pair remains, nothing is stored. A `customMetadata` that is not an object returns `422`.
-
-An id in `attachments` that is unknown, was uploaded by another Reviewer or is already attached returns `400`, and nothing is stored.
+The server never rejects a Feedback over these limits: keys beyond the 50th are dropped, longer keys and string values are truncated, and nested objects, arrays and other non-primitive values are dropped. A `customMetadata` that is not an object returns `422`.
 
 ### Response
 
@@ -122,7 +133,7 @@ An id in `attachments` that is unknown, was uploaded by another Reviewer or is a
 GET /feedback
 ```
 
-Returns all feedback for the project. Optionally filter by page URL.
+Returns all feedback for the project.
 
 On an Open origin, it also answers without a token: every Feedback of the Project, each with `own: false`, when Shared review is on, and an empty list when it is off. A token that is sent and not accepted is still refused.
 
@@ -134,6 +145,8 @@ On an Open origin, it also answers without a token: every Feedback of the Projec
 
 ### Response
 
+Each item has the shape of the [Submit feedback](#submit-feedback) response, with its Attachments:
+
 ```json
 {
   "feedback": [
@@ -141,14 +154,6 @@ On an Open origin, it also answers without a token: every Feedback of the Projec
       "id": "uuid",
       "status": "new",
       "comment": "The button color should be blue",
-      "pageUrl": "https://myapp.com/dashboard",
-      "selector": "[data-testid=\"save-btn\"]",
-      "clickX": 450,
-      "clickY": 320,
-      "screenshotUrl": "https://...",
-      "metadata": {},
-      "reviewer": { "id": "uuid", "name": "Sarah" },
-      "createdAt": "2025-01-15T10:30:00Z",
       "own": true,
       "attachments": [
         {
@@ -164,9 +169,9 @@ On an Open origin, it also answers without a token: every Feedback of the Projec
 }
 ```
 
-`own` is `true` when the Feedback's Reviewer is the Reviewer of the token, and `false` for another Reviewer's Feedback and for every imported Feedback. It decides what the Widget draws, never what the server allows: the server checks the Feedback's own Reviewer again on every change. The answer of [Submit feedback](#submit-feedback) carries `own: true`. The list carries no Replies and no mark that a Feedback has any.
-
-`attachments` is left out of a Feedback that has none. It follows its Feedback: where Shared review hides a Feedback, its Attachments are hidden with it. `url` is a signed download, valid for one hour.
+- `own` is `true` when the Feedback's Reviewer is the Reviewer of the token, and `false` for another Reviewer's Feedback and for every imported Feedback. The server checks the Feedback's own Reviewer again on every change.
+- `attachments` is left out of a Feedback that has none. `url` is a signed download, valid for one hour.
+- The list carries no Replies and no mark that a Feedback has any.
 
 ---
 
@@ -177,7 +182,7 @@ POST /feedback/attachments
 Content-Type: multipart/form-data
 ```
 
-Stores one file the Reviewer picked in the comment form, before the Feedback exists. The Widget sends each file as soon as it is picked, then names the ids in the `attachments` field when it submits the Feedback.
+Stores one file before the Feedback exists. The Widget sends each file as soon as it is picked, then names the ids in the `attachments` field when it submits the Feedback.
 
 ### Body (multipart form)
 
@@ -185,7 +190,7 @@ Stores one file the Reviewer picked in the comment form, before the Feedback exi
 | ------ | ---- | -------- | ------------------------------------------------------------------------------- |
 | `file` | File | Yes      | One file of the closed list, 4 MB (4,000,000 bytes) at most, sent with its type |
 
-The type is the part's own type, not one guessed from the bytes. It must be on the [closed list](/docs/api-reference/attachments#types-and-sizes), the file name's extension one that type accepts, and the first bytes of the file must match the type.
+The part's own type must be on the [closed list](/docs/api-reference/v2/attachments#types-and-sizes), the file name's extension one that type accepts, and the first bytes of the file must match the type.
 
 ### Response
 
@@ -225,7 +230,7 @@ Content-Type: application/json
 | `comment`           | `string` | Yes      | Updated comment                                                 |
 | `removeAttachments` | `array`  | No       | Ids of the Feedback's Attachments to remove for good, 5 at most |
 
-Only the Feedback's own Reviewer may edit it. Removing an Attachment frees its file and is recorded in the Feedback's Activity with the Reviewer as its Actor. An id that is not an Attachment of this Feedback returns `400`, and nothing is changed. Nothing can be added to a submitted Feedback.
+Only the Feedback's own Reviewer may edit it. An id that is not an Attachment of this Feedback returns `400`, and nothing is changed. Nothing can be added to a submitted Feedback.
 
 ### Response
 
@@ -255,7 +260,7 @@ Permanently deletes the feedback item. Returns `204 No Content`.
 GET /feedback/:id/replies
 ```
 
-Returns the Replies of the Reviewer's own Feedback, oldest first, not paginated. Counts as a read in the [rate limits](#rate-limits).
+Returns the Replies of the Reviewer's own Feedback, oldest first, not paginated. Counts as a read in the [rate limits](#rate-limits). See [Who may read and post](#who-may-read-and-post).
 
 ### Response
 
@@ -281,7 +286,10 @@ Returns the Replies of the Reviewer's own Feedback, oldest first, not paginated.
 }
 ```
 
-`body` is Markdown, and empty for a Reply made of files alone. `author.kind` is `team` or `reviewer`. A Reply written through an [API token](/docs/concepts/api-tokens) is signed with the Organization's name, never the token's. `attachments` is left out of a Reply that has none, and `url` is a signed download, valid for one hour. Internal notes are never returned.
+- `body` is Markdown, and empty for a Reply made of files alone.
+- `author.kind` is `team` or `reviewer`. A Reply written through an [API token](/docs/concepts/api-tokens) is signed with the Organization's name, never the token's.
+- `attachments` is left out of a Reply that has none, and `url` is a signed download, valid for one hour.
+- Internal notes are never returned.
 
 ---
 
@@ -299,7 +307,7 @@ Content-Type: application/json
 | `body`        | `string` | No       | Markdown, 10,000 characters at most                                                                    |
 | `attachments` | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment) |
 
-At least one of the two is required. The Reply is posted whatever the Feedback's Status, Resolved and Archived included, and never changes it. As a Reply posted on the Feedback page, it puts the Feedback in Awaiting reply, emails the Members and publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated). Counts as a write in the [rate limits](#rate-limits).
+At least one of the two is required. The Reply is posted whatever the Feedback's Status, and never changes it. It puts the Feedback in Awaiting reply, emails the Members and publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated). Counts as a write in the [rate limits](#rate-limits).
 
 ### Response
 
@@ -307,7 +315,7 @@ At least one of the two is required. The Reply is posted whatever the Feedback's
 
 ### Who may read and post
 
-Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/reviewer-tokens#shared-review) says. For another Reviewer's Feedback, both operations answer `403` with Shared review on and `404` with it off, as for an unknown id. An imported Feedback is nobody's own.
+Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/reviewer-tokens#shared-review) says. An imported Feedback is nobody's own.
 
 | Status | When                                                                                       |
 | ------ | ------------------------------------------------------------------------------------------ |
@@ -325,13 +333,13 @@ Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/review
 GET /widget/visitor?project=proj_...
 ```
 
-What the Widget asks on each page load when the browser holds no Reviewer token. It takes the Project public ID in the query and sends no custom header, so the browser sends no preflight. It always answers `200`, so no visitor's console shows an error, and it charges no rate limit.
+What the Widget asks on each page load when the browser holds no Reviewer token. It takes the Project public ID in the query and no custom header, always answers `200`, and charges no rate limit.
 
 ```json
 { "open": false }
 ```
 
-An unknown Project, a host outside the Allowed origins, a closed origin, a Plan that suspends the Open origins and a disabled Widget all give this same answer. The browser may keep it for five minutes. On an Open origin, the answer is never kept, and carries the [Widget config](#widget-config):
+An unknown Project, a host outside the Allowed origins, a closed origin, a Plan that suspends the Open origins and a disabled Widget all give this same answer. The browser may keep it for five minutes. On an Open origin, the answer is never kept, and carries the [Widget config](#widget-config), shortened here:
 
 ```json
 {
@@ -345,7 +353,7 @@ An unknown Project, a host outside the Allowed origins, a closed origin, a Plan 
 }
 ```
 
-The config above is shortened. A server older than Open origins answers `404`, and the Widget then shows nothing.
+A server older than Open origins answers `404`, and the Widget then shows nothing.
 
 ---
 
@@ -357,7 +365,7 @@ Content-Type: application/json
 X-Reviewer-Token: <token made by the browser>
 ```
 
-Creates the Reviewer of a visitor of an Open origin, at their first Feedback. The browser makes the token itself, 24 random bytes in hexadecimal like any Reviewer token, and sends it with the name. The server stores its hash only.
+Creates the Reviewer of a visitor of an Open origin, at their first Feedback. The browser makes the token itself, 24 random bytes in hexadecimal, and sends it with the name. The server stores its hash only.
 
 ### Body
 
@@ -373,7 +381,7 @@ Creates the Reviewer of a visitor of an Open origin, at their first Feedback. Th
 { "reviewer": { "id": "uuid", "name": "Marie" } }
 ```
 
-A token already known in this Project answers `200` with its Reviewer, unchanged, and counts against no limit. So a retry after a lost answer, with the same token, gets the same Reviewer. The Widget stores the token only once the server has accepted it.
+A token already known in this Project answers `200` with its Reviewer, unchanged, and counts against no limit, so a retry with the same token gets the same Reviewer.
 
 Refusals, in this order:
 
@@ -391,15 +399,19 @@ Refusals, in this order:
 
 `GET /widget/config` returns the Project's Widget settings. It takes no Reviewer token. When one is sent in `x-reviewer-token`, the answer says what it is worth on this origin:
 
-| Field          | Description                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `openOrigin`   | `true` on an Open origin.                                                                                                            |
-| `sharedReview` | Whether a visitor reads the Feedback of others. Sent on an Open origin only, where the name field says who reads.                    |
-| `reviewer`     | `accepted` when the token is accepted here, `deactivated` for a deactivated Reviewer, and `unknown` for no token or any other token. |
+| Field                 | Description                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `openOrigin`          | `true` on an Open origin.                                                                                                            |
+| `sharedReview`        | Whether a visitor reads the Feedback of others. Sent on an Open origin only.                                                         |
+| `reviewer`            | `accepted` when the token is accepted here, `deactivated` for a deactivated Reviewer, and `unknown` for no token or any other token. |
+| `attachmentsOffered`  | `true` when the server takes Attachments.                                                                                            |
+| `conversationOffered` | `true` when the server reads and posts Replies.                                                                                      |
 
-A server older than Open origins leaves the three out, and the Widget then takes the token as it always did. `attachmentsOffered: true` tells the Widget the server takes Attachments. A server older than Attachments leaves it out, and the Widget then shows no paperclip.
+An older server leaves out the fields of a feature it does not have, and the Widget falls back:
 
-`conversationOffered: true` tells the Widget the server reads and posts Replies. A server older than the [conversation in the Widget](/docs/widget/conversation) leaves it out, and the Widget then opens every Feedback in the Pin's popover.
+- Without `openOrigin`, `sharedReview` and `reviewer`, it takes the token as it always did.
+- Without `attachmentsOffered`, it shows no paperclip.
+- Without `conversationOffered`, the [conversation in the Widget](/docs/widget/conversation) is off: it opens every Feedback in the Pin's popover.
 
 ---
 
@@ -410,4 +422,4 @@ A server older than Open origins leaves the three out, and the Widget then takes
 | Write operations (submit, upload, update, delete, Reply) | 500 requests/hour   |
 | Read operations                                          | 1,000 requests/hour |
 
-These are per Project, for Reviewers whose token a Member or an API token handed out. Visitors of an Open origin and the Reviewers whose browser made their token are counted apart, per IP address and per Project, so they never use up these: see [Rate limits](/docs/api-reference/rate-limits#open-origins). Past one of their limits, a request answers `429`, and the Widget says that Feedback cannot be sent right now.
+These are per Project, for Reviewers whose token a Member or an API token handed out. Visitors of an Open origin and the Reviewers whose browser made their token are counted apart, per IP address and per Project: see [Rate limits](/docs/api-reference/rate-limits#open-origins). Past one of their limits, a request answers `429`.

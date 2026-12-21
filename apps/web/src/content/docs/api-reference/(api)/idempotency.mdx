@@ -4,7 +4,7 @@ description: Send an Idempotency-Key with a POST so a retry never acts twice.
 metaTitle: Retry requests safely with Idempotency-Key
 ---
 
-A request can time out after the server has acted on it. Retrying it blindly could then import the same Feedback twice. To retry safely, send an `Idempotency-Key` header with a `POST`:
+A request can time out after the server has acted on it. To retry it without acting twice, send an `Idempotency-Key` header with a `POST`:
 
 ```bash
 curl -X POST https://www.faster-fixes.com/api/v2/feedbacks/batch \
@@ -26,18 +26,13 @@ The first request with a key runs, and its response is kept for 24 hours. Within
 | Same method, path and body, first one running  | `409` `idempotency_request_in_progress`. Retry once the first request has answered.                      |
 | Another method, path or body                   | `422` `idempotency_key_reused`. Send a new key for a new request.                                        |
 
-A replay returns the first response whatever it was, an error included. A request refused with `400` replays the same `400`: fix the request and send it with a new key.
-
-Three answers are not kept, so the same key can be retried: `401`, `429` and any `5xx`. A key sent with a missing token, past the request budget or during an outage is never spent.
-
-Keys belong to the API token that sent them. Two tokens can use the same key without meeting.
-
-A kept response can hold a Reviewer link or an email address, so every kept response is stored encrypted, whatever the operation. The replay is still identical to the first response. If the instance's authentication secret changes, a response kept before can no longer be read: until its 24 hours are over, its key answers `409` `idempotency_request_in_progress`, so the request never runs twice.
-
-After 24 hours, a key is forgotten: a request reusing it runs as a new request.
+- A replay returns the first response whatever it was, an error included. A request refused with `400` replays the same `400`: fix the request and send it with a new key.
+- `401`, `429` and any `5xx` are not kept, so the same key can be retried.
+- Keys belong to the API token that sent them. Two tokens can use the same key.
+- After 24 hours, a key is forgotten: a request reusing it runs as a new request.
 
 ## When to send one
 
 Send a key on every `POST` your code may retry. Retry on a timeout, a network error, a `409` `idempotency_request_in_progress`, a `429` or a `5xx`, with the same key and the same body. Do not retry other `4xx` responses: the request itself needs fixing.
 
-`PATCH` needs no key. A `PATCH` sets a value, so sending it twice leaves the resource as sending it once does.
+`PATCH` needs no key: sending it twice leaves the resource as sending it once does.

@@ -1,126 +1,56 @@
 ---
 title: Conversation
-description: Comments, Internal notes and Replies under a Feedback, the Widget and the Feedback page where the Reviewer answers, Awaiting reply and the Activity.
+description: Internal notes and Replies under a Feedback, where the Reviewer answers, and the Activity.
 ---
 
 Each Feedback carries a conversation. The team discusses it there, asks the Reviewer for a detail, and reads what happened to the Feedback since it was submitted.
 
 ## Comments
 
-A Comment is a message under a Feedback. It is one of two kinds, chosen when it is written and never changed afterwards:
+A Comment is a message under a Feedback, written in Markdown. It is one of two kinds, chosen when it is written and never changed afterwards:
 
-- An **Internal note** is read by the Organization alone. It shows in amber, with a lock.
+- An **Internal note** is read by the Organization alone.
 - A **Reply** is also read by the Reviewer of the Feedback.
 
-In the Feedback's detail, the conversation sits between the Feedback and its properties, the Reviewer on the left and the team on the right. On a narrow screen, the three columns become three tabs. The composer holds one field and two buttons, **Add internal note** and **Reply to** the Reviewer, so a note meant for the team is never sent to the client because a mode was left on.
+API tokens read and write Comments too: see [Comments](/docs/api-reference/v2/comments) in the API reference. Every Comment publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated).
 
-Comments are written in Markdown. Raw HTML is not rendered, and an image is shown as a link to its URL. `@name` is plain text: no one is notified.
+## Where the Reviewer answers
 
-A Comment is accepted whatever the Status of the Feedback, Archived included, and never changes that Status. Every Feedback takes Comments. An imported Feedback has no Feedback page, and its Reviewer is no person: no Reviewer can read a Reply written under it.
+The Reviewer reads the team's Replies and answers in one of three places. They never see an Internal note, the [triage fields](/docs/concepts/triage) or the Activity. Once they answer, the Feedback is marked **Awaiting reply** on the board until the team responds.
 
-## Attachments
+### In the Widget
 
-A Comment carries up to five Attachments: the corrected mock-up, a log file, an export. Add them with **Attach files** beside the two buttons, by dropping files on the composer, or by pasting an image. Each file shows as a chip with its upload progress, and both buttons wait until every upload is done. A Comment may hold Attachments and no text.
+On the site itself, a Reviewer opens their own Feedback from its Pin or from the Widget's list, reads the Replies and answers. Replies are shown to the Feedback's own Reviewer only, even with [Shared review](/docs/concepts/reviewer-tokens#shared-review) on. See [Conversation in the Widget](/docs/widget/conversation).
 
-The files come from one closed list: PNG, JPEG, WebP and GIF images, PDF, plain text, log, CSV and JSON files, and Word, Excel and PowerPoint documents without macros. Each is 25 MB at most. Everything else is refused, SVG, HTML, ZIP and executables included.
+### The Feedback page
 
-In a bubble, images show as previews that open full size, like the Screenshot, and other files as rows with their name, type and size. Every Attachment downloads as a file and never opens in the dashboard. The Attachments a Reviewer sent with the Feedback sit under its Description. Nothing can be added to the Feedback itself.
-
-An Attachment has no visibility of its own: the Attachments of an Internal note are never shown to the Reviewer, and those of a Reply are, on the Feedback page, the Share link page and in the Widget. An email about a Reply lists its Attachments by name and never attaches a file.
-
-Editing a Comment adds or removes its Attachments. An Attachment can also be removed alone, from its menu: by the Comment's author, an `owner` or an `admin`, and, for an Attachment of the Feedback, by an `owner` or an `admin`. A removal is final and is recorded in the Activity. The Reviewer removes an Attachment of their own Feedback by editing it in the Widget.
-
-Attachments count against the Organization's Attachment storage, separate from Video storage: 100 MB on Free, 5 GB on Pro and 25 GB on Agency. The Organization's settings show what is used. Once it is full, new files are refused and everything already stored keeps working. Deleting an Attachment, a Comment or a Feedback gives the space back. See [Attachments](/docs/api-reference/attachments) in the API reference.
-
-## Editing and deleting
-
-The author of a Comment can edit it, and an edited Comment is marked as such. The author can delete it, and so can an `owner` or `admin`, a Reviewer's Reply included. A deletion is final. A Comment stays when its author leaves the Organization, under the name they had.
-
-## Whether the Reviewer is emailed
-
-Under the composer, a line says what the **Reply to** button does beyond posting. Every Member reads the same line. It says one of:
-
-- the Reviewer will be emailed when you reply,
-- they have no email address,
-- they stopped the emails,
-- they have not opened the Video's new Share link yet,
-- Reply emails are off for this Project,
-- the Reviewer is deactivated,
-- the Feedback was imported, so no Reviewer can read a Reply,
-- the Organization's email limit is reached.
-
-For a Feedback about a Video, the line reads the same. A Reviewer of a Video has no email address until they set one themself on the Share link page and confirm it, so until then the line says they have no email address, and once they confirmed it, that they will be emailed. After the Share link is rotated, it says they have not opened the new one until they do. See [A Reviewer adds their own address](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address).
-
-Under each Reply of the team, a mark says what became of its email:
-
-- **Emailed**, with the time the email left,
-- **Email pending**, while its [window](/docs/concepts/emails-to-reviewers#the-window) is open,
-- **Not emailed**, when the window closed without an email.
-
-Internal notes and the Reviewer's Replies carry no mark. A Reply is always posted, whatever the line says, and the dashboard has no silent Reply: the only message that emails no one by design is an Internal note. See [Emails to Reviewers](/docs/concepts/emails-to-reviewers).
-
-API tokens read and write Comments too, under scopes of their own. See [Comments](/docs/api-reference/comments) in the API reference.
-
-Every Comment, Reply or Internal note, publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated) as soon as it is posted, whoever wrote it, the Reviewer included. An edit or a deletion publishes nothing.
-
-## In the Widget
-
-The Reviewer reads the Replies and answers on the site itself. A Pin of their own Feedback, or its row in the Widget's list, opens a panel beside the page with the Status, the Feedback with its Attachments, the Replies and a reply field that takes up to five files. A Reply posted there is like one posted on the Feedback page: it starts Awaiting reply, emails the Members and publishes `comment.created`.
-
-The Replies are shown to the Feedback's own Reviewer only. With [Shared review](/docs/concepts/reviewer-tokens#shared-review) on, another Reviewer sees the Feedback and never its conversation. See [Conversation in the Widget](/docs/widget/conversation).
-
-## The Feedback page
-
-The Reviewer also reads the Replies and answers on a Feedback page hosted by Faster Fixes. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password.
-
-The page shows the Organization's name, the Reviewer's Description and its Attachments, the Screenshot, the page the Feedback was about with a link to open it, the Status, and the Replies with their author, date and Attachments. The Reviewer answers from a field at the bottom, with **Attach files** for up to five files of 25 MB each; a Reply may hold files alone. The **Replies by email** card lets them set, change or remove [their own address](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address). Nothing else of the Feedback is shown: no Internal note, no Custom metadata, no assignee, no Diagnostic Trail, no Recording and no Activity. The page lists no other Feedback, so a forwarded link exposes one conversation.
-
-**Open on the site** opens the page the Feedback is about with `ff_feedback` in its URL, and the Widget opens that Feedback there, scrolled to its element, even when it is Resolved. The link never carries the Reviewer token, so the Widget opens only in a browser that already holds one. See [Opening from the Feedback page](/docs/widget/conversation#opening-from-the-feedback-page).
-
-**Copy Feedback link**, in the header of the conversation, copies the link so you can send it through your own channel. Any Member can use it.
+The Feedback page is hosted by Faster Fixes and shows one Feedback with its Replies. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password. The [emails about a Reply](/docs/concepts/emails-to-reviewers) lead there, and any Member can copy the link with **Copy Feedback link**, in the header of the conversation.
 
 A Feedback link stops working when:
 
-- **New link** is used on the Reviewer, which also replaces their review link,
-- the Reviewer is deactivated, until they are restored,
+- **New link** is used on the Reviewer, which also replaces their Reviewer link;
+- the Reviewer is deactivated, until they are restored;
 - the Feedback is deleted.
 
-A link that does not work shows a neutral message and gives no reason. The page accepts 60 Replies, 1,000 reads and 30 Attachment uploads per hour for each Feedback.
+### On a Video
 
-## On a Video
-
-A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies under each of their Feedback on the Share link page, where they gave it, and answers there. Anyone holding the Share link reads the Replies under every Feedback of the Video, with their Attachments, and writes and attaches files only under their own. Replies keep working when the Video's annotations are closed. In the inbox, the header of the conversation copies the Share link.
-
-A Reviewer of a Video can be emailed about your Replies and resolutions, like a Reviewer of a website. Nobody asks them for an address: once they posted a first comment under a name, the **Replies by email** card at the top of the list lets them add one, and they confirm it from the email it receives. The emails then follow the same rules and project switches, and their button opens the Share link page at the Feedback they are about. Nothing is sent once the Video is deleted, or once its Share link was revoked: the emails resume only after the Reviewer opens the page through the new link you gave them, so an email never hands the new link to someone you did not give it to. An `owner` or `admin` can remove such an address, with **Remove email** under **Reported by** in the Feedback's panel, and cannot set one. See [A Reviewer adds their own address](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address).
-
-## Awaiting reply
-
-When the Reviewer posts a Reply, the Feedback becomes **Awaiting reply** for the whole team. The board marks it in violet: a band across the card naming the Reviewer and how long ago they replied, a cell of the summary strip with the count and the longest wait, and an **Awaiting reply** switch in the filter. An Archived Feedback stays in the Archive tab with an **Awaiting reply** chip, and the tab carries a violet dot. The sidebar badge counts the Feedback that are New or Awaiting reply, each once.
-
-The state ends with:
-
-- a Reply from the team,
-- **No reply needed**, shown above the composer while the state lasts, for a Reply that only says thanks,
-- the Feedback becoming Resolved or Archived, whoever makes the change, a Tracker sync included.
-
-A new Reply from the Reviewer on a Resolved or Archived Feedback starts the state again. An Internal note never ends it. The Reviewer never sees it.
-
-**No reply needed** publishes the `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated), so a coding agent does not answer a Reviewer the team chose not to answer. The state starting or ending by itself publishes nothing: read `awaiting_reply` on the Feedback of each event instead.
+A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies and answers on the Share link page, where they gave the Feedback. Anyone holding the Share link reads the Replies under every Feedback of the Video, and writes only under their own.
 
 ## Activity
 
-The Activity records what happened to a Feedback: its creation, each Status change with the previous and new Status, the assignee, the Priority, the due date, the Labels added and removed, an edited Description, Issue links created and removed, a removed Recording, a removed Attachment with its file name, a deleted Comment and **No reply needed**. A deleted Comment is recorded by its kind and its author, never its text.
+The Activity records what happened to a Feedback: its creation, each change of its Status and of its triage fields, an edited Description, Issue links created and removed, and what was removed or deleted. It shows in the conversation, between the Comments.
 
-The [triage fields](/docs/concepts/triage) read as:
+Each entry names who made the change: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change a Member made through an [MCP connection](/docs/concepts/mcp-connections) reads "by Alex Martin via Claude Code".
 
-- "Priority set to High", "Priority changed from High to Low", "Priority removed",
-- "Due date set to Dec 18, 2026", "Due date changed from Dec 18, 2026 to Dec 22, 2026", "Due date removed",
-- "Labels added: Bug, Checkout", "Labels removed: Copy", or both in one line when a change adds and removes.
+The API reads the Activity too: see [Activity](/docs/api-reference/v2/activity) in the API reference.
 
-A Label is named as it was when the entry was written: a later rename or deletion leaves the entry as it is. A change made at once to several fields writes one entry per field, folded together. The values given when a Feedback is created or imported write no entry of their own, and a Feedback created through API v2 starts with "Created through the API", naming the token.
+## Limits
 
-Each entry names its Actor: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change made through an API token shows as "via API" with the token's name. A change a Member made through an [MCP connection](/docs/concepts/mcp-connections) reads "by Alex Martin via Claude Code", and their Comments carry the same mark. The Reviewer never sees the client.
+| Limit                   | Value                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Attachments per Comment | 5                                                                                                       |
+| Size of an Attachment   | 25 MB                                                                                                   |
+| Accepted files          | Images (PNG, JPEG, WebP, GIF), PDF, text, log, CSV, JSON, and Word, Excel and PowerPoint without macros |
+| Attachment storage      | 100 MB on Free, 5 GB on Pro and 25 GB on Agency, per Organization                                       |
 
-The Activity shows in the conversation, interleaved with the Comments by time. Consecutive entries fold into one line, which opens on a click. It is kept on every Plan, never shown to the Reviewer, and deleted with the Feedback.
-
-The API reads the Activity of every Project a token covers, with the same names as the dashboard. See [Activity](/docs/api-reference/activity) in the API reference.
+Once the storage is full, new files are refused and everything already stored keeps working.

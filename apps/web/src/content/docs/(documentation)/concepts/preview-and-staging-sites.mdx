@@ -3,49 +3,43 @@ title: Preview and staging sites
 description: Collect Feedback on a preview deployment or a staging site, and send a Reviewer there, with the Extra origins of a Project.
 ---
 
-A Project is one website. Before it goes live, that website often runs elsewhere: a preview for each pull request on `vercel.app` or `pages.dev`, or a staging site on your agency's domain. Extra origins let the Widget answer there too, so your client gives Feedback before the site is on its final domain, in the same inbox.
+A Project is one website. Before it goes live, that website often runs elsewhere: a preview for each pull request on `vercel.app` or `pages.dev`, or a staging site on your agency's domain. Extra origins let the Widget work there too, in the same inbox.
 
 ## Where the Widget answers
 
-The Widget answers only on the **Allowed origins** of its Project. A request from anywhere else is refused. By default, the Allowed origins are:
+The Widget answers only on the **Allowed origins** of its Project. By default, they are:
 
 - the Project's domain, such as `acme.com`;
-- every subdomain of it, such as `staging.acme.com` or `www.acme.com`;
+- every subdomain of it, such as `staging.acme.com` or `pr-42.preview.acme.com`;
 - localhost, so you can try the Widget on your machine.
 
 A staging site on `acme.com` therefore needs nothing more. A preview on `acme-git-main-myteam.vercel.app` or a staging site on `staging-agency.com` does: add it as an Extra origin.
 
 ## Add an Extra origin
 
-An `owner` or `admin` of the Organization adds them:
+An `owner` or `admin` of the Organization adds them to **Extra origins**, in the Project's **Settings**, under **Domain**.
 
-1. Open the Project's **Settings**.
-2. Under **Domain**, in **Extra origins**, click **Add origin** and enter a host or a pattern.
-3. Click **Update**.
+Install the Widget on that site with the same Project ID as on the real site. A preview built from your repository already carries it.
 
-The Widget answers there from the next request. Install it on that site with the same `public_id` as on the real site: a preview built from your repository already carries the Embed.
-
-A Project holds up to 3 Extra origins, on every Plan and on a [self-hosted instance](/docs/self-hosting). Through the API, they are the `extra_origins` field of the [Project](/docs/api-reference/projects#extra-origins).
+A Project holds up to 3 Extra origins, on every Plan. Through the API, they are the `extra_origins` field of the [Project](/docs/api-reference/v2/project#extra-origins).
 
 ## Write a pattern
 
-An Extra origin is a host, or a host with one `*`. It is stored like the domain: lower case, without scheme, `www.`, port or path, so you can paste a full URL and only its host is kept.
+An Extra origin is a host, or a host with one `*`. You can paste a full URL: only its host is kept.
 
-The `*` stands for one or more characters other than a dot. It never crosses a dot, so `mysite-*.vercel.app` covers `mysite-git-main.vercel.app` but not `a.mysite-x.vercel.app`. An Extra origin does not cover its own subdomains either: list them, or write a pattern for them.
+The `*` stands for one or more characters other than a dot, so `mysite-*.vercel.app` covers `mysite-git-main.vercel.app` but not `a.mysite-x.vercel.app`. An Extra origin does not cover its own subdomains: list them, or write a pattern for them.
 
-A pattern cannot open the sites of other people wholesale. The **public suffix** is the part of a host under which anyone can register a name: `com` or `co.uk`, and also hosting platforms such as `vercel.app`, `netlify.app` or `pages.dev`. The `*` cannot sit in it, and the label directly under it must keep a literal part.
+A pattern cannot cover a whole hosting platform. The label directly under a public suffix, such as `com`, `vercel.app` or `pages.dev`, must keep a literal part:
 
-| Entry                                               | Verdict                                                                                |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `staging-agency.com`                                | Accepted.                                                                              |
-| `mysite-*.vercel.app`, `*-myteam.vercel.app`        | Accepted.                                                                              |
-| `*.mysite.pages.dev`, `*.staging-agency.com`        | Accepted: the label under the public suffix, `mysite` or `staging-agency`, is literal. |
-| `*.vercel.app`, `*.com`                             | Refused: nothing literal directly under the public suffix.                             |
-| `mysite.*`                                          | Refused: the `*` is in the public suffix.                                              |
-| `*-*.mysite.pages.dev`                              | Refused: two `*`.                                                                      |
-| `acme.com`, `*.acme.com` on a Project of `acme.com` | Refused: the domain and its subdomains already cover it.                               |
-
-An IP address, a single label and `localhost` are refused, as for the domain. Two entries that are the same once normalised count once.
+| Entry                                               | Verdict                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `staging-agency.com`                                | Accepted.                                                  |
+| `mysite-*.vercel.app`, `*-myteam.vercel.app`        | Accepted.                                                  |
+| `*.mysite.pages.dev`, `*.staging-agency.com`        | Accepted.                                                  |
+| `*.vercel.app`, `*.com`                             | Refused: nothing literal directly under the public suffix. |
+| `mysite.*`                                          | Refused: the `*` is in the public suffix.                  |
+| `*-*.mysite.pages.dev`                              | Refused: two `*`.                                          |
+| `acme.com`, `*.acme.com` on a Project of `acme.com` | Refused: the domain and its subdomains already cover it.   |
 
 ### Patterns for common hosts
 
@@ -55,49 +49,41 @@ An IP address, a single label and `localhost` are refused, as for the domain. Tw
 | Netlify          | `deploy-preview-42--mysite.netlify.app`, `main--mysite.netlify.app`     | `*--mysite.netlify.app`      |
 | Cloudflare Pages | `4f2a9c1e.mysite.pages.dev`, `main.mysite.pages.dev`                    | `*.mysite.pages.dev`         |
 
-Replace `mysite` with your project's name on the host, and `myteam` with your Vercel team's slug. Keep as much of the name as the host generates: on Vercel, `mysite-*.vercel.app` also covers a project of another team whose name starts with `mysite-`. The ceiling of 3 is a guard, and a [Reviewer token](/docs/concepts/reviewer-tokens) is still required to read or post anything unless you open the origin, but the narrower pattern is the better one.
-
-A preview on a custom domain, such as `pr-42.preview.acme.com`, is a subdomain of `acme.com` and needs no Extra origin.
+Replace `mysite` with your project's name on the host, and `myteam` with your Vercel team's slug. Keep the pattern narrow: on Vercel, `mysite-*.vercel.app` also covers a project of another team whose name starts with `mysite-`.
 
 ## Send a Reviewer to a preview
 
-The usual Reviewer link points at the Project's domain. For a preview:
+The usual [Reviewer link](/docs/concepts/reviewer-tokens) points at the Project's domain. For a preview, use **Copy link for another URL** in the [Reviewers](https://faster-fixes.com/reviewers) list, with the URL of the page to review, such as `https://mysite-git-main-myteam.vercel.app/pricing`.
 
-1. In the [Reviewers](https://faster-fixes.com/reviewers) list, open the menu next to the Reviewer's **Copy link** and choose **Copy link for another URL**.
-2. Paste the URL of the page to review, such as `https://mysite-git-main-myteam.vercel.app/pricing`.
-3. Click **Copy link** and send it.
-
-The link is the URL you pasted, with the Reviewer's token added: its path, query and fragment are kept. It carries the same token as the usual link, so the links you already sent keep working. A URL outside the Allowed origins is refused, and nothing is copied: add its host under **Extra origins** first. A localhost URL, such as `localhost:3000`, is accepted, so you can test as the Reviewer on your machine.
+The link is that URL with the Reviewer's token added. A URL outside the Allowed origins is refused: add its host under **Extra origins** first. A localhost URL is accepted, so you can test as the Reviewer on your machine.
 
 ### Each new preview needs a link
 
-The browser keeps the Reviewer token per origin: once a Reviewer opens their link on `mysite-git-main-myteam.vercel.app`, the Widget recognises them there, and only there. Every preview has its own host, so a Reviewer who moves to the preview of the next pull request opens a link for that preview once. The same holds when the site goes live on its domain: they open the usual link once.
+The browser keeps the Reviewer token per origin. Every preview has its own host, so a Reviewer opens a link once for each new preview, and once more when the site goes live on its domain.
 
 ## Let anyone give Feedback on a preview
 
-A link per Reviewer and per preview suits a client you invited. When the URL people really open is the bare preview URL, from a deployment bot's comment or a chat, open the preview instead: on an **Open origin**, the Widget shows to every visitor, who gives their name with their first Feedback. One pattern, such as `mysite-git-*-myteam.vercel.app`, opens every future preview. Open origins come with the Pro and Agency Plans. See [Open origins](/docs/concepts/open-origins).
+When people open the bare preview URL, from a deployment bot's comment or a chat, a link per Reviewer and per preview does not fit. Open the preview instead: on an **Open origin**, the Widget shows to every visitor, who gives their name with their first Feedback. One pattern opens every future preview. Open origins come with the Pro and Agency Plans. See [Open origins](/docs/concepts/open-origins).
 
 ## Feedback posted on a preview
 
 A Feedback keeps the URL it was posted from, so you can tell which preview it is about. It lands in the Project's inbox with the rest, and reaches your Trackers, your Webhooks and the MCP server like any other.
 
-- **Its Pin** shows only on the page it was posted on, on that preview. The real site and the other previews do not show it, since the page there may differ.
-- **Once the preview is gone**, its URL leads nowhere, but the Feedback stays as it was: its comment, its Screenshot, its Recordings, its Attachments and its Conversation. Resolve it once the fix is live.
+Its Pin shows only on the page it was posted on, on that preview. Once the preview is gone, the Feedback stays as it was.
 
 ## Remove an Extra origin
 
-Remove its entry in **Extra origins** and click **Update**. The Widget stops answering there from the next request. Nothing else changes: no Feedback is deleted, no Reviewer link stops working on the other Allowed origins, and no Webhook event is published.
+Once an Extra origin is removed, the Widget stops answering there. No Feedback is deleted, and the Reviewer links keep working on the other Allowed origins.
 
-Changing the domain keeps the Extra origins. A new domain that already covers one of them is refused on that entry, so that nothing is dropped silently: remove or change the entry in the same update.
+## The Widget does not appear
 
-## "Origin not allowed"
+Open the browser's developer tools and look at the Widget's requests.
 
-When the Widget does not appear on a site, open the browser's developer tools. A Widget request answered `403` with `Origin not allowed` comes from a host outside the Allowed origins. Check:
+**A request answers `403` with `Origin not allowed`.** The host is outside the Allowed origins. Check:
 
 - the host in the address bar, against the Project's domain and its **Extra origins**. A pattern's `*` never crosses a dot, and an Extra origin does not cover its subdomains;
-- the `public_id` in the site's Embed: it must be the one of this Project, not another Project's;
-- that the entry was saved with **Update**.
+- the Project ID in the site's Embed.
 
-When the Widget does not appear and sends only one request, `GET /widget/visitor`, answered `{ "open": false }`, the browser holds no Reviewer token for this host, and the host is not an [Open origin](/docs/concepts/open-origins): the Widget stays hidden for a visitor who is not a Reviewer. Open a link for this URL, as in [Send a Reviewer to a preview](#send-a-reviewer-to-a-preview), or open the origin. The browser may keep that answer for five minutes, so reload after that time once you have opened it.
+**The only request is `GET /widget/visitor`, answering `{ "open": false }`.** The browser holds no Reviewer token for this host, and the host is not an Open origin. Open a link for this URL, as in [Send a Reviewer to a preview](#send-a-reviewer-to-a-preview), or open the origin. The browser may keep that answer for five minutes.
 
-A browser that holds a token shows no Widget either when `GET /widget/config` answers with `reviewer` set to `deactivated`, or to `unknown` off an Open origin: the token belongs to a deactivated Reviewer, was replaced or deleted, or was made by the browser on an Open origin and is used elsewhere. Open a new link for this URL.
+**`GET /widget/config` answers with `reviewer` set to `deactivated` or `unknown`.** The token belongs to a deactivated Reviewer, was replaced or deleted, or was made by the browser on an Open origin and is used elsewhere. Open a new link for this URL.

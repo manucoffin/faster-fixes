@@ -3,13 +3,13 @@ title: Setup
 description: Connect your AI coding agent to the Faster Fixes MCP server by signing in from Claude Code, a Claude app or VS Code, or with an API token for other clients, autonomous agents and CI.
 ---
 
-The MCP server runs on the instance, at `/api/mcp`. A client that connects to a URL reaches it and installs nothing:
+The MCP server is hosted at one URL. A client that connects to a URL installs nothing:
 
 ```txt
 https://www.faster-fixes.com/api/mcp
 ```
 
-There are two ways in, on the same address and with the same tools. See [Tools](/docs/mcp/tools) for what each one does.
+There are two ways to connect, with the same [tools](/docs/mcp/tools):
 
 - **Sign in**, from Claude Code, a Claude app or VS Code. The client acts as you, with the permissions you choose: this is an [MCP connection](/docs/concepts/mcp-connections). Any Member can connect, on every Plan.
 - **An [API token](/docs/concepts/api-tokens)**, for the other clients, an autonomous agent, CI and scripts. The client acts for the Organization, with the token's scopes.
@@ -18,13 +18,7 @@ A client that only launches local processes uses the [bridge](#the-bridge), `@fa
 
 ## Connect by signing in
 
-Add the server's URL to the client. The first time it connects, it opens Faster Fixes in your browser:
-
-1. Sign in, or carry on if you are already signed in. Without an account, create one, then connect again from the client.
-2. Pick the Organization the client will work in, if you belong to several.
-3. Check what the client may do, in four [permission groups](/docs/concepts/mcp-connections#permission-groups), and click **Allow**.
-
-The browser sends you back to the client, which is connected. Nothing to copy, and no secret in a configuration file. The **MCP connections** section of [Integrations](https://faster-fixes.com/integrations) gives the URL and the command below, and lists your connections.
+Add the server's URL to the client. The first time it connects, it opens Faster Fixes in your browser, where you sign in, pick the Organization and choose what the client may do, in four [permission groups](/docs/concepts/mcp-connections#permission-groups). There is no secret to copy or store.
 
 ### Claude Code
 
@@ -57,11 +51,9 @@ Other clients, such as Cursor, Windsurf and ChatGPT, cannot sign in to Faster Fi
 
 ## Connect with an API token
 
-An `owner` or `admin` creates the token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations). Name it after the agent, choose its [scopes](#which-scopes-to-give-a-token) and its Projects, and copy it: it is shown only once.
+An `owner` or `admin` creates the token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations), with the [scopes](#which-scopes-to-give-a-token) and the Projects the agent needs. It is shown only once.
 
-The token goes in an `Authorization: Bearer` header. One server covers every Project the token covers, and the tools your agent sees are those the token's scopes allow.
-
-Each example reads the token from the `FASTER_FIXES_TOKEN` environment variable where the client supports it, so the file can be committed without the secret. Otherwise, replace `ff_api_xxx` with the token and keep the file out of version control.
+The token goes in an `Authorization: Bearer` header. Each example reads it from the `FASTER_FIXES_TOKEN` environment variable where the client supports it, so the file can be committed without the secret. Otherwise, replace `ff_api_xxx` with the token and keep the file out of version control.
 
 ### Cursor
 
@@ -192,13 +184,11 @@ In VS Code, an input asks for the token the first time the server starts:
 
 ### An agent on a server or in CI
 
-An autonomous agent connects to the same URL with the same header. Any MCP client that speaks the Streamable HTTP transport works, whatever revision of the protocol it speaks. The server keeps no session: each request carries the token.
-
-A token the instance refuses answers a plain `401`, with no sign-in: check the token rather than the client.
+An autonomous agent connects to the same URL with the same header. Any MCP client that speaks the Streamable HTTP transport works. A refused token answers `401`.
 
 ## The bridge
 
-For a client that launches local processes only, `@fasterfixes/mcp` relays the server over stdio. It needs Node.js 20 or later, and runs through `npx` with no global install. It defines no tool of its own: the tools are those of the instance and the token.
+For a client that launches local processes only, `@fasterfixes/mcp` relays the server over stdio, with the same tools. It needs Node.js 20 or later, and runs through `npx` with no global install.
 
 ```bash
 claude mcp add faster-fixes -s project \
@@ -239,11 +229,11 @@ FASTER_FIXES_TOKEN = "ff_api_xxx"
 | `FASTER_FIXES_PROJECT` | No       | The [default Project](#the-default-project), by `id` or public ID (`proj_`). Without it, every covered Project.       |
 | `FASTER_FIXES_URL`     | No       | The instance's address, `https://www.faster-fixes.com` by default. Set it for a [self-hosted instance](#self-hosted). |
 
-The bridge stops at start, with one sentence on its error stream, when `FASTER_FIXES_TOKEN` is not set, when the instance refuses the token, or when the instance has no `/api/mcp`. Any other failure to reach the instance does not stop it: the call that met it answers with an error, and the next one tries again.
+The bridge stops at start, with one sentence on its error stream, when `FASTER_FIXES_TOKEN` is not set, when the instance refuses the token, or when the instance has no `/api/mcp`.
 
 ## The default Project
 
-By default, the tools cover every Project the client reaches: every Project of the Organization through an MCP connection, every Project the token covers with an API token. `list_feedbacks` lists the Feedback of all of them, and each Feedback names its Project. In the repository of one client, set a default Project so that the agent reads that client's Feedback only. This works the same way whether you sign in or use a token.
+By default, the tools cover every Project the client reaches: every Project of the Organization through an MCP connection, every Project the token covers with an API token. In the repository of one client site, set a default Project so that the agent reads that site's Feedback only.
 
 Add `?project=` to the URL, with the Project's `id` from `list_projects` or its public ID (`proj_`) from Project Settings:
 
@@ -259,15 +249,13 @@ claude mcp add --transport http faster-fixes "https://www.faster-fixes.com/api/m
 
 With the bridge, set `FASTER_FIXES_PROJECT` instead.
 
-The default fills `project` wherever a call leaves it out: on `list_feedbacks`, `list_activity`, `list_videos`, `list_reviewers`, `create_feedbacks` and `create_reviewer`. A call that names a Project uses that one. A tool that takes an id, such as `get_feedback`, reads any Project the client reaches, and so does `list_activity` given a `feedback_id` without `project`.
+The default fills `project` wherever a call leaves it out, and a call that names a Project uses that one.
 
-The default is a filter, not a limit: the Organization, or the token's Project coverage, is the only boundary. To keep an agent out of the other Projects, create a token restricted to the Projects it needs. A default that names no Project the client reaches is reported as an error by every tool that uses it, naming the setting to correct.
+The default is a filter, not a limit. To keep an agent out of the other Projects, create a token restricted to the Projects it needs.
 
 ## Which scopes to give a token
 
-This section is about API tokens. An MCP connection uses four [permission groups](/docs/concepts/mcp-connections#permission-groups) instead, chosen when you sign in.
-
-A tool the token cannot use is not listed to the agent, and calling it answers as an unknown tool. A narrow token is how you restrict an agent. Four common profiles:
+An agent sees only the tools its token's scopes allow, so a narrow token is how you restrict it. An MCP connection uses four [permission groups](/docs/concepts/mcp-connections#permission-groups) instead. Four common profiles:
 
 | Profile         | Scopes                                                                                  | Tools it adds                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -282,15 +270,15 @@ Many clients ask before each tool call that is not read-only. Approving `add_int
 
 ## Self-hosted
 
-On a [self-hosted instance](/docs/self-hosting), the server is at `/api/mcp` on the instance's own address, with no extra process or setting. Replace `https://www.faster-fixes.com` with that address in the URL, or set `FASTER_FIXES_URL` for the bridge:
+On a [self-hosted instance](/docs/self-hosting), the server is at `/api/mcp` on the instance's own address. Replace `https://www.faster-fixes.com` with that address in the URL, or set `FASTER_FIXES_URL` for the bridge:
 
 ```txt
 https://feedback.example.com/api/mcp
 ```
 
-Signing in works with no setting when the instance's address is HTTPS or `localhost`. On plain HTTP elsewhere, the server answers API tokens only. The instance must reach the domain of each client that signs in, and a hosted client, such as a Claude app, must reach the instance from the internet. See [MCP connections](/docs/self-hosting#mcp-connections) in the self-hosting guide.
+Signing in works when the instance's address is HTTPS or `localhost`. On plain HTTP elsewhere, the server answers API tokens only. See [MCP connections](/docs/self-hosting#mcp-connections) in the self-hosting guide.
 
-The tools are those of the instance's version. Upgrade the instance before its users move to `@fasterfixes/mcp` 1.x: against an instance without `/api/mcp`, the bridge stops at start and says to upgrade the instance or stay on 0.x.
+Upgrade the instance before its users move to `@fasterfixes/mcp` 1.x: the bridge needs an instance that has `/api/mcp`.
 
 ## Upgrading from 0.x
 
