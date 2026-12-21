@@ -46,7 +46,8 @@ export default async function AuthenticatedLayout({ children }: LayoutParams) {
         <BreadcrumbProvider>
           <AuthenticatedSidebar />
 
-          <SidebarInset>
+          {/* Without `min-w-0` a wide table stretches the page, not its own scroll area. */}
+          <SidebarInset className="min-w-0">
             <header className="flex h-12 shrink-0 items-center justify-between gap-2">
               <div className="flex w-full items-center justify-between px-4">
                 <div className="flex items-center gap-2">
