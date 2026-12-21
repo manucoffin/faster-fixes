@@ -97,6 +97,10 @@
         "TRANSCRIPTION_BASE_URL",
         "TRANSCRIPTION_MODEL",
 
+        // Umami is off while either is unset.
+        "UMAMI_SCRIPT_URL",
+        "UMAMI_WEBSITE_ID",
+
         // REST API v1 is on unless this is "false".
         "API_V1_ENABLED"
       ]

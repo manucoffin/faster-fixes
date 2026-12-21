@@ -110,9 +110,6 @@ importers:
       "@modelcontextprotocol/server":
         specifier: ^2.5.0
         version: 2.5.0
-      "@next/third-parties":
-        specifier: 16.5.0
-        version: 16.5.0(next@16.5.0(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.25)(babel-plugin-macros@3.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.104.1))(react@19.3.0)
       "@octokit/auth-app":
         specifier: ^8.2.0
         version: 8.2.0
@@ -4659,15 +4656,6 @@ packages:
     engines: { node: ">= 10" }
     cpu: [x64]
     os: [win32]
-
-  "@next/third-parties@16.5.0":
-    resolution:
-      {
-        integrity: sha512-fsERr1LOcKoXM8DlwzHKPq0r7Vm6xFNetRnp+bF0Yqw2rdgk/zBWdS7K22mZt/QIm8JHKcM8VRUWntQQfEkeEw==,
-      }
-    peerDependencies:
-      next: ^13.0.0 || ^14.0.0 || ^15.0.0 || ^16.0.0
-      react: 19.3.0
 
   "@noble/ciphers@2.4.0":
     resolution:
@@ -16204,7 +16192,7 @@ packages:
       {
         integrity: sha512-6a6dNqipzbCPlTFgztfNP2oG+IGcflMe/01zSzGrQcxGMKbIjOemBBD85pH92klWaJavAUWxAh9Z0aU28zxW6A==,
       }
-    deprecated: "No longer maintained: Error causes are lost across JSON round-trips (finwo/serialize-error-cjs#12). Upgrade to 0.1.5 or the latest release."
+    deprecated: Rolling release, please update to 0.3.0
 
   serve-static@2.2.1:
     resolution:
@@ -16806,12 +16794,6 @@ packages:
     resolution:
       {
         integrity: sha512-lDMFv4nKQrSjlkHKAlHVqKrBG4DyFfa9F74cmBZ3Iy3ed8yvWnlWSIdi4IKfSqwmazAohBNwiN64qGx4y5Q3IQ==,
-      }
-
-  third-party-capital@1.0.20:
-    resolution:
-      {
-        integrity: sha512-oB7yIimd8SuGptespDAZnNkzIz+NWaJCu2RMsbs4Wmp9zSDUM8Nhi3s2OOcqYuv3mN4hitXc8DVx+LyUmbUDiA==,
       }
 
   tiny-invariant@1.3.3:
@@ -20320,12 +20302,6 @@ snapshots:
 
   "@next/swc-win32-x64-msvc@16.5.0":
     optional: true
-
-  "@next/third-parties@16.5.0(next@16.5.0(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.25)(babel-plugin-macros@3.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.104.1))(react@19.3.0)":
-    dependencies:
-      next: 16.5.0(@opentelemetry/api@1.9.0)(@playwright/test@1.63.0)(@types/node@20.19.25)(babel-plugin-macros@3.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.104.1)
-      react: 19.3.0
-      third-party-capital: 1.0.20
 
   "@noble/ciphers@2.4.0": {}
 
@@ -24347,7 +24323,7 @@ snapshots:
       content-type: 1.0.5
       debug: 4.4.3
       http-errors: 2.0.1
-      iconv-lite: 0.7.2
+      iconv-lite: 0.7.3
       on-finished: 2.4.1
       qs: 6.14.1
       raw-body: 3.0.2
@@ -28062,7 +28038,7 @@ snapshots:
     dependencies:
       bytes: 3.1.2
       http-errors: 2.0.1
-      iconv-lite: 0.7.2
+      iconv-lite: 0.7.3
       unpipe: 1.0.0
     optional: true
 
@@ -29105,8 +29081,6 @@ snapshots:
       temporal-spec: 0.2.4
 
   temporal-spec@0.2.4: {}
-
-  third-party-capital@1.0.20: {}
 
   tiny-invariant@1.3.3: {}
 

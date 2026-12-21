@@ -31,6 +31,8 @@ ARG NEXT_PUBLIC_FF_API_ORIGIN
 ARG NEXT_PUBLIC_STORAGE_BASE_URL
 ARG NEXT_PUBLIC_GITHUB_APP_NAME
 ARG STORAGE_BUCKET_NAME
+ARG UMAMI_SCRIPT_URL
+ARG UMAMI_WEBSITE_ID
 # `web...` also builds the workspace packages and the Prisma client, in dependency
 # order. The app directory is moved out so the runtime stage copies it once, with
 # its own owner.

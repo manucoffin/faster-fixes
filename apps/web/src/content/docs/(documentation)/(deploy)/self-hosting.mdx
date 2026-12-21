@@ -61,7 +61,7 @@ The app applies pending database migrations each time it starts, then listens on
 
 ### Build-time values
 
-`BASE_URL`, the `NEXT_PUBLIC_*` variables and `STORAGE_BUCKET_NAME` are inlined when the image is built. After changing one of them, rebuild with `docker compose up -d --build`. Other variables take effect with `docker compose up -d`.
+`BASE_URL`, the `NEXT_PUBLIC_*` variables, `STORAGE_BUCKET_NAME` and the `UMAMI_*` variables are inlined when the image is built. After changing one of them, rebuild with `docker compose up -d --build`. Other variables take effect with `docker compose up -d`.
 
 ### Reverse proxy
 
@@ -145,6 +145,10 @@ NEXT_PUBLIC_IS_CLOUD="false"
 # Webhooks (optional, see "Webhooks" in step 3)
 # WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
 # WEBHOOK_ALLOWED_IP_RANGES="10.0.0.0/8"
+
+# Umami analytics (optional, see "Analytics" in step 3)
+# UMAMI_SCRIPT_URL="https://umami.your-domain.com/script.js"
+# UMAMI_WEBSITE_ID="..."
 
 # REST API v1 (optional, see "Upgrade notes")
 # API_V1_ENABLED="false"
@@ -365,6 +369,17 @@ A self-hosted instance also differs from the cloud in two ways: plain `http://` 
 #### Inngest Cloud Free
 
 Each Delivery runs as an Inngest function. On an Inngest Cloud Free account, webhooks and Integrations share the account's concurrent slots, so a slow or unreachable endpoint can delay Integration jobs, and a busy Integration can delay Deliveries. Nothing is dropped: work waits for a free slot. A paid Inngest plan or a self-hosted Inngest server lifts the limit. The bundled Inngest server of the [Docker Compose](#docker-compose) setup is not concerned.
+
+### Analytics
+
+Your instance loads no analytics script unless you configure one. To measure its traffic with your own [Umami](https://umami.is) account or server, version 2.18 or later, set both variables:
+
+```bash
+UMAMI_SCRIPT_URL="https://umami.your-domain.com/script.js"
+UMAMI_WEBSITE_ID="..."
+```
+
+With either one unset, Umami is off. The variables are read at build time, so rebuild after changing them. The script loads only once a visitor accepts analytics cookies in the banner. Pages opened from a private link, such as a Share link, are never reported, and query parameters other than `utm_*` are removed.
 
 ### MCP connections
 
