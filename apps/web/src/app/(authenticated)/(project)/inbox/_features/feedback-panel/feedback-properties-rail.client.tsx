@@ -9,7 +9,7 @@ import {
   formatPagePath,
   type getFeedbackDetailSections,
 } from "../../_helpers/feedback-detail";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 import { AssigneeSelect } from "./assignee-select.client";
 import { CopyFeedbackMarkdown } from "./copy-feedback-markdown.client";
 import { CustomMetadataSection } from "./custom-metadata-section.client";
@@ -21,7 +21,7 @@ import { StatusSelect } from "./status-select.client";
 import { TrackersSection } from "./trackers-section.client";
 import { ViewDiagnosticsDialog } from "./view-diagnostics-dialog.client";
 
-type FeedbackItem = ListFeedbackOutput[number];
+type FeedbackItem = GetFeedbackDetailOutput;
 
 type FeedbackPropertiesRailProps = {
   feedback: FeedbackItem;

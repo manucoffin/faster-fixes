@@ -11,7 +11,7 @@ import {
   type getFeedbackDetailSections,
 } from "../../_helpers/feedback-detail";
 import { getSelectionFrame } from "../../_helpers/selection-frame";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 import { ElementContextCard } from "./element-context-card.client";
 import { FeedbackAttachments } from "./feedback-attachments.client";
 import { RecordingPlayer } from "./recording-player.client";
@@ -20,7 +20,7 @@ import { RecordingTranscript } from "./recording-transcript.client";
 import { ScreenshotDialog } from "./screenshot-dialog.client";
 import { SelectionFrameOverlay } from "./selection-frame-overlay";
 
-type FeedbackItem = ListFeedbackOutput[number];
+type FeedbackItem = GetFeedbackDetailOutput;
 
 // The captured frame is shown at its own aspect ratio, so the image box is the
 // frame and the normalized Selection maps onto it as is.

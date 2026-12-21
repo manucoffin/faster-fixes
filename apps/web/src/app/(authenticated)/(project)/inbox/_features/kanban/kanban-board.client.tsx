@@ -39,6 +39,7 @@ import { KanbanMobile } from "./kanban-mobile.client";
 type FeedbackItem = ListFeedbackOutput[number];
 
 type KanbanBoardProps = {
+  projectId: string;
   feedback: FeedbackItem[];
   source: BoardSource;
   sort: BoardSort;
@@ -72,6 +73,7 @@ function resolveDropIndex(
 }
 
 export function KanbanBoard({
+  projectId,
   feedback,
   source,
   sort,
@@ -221,7 +223,10 @@ export function KanbanBoard({
 
   const bulkToolbar = (
     <BulkActionToolbar
-      selectedItems={feedback.filter((f) => selectedIds.has(f.id))}
+      projectId={projectId}
+      selectedIds={feedback.flatMap((f) =>
+        selectedIds.has(f.id) ? [f.id] : [],
+      )}
       onMoveToStatus={(status) => handleBulkAction(status)}
       onArchive={() => handleBulkAction("archived")}
       onClearSelection={() => setSelectedIds(new Set())}

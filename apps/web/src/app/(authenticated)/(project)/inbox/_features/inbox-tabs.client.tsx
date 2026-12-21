@@ -33,7 +33,7 @@ import {
   serializeBoardSource,
 } from "../_helpers/board-source";
 import { ArchiveTab } from "./archive/archive-tab.client";
-import { FeedbackDetailPanel } from "./feedback-panel/feedback-detail-panel.client";
+import { BoardFeedbackPanel } from "./feedback-panel/board-feedback-panel.client";
 import { FeedbackFilters } from "./filters/feedback-filters.client";
 import { useBoardFilters } from "./filters/use-board-filters";
 import { KanbanBoard } from "./kanban/kanban-board.client";
@@ -64,7 +64,11 @@ export function InboxTabs() {
     useQueryState("feedbackId");
 
   const feedbackQuery = useQuery(
-    trpc.authenticated.projects.feedback.list.queryOptions({ projectId }),
+    trpc.authenticated.projects.feedback.list.queryOptions(
+      { projectId },
+      // The heaviest read of the page: in a batch, every other one waits for it.
+      { trpc: { context: { skipBatch: true } } },
+    ),
   );
   const awaitingReplyCount = feedbackQuery.data
     ? countAwaitingReply(
@@ -84,29 +88,6 @@ export function InboxTabs() {
   );
   const hasArchivedAwaitingReply =
     (toHandleCountQuery.data?.archivedAwaitingReplyCount ?? 0) > 0;
-
-  const gitHubLinkQuery = useQuery(
-    trpc.authenticated.projects.github.getLink.queryOptions({ projectId }),
-  );
-
-  const linearLinkQuery = useQuery(
-    trpc.authenticated.projects.linear.getLink.queryOptions({ projectId }),
-  );
-
-  const jiraLinkQuery = useQuery(
-    trpc.authenticated.projects.jira.getLink.queryOptions({ projectId }),
-  );
-
-  const trelloLinkQuery = useQuery(
-    trpc.authenticated.projects.trello.getStoredLink.queryOptions({
-      projectId,
-    }),
-  );
-
-  const selectedFeedback = React.useMemo(
-    () => feedbackQuery.data?.find((f) => f.id === selectedFeedbackId) ?? null,
-    [feedbackQuery.data, selectedFeedbackId],
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -185,7 +166,7 @@ export function InboxTabs() {
                   <EmptyMedia variant="icon">
                     <Inbox />
                   </EmptyMedia>
-                  <EmptyTitle>No feedback yet</EmptyTitle>
+                  <EmptyTitle>No feedback on the board</EmptyTitle>
                   <EmptyDescription>
                     Feedback submitted by reviewers will appear here.
                   </EmptyDescription>
@@ -194,6 +175,7 @@ export function InboxTabs() {
             ),
             Success: ({ data: feedback }) => (
               <KanbanBoard
+                projectId={projectId}
                 feedback={feedback}
                 source={source}
                 sort={sort}
@@ -209,17 +191,10 @@ export function InboxTabs() {
         </TabsContent>
       </Tabs>
 
-      <FeedbackDetailPanel
-        feedback={selectedFeedback}
-        open={!!selectedFeedbackId}
-        onOpenChange={(open) => {
-          if (!open) void setSelectedFeedbackId(null);
-        }}
+      <BoardFeedbackPanel
         projectId={projectId}
-        hasGitHubLink={!!gitHubLinkQuery.data}
-        hasLinearLink={!!linearLinkQuery.data}
-        hasJiraLink={!!jiraLinkQuery.data}
-        hasTrelloLink={!!trelloLinkQuery.data}
+        feedbackId={selectedFeedbackId}
+        onClose={() => void setSelectedFeedbackId(null)}
       />
     </div>
   );

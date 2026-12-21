@@ -7,9 +7,9 @@ import { canWriteReviewers } from "@/app/_domains/project/_helpers/can-write-rev
 import { useActiveMemberRole } from "@/lib/auth";
 import { Badge } from "@workspace/ui/components/badge";
 import { format, formatDistanceToNow } from "date-fns";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 
-type FeedbackItem = ListFeedbackOutput[number];
+type FeedbackItem = GetFeedbackDetailOutput;
 
 type ReportedByPropertyProps = {
   feedback: FeedbackItem;

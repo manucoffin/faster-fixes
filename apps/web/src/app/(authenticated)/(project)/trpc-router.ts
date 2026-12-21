@@ -146,7 +146,11 @@ import { listArchivedFeedback } from "./inbox/_services/list-archived-feedback";
 import { ListArchivedFeedbackSchema } from "./inbox/_services/list-archived-feedback.schema";
 import { listSources } from "./inbox/_services/list-sources";
 import { ListSourcesSchema } from "./inbox/_services/list-sources.schema";
+import { getFeedbackDetail } from "./inbox/_services/get-feedback-detail";
+import { GetFeedbackDetailSchema } from "./inbox/_services/get-feedback-detail.schema";
 import { listFeedback } from "./inbox/_services/list-feedback";
+import { listFeedbackMarkdown } from "./inbox/_services/list-feedback-markdown";
+import { ListFeedbackMarkdownSchema } from "./inbox/_services/list-feedback-markdown.schema";
 import { ListFeedbackSchema } from "./inbox/_services/list-feedback.schema";
 import { moveFeedback } from "./inbox/_services/move-feedback";
 import { MoveFeedbackSchema } from "./inbox/_services/move-feedback.schema";
@@ -371,6 +375,26 @@ export const projectsRouter = router({
         userId: ctx.session.user.id,
       }),
     ),
+    getDetail: protectedProcedure
+      .input(GetFeedbackDetailSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackDetail({
+          projectId: input.projectId,
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A read sent as a mutation: the ids of a whole selected column do not fit
+    // in the URL of a query.
+    copyMarkdown: protectedProcedure
+      .input(ListFeedbackMarkdownSchema)
+      .mutation(({ input, ctx }) =>
+        listFeedbackMarkdown({
+          projectId: input.projectId,
+          feedbackIds: input.feedbackIds,
+          userId: ctx.session.user.id,
+        }),
+      ),
     countToHandle: protectedProcedure
       .input(CountFeedbackToHandleSchema)
       .query(({ input, ctx }) =>

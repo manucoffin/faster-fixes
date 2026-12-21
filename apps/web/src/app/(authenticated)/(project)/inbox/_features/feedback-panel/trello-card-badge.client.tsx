@@ -5,10 +5,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
 import { toast } from "sonner";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 
 type TrelloCardBadgeProps = {
-  issueLink: ListFeedbackOutput[number]["trelloIssueLink"];
+  issueLink: GetFeedbackDetailOutput["trelloIssueLink"];
   feedbackId: string;
   hasTrelloLink: boolean;
   projectId: string;
@@ -29,6 +29,11 @@ export function TrelloCardBadge({
         await Promise.all([
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.feedback.list.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.getDetail.queryKey({
               projectId,
             }),
           }),

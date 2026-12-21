@@ -5,10 +5,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { toast } from "sonner";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 
 type JiraIssueBadgeProps = {
-  issueLink: ListFeedbackOutput[number]["jiraIssueLink"];
+  issueLink: GetFeedbackDetailOutput["jiraIssueLink"];
   feedbackId: string;
   hasJiraLink: boolean;
   projectId: string;
@@ -37,6 +37,11 @@ export function JiraIssueBadge({
         await Promise.all([
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.feedback.list.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.getDetail.queryKey({
               projectId,
             }),
           }),

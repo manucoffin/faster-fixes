@@ -68,10 +68,7 @@ function KanbanCardView({
     feedback.jiraIssueLink,
     feedback.trelloIssueLink,
   ].some(Boolean);
-  const narratedDurationMs =
-    feedback.recording?.form === "narrated"
-      ? feedback.recording.durationMs
-      : null;
+  const { narratedDurationMs } = feedback;
 
   return (
     <div
@@ -92,7 +89,7 @@ function KanbanCardView({
     >
       {feedback.awaitingReplySince !== null && (
         <AwaitingReplyBand
-          reviewerName={feedback.reviewer.name}
+          reviewerName={feedback.reviewerName}
           since={feedback.awaitingReplySince}
         />
       )}
@@ -150,7 +147,7 @@ function KanbanCardView({
           )}
 
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">{feedback.reviewer.name}</span>
+            <span className="min-w-0 truncate">{feedback.reviewerName}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0">
               {formatDistanceToNow(feedback.createdAt, { addSuffix: true })}

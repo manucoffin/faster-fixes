@@ -2,10 +2,6 @@ import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 import { listFeedback } from "./list-feedback";
 
-vi.mock("@/server/storage/get-signed-asset-url", () => ({
-  getSignedAssetUrl: vi.fn().mockResolvedValue("https://signed.example/x"),
-}));
-
 type FakeDb = NonNullable<Parameters<typeof listFeedback>[1]>;
 
 const baseRow = {
@@ -13,20 +9,9 @@ const baseRow = {
   updatedAt: new Date("2026-11-01T00:00:00Z"),
   status: "new",
   description: "Fix this",
-  clickX: null,
-  clickY: null,
-  selector: null,
-  browserName: null,
-  browserVersion: null,
-  os: null,
-  viewportWidth: null,
-  viewportHeight: null,
-  reviewer: { id: "reviewer_1", name: "Ada" },
+  reviewer: { name: "Ada" },
   assignee: null,
   labels: [],
-  screenshot: null,
-  metadata: null,
-  customMetadata: null,
   issueLink: null,
   linearIssueLink: null,
   jiraIssueLink: null,
@@ -42,10 +27,6 @@ const pageRow = {
   video: null,
   startMs: null,
   endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
 };
 
 const videoRow = {
@@ -56,10 +37,6 @@ const videoRow = {
   video: { title: "Launch teaser" },
   startMs: 12_000,
   endMs: 15_500,
-  frameX: 0.1,
-  frameY: 0.2,
-  frameWidth: 0.3,
-  frameHeight: 0.4,
 };
 
 function fakeDb(
@@ -89,7 +66,7 @@ describe("listFeedback", () => {
     ).rejects.toThrow(new ForbiddenError("Access denied."));
   });
 
-  it("carries the Video, its points and the frame selection on a video Feedback", async () => {
+  it("carries the Video and its points on a video Feedback", async () => {
     const [video] = await listFeedback(
       input,
       fakeDb({ organizationId: "org_1" }, { id: "member_1" }),
@@ -101,10 +78,6 @@ describe("listFeedback", () => {
       videoTitle: "Launch teaser",
       startMs: 12_000,
       endMs: 15_500,
-      frameX: 0.1,
-      frameY: 0.2,
-      frameWidth: 0.3,
-      frameHeight: 0.4,
     });
   });
 
@@ -135,10 +108,6 @@ describe("listFeedback", () => {
       videoTitle: null,
       startMs: null,
       endMs: null,
-      frameX: null,
-      frameY: null,
-      frameWidth: null,
-      frameHeight: null,
     });
   });
 
@@ -199,85 +168,65 @@ describe("listFeedback", () => {
     });
   });
 
-  it("reads the stored first sentence and never the sentences", async () => {
+  it("leaves the Archived Feedback to the Archive", async () => {
     const db = fakeDb({ organizationId: "org_1" }, { id: "member_1" });
     await listFeedback(input, db);
 
-    const findMany = vi.mocked(db.feedback.findMany);
-    const include = findMany.mock.calls[0]?.[0]?.include;
-    expect(include?.transcript).toEqual({ select: { firstSentence: true } });
+    const query = vi.mocked(db.feedback.findMany).mock.calls[0]?.[0];
+    expect(query?.where).toEqual({
+      projectId: "project_1",
+      status: { not: "archived" },
+    });
   });
 
-  it("carries the form of a Recording, and the removed state of a narrated one", async () => {
-    const recordingColumns = {
+  it("never loads the columns only the detail panel shows", async () => {
+    const db = fakeDb({ organizationId: "org_1" }, { id: "member_1" });
+    await listFeedback(input, db);
+
+    const query = vi.mocked(db.feedback.findMany).mock.calls[0]?.[0];
+    expect(query?.include).toBeUndefined();
+    expect(query?.select).toMatchObject({
+      id: true,
+      transcript: { select: { firstSentence: true } },
+    });
+    for (const column of [
+      "diagnosticTrail",
+      "recordingSteps",
+      "audioMap",
+      "metadata",
+      "customMetadata",
+      "screenshot",
+    ]) {
+      expect(query?.select).not.toHaveProperty(column);
+    }
+  });
+
+  it("carries the duration of a narrated Recording only while it is stored", async () => {
+    const stored = {
       recordingId: "asset_1",
       recordingDurationMs: 108_000,
       recordingFormatVersion: 2,
-      recordingSteps: null,
-      recordingStepsVersion: null,
     };
-    const removedColumns = {
+    const removed = {
       recordingId: null,
       recordingDurationMs: null,
       recordingFormatVersion: null,
-      recordingSteps: null,
-      recordingStepsVersion: null,
     };
-    const [narrated, automatic, removed, removedAutomatic, none] =
-      await listFeedback(
-        input,
-        fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
-          {
-            ...pageRow,
-            id: "narrated",
-            ...recordingColumns,
-            recordingForm: "narrated",
-          },
-          {
-            ...pageRow,
-            id: "automatic",
-            ...recordingColumns,
-            recordingForm: "automatic",
-          },
-          {
-            ...pageRow,
-            id: "removed",
-            description: "",
-            ...removedColumns,
-            recordingForm: "narrated",
-            transcript: null,
-          },
-          {
-            ...pageRow,
-            id: "removed_automatic",
-            ...removedColumns,
-            recordingForm: "automatic",
-          },
-          { ...pageRow, id: "none", ...removedColumns, recordingForm: null },
-        ]),
-      );
+    const items = await listFeedback(
+      input,
+      fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
+        { ...pageRow, id: "narrated", ...stored, recordingForm: "narrated" },
+        { ...pageRow, id: "automatic", ...stored, recordingForm: "automatic" },
+        { ...pageRow, id: "removed", ...removed, recordingForm: "narrated" },
+        { ...pageRow, id: "none", ...removed, recordingForm: null },
+      ]),
+    );
 
-    expect(narrated).toMatchObject({
-      recording: { form: "narrated", durationMs: 108_000, stepCount: null },
-      narratedRecordingRemoved: false,
-    });
-    expect(automatic).toMatchObject({
-      recording: { form: "automatic", durationMs: 108_000 },
-      narratedRecordingRemoved: false,
-    });
-    expect(removed).toMatchObject({
-      recording: null,
-      narratedRecordingRemoved: true,
-      description: "Narrated recording",
-      titleSource: "label",
-    });
-    expect(removedAutomatic).toMatchObject({
-      recording: null,
-      narratedRecordingRemoved: false,
-    });
-    expect(none).toMatchObject({
-      recording: null,
-      narratedRecordingRemoved: false,
-    });
+    expect(items.map((f) => [f.id, f.narratedDurationMs])).toEqual([
+      ["narrated", 108_000],
+      ["automatic", null],
+      ["removed", null],
+      ["none", null],
+    ]);
   });
 });

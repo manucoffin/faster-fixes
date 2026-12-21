@@ -7,7 +7,8 @@ import type { CustomMetadata } from "@fasterfixes/core";
 import type { Prisma } from "@workspace/db/types";
 
 // The inbox projection of a Feedback, shared by every read that feeds the
-// detail Sheet (the Task board, the Video page) so it accepts their items as is.
+// detail Sheet (the single Feedback, the Video page) so it accepts their items
+// as is. The board's cards have a lighter one, in `_board-feedback-projection`.
 
 export const inboxFeedbackInclude = {
   // The source and the Status let the panel mark and act on a Reviewer from
