@@ -106,7 +106,7 @@ export function CreateAgentTokenDialog() {
           Create token
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
         {rawToken ? (
           <>
             <DialogHeader>
@@ -164,73 +164,79 @@ export function CreateAgentTokenDialog() {
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
-                className="flex min-w-0 flex-col gap-6"
+                className="flex min-h-0 min-w-0 flex-col gap-6"
               >
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Name</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="e.g. Claude Code"
-                          autoComplete="off"
-                          disabled={createToken.isPending}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <ProjectCoverageFields
-                  idPrefix="agent-token"
-                  disabled={createToken.isPending}
-                  onCoversAllProjectsChange={(coversAllProjects) => {
-                    // The webhook scopes need every Project, so choosing a
-                    // list drops them rather than leaving them refused.
-                    if (coversAllProjects) return;
-                    form.setValue(
-                      "scopes",
-                      form
-                        .getValues("scopes")
-                        .filter((scope) => !isFullCoverageScope(scope)),
-                    );
-                  }}
-                />
-
-                <AgentTokenScopeFields disabled={createToken.isPending} />
-
-                <FormField
-                  control={form.control}
-                  name="expiry"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Expiration</FormLabel>
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        disabled={createToken.isPending}
-                      >
+                {/* The padding keeps focus rings clear of the scroll edge. */}
+                <div className="-mx-6 -my-1 flex min-h-0 flex-col gap-6 overflow-y-auto px-6 py-1">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Name</FormLabel>
                         <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
+                          <Input
+                            placeholder="e.g. Claude Code"
+                            autoComplete="off"
+                            disabled={createToken.isPending}
+                            {...field}
+                          />
                         </FormControl>
-                        <SelectContent>
-                          {AGENT_TOKEN_EXPIRY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <ProjectCoverageFields
+                    idPrefix="agent-token"
+                    disabled={createToken.isPending}
+                    onCoversAllProjectsChange={(coversAllProjects) => {
+                      // The webhook scopes need every Project, so choosing a
+                      // list drops them rather than leaving them refused.
+                      if (coversAllProjects) return;
+                      form.setValue(
+                        "scopes",
+                        form
+                          .getValues("scopes")
+                          .filter((scope) => !isFullCoverageScope(scope)),
+                      );
+                    }}
+                  />
+
+                  <AgentTokenScopeFields disabled={createToken.isPending} />
+
+                  <FormField
+                    control={form.control}
+                    name="expiry"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Expiration</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={createToken.isPending}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {AGENT_TOKEN_EXPIRY_OPTIONS.map((option) => (
+                              <SelectItem
+                                key={option.value}
+                                value={option.value}
+                              >
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <DialogFooter>
                   <Button
