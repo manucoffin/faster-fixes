@@ -12,16 +12,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
-import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
-import { Link2 } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
-type RegenerateReviewerTokenButtonProps = {
+type RegenerateReviewerTokenDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   projectId: string;
   reviewerId: string;
   reviewerName: string;
@@ -30,9 +29,12 @@ type RegenerateReviewerTokenButtonProps = {
   /** Their browser made their token on an Open origin, and nobody replaced it. */
   browserHeldToken: boolean;
   onRegenerated: (shareUrl: string) => void;
+  onCloseAutoFocus: () => void;
 };
 
-export function RegenerateReviewerTokenButton({
+export function RegenerateReviewerTokenDialog({
+  open,
+  onOpenChange,
   projectId,
   reviewerId,
   reviewerName,
@@ -40,7 +42,8 @@ export function RegenerateReviewerTokenButton({
   emailsStopped,
   browserHeldToken,
   onRegenerated,
-}: RegenerateReviewerTokenButtonProps) {
+  onCloseAutoFocus,
+}: RegenerateReviewerTokenDialogProps) {
   const unsendableReason = describeUnsendable(email, emailsStopped);
   const canSend = unsendableReason === null;
   const trpc = useTRPC();
@@ -71,17 +74,13 @@ export function RegenerateReviewerTokenButton({
 
   return (
     <AlertDialog
-      onOpenChange={(open) => {
-        if (!open) setSendInvite(false);
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setSendInvite(false);
+        onOpenChange(next);
       }}
     >
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" disabled={regenerateToken.isPending}>
-          <Link2 className="size-4" />
-          New link
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Generate a new link</AlertDialogTitle>
           <AlertDialogDescription>
@@ -109,6 +108,7 @@ export function RegenerateReviewerTokenButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            disabled={regenerateToken.isPending}
             onClick={() =>
               regenerateToken.mutate({
                 reviewerId,
@@ -124,7 +124,7 @@ export function RegenerateReviewerTokenButton({
   );
 }
 
-// The button shows on active Reviewers only, so the address is all that can
+// The dialog opens on active Reviewers only, so the address is all that can
 // keep the email from leaving: the service refuses those cases too.
 function describeUnsendable(email: string | null, emailsStopped: boolean) {
   if (email === null) return "This reviewer has no email address.";

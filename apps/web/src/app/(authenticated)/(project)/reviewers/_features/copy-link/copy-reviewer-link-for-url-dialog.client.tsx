@@ -37,6 +37,7 @@ type CopyReviewerLinkForUrlDialogProps = {
   reviewerId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: () => void;
 };
 
 /** Thrown when the server refuses the URL, so the dialog keeps the reason. */
@@ -53,7 +54,38 @@ export function CopyReviewerLinkForUrlDialog({
   reviewerId,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: CopyReviewerLinkForUrlDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader>
+          <DialogTitle>Copy link for another URL</DialogTitle>
+          <DialogDescription>
+            Paste the page to open, such as a preview or a staging site. The
+            link carries the same token, so the links you already sent keep
+            working.
+          </DialogDescription>
+        </DialogHeader>
+        <CopyReviewerLinkForUrlForm
+          reviewerId={reviewerId}
+          onCopied={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type CopyReviewerLinkForUrlFormProps = {
+  reviewerId: string;
+  onCopied: () => void;
+};
+
+// Mounted with the dialog content, so each opening starts from an empty field.
+function CopyReviewerLinkForUrlForm({
+  reviewerId,
+  onCopied,
+}: CopyReviewerLinkForUrlFormProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   // The refusal that names the Settings, shown with a link there.
@@ -96,7 +128,7 @@ export function CopyReviewerLinkForUrlDialog({
     },
     onSuccess: () => {
       toast.success("Link copied.");
-      onOpenChange(false);
+      onCopied();
     },
     onError: (error) => {
       if (error instanceof LinkRefusedError && error.outsideAllowedOrigins) {
@@ -107,69 +139,49 @@ export function CopyReviewerLinkForUrlDialog({
     },
   });
 
-  const handleOpenChange = (next: boolean) => {
-    if (next) {
-      form.reset({ url: "" });
-      setOriginRefusal(null);
-    }
-    onOpenChange(next);
-  };
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Copy link for another URL</DialogTitle>
-          <DialogDescription>
-            Paste the page to open, such as a preview or a staging site. The
-            link carries the same token, so the links you already sent keep
-            working.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) => {
-              setOriginRefusal(null);
-              copyMutation.mutate(data);
-            })}
-            className="flex flex-col gap-4"
-          >
-            <FormField
-              control={form.control}
-              name="url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>URL</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="https://mysite-git-main.vercel.app/pricing"
-                      autoComplete="off"
-                      disabled={copyMutation.isPending}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {originRefusal && (
-              <p className="text-sm text-destructive">
-                {originRefusal}{" "}
-                <Link href="/settings" className="underline underline-offset-4">
-                  Open Settings
-                </Link>
-              </p>
-            )}
-            <Button
-              type="submit"
-              disabled={copyMutation.isPending}
-              className="self-end"
-            >
-              Copy link
-            </Button>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit((data) => {
+          setOriginRefusal(null);
+          copyMutation.mutate(data);
+        })}
+        className="flex flex-col gap-4"
+      >
+        <FormField
+          control={form.control}
+          name="url"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>URL</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="https://mysite-git-main.vercel.app/pricing"
+                  autoComplete="off"
+                  disabled={copyMutation.isPending}
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {originRefusal && (
+          <p className="text-sm text-destructive">
+            {originRefusal}{" "}
+            <Link href="/settings" className="underline underline-offset-4">
+              Open Settings
+            </Link>
+          </p>
+        )}
+        <Button
+          type="submit"
+          disabled={copyMutation.isPending}
+          className="self-end"
+        >
+          Copy link
+        </Button>
+      </form>
+    </Form>
   );
 }

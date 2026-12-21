@@ -11,15 +11,7 @@ import {
 } from "@workspace/ui/components/table";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
-import { CopyReviewerLinkButton } from "./copy-link/copy-reviewer-link-button.client";
-import { ReviewerLinkUnavailableNote } from "./copy-link/reviewer-link-unavailable-note.client";
-import { EditReviewerEmailDialog } from "./edit-email/edit-reviewer-email-dialog.client";
-import { DeactivateReviewerButton } from "../../_features/reviewer-actions/deactivate-reviewer-button.client";
-import { DeleteReviewerButton } from "../../_features/reviewer-actions/delete-reviewer-button.client";
-import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
-import { RenameReviewerDialog } from "./rename/rename-reviewer-dialog.client";
-import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
-import { SendReviewerInviteButton } from "./send-invite/send-reviewer-invite-button.client";
+import { ReviewerRowActions } from "./reviewer-row-actions.client";
 
 const SOURCE_LABELS: Record<ListReviewersOutput[number]["createdVia"], string> =
   {
@@ -48,7 +40,9 @@ export function ReviewersTable({
           <TableHead>Source</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
-          <TableHead />
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -80,68 +74,11 @@ export function ReviewersTable({
             </TableCell>
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
-              <div className="flex items-center gap-1">
-                <RenameReviewerDialog
-                  projectId={projectId}
-                  reviewerId={reviewer.id}
-                  reviewerName={reviewer.name}
-                />
-                <EditReviewerEmailDialog
-                  projectId={projectId}
-                  reviewerId={reviewer.id}
-                  reviewerName={reviewer.name}
-                  email={reviewer.email}
-                />
-                {reviewer.isActive ? (
-                  <>
-                    {reviewer.hasLink ? (
-                      <CopyReviewerLinkButton reviewerId={reviewer.id} />
-                    ) : (
-                      <ReviewerLinkUnavailableNote
-                        fromOpenOrigin={reviewer.createdVia === "open_origin"}
-                      />
-                    )}
-                    {reviewer.email && (
-                      <SendReviewerInviteButton
-                        projectId={projectId}
-                        reviewerId={reviewer.id}
-                        email={reviewer.email}
-                        invited={reviewer.invitedAt !== null}
-                      />
-                    )}
-                    <RegenerateReviewerTokenButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                      email={reviewer.email}
-                      emailsStopped={reviewer.emailsStopped}
-                      reviewerName={reviewer.name}
-                      browserHeldToken={
-                        reviewer.createdVia === "open_origin" &&
-                        !reviewer.hasLink
-                      }
-                      onRegenerated={onTokenRegenerated}
-                    />
-                    <DeactivateReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                      reviewerName={reviewer.name}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <RestoreReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                    />
-                    <DeleteReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                      reviewerName={reviewer.name}
-                      feedbackCount={reviewer.feedbackCount}
-                    />
-                  </>
-                )}
-              </div>
+              <ReviewerRowActions
+                projectId={projectId}
+                reviewer={reviewer}
+                onTokenRegenerated={onTokenRegenerated}
+              />
             </TableCell>
           </TableRow>
         ))}

@@ -1,29 +1,21 @@
-"use client";
-
 import { describeUnsentInvite } from "@/app/(authenticated)/(project)/reviewers/_helpers/describe-unsent-invite";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@workspace/ui/components/button";
-import { Mail } from "lucide-react";
 import { toast } from "sonner";
 
-type SendReviewerInviteButtonProps = {
+type UseSendReviewerInviteOptions = {
   projectId: string;
-  reviewerId: string;
-  email: string;
-  invited: boolean;
+  email: string | null;
 };
 
-export function SendReviewerInviteButton({
+export function useSendReviewerInvite({
   projectId,
-  reviewerId,
   email,
-  invited,
-}: SendReviewerInviteButtonProps) {
+}: UseSendReviewerInviteOptions) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
-  const sendInvite = useMutation(
+  return useMutation(
     trpc.authenticated.projects.reviewer.sendInvite.mutationOptions({
       onSuccess: async (result) => {
         if (!result.sent) {
@@ -41,17 +33,5 @@ export function SendReviewerInviteButton({
         toast.error(error.message);
       },
     }),
-  );
-
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={sendInvite.isPending}
-      onClick={() => sendInvite.mutate({ reviewerId })}
-    >
-      <Mail className="size-4" />
-      {invited ? "Resend invite" : "Send invite"}
-    </Button>
   );
 }

@@ -12,7 +12,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import {
   Form,
@@ -24,26 +23,65 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
-import { Mail } from "lucide-react";
-import * as React from "react";
 import { useForm } from "react-hook-form";
 
 type EditReviewerEmailDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   projectId: string;
   reviewerId: string;
   reviewerName: string;
   email: string | null;
+  onCloseAutoFocus: () => void;
 };
 
 export function EditReviewerEmailDialog({
+  open,
+  onOpenChange,
   projectId,
   reviewerId,
   reviewerName,
   email,
+  onCloseAutoFocus,
 }: EditReviewerEmailDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader>
+          <DialogTitle>Edit email address</DialogTitle>
+          <DialogDescription>
+            The address of <span className="font-medium">{reviewerName}</span>.
+            Clear the field to remove it. Nothing is sent when it changes, and
+            it replaces any address the reviewer set themself.
+          </DialogDescription>
+        </DialogHeader>
+        <EditReviewerEmailForm
+          projectId={projectId}
+          reviewerId={reviewerId}
+          email={email}
+          onSaved={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type EditReviewerEmailFormProps = {
+  projectId: string;
+  reviewerId: string;
+  email: string | null;
+  onSaved: () => void;
+};
+
+// Mounted with the dialog content, so each opening starts from the saved value.
+function EditReviewerEmailForm({
+  projectId,
+  reviewerId,
+  email,
+  onSaved,
+}: EditReviewerEmailFormProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [open, setOpen] = React.useState(false);
 
   const form = useForm<UpdateReviewerInput>({
     resolver: zodResolver(UpdateReviewerSchema),
@@ -56,7 +94,7 @@ export function EditReviewerEmailDialog({
         await queryClient.invalidateQueries(
           trpc.authenticated.projects.reviewer.list.queryOptions({ projectId }),
         );
-        setOpen(false);
+        onSaved();
       },
       onError: (error) => {
         // An address already in use belongs under the field; anything else
@@ -68,71 +106,48 @@ export function EditReviewerEmailDialog({
     }),
   );
 
-  const onOpenChange = (next: boolean) => {
-    if (next) form.reset({ reviewerId, email: email ?? "" });
-    setOpen(next);
-  };
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <Mail className="size-4" />
-          Edit email
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit((data) => updateEmail.mutate(data))}
+        className="flex flex-col gap-4"
+      >
+        {form.formState.errors.root && (
+          <p className="text-sm text-destructive">
+            {form.formState.errors.root.message}
+          </p>
+        )}
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email address</FormLabel>
+              <FormControl>
+                <Input
+                  type="email"
+                  placeholder="marie@example.com"
+                  disabled={updateEmail.isPending}
+                  {...field}
+                  value={field.value ?? ""}
+                />
+              </FormControl>
+              <FormDescription>
+                If the previous address belonged to someone else, use New link
+                too, so they cannot keep using the link they were sent.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button
+          type="submit"
+          disabled={updateEmail.isPending}
+          className="self-end"
+        >
+          {updateEmail.isPending ? "Saving..." : "Save"}
         </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit email address</DialogTitle>
-          <DialogDescription>
-            The address of <span className="font-medium">{reviewerName}</span>.
-            Clear the field to remove it. Nothing is sent when it changes, and
-            it replaces any address the reviewer set themself.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((data) => updateEmail.mutate(data))}
-            className="flex flex-col gap-4"
-          >
-            {form.formState.errors.root && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.root.message}
-              </p>
-            )}
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email address</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="marie@example.com"
-                      disabled={updateEmail.isPending}
-                      {...field}
-                      value={field.value ?? ""}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    If the previous address belonged to someone else, use New
-                    link too, so they cannot keep using the link they were sent.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button
-              type="submit"
-              disabled={updateEmail.isPending}
-              className="self-end"
-            >
-              {updateEmail.isPending ? "Saving..." : "Save"}
-            </Button>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+      </form>
+    </Form>
   );
 }
