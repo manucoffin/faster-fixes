@@ -8,7 +8,6 @@ import { formatDistanceToNow } from "date-fns";
 import { toLocalCalendarDay } from "@/app/_domains/feedback/_helpers/feedback-due-date";
 import { getWaitingDays, isWaitingTooLong } from "../../_helpers/board-summary";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
-import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import { FeedbackTitleText } from "../../_components/feedback-title-text";
 import { NarratedRecordingChip } from "../../_components/narrated-recording-chip";
 import {
@@ -61,8 +60,6 @@ function KanbanCardView({
   onToggleSelect,
   onSelect,
 }: KanbanCardViewProps) {
-  const appearance = getFeedbackStatusAppearance(feedback.status);
-  const StatusIcon = appearance.icon;
   const now = new Date();
   const isWaiting = isWaitingTooLong(feedback, now);
   const hasTracker = [
@@ -113,10 +110,6 @@ function KanbanCardView({
             aria-label="Select feedback"
           />
         </div>
-
-        <StatusIcon
-          className={cn("mt-0.5 size-4 shrink-0", appearance.iconClassName)}
-        />
 
         <div className="min-w-0 flex-1">
           <CardTriageHead feedback={feedback} today={toLocalCalendarDay(now)} />
