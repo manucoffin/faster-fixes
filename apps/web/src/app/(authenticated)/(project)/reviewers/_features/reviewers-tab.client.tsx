@@ -31,7 +31,7 @@ type ReviewersTabProps = {
   projectId: string;
 };
 
-const TABLE_COLUMNS = 5;
+const TABLE_COLUMNS = 6;
 const SKELETON_ROWS = 3;
 
 export function ReviewersTab({ projectId }: ReviewersTabProps) {
@@ -53,6 +53,7 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Source</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Feedback</TableHead>
                 <TableHead />
