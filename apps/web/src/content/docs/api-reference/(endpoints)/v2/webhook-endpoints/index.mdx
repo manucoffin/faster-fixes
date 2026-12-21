@@ -1,0 +1,62 @@
+---
+title: The Webhook endpoint object
+description: A Webhook endpoint is a URL of yours that Faster Fixes calls when something happens to a Feedback.
+---
+
+`webhooks:read` reads it and its Deliveries, `webhooks:write` writes it and reads its Signing secret. Every operation needs a token that covers every Project.
+
+```json
+{
+  "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+  "url": "https://hooks.example.com/faster-fixes",
+  "description": "Mirrors Feedback into the release tracker.",
+  "event_types": ["feedback.created", "comment.created"],
+  "projects": null,
+  "payload_version": 2,
+  "disabled": false,
+  "disabled_reason": null,
+  "disabled_at": null,
+  "failing_since": null,
+  "created_at": "2026-12-02T10:15:00.000Z",
+  "updated_at": "2026-12-02T10:15:00.000Z"
+}
+```
+
+| Property          | Type                                                   | Description                                                                                                    |
+| ----------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `id`              | `string`                                               | The `{id}` of the Webhook endpoint operations.                                                                 |
+| `url`             | `string`                                               | Where each Webhook event is sent, by `POST`.                                                                   |
+| `description`     | `string or null`                                       | A note for the team.                                                                                           |
+| `event_types`     | `array`                                                | The [Webhook event types](/docs/webhooks/events#event-types) it receives. A type added later never reaches it. |
+| `projects`        | `array or null`                                        | `null` for every Project, future ones included, or the ids of the chosen Projects.                             |
+| `payload_version` | `integer`                                              | The shape of the body it receives, fixed for its life. New endpoints are version 2.                            |
+| `disabled`        | `boolean`                                              | Whether it is Disabled: it receives no Webhook event until enabled.                                            |
+| `disabled_reason` | `manual`, `failing`, `payload_version_ended` or `null` | Why it is Disabled. See [Values of `disabled_reason`](#values-of-disabled_reason).                             |
+| `disabled_at`     | `string or null`                                       | ISO 8601, UTC. `null` when enabled.                                                                            |
+| `failing_since`   | `string or null`                                       | The start of its current streak of failed Deliveries. `null` while the last one succeeded.                     |
+| `created_at`      | `string`                                               | ISO 8601, UTC.                                                                                                 |
+| `updated_at`      | `string`                                               | ISO 8601, UTC. Moves on any change, its health included.                                                       |
+
+The Signing secret is never part of the object: it is returned once at creation as `signing_secret`, then by [Get the Signing secret](/docs/api-reference/v2/webhook-endpoints/get-webhook-signing-secret).
+
+## Values of `disabled_reason`
+
+| `disabled_reason`       | Why                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manual`                | Disabled on purpose, by a Member or a token.                                                                                                                                       |
+| `failing`               | Every Attempt kept failing for five days. See [Disabled endpoints](/docs/webhooks/troubleshooting#disabled-endpoints).                                                             |
+| `payload_version_ended` | A version 1 endpoint, once API v1 is off. It cannot be enabled again: `409` `payload_version_ended`. See [Migrate from v1](/docs/api-reference/migrate-from-v1#webhook-endpoints). |
+| `null`                  | The endpoint is enabled.                                                                                                                                                           |
+
+## Deliveries and Attempts
+
+A Delivery is the sending of one Webhook event to one endpoint, with each of its Attempts. Its `status` is `pending` until its first Attempt, `retrying` between failed Attempts, then `succeeded` or `failed` for good. Deliveries are kept 30 days, test events included.
+
+- [List Deliveries](/docs/api-reference/v2/webhook-endpoints/list-webhook-deliveries) documents the Delivery object.
+- [Get a Delivery](/docs/api-reference/v2/webhook-endpoints/get-webhook-delivery) adds its `payload` and `attempts`. The payload holds Feedback content, Internal notes included, which `webhooks:read` reads without `feedbacks:read`.
+
+## Plans and configuration
+
+- **Ceiling.** On the cloud an Organization holds 20 endpoints at most, Disabled ones included, whatever its Plan. One more answers `403` `limit_reached` with `resource: "webhook_endpoints"`.
+- **A Plan without webhooks.** Creating, editing, testing, rotating, expiring the previous secret and redelivering answer `403` `plan_feature_unavailable`. Listing, reading, the Signing secret included, and deleting stay allowed.
+- **A self-hosted instance without its encryption key.** Creating an endpoint, reading or rotating the Signing secret, testing and redelivering answer `503` `webhooks_not_configured`. See [Self-hosting](/docs/self-hosting#webhooks).

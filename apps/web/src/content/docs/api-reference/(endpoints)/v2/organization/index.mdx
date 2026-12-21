@@ -1,0 +1,80 @@
+---
+title: The Organization object
+description: The Organization a token belongs to, its Plan, its ceilings and what is used of each.
+---
+
+The Organization the token belongs to, with its Plan, each ceiling of the Plan and what is used, the request budget of the current hour, the two ceilings on emails to Reviewers, and Attachment storage.
+
+Any token can read it, whatever its scopes. The call counts as a read.
+
+```json
+{
+  "id": "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c",
+  "name": "Acme Studio",
+  "plan": "pro",
+  "projects": { "limit": 5, "used": 3 },
+  "members": { "limit": 5, "used": 2 },
+  "open_origins_per_project": { "limit": 3 },
+  "request_budget": {
+    "reads": {
+      "limit": 10000,
+      "used": 127,
+      "resets_at": "2026-12-14T10:30:00.000Z"
+    },
+    "writes": { "limit": 3000, "used": 0, "resets_at": null }
+  },
+  "email_ceiling": {
+    "limit": 5000,
+    "used": 412,
+    "resets_at": "2027-01-03T08:00:00.000Z"
+  },
+  "invite_email_ceiling": {
+    "limit": 200,
+    "used": 3,
+    "resets_at": "2026-12-15T09:12:00.000Z"
+  },
+  "attachment_storage": { "limit": 5000000000, "used": 182044000 }
+}
+```
+
+| Property                   | Type                             | Description                                                                            |
+| -------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
+| `id`                       | `string`                         | The id of the Organization.                                                            |
+| `name`                     | `string`                         | The name of the Organization.                                                          |
+| `plan`                     | `free`, `pro` or `agency`        | The Plan it is on. A self-hosted instance reports `agency`.                            |
+| `projects`                 | [Ceiling](#ceilings)             | The Projects ceiling.                                                                  |
+| `members`                  | [Ceiling](#ceilings)             | The Members ceiling.                                                                   |
+| `open_origins_per_project` | [Ceiling](#ceilings)             | The Open origins ceiling. It applies to each Project, so it has no `used`.             |
+| `request_budget`           | [RequestBudget](#request-budget) | The two hourly counters every API token of the Organization shares.                    |
+| `email_ceiling`            | [EmailCeiling](#email-ceilings)  | Emails to Reviewers the Organization may send per period.                              |
+| `invite_email_ceiling`     | [EmailCeiling](#email-ceilings)  | Invite emails the Organization may send per 24 hours.                                  |
+| `attachment_storage`       | [Ceiling](#ceilings)             | [Attachment storage](/docs/api-reference/v2/attachments#attachment-storage), in bytes. |
+
+`limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance.
+
+## Ceilings
+
+| Property | Type              | Description                                                                      |
+| -------- | ----------------- | -------------------------------------------------------------------------------- |
+| `limit`  | `integer or null` | The Plan's ceiling. On `open_origins_per_project`, `0` on Free.                  |
+| `used`   | `integer`         | How much of it is used. On `attachment_storage`, files still uploading excepted. |
+
+## Request budget
+
+`request_budget` holds two counters, `reads` and `writes`: a `GET` is a read, any other method a write. See [Rate limits](/docs/api-reference/rate-limits).
+
+| Property    | Type              | Description                                                                     |
+| ----------- | ----------------- | ------------------------------------------------------------------------------- |
+| `limit`     | `integer or null` | Requests allowed per hour.                                                      |
+| `used`      | `integer`         | Requests counted in the current window.                                         |
+| `resets_at` | `string or null`  | When the current window ends. ISO 8601, UTC. `null` when no request opened one. |
+
+## Email ceilings
+
+`email_ceiling` and `invite_email_ceiling` share one shape. See [Emails to Reviewers](/docs/api-reference/rate-limits#emails-to-reviewers).
+
+| Property    | Type              | Description                                                                 |
+| ----------- | ----------------- | --------------------------------------------------------------------------- |
+| `limit`     | `integer or null` | Emails allowed in the current window.                                       |
+| `used`      | `integer`         | Emails counted in the current window.                                       |
+| `resets_at` | `string or null`  | When the current window ends. ISO 8601, UTC. `null` when no window is open. |

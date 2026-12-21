@@ -1,0 +1,61 @@
+---
+title: The Comment object
+description: A Comment is one message in the conversation of a Feedback, an Internal note or a Reply.
+---
+
+A Comment is accepted whatever the Status of the Feedback, and never changes that Status.
+
+`comments:read` reads it, `comments:write` writes Internal notes, and `comments:reply`, which requires `comments:write`, writes Replies.
+
+```json
+{
+  "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+  "feedback_id": "11111111-1111-4111-8111-111111111111",
+  "visibility": "internal",
+  "body": "Fixed in `checkout/save.ts`: the handler awaited nothing.",
+  "author": {
+    "type": "api",
+    "token": {
+      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+      "name": "Release bot"
+    }
+  },
+  "attachments": [],
+  "edited_at": null,
+  "notified_at": null,
+  "created_at": "2026-11-04T10:02:11.000Z",
+  "updated_at": "2026-11-04T10:02:11.000Z"
+}
+```
+
+| Property      | Type                   | Description                                                                                       |
+| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `id`          | `string`               | The id of the Comment.                                                                            |
+| `feedback_id` | `string`               | The [Feedback](/docs/api-reference/v2/feedback) it belongs to.                                    |
+| `visibility`  | `internal`, `reviewer` | Internal note or Reply. Set at creation, never changed.                                           |
+| `body`        | `string`               | Markdown, as written, 10,000 characters at most. Empty when the Comment carries only Attachments. |
+| `author`      | `Actor`                | Who wrote it. See [The author](#the-author).                                                      |
+| `attachments` | `array`                | Its [Attachments](/docs/api-reference/v2/attachments), oldest first, five at most.                |
+| `edited_at`   | `string or null`       | When the body was last edited. `null` when never.                                                 |
+| `notified_at` | `string or null`       | When the email carrying this Reply was handed to the mailer. `null` otherwise.                    |
+| `created_at`  | `string`               | ISO 8601, UTC.                                                                                    |
+| `updated_at`  | `string`               | ISO 8601, UTC.                                                                                    |
+
+## Visibility
+
+| `visibility` | Kind          | Read by                                            |
+| ------------ | ------------- | -------------------------------------------------- |
+| `internal`   | Internal note | The Organization only.                             |
+| `reviewer`   | Reply         | The Organization and the Reviewer of the Feedback. |
+
+## The author
+
+| `author.type` | Written by                                               | Beside `type`                                                        |
+| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `user`        | A Member, in the dashboard or through an MCP connection. | `user` with `id` and `name`, and `client`, the MCP client or `null`. |
+| `reviewer`    | The Reviewer of the Feedback.                            | `reviewer` with `id` and `name`.                                     |
+| `api`         | An API token.                                            | `token` with `id` and `name`.                                        |
+
+- A Comment written through the API is always signed by its token, never by a Member.
+- The Reviewer never sees a token's name: a Reply written through the API is shown under the Organization's name.
+- A token edits only the Comments it wrote, and deletes any Comment of the Projects it covers.

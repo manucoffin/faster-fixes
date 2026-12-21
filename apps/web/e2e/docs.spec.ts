@@ -280,11 +280,11 @@ test.describe("docs", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test("the Comments guide loads", async ({ page }) => {
-    await page.goto("/docs/api-reference/comments");
+  test("the Comment object page loads", async ({ page }) => {
+    await page.goto("/docs/api-reference/v2/comments");
 
     await expect(
-      page.getByRole("heading", { level: 1, name: "Comments" }),
+      page.getByRole("heading", { level: 1, name: "The Comment object" }),
     ).toBeVisible();
   });
 

@@ -1,0 +1,142 @@
+---
+title: Onboard a client
+description: Create a Project for a new client site, install the Widget, create a Reviewer and send them the Invite email through the API.
+---
+
+Take a new client site to a Reviewer with their link in their inbox, from a script. The token needs `projects:write` on every Project and `reviewers:write`. Deleting a Reviewer also needs `feedbacks:write`.
+
+## Create the Project
+
+A [Project](/docs/api-reference/v2/project) needs a `name` and a `domain`. Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry does not create a second one.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/projects \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2b6e0c4a-8d1f-4e7b-9a3c-5f0d2e8b1c7a" \
+  -d '{ "name": "Marketing site", "domain": "https://www.acme.com" }'
+```
+
+The response is `201` with the whole Project. Keep its `id` and `public_id`:
+
+```json
+{
+  "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+  "public_id": "proj_7Kq2mXa9",
+  "name": "Marketing site",
+  "domain": "acme.com"
+}
+```
+
+The Widget answers on the domain and its subdomains. For a staging or preview site, send [`extra_origins`](/docs/api-reference/v2/project#extra-origins) and [`open_origins`](/docs/api-reference/v2/project#open-origins) too.
+
+## Install the Widget
+
+Put the `public_id` in the site's Embed. See [Install the Widget](/docs/widget/install/script-embed) for every framework.
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_7Kq2mXa9"
+  defer
+></script>
+```
+
+### Find the `id` from a `public_id`
+
+v2 never accepts a `public_id` as an `id`: a path given one answers `404`, and a filter matches nothing. List the Projects and match it:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/projects?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq -r '.data[] | select(.public_id == "proj_7Kq2mXa9") | .id'
+```
+
+With more than 100 Projects, follow `next_cursor`: see [Pagination](/docs/api-reference/pagination).
+
+## Create the Reviewer
+
+`project` and `name` are required. `send_invite: true`, which needs `email`, sends the Invite email with the creation.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6d0f2a4c-8e1b-4c3d-9f5a-7b9d1c3e5f7a" \
+  -d '{
+    "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Dana Whitfield",
+    "email": "dana@client.com",
+    "send_invite": true
+  }'
+```
+
+The response is `201` with the [Reviewer](/docs/api-reference/v2/reviewer), their `link` and the `invite` result:
+
+```json
+{
+  "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+  "name": "Dana Whitfield",
+  "email": "dana@client.com",
+  "link": "https://acme.com?ff_token=4f1c0b7e9a2d6c3e8b5a1f0d7c4e9b2a6d3f8c1e5b7a0d9c",
+  "invite": { "sent": true, "reason": null, "resets_at": null }
+}
+```
+
+An address already taken in the Project answers `409` `reviewer_email_taken`, with the holder in `reviewer`, `{ id, name, active }`. When `active` is `false`, restore that Reviewer instead. To look a Reviewer up first, filter the list: `GET /reviewers?project=<id>&email=dana@client.com&created_via=member,api,open_origin`.
+
+## The Invite email
+
+The Invite email sends the Reviewer their link. Without it, hand `link` over through your own channel. To send it later, or again:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e/invite \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Idempotency-Key: 1a3c5e7f-9b2d-4f6a-8c0e-2d4f6a8c0e1b"
+```
+
+It answers the Reviewer with `invite`, `{ sent, reason, resets_at }`. With the `Idempotency-Key`, a retry sends no second email. The same link cannot be sent twice within 24 hours: see [The `invite` result](/docs/api-reference/v2/reviewer#the-invite-result) for every refusal.
+
+## Issue a new link
+
+Replace a link that leaked. The previous link and every Feedback link of the Reviewer stop working at once, and their Feedback stays. With `send_invite: true`, the new link goes by Invite email, even within 24 hours of the previous one.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e/link \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "send_invite": true }'
+```
+
+If that email could never leave, because the Reviewer is deactivated, has no address or used the Stop link, the request answers `400` and the previous link keeps working.
+
+## Update a Reviewer
+
+`PATCH /reviewers/{id}` takes `name`, `email` and `active` as a JSON Merge Patch. It applies as a whole or not at all.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "name": "Dana W.", "email": "dana.w@client.com" }'
+```
+
+- `email` sets or changes the address, and `null` removes it.
+- `active: false` deactivates the Reviewer: their link and Feedback links stop working, no email reaches them, and their Feedback is kept. `active: true` restores everything, the same link included.
+
+## Delete a Reviewer
+
+The deletion is for good: it removes the Reviewer with all their Feedback, the Comments on it and every stored file, and publishes no Webhook event. The token needs both `reviewers:write` and `feedbacks:write`, or the request answers `403` `insufficient_scope`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/reviewers/3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e \
+  -X DELETE \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+It answers `204`. To see what it would remove, list the Reviewer's Feedback first with `GET /feedbacks?reviewer=<id>`.

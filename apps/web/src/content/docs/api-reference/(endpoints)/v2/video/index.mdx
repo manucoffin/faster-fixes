@@ -1,0 +1,41 @@
+---
+title: The Video object
+description: A Video is a file a Project shares with Reviewers, who give Feedback on its frames.
+---
+
+A Video still uploading is not listed.
+
+`feedbacks:read` reads it. The API does not write it.
+
+```json
+{
+  "id": "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f",
+  "title": "Launch teaser, cut 3",
+  "filename": "teaser-cut-3.mp4",
+  "duration_ms": 92000,
+  "width": 1920,
+  "height": 1080,
+  "annotations_open": true,
+  "open_feedback_count": 4,
+  "project": {
+    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Marketing site"
+  },
+  "created_at": "2026-11-03T14:20:00.000Z",
+  "updated_at": "2026-11-04T09:12:33.000Z"
+}
+```
+
+| Property              | Type              | Description                                                                             |
+| --------------------- | ----------------- | --------------------------------------------------------------------------------------- |
+| `id`                  | `string`          | The id of the Video, the `video_id` of its [Feedback](/docs/api-reference/v2/feedback). |
+| `title`               | `string`          | The title shown to Reviewers.                                                           |
+| `filename`            | `string`          | The name of the uploaded file.                                                          |
+| `duration_ms`         | `integer or null` | The length, in milliseconds. `null` when it was not read.                               |
+| `width`               | `integer or null` | The frame width, in pixels. `null` when it was not read.                                |
+| `height`              | `integer or null` | The frame height, in pixels. `null` when it was not read.                               |
+| `annotations_open`    | `boolean`         | Whether Reviewers may still give Feedback on the Video.                                 |
+| `open_feedback_count` | `integer`         | How many of its Feedback are `new` or `in_progress`.                                    |
+| `project`             | `object`          | The `id` and `name` of its [Project](/docs/api-reference/v2/project).                   |
+| `created_at`          | `string`          | ISO 8601, UTC.                                                                          |
+| `updated_at`          | `string`          | ISO 8601, UTC.                                                                          |

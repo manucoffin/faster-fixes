@@ -1,0 +1,35 @@
+---
+title: The Label object
+description: A Label is a named, coloured tag the team puts on Feedback.
+---
+
+Labels are one list per Organization, shared by every Project.
+
+`feedbacks:read` reads it. `feedbacks:write` creates, changes and deletes it, with a token that covers every Project.
+
+```json
+{
+  "id": "5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f",
+  "name": "Bug",
+  "color": "red",
+  "created_at": "2026-12-02T10:15:00.000Z",
+  "updated_at": "2026-12-02T10:15:00.000Z"
+}
+```
+
+| Property     | Type                                                                                   | Description                                          |
+| ------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `id`         | `string`                                                                               | The id a Feedback's `labels` takes.                  |
+| `name`       | `string`                                                                               | In the case it was given, unique whatever the case.  |
+| `color`      | `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `gray` | The colour of the Label.                             |
+| `created_at` | `string`                                                                               | ISO 8601, UTC.                                       |
+| `updated_at` | `string`                                                                               | ISO 8601, UTC. Moves on a rename or a recolour only. |
+
+## Limits
+
+- An Organization holds 100 Labels at most, on every Plan. The 101st answers `403` `limit_reached`.
+- A name another Label holds answers `409` `label_name_taken`, with that Label in `label`.
+- A token restricted to some Projects answers `403` `full_project_coverage_required` on a write. It still reads the Labels and puts them on the Feedback it covers.
+- Deleting a Label is final and removes it from every Feedback that carries it.
+
+See [Manage Labels](/docs/guides/triage-feedback#manage-labels).

@@ -1,0 +1,112 @@
+---
+title: Sync the Activity
+description: Read every change made to a Feedback, filter the list by date, and fetch what is new without missing an entry.
+---
+
+The [Activity](/docs/concepts/conversation#activity) records each change made to a Feedback, who made it and when. [`GET /activity`](/docs/api-reference/v2/activity/list-activity) reads it across every Project the token covers, newest first.
+
+It needs `feedbacks:read` and works on every Plan. See [the Activity entry object](/docs/api-reference/v2/activity) for the shape of an entry.
+
+## Read the history of one Feedback
+
+Send `feedback` with the id, and `sort=created_at` to read oldest first.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/activity?feedback=11111111-1111-4111-8111-111111111111&sort=created_at" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a",
+      "type": "feedback.status_changed",
+      "feedback_id": "11111111-1111-4111-8111-111111111111",
+      "project": {
+        "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+        "name": "Marketing site"
+      },
+      "actor": {
+        "type": "api",
+        "token": {
+          "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+          "name": "Release bot"
+        }
+      },
+      "changes": { "from": "new", "to": "resolved" },
+      "created_at": "2026-11-05T14:02:10.000Z"
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+A Feedback older than the release of the Activity has no `feedback.created` entry and no history of its earlier changes.
+
+## Filter by date
+
+`feedback`, `project`, `type`, `actor`, `created_after`, `created_before` and `sort` narrow and order the list. A filter takes one value, or several separated by commas that match any of them, and several filters must all match. See [Pagination](/docs/api-reference/pagination#filters).
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/activity?type=feedback.status_changed&created_after=2026-11-01T23:59:59.999Z&created_before=2026-11-09T00:00:00Z" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+Both dates are excluded, so this reads from Monday, November 2, to Sunday, November 8, included. A date with an offset or without a time, such as `2026-11-02`, answers `400`.
+
+## Fetch what is new
+
+A scheduled job should not rely on the newest `created_at` alone: entries written together share an instant, and an entry can become visible shortly after a later one. To miss none:
+
+1. Read with `sort=created_at` and `created_after` set one minute before the newest `created_at` already processed.
+2. Follow `next_cursor` to the last page.
+3. Skip the ids already processed.
+
+```js
+const ONE_MINUTE = 60_000;
+
+// `state` is what the last run kept: `newest`, the newest `created_at` seen,
+// and `seen`, the ids processed in the minute before it.
+async function fetchNewEntries(state) {
+  const since = new Date(Date.parse(state.newest) - ONE_MINUTE).toISOString();
+  const entries = [];
+  let cursor = null;
+
+  do {
+    const url = new URL("https://www.faster-fixes.com/api/v2/activity");
+    url.searchParams.set("sort", "created_at");
+    url.searchParams.set("created_after", since);
+    if (cursor) url.searchParams.set("cursor", cursor);
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${process.env.FASTER_FIXES_TOKEN}` },
+    });
+    const page = await response.json();
+    entries.push(...page.data.filter((entry) => !state.seen.has(entry.id)));
+    cursor = page.next_cursor;
+  } while (cursor);
+
+  return entries;
+}
+```
+
+Keep the ids of the last minute along with the newest `created_at`. Each page counts as one request against the [rate limits](/docs/api-reference/rate-limits).
+
+## The Activity or Webhook events
+
+|           | Activity                                                        | [Webhook events](/docs/webhooks/events)               |
+| --------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| How       | You read it, when you choose.                                   | Faster Fixes sends it to your endpoint as it happens. |
+| What      | Every recorded change, including Issue links and removed files. | The published changes: four event types.              |
+| From when | Its release, whatever you registered.                           | The moment an endpoint is registered.                 |
+| Plans     | Every Plan.                                                     | Pro and Agency.                                       |
+| Comments  | A deleted Comment only.                                         | `comment.created` for every Comment posted.           |
+
+`feedback.created` and `feedback.status_changed` match the [Webhook event types](/docs/webhooks/events#event-types) of the same name. To read the Comments posted or edited, see [Reply to Reviewers](/docs/guides/reply-to-reviewers).
+
+## A Feedback or Project out of reach
+
+Unlike `project` on the other lists, a `feedback` or a `project` that the token does not cover answers `404` `not_found`, even beside values it covers. A deleted one, an unknown one and one of another Organization answer the same. An empty list therefore always means that nothing happened.
+
+The entries of a deleted Feedback are deleted with it.

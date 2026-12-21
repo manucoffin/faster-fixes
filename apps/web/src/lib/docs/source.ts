@@ -32,15 +32,31 @@ function referencePageName(
  * v2 operation generated from the versioned OpenAPI copy, grouped by tag under
  * the API reference (`page.type === "openapi"`).
  */
+const ENDPOINTS_DIR = "api-reference/(endpoints)/v2";
+
+const endpoints = await openapi.staticSource({
+  baseDir: ENDPOINTS_DIR,
+  groupBy: "tag",
+  meta: true,
+  name: referencePageName,
+});
+
+// The generated `meta.json` of a tag folder lists its operations only, so the
+// hand-written page of the object, `index.mdx`, would be left out of the group.
+const endpointFiles = endpoints.files.map(
+  (file): (typeof endpoints.files)[number] =>
+    file.type === "meta" && file.path !== `${ENDPOINTS_DIR}/meta.json`
+      ? {
+          ...file,
+          data: { ...file.data, pages: ["index", ...(file.data.pages ?? [])] },
+        }
+      : file,
+);
+
 export const source = loader(
   {
     docs: docs.toFumadocsSource(),
-    openapi: await openapi.staticSource({
-      baseDir: "api-reference/(endpoints)/v2",
-      groupBy: "tag",
-      meta: true,
-      name: referencePageName,
-    }),
+    openapi: { ...endpoints, files: endpointFiles },
   },
   {
     baseUrl: "/docs",

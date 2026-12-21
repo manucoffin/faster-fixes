@@ -1,0 +1,11 @@
+{
+  "title": "API guides",
+  "pages": [
+    "import-feedback",
+    "triage-feedback",
+    "reply-to-reviewers",
+    "upload-attachments",
+    "sync-the-activity",
+    "onboard-a-client"
+  ]
+}

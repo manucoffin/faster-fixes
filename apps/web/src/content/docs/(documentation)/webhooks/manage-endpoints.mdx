@@ -1,0 +1,132 @@
+---
+title: Manage endpoints through the API
+description: Create, edit, disable and test Webhook endpoints, rotate their Signing secret and redeliver failed Deliveries from a script.
+---
+
+Everything the dashboard does to a Webhook endpoint, a script can do through [API v2](/docs/api-reference/overview). The token needs `webhooks:write` and must cover every Project. For the receiver itself, see the [Overview](/docs/webhooks/overview).
+
+## Create an endpoint
+
+`url`, `event_types` and `projects` are required. `projects` is `null` for every Project of the Organization, future ones included, or a list of Project `id`s.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/webhook_endpoints \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 4f2a8c1e-6b3d-4e7a-9c5f-1d8b2e6a0c3f" \
+  -d '{
+    "url": "https://hooks.example.com/faster-fixes",
+    "description": "Mirrors Feedback into the release tracker.",
+    "event_types": ["feedback.created", "comment.created"],
+    "projects": null
+  }'
+```
+
+The answer is `201` with the [Webhook endpoint](/docs/api-reference/v2/webhook-endpoints) and its `signing_secret`:
+
+```json
+{
+  "id": "8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e",
+  "url": "https://hooks.example.com/faster-fixes",
+  "payload_version": 2,
+  "disabled": false,
+  "signing_secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+}
+```
+
+Store the secret with your receiver to [verify signatures](/docs/webhooks/verify-signatures). With the [`Idempotency-Key`](/docs/api-reference/idempotency), a retry returns the same endpoint and secret.
+
+On the cloud, a URL must be `https`, carry no username or password, and reach a public address. A refused URL answers `400` `validation_failed` with `invalid_url`, `https_required`, `url_credentials_refused` or `private_address` on `#/url`.
+
+## Edit an endpoint
+
+`PATCH` takes a JSON Merge Patch of `url`, `description`, `event_types`, `projects` and `disabled`. `event_types` and `projects` replace the stored list.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{ "event_types": ["feedback.created", "feedback.updated", "comment.created"] }'
+```
+
+## Disable and enable
+
+Send `{ "disabled": true }` to the same `PATCH` to pause the endpoint, and `{ "disabled": false }` to resume it. Sending the value it already has succeeds, so a deployment script can send it every time.
+
+While Disabled, the endpoint receives no Webhook event, and none is sent later for that time. Its unfinished Deliveries fail. To bring back an endpoint disabled for failing, see [Disabled endpoints](/docs/webhooks/troubleshooting#disabled-endpoints).
+
+## Delete an endpoint
+
+`DELETE /webhook_endpoints/{id}` answers `204`. The endpoint goes for good with its Signing secrets, Deliveries and Attempts.
+
+## Rotate the Signing secret
+
+`POST .../signing_secret/rotate` takes no body. To read the current secret instead, `GET .../signing_secret` answers the same shape.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e/signing_secret/rotate \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Idempotency-Key: 9b3e7d1a-2c4f-4a6e-8b0d-5f7a9c1e3b5d"
+```
+
+```json
+{
+  "signing_secret": "whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oD",
+  "previous_expires_at": "2026-12-17T10:00:00.000Z"
+}
+```
+
+- For 24 hours, until `previous_expires_at`, each request carries a signature per valid secret, so your receiver accepts it before and after you deploy the new value.
+- Rotating again during that overlap drops the oldest secret at once.
+- To close a leak without waiting, `DELETE .../signing_secret/previous` expires the previous secret. It answers `204`, or `404` when no overlap is open.
+
+## Send a test event
+
+`type` chooses one of the endpoint's `event_types`. Left out, the first of them is sent.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e/test \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "type": "comment.created" }'
+```
+
+The answer waits for the one Attempt, 10 seconds at most, and is `200` whatever your receiver answered. It is the test Delivery with its `payload` and `attempts`: as a smoke test, fail the pipeline unless `attempts[0].response_status` is a `2xx`.
+
+A test works on a Disabled endpoint, is never retried and never changes the endpoint's health. See [Test events](/docs/webhooks/events#test-events) for what the body holds.
+
+## Monitor failed Deliveries
+
+List an endpoint's Deliveries, newest first, filtered by `status`: one or several among `pending`, `retrying`, `succeeded` and `failed`. `webhooks:read` is enough.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e/deliveries?status=failed,retrying" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+[`GET .../deliveries/{delivery_id}`](/docs/api-reference/v2/webhook-endpoints/get-webhook-delivery) adds the `payload` and every Attempt, with `failure_reason` and the first kilobyte of your server's `response_body`. See [Attempt errors](/docs/webhooks/troubleshooting#attempt-errors) for the fix to each.
+
+## Redeliver
+
+Once your receiver is fixed, send a Delivery again:
+
+```bash
+curl https://www.faster-fixes.com/api/v2/webhook_endpoints/8c1e4a2b-6d3f-4b5a-9e7c-1f2a3b4c5d6e/deliveries/5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0b2d/redeliver \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+It makes one manual Attempt at once, with the same event `id` and body, and answers `200` with the Delivery's detail whatever your receiver answered: read the last of `attempts`. A Delivery that cannot be sent again answers `409`:
+
+| `code`                      | Why                                                             |
+| --------------------------- | --------------------------------------------------------------- |
+| `delivery_pending`          | It has not made its first Attempt yet.                          |
+| `test_delivery`             | A test is never sent again. Send another test event instead.    |
+| `payload_deleted`           | Its payload was deleted with its Feedback, Reviewer or Project. |
+| `webhook_endpoint_disabled` | The endpoint is Disabled. Enable it first.                      |
+
+A Plan without webhooks refuses most of these requests: see [Plans and configuration](/docs/api-reference/v2/webhook-endpoints#plans-and-configuration).

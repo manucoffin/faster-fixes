@@ -1,0 +1,73 @@
+---
+title: The Reviewer object
+description: A Reviewer is a person at your client who gives Feedback through the Widget.
+---
+
+A Reviewer has no account: they reach the Widget through their Reviewer link. `reviewers:read` reads it, `reviewers:write` writes it and adds `link`. Deleting also needs `feedbacks:write`.
+
+```json
+{
+  "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+  "project": {
+    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Marketing site"
+  },
+  "name": "Dana Whitfield",
+  "email": "dana@client.com",
+  "active": true,
+  "receives_emails": true,
+  "created_via": "api",
+  "video": null,
+  "link": "https://acme.com?ff_token=4f1c0b7e9a2d6c3e8b5a1f0d7c4e9b2a6d3f8c1e5b7a0d9c",
+  "invited_at": "2026-11-02T16:45:10.000Z",
+  "created_at": "2026-10-20T09:00:00.000Z",
+  "updated_at": "2026-11-02T16:45:10.000Z"
+}
+```
+
+| Property          | Type                                              | Description                                                                                         |
+| ----------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `id`              | `string`                                          | The Reviewer's id.                                                                                  |
+| `project`         | `object`                                          | The [Project](/docs/api-reference/v2/project) the Reviewer belongs to, `{ id, name }`.              |
+| `name`            | `string`                                          | The Reviewer's name. Several Reviewers may share one.                                               |
+| `email`           | `string or null`                                  | The address emails are sent to, in lower case. One per Widget Reviewer of a Project.                |
+| `active`          | `boolean`                                         | Whether the Reviewer can give Feedback. Deactivated, their link and Feedback links stop working.    |
+| `receives_emails` | `boolean`                                         | Whether an email can reach them: active, with an address that did not use the Stop link.            |
+| `created_via`     | `member`, `api`, `open_origin`, `video`, `import` | Where the Reviewer came from. See [Values of `created_via`](#values-of-created_via).                |
+| `video`           | `object or null`                                  | The [Video](/docs/api-reference/v2/video) of a `video` Reviewer, `{ id, title }`. `null` otherwise. |
+| `link`            | `string or null`                                  | The Reviewer link, a secret that gives Feedback as this Reviewer.                                   |
+| `invited_at`      | `string or null`                                  | When an Invite email was last requested, ISO 8601, UTC.                                             |
+| `created_at`      | `string`                                          | ISO 8601, UTC.                                                                                      |
+| `updated_at`      | `string`                                          | ISO 8601, UTC.                                                                                      |
+
+`link` is `null` for a token without `reviewers:write`, for a `video` or `import` Reviewer, and when the link cannot be rebuilt: [issue a new one](/docs/api-reference/v2/reviewer/create-reviewer-link) then.
+
+## Values of `created_via`
+
+| `created_via` | The Reviewer was created by                                        |
+| ------------- | ------------------------------------------------------------------ |
+| `member`      | A Member, in the dashboard.                                        |
+| `api`         | An API token.                                                      |
+| `open_origin` | A visit to an [Open origin](/docs/concepts/open-origins).          |
+| `video`       | A name claimed on a Video's Share link.                            |
+| `import`      | An import of Feedback. Each Project has at most one such Reviewer. |
+
+A `video` or `import` Reviewer has no Reviewer link, and their `name` and `email` cannot be set: `400` `reviewer_not_editable`. Only `active`, and `email: null` on a `video` Reviewer, are accepted.
+
+## The `invite` result
+
+Creating a Reviewer, issuing a new link and sending the Invite email answer the Reviewer with an `invite` field, `{ sent, reason, resets_at }`, or `null` when no email was asked. When a ceiling stops the email, the action is still done: `sent` is `false`, `reason` is `invite_email_ceiling_reached` or `email_ceiling_reached`, and `resets_at` says when it resets.
+
+Any other reason refuses the request:
+
+| Status | `code`                         | When                                                                                |
+| ------ | ------------------------------ | ----------------------------------------------------------------------------------- |
+| `400`  | `reviewer_has_no_link`         | The Reviewer is a `video` or `import` one.                                          |
+| `400`  | `reviewer_inactive`            | The Reviewer is deactivated.                                                        |
+| `400`  | `reviewer_has_no_email`        | The Reviewer has no address.                                                        |
+| `400`  | `reviewer_emails_stopped`      | The address used the Stop link.                                                     |
+| `400`  | `reviewer_link_unavailable`    | The link cannot be rebuilt. Issue a new link with `send_invite: true`. Invite only. |
+| `429`  | `invite_recently_sent`         | The same link went to this Reviewer less than 24 hours ago. Invite only.            |
+| `429`  | `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling. Invite only.                     |
+
+Both `429` carry `retry_after` and the `Retry-After` header. See [Rate limits](/docs/api-reference/rate-limits#the-invite-email-through-the-api).

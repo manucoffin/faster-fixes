@@ -1,0 +1,28 @@
+---
+title: The API token object
+description: The API token a request authenticates with, its scopes, its Project coverage and its expiry.
+---
+
+The [API token](/docs/concepts/api-tokens) the request authenticates with, so a tool can check what it may do before it tries. The secret is never returned.
+
+Any token can read it, whatever its scopes. Nothing creates, edits or revokes a token through the API.
+
+```json
+{
+  "id": "5b0e7f9e-3c1a-4d6b-9f7e-2a8c1d4e6f00",
+  "name": "Release bot",
+  "scopes": ["feedbacks:read", "feedbacks:write"],
+  "projects": ["9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f"],
+  "expires_at": "2027-03-01T09:30:00.000Z",
+  "created_at": "2026-12-01T09:30:00.000Z"
+}
+```
+
+| Property     | Type             | Description                                                                          |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------ |
+| `id`         | `string`         | The id of the token.                                                                 |
+| `name`       | `string`         | The name given to the token.                                                         |
+| `scopes`     | `array`          | What the token may do. See [Scopes](/docs/api-reference/authentication#scopes).      |
+| `projects`   | `array or null`  | The ids of the Projects it reaches. `null` for every Project, future ones included.  |
+| `expires_at` | `string or null` | ISO 8601, UTC. `null` when it never expires. Past this date the token answers `401`. |
+| `created_at` | `string`         | ISO 8601, UTC.                                                                       |

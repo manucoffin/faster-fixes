@@ -1,0 +1,78 @@
+---
+title: The Activity entry object
+description: One change made to a Feedback, with what changed, who made it and when.
+---
+
+An Activity entry records one change made to a Feedback: its creation, a Status, an assignee, a Label, an Issue link, a removed file. Entries are read-only and never edited.
+
+Reading needs `feedbacks:read`, on every Plan.
+
+```json
+{
+  "id": "5b7d9f1a-3c5e-4a7c-9e1b-6d8f0a2c4e6a",
+  "type": "feedback.status_changed",
+  "feedback_id": "11111111-1111-4111-8111-111111111111",
+  "project": {
+    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Marketing site"
+  },
+  "actor": {
+    "type": "user",
+    "user": {
+      "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      "name": "Alex Martin"
+    },
+    "client": { "name": "Claude Code" }
+  },
+  "changes": { "from": "new", "to": "resolved" },
+  "created_at": "2026-11-05T14:02:10.000Z"
+}
+```
+
+| Property      | Type            | Description                                                           |
+| ------------- | --------------- | --------------------------------------------------------------------- |
+| `id`          | `string`        | Stable: use it to process an entry once.                              |
+| `type`        | `string`        | What changed. One of the [entry types](#entry-types).                 |
+| `feedback_id` | `string`        | The Feedback the change was made to.                                  |
+| `project`     | `object`        | The `id` and `name` of its [Project](/docs/api-reference/v2/project). |
+| `actor`       | [Actor](#actor) | Who or what made the change.                                          |
+| `changes`     | `object`        | What changed. Its shape depends on `type`.                            |
+| `created_at`  | `string`        | When the change was made. ISO 8601, UTC.                              |
+
+## Entry types
+
+| `type`                        | When                                                       | `changes`                                                              |
+| ----------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `feedback.created`            | A Feedback was created.                                    | `{ origin }`: `widget`, `video`, `import` or `api`.                    |
+| `feedback.status_changed`     | The Status changed.                                        | `{ from, to }`: `new`, `in_progress`, `resolved` or `archived`.        |
+| `feedback.assignee_changed`   | The assignee changed.                                      | `{ from, to }`, each `{ id, name }` of a Member, or `null` for nobody. |
+| `feedback.priority_changed`   | The Priority changed.                                      | `{ from, to }`: `urgent`, `high`, `medium`, `low` or `null`.           |
+| `feedback.due_date_changed`   | The due date changed.                                      | `{ from, to }`: `YYYY-MM-DD` or `null`.                                |
+| `feedback.labels_changed`     | Labels were added or removed.                              | `{ added, removed }`, two arrays of `{ id, name }`.                    |
+| `feedback.description_edited` | The description was edited.                                | Empty. Read the Feedback for the new one.                              |
+| `feedback.issue_link_created` | The Feedback was linked to an Issue of a Tracker.          | `{ tracker, issue }`, with `issue` as `{ key, url }`.                  |
+| `feedback.issue_link_removed` | The link to an Issue was removed.                          | `{ tracker, issue }`, with `issue` as `{ key, url }`.                  |
+| `feedback.recording_removed`  | The Recording of the Feedback was removed.                 | Empty.                                                                 |
+| `feedback.attachment_removed` | An Attachment was removed.                                 | `{ filename, parent }`, with `parent` as `feedback` or `comment`.      |
+| `feedback.comment_deleted`    | A Comment was deleted. Its text is never returned.         | `{ visibility, author }`, with `author` an [Actor](#actor).            |
+| `feedback.reply_not_needed`   | A Member chose that the Reviewer's message needs no reply. | Empty.                                                                 |
+
+- `tracker` is `github`, `linear`, `jira` or `trello`.
+- A change made at once to several fields writes one entry per field, each with the same `created_at`.
+- The values given when a Feedback is created or imported write no entry of their own.
+- Ignore a `type` you do not know: more may be added.
+
+## Actor
+
+`actor` uses the shape a Comment's `author` and a [Webhook event](/docs/webhooks/events#actor) use.
+
+| `type`     | Who                                                                                        | Other properties                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `user`     | A Member, in the dashboard or through an [MCP connection](/docs/concepts/mcp-connections). | `user`: `{ id, name }`. `client`: `{ name }` of the MCP client, `null` in the dashboard. |
+| `reviewer` | The Reviewer of the Feedback.                                                              | `reviewer`: `{ id, name }`.                                                              |
+| `api`      | A caller of the API, by its token.                                                         | `token`: `{ id, name }`.                                                                 |
+| `tracker`  | A Tracker sync.                                                                            | `tracker`: `github`, `linear`, `jira` or `trello`.                                       |
+| `system`   | Faster Fixes itself.                                                                       | None.                                                                                    |
+
+- Once the User, the Reviewer or the API token is deleted, its `id` is `null` and `name` is the name kept when the change was made.
+- The `id` of a `user` is a User id. The `id` of an assignee in `feedback.assignee_changed` is a Member id, the value `assignee` takes on a Feedback: match it with [`GET /members`](/docs/api-reference/v2/member/list-members).

@@ -1,0 +1,72 @@
+---
+title: The Project object
+description: A Project is one website your Organization collects Feedback on.
+---
+
+`projects:read` reads it, `projects:write` creates, updates and deletes it.
+
+```json
+{
+  "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+  "public_id": "proj_7Kq2mXa9",
+  "name": "Marketing site",
+  "domain": "acme.com",
+  "extra_origins": ["staging-agency.com", "mysite-*.vercel.app"],
+  "open_origins": ["mysite-git-*.vercel.app"],
+  "widget_enabled": true,
+  "shared_review": true,
+  "notify_reviewer_on_reply": true,
+  "notify_reviewer_on_resolved": false,
+  "created_at": "2026-09-14T08:00:00.000Z",
+  "updated_at": "2026-11-02T16:45:10.000Z"
+}
+```
+
+| Property                      | Type      | Description                                                                                             |
+| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| `id`                          | `string`  | The id every v2 operation takes, as `project` in a filter or `{id}` in a path.                          |
+| `public_id`                   | `string`  | The public ID of the Widget's Embed, and of v1. Never accepted as `id`.                                 |
+| `name`                        | `string`  | The Project's name.                                                                                     |
+| `domain`                      | `string`  | The site the Widget is installed on, normalised: lower case, no scheme, `www.`, port or path.           |
+| `extra_origins`               | `array`   | Other hosts of the same website where the Widget answers. See [Extra origins](#extra-origins).          |
+| `open_origins`                | `array`   | Allowed origins where anyone gives Feedback without a Reviewer link. See [Open origins](#open-origins). |
+| `widget_enabled`              | `boolean` | Whether the Widget collects Feedback on the site. Default `true`.                                       |
+| `shared_review`               | `boolean` | Whether a Reviewer sees the Feedback of the other Reviewers. Default `true`.                            |
+| `notify_reviewer_on_reply`    | `boolean` | Whether a Reply of the team emails the Feedback's Reviewer. Default `true`.                             |
+| `notify_reviewer_on_resolved` | `boolean` | Whether a Feedback becoming `resolved` emails its Reviewer. Default `false`.                            |
+| `created_at`                  | `string`  | ISO 8601, UTC.                                                                                          |
+| `updated_at`                  | `string`  | ISO 8601, UTC.                                                                                          |
+
+- A token restricted to chosen Projects cannot create one: `403` `full_project_coverage_required`. See [Project coverage](/docs/api-reference/authentication#project-coverage).
+- On the cloud, creating a Project past the Plan's ceiling answers `403` `plan_limit_reached` with `resource: "projects"`. `GET /organization` returns the ceiling as `projects`, `{ limit, used }`.
+- A new `domain` keeps the `public_id`, the Feedback and the Reviewers, and each Reviewer link follows it. The stored lists are checked against the new domain: send the corrected list in the same request.
+- Deleting a Project is for good. It removes its Feedback, Comments, Attachments, Videos and Reviewers, and publishes no Webhook event.
+
+## Extra origins
+
+`extra_origins` holds at most 3 entries. Each is a host, or a pattern with one `*`, as in `mysite-*.vercel.app`. See [Preview and staging sites](/docs/concepts/preview-and-staging-sites) for the pattern rules.
+
+- The list sent replaces the stored one whole. `[]` empties it.
+- Entries are stored normalised like the domain, and duplicates are dropped.
+- Removing an entry stops the Widget there from the next request. The Open origins it covered stay in their list and open nothing.
+
+### Refused entries
+
+A faulty list, of Extra origins or of Open origins, answers `400` `validation_failed` and writes nothing. `errors` points at each faulty entry by its index, such as `#/extra_origins/1`:
+
+| `code`                    | When                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `invalid_host`            | Not a host, or more than one `*`. An IP address, a single label and `localhost` are refused too.                      |
+| `wildcard_too_broad`      | The `*` is in the public suffix, as in `mysite.*`, or leaves nothing literal directly under it, as in `*.vercel.app`. |
+| `covered_by_domain`       | The `domain` or one of its subdomains already covers it.                                                              |
+| `too_big`                 | The first entry past the ceiling of 3.                                                                                |
+| `outside_allowed_origins` | An Open origin that is not inside the Allowed origins of the resulting Project.                                       |
+
+## Open origins
+
+`open_origins` is written, normalised and replaced like `extra_origins`. `[]` closes everything at once. See [Open origins](/docs/concepts/open-origins) for the rules.
+
+- Each entry must fall inside the Allowed origins: the `domain` covers it, or one Extra origin matches every host it matches.
+- Subdomains are not implied: `acme.com` does not open `app.acme.com`.
+- A Project holds no Open origin on Free, 3 on Pro and 10 on Agency. A [self-hosted instance](/docs/self-hosting) has no ceiling. `GET /organization` returns it as `open_origins_per_project`, `{ limit }`.
+- A list is refused only when it adds an entry that is not already stored: `403` `plan_feature_unavailable` on Free, `403` `plan_limit_reached` with `resource: "open_origins"` past the ceiling. Validation is reported first.

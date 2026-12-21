@@ -1,0 +1,121 @@
+---
+title: Upload Attachments
+description: Upload a file in three steps, attach it to a Comment or an imported Feedback, read it and remove it.
+---
+
+An [Attachment](/docs/api-reference/v2/attachments) is a file added to a Feedback or to a Comment. You upload it first, then name its id when you create the Comment or import the Feedback.
+
+## Scopes
+
+Uploading needs `feedbacks:write` or `comments:write`. A token holding only the legacy `feedbacks:create` cannot upload. Reading and removing follow the parent:
+
+| Attachment of | Read                       | Remove                     |
+| ------------- | -------------------------- | -------------------------- |
+| A Feedback    | `feedbacks:read`           | `feedbacks:write`          |
+| A Comment     | `comments:read`            | `comments:write`           |
+| Nothing yet   | The token that uploaded it | The token that uploaded it |
+
+The Feedback must be in a Project the token covers. Every other case answers `404`.
+
+## Upload a file
+
+### 1. Declare the file
+
+Send the name, the type and the size to [`POST /attachments`](/docs/api-reference/v2/attachments/create-attachment). See [Types and sizes](/docs/api-reference/v2/attachments#types-and-sizes) for what is accepted.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/attachments \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 7d3e9a1c-5b2f-4c8d-9e6a-1f4b7c0d3e2a" \
+  -d '{ "filename": "test-report.txt", "content_type": "text/plain", "size": 18204 }'
+```
+
+The response is `201` with the Attachment in the `uploading` state and its `upload_url`:
+
+```json
+{
+  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+  "filename": "test-report.txt",
+  "content_type": "text/plain",
+  "size": 18204,
+  "status": "uploading",
+  "upload_url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+  "upload_url_expires_at": "2026-12-15T10:15:00.000Z"
+}
+```
+
+The response is shortened here. When [Attachment storage](/docs/api-reference/v2/attachments#attachment-storage) has no room, the call answers `403` `plan_limit_reached`.
+
+### 2. Send the bytes
+
+The upload URL works for 15 minutes and takes one `PUT` whose `Content-Type` and `Content-Length` are exactly the declared ones. It sends no `Authorization` header.
+
+```bash
+curl "$UPLOAD_URL" \
+  -X PUT \
+  -H "Content-Type: text/plain" \
+  --data-binary @test-report.txt
+```
+
+### 3. Complete the upload
+
+```bash
+curl https://www.faster-fixes.com/api/v2/attachments/8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f/complete \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+[Completing](/docs/api-reference/v2/attachments/complete-attachment) answers `200` with the Attachment, now `ready`. It answers `409` `attachment_not_uploaded` when no file was sent yet, and `400` `attachment_type_mismatch` when the content does not match the declared type: the file and the Attachment are then deleted.
+
+Send an [`Idempotency-Key`](/docs/api-reference/idempotency) on both `POST` so that a retry does not create a second Attachment. An Attachment that is never attached is removed 24 hours after its creation.
+
+## Attach to a Comment
+
+Name the `ready` Attachments in `attachments` when you [create a Comment](/docs/api-reference/v2/comments/create-comment). Only the token that uploaded an Attachment can attach it, and it attaches once. A Comment that carries at least one Attachment may have no `body`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111/comments \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "attachments": ["8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f"] }'
+```
+
+Each id is checked before anything is stored. When one fails, nothing is stored and `errors` points at it, for example `#/attachments/1`:
+
+| Field error `code`            | When                                                                |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `attachment_not_found`        | The id is unknown, or another caller uploaded it.                   |
+| `attachment_not_ready`        | The upload was not completed.                                       |
+| `attachment_already_attached` | The Attachment belongs to another parent, or the id is named twice. |
+
+To change the Attachments of an existing Comment, send the whole list to [`PATCH /feedbacks/{id}/comments/{comment_id}`](/docs/api-reference/v2/comments/update-comment): Attachments left out are deleted for good.
+
+## Attach to an imported Feedback
+
+[`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch) accepts `attachments` on each item, with the same rules and the same field errors, each pointing into its item (`#/items/2/attachments/0`). An id may appear once in the whole batch. An item that carries an Attachment may have an empty `description`. See [Import Feedback](/docs/guides/import-feedback).
+
+Nothing is added to a Feedback after it was submitted: `PATCH /feedbacks/{id}` does not accept `attachments`.
+
+## Read
+
+Every read of a Feedback or a Comment carries its `attachments`, each with a signed `url` and its `url_expires_at`. The URL works for 5 minutes and always downloads the file. [`GET /attachments/{id}`](/docs/api-reference/v2/attachments/get-attachment) returns one Attachment with a fresh URL.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/attachments/8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+## Remove
+
+[`DELETE /attachments/{id}`](/docs/api-reference/v2/attachments/delete-attachment) removes one Attachment for good and answers `204`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/attachments/8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f \
+  -X DELETE \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+The last Attachment of a Comment with no body cannot be removed alone: the call answers `409` `comment_would_be_empty`, and you delete the Comment instead. Deleting a Comment or a Feedback deletes its Attachments with it.
