@@ -16,6 +16,10 @@ import { notFound } from "next/navigation";
 import { OpenAPIPage } from "./_components/openapi-page.client";
 import { docsHowToSchemas } from "./_features/docs-how-to-schemas";
 
+// Fumadocs has no option to drop the line under the previous and next titles:
+// without a description it falls back to "Previous Page" and "Next Page".
+const TITLE_ONLY_FOOTER = { className: "[&>a>p]:hidden" };
+
 export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
   const { slug } = await params;
   const page = source.getPage(slug);
@@ -23,7 +27,7 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
 
   if (page.type === "openapi") {
     return (
-      <DocsPage full>
+      <DocsPage full footer={TITLE_ONLY_FOOTER}>
         <DocsTitle>{page.data.title}</DocsTitle>
         {/* The operation's description opens the generated page itself. */}
         <DocsBody className="pb-12">
@@ -38,7 +42,11 @@ export default async function Page({ params }: PageProps<"/docs/[[...slug]]">) {
   const howTo = docsHowToSchemas[slugKey];
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      footer={TITLE_ONLY_FOOTER}
+    >
       <div className="flex items-center justify-between gap-4">
         <DocsTitle className="mb-0">{page.data.title}</DocsTitle>
         {page.slugs.length > 0 && (
