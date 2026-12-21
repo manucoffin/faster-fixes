@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type BoardFilters,
+  countAwaitingReply,
   listBoardFilterChips,
   matchesBoardFilters,
   NO_BOARD_FILTERS,
@@ -341,5 +342,32 @@ describe("toggleInList", () => {
   it("adds a missing value and removes a present one", () => {
     expect(toggleInList(["a"], "b")).toEqual(["a", "b"]);
     expect(toggleInList(["a", "b"], "a")).toEqual(["b"]);
+  });
+});
+
+describe("countAwaitingReply", () => {
+  const since = new Date("2026-12-15T12:00:00Z");
+  const items = [
+    feedback({ awaitingReplySince: since, priority: "urgent" }),
+    feedback({ awaitingReplySince: since, status: "in_progress" }),
+    feedback({ awaitingReplySince: since, status: "archived" }),
+    feedback(),
+  ];
+
+  it("counts the same whether or not its own filter is on", () => {
+    expect(countAwaitingReply(items, filters({}), context)).toBe(2);
+    expect(
+      countAwaitingReply(
+        items,
+        filters({ isAwaitingReplyOnly: true }),
+        context,
+      ),
+    ).toBe(2);
+  });
+
+  it("counts under the other filters", () => {
+    expect(
+      countAwaitingReply(items, filters({ priorities: ["urgent"] }), context),
+    ).toBe(1);
   });
 });

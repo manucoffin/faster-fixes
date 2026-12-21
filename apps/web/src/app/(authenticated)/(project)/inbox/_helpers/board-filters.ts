@@ -218,6 +218,27 @@ export function matchesBoardFilters(
   return filters.labelIds.every((id) => itemLabelIds.includes(id));
 }
 
+/**
+ * How many Feedback the Awaiting reply filter keeps under the other filters.
+ * The count ignores whether that filter is on, so it holds still while its
+ * switch toggles; Archived Feedback are left to the Archive tab.
+ */
+export function countAwaitingReply(
+  items: BoardFilterItem[],
+  filters: BoardFilters,
+  context: BoardFilterContext,
+) {
+  return items.filter(
+    (item) =>
+      item.status !== "archived" &&
+      matchesBoardFilters(
+        item,
+        { ...filters, isAwaitingReplyOnly: true },
+        context,
+      ),
+  ).length;
+}
+
 export type BoardFilterChip = {
   key: string;
   field: string;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActiveProject } from "@/app/_domains/project/active-project/active-project-provider.client";
+import { toLocalCalendarDay } from "@/app/_domains/feedback/_helpers/feedback-due-date";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +26,9 @@ import {
   BOARD_SORTS,
   DEFAULT_BOARD_SORT,
 } from "../_helpers/board-column-order";
+import { countAwaitingReply } from "../_helpers/board-filters";
 import {
+  matchesBoardSource,
   parseBoardSource,
   serializeBoardSource,
 } from "../_helpers/board-source";
@@ -63,6 +66,16 @@ export function InboxTabs() {
   const feedbackQuery = useQuery(
     trpc.authenticated.projects.feedback.list.queryOptions({ projectId }),
   );
+  const awaitingReplyCount = feedbackQuery.data
+    ? countAwaitingReply(
+        feedbackQuery.data.filter((f) => matchesBoardSource(f, source)),
+        boardFilters.filters,
+        {
+          today: toLocalCalendarDay(new Date()),
+          currentMemberId: boardFilters.currentMemberId,
+        },
+      )
+    : null;
   // The sidebar badge reads the same count, so the dot costs no extra request.
   const toHandleCountQuery = useQuery(
     trpc.authenticated.projects.feedback.countToHandle.queryOptions({
@@ -127,6 +140,7 @@ export function InboxTabs() {
               sort={sort}
               onSortChange={setSort}
               boardFilters={boardFilters}
+              awaitingReplyCount={awaitingReplyCount}
             />
           )}
         </div>

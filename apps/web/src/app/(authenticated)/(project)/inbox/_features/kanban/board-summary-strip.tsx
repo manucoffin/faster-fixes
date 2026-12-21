@@ -1,9 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
-import { Reply } from "lucide-react";
-import { formatAwaitingReplyWait } from "../../_helpers/awaiting-reply-wait";
 import {
-  type AwaitingReplySummary,
   getBoardSummary,
   WAITING_THRESHOLD_DAYS,
 } from "../../_helpers/board-summary";
@@ -13,9 +10,6 @@ import { ColumnSelectCheckbox } from "./column-select-checkbox.client";
 type BoardSummaryStripProps = {
   columns: readonly { id: string; title: string }[];
   feedback: ListFeedbackOutput;
-  awaitingReply: AwaitingReplySummary;
-  isAwaitingReplyOnly: boolean;
-  onAwaitingReplyOnlyChange: (isAwaitingReplyOnly: boolean) => void;
   selectedIds: Set<string>;
   onToggleSelectAll: (columnId: string, itemIds: string[]) => void;
 };
@@ -23,9 +17,6 @@ type BoardSummaryStripProps = {
 export function BoardSummaryStrip({
   columns,
   feedback,
-  awaitingReply,
-  isAwaitingReplyOnly,
-  onAwaitingReplyOnlyChange,
   selectedIds,
   onToggleSelectAll,
 }: BoardSummaryStripProps) {
@@ -39,7 +30,7 @@ export function BoardSummaryStrip({
 
   return (
     <div className="rounded-lg border bg-card">
-      <div className="grid grid-cols-4 divide-x">
+      <div className="grid grid-cols-3 divide-x">
         {columns.map((col) => {
           const appearance = getFeedbackStatusAppearance(col.id);
           const StatusIcon = appearance.icon;
@@ -86,31 +77,6 @@ export function BoardSummaryStrip({
             </div>
           );
         })}
-        {/* The count is the filter: the cell toggles it. */}
-        <button
-          type="button"
-          aria-pressed={isAwaitingReplyOnly}
-          onClick={() => onAwaitingReplyOnlyChange(!isAwaitingReplyOnly)}
-          className={cn(
-            "flex flex-col gap-1 rounded-tr-lg px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            isAwaitingReplyOnly ? "bg-violet-500/12" : "hover:bg-violet-500/5",
-          )}
-        >
-          <span className="flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-300">
-            <Reply className="size-3.5" aria-hidden />
-            Awaiting reply
-          </span>
-          <span className="flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight tabular-nums">
-              {awaitingReply.count}
-            </span>
-            {awaitingReply.oldestSince && (
-              <span className="text-xs text-muted-foreground">
-                oldest {formatAwaitingReplyWait(awaitingReply.oldestSince, now)}
-              </span>
-            )}
-          </span>
-        </button>
       </div>
 
       {/* Distribution bar: one segment per status, sized by its share. */}

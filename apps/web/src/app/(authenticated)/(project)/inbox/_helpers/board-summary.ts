@@ -54,33 +54,3 @@ export function getBoardSummary(
     ),
   };
 }
-
-export type AwaitingReplySummary = {
-  count: number;
-  oldestSince: Date | null;
-};
-
-type AwaitingReplyFeedback = {
-  status: string;
-  awaitingReplySince: Date | null;
-};
-
-/**
- * The Awaiting reply cell of the summary strip. The caller passes the board
- * under every filter but the Awaiting reply one, so the count stays put while
- * that filter toggles; Archived Feedback are left to the Archive tab.
- */
-export function getAwaitingReplySummary(
-  feedback: AwaitingReplyFeedback[],
-): AwaitingReplySummary {
-  const starts = feedback
-    .filter((f) => f.status !== "archived")
-    .flatMap((f) => (f.awaitingReplySince ? [f.awaitingReplySince] : []));
-
-  return {
-    count: starts.length,
-    oldestSince: starts.length
-      ? new Date(Math.min(...starts.map((since) => since.getTime())))
-      : null,
-  };
-}

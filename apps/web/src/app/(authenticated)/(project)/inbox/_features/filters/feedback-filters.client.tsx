@@ -39,6 +39,8 @@ type FeedbackFiltersProps = {
   sort: BoardSort;
   onSortChange: (sort: BoardSort) => void;
   boardFilters: BoardFiltersState;
+  /** `null` while the board is not loaded. */
+  awaitingReplyCount: number | null;
 };
 
 // `value` is the serialized `source` parameter.
@@ -88,6 +90,7 @@ export function FeedbackFilters({
   sort,
   onSortChange,
   boardFilters,
+  awaitingReplyCount,
 }: FeedbackFiltersProps) {
   const trpc = useTRPC();
 
@@ -100,7 +103,10 @@ export function FeedbackFilters({
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit">
-      <BoardFilterPopover state={boardFilters} />
+      <BoardFilterPopover
+        state={boardFilters}
+        awaitingReplyCount={awaitingReplyCount}
+      />
 
       {/* The picker owns the source list, so a failed read says so rather
           than offering a filter with nothing in it. The sort select stays

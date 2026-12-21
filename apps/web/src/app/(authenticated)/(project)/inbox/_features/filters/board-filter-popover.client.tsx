@@ -87,10 +87,15 @@ function PriorityFilterIcon({ priority }: PriorityFilterIconProps) {
 
 type BoardFilterPopoverProps = {
   state: BoardFiltersState;
+  /** `null` while the board is not loaded. */
+  awaitingReplyCount: number | null;
 };
 
 /** The Filter button beside the source filter and the sort, and its popover. */
-export function BoardFilterPopover({ state }: BoardFilterPopoverProps) {
+export function BoardFilterPopover({
+  state,
+  awaitingReplyCount,
+}: BoardFilterPopoverProps) {
   const { filters, setFilters, members, currentMemberId, labels, labelsQuery } =
     state;
   const awaitingReplySwitchId = React.useId();
@@ -137,7 +142,15 @@ export function BoardFilterPopover({ state }: BoardFilterPopoverProps) {
               aria-hidden
               className="size-4 text-violet-700 dark:text-violet-300"
             />
-            Awaiting reply
+            <span>
+              Awaiting reply
+              {awaitingReplyCount !== null && (
+                <span className="font-normal text-muted-foreground tabular-nums">
+                  {" "}
+                  ({awaitingReplyCount})
+                </span>
+              )}
+            </span>
           </Label>
           <Switch
             id={awaitingReplySwitchId}

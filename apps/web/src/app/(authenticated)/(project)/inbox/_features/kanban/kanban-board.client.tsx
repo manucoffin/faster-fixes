@@ -31,7 +31,6 @@ import type { BoardFiltersState } from "../filters/use-board-filters";
 import { BulkActionToolbar } from "../actions-toolbar/bulk-action-toolbar.client";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { readDropStatus } from "../../_helpers/board-drop-target";
-import { getAwaitingReplySummary } from "../../_helpers/board-summary";
 import { BoardSummaryStrip } from "./board-summary-strip";
 import { KanbanCardOverlay } from "./kanban-card.client";
 import { KanbanColumnBody } from "./kanban-column.client";
@@ -79,7 +78,7 @@ export function KanbanBoard({
   boardFilters,
   onSelectFeedback,
 }: KanbanBoardProps) {
-  const { filters, setFilters, currentMemberId } = boardFilters;
+  const { filters, currentMemberId } = boardFilters;
   const { updateStatus, bulkUpdateStatus, moveFeedback } =
     useFeedbackMutations();
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
@@ -111,21 +110,6 @@ export function KanbanBoard({
     () =>
       onBoard.filter((f) =>
         matchesBoardFilters(f, filters, { today, currentMemberId }),
-      ),
-    [onBoard, filters, today, currentMemberId],
-  );
-  // The board under every filter but Awaiting reply: the summary cell counts
-  // from it, so its count holds still while its own filter toggles.
-  const awaitingReply = React.useMemo(
-    () =>
-      getAwaitingReplySummary(
-        onBoard.filter((f) =>
-          matchesBoardFilters(
-            f,
-            { ...filters, isAwaitingReplyOnly: false },
-            { today, currentMemberId },
-          ),
-        ),
       ),
     [onBoard, filters, today, currentMemberId],
   );
@@ -256,11 +240,6 @@ export function KanbanBoard({
         <BoardSummaryStrip
           columns={COLUMNS}
           feedback={filtered}
-          awaitingReply={awaitingReply}
-          isAwaitingReplyOnly={filters.isAwaitingReplyOnly}
-          onAwaitingReplyOnlyChange={(isAwaitingReplyOnly) =>
-            setFilters({ ...filters, isAwaitingReplyOnly })
-          }
           selectedIds={selectedIds}
           onToggleSelectAll={handleToggleSelectAll}
         />

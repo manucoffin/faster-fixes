@@ -1,4 +1,4 @@
-// The compact wait of the summary strip and the Archive chip: "45m", "20h", "3d".
+// The compact wait of the Archive chip: "45m", "20h", "3d".
 export function formatAwaitingReplyWait(since: Date, now: Date) {
   const minutes = Math.max(
     1,
