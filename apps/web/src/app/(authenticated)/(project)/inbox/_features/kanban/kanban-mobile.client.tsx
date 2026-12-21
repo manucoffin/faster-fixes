@@ -1,6 +1,7 @@
 "use client";
 
 import { DndContext } from "@dnd-kit/core";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tabs,
   TabsContent,
@@ -13,6 +14,7 @@ import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { KanbanCard } from "./kanban-card.client";
 import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import { ColumnSelectCheckbox } from "./column-select-checkbox.client";
+import { useRevealedCards } from "./use-revealed-cards";
 
 type FeedbackItem = ListFeedbackOutput[number];
 
@@ -40,11 +42,7 @@ export function KanbanMobile({
   const [activeColumn, setActiveColumn] = React.useState<string>(columns[0].id);
 
   return (
-    <Tabs
-      value={activeColumn}
-      onValueChange={setActiveColumn}
-      className="lg:hidden"
-    >
+    <Tabs value={activeColumn} onValueChange={setActiveColumn}>
       <TabsList className="w-full">
         {columns.map((col) => (
           <TabsTrigger key={col.id} value={col.id}>
@@ -95,30 +93,60 @@ export function KanbanMobile({
             {toolbar}
 
             <DndContext>
-              <div className="flex flex-col gap-2">
-                {items.length === 0 ? (
-                  <div className="py-8 text-center text-sm text-muted-foreground">
-                    No items
-                  </div>
-                ) : (
-                  items.map((item) => (
-                    <KanbanCard
-                      key={item.id}
-                      feedback={item}
-                      isSelected={selectedIds.has(item.id)}
-                      // No drop target on mobile: status changes go through the panel or the bulk toolbar.
-                      isDraggable={false}
-                      isSortable={false}
-                      onToggleSelect={onToggleSelect}
-                      onSelect={onSelectFeedback}
-                    />
-                  ))
-                )}
-              </div>
+              <MobileCardList
+                items={items}
+                selectedIds={selectedIds}
+                onToggleSelect={onToggleSelect}
+                onSelectFeedback={onSelectFeedback}
+              />
             </DndContext>
           </TabsContent>
         );
       })}
     </Tabs>
+  );
+}
+
+type MobileCardListProps = {
+  items: FeedbackItem[];
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
+  onSelectFeedback: (id: string) => void;
+};
+
+function MobileCardList({
+  items,
+  selectedIds,
+  onToggleSelect,
+  onSelectFeedback,
+}: MobileCardListProps) {
+  const { revealed, hasMore, sentinelRef } = useRevealedCards(items);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {items.length === 0 ? (
+        <div className="py-8 text-center text-sm text-muted-foreground">
+          No items
+        </div>
+      ) : (
+        revealed.map((item) => (
+          <KanbanCard
+            key={item.id}
+            feedback={item}
+            isSelected={selectedIds.has(item.id)}
+            // No drop target on mobile: status changes go through the panel or the bulk toolbar.
+            isDraggable={false}
+            isSortable={false}
+            onToggleSelect={onToggleSelect}
+            onSelect={onSelectFeedback}
+          />
+        ))
+      )}
+      {hasMore && (
+        <div ref={sentinelRef} aria-hidden>
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
+    </div>
   );
 }

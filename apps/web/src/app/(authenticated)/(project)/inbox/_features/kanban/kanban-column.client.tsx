@@ -5,10 +5,12 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { readDropStatus } from "../../_helpers/board-drop-target";
 import { KanbanCard } from "./kanban-card.client";
+import { useRevealedCards } from "./use-revealed-cards";
 
 type FeedbackItem = ListFeedbackOutput[number];
 
@@ -32,7 +34,8 @@ export function KanbanColumnBody({
   const { setNodeRef, over } = useDroppable({ id, data: { status: id } });
   // Hovering one of the column's cards still targets the column.
   const isOver = readDropStatus(over) === id;
-  const itemIds = items.map((feedback) => feedback.id);
+  const { revealed, hasMore, sentinelRef } = useRevealedCards(items);
+  const revealedIds = revealed.map((feedback) => feedback.id);
 
   return (
     <div
@@ -46,7 +49,7 @@ export function KanbanColumnBody({
     >
       <SortableContext
         id={id}
-        items={itemIds}
+        items={revealedIds}
         strategy={verticalListSortingStrategy}
       >
         {items.length === 0 ? (
@@ -54,7 +57,7 @@ export function KanbanColumnBody({
             No items
           </div>
         ) : (
-          items.map((feedback) => (
+          revealed.map((feedback) => (
             <KanbanCard
               key={feedback.id}
               feedback={feedback}
@@ -67,6 +70,11 @@ export function KanbanColumnBody({
           ))
         )}
       </SortableContext>
+      {hasMore && (
+        <div ref={sentinelRef} aria-hidden>
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
     </div>
   );
 }
