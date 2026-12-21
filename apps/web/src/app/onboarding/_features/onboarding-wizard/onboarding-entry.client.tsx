@@ -23,11 +23,11 @@ export function OnboardingEntry() {
   // A failed invitation lookup must not block sign-up, so it falls back to
   // the regular setup, as does a User nobody invited.
   return matchQueryStatus(invitationsQuery, {
-    Loading: <Skeleton className="h-80 w-full rounded-xl" />,
+    Loading: <Skeleton className="mx-auto h-80 w-full max-w-lg rounded-xl" />,
     Errored: <OnboardingWizard />,
     Empty: <OnboardingWizard />,
     Success: ({ data: invitations }) => (
-      <div className="rounded-xl border bg-card p-6">
+      <div className="mx-auto max-w-lg rounded-xl border bg-card p-6">
         <JoinOrganizationStep
           invitations={invitations}
           onSetUpOwnProject={() => setIsSettingUpOwnProject(true)}

@@ -26,7 +26,7 @@ export default async function OnboardingLayout({ children }: LayoutParams) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-lg">{children}</div>
+      <div className="w-full max-w-3xl">{children}</div>
     </div>
   );
 }

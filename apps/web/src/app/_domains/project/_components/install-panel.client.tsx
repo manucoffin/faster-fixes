@@ -17,22 +17,22 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { type ComponentType, useState } from "react";
+import {
+  buildInstallSteps,
+  type InstallEmbed,
+} from "../_helpers/install-snippets";
 
-type InstallStep = {
-  label: string;
-  code: string;
-  isCommand?: boolean;
-};
+const PROJECT_ID_PLACEHOLDER = "proj_your_project_id";
+const CLOUD_ORIGIN = "https://www.faster-fixes.com";
 
 type InstallOption = {
-  value: string;
+  value: InstallEmbed;
   label: string;
   stacks: string;
   Icon: ComponentType<{ className?: string }>;
   // Each framework's brand color, so the logos read at a glance.
   iconClassName: string;
-  steps: InstallStep[];
-  guide: Route;
+  guidePath: string;
 };
 
 const reactOption: InstallOption = {
@@ -41,20 +41,7 @@ const reactOption: InstallOption = {
   stacks: "React, Next.js and Remix",
   Icon: ReactIcon,
   iconClassName: "text-[#087EA4] dark:text-[#58C4DC]",
-  steps: [
-    {
-      label: "Install",
-      code: "npm install @fasterfixes/react",
-      isCommand: true,
-    },
-    {
-      label: "Wrap your app",
-      code: `<FeedbackProvider projectId="proj_your_project_id">
-  <App />
-</FeedbackProvider>`,
-    },
-  ],
-  guide: "/docs/widget/install/react" as Route,
+  guidePath: "/docs/widget/install/react",
 };
 
 const installOptions: InstallOption[] = [
@@ -65,20 +52,7 @@ const installOptions: InstallOption[] = [
     stacks: "Vue and Nuxt",
     Icon: VueIcon,
     iconClassName: "text-[#42B883]",
-    steps: [
-      {
-        label: "Install",
-        code: "npm install @fasterfixes/vue",
-        isCommand: true,
-      },
-      {
-        label: "Register the plugin",
-        code: `app.use(
-  createFasterFixes({ projectId: "proj_your_project_id" }),
-);`,
-      },
-    ],
-    guide: "/docs/widget/install/vue" as Route,
+    guidePath: "/docs/widget/install/vue",
   },
   {
     value: "angular",
@@ -86,20 +60,7 @@ const installOptions: InstallOption[] = [
     stacks: "Angular and Analog",
     Icon: AngularIcon,
     iconClassName: "text-[#DD0031]",
-    steps: [
-      {
-        label: "Install",
-        code: "npm install @fasterfixes/angular",
-        isCommand: true,
-      },
-      {
-        label: "Add the provider",
-        code: `providers: [
-  provideFasterFixes({ projectId: "proj_your_project_id" }),
-],`,
-      },
-    ],
-    guide: "/docs/widget/install/angular" as Route,
+    guidePath: "/docs/widget/install/angular",
   },
   {
     value: "svelte",
@@ -107,20 +68,7 @@ const installOptions: InstallOption[] = [
     stacks: "Svelte and SvelteKit",
     Icon: SvelteIcon,
     iconClassName: "text-[#FF3E00]",
-    steps: [
-      {
-        label: "Install",
-        code: "npm install @fasterfixes/svelte",
-        isCommand: true,
-      },
-      {
-        label: "Call it in your root layout",
-        code: `<script>
-  initFasterFixes({ projectId: "proj_your_project_id" });
-</script>`,
-      },
-    ],
-    guide: "/docs/widget/install/svelte" as Route,
+    guidePath: "/docs/widget/install/svelte",
   },
   {
     value: "script",
@@ -129,24 +77,24 @@ const installOptions: InstallOption[] = [
     Icon: JavascriptIcon,
     // The letters are cut out of the yellow square: the black backdrop draws them.
     iconClassName: "bg-black text-[#F7DF1E]",
-    steps: [
-      {
-        label: "Paste into the template shared by every page",
-        code: `<script
-  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
-  data-project-id="proj_your_project_id"
-  defer
-></script>`,
-      },
-    ],
-    guide: "/docs/widget/install/script-embed" as Route,
+    guidePath: "/docs/widget/install/script-embed",
   },
 ];
 
-export function InstallPanel() {
-  const [selected, setSelected] = useState(reactOption.value);
+type InstallPanelProps = {
+  /** The Project to install. Without one, the panel is a preview of the setup. */
+  projectId?: string;
+  /** Set on a self-hosted instance only. */
+  apiOrigin?: string;
+};
+
+export function InstallPanel({ projectId, apiOrigin }: InstallPanelProps) {
+  const [selected, setSelected] = useState<string>(reactOption.value);
   const option =
     installOptions.find(({ value }) => value === selected) ?? reactOption;
+  const isSetup = projectId !== undefined;
+  // A self-hosted instance does not serve the docs.
+  const guideHref = `${apiOrigin ? CLOUD_ORIGIN : ""}${option.guidePath}`;
 
   return (
     <Tabs
@@ -173,13 +121,21 @@ export function InstallPanel() {
       </div>
 
       {/* Sized for the tallest tab, so switching tabs does not shift the section. */}
-      {installOptions.map(({ value, steps }) => (
+      {installOptions.map(({ value }) => (
         <TabsContent
           key={value}
           value={value}
-          className="flex min-h-64 flex-col gap-5 p-4 md:p-6"
+          className={cn(
+            "flex flex-col gap-5 p-4 md:p-6",
+            isSetup ? "min-h-78" : "min-h-64",
+          )}
         >
-          {steps.map(({ label, code, isCommand }) => (
+          {buildInstallSteps({
+            embed: value,
+            projectId: projectId ?? PROJECT_ID_PLACEHOLDER,
+            apiOrigin,
+            withImports: isSetup,
+          }).map(({ label, code, isCommand }) => (
             <div key={label} className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">{label}</p>
               <div className="flex items-start rounded-lg bg-muted">
@@ -209,7 +165,9 @@ export function InstallPanel() {
       <div className="flex flex-col gap-3 border-t bg-muted/50 px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between md:px-6">
         <p className="text-muted-foreground">For {option.stacks}.</p>
         <Link
-          href={option.guide}
+          href={guideHref as Route}
+          // Leaving the page would lose the progress of the setup.
+          target={isSetup ? "_blank" : undefined}
           className="inline-flex shrink-0 items-center gap-1.5 font-medium underline-offset-4 hover:underline"
         >
           Read the install guide

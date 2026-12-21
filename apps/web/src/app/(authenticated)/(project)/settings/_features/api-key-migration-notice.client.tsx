@@ -1,7 +1,7 @@
 "use client";
 
 import { useWidgetApiOrigin } from "@/app/_hooks/use-widget-api-origin";
-import { buildProviderSnippet } from "@/app/onboarding/_helpers/install-snippets";
+import { buildProviderSnippet } from "@/app/_domains/project/_helpers/install-snippets";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
