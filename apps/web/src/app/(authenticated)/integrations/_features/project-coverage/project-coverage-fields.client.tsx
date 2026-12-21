@@ -4,7 +4,6 @@ import { useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
-import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   FormControl,
   FormField,
@@ -19,6 +18,7 @@ import {
 } from "@workspace/ui/components/radio-group";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useFormContext, useWatch } from "react-hook-form";
+import { ProjectMultiSelect } from "./project-multi-select.client";
 
 /** The form fields a Project coverage is made of, whatever owns it. */
 type ProjectCoverageFieldValues = {
@@ -96,17 +96,14 @@ export function ProjectCoverageFields({
         )}
       />
 
-      {!coversAllProjects && (
-        <ProjectChoices idPrefix={idPrefix} disabled={disabled} />
-      )}
+      {!coversAllProjects && <ProjectChoices disabled={disabled} />}
     </>
   );
 }
 
 function ProjectChoices({
-  idPrefix,
   disabled,
-}: Pick<ProjectCoverageFieldsProps, "idPrefix" | "disabled">) {
+}: Pick<ProjectCoverageFieldsProps, "disabled">) {
   const trpc = useTRPC();
   const { data: activeOrg } = useActiveOrganization();
   const { control } = useFormContext<ProjectCoverageFieldValues>();
@@ -125,12 +122,7 @@ function ProjectChoices({
       render={({ field }) => (
         <FormItem className="ml-6">
           {matchQueryStatus(projectsQuery, {
-            Loading: (
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-5 w-32" />
-              </div>
-            ),
+            Loading: <Skeleton className="h-9 w-full" />,
             Errored: (
               <p className="text-sm text-muted-foreground">
                 Projects could not be loaded. Try again later.
@@ -142,30 +134,12 @@ function ProjectChoices({
               </p>
             ),
             Success: ({ data }) => (
-              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
-                {data.map((project) => (
-                  <div key={project.id} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`${idPrefix}-project-${project.id}`}
-                      checked={field.value.includes(project.id)}
-                      disabled={disabled}
-                      onCheckedChange={(checked) =>
-                        field.onChange(
-                          checked
-                            ? [...field.value, project.id]
-                            : field.value.filter((id) => id !== project.id),
-                        )
-                      }
-                    />
-                    <Label
-                      htmlFor={`${idPrefix}-project-${project.id}`}
-                      className="truncate font-normal"
-                    >
-                      {project.name}
-                    </Label>
-                  </div>
-                ))}
-              </div>
+              <ProjectMultiSelect
+                projects={data}
+                selectedIds={field.value}
+                onChange={field.onChange}
+                disabled={disabled}
+              />
             ),
           })}
           <FormMessage />
