@@ -53,6 +53,11 @@ export function DeleteReviewerDialogContent({
             }),
           }),
           queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.getDetail.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
             queryKey:
               trpc.authenticated.projects.feedback.countToHandle.queryKey({
                 projectId,
