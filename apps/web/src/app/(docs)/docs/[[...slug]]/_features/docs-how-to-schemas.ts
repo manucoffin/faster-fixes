@@ -11,8 +11,8 @@ export const docsHowToSchemas: Record<string, DocHowTo> = {
       "Install the Faster Fixes GitHub App and link a repository so client feedback creates GitHub issues automatically with full developer context, and feedback status syncs bidirectionally.",
     steps: [
       {
-        name: "Open Organization Settings → Integrations",
-        text: "Sign in to the Faster Fixes dashboard and open your organization's Integrations settings.",
+        name: "Open Integrations",
+        text: "Sign in to the Faster Fixes dashboard and open Integrations, under Organization in the sidebar.",
       },
       {
         name: "Install the Faster Fixes GitHub App",
@@ -24,7 +24,7 @@ export const docsHowToSchemas: Record<string, DocHowTo> = {
       },
       {
         name: "Link a project to a repository",
-        text: "Open Project Settings → GitHub for the project you want to connect, then pick a repository, configure auto-create issues, and set default labels.",
+        text: "Open Project settings → Integrations for the project you want to connect, then pick a repository, configure auto-create issues, and set default labels.",
       },
     ],
   },

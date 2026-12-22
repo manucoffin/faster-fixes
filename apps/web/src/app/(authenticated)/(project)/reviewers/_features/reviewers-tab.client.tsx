@@ -25,6 +25,7 @@ import * as React from "react";
 
 import { CreateReviewerDialog } from "./create/create-reviewer-dialog.client";
 import { NewShareUrlBanner } from "./new-share-url-banner.client";
+import { ReviewerSettingsDialog } from "./reviewer-settings/reviewer-settings-dialog.client";
 import { ReviewersTable } from "./reviewers-table.client";
 
 type ReviewersTabProps = {
@@ -45,6 +46,17 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
   return (
     <div className="flex flex-col gap-8">
       {newShareUrl && <NewShareUrlBanner shareUrl={newShareUrl} />}
+
+      <div className="flex justify-end gap-2">
+        <ReviewerSettingsDialog projectId={projectId} />
+        {/* With no reviewer yet, the empty state carries this button. */}
+        {reviewersQuery.data?.length !== 0 && (
+          <CreateReviewerDialog
+            projectId={projectId}
+            onCreated={setNewShareUrl}
+          />
+        )}
+      </div>
 
       {matchQueryStatus(reviewersQuery, {
         Loading: (
@@ -105,19 +117,11 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
           </Empty>
         ),
         Success: ({ data: reviewers }) => (
-          <>
-            <div className="flex justify-end">
-              <CreateReviewerDialog
-                projectId={projectId}
-                onCreated={setNewShareUrl}
-              />
-            </div>
-            <ReviewersTable
-              projectId={projectId}
-              reviewers={reviewers}
-              onTokenRegenerated={setNewShareUrl}
-            />
-          </>
+          <ReviewersTable
+            projectId={projectId}
+            reviewers={reviewers}
+            onTokenRegenerated={setNewShareUrl}
+          />
         ),
       })}
     </div>

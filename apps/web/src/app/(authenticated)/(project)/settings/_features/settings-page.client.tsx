@@ -14,7 +14,7 @@ import { FolderOpen } from "lucide-react";
 
 import { OpenFeedbackPausedNotice } from "@/app/(authenticated)/(project)/_features/open-feedback-paused-notice.client";
 
-import { ProjectSettingsTab } from "./project-settings-tab.client";
+import { ProjectSettingsTabs } from "./project-settings-tabs.client";
 
 export function SettingsPage() {
   const { activeProject, isPending } = useActiveProject();
@@ -45,10 +45,10 @@ export function SettingsPage() {
   }
 
   return (
-    <DashboardPageContent breadcrumbs={[{ label: "Settings" }]}>
+    <DashboardPageContent breadcrumbs={[{ label: "Project settings" }]}>
       <div className="flex flex-col gap-4">
         <OpenFeedbackPausedNotice projectId={activeProject.id} />
-        <ProjectSettingsTab projectId={activeProject.id} />
+        <ProjectSettingsTabs projectId={activeProject.id} />
       </div>
     </DashboardPageContent>
   );

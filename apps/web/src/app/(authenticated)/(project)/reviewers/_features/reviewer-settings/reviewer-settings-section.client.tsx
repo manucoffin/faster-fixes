@@ -1,9 +1,9 @@
 "use client";
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
+import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,9 +14,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui/components/alert-dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@workspace/ui/components/empty";
 import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
+import { AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -57,12 +65,16 @@ export function ReviewerSettingsSection({
 
   return matchQueryStatus(settingsQuery, {
     Loading: <Skeleton className="h-16 w-full" />,
-    Errored: (
-      <Alert variant="destructive">
-        <AlertDescription>
-          Failed to load the Reviewer settings. Try refreshing the page.
-        </AlertDescription>
-      </Alert>
+    Errored: (error) => (
+      <Empty className="border-none p-4">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <AlertCircle />
+          </EmptyMedia>
+          <EmptyTitle>Failed to load the Reviewer settings</EmptyTitle>
+          <EmptyDescription>{getErrorMessage(error)}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     ),
     // The read always answers with the settings; Empty only narrows the type.
     Empty: <Skeleton className="h-16 w-full" />,
