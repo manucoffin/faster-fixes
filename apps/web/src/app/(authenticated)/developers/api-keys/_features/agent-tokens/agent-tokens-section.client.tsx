@@ -4,22 +4,26 @@ import { getApiV1Deprecation } from "@/app/_constants/api-v1-deprecation";
 import { canManageMembers } from "@/app/_domains/organization/_helpers/organization-roles";
 import { useActiveMemberRole, useActiveOrganization } from "@/lib/auth";
 import { useTRPC } from "@/lib/trpc/trpc-client";
+import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@workspace/ui/components/empty";
-import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { AlertTriangle, KeyRound } from "lucide-react";
-import { Fragment } from "react";
-import { AgentTokenItem } from "./agent-token-item.client";
+import Link from "next/link";
+import { AgentTokensTable } from "./agent-tokens-table.client";
 import { ApiV1DeprecationBanner } from "./api-v1-deprecation-banner";
 import { CreateAgentTokenDialog } from "./create-agent-token-dialog.client";
+
+const LINK_CLASS_NAME =
+  "text-primary underline underline-offset-4 hover:text-primary/80";
 
 type AgentTokensSectionProps = {
   /** Read on the server: `API_V1_ENABLED` is not exposed to the client. */
@@ -29,6 +33,7 @@ type AgentTokensSectionProps = {
 export function AgentTokensSection({ apiV1Ended }: AgentTokensSectionProps) {
   const trpc = useTRPC();
   const { data: activeOrg } = useActiveOrganization();
+  const organizationId = activeOrg?.id ?? "";
   const apiV1Deprecation = getApiV1Deprecation();
   const { data: memberRole } = useActiveMemberRole();
   // The roles the token services accept a write from.
@@ -36,72 +41,97 @@ export function AgentTokensSection({ apiV1Ended }: AgentTokensSectionProps) {
 
   const tokensQuery = useQuery(
     trpc.authenticated.developers.agentToken.list.queryOptions(
-      { organizationId: activeOrg?.id ?? "" },
+      { organizationId },
       { enabled: !!activeOrg?.id },
     ),
   );
 
-  return matchQueryStatus(tokensQuery, {
-    Loading: (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
-    ),
-    Errored: (
-      <Empty className="border-none p-4">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <AlertTriangle />
-          </EmptyMedia>
-          <EmptyTitle>Failed to load tokens</EmptyTitle>
-          <EmptyDescription>
-            An error occurred while loading your API tokens. Try refreshing the
-            page.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    ),
-    Empty: (
-      <Empty className="border-none p-4">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <KeyRound />
-          </EmptyMedia>
-          <EmptyTitle>No API tokens</EmptyTitle>
-          <EmptyDescription>
-            {canManage
-              ? "Create a token for the REST API, an autonomous agent, CI or an MCP client that cannot sign in."
-              : "An owner or admin of the organization creates API tokens."}
-          </EmptyDescription>
-        </EmptyHeader>
-        {canManage && <CreateAgentTokenDialog />}
-      </Empty>
-    ),
-    Success: ({ data: tokens }) => (
-      <div className="flex flex-col">
-        {apiV1Deprecation && tokens.some((token) => token.stillCallsV1) && (
-          <ApiV1DeprecationBanner
-            sunsetAt={apiV1Deprecation.sunsetAt}
-            ended={apiV1Ended}
-          />
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col items-start justify-between gap-4 md:flex-row">
+        <div>
+          <h2 className="flex items-center gap-2.5 text-2xl font-bold text-foreground">
+            <KeyRound className="size-6 shrink-0" />
+            API keys
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Keys for the REST API, autonomous agents, CI, scripts, the npm
+            bridge and MCP clients that cannot sign in.{" "}
+            <Link
+              href="/docs/api-reference/overview"
+              className={LINK_CLASS_NAME}
+            >
+              REST API docs
+            </Link>
+            {" · "}
+            <Link href="/docs/mcp/setup" className={LINK_CLASS_NAME}>
+              MCP setup guide
+            </Link>
+          </p>
+        </div>
+        {/* With no key yet, the empty state carries this button. */}
+        {canManage && tokensQuery.data?.length !== 0 && (
+          <CreateAgentTokenDialog />
         )}
-        {tokens.map((token, index) => (
-          <Fragment key={token.id}>
-            {index > 0 && <Separator />}
-            <AgentTokenItem
-              token={token}
-              marksV1Call={!!apiV1Deprecation && token.stillCallsV1}
+      </div>
+
+      {matchQueryStatus(tokensQuery, {
+        Loading: (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        ),
+        Errored: (error) => (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <AlertTriangle />
+              </EmptyMedia>
+              <EmptyTitle>Failed to load API keys</EmptyTitle>
+              <EmptyDescription>{getErrorMessage(error)}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ),
+        Empty: (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <KeyRound />
+              </EmptyMedia>
+              <EmptyTitle>No API keys</EmptyTitle>
+              <EmptyDescription>
+                {canManage
+                  ? "Create a key for the REST API, an autonomous agent, CI or an MCP client that cannot sign in."
+                  : "An owner or admin of the organization creates API keys."}
+              </EmptyDescription>
+            </EmptyHeader>
+            {canManage && (
+              <EmptyContent>
+                <CreateAgentTokenDialog />
+              </EmptyContent>
+            )}
+          </Empty>
+        ),
+        Success: ({ data: tokens }) => (
+          <div className="flex flex-col gap-4">
+            {apiV1Deprecation && tokens.some((token) => token.stillCallsV1) && (
+              <ApiV1DeprecationBanner
+                sunsetAt={apiV1Deprecation.sunsetAt}
+                ended={apiV1Ended}
+              />
+            )}
+            <AgentTokensTable
+              organizationId={organizationId}
+              tokens={tokens}
+              marksV1Calls={!!apiV1Deprecation}
               canManage={canManage}
             />
-          </Fragment>
-        ))}
-        {canManage && (
-          <div className="pt-3">
-            <CreateAgentTokenDialog />
           </div>
-        )}
-      </div>
-    ),
-  });
+        ),
+      })}
+    </div>
+  );
 }

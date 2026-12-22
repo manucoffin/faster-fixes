@@ -15,6 +15,17 @@ export const AGENT_TOKEN_RESOURCE_OPTIONS = [
   write: AgentTokenScope;
 }[];
 
+/** The scopes outside the pairs. The legacy ones are no longer offered. */
+export const AGENT_TOKEN_SINGLE_SCOPES = [
+  { scope: "comments:reply", label: "Reply to comments", legacy: false },
+  {
+    scope: "feedbacks:update_status",
+    label: "Update feedback status",
+    legacy: true,
+  },
+  { scope: "feedbacks:create", label: "Create feedback", legacy: true },
+] as const;
+
 export const AGENT_TOKEN_EXPIRY_OPTIONS = [
   { value: "never", label: "No expiration" },
   { value: "30", label: "30 days" },

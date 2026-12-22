@@ -38,7 +38,6 @@ export async function listAgentTokens(
       expiresAt: true,
       createdAt: true,
       revokedAt: true,
-      createdBy: { select: { user: { select: { name: true } } } },
       coversAllProjects: true,
       projects: {
         select: { project: { select: { id: true, name: true } } },
@@ -47,21 +46,16 @@ export async function listAgentTokens(
     },
   });
 
-  return tokens.map(
-    ({ createdBy, isActive, coversAllProjects, projects, ...token }) => ({
-      ...token,
-      coverage: getAgentTokenCoverage({
-        coversAllProjects,
-        projects: projects.map(({ project }) => project),
-      }),
-      // Null for a token issued before the creator was recorded, and once the
-      // creator has left the Organization.
-      creatorName: createdBy?.user.name ?? null,
-      state: getAgentTokenState({ ...token, isActive }, now),
-      // The page marks it only once the end of v1 is dated.
-      stillCallsV1: isStillCallingApiV1({ ...token, isActive }, now),
+  return tokens.map(({ isActive, coversAllProjects, projects, ...token }) => ({
+    ...token,
+    coverage: getAgentTokenCoverage({
+      coversAllProjects,
+      projects: projects.map(({ project }) => project),
     }),
-  );
+    state: getAgentTokenState({ ...token, isActive }, now),
+    // The page marks it only once the end of v1 is dated.
+    stillCallsV1: isStillCallingApiV1({ ...token, isActive }, now),
+  }));
 }
 
 export type ListAgentTokensOutput = Awaited<ReturnType<typeof listAgentTokens>>;

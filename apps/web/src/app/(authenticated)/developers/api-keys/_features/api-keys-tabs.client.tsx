@@ -7,13 +7,13 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
-import { KeyRound, Plug } from "lucide-react";
+import { Plug } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import { AgentTokensSection } from "./agent-tokens/agent-tokens-section.client";
 import { McpConnectionsSection } from "./mcp-connections/mcp-connections-section.client";
 
-const DEFAULT_TAB = "api-tokens";
+const DEFAULT_TAB = "api-keys";
 
 const LINK_CLASS_NAME =
   "text-primary underline underline-offset-4 hover:text-primary/80";
@@ -32,48 +32,21 @@ export function ApiKeysTabs({ apiV1Ended, mcpServerUrl }: ApiKeysTabsProps) {
   );
 
   // An instance without sign-in over MCP has no MCP connections tab: an
-  // address naming it, or any unknown tab, opens API tokens.
+  // address naming it, or any unknown tab, opens API keys.
   const shownTab =
     tab === "mcp-connections" && mcpServerUrl !== null ? tab : DEFAULT_TAB;
 
   return (
     <Tabs value={shownTab} onValueChange={setTab}>
       <TabsList>
-        <TabsTrigger value="api-tokens">API tokens</TabsTrigger>
+        <TabsTrigger value={DEFAULT_TAB}>API keys</TabsTrigger>
         {mcpServerUrl !== null && (
           <TabsTrigger value="mcp-connections">MCP connections</TabsTrigger>
         )}
       </TabsList>
 
-      <TabsContent value="api-tokens" className="mt-6">
-        <DashboardSection
-          title={
-            <span className="flex items-center gap-2.5">
-              <KeyRound className="size-6 shrink-0" />
-              API tokens
-            </span>
-          }
-          description={
-            <>
-              Tokens for the REST API, autonomous agents, CI, scripts, the npm
-              bridge and MCP clients that cannot sign in.{" "}
-              <Link
-                href="/docs/api-reference/overview"
-                className={LINK_CLASS_NAME}
-              >
-                REST API docs
-              </Link>
-              {" · "}
-              <Link href="/docs/mcp/setup" className={LINK_CLASS_NAME}>
-                MCP setup guide
-              </Link>
-            </>
-          }
-          cardTitle="API tokens"
-          cardClassName="lg:max-w-lg"
-        >
-          <AgentTokensSection apiV1Ended={apiV1Ended} />
-        </DashboardSection>
+      <TabsContent value={DEFAULT_TAB} className="mt-6">
+        <AgentTokensSection apiV1Ended={apiV1Ended} />
       </TabsContent>
 
       {mcpServerUrl !== null && (
@@ -89,8 +62,7 @@ export function ApiKeysTabs({ apiV1Ended, mcpServerUrl }: ApiKeysTabsProps) {
               <>
                 Add the server&apos;s URL to your MCP client and sign in. The
                 client acts as you, with the permissions you choose. For
-                autonomous agents, CI, Cursor or the npm bridge, use an API
-                token.{" "}
+                autonomous agents, CI, Cursor or the npm bridge, use an API key.{" "}
                 <Link href="/docs/mcp/setup" className={LINK_CLASS_NAME}>
                   MCP setup guide
                 </Link>

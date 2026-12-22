@@ -18,7 +18,6 @@ function tokenRow(overrides: Record<string, unknown> = {}) {
     expiresAt: null,
     createdAt: new Date("2026-12-01T09:00:00Z"),
     revokedAt: null,
-    createdBy: { user: { name: "Ada Lovelace" } },
     coversAllProjects: true,
     projects: [] as { project: { id: string; name: string } }[],
     ...overrides,
@@ -54,7 +53,7 @@ describe("listAgentTokens", () => {
     });
   });
 
-  it("shows the name, last four characters, scopes, coverage, creator, last use, last v1 call, expiry and state", async () => {
+  it("shows the name, last four characters, scopes, coverage, last use, last v1 call, expiry and state", async () => {
     const tokens = await listAgentTokens(
       input,
       fakeDb({ id: "member_1" }, [
@@ -69,7 +68,6 @@ describe("listAgentTokens", () => {
         name: "Claude Code",
         tokenLastFour: "ab12",
         scopes: ["feedbacks:read", "feedbacks:write"],
-        creatorName: "Ada Lovelace",
         coverage: { kind: "all" },
         lastUsedAt: new Date("2026-12-13T09:00:00Z"),
         lastV1CallAt: new Date("2026-12-12T09:00:00Z"),
@@ -80,16 +78,6 @@ describe("listAgentTokens", () => {
         stillCallsV1: true,
       },
     ]);
-  });
-
-  it("has no creator for a token issued before it was recorded or whose creator left", async () => {
-    const [token] = await listAgentTokens(
-      input,
-      fakeDb({ id: "member_1" }, [tokenRow({ createdBy: null })]),
-      now,
-    );
-
-    expect(token?.creatorName).toBeNull();
   });
 
   it("tells active, expired and revoked tokens apart", async () => {

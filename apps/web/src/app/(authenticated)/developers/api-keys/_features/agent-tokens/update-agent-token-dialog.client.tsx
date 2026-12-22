@@ -2,7 +2,7 @@
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import {
   Dialog,
@@ -11,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import {
   Form,
@@ -22,16 +21,18 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
-import { Pencil } from "lucide-react";
-import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   UpdateAgentTokenSchema,
   type UpdateAgentTokenInput,
 } from "../../../_services/update-agent-token.schema";
+import { useInvalidateAgentTokens } from "./use-invalidate-agent-tokens";
 
 type UpdateAgentTokenDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: () => void;
   organizationId: string;
   tokenId: string;
   name: string;
@@ -39,13 +40,15 @@ type UpdateAgentTokenDialogProps = {
 
 /** Renames a token: its name is the only thing that changes after creation. */
 export function UpdateAgentTokenDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
   organizationId,
   tokenId,
   name,
 }: UpdateAgentTokenDialogProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = React.useState(false);
+  const invalidateTokens = useInvalidateAgentTokens(organizationId);
 
   const form = useForm<UpdateAgentTokenInput>({
     resolver: zodResolver(UpdateAgentTokenSchema),
@@ -55,13 +58,9 @@ export function UpdateAgentTokenDialog({
   const updateToken = useMutation(
     trpc.authenticated.developers.agentToken.update.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.authenticated.developers.agentToken.list.queryKey({
-            organizationId,
-          }),
-        });
-        toast.success("Token renamed.");
-        setOpen(false);
+        await invalidateTokens();
+        toast.success("API key renamed.");
+        onOpenChange(false);
       },
       onError: (error) => toast.error(error.message),
     }),
@@ -69,27 +68,16 @@ export function UpdateAgentTokenDialog({
 
   const handleOpenChange = (next: boolean) => {
     if (!next) form.reset();
-    setOpen(next);
+    onOpenChange(next);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          aria-label="Rename token"
-        >
-          <Pencil className="size-3.5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
-          <DialogTitle>Rename token</DialogTitle>
+          <DialogTitle>Rename API key</DialogTitle>
           <DialogDescription>
-            The name helps you recognize the token. Its permissions do not
-            change.
+            The name helps you recognize the key. Its permissions do not change.
           </DialogDescription>
         </DialogHeader>
 

@@ -16,13 +16,13 @@ type ApiV1DeprecationBannerProps = {
   ended: boolean;
 };
 
-/** Shown above the token list while at least one token still calls v1. */
+/** Shown above the token table while at least one token still calls v1. */
 export function ApiV1DeprecationBanner({
   sunsetAt,
   ended,
 }: ApiV1DeprecationBannerProps) {
   return (
-    <Alert className="mb-3">
+    <Alert>
       <CalendarClock />
       <AlertTitle>
         {ended
@@ -32,14 +32,14 @@ export function ApiV1DeprecationBanner({
       <AlertDescription>
         {ended ? (
           <p>
-            Tokens marked below called v1 in the last 90 days. Their v1 calls
-            are now refused. Move them to API v2 or to{" "}
-            <code>@fasterfixes/mcp</code> 1.x.
+            Keys marked below called v1 in the last 90 days. Their v1 calls are
+            now refused. Move them to API v2 or to <code>@fasterfixes/mcp</code>{" "}
+            1.x.
           </p>
         ) : (
           <p>
-            Tokens marked below called v1 in the last 90 days. Move them to API
-            v2 or to <code>@fasterfixes/mcp</code> 1.x before that date.
+            Keys marked below called v1 in the last 90 days. Move them to API v2
+            or to <code>@fasterfixes/mcp</code> 1.x before that date.
           </p>
         )}
         <Button variant="outline" size="sm" className="mt-2" asChild>
