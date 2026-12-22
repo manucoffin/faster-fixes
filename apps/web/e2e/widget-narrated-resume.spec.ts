@@ -249,6 +249,10 @@ function holdsNarratedRecording(page: Page) {
   });
 }
 
+// The voice kept by `recordTwoSeconds`: two one-second slices, which Firefox may
+// hand over a few milliseconds early.
+const TWO_SLICES_MS = 1_900;
+
 // Records about two seconds on the first page and answers when it started.
 async function recordTwoSeconds(page: Page) {
   await page.goto("/e2e/script-embed");
@@ -337,7 +341,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     await page.waitForTimeout(2_000);
     const upload = await sendWhatWasCaptured(page, api);
     expect(upload.data.pageUrl).toBe(startedOn);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt - 2_000);
     expect(upload.audio).toHaveLength(1);
     expect(upload.events.filter(({ type }) => type === 2)).toHaveLength(1);
@@ -372,7 +376,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     ).toBe(0);
 
     const upload = await sendWhatWasCaptured(page, api);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(5_000);
     expect(upload.audio).toHaveLength(1);
   });
@@ -477,7 +481,7 @@ test.describe("a narrated Recording in another tab", () => {
     expect(await microphoneRequests(other)).toBe(0);
 
     const upload = await sendWhatWasCaptured(other, api);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt);
     expect(upload.audio).toHaveLength(1);
   });

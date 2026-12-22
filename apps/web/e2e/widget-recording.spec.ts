@@ -251,9 +251,7 @@ for (const embed of EMBEDS) {
     }) => {
       const api = await stubWidgetApi(page);
       await page.goto(embed.path);
-      await expect(
-        page.getByRole("button", { name: "Start feedback" }),
-      ).toBeVisible();
+      await waitForRecorder(page);
       await page.evaluate(() => {
         const fixture = document.createElement("div");
         fixture.innerHTML = `

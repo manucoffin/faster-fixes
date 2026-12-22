@@ -3,7 +3,8 @@ import type { Labels } from "@fasterfixes/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-const HOST = "[data-ff-widget]";
+// The host only: a Screenshot in progress adds an iframe marked the same way.
+const HOST = "div[data-ff-widget]";
 
 type FunctionLabelKey = {
   [K in keyof Labels]: Labels[K] extends (...args: never[]) => string

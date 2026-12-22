@@ -10,6 +10,7 @@ import {
   VUE_EMBED,
 } from "./labelled-embeds";
 import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
+import { readNarratedStoreNote } from "./narrated-store-note";
 import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
@@ -600,6 +601,10 @@ for (const embed of [
         ready.getByRole("textbox", { name: "Add a note (optional)" }),
       );
       await page.keyboard.type("Typed before the reload.");
+      // Each keystroke is written in turn: a reload at once would drop the last.
+      await expect
+        .poll(() => readNarratedStoreNote(page))
+        .toBe("Typed before the reload.");
 
       // Offered by itself: the focus stays on the page; Close keeps it.
       await page.reload();
