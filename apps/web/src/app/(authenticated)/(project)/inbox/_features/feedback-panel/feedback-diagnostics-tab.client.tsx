@@ -1,6 +1,7 @@
 "use client";
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
+import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { useQuery } from "@tanstack/react-query";
 import type {
@@ -8,15 +9,12 @@ import type {
   DiagnosticTrail,
   NetworkEntry,
 } from "@fasterfixes/core";
-import { Button } from "@workspace/ui/components/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@workspace/ui/components/dialog";
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   Tabs,
@@ -24,72 +22,64 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs";
-import { ListX, Terminal } from "lucide-react";
-import { useState } from "react";
+import { ListX } from "lucide-react";
 import {
   consoleRepeatLabel,
   diagnosticTrailLeftOutLine,
+  pickDiagnosticStream,
   readDiagnosticTrailLeftOut,
 } from "../../_helpers/diagnostic-trail-lines";
 
-type ViewDiagnosticsDialogProps = {
+type FeedbackDiagnosticsTabProps = {
   projectId: string;
   feedbackId: string;
 };
 
-export function ViewDiagnosticsDialog({
+/**
+ * The console and network activity captured before the Feedback was sent. Read
+ * once the tab is open: neither the board nor the Sheet loads the trail.
+ */
+export function FeedbackDiagnosticsTab({
   projectId,
   feedbackId,
-}: ViewDiagnosticsDialogProps) {
+}: FeedbackDiagnosticsTabProps) {
   const trpc = useTRPC();
-  const [open, setOpen] = useState(false);
+  const diagnosticsQuery = useQuery(
+    trpc.authenticated.projects.feedback.getDiagnostics.queryOptions({
+      projectId,
+      feedbackId,
+    }),
+  );
 
-  // Fetch only once the modal is open — the trail is never loaded for the inbox list.
-  const query = useQuery(
-    trpc.authenticated.projects.feedback.getDiagnostics.queryOptions(
-      { projectId, feedbackId },
-      { enabled: open },
+  return matchQueryStatus(diagnosticsQuery, {
+    Loading: (
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-9 w-48" />
+        <Skeleton className="h-40 w-full" />
+      </div>
     ),
-  );
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full">
-          <Terminal className="size-3.5" />
-          View diagnostics
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Diagnostics</DialogTitle>
-          <DialogDescription>
-            Console and network activity captured before this feedback was
-            submitted.
-          </DialogDescription>
-        </DialogHeader>
-        {matchQueryStatus(query, {
-          Loading: (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-40 w-full" />
-            </div>
-          ),
-          Errored: (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Could not load diagnostics.
-            </p>
-          ),
-          Empty: (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No diagnostics were captured for this feedback.
-            </p>
-          ),
-          Success: ({ data }) => <DiagnosticsTabs trail={data} />,
-        })}
-      </DialogContent>
-    </Dialog>
-  );
+    Errored: (error) => (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle className="text-sm">
+            Failed to load diagnostics
+          </EmptyTitle>
+          <EmptyDescription>{getErrorMessage(error)}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    ),
+    Empty: (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle className="text-sm">No diagnostics</EmptyTitle>
+          <EmptyDescription>
+            No diagnostics were captured for this feedback.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    ),
+    Success: ({ data }) => <DiagnosticsTabs trail={data} />,
+  });
 }
 
 type DiagnosticsTabsProps = {
@@ -104,7 +94,7 @@ function DiagnosticsTabs({ trail }: DiagnosticsTabsProps) {
   );
 
   return (
-    <Tabs defaultValue="console">
+    <Tabs defaultValue={pickDiagnosticStream(trail)}>
       {leftOutLine && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <ListX aria-hidden className="size-3.5 shrink-0" />
@@ -120,7 +110,7 @@ function DiagnosticsTabs({ trail }: DiagnosticsTabsProps) {
         {consoleCount === 0 ? (
           <EmptyRow text="No console output captured." />
         ) : (
-          <ul className="max-h-[60vh] divide-y overflow-y-auto rounded-md border">
+          <ul className="divide-y rounded-md border">
             {trail.console.map((entry, i) => (
               <ConsoleRow key={`${entry.timestamp}-${i}`} entry={entry} />
             ))}
@@ -132,7 +122,7 @@ function DiagnosticsTabs({ trail }: DiagnosticsTabsProps) {
         {networkCount === 0 ? (
           <EmptyRow text="No network requests captured." />
         ) : (
-          <ul className="max-h-[60vh] divide-y overflow-y-auto rounded-md border">
+          <ul className="divide-y rounded-md border">
             {trail.network.map((entry, i) => (
               <NetworkRow key={`${entry.timestamp}-${i}`} entry={entry} />
             ))}

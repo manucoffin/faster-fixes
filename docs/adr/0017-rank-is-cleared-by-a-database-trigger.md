@@ -7,7 +7,7 @@
 
 The inbox board gains a **Rank**: a Feedback's place within its Status column, shared by the team. A Feedback without a Rank sits above ranked ones, newest first. Two rules come with it:
 
-- Reordering is not an edit of the Feedback. `Feedback.updatedAt` is `@updatedAt`, and the board's "updated" sort, the Archive's default sort, the properties rail and the Agent API's `updatedAt` all read it, so a Rank write must never bump it.
+- Reordering is not an edit of the Feedback. `Feedback.updatedAt` is `@updatedAt`, and the board's "updated" sort, the Archive's default sort, the detail panel and the Agent API's `updatedAt` all read it, so a Rank write must never bump it.
 - A Status change clears the Rank, whatever drove it. A Feedback that leaves a column and comes back (a reopened GitHub Issue, a restore from Archived) lands on top, not at a Rank set weeks earlier.
 
 Six code paths write `Feedback.status`, and they share no service: dashboard single and bulk (`updateMany`), the Agent API, and the GitHub, Linear and Jira sync functions. Service tests run against a fake `db`, never a real database.

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   formatElementForCopy,
-  formatEnvironment,
   formatPagePath,
   getCustomMetadataRows,
   getElementContext,
+  getEnvironmentRows,
   getFeedbackDetailSections,
 } from "./feedback-detail";
 
@@ -141,10 +141,10 @@ describe("formatPagePath", () => {
   });
 });
 
-describe("formatEnvironment", () => {
-  it("joins browser version, OS and viewport", () => {
+describe("getEnvironmentRows", () => {
+  it("lists the browser with its version, the OS and the viewport", () => {
     expect(
-      formatEnvironment({
+      getEnvironmentRows({
         ...baseFeedback,
         browserName: "Chrome",
         browserVersion: "128",
@@ -152,14 +152,17 @@ describe("formatEnvironment", () => {
         viewportWidth: 1440,
         viewportHeight: 900,
       }),
-    ).toEqual({ browser: "Chrome 128", details: "macOS · 1440×900" });
+    ).toEqual([
+      { key: "Browser", value: "Chrome 128" },
+      { key: "System", value: "macOS" },
+      { key: "Viewport", value: "1440×900" },
+    ]);
   });
 
-  it("returns nulls when nothing was captured", () => {
-    expect(formatEnvironment(baseFeedback)).toEqual({
-      browser: null,
-      details: null,
-    });
+  it("keeps only an unknown browser when nothing was captured", () => {
+    expect(getEnvironmentRows(baseFeedback)).toEqual([
+      { key: "Browser", value: "Unknown" },
+    ]);
   });
 });
 

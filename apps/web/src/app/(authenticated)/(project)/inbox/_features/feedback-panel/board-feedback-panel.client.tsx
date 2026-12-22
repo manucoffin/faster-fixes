@@ -69,8 +69,8 @@ export function BoardFeedbackPanel({
           <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_15rem]">
             <div className="flex flex-col gap-5 p-5">
               <Skeleton className="h-7 w-3/4" />
-              <Skeleton className="h-48 w-full" />
-              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-64 w-full" />
             </div>
             <div className="hidden flex-col gap-4 border-l p-5 lg:flex">
               <Skeleton className="h-16 w-full" />

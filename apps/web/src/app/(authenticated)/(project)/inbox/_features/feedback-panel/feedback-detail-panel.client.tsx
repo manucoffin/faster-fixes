@@ -16,7 +16,6 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import { parseAsBoolean, useQueryState } from "nuqs";
 import type { ReactNode } from "react";
-import { getFeedbackDetailSections } from "../../_helpers/feedback-detail";
 import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 import { FeedbackContentColumn } from "./feedback-content-column.client";
 import { FeedbackConversationColumn } from "./feedback-conversation-column.client";
@@ -117,8 +116,6 @@ function FeedbackDetail({
   hasTrelloLink,
   onReviewerDeleted,
 }: FeedbackDetailProps) {
-  const sections = getFeedbackDetailSections(feedback);
-
   return (
     <>
       <div
@@ -141,17 +138,16 @@ function FeedbackDetail({
         <TabsContent
           forceMount
           value="feedback"
-          className={cn(
-            PANE_CLASS_NAME,
-            "flex min-w-0 flex-col gap-5 overflow-y-auto p-5",
-          )}
+          className={cn(PANE_CLASS_NAME, "flex min-w-0 flex-col")}
         >
           <FeedbackContentColumn
+            // Another Feedback opens on its Overview tab.
+            key={feedback.id}
             feedback={feedback}
-            sections={sections}
             projectId={projectId}
             isPlayerOpen={isPlayerOpen}
             onPlayerOpenChange={onPlayerOpenChange}
+            onReviewerDeleted={onReviewerDeleted}
           />
         </TabsContent>
 
@@ -173,13 +169,11 @@ function FeedbackDetail({
         >
           <FeedbackPropertiesRail
             feedback={feedback}
-            sections={sections}
             projectId={projectId}
             hasGitHubLink={hasGitHubLink}
             hasLinearLink={hasLinearLink}
             hasJiraLink={hasJiraLink}
             hasTrelloLink={hasTrelloLink}
-            onReviewerDeleted={onReviewerDeleted}
           />
         </TabsContent>
       </Tabs>
