@@ -267,7 +267,7 @@ describe("sendApiV1DeprecationReminders", () => {
     expect(text).toContain(
       "https://www.faster-fixes.com/docs/api-reference/migrate-from-v1",
     );
-    expect(text).toContain("https://app.test/integrations");
+    expect(text).toContain("https://app.test/developers/api-keys");
     expect(email?.body).not.toContain("secret-hash-never-sent");
     expect(text).not.toMatch(/stop these emails|unsubscribe/i);
   });

@@ -354,7 +354,7 @@ WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY="<generate with: openssl rand -hex 32>"
 # WEBHOOK_ALLOWED_IP_RANGES="10.0.0.0/8,192.168.1.20/32"
 ```
 
-`WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` is 32 bytes written as 64 hexadecimal characters. While it is unset or invalid, the instance still boots, and the Webhooks section of the Integrations page shows a notice naming the variable in place of the "Add endpoint" button. Keep the key once set: stored Signing secrets can only be read with the key that encrypted them.
+`WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY` is 32 bytes written as 64 hexadecimal characters. While it is unset or invalid, the instance still boots, and the Webhooks page shows a notice naming the variable in place of the "Add endpoint" button. Keep the key once set: stored Signing secrets can only be read with the key that encrypted them.
 
 By default, an endpoint must resolve to a public address. Loopback, private and reserved addresses are refused, both when the URL is saved and when each request connects. To reach a receiver inside your network, list its ranges in `WEBHOOK_ALLOWED_IP_RANGES`:
 
@@ -385,7 +385,7 @@ With either one unset, Umami is off. The variables are read at build time, so re
 
 [MCP connections](/docs/concepts/mcp-connections) let a Member sign in from Claude Code, a Claude app or VS Code instead of using an API token. They need no setting and no variable: an upgrade is enough.
 
-- **HTTPS or `localhost`.** Signing in is offered when `BETTER_AUTH_URL` is an `https://` address, or `http://localhost`. On plain HTTP elsewhere, the MCP server answers API tokens only: its discovery documents answer `404`, a call without a token gets a plain `401`, and Integrations shows no MCP connections section.
+- **HTTPS or `localhost`.** Signing in is offered when `BETTER_AUTH_URL` is an `https://` address, or `http://localhost`. On plain HTTP elsewhere, the MCP server answers API tokens only: its discovery documents answer `404`, a call without a token gets a plain `401`, and the API keys page shows no MCP connections tab.
 - **An outgoing request to the client's domain.** A client is known by a document it publishes on its own domain, such as `claude.ai`. The instance fetches it over HTTPS when a Member connects, so it must reach the internet. A document on a private address is refused.
 - **A hosted client needs a public instance.** A Claude app connects from its own servers, so the instance must be reachable from the internet. Claude Code and VS Code connect from your machine, and only need to reach the instance from there.
 

@@ -127,7 +127,7 @@ describe("the docs, blog and page copy of this app", () => {
         "content/docs/(documentation)/concepts/api-tokens.mdx",
         "content/blog/marker-io-alternatives.mdx",
         "app/(public)/integrations/mcp/_features/mcp-faq-section.tsx",
-        "app/(authenticated)/integrations/page.tsx",
+        "app/(authenticated)/developers/api-keys/_features/api-keys-tabs.client.tsx",
         "app/admin/(dashboard)/_features/adoption-card/adoption-card.client.tsx",
       ]),
     );

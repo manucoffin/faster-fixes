@@ -1603,7 +1603,7 @@ describe("the style rules", () => {
 describe("no-restricted-patterns", () => {
   const RULE = "local/no-restricted-patterns";
   const TEST_FILE =
-    "src/app/(authenticated)/integrations/_services/list-agent-tokens.test.ts";
+    "src/app/(authenticated)/developers/_services/list-agent-tokens.test.ts";
 
   it("runs on the web app source and nowhere else", async () => {
     const entry = onlyEntryFor(RULE);

@@ -1,5 +1,6 @@
 import { projectsRouter } from "@/app/(authenticated)/(project)/trpc-router";
 import { accountRouter } from "@/app/(authenticated)/account/trpc-router";
+import { developersRouter } from "@/app/(authenticated)/developers/trpc-router";
 import { integrationsRouter } from "@/app/(authenticated)/integrations/trpc-router";
 import { organizationRouter } from "@/app/(authenticated)/organization/trpc-router";
 import { createProject } from "@/app/_domains/project/_services/create-project";
@@ -13,6 +14,7 @@ export const authenticatedRouter = router({
   account: accountRouter,
   organization: organizationRouter,
   integrations: integrationsRouter,
+  developers: developersRouter,
   projects: projectsRouter,
 
   // The two operations the authenticated shell owns itself: the sidebar's

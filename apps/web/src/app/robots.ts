@@ -23,6 +23,7 @@ const PRIVATE_ROUTES = [
   "/admin/",
   "/account/",
   "/organization/",
+  "/developers",
   "/onboarding",
   "/projects",
   "/inbox",

@@ -25,7 +25,7 @@ describe("sendWebhookEndpointDeliveryFailedEmail", () => {
     const body = world.sent[0]?.body ?? "";
     expect(body).toContain("https://hooks.acme.test/faster-fixes");
     expect(body).toContain("Support desk");
-    expect(body).toContain("/integrations/webhooks/endpoint_1");
+    expect(body).toContain("/developers/webhooks/endpoint_1");
     // The streak start plus the 5 day window.
     expect(body).toContain("December 6, 2026");
     expect(world.findUnique).toHaveBeenCalledWith(

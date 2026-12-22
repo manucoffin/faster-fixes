@@ -99,7 +99,7 @@ REST API v1 is deprecated from today and ends on <ApiV1Date of="sunset" />. From
 Until then, v1 keeps working, and you are told while you still depend on it:
 
 - Every v1 response carries `Deprecation`, `Sunset` and `Link` headers, so your tooling can warn you.
-- The API tokens section of the Integrations page marks each token that called v1 in the last 90 days.
+- The API tokens tab of the API keys page marks each token that called v1 in the last 90 days.
 - The `owner` and `admin` of an Organization with such a token are emailed, with a reminder 6 months, 3 months, 1 month and 1 week before the end. The email names the tokens and their last call.
 
 Webhook endpoints created before v2 send Payload version 1, which ends on the same date. The same emails cover them.

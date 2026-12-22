@@ -11,7 +11,7 @@ curl https://www.faster-fixes.com/api/v2/token \
   -H "Authorization: Bearer ff_api_xxx"
 ```
 
-An `owner` or `admin` of the Organization creates tokens in [Integrations](https://faster-fixes.com/integrations). Tokens created before v2 start with `ff_agent_` and keep working on v1 and v2 alike.
+An `owner` or `admin` of the Organization creates tokens in [API keys](https://faster-fixes.com/developers/api-keys). Tokens created before v2 start with `ff_agent_` and keep working on v1 and v2 alike.
 
 A missing, unknown, revoked or expired token answers `401` `unauthorized`. Only `GET /openapi.json` needs no token.
 

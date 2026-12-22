@@ -74,6 +74,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // Emails sent before Webhooks had its own page link here.
+        source: "/integrations/webhooks/:endpointId",
+        destination: "/developers/webhooks/:endpointId",
+        permanent: true,
+      },
+      {
         // The blog post was rewritten as this alternatives page.
         source: "/blog/bugherd-alternatives",
         destination: "/alternatives/bugherd",

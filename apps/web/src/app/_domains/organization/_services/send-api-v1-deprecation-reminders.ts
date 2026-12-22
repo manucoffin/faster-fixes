@@ -205,7 +205,7 @@ async function sendReminder(
         })),
         endpointUrls: usage.endpointUrls,
         guideLink: API_V1_MIGRATION_GUIDE_URL,
-        tokensLink: `${getAppUrl()}/integrations`,
+        tokensLink: `${getAppUrl()}/developers/api-keys`,
       },
     ),
   );

@@ -51,7 +51,7 @@ Other clients, such as Cursor, Windsurf and ChatGPT, cannot sign in to Faster Fi
 
 ## Connect with an API token
 
-An `owner` or `admin` creates the token in the **API tokens** section of [Integrations](https://faster-fixes.com/integrations), with the [scopes](#which-scopes-to-give-a-token) and the Projects the agent needs. It is shown only once.
+An `owner` or `admin` creates the token in the **API tokens** tab of [API keys](https://faster-fixes.com/developers/api-keys), with the [scopes](#which-scopes-to-give-a-token) and the Projects the agent needs. It is shown only once.
 
 The token goes in an `Authorization: Bearer` header. Each example reads it from the `FASTER_FIXES_TOKEN` environment variable where the client supports it, so the file can be committed without the secret. Otherwise, replace `ff_api_xxx` with the token and keep the file out of version control.
 
