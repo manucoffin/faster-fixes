@@ -5,36 +5,27 @@ import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import {
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@workspace/ui/components/sidebar";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { Settings2, SquareKanban, SquarePlay, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { InboxCountBadge } from "./inbox-count-badge.client";
 import { NoProjectsCard } from "./no-projects-card.client";
+import { PROJECT_NAVIGATION_ITEMS } from "./project-navigation-items";
 
 export function ProjectNavigation() {
   const { activeProject, projectsQuery } = useActiveProject();
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
 
-  const items = [
-    { label: "Task board", href: "/inbox" as const, icon: SquareKanban },
-    { label: "Reviewers", href: "/reviewers" as const, icon: Users },
-    { label: "Videos", href: "/videos" as const, icon: SquarePlay },
-    { label: "Settings", href: "/settings" as const, icon: Settings2 },
-  ];
-
   return matchQueryStatus(projectsQuery, {
     Loading: (
       <SidebarGroup>
         <div className="flex flex-col gap-2 px-2">
-          <Skeleton className="h-4 w-16" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
@@ -57,9 +48,8 @@ export function ProjectNavigation() {
     Success: () =>
       activeProject ? (
         <SidebarGroup>
-          <SidebarGroupLabel>Project</SidebarGroupLabel>
           <SidebarMenu>
-            {items.map((item) => (
+            {PROJECT_NAVIGATION_ITEMS.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild

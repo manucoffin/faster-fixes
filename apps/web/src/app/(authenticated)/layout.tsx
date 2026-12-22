@@ -13,11 +13,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { BreadcrumbProvider } from "../_components/dashboard/breadcrumb-provider.client";
-import { Breadcrumbs } from "../_components/dashboard/breadcrumbs.client";
 import { ThemeToggle } from "../_components/theme-toggle.client";
 import { EmailCeilingBanner } from "./_features/email-ceiling/email-ceiling-banner.client";
 import { FeedbackButton } from "./_features/feedback/feedback-button.client";
-import { HeaderProjectSwitcher } from "./_features/header/header-project-switcher.client";
+import { HeaderLocation } from "./_features/header/header-location.client";
 import { AuthenticatedSidebar } from "./_features/sidebar/authenticated-sidebar.server";
 
 export const metadata: Metadata = {
@@ -53,10 +52,7 @@ export default async function AuthenticatedLayout({ children }: LayoutParams) {
                 <div className="flex items-center gap-2">
                   <SidebarTrigger className="-ml-1" />
 
-                  <HeaderProjectSwitcher />
-                  <div className="hidden md:block">
-                    <Breadcrumbs />
-                  </div>
+                  <HeaderLocation />
                 </div>
 
                 <div className="flex items-center gap-2">

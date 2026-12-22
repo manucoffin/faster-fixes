@@ -7,12 +7,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from "@workspace/ui/components/sidebar";
 import { ArrowUpRight, BookOpen } from "lucide-react";
 import * as React from "react";
-import { AppNavigation } from "./app-navigation.client";
+import { OrganizationNavigation } from "./organization/organization-navigation.client";
 import { OrganizationSwitcher } from "./organization/organization-switcher.client";
 import { ProjectNavigation } from "./project/project-navigation.client";
+import { ProjectsLink } from "./projects-link.client";
 import { SidebarUserDropdown } from "./sidebar-user-dropdown.client";
 
 export async function AuthenticatedSidebar({
@@ -28,8 +30,11 @@ export async function AuthenticatedSidebar({
       </SidebarHeader>
 
       <SidebarContent>
+        <ProjectsLink />
+        <SidebarSeparator />
         <ProjectNavigation />
-        <AppNavigation />
+        <SidebarSeparator />
+        <OrganizationNavigation />
       </SidebarContent>
 
       <SidebarFooter>

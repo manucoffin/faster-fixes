@@ -33,7 +33,12 @@ function BreadcrumbLabel({ breadcrumb, isLast }: BreadcrumbLabelProps) {
   return <span>{breadcrumb.label}</span>;
 }
 
-export function Breadcrumbs() {
+type BreadcrumbsProps = {
+  /** Whether something precedes the trail on the same line, a switcher for instance. */
+  hasLeadingItem?: boolean;
+};
+
+export function Breadcrumbs({ hasLeadingItem = true }: BreadcrumbsProps) {
   const { breadcrumbs } = useBreadcrumbs();
 
   if (breadcrumbs.length === 0) {
@@ -48,7 +53,7 @@ export function Breadcrumbs() {
 
           return (
             <React.Fragment key={index}>
-              <BreadcrumbSeparator />
+              {(hasLeadingItem || index > 0) && <BreadcrumbSeparator />}
               <BreadcrumbItem>
                 <BreadcrumbLabel breadcrumb={breadcrumb} isLast={isLast} />
               </BreadcrumbItem>
