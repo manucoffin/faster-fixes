@@ -15,7 +15,7 @@ Use this package when your client only launches local processes.
 ## Prerequisites
 
 1. **Node.js 20** or later.
-2. **An API token**: Integrations, then API tokens, then Create token. Its scopes decide which tools your agent sees.
+2. **An API token**: API keys, then API tokens, then Create token. Its scopes decide which tools your agent sees.
 3. **Optionally, a default Project**: its `id`, or its public ID (`proj_...`) from Project Settings.
 
 ## Installation
@@ -115,7 +115,7 @@ Add to `~/.config/zed/settings.json`:
 
 | Variable               | Required | Description                                                                                                                                       |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FASTER_FIXES_TOKEN`   | Yes      | An API token, from Integrations, then API tokens.                                                                                                 |
+| `FASTER_FIXES_TOKEN`   | Yes      | An API token, from API keys, then API tokens.                                                                                                     |
 | `FASTER_FIXES_PROJECT` | No       | The default Project, by `id` or public ID (`proj_...`). Calls that name no Project use it. Without it, they cover every Project the token covers. |
 | `FASTER_FIXES_URL`     | No       | The instance's address. Defaults to `https://www.faster-fixes.com`. Set it for a self-hosted instance.                                            |
 
