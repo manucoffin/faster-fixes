@@ -1,9 +1,5 @@
-import { getOrganizationSubscription } from "@/app/_domains/subscription/_services/get-organization-subscription";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
-import { createBillingPortal } from "./billing/_services/create-billing-portal";
-import { getSubscriptionStatus } from "./billing/_services/get-subscription-status";
-import { listPastInvoices } from "./billing/_services/list-past-invoices";
 import { deleteAccount } from "./settings/_services/delete-account";
 import { DeleteAccountSchema } from "./settings/_services/delete-account.schema";
 import { getCurrentEmail } from "./settings/_services/get-current-email";
@@ -56,27 +52,5 @@ export const accountRouter = router({
           headers: await headers(),
         }),
       ),
-  }),
-  billing: router({
-    subscription: router({
-      // The Organization's Subscription is read from the Subscription domain:
-      // the billing segment displays it, it does not own it.
-      get: protectedProcedure.query(async () =>
-        getOrganizationSubscription({ headers: await headers() }),
-      ),
-      getStatus: protectedProcedure.query(async () =>
-        getSubscriptionStatus({ headers: await headers() }),
-      ),
-    }),
-    invoices: router({
-      list: protectedProcedure.query(async () =>
-        listPastInvoices({ headers: await headers() }),
-      ),
-    }),
-    portal: router({
-      create: protectedProcedure.mutation(async () =>
-        createBillingPortal({ headers: await headers() }),
-      ),
-    }),
   }),
 });

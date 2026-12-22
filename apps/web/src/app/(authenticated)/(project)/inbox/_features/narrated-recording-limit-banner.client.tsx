@@ -54,7 +54,7 @@ function LimitAlert({ usage }: LimitAlertProps) {
         <p>{describeLimit(usage)}</p>
         {canChangePlan && (
           <Button variant="outline" size="sm" className="mt-2" asChild>
-            <Link href="/account/billing">Change plan</Link>
+            <Link href="/organization/billing">Change plan</Link>
           </Button>
         )}
       </AlertDescription>

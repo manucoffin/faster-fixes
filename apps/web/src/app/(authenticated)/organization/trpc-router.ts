@@ -6,6 +6,7 @@ import { listLabels } from "@/app/_domains/feedback/_services/list-labels";
 import { ListLabelsSchema } from "@/app/_domains/feedback/_services/list-labels.schema";
 import { updateLabel } from "@/app/_domains/feedback/_services/update-label";
 import { UpdateLabelSchema } from "@/app/_domains/feedback/_services/update-label.schema";
+import { getOrganizationSubscription } from "@/app/_domains/subscription/_services/get-organization-subscription";
 import { enforceLimit } from "@/server/trpc/middlewares/enforce-limit";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
@@ -37,6 +38,9 @@ import { updateOrganization } from "./_services/update-organization";
 import { updateOrganizationLogo } from "./_services/update-organization-logo";
 import { UpdateOrganizationLogoSchema } from "./_services/update-organization-logo.schema";
 import { UpdateOrganizationSchema } from "./_services/update-organization.schema";
+import { createBillingPortal } from "./billing/_services/create-billing-portal";
+import { getSubscriptionStatus } from "./billing/_services/get-subscription-status";
+import { listPastInvoices } from "./billing/_services/list-past-invoices";
 import { acceptInvitation } from "./invitations/_services/accept-invitation";
 import { AcceptInvitationSchema } from "./invitations/_services/accept-invitation.schema";
 import { listReceivedInvitations } from "./invitations/_services/list-received-invitations";
@@ -213,5 +217,27 @@ export const organizationRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+  }),
+  billing: router({
+    subscription: router({
+      // The Organization's Subscription is read from the Subscription domain:
+      // the billing segment displays it, it does not own it.
+      get: protectedProcedure.query(async () =>
+        getOrganizationSubscription({ headers: await headers() }),
+      ),
+      getStatus: protectedProcedure.query(async () =>
+        getSubscriptionStatus({ headers: await headers() }),
+      ),
+    }),
+    invoices: router({
+      list: protectedProcedure.query(async () =>
+        listPastInvoices({ headers: await headers() }),
+      ),
+    }),
+    portal: router({
+      create: protectedProcedure.mutation(async () =>
+        createBillingPortal({ headers: await headers() }),
+      ),
+    }),
   }),
 });

@@ -24,7 +24,7 @@ export function ManageSubscriptionButton({
   const { data: memberRole } = useActiveMemberRole();
 
   const createBillingPortalMutation = useMutation(
-    trpc.authenticated.account.billing.portal.create.mutationOptions({
+    trpc.authenticated.organization.billing.portal.create.mutationOptions({
       onSuccess: async (data) => {
         // Redirect to billing portal
         if (data.url) {

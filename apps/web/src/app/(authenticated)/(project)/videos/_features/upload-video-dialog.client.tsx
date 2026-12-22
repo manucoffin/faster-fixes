@@ -250,7 +250,7 @@ function VideoQuotaDenialAlert({
             <>
               {" "}
               <Link
-                href="/account/billing"
+                href="/organization/billing"
                 className="underline underline-offset-4"
               >
                 Billing

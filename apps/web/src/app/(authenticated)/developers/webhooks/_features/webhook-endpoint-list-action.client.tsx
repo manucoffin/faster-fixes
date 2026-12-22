@@ -23,7 +23,7 @@ export function WebhookEndpointListAction({
           Webhooks are available on Pro and Agency.
         </p>
         <Button asChild>
-          <Link href="/account/billing">Upgrade</Link>
+          <Link href="/organization/billing">Upgrade</Link>
         </Button>
       </div>
     );

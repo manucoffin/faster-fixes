@@ -120,7 +120,7 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
         <p className="text-sm text-muted-foreground">
           Open origins are available on Pro and Agency.{" "}
           <Link
-            href="/account/billing"
+            href="/organization/billing"
             className="font-medium text-foreground underline underline-offset-4"
           >
             View plans

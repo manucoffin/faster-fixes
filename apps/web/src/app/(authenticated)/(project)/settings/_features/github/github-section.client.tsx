@@ -31,7 +31,7 @@ export function GitHubSection({ projectId }: GitHubSectionProps) {
           GitHub integration is available on paid plans.
         </p>
         <Button className="w-fit" asChild>
-          <a href="/account/billing">Upgrade your plan</a>
+          <a href="/organization/billing">Upgrade your plan</a>
         </Button>
       </div>
     );

@@ -50,7 +50,7 @@ describe("createBillingPortal", () => {
     expect(createBillingPortalSession).toHaveBeenCalledWith({
       body: {
         referenceId: "org_1",
-        returnUrl: `${getAppUrl()}/account/billing`,
+        returnUrl: `${getAppUrl()}/organization/billing`,
         customerType: "organization",
       },
       headers,

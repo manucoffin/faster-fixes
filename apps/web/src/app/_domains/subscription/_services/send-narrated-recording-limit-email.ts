@@ -76,7 +76,7 @@ export async function sendNarratedRecordingLimitEmail(
           count.basis === "month"
             ? formatDay(count.monthStartsAgainAt)
             : undefined,
-        billingLink: `${getAppUrl()}/account/billing`,
+        billingLink: `${getAppUrl()}/organization/billing`,
       },
     ),
   );

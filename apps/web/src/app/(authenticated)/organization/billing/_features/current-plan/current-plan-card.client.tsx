@@ -33,7 +33,7 @@ export function CurrentPlanCard() {
   const trpc = useTRPC();
 
   const getOrganizationSubscriptionQuery = useQuery(
-    trpc.authenticated.account.billing.subscription.get.queryOptions(),
+    trpc.authenticated.organization.billing.subscription.get.queryOptions(),
   );
 
   return matchQueryStatus(getOrganizationSubscriptionQuery, {

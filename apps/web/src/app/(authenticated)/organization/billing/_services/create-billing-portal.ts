@@ -19,7 +19,7 @@ export async function createBillingPortal({ headers }: { headers: Headers }) {
   return auth.api.createBillingPortal({
     body: {
       referenceId: activeOrganization.id,
-      returnUrl: `${getAppUrl()}/account/billing`,
+      returnUrl: `${getAppUrl()}/organization/billing`,
       customerType: "organization",
     },
     headers,

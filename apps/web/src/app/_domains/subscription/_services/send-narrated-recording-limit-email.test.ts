@@ -165,7 +165,7 @@ describe("sendNarratedRecordingLimitEmail", () => {
     expect(email?.subject).toBe("Narrated recording limit reached");
     expect(email?.body).toContain("50 narrated recordings for this month");
     expect(email?.body).toContain("December 10, 2026");
-    expect(email?.body).toContain("https://app.test/account/billing");
+    expect(email?.body).toContain("https://app.test/organization/billing");
   });
 
   it("sends nothing on a second call in the same month", async () => {

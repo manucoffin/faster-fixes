@@ -74,6 +74,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // The Subscription belongs to the Organization, and so does its page.
+        source: "/account/billing",
+        destination: "/organization/billing",
+        permanent: true,
+      },
+      {
         // Emails sent before Webhooks had its own page link here.
         source: "/integrations/webhooks/:endpointId",
         destination: "/developers/webhooks/:endpointId",

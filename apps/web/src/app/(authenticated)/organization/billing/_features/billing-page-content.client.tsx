@@ -15,7 +15,7 @@ export function BillingPageContent() {
     return (
       <DashboardPageContent
         title="Subscribe"
-        breadcrumbs={[{ label: "My Account" }, { label: "Subscribe" }]}
+        breadcrumbs={[{ label: "Organization" }, { label: "Upgrade" }]}
       >
         <p className="mb-2 text-muted-foreground">
           Select the plan that best fits your needs.
@@ -31,7 +31,7 @@ export function BillingPageContent() {
   return (
     <DashboardPageContent
       title="Billing"
-      breadcrumbs={[{ label: "My Account" }, { label: "Billing" }]}
+      breadcrumbs={[{ label: "Organization" }, { label: "Billing" }]}
     >
       <SubscriptionStatusBanner />
 

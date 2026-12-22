@@ -52,7 +52,7 @@ export function PastInvoicesCard() {
   const trpc = useTRPC();
 
   const getPastInvoicesQuery = useQuery(
-    trpc.authenticated.account.billing.invoices.list.queryOptions(),
+    trpc.authenticated.organization.billing.invoices.list.queryOptions(),
   );
 
   return matchQueryStatus(getPastInvoicesQuery, {

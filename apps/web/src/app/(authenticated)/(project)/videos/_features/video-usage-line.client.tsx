@@ -32,7 +32,7 @@ export function VideoUsageLine({ projectId }: VideoUsageLineProps) {
         <>
           .{" "}
           <Link
-            href="/account/billing"
+            href="/organization/billing"
             className="text-foreground underline underline-offset-4"
           >
             Billing

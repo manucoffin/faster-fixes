@@ -10,7 +10,7 @@ export const SubscriptionStatusBanner = () => {
   const trpc = useTRPC();
 
   const getSubscriptionStatusQuery = useQuery(
-    trpc.authenticated.account.billing.subscription.getStatus.queryOptions(),
+    trpc.authenticated.organization.billing.subscription.getStatus.queryOptions(),
   );
 
   const formatDate = (date: string | Date) => {

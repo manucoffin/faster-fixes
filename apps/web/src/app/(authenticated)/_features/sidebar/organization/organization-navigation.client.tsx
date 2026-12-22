@@ -15,7 +15,7 @@ import { Blocks, CreditCard, KeyRound, Sparkles, Webhook } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const BILLING_HREF = "/account/billing";
+const BILLING_HREF = "/organization/billing";
 const WEBHOOKS_HREF = "/developers/webhooks" as const;
 
 const organizationItems = [

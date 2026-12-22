@@ -32,10 +32,10 @@ export async function upgradeSubscription({
       referenceId: activeOrganization.id,
       customerType: "organization",
       annual: annual ?? false,
-      successUrl: `${appUrl}/account/billing?success=true`,
-      cancelUrl: `${appUrl}/account/billing?cancelled=true`,
+      successUrl: `${appUrl}/organization/billing?success=true`,
+      cancelUrl: `${appUrl}/organization/billing?cancelled=true`,
       disableRedirect: true,
-      returnUrl: `${appUrl}/account/billing`,
+      returnUrl: `${appUrl}/organization/billing`,
     },
     headers,
   });
