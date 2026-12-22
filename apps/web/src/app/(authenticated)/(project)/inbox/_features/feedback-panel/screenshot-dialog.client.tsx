@@ -23,6 +23,12 @@ export function ScreenshotDialog({
 
   return (
     <div className="flex flex-col gap-2">
+      {hasOverlay && (
+        <SelectionFrameSwitch
+          checked={isFrameShown}
+          onCheckedChange={setIsFrameShown}
+        />
+      )}
       <ImageViewerDialog
         src={src}
         alt="Feedback screenshot"
@@ -56,12 +62,6 @@ export function ScreenshotDialog({
           </>
         }
       />
-      {hasOverlay && (
-        <SelectionFrameSwitch
-          checked={isFrameShown}
-          onCheckedChange={setIsFrameShown}
-        />
-      )}
     </div>
   );
 }
