@@ -97,11 +97,11 @@ export const ruttlAlternatives: AlternativeTool[] = [
     cons: [
       "No free plan, only a 7-day trial",
       `Linear and Jira start on ${bugherd.plans.premium.name}, at ${formatPrice(bugherd.plans.premium)}/mo`,
-      "No console logs, network requests or session replay",
+      "Console logs and session replay on Premium only",
       "No self-hosted option",
     ],
     competitorStillWins:
-      "you review PDFs, images or uploaded video, or one or two reviewers are enough.",
+      "you review uploaded video, or one or two reviewers are enough.",
     verdict: "The calmest client experience on this list, priced for it.",
     vsLink: { href: "/vs/bugherd", label: "FasterFixes vs BugHerd" },
   },

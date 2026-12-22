@@ -51,7 +51,7 @@ export const userbackAlternativesFaqs: VsFaqItem[] = [
   {
     question: "Which Userback alternatives have an MCP server?",
     answer:
-      "FasterFixes and Marker.io both ship an MCP server, so Claude Code, Cursor and other coding agents can read feedback directly. Userback has one too, from its Team plan. FasterFixes is the only one you can self-host end to end.",
+      "FasterFixes, Marker.io, BugHerd, Usersnap and Feedbucket all ship an MCP server on every plan, so Claude Code, Cursor and other coding agents can read feedback directly. Userback has one too, from its Team plan. FasterFixes is the only one you can self-host end to end.",
   },
   {
     question: "What is the difference between Userback and Usersnap?",

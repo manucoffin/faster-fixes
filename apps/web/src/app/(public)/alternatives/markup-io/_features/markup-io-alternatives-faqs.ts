@@ -35,7 +35,7 @@ export const markupIoAlternativesFaqs: VsFaqItem[] = [
   {
     question: "Which alternative can review PDFs like Markup.io?",
     answer:
-      "Ruttl reviews PDFs, and Pastel covers screenshots and other assets. FasterFixes, BugHerd, Feedbucket and Marker.io focus on websites. If PDF proofing is most of your work, Markup.io itself is still a strong choice.",
+      "BugHerd reviews PDFs, images and Figma designs on every plan, Ruttl reviews PDFs, and Pastel covers screenshots and other assets. FasterFixes, Feedbucket and Marker.io focus on websites. If PDF proofing is most of your work, Markup.io itself is still a strong choice.",
   },
   {
     question: "What is the difference between Markup.io and Marker.io?",

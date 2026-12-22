@@ -37,7 +37,7 @@ const pageUrl = `${APP_URL}/alternatives/bugherd`;
 const title = `BugHerd alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `BugHerd starts at ${formatPrice(bugherdStandard)}/mo for ${bugherdStandard.seats} members, then ${formatPrice(bugherdExtraSeat)} per seat, with no free plan. ${toolCount} alternatives compared on price, free plan and self-hosting, one at $0.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-04T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "BugHerd";
 
 const reasonsToLeave = [
@@ -50,12 +50,12 @@ const reasonsToLeave = [
     body: `A 7-day trial, then ${formatPrice(bugherdStandard)} a month at minimum: a real commitment before you know whether the tool fits your clients.`,
   },
   {
-    title: "Developers get a screenshot, not the bug",
-    body: `Each task carries a screenshot, the URL and browser data, but no console logs, network requests or session replay. Linear and Jira sync start on ${bugherdPremium.name}, at ${formatPrice(bugherdPremium)} a month.`,
+    title: "Debug context waits for Premium",
+    body: `On ${bugherdStandard.name} and ${bugherdStudio.name}, a task carries a screenshot, the URL and browser data. Console logs and session replay, limited to the last 40 seconds, start on ${bugherdPremium.name} at ${formatPrice(bugherdPremium)} a month, as do Linear and Jira sync.`,
   },
   {
-    title: "No AI agents, no self-hosting",
-    body: "BugHerd AI stays inside the BugHerd dashboard: there is no MCP server for Claude Code or Cursor. All feedback data lives on BugHerd's infrastructure, with no self-hosted edition.",
+    title: "Closed source, cloud only",
+    body: "All feedback data lives on BugHerd's infrastructure. There is no self-hosted edition and no public source code to audit, so client feedback cannot stay on your own servers.",
   },
 ];
 

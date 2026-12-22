@@ -45,8 +45,8 @@ const keyDifferences: VsPoint[] = [
     body: `FasterFixes is $0 self-hosted, or $${proPrice}/month hosted for ${proPlan.seats} members. Marker.io ${starter.name} is ${starterAnnual}/month for ${starter.seats} seats billed yearly, ${team.name} is ${teamAnnual}/month, and each extra seat adds ${formatPrice(extraSeatBilledYearly)}/month.`,
   },
   {
-    title: "Feedback reaches your coding agent",
-    body: "The MCP server lets Claude Code, Cursor, and Codex read and resolve each report with the model you choose. Marker.io's AI features stay inside its dashboard.",
+    title: "Debug context on every plan",
+    body: `Console logs, network requests and a Recording of the last minute reach your developers, and your coding agent over MCP, on every plan. Marker.io also has an MCP server, but ${starter.name} reports carry no logs and no replay.`,
   },
 ];
 
@@ -84,7 +84,7 @@ const rows: VsComparisonRow[] = [
     label: "Bring your own AI agent (MCP)",
     cells: [
       { type: "yes", note: "Claude Code, Cursor, Codex · any model" },
-      { type: "no" },
+      { type: "yes", note: "Claude, Cursor, Windsurf · all plans" },
     ],
   },
   {
@@ -225,7 +225,7 @@ export function MarkerIoComparisonSection() {
         <VsComparisonTable
           competitorName="Marker.io"
           rows={rows}
-          footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 12, 2026."
+          footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Dec 22, 2026."
         />
       </div>
     </VsSection>

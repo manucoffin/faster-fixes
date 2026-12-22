@@ -51,7 +51,7 @@ export const bugherdAlternatives: AlternativeTool[] = [
     freePlan: { type: "yes", note: "Hosted and self-hosted" },
     trial: "Not needed: free plan",
     selfHosted: true,
-    edge: "MCP server, developer context and self-hosting from $0",
+    edge: "Developer context on every plan, and self-hosting from $0",
     summary: `An open-source website feedback widget built for developers. Clients comment on the live site from the widget, with no account and no extension. Each report carries a screenshot, the URL, the DOM selector, the React component tree on React sites, the browser environment, console logs, network requests and a Recording of the last minute on the page. The hosted Pro plan is $${proPrice} a month for ${proSeats} members, Agency is $${agencyPrice} for unlimited members, and the AGPL-3.0 code runs on your own server for free.`,
     pros: [
       "MCP server: your AI agent fetches new feedback, locates the component, applies the fix and marks it resolved",
@@ -86,7 +86,7 @@ export const bugherdAlternatives: AlternativeTool[] = [
     freePlan: { type: "no" },
     trial: "15 days, no card",
     selfHosted: false,
-    edge: "Session replay, console logs and two-way tracker sync",
+    edge: "Linear sync from the first plan, and network requests on Team",
     summary: `The most polished bug reporting tool for teams already in Jira, Linear or GitHub. Reporters submit through the widget for free, and seats are for your internal team. Starter is ${formatPrice(markerIo.plans.starter)} a month (${yearly(markerIo.plans.starter)} billed yearly) for ${markerIo.plans.starter.seats} seats and up to 10 projects. Team, at ${formatPrice(markerIo.plans.team)} a month (${yearly(markerIo.plans.team)} billed yearly) for ${markerIo.plans.team.seats} seats, adds Jira, session replay, console logs and network requests.`,
     pros: [
       "Unlimited reporters, with no account required",
@@ -116,7 +116,7 @@ export const bugherdAlternatives: AlternativeTool[] = [
     freePlan: { type: "yes", note: "2 seats, 7-day history" },
     trial: "Free plan instead",
     selfHosted: false,
-    edge: "A free plan, session replay and NPS surveys",
+    edge: "A free plan, NPS surveys and a feature portal",
     summary: `A feedback platform for SaaS product teams: visual feedback, session replay, NPS surveys and a feature portal in one place. Team is ${formatPrice(userback.plans.team)} a month (${yearly(userback.plans.team)} billed yearly) for ${userback.plans.team.seats} seats. Business, at ${formatPrice(userback.plans.business)} a month (${yearly(userback.plans.business)} billed yearly) for ${userback.plans.business.seats} seats, adds session replay, console logs and network requests.`,
     pros: [
       "A free plan for 2 seats and 2 projects",

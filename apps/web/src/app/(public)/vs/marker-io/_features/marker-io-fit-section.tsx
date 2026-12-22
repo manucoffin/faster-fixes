@@ -14,7 +14,7 @@ const markerIoFitPoints = [
 const fasterFixesFitPoints = [
   "You want an open-source tool you can self-host for data control or compliance.",
   "Your team grows and you do not want to pay per seat.",
-  "You want Claude Code, Cursor or Codex to read and resolve feedback over MCP.",
+  "You want the MCP server your coding agent talks to on your own infrastructure.",
   "Your developers need the DOM selector, component path, console and network logs on every plan.",
   "You work in GitHub, Linear, Jira or Trello and want status to sync both ways.",
 ];

@@ -76,7 +76,7 @@ export function MarkerIoPricingSection() {
             /month, or {teamAnnual}/month billed yearly. Extra seats cost{" "}
             {formatPrice(extraSeat)}/month, or{" "}
             {formatPrice(extraSeatBilledYearly)}/month billed yearly. Jira sync,
-            session replay, console and network logs are {team.name} only, so a
+            session replay, console and network logs start on {team.name}, so a
             team that needs them pays {teamAnnual}/month, not {starterAnnual}.
             There is no free plan, only a 15-day trial.
           </p>

@@ -49,7 +49,7 @@ export const ruttlAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How does Ruttl compare to BugHerd and Marker.io?",
-    answer: `Ruttl is the cheapest of the three for one or two reviewers, and the only one that reviews PDFs, images and uploaded video. BugHerd is ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members and adds a Kanban board. Marker.io starts at ${formatPrice(markerIoStarter)} a month for ${markerIoStarter.seats} seats and adds console logs, network requests and session replay on Team.`,
+    answer: `Ruttl is the cheapest of the three for one or two reviewers, and the only one that reviews uploaded video. BugHerd is ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members and adds a Kanban board, with PDF, image and Figma review. Marker.io starts at ${formatPrice(markerIoStarter)} a month for ${markerIoStarter.seats} seats and adds console logs, network requests and session replay on Team.`,
   },
   {
     question:

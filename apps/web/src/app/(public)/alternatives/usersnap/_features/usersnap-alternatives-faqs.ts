@@ -49,6 +49,6 @@ export const usersnapAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "Do Usersnap alternatives include session replay?",
-    answer: `Four of them do. FasterFixes attaches a Recording of the last minute to every report, on every plan. Marker.io includes replay on Team at ${formatPrice(markerIo.plans.team)} a month, Userback on Business at ${formatPrice(userback.plans.business)} and Gleap on Team at ${formatPrice(gleap.plans.team)}. Usersnap records the screen when the reporter starts it, which misses what happened before.`,
+    answer: `Five of them do. FasterFixes attaches a Recording of the last minute to every report, on every plan. Marker.io includes replay on Team at ${formatPrice(markerIo.plans.team)} a month, BugHerd on ${bugherd.plans.premium.name} at ${formatPrice(bugherd.plans.premium)}, Userback on Business at ${formatPrice(userback.plans.business)} and Gleap on Team at ${formatPrice(gleap.plans.team)}. Usersnap records the screen when the reporter starts it, which misses what happened before.`,
   },
 ];

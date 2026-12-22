@@ -36,7 +36,7 @@ const pageUrl = `${APP_URL}/alternatives/ruttl`;
 const title = `Ruttl alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Ruttl Pro is ${formatPrice(ruttlPro)} per user per month, so ${RUTTL_TEAM_SIZE} people pay ${ruttlTeamMonthly}. ${toolCount} alternatives compared on price, free plan and self-hosting, one at $0.`;
 const datePublished = "2026-12-05T00:00:00.000Z";
-const dateModified = "2026-12-05T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Ruttl";
 
 const reasonsToLeave = [

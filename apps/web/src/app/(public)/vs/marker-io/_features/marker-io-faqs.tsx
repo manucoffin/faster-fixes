@@ -77,15 +77,17 @@ export const markerIoFaqs: VsFaqItem[] = [
   {
     question: "What does the MCP integration do?",
     answer:
-      "@fasterfixes/mcp exposes your open feedback to Claude Code, Cursor, Codex, or any MCP-compatible agent, with the model you choose. The agent lists unresolved feedback, reads its technical context (URL, DOM selector, React component path, browser, viewport), applies a fix, and marks the item resolved. Marker.io's AI features stay inside its dashboard.",
+      "@fasterfixes/mcp exposes your open feedback to Claude Code, Cursor, Codex, or any MCP-compatible agent, with the model you choose. The agent lists unresolved feedback, reads its technical context (URL, DOM selector, React component path, browser, viewport), applies a fix, and marks the item resolved. Marker.io has an MCP server too, on every plan. The difference is what the agent reads: on FasterFixes, logs and a Recording come with each report on every plan, and the server can run on your own instance.",
     content: (
       <VsFaqAnswer>
         @fasterfixes/mcp exposes your open feedback to Claude Code, Cursor,
         Codex, or any MCP-compatible agent, with the model you choose. The agent
         lists unresolved feedback, reads its technical context (URL, DOM
         selector, React component path, browser, viewport), applies a fix, and
-        marks the item resolved. Marker.io&apos;s AI features stay inside its
-        dashboard. See{" "}
+        marks the item resolved. Marker.io has an MCP server too, on every plan.
+        The difference is what the agent reads: on FasterFixes, logs and a
+        Recording come with each report on every plan, and the server can run on
+        your own instance. See{" "}
         <DocLink href={"/docs/mcp/setup" as Route}>MCP setup</DocLink>.
       </VsFaqAnswer>
     ),

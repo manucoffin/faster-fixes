@@ -32,7 +32,7 @@ const pageUrl = `${APP_URL}/alternatives/markup-io`;
 const title = `Markup.io alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Markup.io alternatives: ${toolCount} tools compared on price, free plan and self-hosting, with honest pros and cons. Pricing checked ${MARKUP_IO_ALTERNATIVES_CHECKED_ON}.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-04T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Markup.io";
 
 const reasonsToLeave = [
