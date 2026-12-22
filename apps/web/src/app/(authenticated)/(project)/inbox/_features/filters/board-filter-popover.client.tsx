@@ -1,24 +1,13 @@
 "use client";
 
-import { getLabelColorAppearance } from "@/app/_domains/feedback/_components/label-color-appearance";
-import { getErrorMessage } from "@/utils/error/get-error-message";
-import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { Button } from "@workspace/ui/components/button";
-import { Checkbox } from "@workspace/ui/components/checkbox";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-} from "@workspace/ui/components/empty";
 import { Label } from "@workspace/ui/components/label";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@workspace/ui/components/popover";
-import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
-import { cn } from "@workspace/ui/lib/utils";
 import { ListFilter, Minus, Reply } from "lucide-react";
 import * as React from "react";
 import { PriorityIcon } from "../../_components/priority-icon";
@@ -31,46 +20,9 @@ import {
   listBoardFilterChips,
   toggleInList,
 } from "../../_helpers/board-filters";
+import { FilterSection, OptionRow } from "./filter-parts";
+import { LabelFilterSection } from "./label-filter-section.client";
 import type { BoardFiltersState } from "./use-board-filters";
-
-type FilterSectionProps = {
-  title: string;
-  className?: string;
-  children: React.ReactNode;
-};
-
-function FilterSection({ title, className, children }: FilterSectionProps) {
-  return (
-    <div
-      role="group"
-      aria-label={title}
-      className={cn("flex flex-col gap-0.5 px-3 py-2.5", className)}
-    >
-      <p
-        aria-hidden
-        className="mb-1 px-1 text-xs font-medium text-muted-foreground"
-      >
-        {title}
-      </p>
-      {children}
-    </div>
-  );
-}
-
-type OptionRowProps = {
-  isChecked: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-};
-
-function OptionRow({ isChecked, onToggle, children }: OptionRowProps) {
-  return (
-    <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-accent">
-      <Checkbox checked={isChecked} onCheckedChange={onToggle} />
-      {children}
-    </label>
-  );
-}
 
 type PriorityFilterIconProps = {
   priority: BoardPriorityFilter;
@@ -96,8 +48,7 @@ export function BoardFilterPopover({
   state,
   awaitingReplyCount,
 }: BoardFilterPopoverProps) {
-  const { filters, setFilters, members, currentMemberId, labels, labelsQuery } =
-    state;
+  const { filters, setFilters, members, currentMemberId, labels } = state;
   const awaitingReplySwitchId = React.useId();
   const activeCount = listBoardFilterChips(filters, {
     members,
@@ -131,7 +82,7 @@ export function BoardFilterPopover({
       <PopoverContent
         align="end"
         collisionPadding={16}
-        className="max-h-(--radix-popover-content-available-height) w-[calc(100vw-2rem)] overflow-y-auto p-0 lg:w-[460px]"
+        className="max-h-(--radix-popover-content-available-height) w-[calc(100vw-2rem)] overflow-y-auto p-0 md:w-[700px]"
       >
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
           <Label
@@ -161,7 +112,7 @@ export function BoardFilterPopover({
           />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x">
+        <div className="grid grid-cols-1 divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
           <div className="flex min-w-0 flex-col divide-y">
             <FilterSection title="Assignee">
               {currentMemberId && (
@@ -209,85 +160,26 @@ export function BoardFilterPopover({
             </FilterSection>
           </div>
 
-          <div className="flex min-w-0 flex-col divide-y border-t lg:border-t-0">
-            <FilterSection title="Priority">
-              {BOARD_PRIORITY_FILTERS.map((priority) => (
-                <OptionRow
-                  key={priority}
-                  isChecked={filters.priorities.includes(priority)}
-                  onToggle={() =>
-                    setFilters({
-                      ...filters,
-                      priorities: BOARD_PRIORITY_FILTERS.filter((p) =>
-                        toggleInList(filters.priorities, priority).includes(p),
-                      ),
-                    })
-                  }
-                >
-                  <PriorityFilterIcon priority={priority} />
-                  {getBoardPriorityFilterLabel(priority)}
-                </OptionRow>
-              ))}
-            </FilterSection>
-            <FilterSection title="Labels">
-              {matchQueryStatus(labelsQuery, {
-                Loading: (
-                  <div className="flex flex-col gap-1.5 px-1 py-1">
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-5 w-full" />
-                  </div>
-                ),
-                Errored: (error) => (
-                  <Empty className="p-2">
-                    <EmptyHeader>
-                      <EmptyDescription>
-                        {getErrorMessage(error)}
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                ),
-                Empty: (
-                  <Empty className="p-2">
-                    <EmptyHeader>
-                      <EmptyDescription>
-                        The Organization has no labels yet.
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                ),
-                Success: ({ data: organizationLabels }) => (
-                  <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
-                    {organizationLabels.map((label) => (
-                      <OptionRow
-                        key={label.id}
-                        isChecked={filters.labelIds.includes(label.id)}
-                        onToggle={() =>
-                          setFilters({
-                            ...filters,
-                            labelIds: toggleInList(filters.labelIds, label.id),
-                          })
-                        }
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "size-2 shrink-0 rounded-full",
-                            getLabelColorAppearance(label.color).dotClassName,
-                          )}
-                        />
-                        <span className="truncate">{label.name}</span>
-                      </OptionRow>
-                    ))}
-                  </div>
-                ),
-              })}
-              {filters.labelIds.length > 1 && (
-                <p className="px-1 pt-1 text-xs text-muted-foreground">
-                  Shows the feedback that carries every selected label.
-                </p>
-              )}
-            </FilterSection>
-          </div>
+          <FilterSection title="Priority">
+            {BOARD_PRIORITY_FILTERS.map((priority) => (
+              <OptionRow
+                key={priority}
+                isChecked={filters.priorities.includes(priority)}
+                onToggle={() =>
+                  setFilters({
+                    ...filters,
+                    priorities: BOARD_PRIORITY_FILTERS.filter((p) =>
+                      toggleInList(filters.priorities, priority).includes(p),
+                    ),
+                  })
+                }
+              >
+                <PriorityFilterIcon priority={priority} />
+                {getBoardPriorityFilterLabel(priority)}
+              </OptionRow>
+            ))}
+          </FilterSection>
+          <LabelFilterSection state={state} />
         </div>
       </PopoverContent>
     </Popover>

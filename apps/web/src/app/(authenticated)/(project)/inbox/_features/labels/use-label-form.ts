@@ -6,10 +6,11 @@ import {
 import { CreateLabelSchema } from "@/app/_domains/feedback/_services/create-label.schema";
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { useInvalidateLabels } from "./use-invalidate-labels";
 
 const LabelFormSchema = CreateLabelSchema.pick({ name: true }).extend({
   color: LabelColorEnum,
@@ -41,7 +42,7 @@ function readDefaultValues(target: LabelFormTarget): LabelFormInput {
 /** The create and edit form of a Label, closed by `onDone` once saved. */
 export function useLabelForm(target: LabelFormTarget, onDone: () => void) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidateLabels = useInvalidateLabels();
 
   const form = useForm<LabelFormInput, unknown, LabelFormOutput>({
     resolver: zodResolver(LabelFormSchema),
@@ -49,9 +50,7 @@ export function useLabelForm(target: LabelFormTarget, onDone: () => void) {
   });
 
   const onSaved = async (message: string) => {
-    await queryClient.invalidateQueries(
-      trpc.authenticated.organization.label.list.queryFilter(),
-    );
+    await invalidateLabels();
     toast.success(message);
     onDone();
   };

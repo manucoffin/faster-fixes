@@ -1,7 +1,7 @@
 "use client";
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,13 +11,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
-import { Button } from "@workspace/ui/components/button";
 import { toast } from "sonner";
+import { useInvalidateLabels } from "./use-invalidate-labels";
 
 type DeleteLabelDialogProps = {
   label: { id: string; name: string; feedbackCount: number };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 function describeDeletion(feedbackCount: number) {
@@ -31,16 +32,18 @@ function describeDeletion(feedbackCount: number) {
   return `${carried}. Deleting it removes it from all of them, and is final.`;
 }
 
-export function DeleteLabelDialog({ label }: DeleteLabelDialogProps) {
+export function DeleteLabelDialog({
+  label,
+  open,
+  onOpenChange,
+}: DeleteLabelDialogProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidateLabels = useInvalidateLabels();
 
   const deleteLabel = useMutation(
     trpc.authenticated.organization.label.delete.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries(
-          trpc.authenticated.organization.label.list.queryFilter(),
-        );
+        await invalidateLabels();
         toast.success("Label deleted.");
       },
       onError: (error) => {
@@ -50,17 +53,7 @@ export function DeleteLabelDialog({ label }: DeleteLabelDialogProps) {
   );
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-destructive hover:text-destructive"
-          disabled={deleteLabel.isPending}
-        >
-          Delete
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete the label {label.name}?</AlertDialogTitle>

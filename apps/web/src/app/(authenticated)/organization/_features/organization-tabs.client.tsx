@@ -12,10 +12,11 @@ import {
 import { parseAsString, useQueryState } from "nuqs";
 import { OrganizationGeneralTab } from "./general/organization-general-tab.client";
 import { LeaveOrganizationSection } from "./leave-organization/leave-organization-section.client";
-import { OrganizationLabelsTab } from "./labels/organization-labels-tab.client";
 import { InviteMemberButton } from "./members/invite-member-button.client";
 import { OrganizationMembersTab } from "./members/organization-members-tab.client";
 import { NotificationPreferences } from "./notification-preferences.client";
+
+const MANAGEMENT_TABS = ["members", "notifications"];
 
 export function OrganizationTabs() {
   const { data: memberRole } = useActiveMemberRole();
@@ -28,8 +29,9 @@ export function OrganizationTabs() {
 
   // A plain member has no Members or Notifications tab: their General tab
   // holds their own notification settings and the way out. An address naming
-  // a tab they lack opens General.
-  const shownTab = showManagementTabs || tab === "labels" ? tab : "general";
+  // a tab they lack, or one that no longer exists, opens General.
+  const shownTab =
+    showManagementTabs && MANAGEMENT_TABS.includes(tab) ? tab : "general";
 
   return (
     <Tabs value={shownTab} onValueChange={setTab}>
@@ -42,7 +44,6 @@ export function OrganizationTabs() {
           {showManagementTabs && (
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
           )}
-          <TabsTrigger value="labels">Labels</TabsTrigger>
         </TabsList>
 
         {shownTab === "members" && <InviteMemberButton />}
@@ -78,10 +79,6 @@ export function OrganizationTabs() {
           <NotificationPreferences />
         </TabsContent>
       )}
-
-      <TabsContent value="labels" className="mt-6">
-        <OrganizationLabelsTab />
-      </TabsContent>
     </Tabs>
   );
 }
