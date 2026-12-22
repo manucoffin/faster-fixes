@@ -93,7 +93,11 @@ export default function RootLayout({
                 <StopImpersonateButton />
 
                 <AppFeedbackProvider>
-                  <RootProvider>{children}</RootProvider>
+                  {/* Fumadocs' "d" theme shortcut swallows the letter typed in
+                      the Widget, whose fields sit in a shadow root. */}
+                  <RootProvider theme={{ hotKey: false }}>
+                    {children}
+                  </RootProvider>
                 </AppFeedbackProvider>
 
                 <Toaster />
