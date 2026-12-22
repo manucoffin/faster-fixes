@@ -160,6 +160,8 @@ import { updateFeedbackStatus } from "./inbox/_services/update-feedback-status";
 import { UpdateFeedbackStatusSchema } from "./inbox/_services/update-feedback-status.schema";
 import { updateFeedbacksStatus } from "./inbox/_services/update-feedbacks-status";
 import { UpdateFeedbacksStatusSchema } from "./inbox/_services/update-feedbacks-status.schema";
+import { listProjectSummaries } from "./projects/_services/list-project-summaries";
+import { ListProjectSummariesSchema } from "./projects/_services/list-project-summaries.schema";
 import { getVideo } from "./videos/[videoId]/_services/get-video";
 import { GetVideoSchema } from "./videos/[videoId]/_services/get-video.schema";
 import { getVideoFeedbackExport } from "./videos/[videoId]/_services/get-video-feedback-export";
@@ -181,6 +183,14 @@ export const projectsRouter = router({
       userId: ctx.session.user.id,
     }),
   ),
+  listSummaries: protectedProcedure
+    .input(ListProjectSummariesSchema)
+    .query(({ input, ctx }) =>
+      listProjectSummaries({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
   get: protectedProcedure.input(GetProjectSchema).query(({ input, ctx }) =>
     getProject({
       projectId: input.projectId,

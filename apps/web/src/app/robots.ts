@@ -24,6 +24,7 @@ const PRIVATE_ROUTES = [
   "/account/",
   "/organization/",
   "/onboarding",
+  "/projects",
   "/inbox",
   "/reviewers",
   "/videos",
