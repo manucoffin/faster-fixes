@@ -33,7 +33,7 @@ describe("deleteAgentToken", () => {
   it("reports a token of another organization as not found", async () => {
     await expect(
       deleteAgentToken(input, fakeDb({ id: "member_1" }, null)),
-    ).rejects.toThrow(new NotFoundError("Token not found."));
+    ).rejects.toThrow(new NotFoundError("API key not found."));
   });
 
   it("removes the token for an admin caller", async () => {

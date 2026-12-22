@@ -34,7 +34,7 @@ describe("revokeAgentToken", () => {
   it("reports a token of another organization as not found", async () => {
     await expect(
       revokeAgentToken(input, fakeDb({ id: "member_1" }, null)),
-    ).rejects.toThrow(new NotFoundError("Token not found."));
+    ).rejects.toThrow(new NotFoundError("API key not found."));
   });
 
   it("deactivates the token instead of removing it", async () => {

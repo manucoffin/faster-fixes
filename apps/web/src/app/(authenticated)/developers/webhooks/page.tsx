@@ -20,7 +20,7 @@ export default function WebhooksPage() {
           <>
             Send a signed request to your own endpoint when feedback is
             submitted or its status changes. To read or update feedback in
-            return, use the REST API with an API token.{" "}
+            return, use the REST API with an API key.{" "}
             <Link
               href="/docs/api-reference/overview"
               className="text-primary underline underline-offset-4 hover:text-primary/80"

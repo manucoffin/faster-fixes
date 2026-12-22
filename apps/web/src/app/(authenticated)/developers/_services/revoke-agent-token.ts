@@ -29,7 +29,7 @@ export async function revokeAgentToken(
   });
 
   if (!token) {
-    throw new NotFoundError("Token not found.");
+    throw new NotFoundError("API key not found.");
   }
 
   // Revoking keeps the row so the token stays listed as inactive; deleting

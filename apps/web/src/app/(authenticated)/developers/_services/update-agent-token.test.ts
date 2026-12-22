@@ -44,7 +44,7 @@ describe("updateAgentToken", () => {
   it("reports a token of another organization as not found", async () => {
     await expect(
       updateAgentToken(input, fakeDb({ id: "member_1" }, null)),
-    ).rejects.toThrow(new NotFoundError("Token not found."));
+    ).rejects.toThrow(new NotFoundError("API key not found."));
   });
 
   it("renames the token and changes nothing else", async () => {

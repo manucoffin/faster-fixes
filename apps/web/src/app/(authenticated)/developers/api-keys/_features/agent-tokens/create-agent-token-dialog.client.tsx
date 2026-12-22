@@ -101,18 +101,18 @@ export function CreateAgentTokenDialog() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full">
+        <Button size="sm">
           <Plus className="size-4" />
-          Create token
+          Create API key
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
         {rawToken ? (
           <>
             <DialogHeader>
-              <DialogTitle>API token created</DialogTitle>
+              <DialogTitle>API key created</DialogTitle>
               <DialogDescription>
-                Copy this token now. It will not be shown again.
+                Copy this key now. It will not be shown again.
               </DialogDescription>
             </DialogHeader>
 
@@ -124,13 +124,13 @@ export function CreateAgentTokenDialog() {
                 content={rawToken}
                 variant="ghost"
                 size="icon"
-                aria-label="Copy token"
+                aria-label="Copy API key"
               />
             </div>
 
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                Connect an MCP client to this URL, with the token in an{" "}
+                Connect an MCP client to this URL, with the key in an{" "}
                 <code className="font-mono">Authorization: Bearer</code> header.
               </p>
               <div className="flex items-center gap-2 rounded-md border bg-muted/50 py-1.5 pr-1.5 pl-3">
@@ -153,10 +153,10 @@ export function CreateAgentTokenDialog() {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Create API token</DialogTitle>
+              <DialogTitle>Create API key</DialogTitle>
               <DialogDescription>
-                This token authenticates the Faster Fixes MCP server and the
-                REST API for this organization. Its projects, permissions and
+                This key authenticates the Faster Fixes MCP server and the REST
+                API for this organization. Its projects, permissions and
                 expiration cannot be changed later.
               </DialogDescription>
             </DialogHeader>
@@ -248,7 +248,7 @@ export function CreateAgentTokenDialog() {
                     Cancel
                   </Button>
                   <Button type="submit" disabled={createToken.isPending}>
-                    {createToken.isPending ? "Creating..." : "Create token"}
+                    {createToken.isPending ? "Creating..." : "Create API key"}
                   </Button>
                 </DialogFooter>
               </form>

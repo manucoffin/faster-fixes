@@ -82,7 +82,7 @@ describe("CreateAgentTokenSchema", () => {
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ["scopes"],
-        message: "Webhook access requires a token covering every project.",
+        message: "Webhook access requires a key covering every project.",
       }),
     ]);
   });

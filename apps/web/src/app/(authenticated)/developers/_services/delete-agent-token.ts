@@ -29,7 +29,7 @@ export async function deleteAgentToken(
   });
 
   if (!token) {
-    throw new NotFoundError("Token not found.");
+    throw new NotFoundError("API key not found.");
   }
 
   await db.agentToken.delete({ where: { id: tokenId } });

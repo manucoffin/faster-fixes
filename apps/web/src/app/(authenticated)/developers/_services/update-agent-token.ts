@@ -30,7 +30,7 @@ export async function updateAgentToken(
   });
 
   if (!token) {
-    throw new NotFoundError("Token not found.");
+    throw new NotFoundError("API key not found.");
   }
 
   await db.agentToken.update({

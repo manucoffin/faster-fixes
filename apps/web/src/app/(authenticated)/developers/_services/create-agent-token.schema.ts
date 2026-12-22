@@ -63,7 +63,7 @@ export const CreateAgentTokenSchema = z
       !scopes.some((scope) => FullCoverageScopeSchema.safeParse(scope).success),
     {
       path: ["scopes"],
-      message: "Webhook access requires a token covering every project.",
+      message: "Webhook access requires a key covering every project.",
     },
   );
 

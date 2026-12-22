@@ -53,7 +53,7 @@ export async function createAgentToken(
 
   if (!coversAllProjects && scopes.some(isFullCoverageScope)) {
     throw new BadRequestError(
-      "Webhook access requires a token covering every project.",
+      "Webhook access requires a key covering every project.",
     );
   }
 

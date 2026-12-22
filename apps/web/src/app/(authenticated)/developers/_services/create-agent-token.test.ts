@@ -223,7 +223,7 @@ describe("createAgentToken", () => {
           ),
         ).rejects.toThrow(
           new BadRequestError(
-            "Webhook access requires a token covering every project.",
+            "Webhook access requires a key covering every project.",
           ),
         );
         expect(db.agentToken.create).not.toHaveBeenCalled();

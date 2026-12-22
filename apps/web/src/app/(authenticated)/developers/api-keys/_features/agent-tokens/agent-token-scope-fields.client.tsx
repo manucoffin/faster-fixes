@@ -55,7 +55,7 @@ export function AgentTokenScopeFields({
             <FormDescription>
               Write access does not include read access.
               {!coversAllProjects &&
-                " Webhook access requires a token covering every project."}
+                " Webhook access requires a key covering every project."}
             </FormDescription>
             <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2.5 rounded-md border p-3">
               <span className="text-xs font-medium text-muted-foreground">
