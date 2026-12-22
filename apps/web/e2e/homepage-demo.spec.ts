@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { WIDGET_API_ORIGIN } from "./widget-api-stub";
+import { VISITOR_PATH, WIDGET_API_ORIGIN } from "./widget-api-stub";
 
 // The homepage demo runs the Widget against session storage: no Reviewer token,
 // no widget HTTP API.
@@ -17,6 +17,8 @@ test.describe("homepage demo", () => {
     const apiRequests: string[] = [];
     page.on("request", (request) => {
       const url = request.url();
+      // The app's own Widget, beside the demo, asks if its origin is open.
+      if (new URL(url).pathname === VISITOR_PATH) return;
       if (url.startsWith(WIDGET_API_ORIGIN) || url.includes("/api/v1/")) {
         apiRequests.push(url);
       }

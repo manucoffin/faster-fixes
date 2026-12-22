@@ -21,6 +21,8 @@ export const WIDGET_API_ORIGIN = "http://widget-api.e2e.test";
 export const WIDGET_PROJECT_ID = "proj_e2e";
 
 const ATTACHMENTS_PATH = "/api/v1/feedback/attachments";
+/** What the Widget asks on each page load without a Reviewer token. */
+export const VISITOR_PATH = "/api/v1/widget/visitor";
 const REPLIES_PATH = /^\/api\/v1\/feedback\/([^/]+)\/replies$/;
 
 // Answered like the real route: the narrated Recording offered, five minutes at most.
@@ -204,6 +206,10 @@ export async function stubWidgetApi(
         return json(route, 500, { error: "Internal error" });
       }
       return json(route, 200, configResponse);
+    }
+    // No stubbed origin is an Open origin.
+    if (pathname === VISITOR_PATH && method === "GET") {
+      return json(route, 200, { open: false });
     }
     if (pathname === "/api/v1/feedback" && method === "GET") {
       return json(route, 200, { feedback: items });

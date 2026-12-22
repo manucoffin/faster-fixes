@@ -73,16 +73,16 @@ test.describe("docs", () => {
     );
   });
 
-  test("the REST API page loads with its title and the historical-name sentence", async ({
+  test("the REST API v1 page loads with its title and its deprecation notice", async ({
     page,
   }) => {
     await page.goto("/docs/api-reference/rest-api");
 
     await expect(
-      page.getByRole("heading", { level: 1, name: "REST API" }),
+      page.getByRole("heading", { level: 1, name: "REST API v1 (legacy)" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("article").getByText(/keep a historical name/),
+      page.getByRole("article").getByText("REST API v1 is deprecated"),
     ).toBeVisible();
   });
 
@@ -179,6 +179,7 @@ test.describe("docs", () => {
       "Events",
       "Payload version 1",
       "Verify signatures",
+      "Manage endpoints through the API",
       "Zapier, Make and n8n",
       "Troubleshooting",
     ]);

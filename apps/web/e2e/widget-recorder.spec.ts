@@ -5,6 +5,7 @@ import { RECORDER_FILE_PATTERN, widgetVersion } from "./recorder-file";
 import { seedReviewerToken } from "./reviewer-token";
 import {
   stubWidgetApi,
+  VISITOR_PATH,
   WIDGET_API_ORIGIN,
   WIDGET_PROJECT_ID,
 } from "./widget-api-stub";
@@ -72,7 +73,8 @@ test.describe("recorder file (script embed)", () => {
     await page.waitForLoadState("networkidle");
 
     expect(stub.recorderRequests).toEqual([]);
-    expect(stub.requests).toEqual([]);
+    // Only whether the origin is open, never the config or the Feedback.
+    expect(stub.requests.map(({ path }) => path)).toEqual([VISITOR_PATH]);
   });
 
   test('is not requested with data-capture-recording="false"', async ({
