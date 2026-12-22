@@ -278,7 +278,7 @@ Add to `~/.config/zed/settings.json`:
 
 </details>
 
-Create an API token under API keys → API tokens on the dashboard, and find your project ID in Project settings. See [API Tokens](https://faster-fixes.com/docs/concepts/api-tokens).
+Create an API token under API keys on the dashboard, and find your project ID in Project settings. See [API Tokens](https://faster-fixes.com/docs/concepts/api-tokens).
 
 ## Built With
 

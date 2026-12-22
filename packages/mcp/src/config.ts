@@ -23,7 +23,7 @@ export function readConfig(
   if (!token) {
     return {
       error:
-        "FASTER_FIXES_TOKEN is not set. Create an API token in the Faster Fixes dashboard, under API keys, then API tokens.",
+        "FASTER_FIXES_TOKEN is not set. Create an API token in the Faster Fixes dashboard, under API keys.",
     };
   }
   return {

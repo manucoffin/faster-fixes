@@ -23,7 +23,7 @@ export class InstanceRefusedError extends Error {
   constructor(readonly status: 401 | 404) {
     super(
       status === 401
-        ? "The Faster Fixes instance refused FASTER_FIXES_TOKEN: it is unknown, revoked or expired. Create a new API token in the dashboard, under API keys, then API tokens."
+        ? "The Faster Fixes instance refused FASTER_FIXES_TOKEN: it is unknown, revoked or expired. Create a new API token in the dashboard, under API keys."
         : "This Faster Fixes instance has no MCP server at /api/mcp. Upgrade the instance, or stay on @fasterfixes/mcp 0.x.",
     );
     this.name = "InstanceRefusedError";
