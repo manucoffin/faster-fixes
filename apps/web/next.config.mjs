@@ -86,9 +86,14 @@ const nextConfig = {
         permanent: true,
       },
       {
-        // The blog post was rewritten as this alternatives page.
+        // These blog posts were rewritten as alternatives pages.
         source: "/blog/bugherd-alternatives",
         destination: "/alternatives/bugherd",
+        permanent: true,
+      },
+      {
+        source: "/blog/marker-io-alternatives",
+        destination: "/alternatives/marker-io",
         permanent: true,
       },
     ];

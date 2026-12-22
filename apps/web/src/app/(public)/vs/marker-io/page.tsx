@@ -35,13 +35,14 @@ const pageUrl = `${APP_URL}/vs/marker-io`;
 const title = "Marker.io Alternative: Open-Source, Self-Hosted, Flat Price";
 const description = `Marker.io starts at ${formatAmount(starter.billedYearlyAmount, starter.currency)}/mo for ${starter.seats} seats. FasterFixes is an open-source feedback widget, $0 self-hosted or $${proPrice}/mo for ${proPlan.seats} members, with MCP for Claude Code and Cursor.`;
 const datePublished = "2026-04-26T00:00:00.000Z";
-const dateModified = "2026-11-21T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 
 export const metadata: Metadata = {
   title: {
     absolute: title,
   },
   description,
+  // The plural "alternatives" queries belong to /alternatives/marker-io.
   keywords: [
     "Marker.io alternative",
     "Marker.io free alternative",

@@ -43,10 +43,8 @@ export function MarkerIoFitSection() {
       <SectionBody className="mt-12 max-w-2xl">
         <p>
           If neither fits, our{" "}
-          <Link href="/blog/marker-io-alternatives">
-            8 Marker.io alternatives
-          </Link>{" "}
-          compares the rest on pricing, free plans and self-hosting.
+          <Link href="/alternatives/marker-io">Marker.io alternatives</Link>{" "}
+          page compares nine tools on price, free plan and self-hosting.
         </p>
       </SectionBody>
     </VsSection>

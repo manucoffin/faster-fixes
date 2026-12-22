@@ -402,7 +402,7 @@ describe("the blog and the docs", () => {
   it("finds the blog posts and the narrated Recording page", () => {
     expect(files.map(relative)).toEqual(
       expect.arrayContaining([
-        "content/blog/marker-io-alternatives.mdx",
+        "content/blog/website-qa-checklist.mdx",
         "content/docs/(documentation)/widget/narrated-recording.mdx",
       ]),
     );

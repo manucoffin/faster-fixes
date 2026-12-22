@@ -125,7 +125,7 @@ describe("the docs, blog and page copy of this app", () => {
         "content/docs/api-reference/(api)/rest-api.mdx",
         "content/docs/api-reference/(api)/widget-api.mdx",
         "content/docs/(documentation)/concepts/api-tokens.mdx",
-        "content/blog/marker-io-alternatives.mdx",
+        "content/blog/website-qa-checklist.mdx",
         "app/(public)/integrations/mcp/_features/mcp-faq-section.tsx",
         "app/(authenticated)/developers/api-keys/_features/api-keys-tabs.client.tsx",
         "app/admin/(dashboard)/_features/adoption-card/adoption-card.client.tsx",
