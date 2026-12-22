@@ -1,6 +1,6 @@
 import { getWebhookEndpointUrlRefusalMessage } from "../_helpers/get-webhook-endpoint-url-refusal-message";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
-import { WebhookEndpointUrlRefusedError } from "./webhook-endpoint-url-refused-error";
+import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
 
 /**
  * Runs the registration check on a URL and refuses it with the sentence the

@@ -46,7 +46,7 @@ const endedAt = Math.max(...timestamps);
 const feedbackRow = {
   id: FEEDBACK_ID,
   status: "new",
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   videoId: null,
   pageUrl: "https://client.test/settings",
   startMs: null,
@@ -79,6 +79,8 @@ const feedbackRow = {
   recordingFormatVersion: null,
   recordingSteps: null,
   recordingStepsVersion: null,
+  attachments: [],
+  labels: [],
   createdAt: new Date("2026-11-04T09:12:33.000Z"),
 };
 
@@ -162,7 +164,7 @@ describe("getFeedbackMarkdown", () => {
     vi.stubEnv("TRANSCRIPTION_MODEL", "whisper");
     seedFeedback({
       ...recordingRow,
-      comment: "",
+      description: "",
       recordingForm: "narrated",
       recordingFormatVersion: 2,
       transcript: {
@@ -183,7 +185,7 @@ describe("getFeedbackMarkdown", () => {
     expect(markdown).toContain(
       "Said in the narrated Recording:\n\n> The save button does nothing.",
     );
-    expect(markdown).toContain('- 1.0 s  said "The save button does nothing."');
+    expect(markdown).toContain("- 1.0 s  said `The save button does nothing.`");
     expect(markdown).toBe(await agentMarkdown());
   });
 

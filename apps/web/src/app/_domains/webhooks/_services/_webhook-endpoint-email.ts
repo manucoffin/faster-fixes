@@ -24,6 +24,7 @@ export async function findWebhookEndpointForEmail(
       disabledAt: true,
       disabledCause: true,
       failingSince: true,
+      payloadVersion: true,
       organization: {
         select: {
           members: {
@@ -46,7 +47,7 @@ export async function findWebhookEndpointForEmail(
   return {
     ...endpoint,
     recipients,
-    link: `${getAppUrl()}/integrations/webhooks/${endpoint.id}`,
+    link: `${getAppUrl()}/developers/webhooks/${endpoint.id}`,
   };
 }
 

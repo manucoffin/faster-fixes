@@ -49,7 +49,7 @@ export const bugherdAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "What is the difference between BugHerd and Marker.io?",
-    answer: `Both capture annotated screenshots with browser metadata, and neither charges for the clients who report. Marker.io adds session replay, console logs and network requests on its Team plan; BugHerd has none of the three. BugHerd has a built-in Kanban task board, where Marker.io relies on your issue tracker. Marker.io starts at ${formatPrice(markerIoStarter)} a month for ${markerIoStarter.seats} seats, BugHerd at ${formatPrice(bugherdStandard)} for ${bugherdStandard.seats} members.`,
+    answer: `Both capture annotated screenshots with browser metadata, and neither charges for the clients who report. Marker.io adds session replay, console logs and network requests on ${markerIoTeam.name}, at ${formatPrice(markerIoTeam)} a month. BugHerd adds console logs and a replay of up to 40 seconds on ${bugherdPremium.name}, at ${formatPrice(bugherdPremium)}. BugHerd has a built-in Kanban task board, where Marker.io relies on your issue tracker. Marker.io starts at ${formatPrice(markerIoStarter)} a month for ${markerIoStarter.seats} seats, BugHerd at ${formatPrice(bugherdStandard)} for ${bugherdStandard.seats} members.`,
   },
   {
     question: "Which BugHerd alternative works best with GitHub and Linear?",

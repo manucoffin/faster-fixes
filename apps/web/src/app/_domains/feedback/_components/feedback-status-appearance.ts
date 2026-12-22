@@ -23,7 +23,7 @@ const FEEDBACK_STATUS_APPEARANCE = {
     pillClassName: "border-success/30 bg-success/10 text-success",
   },
   // Not a board column, but an archived Feedback can still be shown.
-  closed: {
+  archived: {
     icon: Archive,
     iconClassName: "text-muted-foreground",
     swatchClassName: "bg-muted-foreground",

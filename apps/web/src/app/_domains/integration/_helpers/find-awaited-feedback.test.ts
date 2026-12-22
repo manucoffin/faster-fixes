@@ -7,7 +7,7 @@ import {
 
 type Feedback = {
   id: string;
-  comment: string;
+  description: string;
   recording: { key: string } | null;
   recordingForm: string | null;
   transcript: { state: string } | null;
@@ -16,7 +16,7 @@ type Feedback = {
 const FEEDBACK_ID = "feedback_1";
 const withoutRecording: Feedback = {
   id: FEEDBACK_ID,
-  comment: "The button does nothing",
+  description: "The button does nothing",
   recording: null,
   recordingForm: null,
   transcript: null,
@@ -28,7 +28,7 @@ const withRecording: Feedback = {
 };
 const narratedPending: Feedback = {
   id: FEEDBACK_ID,
-  comment: "",
+  description: "",
   recording: { key: "feedback-recordings/project_1/n.gz" },
   recordingForm: "narrated",
   transcript: { state: "pending" },
@@ -265,7 +265,7 @@ describe("findAwaitedFeedback, a title for a narrated Recording", () => {
 
   it("returns a note added during the wait", async () => {
     const step = fakeStep(null);
-    const withNote = { ...narratedPending, comment: "Checkout fails" };
+    const withNote = { ...narratedPending, description: "Checkout fails" };
 
     const feedback = await findAwaitedFeedback({
       event: narratedCreatedEvent,
@@ -295,7 +295,7 @@ describe("findAwaitedFeedback, a title for a narrated Recording", () => {
     [
       "a Feedback with a note",
       narratedCreatedEvent,
-      { ...narratedPending, comment: "Checkout fails" },
+      { ...narratedPending, description: "Checkout fails" },
     ],
     ["a ready transcript", narratedCreatedEvent, narratedReady],
     [

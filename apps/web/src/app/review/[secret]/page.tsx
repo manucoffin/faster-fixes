@@ -7,12 +7,21 @@ export default async function ReviewPage({
   params,
   searchParams,
 }: PageParams<{ secret: string }>) {
-  const [{ secret }, { feedback }] = await Promise.all([params, searchParams]);
+  const [{ secret }, { feedback, reviewer, confirm }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
 
   return (
     <VideoReview
       secret={secret}
       initialFeedbackId={typeof feedback === "string" ? feedback : null}
+      // Set by the button of a confirmation email.
+      initialConfirmation={
+        typeof reviewer === "string" && typeof confirm === "string"
+          ? { reviewerId: reviewer, secret: confirm }
+          : null
+      }
     />
   );
 }

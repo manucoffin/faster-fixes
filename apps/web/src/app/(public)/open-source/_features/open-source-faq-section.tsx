@@ -42,7 +42,7 @@ export const openSourceFaqs: OpenSourceFaq[] = [
   {
     question: "Does the MCP server work with a self-hosted instance?",
     answer:
-      "Yes. @fasterfixes/mcp runs locally through npx and calls the REST API of the instance you point it at. Set FASTER_FIXES_URL to your domain, along with an API token and a project public ID. It works with Claude Code, Cursor, Windsurf, VS Code, Codex and Zed. Your coding agent can list feedback with its full technical context, update its status, and import feedback exported from another tool.",
+      "Yes. The instance serves the MCP server at /api/mcp on its own domain, with no extra process or setting. In Claude Code, a Claude app or VS Code, you add that URL and sign in, when the instance runs on HTTPS or localhost. Cursor, Windsurf, Codex, Gemini CLI, Zed, autonomous agents and CI use an API token, and the @fasterfixes/mcp bridge serves clients that only launch a local process. Your coding agent can list feedback with its full technical context, triage it, reply to reviewers, and import feedback exported from another tool.",
     links: [
       { href: "/docs/mcp/setup" as Route, label: "MCP setup" },
       { href: "/docs/mcp/tools" as Route, label: "MCP tool reference" },

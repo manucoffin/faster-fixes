@@ -142,7 +142,13 @@ describe("listVideos", () => {
     const db = fakeDb({
       videos: [
         videoRow({
-          feedbackStatuses: ["new", "in_progress", "new", "resolved", "closed"],
+          feedbackStatuses: [
+            "new",
+            "in_progress",
+            "new",
+            "resolved",
+            "archived",
+          ],
         }),
       ],
     });
@@ -156,7 +162,7 @@ describe("listVideos", () => {
       videos: [
         videoRow({
           id: "commented",
-          feedbackStatuses: ["new", "in_progress", "resolved", "closed"],
+          feedbackStatuses: ["new", "in_progress", "resolved", "archived"],
         }),
         videoRow({ id: "silent", feedbackStatuses: [] }),
       ],

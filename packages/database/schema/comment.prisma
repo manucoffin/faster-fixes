@@ -1,0 +1,48 @@
+// A Comment of a Feedback's conversation: an Internal note ("internal"), read
+// by the Organization alone, or a Reply ("reviewer"), also read by the
+// Feedback's Reviewer. The visibility is fixed at creation.
+model Comment {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  visibility String
+  // Markdown as written: non-empty after trimming, 10,000 characters at most.
+  body       String
+  editedAt   DateTime?
+
+  // The author is an Actor of kind "user", "reviewer" or "api". The link to a
+  // User or an API token is cleared when that record is deleted, and the copy
+  // of the display name taken at writing keeps the Comment readable. Deleting
+  // a Reviewer deletes their Feedback, and with it the Comment.
+  authorKind       String
+  authorUserId     String?
+  authorUser       User?       @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorReviewerId String?
+  authorReviewer   Reviewer?   @relation(fields: [authorReviewerId], references: [id], onDelete: Cascade)
+  authorTokenId    String?
+  authorToken      AgentToken? @relation(fields: [authorTokenId], references: [id], onDelete: SetNull)
+  authorName       String
+  // The MCP client a "user" author wrote through, such as "Claude Code";
+  // null for a Comment written in the dashboard. Copied at writing, never
+  // edited.
+  authorClientName String?
+
+  // Set on a Reply of the team when it is written, cleared when the window of
+  // its Reviewer notification closes, whether or not an email left.
+  notificationPending Boolean   @default(false)
+  // When the Reviewer notification carrying this Reply was handed to the mailer.
+  notifiedAt          DateTime?
+
+  attachments Attachment[]
+
+  @@index([feedbackId, createdAt])
+  @@index([feedbackId, notificationPending])
+  @@index([authorUserId])
+  @@index([authorReviewerId])
+  @@index([authorTokenId])
+  @@map("comment")
+}

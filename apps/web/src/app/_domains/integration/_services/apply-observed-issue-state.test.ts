@@ -89,7 +89,10 @@ describe("applyObservedIssueState", () => {
   });
 
   it("leaves an Archived Feedback Archived on an edit on a Jira issue in Done", async () => {
-    const convergence = seed({ status: "closed", issueStatusCategory: "done" });
+    const convergence = seed({
+      status: "archived",
+      issueStatusCategory: "done",
+    });
 
     await applyObservedIssueState(
       { reference },
@@ -97,7 +100,7 @@ describe("applyObservedIssueState", () => {
       convergence,
     );
 
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
     expect(convergence.events).toEqual([]);
   });
 
@@ -125,6 +128,7 @@ describe("applyObservedIssueState", () => {
         previousStatus: "in_progress",
         origin: "jira",
         actor: "tracker",
+        changedBy: { kind: "tracker", tracker: "jira", name: "Jira" },
       },
     ]);
   });
@@ -172,7 +176,7 @@ describe("applyObservedIssueState", () => {
 
   it("ignores a link that never converged", async () => {
     const convergence = seed({
-      status: "closed",
+      status: "archived",
       mirroredStatus: null,
       issueStatusCategory: "new",
     });
@@ -183,7 +187,7 @@ describe("applyObservedIssueState", () => {
       convergence,
     );
 
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
     expect(convergence.events).toEqual([]);
   });
 
@@ -349,6 +353,7 @@ describe("applyObservedIssueState on GitHub", () => {
         previousStatus: "new",
         origin: "github",
         actor: "tracker",
+        changedBy: { kind: "tracker", tracker: "github", name: "GitHub" },
       },
     ]);
   });
@@ -371,7 +376,10 @@ describe("applyObservedIssueState on GitHub", () => {
   it("keeps an Archived Feedback Archived when the close webhook of its Issue arrives late", async () => {
     // The team archived the Feedback, the Issue was closed as not planned and
     // recorded, then GitHub delivered its own close.
-    const convergence = seedGitHub({ status: "closed", issueState: "closed" });
+    const convergence = seedGitHub({
+      status: "archived",
+      issueState: "closed",
+    });
 
     await applyObservedIssueState(
       { reference: gitHubReference },
@@ -379,13 +387,13 @@ describe("applyObservedIssueState on GitHub", () => {
       convergence,
     );
 
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
     expect(convergence.events).toEqual([]);
   });
 
   it("keeps an Archived Feedback Archived when the close webhook arrives before the push is recorded", async () => {
     const convergence = seedGitHub({
-      status: "closed",
+      status: "archived",
       mirroredStatus: "new",
       issueState: "open",
     });
@@ -396,7 +404,7 @@ describe("applyObservedIssueState on GitHub", () => {
       convergence,
     );
 
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
     expect(convergence.events).toEqual([]);
   });
 
@@ -486,7 +494,7 @@ describe("applyObservedIssueState on Linear", () => {
   it.each([
     { from: "unstarted", to: "started", status: "in_progress" },
     { from: "started", to: "completed", status: "resolved" },
-    { from: "started", to: "canceled", status: "closed" },
+    { from: "started", to: "canceled", status: "archived" },
     { from: "completed", to: "backlog", status: "new" },
   ] as const)(
     "sets the Feedback $status when its issue moves from $from to $to",
@@ -514,6 +522,7 @@ describe("applyObservedIssueState on Linear", () => {
           previousStatus: feedbackStatusFromLinearStateType(from),
           origin: "linear",
           actor: "tracker",
+          changedBy: { kind: "tracker", tracker: "linear", name: "Linear" },
         },
       ]);
     },
@@ -692,7 +701,7 @@ describe("applyObservedIssueState on Trello", () => {
     {
       from: "in_progress",
       to: archivedIn("list_in_progress"),
-      status: "closed",
+      status: "archived",
     },
   ] as const)(
     "sets the Feedback $status when its card moves to $to.listId",
@@ -720,6 +729,7 @@ describe("applyObservedIssueState on Trello", () => {
           previousStatus: from,
           origin: "trello",
           actor: "tracker",
+          changedBy: { kind: "tracker", tracker: "trello", name: "Trello" },
         },
       ]);
     },

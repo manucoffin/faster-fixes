@@ -11,12 +11,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   blockRateLimit,
   createAssetDouble,
   FEEDBACK_ID,
   feedbackRow,
   getSignedAssetUrlDouble,
+  OTHER_REVIEWER_ID,
   PROJECT_ID,
+  projectRow,
   putObjectDouble,
   resetWidgetApiDoubles,
   SCREENSHOT_ASSET_ID,
@@ -123,6 +127,57 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     });
   });
 
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await PUT(
+      attachRequest(screenshotForm(), { origin: EXTRA_ORIGIN }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await PUT(
+      attachRequest(screenshotForm(), {
+        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
+      }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await PUT(
+      attachRequest(screenshotForm(), { origin: EXTRA_ORIGIN }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await PUT(
+      attachRequest(screenshotForm(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+      routeParams,
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
   it("refuses a request with no origin and no referer", async () => {
     const response = await PUT(
       attachRequest(screenshotForm(), { origin: null }),
@@ -169,6 +224,21 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
       where: { id: FEEDBACK_ID, projectId: PROJECT_ID },
     });
     expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("refuses a screenshot for a feedback submitted by another reviewer", async () => {
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: "reviewer_2" }),
+    );
+
+    const response = await PUT(attachRequest(), routeParams);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback belongs to another reviewer",
+    });
+    expect(putObjectDouble).not.toHaveBeenCalled();
+    expect(widgetApiPrisma.feedback.update).not.toHaveBeenCalled();
   });
 
   it("refuses to overwrite a screenshot that is already attached", async () => {
@@ -344,5 +414,24 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     );
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("PUT /api/v1/feedback/:id/screenshot with Shared review off", () => {
+  it("answers a screenshot for another Reviewer's Feedback as an unknown id", async () => {
+    widgetApiPrisma.project.findFirst.mockResolvedValue(
+      projectRow({ sharedReview: false }),
+    );
+    widgetApiPrisma.feedback.findFirst.mockResolvedValue(
+      feedbackRow({ reviewerId: OTHER_REVIEWER_ID }),
+    );
+
+    const response = await PUT(attachRequest(), routeParams);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+    });
+    expect(putObjectDouble).not.toHaveBeenCalled();
   });
 });

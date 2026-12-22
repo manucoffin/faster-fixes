@@ -1,4 +1,9 @@
 import {
+  attachmentsUnderFeedback,
+  findAttachmentFiles,
+  freeAttachmentFiles,
+} from "@/server/storage/attachment-files";
+import {
   BadRequestError,
   ForbiddenError,
   NotFoundError,
@@ -25,7 +30,7 @@ export async function deleteFeedback(
     throw new NotFoundError("Feedback not found.");
   }
 
-  if (feedback.status !== "closed") {
+  if (feedback.status !== "archived") {
     throw new BadRequestError(
       "Only archived feedback can be permanently deleted.",
     );
@@ -41,6 +46,11 @@ export async function deleteFeedback(
     throw new ForbiddenError("Access denied.");
   }
 
+  const attachmentFiles = await findAttachmentFiles(
+    db,
+    attachmentsUnderFeedback({ id: feedbackId }),
+  );
+
   const assetIds = [
     feedback.screenshotId,
     feedback.recordingId,
@@ -55,6 +65,7 @@ export async function deleteFeedback(
     await deleteSnapshots({ feedbackIds: [feedbackId] }, { db: tx });
     await tx.feedback.delete({ where: { id: feedbackId } });
   });
+  await freeAttachmentFiles(attachmentFiles, db);
 
   return { id: feedbackId };
 }

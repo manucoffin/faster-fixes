@@ -1,0 +1,108 @@
+---
+title: Errors
+description: Every error answers with a problem body, a stable code and the request id.
+metaTitle: Errors in the Faster Fixes API
+---
+
+Every error answers with an HTTP status of `400` or above and a body of type `application/problem+json`, following [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is invalid. See `errors` for each faulty field.",
+  "code": "validation_failed",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "errors": [
+    {
+      "pointer": "#/items/0/title",
+      "code": "required",
+      "detail": "This field is required."
+    }
+  ]
+}
+```
+
+| Field        | Description                                                     |
+| ------------ | --------------------------------------------------------------- |
+| `type`       | Always `about:blank`.                                           |
+| `title`      | The phrase of the HTTP status.                                  |
+| `status`     | The HTTP status.                                                |
+| `detail`     | A sentence for a human. It may be reworded: do not test it.     |
+| `code`       | A stable `snake_case` value. Test this one in your code.        |
+| `request_id` | The `X-Request-Id` header of the response. Quote it to support. |
+| `errors`     | On validation failures only: one entry per faulty field.        |
+
+Some codes add fields of their own, such as `retry_after` on `rate_limited`, `limit` on `plan_limit_reached` or the object `reviewer` on `reviewer_email_taken`.
+
+## Field errors
+
+On `validation_failed`, each entry of `errors` holds:
+
+- `pointer`: where the faulty value is. A JSON Pointer into the body (`#/items/0/title`), `?name` for a query parameter, `param:name` for a path parameter, `header:Name` for a header.
+- `code`: why, in `snake_case`, such as `required`, `unknown_field` or `invalid_type`.
+- `detail`: a sentence for a human.
+
+Some fields have codes of their own:
+
+| Field                                                                                                              | `code`                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| An [Attachment](/docs/api-reference/v2/attachments) id                                                             | `attachment_not_found` (unknown, or uploaded by another caller), `attachment_not_ready` (still `uploading`), `attachment_already_attached`    |
+| `assignee`, `labels` ([triage fields](/docs/guides/triage-feedback#set-the-triage-fields))                         | `member_not_found` when `assignee` is no Member of the Organization, `label_not_found` when an id of `labels` is no Label of the Organization |
+| `reviewer` on `POST /feedbacks`                                                                                    | `reviewer_not_allowed` for a Reviewer created by a Video or an import, `reviewer_inactive` for a deactivated Reviewer                         |
+| A Project's `extra_origins` and `open_origins` ([refused entries](/docs/api-reference/v2/project#refused-entries)) | `invalid_host`, `wildcard_too_broad`, `covered_by_domain`, `too_big`, `outside_allowed_origins`                                               |
+| A Webhook endpoint's `url` ([create an endpoint](/docs/webhooks/manage-endpoints#create-an-endpoint))              | `invalid_url`, `https_required`, `url_credentials_refused`, `private_address`                                                                 |
+| A Webhook endpoint's `projects`                                                                                    | `project_not_found` when the id is no Project of the Organization                                                                             |
+| A Webhook endpoint's `event_types`, the `type` of a test event                                                     | `invalid_value` for a type outside the endpoint's Payload version, or one the endpoint is not registered for                                  |
+
+## Codes
+
+New codes may be added. Handle an unknown `code` by its HTTP status.
+
+| Status | `code`                            | When                                                                                                                                                                                                                            |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | `validation_failed`               | A parameter, a header or the body is invalid. See `errors`.                                                                                                                                                                     |
+| `400`  | `invalid_json`                    | The body could not be read as JSON.                                                                                                                                                                                             |
+| `400`  | `invalid_cursor`                  | The cursor is unreadable, or was issued for other filters or another sort. See [Pagination](/docs/api-reference/pagination).                                                                                                    |
+| `400`  | `bad_request`                     | The request cannot be carried out as sent.                                                                                                                                                                                      |
+| `400`  | `attachment_type_mismatch`        | The uploaded file's content does not match its declared type. The Attachment is deleted. See [Attachments](/docs/api-reference/v2/attachments).                                                                                 |
+| `400`  | `reviewer_not_editable`           | `name` or `email` is sent for a `video` or `import` Reviewer, except `email: null` on a `video` one, which removes the address. `errors` points at the field. See [Reviewers](/docs/guides/onboard-a-client#update-a-reviewer). |
+| `400`  | `reviewer_has_no_link`            | A new link or an Invite email is asked for a `video` or `import` Reviewer, who has no Reviewer link.                                                                                                                            |
+| `400`  | `reviewer_inactive`               | An Invite email is asked for a deactivated Reviewer. Restore them first.                                                                                                                                                        |
+| `400`  | `reviewer_has_no_email`           | An Invite email is asked for a Reviewer without an email address.                                                                                                                                                               |
+| `400`  | `reviewer_emails_stopped`         | An Invite email is asked for an address that used the Stop link.                                                                                                                                                                |
+| `400`  | `reviewer_link_unavailable`       | The Reviewer link to send cannot be rebuilt, or the Reviewer came from an Open origin and has none. Issue a new link.                                                                                                           |
+| `401`  | `unauthorized`                    | The token is missing, unknown, revoked or expired.                                                                                                                                                                              |
+| `403`  | `insufficient_scope`              | The token lacks the scope the operation requires. `detail` names it.                                                                                                                                                            |
+| `403`  | `plan_limit_reached`              | A ceiling of the Plan is reached. `resource`, `limit` and `current` give the figures. `resource` is `projects`, `feedbacks`, `attachment_storage` (in bytes) or `open_origins` (per Project).                                   |
+| `403`  | `forbidden`                       | The operation is not allowed.                                                                                                                                                                                                   |
+| `403`  | `limit_reached`                   | A limit that holds on every Plan is reached. `resource`, `limit` and `current` give the figures. `resource` is `labels` at 100 Labels, or `webhook_endpoints` at 20 Webhook endpoints on the cloud, Disabled ones included.     |
+| `403`  | `full_project_coverage_required`  | A token restricted to some Projects creates a Project, creates, changes or deletes a Label, or calls any Webhook endpoint operation.                                                                                            |
+| `403`  | `plan_feature_unavailable`        | The Plan does not include the feature. See [Webhook endpoints](/docs/api-reference/v2/webhook-endpoints#plans-and-configuration) and [Open origins](/docs/api-reference/v2/project#open-origins) for what stays allowed.        |
+| `403`  | `not_comment_author`              | The Comment was not written through this token, so it cannot edit it. See [Comments](/docs/api-reference/v2/comments).                                                                                                          |
+| `404`  | `not_found`                       | The route or the resource does not exist, or is outside the token's Project coverage.                                                                                                                                           |
+| `405`  | `method_not_allowed`              | The route does not serve this method. The `Allow` header lists those it serves.                                                                                                                                                 |
+| `409`  | `idempotency_request_in_progress` | A request with the same `Idempotency-Key` is still running. See [Idempotency](/docs/api-reference/idempotency).                                                                                                                 |
+| `409`  | `conflict`                        | The request conflicts with the current state of the resource.                                                                                                                                                                   |
+| `409`  | `attachment_not_uploaded`         | An upload is completed before its file was sent to the upload URL.                                                                                                                                                              |
+| `409`  | `comment_would_be_empty`          | The Attachment is the last of a Comment with no body: delete the Comment instead.                                                                                                                                               |
+| `409`  | `label_name_taken`                | Another Label of the Organization has this name, whatever the case. `label` gives its `id` and `name`.                                                                                                                          |
+| `409`  | `reviewer_email_taken`            | The email address belongs to another Reviewer of the Project. `reviewer` gives their `id`, `name` and whether they are `active`.                                                                                                |
+| `409`  | `payload_version_ended`           | A version 1 Webhook endpoint is enabled once API v1 is off. Create a version 2 endpoint instead. See [Migrate from v1](/docs/api-reference/migrate-from-v1#webhook-endpoints).                                                  |
+| `409`  | `delivery_pending`                | A Delivery is redelivered before its first Attempt.                                                                                                                                                                             |
+| `409`  | `test_delivery`                   | A test Delivery is redelivered. Send another test event instead.                                                                                                                                                                |
+| `409`  | `payload_deleted`                 | A Delivery is redelivered after its payload was deleted with its Feedback, Reviewer or Project.                                                                                                                                 |
+| `409`  | `webhook_endpoint_disabled`       | A Delivery is redelivered to a Disabled Webhook endpoint. Enable it first. See [Redeliver](/docs/webhooks/manage-endpoints#redeliver).                                                                                          |
+| `412`  | `precondition_failed`             | A condition the operation requires is not met.                                                                                                                                                                                  |
+| `415`  | `unsupported_media_type`          | The body is not sent as `application/json`.                                                                                                                                                                                     |
+| `422`  | `idempotency_key_reused`          | The `Idempotency-Key` was sent with another request in the last 24 hours.                                                                                                                                                       |
+| `429`  | `rate_limited`                    | The Organization's request budget is used up. See [Rate limits](/docs/api-reference/rate-limits).                                                                                                                               |
+| `429`  | `invite_recently_sent`            | The same Reviewer link was sent to this Reviewer less than 24 hours ago. `retry_after` and `Retry-After` say when it can be sent again.                                                                                         |
+| `429`  | `invite_email_ceiling_reached`    | The Organization's Invite email ceiling is reached. `retry_after` and `Retry-After` say when it resets.                                                                                                                         |
+| `500`  | `internal_error`                  | Something went wrong on our side.                                                                                                                                                                                               |
+| `503`  | `webhooks_not_configured`         | The self-hosted instance has no `WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY`. See [Self-hosting](/docs/self-hosting#webhooks).                                                                                                       |
+
+## Request id
+
+Every response, success or error, carries an `X-Request-Id` header. Error bodies repeat it as `request_id`. Log it with your errors, and quote it when you contact support.

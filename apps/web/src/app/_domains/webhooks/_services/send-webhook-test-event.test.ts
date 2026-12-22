@@ -4,10 +4,19 @@ import {
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { Webhook } from "standardwebhooks";
+import {
+  WebhookEventTypeRefusedError,
+  WebhookTestEventTypeNotRegisteredError,
+} from "../_helpers/webhook-refusal-errors";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTestWebhookEventInput } from "../_helpers/build-test-webhook-event-input";
+import { buildTestWebhookEventVersion2Input } from "../_helpers/build-test-webhook-event-version-2-input";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
+import { buildWebhookEventPayloadVersion2 } from "../_helpers/build-webhook-event-payload-version-2";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
+import type { WebhookEventType } from "../_types/webhook-event-type";
+import type { WebhookManager } from "../_types/webhook-manager";
 import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
   buildStoredWebhookEndpoint,
@@ -60,18 +69,23 @@ function setup({
   hasWebhooksFeature = true,
   isConfigured = true,
   answer = success,
+  payloadVersion = 1,
+  eventTypes = ["feedback.created"],
 }: {
+  eventTypes?: string[];
   disabledAt?: Date | null;
   failingSince?: Date | null;
   hasWebhooksFeature?: boolean;
   isConfigured?: boolean;
   answer?: SendWebhookAttemptOutput;
+  payloadVersion?: number;
 } = {}) {
   const endpoint = {
     id: "endpoint_1",
     url: "https://example.com/hooks",
     disabledAt,
     failingSince,
+    payloadVersion,
   };
   const { store: endpointStore } = inMemoryWebhookEndpointStore({
     members,
@@ -79,7 +93,7 @@ function setup({
       buildStoredWebhookEndpoint({
         ...endpoint,
         organizationId: "org_1",
-        eventTypes: ["feedback.created"],
+        eventTypes,
       }),
     ],
   });
@@ -100,15 +114,20 @@ function setup({
     (email: WebhookEndpointEmail, endpointId: string) => Promise<void>
   >(() => Promise.resolve());
 
-  const run = ({
-    userId = "owner_1",
-    type = "feedback.created",
-  }: {
-    userId?: string;
-    type?: "feedback.created" | "feedback.status_changed";
-  } = {}) =>
+  const run = (
+    options: {
+      userId?: string;
+      /** `feedback.created` when absent; `undefined` sends none. */
+      type?: WebhookEventType | undefined;
+      manager?: WebhookManager;
+    } = {},
+  ) =>
     sendWebhookTestEvent(
-      { endpointId: "endpoint_1", type, userId },
+      {
+        endpointId: "endpoint_1",
+        type: "type" in options ? options.type : "feedback.created",
+        ...(options.manager ?? { userId: options.userId ?? "owner_1" }),
+      },
       {
         endpointStore,
         testEventStore: deliveries.testEventStore,
@@ -314,6 +333,46 @@ describe("sendWebhookTestEvent", () => {
     },
   );
 
+  it.each([
+    "feedback.created",
+    "feedback.status_changed",
+    "comment.created",
+  ] as const)(
+    "sends a version 2 endpoint the version 2 builder's output for %s, stored under version 2",
+    async (type) => {
+      const t = setup({ payloadVersion: 2 });
+
+      await t.run({ type });
+
+      const expected = buildWebhookEventPayloadVersion2(
+        buildTestWebhookEventVersion2Input({
+          type,
+          id: TEST_ID,
+          organizationId: "org_1",
+          baseUrl: BASE_URL,
+          now: NOW,
+        }),
+      );
+      const request = t.send.mock.calls[0]?.[0];
+      expect(JSON.parse(request?.body ?? "")).toEqual(
+        JSON.parse(JSON.stringify(expected)),
+      );
+      expect(Object.keys(t.events[0]?.snapshots ?? {})).toEqual(["2"]);
+    },
+  );
+
+  it("refuses a type outside the endpoint's Payload version and stores nothing", async () => {
+    const t = setup();
+
+    await expect(t.run({ type: "comment.created" })).rejects.toThrow(
+      new WebhookEventTypeRefusedError(
+        0,
+        "A version 1 endpoint does not receive comment.created.",
+      ),
+    );
+    expectNothingStored(t);
+  });
+
   it("returns the response code and duration", async () => {
     const t = setup({ answer: serverError });
 
@@ -348,5 +407,95 @@ describe("sendWebhookTestEvent", () => {
       nextAttemptAt: null,
     });
     expect(t.send).toHaveBeenCalledOnce();
+  });
+
+  describe("for an API token", () => {
+    const token = (organizationId = "org_1", coversEveryProject = true) => ({
+      apiToken: {
+        id: "token_1",
+        name: "Release bot",
+        organizationId,
+        coversEveryProject,
+      },
+    });
+
+    it("sends a test event of a type the endpoint is registered for", async () => {
+      const t = setup({
+        payloadVersion: 2,
+        eventTypes: ["feedback.created", "comment.created"],
+      });
+
+      await expect(
+        t.run({ type: "comment.created", manager: token() }),
+      ).resolves.toMatchObject({ statusCode: 204 });
+      expect(t.events[0]?.type).toBe("comment.created");
+    });
+
+    it("sends the endpoint's first registered type when none is given", async () => {
+      const t = setup({
+        payloadVersion: 2,
+        eventTypes: ["comment.created", "feedback.created"],
+      });
+
+      await t.run({ type: undefined, manager: token() });
+
+      expect(t.events[0]?.type).toBe("comment.created");
+    });
+
+    it("refuses a type the endpoint is not registered for and stores nothing", async () => {
+      const t = setup({ payloadVersion: 2 });
+
+      await expect(
+        t.run({ type: "feedback.updated", manager: token() }),
+      ).rejects.toThrow(
+        new WebhookTestEventTypeNotRegisteredError("feedback.updated"),
+      );
+      expectNothingStored(t);
+    });
+
+    it("is allowed on a Disabled endpoint and leaves its health untouched", async () => {
+      const failingSince = new Date(NOW.getTime() - 4.9 * DAY);
+      const t = setup({
+        disabledAt: new Date(NOW.getTime() - DAY),
+        failingSince,
+        answer: serverError,
+      });
+
+      await expect(t.run({ manager: token() })).resolves.toMatchObject({
+        statusCode: 500,
+      });
+      expect(t.endpoints[0]).toMatchObject({
+        failingSince,
+        failureEmailSent: false,
+      });
+      expect(t.requestEmail).not.toHaveBeenCalled();
+    });
+
+    it("refuses a token restricted to some Projects and stores nothing", async () => {
+      const t = setup();
+
+      await expect(t.run({ manager: token("org_1", false) })).rejects.toThrow(
+        WebhooksCoverageRequiredError,
+      );
+      expectNothingStored(t);
+    });
+
+    it("answers a token of another Organization as not found", async () => {
+      const t = setup();
+
+      await expect(t.run({ manager: token("org_2") })).rejects.toThrow(
+        new NotFoundError("Endpoint not found."),
+      );
+      expectNothingStored(t);
+    });
+
+    it("refuses a Plan without webhooks and an instance with no encryption key", async () => {
+      await expect(
+        setup({ hasWebhooksFeature: false }).run({ manager: token() }),
+      ).rejects.toThrow(ForbiddenError);
+      await expect(
+        setup({ isConfigured: false }).run({ manager: token() }),
+      ).rejects.toThrow(PreconditionFailedError);
+    });
   });
 });

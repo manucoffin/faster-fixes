@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readReviewerIdentity } from "../../_helpers/reviewer-identity";
-import type { ReviewPageData } from "../../_types/review-page-data";
+import type {
+  ReviewEmailConfirmationParams,
+  ReviewPageData,
+} from "../../_types/review-page-data";
 
 // The signed playback URL lasts an hour: refetching before it lapses keeps
 // seeking working on a page left open.
@@ -13,11 +16,18 @@ const PLAYBACK_URL_REFRESH_MS = 50 * 60 * 1000;
 async function fetchReviewPage(
   secret: string,
   reviewerSecret: string | null,
+  confirmation: ReviewEmailConfirmationParams | null,
 ): Promise<ReviewPageData | null> {
-  const response = await fetch(`/api/v1/review/${encodeURIComponent(secret)}`, {
-    cache: "no-store",
-    headers: reviewerSecret ? { "x-reviewer-token": reviewerSecret } : {},
-  });
+  const query = confirmation
+    ? `?${new URLSearchParams({ reviewer: confirmation.reviewerId, confirm: confirmation.secret }).toString()}`
+    : "";
+  const response = await fetch(
+    `/api/v1/review/${encodeURIComponent(secret)}${query}`,
+    {
+      cache: "no-store",
+      headers: reviewerSecret ? { "x-reviewer-token": reviewerSecret } : {},
+    },
+  );
 
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as ReviewPageData;
@@ -39,22 +49,33 @@ function readStoredReviewerSecret(videoId: string) {
 async function fetchReviewPageAsReviewer(
   secret: string,
   knownVideoId: string | undefined,
+  confirmation: ReviewEmailConfirmationParams | null,
 ) {
   if (knownVideoId) {
-    return fetchReviewPage(secret, readStoredReviewerSecret(knownVideoId));
+    return fetchReviewPage(
+      secret,
+      readStoredReviewerSecret(knownVideoId),
+      confirmation,
+    );
   }
 
-  const data = await fetchReviewPage(secret, null);
+  const data = await fetchReviewPage(secret, null, confirmation);
   if (!data) return data;
   const reviewerSecret = readStoredReviewerSecret(data.video.id);
-  return reviewerSecret ? fetchReviewPage(secret, reviewerSecret) : data;
+  return reviewerSecret
+    ? fetchReviewPage(secret, reviewerSecret, confirmation)
+    : data;
 }
 
+/** The page's read; the confirmation it was opened from is not part of it. */
 export function getReviewPageQueryKey(secret: string) {
   return ["review-page", secret];
 }
 
-export function useReviewPageQuery(secret: string) {
+export function useReviewPageQuery(
+  secret: string,
+  confirmation: ReviewEmailConfirmationParams | null,
+) {
   const queryClient = useQueryClient();
   const queryKey = getReviewPageQueryKey(secret);
 
@@ -63,7 +84,11 @@ export function useReviewPageQuery(secret: string) {
     queryFn: async () => {
       const previous = queryClient.getQueryData<ReviewPageData>(queryKey);
       try {
-        return await fetchReviewPageAsReviewer(secret, previous?.video.id);
+        return await fetchReviewPageAsReviewer(
+          secret,
+          previous?.video.id,
+          confirmation,
+        );
       } catch (error) {
         // A failed background refresh keeps the page on screen rather than
         // replacing the player with an error.

@@ -25,13 +25,14 @@ import * as React from "react";
 
 import { CreateReviewerDialog } from "./create/create-reviewer-dialog.client";
 import { NewShareUrlBanner } from "./new-share-url-banner.client";
+import { ReviewerSettingsDialog } from "./reviewer-settings/reviewer-settings-dialog.client";
 import { ReviewersTable } from "./reviewers-table.client";
 
 type ReviewersTabProps = {
   projectId: string;
 };
 
-const TABLE_COLUMNS = 4;
+const TABLE_COLUMNS = 6;
 const SKELETON_ROWS = 3;
 
 export function ReviewersTab({ projectId }: ReviewersTabProps) {
@@ -46,12 +47,25 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
     <div className="flex flex-col gap-8">
       {newShareUrl && <NewShareUrlBanner shareUrl={newShareUrl} />}
 
+      <div className="flex justify-end gap-2">
+        <ReviewerSettingsDialog projectId={projectId} />
+        {/* With no reviewer yet, the empty state carries this button. */}
+        {reviewersQuery.data?.length !== 0 && (
+          <CreateReviewerDialog
+            projectId={projectId}
+            onCreated={setNewShareUrl}
+          />
+        )}
+      </div>
+
       {matchQueryStatus(reviewersQuery, {
         Loading: (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Source</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Feedback</TableHead>
                 <TableHead />
@@ -103,19 +117,11 @@ export function ReviewersTab({ projectId }: ReviewersTabProps) {
           </Empty>
         ),
         Success: ({ data: reviewers }) => (
-          <>
-            <div className="flex justify-end">
-              <CreateReviewerDialog
-                projectId={projectId}
-                onCreated={setNewShareUrl}
-              />
-            </div>
-            <ReviewersTable
-              projectId={projectId}
-              reviewers={reviewers}
-              onTokenRegenerated={setNewShareUrl}
-            />
-          </>
+          <ReviewersTable
+            projectId={projectId}
+            reviewers={reviewers}
+            onTokenRegenerated={setNewShareUrl}
+          />
         ),
       })}
     </div>

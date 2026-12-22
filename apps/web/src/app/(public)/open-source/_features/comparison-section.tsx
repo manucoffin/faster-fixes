@@ -28,8 +28,8 @@ const rows: { label: string; cells: [Cell, Cell, Cell, Cell] }[] = [
     label: "AI coding agent (MCP)",
     cells: [
       { type: "yes", note: "Claude Code, Cursor, Windsurf" },
-      { type: "no" },
-      { type: "no" },
+      { type: "yes", note: "All plans · cloud only" },
+      { type: "yes", note: "All plans · cloud only" },
       { type: "yes", note: "Feedback search · cannot edit feedback" },
     ],
   },
@@ -49,9 +49,9 @@ const rows: { label: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   {
     label: "Auto context capture",
     cells: [
-      "Screenshot, URL, DOM selector, React tree, browser",
-      "Screenshot, annotations",
-      "Screenshot, annotations",
+      "Screenshot, URL, DOM selector, React tree, browser, console and network logs, replay",
+      "Screenshot, URL, browser · console logs and replay on Premium",
+      "Screenshot, URL, browser · console and network logs, replay on Team",
       "Screenshot, video, URL, browser, console logs",
     ],
   },

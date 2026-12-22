@@ -1,0 +1,102 @@
+---
+title: Triage Feedback
+description: Set the assignee, Labels, Priority and due date of a Feedback through the API, manage Labels, and list the most urgent or overdue Feedback first.
+---
+
+A Feedback carries four triage fields beside its Status: `assignee`, `labels`, `priority` and `due_date`. They are internal to the team and never shown to the Reviewer. See [Triage](/docs/concepts/triage) for what each one means.
+
+| Act                                             | Scope                                    |
+| ----------------------------------------------- | ---------------------------------------- |
+| Read the triage fields, list Labels and Members | `feedbacks:read`                         |
+| Set the triage fields                           | `feedbacks:write`                        |
+| Create, rename, recolour or delete a Label      | `feedbacks:write`, every Project covered |
+
+The legacy scopes set none of the four fields. See [Authentication](/docs/api-reference/authentication#legacy-scopes). An agent does the same through [MCP Tools](/docs/mcp/tools), except managing Labels.
+
+## Set the triage fields
+
+[`PATCH /feedbacks/{id}`](/docs/api-reference/v2/feedback/update-feedback) takes the four fields as a JSON Merge Patch, alone or with `status` and `awaiting_reply`. A field absent from the body is left unchanged.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/11111111-1111-4111-8111-111111111111 \
+  -X PATCH \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/merge-patch+json" \
+  -d '{
+    "status": "in_progress",
+    "assignee": "8e4b2c1a-7d6f-4e3b-9a2c-1f0e9d8c7b6a",
+    "labels": ["5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"],
+    "priority": "urgent",
+    "due_date": null
+  }'
+```
+
+It answers `200` with the whole [Feedback](/docs/api-reference/v2/feedback).
+
+- `null` clears `assignee`, `priority` and `due_date`.
+- `labels` sets the full list, 10 at most, not an addition. To add a Label, send the ones the Feedback carries with the new one. `[]` removes them all, and `null` is refused.
+- The whole body is checked before anything is written. One faulty field changes nothing, the Status included.
+- An `assignee` that is no Member of the Organization answers `400` with `member_not_found` on `#/assignee`. A Label id that is no Label of the Organization answers `label_not_found` on its pointer, such as `#/labels/1`.
+- Each change writes one [Activity](/docs/api-reference/v2/activity) entry, naming the token. Together they publish one `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated) per request, naming only what changed.
+
+## Find a Member's id
+
+`assignee` holds the `id` of a [Member](/docs/api-reference/v2/member), which [`GET /members`](/docs/api-reference/v2/member/list-members) lists with each name and Role.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/members?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq '.data[] | { id, name }'
+```
+
+Use `id`, not `user_id`: `user_id` names the author of a Comment or the Actor of an Activity entry.
+
+## Manage Labels
+
+[Labels](/docs/api-reference/v2/label) are one list per Organization, shared by every Project. [`POST /labels`](/docs/api-reference/v2/label/create-label) creates one.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/labels \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 8b0d2f4a-6c8e-4a1b-9d3f-5a7c9e1b3d5f" \
+  -d '{ "name": "Checkout" }'
+```
+
+- Two Labels cannot share a name, whatever the case. A name another Label holds answers `409` `label_name_taken`, with that Label in `label`: use it instead.
+- An Organization holds 100 Labels at most, on every Plan. The 101st answers `403` `limit_reached`, with `resource: "labels"`, `limit` and `current`. The whole list fits in one page of `limit=100`.
+- Creating, changing or deleting a Label needs a token that covers every Project. A token restricted to some Projects answers `403` `full_project_coverage_required`. It still reads the Labels and puts them on the Feedback it covers.
+- Deleting a Label is final and removes it from every Feedback that carries it.
+
+## Filter and sort by the triage fields
+
+[`GET /feedbacks`](/docs/api-reference/v2/feedback/list-feedbacks) takes the filters `assignee`, `label`, `priority`, `due_before` and `due_after`.
+
+- `assignee=none` and `priority=none` keep the Feedback with no assignee or no Priority.
+- `label` is the one filter whose values add up: `label=A,B` keeps the Feedback that carry both A and B.
+- `due_before` and `due_after` exclude the day given, and a Feedback with no due date matches neither.
+
+```bash
+# Unassigned Feedback that carry both Labels.
+curl "https://www.faster-fixes.com/api/v2/feedbacks?assignee=none&label=5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f,2c4e6a8c-0e2b-4d6f-8a0c-3e5a7c9e1b3d" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+### The most urgent first
+
+`sort=-priority` lists the most urgent first, and `sort=due_date` the closest due date first. In both directions, the Feedback with no value come last.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?status=new,in_progress&sort=-priority" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+### The overdue Feedback
+
+The API has no notion of today, since a due date has no time zone. Send your own today as `due_before`, with the open Statuses.
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?due_before=$(date +%F)&status=new,in_progress&sort=due_date" \
+  -H "Authorization: Bearer ff_api_xxx"
+```

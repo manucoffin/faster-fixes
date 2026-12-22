@@ -1,4 +1,5 @@
 import type { auth } from "@/server/auth";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { stripeClient } from "@better-auth/stripe/client";
 import {
   adminClient,
@@ -25,6 +26,7 @@ export const {
   getLastUsedLoginMethod,
   isLastUsedLoginMethod,
   changeEmail,
+  $fetch,
 } = createAuthClient({
   plugins: [
     inferAdditionalFields<typeof auth>(),
@@ -35,5 +37,8 @@ export const {
     stripeClient({
       subscription: true, // Enables subscription management
     }),
+    // Attaches the signed query of an MCP connection's page to the requests
+    // that resume it; a page without one sends nothing more.
+    oauthProviderClient(),
   ],
 });

@@ -1,0 +1,74 @@
+---
+title: Import Feedback
+description: Create one Feedback for a known Reviewer, or import many from another tool, through the API.
+---
+
+Two operations add Feedback through the API: one creates a single report for a known Reviewer, the other imports a batch from another tool. Both need `feedbacks:write`.
+
+|                           | [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback)                                     | [`POST /feedbacks/batch`](/docs/api-reference/v2/feedback/create-feedback-batch) |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Meant for                 | One report a known Reviewer gave by another way, such as an email or a call.                             | Moving Feedback from another tool.                                               |
+| How many                  | One.                                                                                                     | 1 to 100, all or nothing.                                                        |
+| Given by                  | The Reviewer named in `reviewer`, in their Project.                                                      | The import Reviewer of the Project named in `project`.                           |
+| Status and date           | `new`, now.                                                                                              | `status` and `created_at` of each item.                                          |
+| Trackers, Notifications   | Acts on it like a Feedback from the Widget. `feedback.created` reaches Payload version 2 endpoints only. | Silent: no Issue, no notification, no Webhook event.                             |
+| Feedback link             | Yes. The Reviewer reads and answers it in the Widget like their others.                                  | No.                                                                              |
+| Legacy `feedbacks:create` | Not accepted.                                                                                            | Accepted, without `attachments` or a triage field.                               |
+
+## Create one Feedback
+
+`reviewer` and `page_url` are required, and `description` too unless `attachments` names one. The Reviewer must be in a Project the token covers, otherwise the request answers `404`.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1e3a5c-7b9d-4f2a-8c4e-0b2d4f6a8c1e" \
+  -d '{
+    "reviewer": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+    "description": "The save button does nothing.",
+    "page_url": "https://client.example/settings",
+    "priority": "high"
+  }'
+```
+
+It answers `201` with the [Feedback](/docs/api-reference/v2/feedback) and a `Location` header.
+
+- A Reviewer created by a Video or by an import answers `400` with `reviewer_not_allowed` on `#/reviewer`, and a deactivated Reviewer `reviewer_inactive`.
+- `status` and `created_at` are refused: a report from the past is an import.
+
+## Import many
+
+Each item takes its own `status`, `created_at` and the four triage fields, so a migration keeps the triage done in the former tool.
+
+```bash
+curl https://www.faster-fixes.com/api/v2/feedbacks/batch \
+  -X POST \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 2d4f6a8c-0e1b-4d3f-9a5c-7e9b1d3f5a7c" \
+  -d '{
+    "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "source": "bugherd",
+    "items": [
+      {
+        "description": "The footer overlaps the form on mobile.",
+        "page_url": "https://client.example/contact",
+        "status": "in_progress",
+        "created_at": "2026-10-02T08:15:00.000Z",
+        "labels": ["5b7d9f1a-3c5e-4a7b-9d1f-3e5a7c9b1d2f"],
+        "priority": "medium"
+      }
+    ]
+  }'
+```
+
+- An import creates no Label: [create the Labels](/docs/guides/triage-feedback#manage-labels) first, then name them by id.
+- One faulty value rejects the whole batch, and `errors` points at it, such as `#/items/3/labels/1`.
+
+## Limits
+
+- Both operations count towards the Plan's Feedback ceiling. Past it, the request answers `403` `plan_limit_reached` with `resource: "feedbacks"`, `limit` and `current`, and nothing is written.
+- Both may carry Attachments, up to 5 per Feedback. See [Upload Attachments](/docs/guides/upload-attachments).
+- Send an [`Idempotency-Key`](/docs/api-reference/idempotency) so that a retry does not create the Feedback twice.

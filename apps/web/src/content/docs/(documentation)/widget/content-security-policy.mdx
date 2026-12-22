@@ -1,0 +1,136 @@
+---
+title: Content Security Policy
+description: What a Content Security Policy is, how to tell whether your site has one, and the directives it needs for the widget, its Screenshot, its Recording, its Attachments and its conversation.
+---
+
+A Content Security Policy (CSP) is a list of rules your site sends to the browser, naming where a page may load scripts from, which servers it may send requests to, and where its images may come from. The browser refuses anything the list does not name.
+
+Sites add one to limit the damage of a cross-site scripting (XSS) attack: if an attacker manages to inject a script into a page, the browser still refuses to run code from an unknown origin or to send data to an unknown server.
+
+## Do you need this page?
+
+Faster Fixes does not require a Content Security Policy. If your site has none, the widget works as installed and you can skip this page.
+
+If your site has one, the policy does not know about the widget yet. The browser treats it like any unknown script and blocks it until you allow its origins. The usual sign is a widget that does not appear, with messages in the browser console such as `Refused to load the script` or `Refused to connect to`, naming the blocked URL and the directive that refused it.
+
+## Check whether your site has a policy
+
+1. Open your site, then the browser's developer tools.
+2. In the **Network** tab, reload the page and select the first request, the page itself.
+3. Under **Response Headers**, look for `Content-Security-Policy`.
+
+A policy can also be set in the page's HTML, as a `<meta http-equiv="Content-Security-Policy">` tag in the `<head>`. A `Content-Security-Policy-Report-Only` header only reports violations and blocks nothing.
+
+The policy is usually defined in one of these places: the `headers()` of `next.config.js` or a middleware, a `vercel.json`, `netlify.toml` or `_headers` file, a security middleware such as Helmet, your server configuration (Nginx, Apache), or your CDN. That is where you add the widget's sources.
+
+## How a policy reads
+
+A policy is a list of directives separated by semicolons. Each directive names a kind of resource, followed by the sources allowed for it.
+
+```text
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self' https://js.stripe.com
+```
+
+| Directive     | Controls                                                          |
+| ------------- | ----------------------------------------------------------------- |
+| `default-src` | Every kind of resource whose directive is missing from the policy |
+| `script-src`  | Where scripts may be loaded from                                  |
+| `connect-src` | Where scripts may send requests, with `fetch` or `XMLHttpRequest` |
+| `img-src`     | Where images may be loaded from                                   |
+
+`'self'` means your site's own origin. `data:` allows images embedded directly in a URL. A nonce is a random value your server generates for each response: a script tag that carries it is allowed, whatever its origin.
+
+## Add the widget to your policy
+
+Add the widget's sources to the directives your policy already has, without removing anything. The sections below list them for each embed.
+
+When the policy has no directive for a kind of resource, the browser falls back to `default-src`. Adding that directive replaces the fallback, so start it with the sources of `default-src`, then add the widget's. For the script embed, the policy above becomes:
+
+```text
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self' https://js.stripe.com https://cdn.jsdelivr.net;
+  connect-src 'self' https://www.faster-fixes.com;
+  img-src 'self' data:
+```
+
+`script-src` already existed, so the CDN is appended to it. `connect-src` and `img-src` were missing and covered by `default-src 'self'`, so they start with `'self'`.
+
+The lists below were established by running each embed on a page with a strict policy and recording what the browser refused.
+
+## Script embed
+
+| Directive     | Allow                                                    | Why                                                                                                |
+| ------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `script-src`  | `https://cdn.jsdelivr.net`, or a nonce on the script tag | The widget script, and the recorder, Attachments and conversation files it loads from the same CDN |
+| `connect-src` | `https://www.faster-fixes.com`                           | The widget's requests: configuration, Feedback, Screenshot and Recording uploads                   |
+| `connect-src` | The origins that serve your page's images and web fonts  | The Screenshot fetches them to draw the page                                                       |
+| `img-src`     | `data:`                                                  | The Screenshot is drawn through a `data:` image                                                    |
+
+```text
+Content-Security-Policy:
+  script-src 'self' https://cdn.jsdelivr.net;
+  connect-src 'self' https://www.faster-fixes.com;
+  img-src 'self' data:
+```
+
+The recorder file is loaded from `https://cdn.jsdelivr.net/npm/@fasterfixes/widget@<version>/dist/recorder.iife.js`, at the exact version of the widget script, and the Attachments and conversation files beside it, `dist/attachments.iife.js` and `dist/conversation.iife.js`. A source that names only the path of `widget.iife.js` does not cover them: allow the host, or use a nonce.
+
+### With a nonce
+
+Put the nonce on the script tag. The widget inserts the recorder, Attachments and conversation files with the nonce of the script that inserts them, so a nonce-only `script-src`, with or without `'strict-dynamic'`, covers every file.
+
+```html
+<script
+  nonce="RANDOM_NONCE"
+  src="https://cdn.jsdelivr.net/npm/@fasterfixes/widget@1/dist/widget.iife.js"
+  data-project-id="proj_your_project_id"
+></script>
+```
+
+```text
+Content-Security-Policy:
+  script-src 'nonce-RANDOM_NONCE' 'strict-dynamic';
+  connect-src 'self' https://www.faster-fixes.com;
+  img-src 'self' data:
+```
+
+## Framework packages
+
+The React, Vue, Angular and Svelte packages are bundled with your code, so they need no script source for the CDN. The recorder, Attachments and conversation files are separate chunks of your bundle, loaded on demand from wherever your bundle is served, and is covered by the source that already allows your scripts, including a nonce with or without `'strict-dynamic'`.
+
+| Directive     | Allow                                                   | Why                                                                              |
+| ------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `connect-src` | `https://www.faster-fixes.com`                          | The widget's requests: configuration, Feedback, Screenshot and Recording uploads |
+| `connect-src` | The origins that serve your page's images and web fonts | The Screenshot fetches them to draw the page                                     |
+| `img-src`     | `data:`                                                 | The Screenshot is drawn through a `data:` image                                  |
+
+```text
+Content-Security-Policy:
+  script-src 'self';
+  connect-src 'self' https://www.faster-fixes.com;
+  img-src 'self' data:
+```
+
+## What needs no directive
+
+- **Styles**: the widget's styles are applied through constructed stylesheets in its shadow root, which `style-src` does not restrict. A policy that does not allow inline style attributes (`'unsafe-inline'` in `style-src` or `style-src-attr`) can report `style-src-attr` violations from the recorder when an element's inline style changes. The recorder falls back to the full style value, and the Recording is the same.
+- **Fonts**: the widget uses the system font. The Screenshot fetches your web fonts through `connect-src`, so `font-src` needs nothing beyond what your page already uses.
+- **Workers**: neither the widget nor the recorder starts a worker, so `worker-src` needs nothing.
+- **Pictures of Attachments**: the [conversation panel](/docs/widget/conversation#files) shows an image Attachment as its picture, loaded from the storage host of Faster Fixes, or of your instance when self-hosted. Allow that host in `img-src` to see the pictures. A policy that refuses it shows the file's extension instead, and the image still opens and downloads.
+- **Recording**: Recording asks for no directive beyond the widget's. On the script embed, the recorder file is covered by the source that allows the widget script.
+
+## When something is blocked
+
+- **The API**: the widget's configuration request fails and the widget does not appear.
+- **`data:` images**: the Screenshot is blank.
+- **Your image or font origins in `connect-src`**: those images or fonts are missing from the Screenshot.
+- **The recorder file**: the widget works and Feedback is submitted, with no [Recording](/docs/widget/recording) and no Recording line in the comment form. The widget shows no error. The browser logs the refused script in its console, as it does for any violation.
+- **The conversation file**: a Pin of the Reviewer's own Feedback opens the popover, with Edit and Delete, instead of the [conversation panel](/docs/widget/conversation). The widget shows no error.
+- **The storage host in `img-src`**: image Attachments in the panel show their extension instead of their picture.
+
+## Self-hosted
+
+On a [self-hosted](/docs/self-hosting) instance, replace `https://www.faster-fixes.com` with the origin you pass as `apiOrigin`, or `data-api-origin` on the script embed. The script embed still loads the recorder, Attachments and conversation files from `https://cdn.jsdelivr.net`. The pictures of Attachments come from your instance's storage host.

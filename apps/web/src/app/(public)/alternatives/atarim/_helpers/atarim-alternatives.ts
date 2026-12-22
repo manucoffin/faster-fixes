@@ -96,7 +96,7 @@ export const atarimAlternatives: AlternativeTool[] = [
       "No free plan, only a 7-day trial",
       `Per-member pricing: ${formatPrice(bugherd.otherPrices.extraSeat)} a month for each member past ${bugherd.plans.standard.seats}`,
       `Jira and Linear only from Premium, at ${formatPrice(bugherd.plans.premium)} a month`,
-      "No console logs, network requests or session replay",
+      "Console logs and session replay also wait for Premium",
     ],
     competitorStillWins: `your team is large: Atarim ${atarimPro.name} covers up to ${atarimPro.seats} seats at one price, where BugHerd bills each member.`,
     verdict:
@@ -153,7 +153,7 @@ export const atarimAlternatives: AlternativeTool[] = [
     cons: [
       "No free plan",
       `Only ${feedbucket.plans.pro.seats} members on Pro`,
-      "No AI reviews and no MCP server",
+      "No AI reviews",
       "No self-hosted option",
     ],
     competitorStillWins:

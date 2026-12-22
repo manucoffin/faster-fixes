@@ -6,6 +6,13 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "@workspace/ui/lib/utils";
 
+const DialogContainerContext = React.createContext<HTMLElement | null>(null);
+
+/** The element popups opened inside a dialog must portal into, null outside one. */
+function useDialogContainer() {
+  return React.useContext(DialogContainerContext);
+}
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -56,8 +63,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onEscapeKeyDown,
   ...props
 }: DialogContentProps) {
+  const [container, setContainer] = React.useState<HTMLElement | null>(null);
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -67,9 +77,23 @@ function DialogContent({
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none sm:max-w-lg",
           className,
         )}
+        onEscapeKeyDown={(event) => {
+          // Escape closes an open combobox first, not the dialog around it.
+          if (
+            container?.querySelector("[data-slot=combobox-content][data-open]")
+          ) {
+            event.preventDefault();
+          }
+          onEscapeKeyDown?.(event);
+        }}
         {...props}
       >
-        {children}
+        <DialogContainerContext.Provider value={container}>
+          {children}
+        </DialogContainerContext.Provider>
+        {/* A modal dialog blocks clicks and scrolling outside its own element,
+            so a non-Radix popup has to render inside it. */}
+        <div ref={setContainer} className="absolute top-0 left-0" />
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -144,4 +168,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  useDialogContainer,
 };

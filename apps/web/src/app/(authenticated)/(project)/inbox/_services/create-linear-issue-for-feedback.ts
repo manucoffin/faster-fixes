@@ -58,6 +58,7 @@ export async function createLinearIssueForFeedback(
     buildEvent(feedbackIntegrationIssueRequestedEvent, {
       feedbackId,
       target: "linear",
+      userId,
     }),
   );
 

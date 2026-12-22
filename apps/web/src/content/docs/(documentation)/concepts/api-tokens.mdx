@@ -1,0 +1,68 @@
+---
+title: API Tokens
+description: Organization tokens that authenticate the API and the MCP server, with scopes, a Project coverage and an optional expiry.
+---
+
+An API token authenticates the [API](/docs/api-reference/overview) and the [MCP server](/docs/mcp/setup). It belongs to the Organization, not to the Member who created it.
+
+## Token or MCP connection
+
+When you work with Claude Code, a Claude app or VS Code yourself, prefer an [MCP connection](/docs/concepts/mcp-connections): you sign in from the client, it acts as you, and there is no secret to store.
+
+Use an API token for what acts on its own or cannot sign in:
+
+- an autonomous agent, a CI job or a script;
+- the REST API, which does not accept an MCP connection;
+- the [`@fasterfixes/mcp` bridge](/docs/mcp/setup#the-bridge);
+- Cursor, Windsurf, Codex, Gemini CLI, Zed and the other clients that cannot sign in;
+- a self-hosted instance served over plain HTTP.
+
+## Creating a token
+
+An `owner` or `admin` of the Organization creates tokens in the **API keys** tab of [API keys](https://faster-fixes.com/developers/api-keys), each with its permissions, its Projects and its expiration. A token is shown only once: copy it when you create it.
+
+Create one token per agent, tool or environment, with only the permissions and Projects it needs.
+
+## Scopes
+
+A token holds the permissions chosen at creation, as one `read` / `write` pair per resource:
+
+| Resource  | Read             | Write             |
+| --------- | ---------------- | ----------------- |
+| Feedback  | `feedbacks:read` | `feedbacks:write` |
+| Projects  | `projects:read`  | `projects:write`  |
+| Reviewers | `reviewers:read` | `reviewers:write` |
+| Webhooks  | `webhooks:read`  | `webhooks:write`  |
+| Comments  | `comments:read`  | `comments:write`  |
+
+- Write access does not include read access: select both to read and write a resource.
+- `comments:reply` lets a token reply to a Reviewer, and requires `comments:write`.
+- `feedbacks:read` also covers Videos and the [Activity](/docs/api-reference/v2/activity).
+
+A request without the scope an operation requires answers `403`, and the MCP server lists only the tools the token's scopes allow. See [Which scopes to give a token](/docs/mcp/setup#which-scopes-to-give-a-token).
+
+Tokens created before API v2 start with `ff_agent_` and may hold the legacy scopes `feedbacks:update_status` or `feedbacks:create`. They keep working on v1 and v2, with no rotation needed.
+
+## Project coverage
+
+A token reaches either **All projects**, including Projects created later, or **Selected projects**, a list chosen at creation. Outside its list, a token gets `404`, as if the resource did not exist. Use a list to give an agent working for one client access to that client's Project only.
+
+The webhook permissions need **All projects**.
+
+## Expiration
+
+A token expires after 30, 90 or 365 days, or never, the default. An expired token is refused and cannot be extended: create a new one.
+
+## Changing a token
+
+Only the name of a token can change. Its permissions, Projects and expiration are fixed: to grant something else, create a new token and revoke the old one.
+
+An `owner` or `admin` can **Rename** a token, **Revoke** it, which refuses every call at once, or **Delete** it.
+
+## Ask the API what a token can do
+
+`GET /api/v2/token` returns the calling token's name, scopes, Projects and expiration, whatever its scopes. See [Authentication](/docs/api-reference/authentication#read-the-calling-token).
+
+## Request budget
+
+Every token, every [MCP connection](/docs/concepts/mcp-connections#request-budget) and both API versions draw on one request budget per Organization. Each MCP tool call counts as one request. Creating more tokens does not raise the budget. See [Rate limits](/docs/api-reference/rate-limits#mcp-tool-calls).

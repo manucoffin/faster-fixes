@@ -20,7 +20,7 @@ const noVideo = {
 const pageRow = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   ...noVideo,
   pageUrl: "https://client.test/checkout",
   selector: "#submit",
@@ -42,7 +42,7 @@ function videoRow(overrides: Record<string, unknown> = {}) {
   return {
     ...pageRow,
     id: "feedback_2",
-    comment: "The logo jumps when the menu opens",
+    description: "The logo jumps when the menu opens",
     videoId: "video_1",
     pageUrl: null,
     selector: null,
@@ -60,25 +60,25 @@ function videoRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe("toAgentFeedbackItem", () => {
-  it("answers an empty comment for a narrated Recording with no note, never its label", () => {
+  it("answers an empty description for a narrated Recording with no note, never its label", () => {
     const item = toAgentFeedbackItem(
       {
         ...pageRow,
-        comment: "",
+        description: "",
         selector: null,
         recordingDurationMs: 108_000,
       } as Parameters<typeof toAgentFeedbackItem>[0],
       null,
     );
-    expect(item.comment).toBe("");
+    expect(item.description).toBe("");
   });
 
   it("keeps the note of a narrated Recording that has one", () => {
     const item = toAgentFeedbackItem(
-      { ...pageRow, comment: "Checkout is slow" },
+      { ...pageRow, description: "Checkout is slow" },
       null,
     );
-    expect(item.comment).toBe("Checkout is slow");
+    expect(item.description).toBe("Checkout is slow");
   });
 
   it("returns the Diagnostic Trail whole, with its repeat counts and its number left out", () => {
@@ -97,7 +97,7 @@ describe("toAgentFeedbackItem", () => {
     expect(toAgentFeedbackItem(pageRow, SCREENSHOT_URL)).toEqual({
       id: "feedback_1",
       status: "new",
-      comment: "The submit button does nothing",
+      description: "The submit button does nothing",
       videoId: null,
       pageUrl: "https://client.test/checkout",
       selection: null,

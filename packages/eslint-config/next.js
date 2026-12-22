@@ -34,6 +34,18 @@ const schemaPurityOptions = {
     // A pure string helper: the domain schema normalises a host name inside a
     // `transform`, and the helper has no import of its own.
     "/_domains/project/_helpers/normalize-domain$",
+    // The Comment visibility enum and body limit: the module imports nothing
+    // but `zod`.
+    "/_domains/feedback/_helpers/comment-visibility$",
+    // The Priority vocabulary and its translation to the stored number: the
+    // module imports nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-priority$",
+    // The due date's calendar-day schema and its translation to the stored
+    // value: the module imports nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-due-date$",
+    // The Label palette, the name rule and the limits: the module imports
+    // nothing but `zod`.
+    "/_domains/feedback/_helpers/feedback-label$",
     // The Webhook event type catalogue (a Zod enum) and the webhook limits (bare
     // constants): neither module imports anything but `zod`.
     "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
@@ -109,15 +121,20 @@ const serviceVerbOptions = {
     "accept",
     "add",
     "apply",
+    "cancel",
+    "charge",
     "claim",
     "complete",
+    "confirm",
     "converge",
     "create",
     "decline",
     "delete",
     "disable",
     "disconnect",
+    "dismiss",
     "enable",
+    "end",
     "expire",
     "handle",
     "impersonate",
@@ -135,9 +152,12 @@ const serviceVerbOptions = {
     "reject",
     "request",
     "require",
+    "remove",
     "reset",
+    "resend",
     "replace",
     "restore",
+    "resume",
     "revoke",
     "rotate",
     "run",
@@ -212,11 +232,12 @@ const rawTailwindColorOptions = {
 // Every pattern is a regular expression over the posix path or the specifier,
 // which is how the other rules of this package match paths.
 //
-// The rows fall into two halves. The first six scope themselves to one bucket
+// The rows fall into two halves. The first seven scope themselves to one bucket
 // and say what that bucket is for: a barrel publishes capabilities, a router is
 // transport, a helper is pure, a service is transport-agnostic, the root
-// buckets are domain-agnostic, and the infrastructure folders are imported by
-// the app tree rather than importing it. The last three watch the whole source
+// buckets are domain-agnostic, the infrastructure folders are imported by the
+// app tree rather than importing it, and the API v2 app stays free of Next.js.
+// The last four watch the whole source
 // tree for a specifier that belongs to one layer only. The bucket rows come
 // first so that a file inside a bucket gets the message written for it.
 const layerImportRows = [
@@ -240,14 +261,14 @@ const layerImportRows = [
   {
     name: "a helper is pure",
     sourcePathPattern: "(^|/)_helpers/",
-    // The seven modules that build a response or a request rather than doing
+    // The eight modules that build a response or a request rather than doing
     // IO. `_helpers/` purity is about IO, and `NextResponse.json(…)` is a value
     // constructor, so each of these is a pure function that happens to name a
     // framework type. Named file by file so the exception cannot grow into a
     // pattern.
     //
-    // The four mappers are the scope-local error responses of the published
-    // APIs: the widget, agent and review contracts are bodies that clients
+    // The five mappers are the scope-local error responses of the published
+    // APIs: the widget, agent, review and Feedback page contracts are bodies that clients
     // already parse, so they are written once per scope rather than per route
     // (ADR-0012). The three test-double modules build a `NextRequest` fixture
     // and nothing under `src/` imports them at runtime.
@@ -259,6 +280,7 @@ const layerImportRows = [
       "/src/app/api/v1/feedback/_helpers/widget-api-test-doubles\\.ts$",
       "/src/app/api/v1/review/_helpers/review-error\\.ts$",
       "/src/app/api/v1/review/_helpers/review-api-test-doubles\\.ts$",
+      "/src/app/api/v1/feedback-link/_helpers/feedback-link-error\\.ts$",
     ],
     forbiddenPatterns: [
       "^@workspace/db(/|$)",
@@ -300,6 +322,15 @@ const layerImportRows = [
     forbiddenPatterns: ["^@/app(/|$)"],
     message:
       "`src/lib/` and `src/utils/` are infrastructure adapters and pure utilities that the app tree imports, never the other way round (ADR-0011). Move the app-specific part into the scope that needs it, or pass it in as a parameter.",
+  },
+  {
+    name: "the API v2 app stays movable",
+    // The Hono app's own code: routes, middlewares, schemas. The services it
+    // calls sit outside this folder and outside this row (ADR-0036).
+    sourcePathPattern: "/src/server/api-v2/",
+    forbiddenPatterns: ["^next(/|$)", "^@next/"],
+    message:
+      "The API v2 app is a Hono app that must stay movable out of Next.js (ADR-0036), so its routes, middlewares and schemas import nothing from `next/*`. Read the request through the Hono context, answer with `c.json(...)`, and leave any Next.js call to a service the route calls.",
   },
   {
     name: "`TRPCError` is transport, not domain",
@@ -355,11 +386,68 @@ const serverDeepImportExemptions = [
   // which a barrel never exports.
   "**/src/server/trpc/routers/_app.ts",
   // Composition: the Better Auth database hooks call the Organization slug
-  // service on sign-up and pick the Organization a new session opens on.
+  // service on sign-up, pick the Organization a new session opens on, and
+  // rewrite a deleted User's name copies on Comments and Activity entries.
   "**/src/server/auth/config/database-hooks.ts",
   // Composition: the Better Auth Organization hooks close the Organization's
-  // pending Testimonial request before it is deleted.
+  // pending Testimonial request before it is deleted, and end a departing
+  // Member's MCP connections there.
   "**/src/server/auth/plugins/organization.tsx",
+  // Composition: Payload version 2 publishes the Feedback and the Comment
+  // through the API's own reads and serializers, so the resources and the
+  // payload cannot drift.
+  "**/src/server/api-v2/get-published-api-feedback.ts",
+  "**/src/server/api-v2/get-published-api-comment.ts",
+  // Composition: an API v2 route calls the domain service it publishes, which
+  // a barrel never exports (ADR-0036: thin handlers over shared services).
+  "**/src/server/api-v2/routes/get-feedback-route.ts",
+  "**/src/server/api-v2/routes/list-feedbacks-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+  "**/src/server/api-v2/routes/create-feedback-route.ts",
+  "**/src/server/api-v2/routes/get-organization-route.ts",
+  "**/src/server/api-v2/routes/list-videos-route.ts",
+  "**/src/server/api-v2/routes/get-video-route.ts",
+  "**/src/server/api-v2/routes/update-feedback-route.ts",
+  "**/src/server/api-v2/routes/list-comments-route.ts",
+  "**/src/server/api-v2/routes/list-activity-route.ts",
+  "**/src/server/api-v2/routes/get-comment-route.ts",
+  "**/src/server/api-v2/routes/create-comment-route.ts",
+  "**/src/server/api-v2/routes/update-comment-route.ts",
+  "**/src/server/api-v2/routes/delete-comment-route.ts",
+  "**/src/server/api-v2/routes/create-attachment-route.ts",
+  "**/src/server/api-v2/routes/complete-attachment-route.ts",
+  "**/src/server/api-v2/routes/get-attachment-route.ts",
+  "**/src/server/api-v2/routes/delete-attachment-route.ts",
+  "**/src/server/api-v2/routes/list-projects-route.ts",
+  "**/src/server/api-v2/routes/get-project-route.ts",
+  "**/src/server/api-v2/routes/create-project-route.ts",
+  "**/src/server/api-v2/routes/update-project-route.ts",
+  "**/src/server/api-v2/routes/delete-project-route.ts",
+  "**/src/server/api-v2/routes/delete-reviewer-route.ts",
+  "**/src/server/api-v2/routes/list-reviewers-route.ts",
+  "**/src/server/api-v2/routes/get-reviewer-route.ts",
+  "**/src/server/api-v2/routes/list-members-route.ts",
+  "**/src/server/api-v2/routes/create-reviewer-route.ts",
+  "**/src/server/api-v2/routes/update-reviewer-route.ts",
+  "**/src/server/api-v2/routes/create-reviewer-link-route.ts",
+  "**/src/server/api-v2/routes/create-reviewer-invite-route.ts",
+  "**/src/server/api-v2/routes/list-labels-route.ts",
+  "**/src/server/api-v2/routes/get-label-route.ts",
+  "**/src/server/api-v2/routes/create-label-route.ts",
+  "**/src/server/api-v2/routes/update-label-route.ts",
+  "**/src/server/api-v2/routes/delete-label-route.ts",
+  "**/src/server/api-v2/routes/list-webhook-endpoints-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/create-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/update-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/delete-webhook-endpoint-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
+  "**/src/server/api-v2/routes/list-webhook-deliveries-route.ts",
+  "**/src/server/api-v2/routes/get-webhook-delivery-route.ts",
+  "**/src/server/api-v2/routes/send-webhook-test-event-route.ts",
+  "**/src/server/api-v2/routes/redeliver-webhook-delivery-route.ts",
   // Fixture, not production coupling: the mapping test names a real
   // second-level domain error so the assertion holds for a shipped subclass.
   "**/src/server/trpc/domain-error-mapping.test.ts",
@@ -631,6 +719,9 @@ export const nextJsConfig = withBinarySeverity([
             "/src/former-api-names\\.test\\.ts$",
             "/src/widget-labels-documented\\.test\\.ts$",
             "/src/webhook-events-documented\\.test\\.ts$",
+            "/src/mcp-tools-documented\\.test\\.ts$",
+            "/src/mcp-connections-documented\\.test\\.ts$",
+            "/src/api-v1-deprecation-post\\.test\\.ts$",
             "/src/server/server-only-alias\\.test\\.ts$",
             // Not structural: it tests the error formatter of `trpc.ts` under
             // a behaviour name. Listed until it is renamed `trpc.test.ts`.

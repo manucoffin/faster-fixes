@@ -1,0 +1,14 @@
+{
+  "title": "API",
+  "pages": [
+    "overview",
+    "authentication",
+    "pagination",
+    "errors",
+    "idempotency",
+    "rate-limits",
+    "widget-api",
+    "migrate-from-v1",
+    "rest-api"
+  ]
+}

@@ -10,6 +10,7 @@ import {
   VUE_EMBED,
 } from "./labelled-embeds";
 import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
+import { readNarratedStoreNote } from "./narrated-store-note";
 import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
@@ -478,7 +479,11 @@ for (const embed of [
       await context.grantPermissions(["microphone"]);
       const api = await stubWidgetApi(page);
       await open(page);
-      const status = page.locator("[data-ff-widget]").getByRole("status");
+      // The Widget keeps several live regions, empty until they speak.
+      const announced = page
+        .locator("[data-ff-widget]")
+        .getByRole("status")
+        .filter({ hasText: /\S/ });
 
       // Escape closes the card before the start.
       const { trigger, card } = await openStartCardByKeyboard(page);
@@ -495,7 +500,7 @@ for (const embed of [
       await expect(
         pill.getByRole("button", { name: "Stop recording" }),
       ).toBeFocused();
-      await expect(status).toHaveText("Recording the page and your voice");
+      await expect(announced).toHaveText("Recording the page and your voice");
       await page.keyboard.press("Tab");
       await expect(
         pill.getByRole("button", { name: "Discard recording" }),
@@ -506,7 +511,7 @@ for (const embed of [
       ).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(pill).toBeHidden();
-      await expect(status).toHaveText("");
+      await expect(announced).toHaveCount(0);
       await expect(trigger).toBeFocused();
 
       // Stop, type a note, send.
@@ -596,6 +601,10 @@ for (const embed of [
         ready.getByRole("textbox", { name: "Add a note (optional)" }),
       );
       await page.keyboard.type("Typed before the reload.");
+      // Each keystroke is written in turn: a reload at once would drop the last.
+      await expect
+        .poll(() => readNarratedStoreNote(page))
+        .toBe("Typed before the reload.");
 
       // Offered by itself: the focus stays on the page; Close keeps it.
       await page.reload();

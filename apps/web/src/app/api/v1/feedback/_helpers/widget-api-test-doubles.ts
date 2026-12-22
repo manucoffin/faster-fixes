@@ -2,7 +2,8 @@
  * Shared doubles for the public widget API route tests. They live here, next to
  * the routes they serve, so the submit/list, edit/delete, screenshot and widget
  * config route tests drive the same database, storage and Inngest fakes through
- * the same defaults.
+ * the same defaults. The Replies route reads and writes Comments through
+ * `commentTable`.
  *
  * Only the database client and the external modules (storage, Inngest) are
  * faked. The request helpers (Project resolution, Allowed origins matching,
@@ -17,13 +18,21 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 export const ORGANIZATION_ID = "organization_1";
+export const ORGANIZATION_NAME = "Acme Studio";
 export const PROJECT_ID = "project_1";
 export const PROJECT_PUBLIC_ID = "proj_public_1";
 export const PROJECT_DOMAIN = "client.test";
 export const ALLOWED_ORIGIN = "https://client.test";
+/** An Extra origin of the Project, on another domain than its own. */
+export const EXTRA_ORIGIN_HOST = "client-preview.vercel.app";
+export const EXTRA_ORIGIN = `https://${EXTRA_ORIGIN_HOST}`;
+/** An Open origin, inside the Project's domain. */
+export const OPEN_ORIGIN_HOST = "staging.client.test";
+export const OPEN_ORIGIN = `https://${OPEN_ORIGIN_HOST}`;
 export const REVIEWER_ID = "reviewer_1";
 export const REVIEWER_NAME = "Dana";
 export const REVIEWER_TOKEN = "reviewer_token_characterization";
+export const OTHER_REVIEWER_ID = "reviewer_2";
 export const FEEDBACK_ID = "feedback_1";
 export const SIGNED_ASSET_URL = "https://assets.example.test/signed";
 export const SCREENSHOT_ASSET_ID = "asset_1";
@@ -35,18 +44,38 @@ export function projectRow(overrides: Record<string, unknown> = {}) {
     publicId: PROJECT_PUBLIC_ID,
     organizationId: ORGANIZATION_ID,
     domain: PROJECT_DOMAIN,
+    extraOrigins: [EXTRA_ORIGIN_HOST],
+    sharedReview: true,
     widgetConfig: null,
+    openOrigins: [],
     ...overrides,
   };
 }
 
-export function reviewerRow() {
+export function reviewerRow(overrides: Record<string, unknown> = {}) {
   return {
     id: REVIEWER_ID,
     projectId: PROJECT_ID,
     name: REVIEWER_NAME,
     isActive: true,
+    createdVia: "member",
+    tokenEncrypted: "encrypted_reviewer_token",
+    ...overrides,
   };
+}
+
+/**
+ * A Reviewer born on an Open origin whose token their browser made, nobody
+ * having used "New link" for them.
+ */
+export function browserHeldReviewerRow(
+  overrides: Record<string, unknown> = {},
+) {
+  return reviewerRow({
+    createdVia: "open_origin",
+    tokenEncrypted: null,
+    ...overrides,
+  });
 }
 
 /** A stored Feedback, as the edit and delete routes read it back. */
@@ -55,7 +84,14 @@ export function feedbackRow(overrides: Record<string, unknown> = {}) {
     id: FEEDBACK_ID,
     projectId: PROJECT_ID,
     reviewerId: REVIEWER_ID,
-    comment: "The submit button does nothing",
+    origin: "widget",
+    description: "The submit button does nothing",
+    // Urgent: no answer to the Widget may carry the team's Priority.
+    priority: 4,
+    // Nor its due date.
+    dueDate: new Date("2026-12-11T00:00:00.000Z"),
+    // Nor its Labels.
+    labels: [{ label: { id: "label_1", name: "Bug" } }],
     ...overrides,
   };
 }
@@ -79,25 +115,256 @@ export function subscriptionRow(overrides: Record<string, unknown> = {}) {
 
 export const widgetApiPrisma = {
   project: { findFirst: vi.fn() },
-  reviewer: { findFirst: vi.fn() },
+  reviewer: { findFirst: vi.fn(), create: vi.fn() },
   subscription: { findFirst: vi.fn() },
   asset: { findMany: vi.fn(), deleteMany: vi.fn() },
+  attachment: {
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
+    groupBy: vi.fn(),
+  },
   feedback: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
+  comment: { findMany: vi.fn(), create: vi.fn() },
+  organization: { findUnique: vi.fn() },
   narratedRecordingUsage: { count: vi.fn(), create: vi.fn() },
-  webhookEvent: { updateMany: vi.fn() },
+  activityEntry: { create: vi.fn(), createMany: vi.fn() },
+  webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 };
 
 export const getSignedAssetUrlDouble = vi.fn();
+
+/** The files the storage double holds, by key. */
+export const storedObjects = new Map<string, Buffer>();
+
+/** The storage objects module, over `storedObjects`. */
+export const storageObjectsDouble = {
+  putStorageObject: vi.fn(),
+  deleteStorageObject: vi.fn(),
+  getStorageObjectUrl: vi.fn(),
+};
+
+/** The Attachment rows the database double holds, by id. */
+export const attachmentTable = new Map<string, Record<string, unknown>>();
+
+const ATTACHMENT_CREATED_AT = new Date("2026-01-02T03:00:00.000Z");
+
+/** A `ready` Attachment of the Reviewer, not attached yet. */
+export function attachmentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "attachment_1",
+    organizationId: ORGANIZATION_ID,
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 1200,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    uploaderKind: "reviewer",
+    uploaderReviewerId: REVIEWER_ID,
+    uploaderUserId: null,
+    uploaderTokenId: null,
+    createdAt: ATTACHMENT_CREATED_AT,
+    updatedAt: ATTACHMENT_CREATED_AT,
+    ...overrides,
+  };
+}
+
+/** A signed read of an Attachment, as the storage double signs it. */
+export function signedAttachmentUrl(id: string) {
+  return `https://storage.test/attachments/${ORGANIZATION_ID}/${id}/file?signed`;
+}
+
+// Whether a row matches a `where` of plain values and `{ in: [...] }`.
+function matchesWhere(
+  row: Record<string, unknown>,
+  where: Record<string, unknown>,
+) {
+  return Object.entries(where).every(([field, value]) => {
+    if (value && typeof value === "object" && "in" in value) {
+      return (value.in as unknown[]).includes(row[field]);
+    }
+    return row[field] === value;
+  });
+}
+
+function rowsWhere(where: Record<string, unknown> = {}) {
+  return [...attachmentTable.values()].filter((row) =>
+    matchesWhere(row, where),
+  );
+}
+
+function resetAttachmentDoubles() {
+  attachmentTable.clear();
+  storedObjects.clear();
+
+  const attachment = widgetApiPrisma.attachment;
+  attachment.findMany.mockImplementation(
+    ({ where }: { where?: Record<string, unknown> } = {}) =>
+      Promise.resolve(rowsWhere(where)),
+  );
+  attachment.create.mockImplementation(
+    ({ data }: { data: Record<string, unknown> }) => {
+      const row = attachmentRow({
+        id: `attachment_${attachmentTable.size + 1}`,
+        ...data,
+      });
+      attachmentTable.set(row.id, row);
+      return Promise.resolve(row);
+    },
+  );
+  attachment.update.mockImplementation(
+    ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown>;
+    }) => {
+      const row = attachmentTable.get(where.id);
+      if (!row) return Promise.reject(new Error("Record not found"));
+      const { asset: _asset, ...columns } = data;
+      Object.assign(row, columns);
+      return Promise.resolve(row);
+    },
+  );
+  attachment.updateMany.mockImplementation(
+    ({
+      where,
+      data,
+    }: {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const rows = rowsWhere(where);
+      for (const row of rows) Object.assign(row, data);
+      return Promise.resolve({ count: rows.length });
+    },
+  );
+  attachment.delete.mockImplementation(
+    ({ where }: { where: { id: string } }) => {
+      attachmentTable.delete(where.id);
+      return Promise.resolve({});
+    },
+  );
+  attachment.deleteMany.mockImplementation(
+    ({ where }: { where: Record<string, unknown> }) => {
+      const rows = rowsWhere(where);
+      for (const row of rows) attachmentTable.delete(String(row.id));
+      return Promise.resolve({ count: rows.length });
+    },
+  );
+  attachment.groupBy.mockImplementation(() => {
+    const sums = new Map<string, number>();
+    for (const row of attachmentTable.values()) {
+      const state = String(row.state);
+      sums.set(state, (sums.get(state) ?? 0) + Number(row.size));
+    }
+    return Promise.resolve(
+      [...sums].map(([state, size]) => ({ state, _sum: { size } })),
+    );
+  });
+
+  storageObjectsDouble.putStorageObject.mockImplementation(
+    ({ key, body }: { key: string; body: Buffer }) => {
+      storedObjects.set(key, body);
+      return Promise.resolve();
+    },
+  );
+  storageObjectsDouble.deleteStorageObject.mockImplementation(
+    ({ key }: { key: string }) => {
+      storedObjects.delete(key);
+      return Promise.resolve();
+    },
+  );
+  storageObjectsDouble.getStorageObjectUrl.mockImplementation(
+    ({ key }: { key: string }) =>
+      Promise.resolve(`https://storage.test/${key}?signed`),
+  );
+}
+/** The Comment rows the database double holds, oldest first. */
+export const commentTable: Record<string, unknown>[] = [];
+
+const COMMENT_CREATED_AT = new Date("2026-01-03T09:00:00.000Z");
+
+/** A stored Comment, its author as `reviewerReplySelect` reads it. */
+export function commentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "comment_1",
+    feedbackId: FEEDBACK_ID,
+    visibility: "reviewer",
+    body: "Fixed on staging, can you check?",
+    createdAt: COMMENT_CREATED_AT,
+    authorKind: "user",
+    authorName: "Alex Member",
+    authorUser: { name: "Alex Member" },
+    authorReviewer: null,
+    // Never sent to a Reviewer.
+    authorTokenId: null,
+    notifiedAt: null,
+    ...overrides,
+  };
+}
+
+// The `ready` Attachments of a Comment, as `parentAttachmentsSelect` reads them.
+function commentAttachments(commentId: unknown) {
+  return [...attachmentTable.values()].filter(
+    (row) => row.commentId === commentId && row.state === "ready",
+  );
+}
+
+function resetCommentDoubles() {
+  commentTable.length = 0;
+
+  widgetApiPrisma.comment.findMany.mockImplementation(
+    ({ where = {} }: { where?: Record<string, unknown> } = {}) =>
+      Promise.resolve(
+        commentTable
+          .filter((row) => matchesWhere(row, where))
+          .map((row) => ({
+            ...row,
+            attachments: commentAttachments(row.id),
+          })),
+      ),
+  );
+  widgetApiPrisma.comment.create.mockImplementation(
+    ({ data }: { data: Record<string, unknown> }) => {
+      const author =
+        data.authorKind === "reviewer"
+          ? { name: String(data.authorName) }
+          : null;
+      const row = commentRow({
+        id: `comment_${commentTable.length + 1}`,
+        createdAt: new Date(),
+        authorUser: null,
+        authorReviewer: author,
+        ...data,
+      });
+      commentTable.push(row);
+      return Promise.resolve(row);
+    },
+  );
+  widgetApiPrisma.organization.findUnique.mockResolvedValue({
+    name: ORGANIZATION_NAME,
+  });
+}
+
 export const inngestSendDouble = vi.fn();
 export const putObjectDouble = vi.fn();
 export const deleteObjectsDouble = vi.fn();
@@ -116,6 +383,7 @@ export function resetWidgetApiDoubles() {
   widgetApiPrisma.subscription.findFirst.mockResolvedValue(null);
   widgetApiPrisma.feedback.count.mockResolvedValue(0);
   widgetApiPrisma.feedback.findFirst.mockResolvedValue(feedbackRow());
+  widgetApiPrisma.feedback.findUnique.mockResolvedValue(feedbackRow());
   widgetApiPrisma.feedback.findMany.mockResolvedValue([]);
   widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(0);
   widgetApiPrisma.narratedRecordingUsage.create.mockResolvedValue({});
@@ -130,9 +398,14 @@ export function resetWidgetApiDoubles() {
     }
     return undefined;
   });
-  widgetApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  widgetApiPrisma.webhookEventSnapshot.deleteMany.mockResolvedValue({
+    count: 0,
+  });
   widgetApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
+  // The counters per address of an Open origin are keyed by a hash under a
+  // key derived from the auth secret.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
   inngestSendDouble.mockResolvedValue(undefined);
@@ -140,6 +413,9 @@ export function resetWidgetApiDoubles() {
   deleteObjectsDouble.mockResolvedValue({ errors: [] });
   widgetApiPrisma.asset.findMany.mockResolvedValue([]);
   widgetApiPrisma.asset.deleteMany.mockResolvedValue({ count: 0 });
+  resetAttachmentDoubles();
+  resetCommentDoubles();
+  widgetApiPrisma.feedback.updateMany.mockResolvedValue({ count: 1 });
   createAssetDouble.mockResolvedValue({ id: SCREENSHOT_ASSET_ID });
 
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -152,8 +428,52 @@ function rateLimitRow(count: number, windowStartOffsetMs: number) {
   return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
 }
 
+/**
+ * The rate limit rows the database double holds, by key, as the limiter's
+ * upsert leaves them: a fixed window anchored at its first request.
+ */
+export const rateLimitTable = new Map<
+  string,
+  { count: number; lastRequest: bigint }
+>();
+
+// The values `checkRateLimit` passes its upsert: id, key, now, then the
+// window's start twice and now again.
+function upsertRateLimitRow(
+  _query: TemplateStringsArray,
+  _id: string,
+  key: string,
+  now: bigint,
+  windowStart: bigint,
+) {
+  const row = rateLimitTable.get(key);
+  const next =
+    !row || row.lastRequest < windowStart
+      ? { count: 1, lastRequest: now }
+      : { count: row.count + 1, lastRequest: row.lastRequest };
+  rateLimitTable.set(key, next);
+  return Promise.resolve([next]);
+}
+
+/** Every counter starts empty and counts each charge in `rateLimitTable`. */
 export function allowRateLimit() {
-  widgetApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
+  rateLimitTable.clear();
+  widgetApiPrisma.$queryRaw.mockImplementation(upsertRateLimitRow);
+}
+
+/**
+ * Sets a counter of `rateLimitTable` to `count` charges, its window opened
+ * `windowStartOffsetMs` ago.
+ */
+export function fillRateLimit(
+  key: string,
+  count: number,
+  windowStartOffsetMs = 0,
+) {
+  rateLimitTable.set(key, {
+    count,
+    lastRequest: BigInt(Date.now() - windowStartOffsetMs),
+  });
 }
 
 /** Pushes the counter past any widget ceiling, 30 minutes into the window. */

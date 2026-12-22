@@ -76,7 +76,7 @@ describe("getBoardSummary", () => {
   it("ignores Archived Feedback", () => {
     const summary = getBoardSummary(
       [
-        { status: "closed", createdAt: daysAgo(40), assignee: null },
+        { status: "archived", createdAt: daysAgo(40), assignee: null },
         { status: "resolved", createdAt: daysAgo(1), assignee: null },
       ],
       now,

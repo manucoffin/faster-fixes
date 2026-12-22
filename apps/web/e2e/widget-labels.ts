@@ -3,7 +3,8 @@ import type { Labels } from "@fasterfixes/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-const HOST = "[data-ff-widget]";
+// The host only: a Screenshot in progress adds an iframe marked the same way.
+const HOST = "div[data-ff-widget]";
 
 type FunctionLabelKey = {
   [K in keyof Labels]: Labels[K] extends (...args: never[]) => string
@@ -37,6 +38,10 @@ export const LABEL_OVERRIDES: TextLabels = {
   hideMarkers: "Masquer les repères",
   annotationHint: "Cliquez sur un élément, ou glissez pour choisir une zone.",
   brandingLink: "Propulsé par FasterFixes",
+  visitorName: "Votre nom",
+  visibleToEveryone: "Visible par l’équipe et par les visiteurs du site.",
+  visibleToTeam: "Visible par l’équipe uniquement.",
+  openFeedbackRefused: "Envoi impossible pour le moment. Réessayez plus tard.",
   narratedStart: "Enregistrer avec votre voix",
   narratedConsent: "La page affichée et votre voix sont enregistrées.",
   narratedStartButton: "Démarrer l'enregistrement",
@@ -68,6 +73,24 @@ export const LABEL_OVERRIDES: TextLabels = {
   narratedUnavailableTitle: "Enregistrement indisponible ici",
   narratedUnavailable: "Ce site n'autorise pas le micro.",
   narratedCommentInstead: "Commenter un élément",
+  attachFiles: "Joindre des fichiers",
+  attachmentUploading: "Envoi du fichier…",
+  attachmentLimitReached: "Vous pouvez joindre jusqu'à 5 fichiers.",
+  attachmentResizing: "Redimensionnement…",
+  conversationTitle: "Votre retour",
+  statusNew: "Nouveau",
+  statusInProgress: "En cours",
+  statusResolved: "Résolu",
+  statusArchived: "Archivé",
+  repliesTitle: "Réponses",
+  noReplies: "Pas encore de réponse.",
+  repliesLoading: "Chargement des réponses…",
+  repliesFailed: "Les réponses n'ont pas pu être chargées.",
+  replyPlaceholder: "Écrire une réponse",
+  sendReply: "Envoyer la réponse",
+  replyFailed: "Votre réponse n'est pas partie. Réessayez.",
+  downloadAttachment: "Télécharger",
+  feedbackUnavailable: "Ce retour n'est plus disponible.",
 };
 
 /**
@@ -82,6 +105,15 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   narratedDuration: "Durée : ",
   narratedFallbackTitle: "Enregistrement vocal, ",
   narratedSending: "Envoi : ",
+  removeAttachment: "Retirer : ",
+  attachmentTypeRefused: "Type refusé : ",
+  attachmentTooLarge: "Trop lourd : ",
+  attachmentFailed: "Non ajouté : ",
+  attachmentResized: "Redimensionné : ",
+  attachmentGifTooLarge: "GIF trop lourd : ",
+  attachmentResizeFailed: "Non redimensionné : ",
+  replyTime: "Écrit : ",
+  openAttachmentImage: "Ouvrir : ",
 };
 const prefix = FUNCTION_LABEL_PREFIXES;
 

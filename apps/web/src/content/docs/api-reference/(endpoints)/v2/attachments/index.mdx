@@ -1,0 +1,71 @@
+---
+title: The Attachment object
+description: A file added to a Feedback or to a Comment, read through a short signed URL.
+---
+
+An Attachment is a file added to a Feedback or to a Comment, such as a brief, a mock-up or the log of a test run. Whoever reads the Feedback or the Comment reads its Attachments, and nobody else.
+
+Uploading needs `feedbacks:write` or `comments:write`. Reading and removing follow the parent: `feedbacks:read` and `feedbacks:write` for an Attachment of a Feedback, `comments:read` and `comments:write` for one of a Comment.
+
+```json
+{
+  "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+  "filename": "brief.pdf",
+  "content_type": "application/pdf",
+  "size": 182044,
+  "status": "ready",
+  "feedback_id": "11111111-1111-4111-8111-111111111111",
+  "comment_id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+  "url": "https://storage.example.com/uploads/attachments/9f2e/8b1d3f5a/file?X-Amz-Signature=…",
+  "url_expires_at": "2026-12-15T10:05:00.000Z",
+  "created_at": "2026-12-15T10:00:00.000Z",
+  "updated_at": "2026-12-15T10:00:04.000Z"
+}
+```
+
+| Property         | Type                   | Description                                                                             |
+| ---------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `id`             | `string`               | The id of the Attachment.                                                               |
+| `filename`       | `string`               | The file name, as declared.                                                             |
+| `content_type`   | `string`               | One of the [accepted types](#types-and-sizes).                                          |
+| `size`           | `integer`              | In bytes, as declared.                                                                  |
+| `status`         | `uploading` or `ready` | `uploading` from creation until the upload is completed, then `ready`.                  |
+| `feedback_id`    | `string or null`       | The Feedback it hangs under, directly or through its Comment. `null` until attached.    |
+| `comment_id`     | `string or null`       | The Comment it belongs to. `null` for an Attachment of the Feedback itself.             |
+| `url`            | `string or null`       | A signed URL that downloads the file. It works for 5 minutes. `null` while `uploading`. |
+| `url_expires_at` | `string or null`       | When `url` stops working. ISO 8601, UTC.                                                |
+| `created_at`     | `string`               | ISO 8601, UTC.                                                                          |
+| `updated_at`     | `string`               | ISO 8601, UTC.                                                                          |
+
+[`POST /attachments`](/docs/api-reference/v2/attachments/create-attachment) also returns `upload_url` and `upload_url_expires_at`. See [Upload Attachments](/docs/guides/upload-attachments).
+
+## Types and sizes
+
+| Kind   | `content_type`                                                                                                                                                                                                              | Extensions                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Image  | `image/png`, `image/jpeg`, `image/webp`, `image/gif`                                                                                                                                                                        | png, jpg, jpeg, webp, gif |
+| PDF    | `application/pdf`                                                                                                                                                                                                           | pdf                       |
+| Text   | `text/plain`, `text/csv`, `application/json`                                                                                                                                                                                | txt, log, csv, json       |
+| Office | `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/vnd.openxmlformats-officedocument.presentationml.presentation` | docx, xlsx, pptx          |
+
+Everything else is refused, SVG, HTML, ZIP, executables, macro-enabled Office formats and video included.
+
+- Size per file: 1 byte to 25 MB (25,000,000 bytes). 4 MB in the Widget.
+- Attachments per parent: 5 per Feedback, 5 per Comment, on every Plan.
+- File name: 255 characters at most, no path, an extension the type accepts.
+
+A value outside these rules answers `400` `validation_failed` on the field, before anything is transferred.
+
+## Attachment storage
+
+Attachments count against Attachment storage, a budget per Organization set by its Plan and separate from Video storage.
+
+| Plan   | Attachment storage |
+| ------ | ------------------ |
+| Free   | 100 MB             |
+| Pro    | 5 GB               |
+| Agency | 25 GB              |
+
+- It is checked at `POST /attachments`, on the declared size. With no room left, the call answers `403` `plan_limit_reached` with `resource: "attachment_storage"`, and `limit` and `current` in bytes.
+- Everything already stored stays readable and deletable. Deleting an Attachment gives the space back at once.
+- [`GET /organization`](/docs/api-reference/v2/organization) returns `attachment_storage`, `{ limit, used }` in bytes. A self-hosted instance has no limit: `limit` is `null`.

@@ -51,6 +51,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // The API reference has no index page of its own.
+        source: "/docs/api-reference",
+        destination: "/docs/api-reference/overview",
+        permanent: false,
+      },
+      {
         // ADR-0031: renamed in the docs only, the path and token prefix keep "agent".
         source: "/docs/api-reference/agent-api",
         destination: "/docs/api-reference/rest-api",
@@ -68,9 +74,26 @@ const nextConfig = {
         permanent: true,
       },
       {
-        // The blog post was rewritten as this alternatives page.
+        // The Subscription belongs to the Organization, and so does its page.
+        source: "/account/billing",
+        destination: "/organization/billing",
+        permanent: true,
+      },
+      {
+        // Emails sent before Webhooks had its own page link here.
+        source: "/integrations/webhooks/:endpointId",
+        destination: "/developers/webhooks/:endpointId",
+        permanent: true,
+      },
+      {
+        // These blog posts were rewritten as alternatives pages.
         source: "/blog/bugherd-alternatives",
         destination: "/alternatives/bugherd",
+        permanent: true,
+      },
+      {
+        source: "/blog/marker-io-alternatives",
+        destination: "/alternatives/marker-io",
         permanent: true,
       },
     ];
@@ -89,6 +112,14 @@ const nextConfig = {
             key: "X-Frame-Options",
             value: "SAMEORIGIN",
           },
+        ],
+      },
+      {
+        // The pages of an MCP connection authorize a client: never framed.
+        source: "/mcp/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
       {

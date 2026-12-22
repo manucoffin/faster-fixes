@@ -94,7 +94,7 @@ export async function applyObservedIssueState<T extends MirroringTracker>(
       feedbackIds: [link.feedbackId],
       status,
       onlyFrom: link.feedbackStatus,
-      actor: link.tracker,
+      actor: { kind: "tracker", tracker: link.tracker },
       issueLink: {
         tracker: link.tracker,
         id: link.id,

@@ -5,7 +5,7 @@ import {
 } from "@/server/recording/refresh-feedback-recording-steps";
 import type { DiagnosticTrail } from "@fasterfixes/core";
 import { prisma } from "@workspace/db";
-import { buildFeedbackDashboardUrl } from "../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import {
   type IssueRecording,
   toIssueTimeline,

@@ -1,0 +1,444 @@
+---
+title: Migrate from v1
+description: Move a script, an integration or an MCP configuration from REST API v1 to v2, operation by operation.
+metaTitle: Migrate from the Faster Fixes REST API v1 to v2
+---
+
+REST API v1 is deprecated. It keeps working until <ApiV1Date of="sunset" />, then answers `410`. Your token does not change: the same token works on v1 and v2.
+
+## Who has something to do
+
+- **A script or an integration that calls `/api/v1/agent`.** Move each call as shown below. The **API keys** tab of [API keys](https://faster-fixes.com/developers/api-keys) marks every token that called v1 in the last 90 days.
+- **`@fasterfixes/mcp` 0.x.** See [`@fasterfixes/mcp` 0.x to 1.x](#fasterfixesmcp-0x-to-1x).
+- **A Webhook endpoint on Payload version 1.** See [Webhook endpoints](#webhook-endpoints).
+
+## The dates
+
+| Date                                                   | What happens                                                                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| <ApiV1Date of="deprecation" />                         | v1 is deprecated. Every v1 response announces its end. The `owner` and `admin` of an Organization with a token that still calls v1 are emailed. |
+| 6 months, 3 months, 1 month, 1 week before the cut-off | A reminder to the `owner` and `admin`, while a token still calls v1.                                                                            |
+| <ApiV1Date of="sunset" />                              | The cut-off. v1 answers `410`, and version 1 Webhook endpoints are disabled.                                                                    |
+
+If the cut-off moves, it moves later, never earlier, and this page shows the new date.
+
+Every v1 response, errors included, carries three headers. The values below are an example:
+
+```http
+Deprecation: @1799712000
+Sunset: Wed, 12 Jan 2028 00:00:00 GMT
+Link: <https://www.faster-fixes.com/docs/api-reference/migrate-from-v1>; rel="deprecation"; type="text/html"
+```
+
+`Deprecation` follows [RFC 9745](https://www.rfc-editor.org/rfc/rfc9745) and `Sunset` [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594).
+
+## What changes
+
+| Topic          | v1                                                     | v2                                                                                                  |
+| -------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Base URL       | `/api/v1/agent`                                        | `/api/v2`                                                                                           |
+| Names          | `camelCase` in responses, `snake_case` in some queries | `snake_case` everywhere                                                                             |
+| Archived       | `closed`                                               | `archived`                                                                                          |
+| Feedback text  | `comment`                                              | `description`                                                                                       |
+| Reviewer       | `reviewerName`                                         | `reviewer`, an object with `id` and `name`                                                          |
+| Project        | Named by its public ID, `proj_...`                     | Named by its `id`. See [Find a Project's `id`](#find-a-projects-id)                                 |
+| Lists          | Every item at once, with `count`                       | One page at a time, in `data`, with `next_cursor`. See [Pagination](/docs/api-reference/pagination) |
+| Errors         | `{ "error": "...", "code": "VALIDATION_ERROR" }`       | A problem body with a `snake_case` `code`. See [Errors](/docs/api-reference/errors)                 |
+| Change a field | `POST /feedbacks/:id/status`                           | `PATCH /feedbacks/{id}`                                                                             |
+| Retries        | None                                                   | An optional [`Idempotency-Key`](/docs/api-reference/idempotency) on `POST`                          |
+
+Every resource of v2 also carries `created_at` and `updated_at`, and a field without a value is `null`, never omitted. See the [Overview](/docs/api-reference/overview#conventions).
+
+## The five operations
+
+| v1                           | v2                      |
+| ---------------------------- | ----------------------- |
+| `GET /feedbacks`             | `GET /feedbacks`        |
+| `GET /feedbacks/:id`         | `GET /feedbacks/{id}`   |
+| `GET /videos`                | `GET /videos`           |
+| `POST /feedbacks/:id/status` | `PATCH /feedbacks/{id}` |
+| `POST /feedbacks`            | `POST /feedbacks/batch` |
+
+The examples use `ff_api_xxx` as the token. A token that starts with `ff_agent_` works the same way.
+
+### List feedbacks
+
+v2 takes any number of Project `id`s, or none for every Project the token covers, and returns a page of 50.
+
+<SideBySide>
+<Side title="v1">
+
+```bash
+curl "https://www.faster-fixes.com/api/v1/agent/feedbacks?project=proj_7Kq2mXa9&status=closed" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+```json
+{
+  "feedbacks": [
+    {
+      "id": "1111...",
+      "status": "closed",
+      "comment": "The save button does nothing.",
+      "videoId": null,
+      "pageUrl": "https://client.example/settings",
+      "clickX": 412,
+      "clickY": 230,
+      "screenshotUrl": "https://...",
+      "customMetadata": { "plan": "pro" },
+      "reviewerName": "Dana",
+      "createdAt": "2026-11-04T09:12:33.000Z"
+    }
+  ],
+  "count": 1
+}
+```
+
+</Side>
+<Side title="v2">
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/feedbacks?project=9c1d4e6f-...&status=archived" \
+  -H "Authorization: Bearer ff_api_xxx"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": "1111...",
+      "status": "archived",
+      "description": "The save button does nothing.",
+      "project": { "id": "9c1d4e6f-...", "name": "Marketing site" },
+      "reviewer": { "id": "3e5a7c9b-...", "name": "Dana" },
+      "video_id": null,
+      "page_url": "https://client.example/settings",
+      "click_x": 412,
+      "click_y": 230,
+      "screenshot_url": "https://...",
+      "custom_metadata": { "plan": "pro" },
+      "created_at": "2026-11-04T09:12:33.000Z",
+      "updated_at": "2026-11-05T14:02:10.000Z"
+    }
+  ],
+  "next_cursor": "eyJ2IjoiMjAy..."
+}
+```
+
+</Side>
+</SideBySide>
+
+| v1 query parameter | v2 query parameter                                                       |
+| ------------------ | ------------------------------------------------------------------------ |
+| `project`          | `project`, an `id`. Optional, and several are accepted, comma-separated. |
+| `status`           | `status`, with `archived` for `closed`. Several are accepted.            |
+| `page_url`         | `page_url`. Several are accepted.                                        |
+| `video`            | `video`                                                                  |
+| `format`           | `format`                                                                 |
+| None               | `reviewer`, `awaiting_reply`, `sort`, `limit`, `cursor`                  |
+
+- Follow `next_cursor` until it is `null` to read every Feedback.
+- A list filtered by `video` no longer opens with a `video` block: read the Video with [`GET /videos/{id}`](/docs/api-reference/v2/video/get-video).
+- `format=markdown` still returns a Markdown document. It now names each Feedback's Project and Reviewer, and says since when it has been Awaiting reply.
+
+### Get a feedback
+
+The path keeps its shape: `GET /api/v2/feedbacks/{id}`. The fields are those of the list, renamed the same way, with these differences:
+
+- v2 adds `attachments`, `awaiting_reply`, `awaiting_reply_since`, `dashboard_url` and `feedback_link`.
+- `diagnosticTrail` becomes `diagnostic_trail`, and gains `left_out`.
+- Timestamps that v1 gave in epoch milliseconds, in the Recording and the Diagnostic Trail, are ISO 8601 strings: `"startedAt": 1794400017700` becomes `"started_at": "2026-11-11T07:46:57.700Z"`.
+- An `id` that is not a Feedback of the token's coverage answers `404` `not_found`.
+
+See [`getFeedback`](/docs/api-reference/v2/feedback/get-feedback) for every field.
+
+### List videos
+
+`GET /api/v2/videos` returns a page of Videos of every Project the token covers, or of those named in `project`. The response follows the same changes as the list of Feedback: `data` and `next_cursor` for `videos` and `count`, `snake_case` names (`duration_ms`, `annotations_open`, `open_feedback_count`), and a `project` object and `updated_at` on each Video.
+
+### Update feedback status
+
+v2 changes a Feedback with `PATCH`, and returns the whole Feedback rather than its `id`, `status` and `updatedAt`.
+
+<SideBySide>
+<Side title="v1">
+
+```bash
+curl -X POST "https://www.faster-fixes.com/api/v1/agent/feedbacks/1111.../status" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "resolved" }'
+```
+
+</Side>
+<Side title="v2">
+
+```bash
+curl -X PATCH "https://www.faster-fixes.com/api/v2/feedbacks/1111..." \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "resolved" }'
+```
+
+</Side>
+</SideBySide>
+
+The Status is still synced to a Tracker the Feedback is mirrored to. v2 adds `notify: false`, to resolve a Feedback without announcing it to its Reviewer, and `awaiting_reply: false`, to say that no reply is needed. See [`updateFeedback`](/docs/api-reference/v2/feedback/update-feedback).
+
+### Create feedbacks
+
+The import moves to `/feedbacks/batch`. The list is named `items`, each item uses v2 names, and the response returns the created Feedback in `data`.
+
+<SideBySide>
+<Side title="v1">
+
+```bash
+curl -X POST "https://www.faster-fixes.com/api/v1/agent/feedbacks" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "project": "proj_7Kq2mXa9",
+    "source": "bugherd",
+    "reviewer_name": "Imported from BugHerd",
+    "feedbacks": [
+      {
+        "comment": "The logo is blurry on mobile.",
+        "pageUrl": "https://client.example/",
+        "status": "closed",
+        "createdAt": "2026-03-02T09:14:00Z"
+      }
+    ]
+  }'
+```
+
+```json
+{
+  "created": 1,
+  "feedbacks": [{ "id": "2222...", "status": "closed" }],
+  "reviewer": { "id": "3e5a7c9b-...", "name": "Imported from BugHerd" },
+  "atLimit": false
+}
+```
+
+</Side>
+<Side title="v2">
+
+```bash
+curl -X POST "https://www.faster-fixes.com/api/v2/feedbacks/batch" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1c2a9e-..." \
+  -d '{
+    "project": "9c1d4e6f-...",
+    "source": "bugherd",
+    "reviewer_name": "Imported from BugHerd",
+    "items": [
+      {
+        "description": "The logo is blurry on mobile.",
+        "page_url": "https://client.example/",
+        "status": "archived",
+        "created_at": "2026-03-02T09:14:00Z"
+      }
+    ]
+  }'
+```
+
+```json
+{
+  "data": [
+    {
+      "id": "2222...",
+      "status": "archived",
+      "reviewer": { "id": "3e5a7c9b-...", "name": "Imported from BugHerd" }
+    }
+  ]
+}
+```
+
+</Side>
+</SideBySide>
+
+- Item fields follow the same renaming: `clickX` becomes `click_x`, `browserName` becomes `browser_name`, `viewportWidth` becomes `viewport_width`, and so on.
+- An import is still all or nothing, at most 100 items, and opens no Tracker issue.
+- v2 has no `atLimit`: a batch that would pass the Plan's Feedback ceiling is refused whole with `403` `plan_limit_reached`.
+
+See [`createFeedbackBatch`](/docs/api-reference/v2/feedback/create-feedback-batch).
+
+## Find a Project's `id`
+
+v2 never accepts a public ID, `proj_...`: a filter given one matches nothing. List the Projects once, with a token that holds `projects:read`, and keep the `id`:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/projects?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq -r '.data[] | select(.public_id == "proj_7Kq2mXa9") | .id'
+```
+
+See [Projects](/docs/guides/onboard-a-client#find-the-id-from-a-public_id). The Widget's Embed keeps the public ID.
+
+## Errors
+
+v2 answers a [problem body](/docs/api-reference/errors), with the sentence in `detail`, a `snake_case` `code`, the `request_id`, and one entry per faulty field in `errors`:
+
+<SideBySide>
+<Side title="v1">
+
+```json
+{
+  "error": "Validation failed",
+  "code": "VALIDATION_ERROR"
+}
+```
+
+</Side>
+<Side title="v2">
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is invalid. See `errors` for each faulty field.",
+  "code": "validation_failed",
+  "request_id": "0f8fad5b-...",
+  "errors": [
+    {
+      "pointer": "?video_id",
+      "code": "unknown_field",
+      "detail": "`video_id` is not a known field."
+    }
+  ]
+}
+```
+
+</Side>
+</SideBySide>
+
+| v1 `code`                 | v2 `code`                                                        |
+| ------------------------- | ---------------------------------------------------------------- |
+| `VALIDATION_ERROR`        | `validation_failed`, with `400` where v1 answered `422` or `400` |
+| `UNAUTHORIZED`            | `unauthorized`                                                   |
+| `FORBIDDEN`               | `insufficient_scope`, with the missing scope in `detail`         |
+| `NOT_FOUND`               | `not_found`                                                      |
+| `RATE_LIMITED`            | `rate_limited`, with `retry_after` and the `Retry-After` header  |
+| `RESOURCE_LIMIT_EXCEEDED` | `plan_limit_reached`, with `resource`, `limit` and `current`     |
+| `GONE`                    | None. v1 alone answers it, after the cut-off.                    |
+
+An unknown query parameter is refused rather than ignored, so a v1 name left in a v2 call, such as `video_id`, answers `400`. Test `code`, never `detail`.
+
+## Scopes
+
+A token keeps its scopes on v2. The two legacy scopes allow there what they allowed on v1, and no more:
+
+| Scope                     | Allows on v2                                             |
+| ------------------------- | -------------------------------------------------------- |
+| `feedbacks:read`          | `GET /feedbacks`, `GET /feedbacks/{id}`, `GET /videos`   |
+| `feedbacks:update_status` | `PATCH /feedbacks/{id}`, with `status` as the only field |
+| `feedbacks:create`        | `POST /feedbacks/batch`, without `attachments`           |
+
+The legacy scopes can no longer be chosen. A new token takes `feedbacks:write`, which covers both, and `projects:read` to find a Project's `id`. See [Authentication](/docs/api-reference/authentication#scopes).
+
+The request budget is shared by v1 and v2. See [Rate limits](/docs/api-reference/rate-limits).
+
+## `@fasterfixes/mcp` 0.x to 1.x
+
+`@fasterfixes/mcp` 0.x calls v1, so it stops working at the cut-off. 1.x calls the MCP server of the instance, at `/api/mcp`, which reads v2.
+
+Upgrading keeps `FASTER_FIXES_TOKEN`, `FASTER_FIXES_URL` and the five tool names of 0.x. What changes:
+
+- Node 20 or later is required.
+- `FASTER_FIXES_PROJECT` is optional, and accepts an `id` or a `proj_` public ID. Without it, the tools cover every Project the token covers.
+- Lists come in pages of 20, ending with a sentence that gives the next cursor.
+- A token with more scopes sees more tools, such as Replies, Internal notes, Projects and Reviewers.
+
+A client that speaks HTTP can also connect to `/api/mcp` with the token and install nothing. See [MCP Setup](/docs/mcp/setup).
+
+A self-hosted instance must serve `/api/mcp` before its users upgrade: against an older instance, 1.x stops at start. See [Self-hosting](/docs/self-hosting#the-end-of-rest-api-v1).
+
+## Webhook endpoints
+
+Every Webhook endpoint created before v2 sends [Payload version 1](/docs/webhooks/payload-version-1). It reads `payload_version: 1` through [`listWebhookEndpoints`](/docs/api-reference/v2/webhook-endpoints/list-webhook-endpoints).
+
+- Until the cut-off, a version 1 endpoint keeps receiving events. It can still be edited, disabled, tested, and have its Signing secret rotated, within its own two types: `feedback.created` and `feedback.status_changed`.
+- At the cut-off, it is disabled with `disabled_reason: "payload_version_ended"`. Enabling it again answers `409` `payload_version_ended`.
+- The `owner` and `admin` of an Organization with an enabled version 1 endpoint get the same reminders as for a token that calls v1.
+
+### Move an endpoint to version 2
+
+An endpoint's Payload version never changes, so moving means a second endpoint beside the first:
+
+1. **Create a version 2 endpoint** with the same Projects, in the dashboard or with [`createWebhookEndpoint`](/docs/webhooks/manage-endpoints#create-an-endpoint). Every new endpoint is version 2. Choose its types: the two of version 1, and `feedback.updated` or `comment.created` if your receiver wants them. Point it at a new path of your receiver, or at the same URL and tell the two apart by the body: version 2 has `created_at` and `actor` at its top level, version 1 has `createdAt`.
+2. **Run both.** Each Webhook event reaches both endpoints with the same `id`: deduplicate on `id` across the two. Each endpoint has its own Signing secret, so verify each request with the secret of the endpoint it is addressed to.
+3. **Delete the version 1 endpoint** once your receiver reads version 2 alone.
+
+With a token holding `webhooks:write`, a script can list every version 1 endpoint:
+
+```bash
+curl "https://www.faster-fixes.com/api/v2/webhook_endpoints?limit=100" \
+  -H "Authorization: Bearer ff_api_xxx" \
+  | jq '.data[] | select(.payload_version == 1) | { id, url, event_types, projects }'
+```
+
+Send each one's `event_types` and `projects` as they read to `createWebhookEndpoint`, then store the `signing_secret` it answers. `comment.created` publishes Internal notes: add it only if the receiver may see them.
+
+### Version 1 keys to version 2 keys
+
+The envelope:
+
+| Version 1             | Version 2                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `id`, the same value on both endpoints                                                                                                  |
+| `type`                | `type`. Version 2 adds `feedback.updated` and `comment.created`                                                                         |
+| `createdAt`           | `created_at`                                                                                                                            |
+| `organization`        | `organization`                                                                                                                          |
+| `project`             | `project`                                                                                                                               |
+| `data.actor`          | `actor`, at the top level and on every type: an object whose `type` is `user`, `api`, `tracker`, `reviewer` or `system`, with who acted |
+| `data.previousStatus` | `data.previous_status`                                                                                                                  |
+| `data.feedback`       | `data.feedback`                                                                                                                         |
+| `omitted`             | `omitted`. The last stage is still named `feedback`                                                                                     |
+
+`actor` names the token, `actor.token.id`, where version 1 said only `api`: ignore your own changes by that `id`. See [Actor](/docs/webhooks/events#actor).
+
+The Feedback, `data.feedback`:
+
+| Version 1                                      | Version 2                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `status`, with `closed`                        | `status`, with `archived`                                                                               |
+| `comment`                                      | `description`                                                                                           |
+| `reviewerName`                                 | `reviewer.name`, beside `reviewer.id`                                                                   |
+| `videoId`                                      | `video_id`                                                                                              |
+| `video`, `{ id, title }`                       | `video_id`. Read the title with [`getVideo`](/docs/api-reference/v2/video/get-video)                    |
+| `pageUrl`                                      | `page_url`                                                                                              |
+| `selection.startMs`, `selection.endMs`         | `selection.start_ms`, `selection.end_ms`                                                                |
+| `clickX`, `clickY`                             | `click_x`, `click_y`                                                                                    |
+| `viewportWidth`, `viewportHeight`              | `viewport_width`, `viewport_height`                                                                     |
+| `browserName`, `browserVersion`                | `browser_name`, `browser_version`                                                                       |
+| `screenshotUrl`                                | `screenshot_url`, still signed for 7 days                                                               |
+| `diagnosticTrail`                              | `diagnostic_trail`, with ISO 8601 `occurred_at` for epoch `timestamp`, and `duration_ms` for `duration` |
+| `customMetadata`                               | `custom_metadata`                                                                                       |
+| `createdAt`                                    | `created_at`                                                                                            |
+| `recording.durationMs`                         | `recording.duration_ms`                                                                                 |
+| `recording.stepCount`                          | `recording.steps`, the steps themselves                                                                 |
+| `recording.firstSentence`                      | The first of `recording.transcript.sentences`                                                           |
+| `recording.transcript.sentences[]`             | `recording.transcript.sentences[]`, with ISO 8601 `started_at` and `ended_at`                           |
+| `url`                                          | `dashboard_url`. It is kept last when the payload is reduced to fit the size limit                      |
+| `selector`, `os`, `metadata`, `recording.form` | Unchanged                                                                                               |
+
+Version 2 adds `project`, `attachments`, `assignee`, `labels`, `priority`, `due_date`, `awaiting_reply`, `awaiting_reply_since`, `feedback_link`, `updated_at`, and the Recording's `readable`, `started_at`, `ended_at` and `url`. See [The Feedback](/docs/webhooks/events#the-feedback).
+
+A Feedback created with [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback) publishes `feedback.created` to version 2 endpoints, naming the token in `actor`. Version 1 endpoints never receive it.
+
+## After the cut-off
+
+From <ApiV1Date of="sunset" />, each of the five v1 operations answers `410`, before it reads the token, with the three headers and this body:
+
+```json
+{
+  "error": "REST API v1 ended on January 12, 2028. Upgrade to @fasterfixes/mcp 1.x, or call /api/v2 instead. The migration guide is at https://www.faster-fixes.com/docs/api-reference/migrate-from-v1.",
+  "code": "GONE"
+}
+```
+
+The date in `error` is that of the cut-off. The Widget and the Video review pages, which also call `/api/v1`, keep working.
+
+A self-hosted instance turns v1 off by default in its first release after the cut-off. Its operator can turn it back on for a while with `API_V1_ENABLED=true`. See [Self-hosting](/docs/self-hosting#the-end-of-rest-api-v1).

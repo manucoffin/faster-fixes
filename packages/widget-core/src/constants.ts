@@ -58,6 +58,14 @@ export type Labels = {
   brandingLink: string;
   // Receives the excerpt of the Feedback comment the pin stands for.
   pinAriaLabel: (commentExcerpt: string) => string;
+  // Open origins. The name a visitor gives with their first Feedback, asked
+  // until the browser has an identity.
+  visitorName: string;
+  // Under the name: who reads the Feedback, with Shared review on, then off.
+  visibleToEveryone: string;
+  visibleToTeam: string;
+  // A limit reached, or the origin closed while the page was open.
+  openFeedbackRefused: string;
   // Shown in the comment form when a Recording will be attached. Receives its
   // duration in whole seconds, at least 1.
   recordingIncluded: (seconds: number) => string;
@@ -108,7 +116,74 @@ export type Labels = {
   narratedUnavailableTitle: string;
   narratedUnavailable: string;
   narratedCommentInstead: string;
+
+  // Attachments in the comment form. Names the paperclip and the picker.
+  attachFiles: string;
+  // Receives the file name.
+  removeAttachment: (name: string) => string;
+  // Stands in place of the size while the file uploads.
+  attachmentUploading: string;
+  attachmentLimitReached: string;
+  // Refusals, each receiving the file name.
+  attachmentTypeRefused: (name: string) => string;
+  attachmentTooLarge: (name: string) => string;
+  attachmentFailed: (name: string) => string;
+  // An image above 4 MB, downscaled before it uploads. Stands in place of the
+  // size while it is resized.
+  attachmentResizing: string;
+  // Muted line once resized. Receives the file's new name and its original
+  // size, formatted ("9.2 MB").
+  attachmentResized: (name: string, originalSize: string) => string;
+  // Refusals of an image above 4 MB, each receiving the file name.
+  attachmentGifTooLarge: (name: string) => string;
+  attachmentResizeFailed: (name: string) => string;
+
+  // The conversation panel of the Reviewer's own Feedback. Names the panel
+  // and titles the Feedback's card.
+  conversationTitle: string;
+  // The Status words of the panel's header, those of the Feedback page.
+  statusNew: string;
+  statusInProgress: string;
+  statusResolved: string;
+  statusArchived: string;
+  // The Replies under the Feedback's card, and the lines standing in for them.
+  repliesTitle: string;
+  noReplies: string;
+  repliesLoading: string;
+  repliesFailed: string;
+  // When a Reply was written, beside its author's name ("3 hours ago").
+  replyTime: (date: Date) => string;
+  // The reply field pinned at the bottom of the panel.
+  replyPlaceholder: string;
+  sendReply: string;
+  replyFailed: string;
+  // An image Attachment in the panel: its tile's name, receiving the file
+  // name, and the link of its full-size view.
+  openAttachmentImage: (name: string) => string;
+  downloadAttachment: string;
+  // Beside the toolbar when the Feedback a link names is deleted or hidden
+  // from this Reviewer. Gives no reason, so it reveals neither.
+  feedbackUnavailable: string;
 };
+
+const RELATIVE_UNITS = [
+  ["year", 365 * 86_400],
+  ["month", 30 * 86_400],
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+] as const;
+
+/** How long before `now` the date was, in the largest whole unit. */
+function formatRelativeTime(date: Date, now: Date) {
+  const seconds = (now.getTime() - date.getTime()) / 1000;
+  for (const [unit, size] of RELATIVE_UNITS) {
+    const count = Math.floor(seconds / size);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  }
+  // Under a minute, or a date ahead of a slow device's clock.
+  return "just now";
+}
 
 function formatNarratedDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -142,6 +217,10 @@ export const DEFAULT_LABELS: Labels = {
   annotationHint: "Click an element, or drag to select an area.",
   brandingLink: "Powered by FasterFixes",
   pinAriaLabel: (commentExcerpt) => `Feedback: ${commentExcerpt}`,
+  visitorName: "Your name",
+  visibleToEveryone: "Visible to the team and to anyone visiting this site.",
+  visibleToTeam: "Visible to the team only.",
+  openFeedbackRefused: "Feedback cannot be sent right now. Try again later.",
   // A warm buffer holds 30 to 60 seconds; a shorter one states its real length.
   recordingIncluded: (seconds) =>
     seconds >= 30
@@ -190,10 +269,44 @@ export const DEFAULT_LABELS: Labels = {
   narratedUnavailable:
     "This site does not allow the microphone. You can leave a written comment.",
   narratedCommentInstead: "Comment on an element",
+  attachFiles: "Attach files",
+  removeAttachment: (name) => `Remove ${name}`,
+  attachmentUploading: "Uploading…",
+  attachmentLimitReached: "You can attach up to 5 files.",
+  attachmentTypeRefused: (name) =>
+    `${name} was not added. This file type is not supported.`,
+  attachmentTooLarge: (name) =>
+    `${name} was not added. Files other than images must be 4 MB or less.`,
+  attachmentFailed: (name) => `${name} could not be added.`,
+  attachmentResizing: "Resizing…",
+  attachmentResized: (name, originalSize) =>
+    `${name} was resized from ${originalSize} to fit the 4 MB limit.`,
+  attachmentGifTooLarge: (name) =>
+    `${name} was not added. GIF files must be 4 MB or less.`,
+  attachmentResizeFailed: (name) =>
+    `${name} was not added. This image could not be resized.`,
+  conversationTitle: "Your feedback",
+  statusNew: "New",
+  statusInProgress: "In Progress",
+  statusResolved: "Resolved",
+  statusArchived: "Archived",
+  repliesTitle: "Replies",
+  noReplies: "No replies yet.",
+  repliesLoading: "Loading replies…",
+  repliesFailed: "The replies could not be loaded.",
+  replyTime: (date) => formatRelativeTime(date, new Date()),
+  replyPlaceholder: "Write a reply",
+  sendReply: "Send reply",
+  replyFailed: "Your reply was not sent. Try again.",
+  openAttachmentImage: (name) => `Open ${name}`,
+  downloadAttachment: "Download",
+  feedbackUnavailable: "This feedback is no longer available.",
 };
 
 export const STORAGE_KEY_TOKEN = "ff_reviewer_token";
 export const URL_PARAM_TOKEN = "ff_token";
+// Names the Feedback the Widget opens, set by the Feedback page's "Open on the site" link.
+export const URL_PARAM_FEEDBACK = "ff_feedback";
 
 // Diagnostic Trail (console + network capture) bounds and redaction denylist.
 // Independent ring per stream; oldest entries drop once full.
@@ -225,6 +338,9 @@ export const DIAGNOSTICS_REDACT_PARAMS = [
   "email",
   "jwt",
 ] as const;
+
+/** The longest Reply text the server takes, in characters. */
+export const REPLY_BODY_MAX_LENGTH = 10_000;
 
 /** Custom metadata keeps at most 50 keys; later keys are dropped in declared order. */
 export const CUSTOM_METADATA_MAX_KEYS = 50;

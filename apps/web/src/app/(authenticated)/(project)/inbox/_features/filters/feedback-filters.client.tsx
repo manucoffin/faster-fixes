@@ -22,7 +22,6 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import * as React from "react";
 import type { BoardSort } from "../../_helpers/board-column-order";
 import {
   type BoardSource,
@@ -30,6 +29,8 @@ import {
   serializeBoardSource,
 } from "../../_helpers/board-source";
 import type { ListSourcesOutput } from "../../_services/list-sources";
+import { BoardFilterPopover } from "./board-filter-popover.client";
+import type { BoardFiltersState } from "./use-board-filters";
 
 type FeedbackFiltersProps = {
   projectId: string;
@@ -37,6 +38,9 @@ type FeedbackFiltersProps = {
   onSourceChange: (source: BoardSource) => void;
   sort: BoardSort;
   onSortChange: (sort: BoardSort) => void;
+  boardFilters: BoardFiltersState;
+  /** `null` while the board is not loaded. */
+  awaitingReplyCount: number | null;
 };
 
 // `value` is the serialized `source` parameter.
@@ -85,6 +89,8 @@ export function FeedbackFilters({
   onSourceChange,
   sort,
   onSortChange,
+  boardFilters,
+  awaitingReplyCount,
 }: FeedbackFiltersProps) {
   const trpc = useTRPC();
 
@@ -96,7 +102,12 @@ export function FeedbackFilters({
   const selectedValue = serializeBoardSource(source);
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit lg:min-w-0 lg:flex-nowrap">
+      <BoardFilterPopover
+        state={boardFilters}
+        awaitingReplyCount={awaitingReplyCount}
+      />
+
       {/* The picker owns the source list, so a failed read says so rather
           than offering a filter with nothing in it. The sort select stays
           available in every state: it needs no read of its own. */}

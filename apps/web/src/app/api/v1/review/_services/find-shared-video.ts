@@ -16,9 +16,20 @@ export async function findSharedVideo(secret: string) {
       width: true,
       height: true,
       annotationsOpen: true,
+      // What a Reviewer coming through this link is stamped with.
+      shareTokenHash: true,
       fileAsset: { select: { key: true } },
       posterAsset: { select: { key: true } },
-      project: { select: { organizationId: true } },
+      project: {
+        select: {
+          organizationId: true,
+          // Whether the "Replies by email" card asks a new Reviewer at all.
+          notifyReviewerOnReply: true,
+          notifyReviewerOnResolved: true,
+          // What a Reply written through an API token is signed with.
+          organization: { select: { name: true } },
+        },
+      },
     },
   });
 

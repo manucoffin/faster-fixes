@@ -59,7 +59,7 @@ function readAwaitableFeedback(feedbackId: string) {
   return prisma.feedback.findUnique({
     where: { id: feedbackId },
     select: {
-      comment: true,
+      description: true,
       recordingForm: true,
       recording: { select: { id: true } },
       transcript: { select: { state: true } },

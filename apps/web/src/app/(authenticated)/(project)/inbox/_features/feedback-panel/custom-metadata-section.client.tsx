@@ -3,6 +3,8 @@
 import type { CustomMetadata } from "@fasterfixes/core";
 import { CopyButton } from "@workspace/ui/components/copy-button";
 import { getCustomMetadataRows } from "../../_helpers/feedback-detail";
+import { Fact, FactList } from "./fact-list";
+import { Property } from "./property";
 
 type CustomMetadataSectionProps = {
   customMetadata: CustomMetadata | null;
@@ -15,25 +17,13 @@ export function CustomMetadataSection({
   if (rows.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <h4 className="text-xs font-medium text-muted-foreground uppercase">
-        Custom metadata
-      </h4>
-      <dl className="flex min-w-0 flex-col gap-0.5">
+    <Property label="Custom metadata">
+      <FactList>
         {rows.map(({ key, value }) => (
-          <div key={key} className="flex min-w-0 items-center gap-2 text-sm">
-            <dt
-              className="max-w-[45%] shrink-0 truncate text-muted-foreground"
-              title={key}
-            >
-              {key}
-            </dt>
-            <dd
-              className="min-w-0 flex-1 truncate font-mono text-xs"
-              title={value}
-            >
+          <Fact key={key} label={key}>
+            <span className="truncate font-mono text-xs" title={value}>
               {value}
-            </dd>
+            </span>
             <CopyButton
               content={value}
               variant="ghost"
@@ -42,9 +32,9 @@ export function CustomMetadataSection({
               aria-label={`Copy ${key}`}
               title={`Copy ${key}`}
             />
-          </div>
+          </Fact>
         ))}
-      </dl>
-    </div>
+      </FactList>
+    </Property>
   );
 }

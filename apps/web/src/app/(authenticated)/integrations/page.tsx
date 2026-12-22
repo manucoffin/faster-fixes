@@ -3,18 +3,13 @@ import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
-import { KeyRound } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
-import { AgentTokensSection } from "./_features/agent-tokens/agent-tokens-section.client";
 import { GitHubIntegrationSection } from "./_features/github/github-integration-section.client";
 import { JiraIntegrationSection } from "./_features/jira/jira-integration-section.client";
 import { LinearIntegrationSection } from "./_features/linear/linear-integration-section.client";
 import { SlackIntegrationSection } from "./_features/slack/slack-integration-section.client";
 import { TrelloIntegrationSection } from "./_features/trello/trello-integration-section.client";
-import { WebhooksSection } from "./_features/webhooks/webhooks-section.client";
 
 export default async function IntegrationsPage({
   searchParams,
@@ -24,7 +19,9 @@ export default async function IntegrationsPage({
   const { trello } = await searchParams;
 
   return (
-    <DashboardPageContent breadcrumbs={[{ label: "Integrations" }]}>
+    <DashboardPageContent
+      breadcrumbs={[{ label: "Organization" }, { label: "Integrations" }]}
+    >
       <div className="flex flex-col gap-12">
         <DashboardSection
           title={
@@ -95,40 +92,6 @@ export default async function IntegrationsPage({
         >
           <SlackIntegrationSection />
         </DashboardSection>
-
-        <DashboardSection
-          title={
-            <span className="flex items-center gap-2.5">
-              <KeyRound className="size-6 shrink-0" />
-              API tokens
-            </span>
-          }
-          description={
-            <>
-              Tokens that authenticate the Faster Fixes MCP server and the REST
-              API.{" "}
-              <Link
-                href="/docs/mcp/setup"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                MCP setup guide
-              </Link>
-              {" · "}
-              <Link
-                href={"/docs/api-reference/rest-api" as Route}
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                REST API docs
-              </Link>
-            </>
-          }
-          cardTitle="API tokens"
-          cardClassName="lg:max-w-lg"
-        >
-          <AgentTokensSection />
-        </DashboardSection>
-
-        <WebhooksSection />
       </div>
     </DashboardPageContent>
   );

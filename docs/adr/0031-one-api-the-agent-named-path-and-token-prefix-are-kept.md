@@ -27,3 +27,15 @@ Outbound webhooks need a return channel: a receiver gets a Webhook event, then r
 - The Status actor has two spellings: `agent` inside Faster Fixes and in Notification channels, `api` in a webhook payload.
 - The technical rename, and the move of the Archived Status from `closed` to `archived`, belong to the public REST API effort that extends this API. Reopen this decision there.
 - The rate limit of ADR-0007 applies to a webhook receiver as to any caller.
+
+## Amendment 2026-12-14: the debt is settled by ADR-0035
+
+The public REST API effort this decision deferred to has decided (issue #722, ADR-0035).
+
+- **"There is one API" holds.** v2 is that API in its next version, not a parallel one.
+- **The path `/api/v1/agent` is never renamed.** It is frozen and ends with v1; v2 has no `agent` segment.
+- **The prefix `ff_agent_` is kept on tokens already issued**, which stay valid everywhere. New tokens carry `ff_api_`.
+- **`closed` becomes `archived`** in the database and in v2; v1 keeps publishing `closed`, translated at its edge.
+- **The Status actor generalises to the Actor**, whose kind for an API token caller is `api`, named with the token. The word `agent` appears in no new contract and survives in v1 payloads only.
+
+The glossary entries that describe the retained prefix, path and literal change when v2 is built, not before.

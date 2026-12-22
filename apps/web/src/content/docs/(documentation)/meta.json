@@ -1,0 +1,15 @@
+{
+  "title": "Documentation",
+  "root": true,
+  "pages": [
+    "getting-started",
+    "concepts",
+    "widget",
+    "mcp",
+    "videos",
+    "integrations",
+    "webhooks",
+    "guides",
+    "(deploy)"
+  ]
+}

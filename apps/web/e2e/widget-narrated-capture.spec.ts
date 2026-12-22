@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { readNarratedStoreNote } from "./narrated-store-note";
 import { RECORDER_FILE_PATTERN } from "./recorder-file";
 import {
   NARRATED_RECORDING_PATH,
@@ -132,29 +133,6 @@ function reportUploadProgress(page: Page, fraction: number) {
       }),
     );
   }, fraction * 100);
-}
-
-// The note the origin's store holds with the take.
-function readNarratedStoreNote(page: Page) {
-  return page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("fasterfixes-narrated-recording");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const row = await new Promise<{ note?: string } | undefined>(
-      (resolve, reject) => {
-        const request = database
-          .transaction("recording", "readonly")
-          .objectStore("recording")
-          .get("current");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      },
-    );
-    database.close();
-    return row?.note ?? null;
-  });
 }
 
 async function startRecording(page: Page) {
@@ -995,7 +973,12 @@ for (const embed of EMBEDS) {
           timeout: 5_000,
         })
         .toBeGreaterThan(0);
-      expect((await readNarratedStore(page))?.events).toBeGreaterThan(0);
+      // The events are written on their own interval, after the first audio.
+      await expect
+        .poll(async () => (await readNarratedStore(page))?.events ?? 0, {
+          timeout: 5_000,
+        })
+        .toBeGreaterThan(0);
 
       await pill.getByRole("button", { name: "Stop recording" }).click();
       const card = page.getByRole("dialog", { name: "Recording ready" });

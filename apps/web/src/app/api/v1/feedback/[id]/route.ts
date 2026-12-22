@@ -5,22 +5,24 @@
  * transport-agnostic.
  */
 
-import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import { ATTACHMENTS_PER_PARENT } from "@/app/_domains/feedback";
+import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { widgetErrorResponse } from "../_helpers/widget-error-response";
+import {
+  widgetAccessRefusedResponse,
+  widgetErrorResponse,
+} from "../_helpers/widget-error-response";
 import { deleteFeedback } from "../_services/delete-feedback";
-import { getProjectFeedback } from "../_services/get-project-feedback";
-import { updateFeedbackComment } from "../_services/update-feedback-comment";
+import { getReviewerFeedback } from "../_services/get-reviewer-feedback";
+import { updateFeedback } from "../_services/update-feedback";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
 // A narrated Recording is the subject of its Feedback, so its note may be
-// cleared; every other Feedback keeps refusing an empty comment.
+// cleared; every other Feedback keeps refusing an empty comment. Attachments
+// can only be removed here: nothing is added to a submitted Feedback.
 function updateFeedbackSchema({
   recordingForm,
 }: {
@@ -29,45 +31,29 @@ function updateFeedbackSchema({
   const comment = z.string().trim();
   return z.object({
     comment: recordingForm === "narrated" ? comment : comment.min(1),
+    removeAttachments: z
+      .array(z.string().min(1))
+      .max(ATTACHMENTS_PER_PARENT)
+      .optional(),
   });
 }
 
-// PUT /api/v1/feedback/:id — edit feedback comment
+// PUT /api/v1/feedback/:id — edit feedback comment, remove its Attachments
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(req.headers, project.domain)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "submit");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, "submit");
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   try {
-    // Existence comes before the body is read, as it always has: an unknown
+    // Existence and ownership come before the body is read: an unknown
     // Feedback with a broken payload answers 404, not 400.
-    const feedback = await getProjectFeedback({
+    const feedback = await getReviewerFeedback({
       feedbackId: id,
       projectId: project.id,
+      reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
     });
 
     let body: unknown;
@@ -85,9 +71,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updated = await updateFeedbackComment({
+    const updated = await updateFeedback({
       feedbackId: id,
-      comment: parsed.data.comment,
+      description: parsed.data.comment,
+      removeAttachmentIds: parsed.data.removeAttachments,
+      actor: { kind: "reviewer", reviewerId: reviewer.id },
+      actorName: reviewer.name,
     });
 
     return NextResponse.json(updated);
@@ -102,34 +91,17 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(req.headers, project.domain)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "submit");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, "submit");
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   try {
-    await getProjectFeedback({ feedbackId: id, projectId: project.id });
+    await getReviewerFeedback({
+      feedbackId: id,
+      projectId: project.id,
+      reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
+    });
     await deleteFeedback({ feedbackId: id });
 
     return new NextResponse(null, { status: 204 });

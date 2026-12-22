@@ -1,0 +1,297 @@
+---
+title: Setup
+description: Connect your AI coding agent to the Faster Fixes MCP server by signing in from Claude Code, a Claude app or VS Code, or with an API token for other clients, autonomous agents and CI.
+---
+
+The MCP server is hosted at one URL. A client that connects to a URL installs nothing:
+
+```txt
+https://www.faster-fixes.com/api/mcp
+```
+
+There are two ways to connect, with the same [tools](/docs/mcp/tools):
+
+- **Sign in**, from Claude Code, a Claude app or VS Code. The client acts as you, with the permissions you choose: this is an [MCP connection](/docs/concepts/mcp-connections). Any Member can connect, on every Plan.
+- **An [API token](/docs/concepts/api-tokens)**, for the other clients, an autonomous agent, CI and scripts. The client acts for the Organization, with the token's scopes.
+
+A client that only launches local processes uses the [bridge](#the-bridge), `@fasterfixes/mcp`, which relays the same server over stdio with an API token.
+
+## Connect by signing in
+
+Add the server's URL to the client. The first time it connects, it opens Faster Fixes in your browser, where you sign in, pick the Organization and choose what the client may do, in four [permission groups](/docs/concepts/mcp-connections#permission-groups). There is no secret to copy or store.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp
+```
+
+Then run `/mcp` in Claude Code, choose `faster-fixes` and authenticate. Add `--scope project` to share the server with your team through `.mcp.json`: each Member signs in for themselves, and the file holds no secret.
+
+### Claude apps
+
+In Claude, open **Settings**, then **Connectors**, and add a custom connector with the server's URL. Claude opens the sign-in when you connect it.
+
+### VS Code (GitHub Copilot)
+
+Add to `.vscode/mcp.json` in your project. VS Code uses `servers` instead of `mcpServers`, and asks you to sign in the first time the server starts:
+
+```json title=".vscode/mcp.json"
+{
+  "servers": {
+    "faster-fixes": {
+      "type": "http",
+      "url": "https://www.faster-fixes.com/api/mcp"
+    }
+  }
+}
+```
+
+Other clients, such as Cursor, Windsurf and ChatGPT, cannot sign in to Faster Fixes this way yet: give them an [API token](#connect-with-an-api-token).
+
+## Connect with an API token
+
+An `owner` or `admin` creates the token in the **API keys** tab of [API keys](https://faster-fixes.com/developers/api-keys), with the [scopes](#which-scopes-to-give-a-token) and the Projects the agent needs. It is shown only once.
+
+The token goes in an `Authorization: Bearer` header. Each example reads it from the `FASTER_FIXES_TOKEN` environment variable where the client supports it, so the file can be committed without the secret. Otherwise, replace `ff_api_xxx` with the token and keep the file out of version control.
+
+### Cursor
+
+Add to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for every project:
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FASTER_FIXES_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### Windsurf
+
+Add to `~/.codeium/windsurf/mcp_config.json`:
+
+```json title="mcp_config.json"
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "serverUrl": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FASTER_FIXES_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### Codex
+
+Add to `.codex/config.toml` in your project, or to `~/.codex/config.toml` for every project. Codex reads the token from the variable it names:
+
+```toml title=".codex/config.toml"
+[mcp_servers.faster-fixes]
+url = "https://www.faster-fixes.com/api/mcp"
+bearer_token_env_var = "FASTER_FIXES_TOKEN"
+```
+
+### Gemini CLI
+
+Add to `.gemini/settings.json` in your project:
+
+```json title=".gemini/settings.json"
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "httpUrl": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer $FASTER_FIXES_TOKEN"
+      }
+    }
+  }
+}
+```
+
+### Zed
+
+Add to `~/.config/zed/settings.json`:
+
+```json title="settings.json"
+{
+  "context_servers": {
+    "faster-fixes": {
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ff_api_xxx"
+      }
+    }
+  }
+}
+```
+
+### Claude Code and VS Code with a token
+
+Where nobody can sign in, such as a CI job running Claude Code, pass the token in the header instead:
+
+```bash
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp \
+  --header "Authorization: Bearer ff_api_xxx"
+```
+
+Or in `.mcp.json`, read from the environment:
+
+```json title=".mcp.json"
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "type": "http",
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FASTER_FIXES_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+In VS Code, an input asks for the token the first time the server starts:
+
+```json title=".vscode/mcp.json"
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "faster-fixes-token",
+      "description": "Faster Fixes API token",
+      "password": true
+    }
+  ],
+  "servers": {
+    "faster-fixes": {
+      "type": "http",
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:faster-fixes-token}"
+      }
+    }
+  }
+}
+```
+
+### An agent on a server or in CI
+
+An autonomous agent connects to the same URL with the same header. Any MCP client that speaks the Streamable HTTP transport works. A refused token answers `401`.
+
+## The bridge
+
+For a client that launches local processes only, `@fasterfixes/mcp` relays the server over stdio, with the same tools. It needs Node.js 20 or later, and runs through `npx` with no global install.
+
+```bash
+claude mcp add faster-fixes -s project \
+  --env FASTER_FIXES_TOKEN=ff_api_xxx \
+  -- npx -y @fasterfixes/mcp
+```
+
+In a JSON configuration, the same server reads:
+
+```json
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "command": "npx",
+      "args": ["-y", "@fasterfixes/mcp"],
+      "env": {
+        "FASTER_FIXES_TOKEN": "ff_api_xxx"
+      }
+    }
+  }
+}
+```
+
+VS Code uses `servers` instead of `mcpServers` and adds `"type": "stdio"`. Codex reads:
+
+```toml
+[mcp_servers.faster-fixes]
+command = "npx"
+args = ["-y", "@fasterfixes/mcp"]
+
+[mcp_servers.faster-fixes.env]
+FASTER_FIXES_TOKEN = "ff_api_xxx"
+```
+
+| Variable               | Required | Description                                                                                                           |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `FASTER_FIXES_TOKEN`   | Yes      | The API token.                                                                                                        |
+| `FASTER_FIXES_PROJECT` | No       | The [default Project](#the-default-project), by `id` or public ID (`proj_`). Without it, every covered Project.       |
+| `FASTER_FIXES_URL`     | No       | The instance's address, `https://www.faster-fixes.com` by default. Set it for a [self-hosted instance](#self-hosted). |
+
+The bridge stops at start, with one sentence on its error stream, when `FASTER_FIXES_TOKEN` is not set, when the instance refuses the token, or when the instance has no `/api/mcp`.
+
+## The default Project
+
+By default, the tools cover every Project the client reaches: every Project of the Organization through an MCP connection, every Project the token covers with an API token. In the repository of one client site, set a default Project so that the agent reads that site's Feedback only.
+
+Add `?project=` to the URL, with the Project's `id` from `list_projects` or its public ID (`proj_`) from Project Settings:
+
+```txt
+https://www.faster-fixes.com/api/mcp?project=proj_xxx
+```
+
+For Claude Code, signing in:
+
+```bash
+claude mcp add --transport http faster-fixes "https://www.faster-fixes.com/api/mcp?project=proj_xxx"
+```
+
+With the bridge, set `FASTER_FIXES_PROJECT` instead.
+
+The default fills `project` wherever a call leaves it out, and a call that names a Project uses that one.
+
+The default is a filter, not a limit. To keep an agent out of the other Projects, create a token restricted to the Projects it needs.
+
+## Which scopes to give a token
+
+An agent sees only the tools its token's scopes allow, so a narrow token is how you restrict it. An MCP connection uses four [permission groups](/docs/concepts/mcp-connections#permission-groups) instead. Four common profiles:
+
+| Profile         | Scopes                                                                                  | Tools it adds                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Read only       | `feedbacks:read`, `projects:read`, `comments:read`                                      | `list_projects`, `list_feedbacks`, `get_feedback` with the conversation, `list_activity`, `list_videos`, `list_members`, `list_labels`    |
+| Fix Feedback    | The above, and `feedbacks:write`, `comments:write`                                      | `update_feedback`, `create_feedbacks`, `add_internal_note`                                                                                |
+| Also reply      | The above, and `comments:reply`                                                         | `reply_to_reviewer`: the agent writes to the Reviewer, a person outside the Organization                                                  |
+| Also administer | The above, and `projects:write`, `reviewers:read`, `reviewers:write`, with All projects | `create_project`, `update_project`, `list_reviewers`, `create_reviewer`, `update_reviewer`, `renew_reviewer_link`, `send_reviewer_invite` |
+
+`create_project` needs a token that reaches **All projects**. No tool deletes anything, whatever the scopes. The [Tools](/docs/mcp/tools) page lists the scopes of each tool.
+
+Many clients ask before each tool call that is not read-only. Approving `add_internal_note` once and confirming each `reply_to_reviewer` is a sound default, since a Reply reaches the client.
+
+## Self-hosted
+
+On a [self-hosted instance](/docs/self-hosting), the server is at `/api/mcp` on the instance's own address. Replace `https://www.faster-fixes.com` with that address in the URL, or set `FASTER_FIXES_URL` for the bridge:
+
+```txt
+https://feedback.example.com/api/mcp
+```
+
+Signing in works when the instance's address is HTTPS or `localhost`. On plain HTTP elsewhere, the server answers API tokens only. See [MCP connections](/docs/self-hosting#mcp-connections) in the self-hosting guide.
+
+Upgrade the instance before its users move to `@fasterfixes/mcp` 1.x: the bridge needs an instance that has `/api/mcp`.
+
+## Upgrading from 0.x
+
+A configuration written for `@fasterfixes/mcp` 0.x keeps working on 1.x as it is: `FASTER_FIXES_TOKEN`, `FASTER_FIXES_PROJECT` and `FASTER_FIXES_URL` are read the same way, and the five tools of 0.x keep their names. What changes:
+
+- Node.js 20 or later is required.
+- `FASTER_FIXES_PROJECT` is optional. Remove it to cover every Project the token covers.
+- Lists come in pages of 20, each ending with a sentence that gives the next cursor.
+- A token with more scopes sees more tools, such as Replies, Internal notes, Projects and Reviewers.
+- The instance must have `/api/mcp`. The cloud does.
+
+  0.x calls REST API v1, which ends on <ApiV1Date of="sunset" />. Until then, an installed 0.x configuration keeps working. See [Migrate from v1](/docs/api-reference/migrate-from-v1#fasterfixesmcp-0x-to-1x).
+
+## Agent Skill
+
+The **fix-feedback** skill teaches your agent the whole loop: list the Feedback, fix each one, set its Status. See [Agent Skill](/docs/mcp/skill).

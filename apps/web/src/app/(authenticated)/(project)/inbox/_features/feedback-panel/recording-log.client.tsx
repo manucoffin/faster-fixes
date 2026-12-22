@@ -239,7 +239,7 @@ type RecordingLogEntryContentProps = {
   entry: RecordingTimelineEntry;
 };
 
-// Console and network entries read as in the "View diagnostics" dialog.
+// Console and network entries read as in the Diagnostics tab.
 function RecordingLogEntryContent({ entry }: RecordingLogEntryContentProps) {
   if (entry.kind === "step") {
     return (

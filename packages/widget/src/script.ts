@@ -1,3 +1,5 @@
+import { createScriptAttachmentsLoader } from "./attachments/script-loader.js";
+import { createScriptConversationLoader } from "./conversation/script-loader.js";
 import { startWidget } from "./init.js";
 import type { Widget } from "./instance.js";
 import {
@@ -19,11 +21,25 @@ const previous = host.FasterFixes;
 
 // Read during evaluation: `currentScript` is null once the script has run.
 const script = findOwnScript(document);
-const loadRecorder = createScriptRecorderLoader(
-  document,
-  recorderFileUrl(__WIDGET_VERSION__),
-  (script instanceof HTMLScriptElement ? script.nonce : undefined) ?? "",
-);
+const nonce =
+  (script instanceof HTMLScriptElement ? script.nonce : undefined) ?? "";
+const loaders = {
+  loadRecorder: createScriptRecorderLoader(
+    document,
+    recorderFileUrl(__WIDGET_VERSION__),
+    nonce,
+  ),
+  loadAttachments: createScriptAttachmentsLoader(
+    document,
+    __WIDGET_VERSION__,
+    nonce,
+  ),
+  loadConversation: createScriptConversationLoader(
+    document,
+    __WIDGET_VERSION__,
+    nonce,
+  ),
+};
 
 const global: FasterFixesGlobal = {
   init(options) {
@@ -34,7 +50,7 @@ const global: FasterFixesGlobal = {
     // Untyped script code may pass anything; `init` validates it.
     global.instance = startWidget(
       options as Parameters<typeof startWidget>[0],
-      loadRecorder,
+      loaders,
     );
     return global.instance;
   },

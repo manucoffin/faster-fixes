@@ -9,15 +9,23 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { RECORDING_STEPS_VERSION } from "@/app/_domains/feedback/_helpers/read-recording-steps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
+  AGENT_TOKEN_ID,
   agentRequest,
   agentTokenRow,
+  API_TOKEN,
   blockRateLimit,
+  expiredAgentTokenRow,
   getSignedAssetUrlDouble,
   inngestSendDouble,
   PROJECT_ID,
   PROJECT_PUBLIC_ID,
   resetAgentApiDoubles,
+  restrictedAgentTokenRow,
   REVIEWER_ID,
   SIGNED_ASSET_URL,
   VIDEO_ID,
@@ -27,6 +35,15 @@ import {
 
 const FREE_PLAN_FEEDBACK_LIMIT =
   PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } = await import("../_helpers/agent-api-test-doubles");
@@ -58,7 +75,7 @@ const CREATE_URL = "https://app.test/api/v1/agent/feedbacks";
 const feedbackRow = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   pageUrl: "https://client.test/checkout",
   startMs: null,
@@ -80,6 +97,18 @@ const feedbackRow = {
   diagnosticTrail: null,
   customMetadata: { userId: "user_42", beta: true },
   reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
+  // Urgent: the v1 answer carries no Priority either.
+  priority: 4,
+  // Nor a due date.
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  // Nor its Labels.
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
   recordingId: null,
   recordingDurationMs: null,
@@ -91,7 +120,7 @@ const feedbackRow = {
 const createdRow = {
   id: "feedback_2",
   status: "new",
-  comment: "Typo in the footer",
+  description: "Typo in the footer",
   pageUrl: "https://client.test/",
   createdAt: new Date("2026-01-02T03:04:05.000Z"),
 };
@@ -245,6 +274,41 @@ describe("GET /api/v1/agent/feedbacks", () => {
     await expect(response.text()).resolves.toContain("# Feedback feedback_1");
   });
 
+  it("publishes an Archived Feedback as closed, in JSON and in markdown", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([
+      { ...feedbackRow, status: "archived" },
+    ]);
+
+    const json = await GET(agentRequest(LIST_URL));
+    const markdown = await GET(agentRequest(`${LIST_URL}&format=markdown`));
+
+    await expect(json.json()).resolves.toMatchObject({
+      feedbacks: [{ status: "closed" }],
+    });
+    const text = await markdown.text();
+    expect(text).toContain("**Status:** closed");
+    expect(text).not.toContain("archived");
+  });
+
+  it("reads the closed filter as the Archived Status", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([]);
+
+    const response = await GET(agentRequest(`${LIST_URL}&status=closed`));
+
+    expect(response.status).toBe(200);
+    expect(agentApiPrisma.feedback.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+  });
+
+  it("refuses the archived filter, outside v1's vocabulary", async () => {
+    const response = await GET(agentRequest(`${LIST_URL}&status=archived`));
+
+    expect(response.status).toBe(422);
+  });
+
   it("carries the Custom metadata section in the markdown format", async () => {
     agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
 
@@ -252,7 +316,7 @@ describe("GET /api/v1/agent/feedbacks", () => {
 
     const markdown = await response.text();
     expect(markdown).toContain(
-      "## Custom metadata\n\n- userId: user_42\n- beta: true",
+      "## Custom metadata\n\nSent by the Reviewer's page:\n\n> - userId: user_42\n> - beta: true",
     );
   });
 
@@ -372,7 +436,7 @@ describe("GET /api/v1/agent/feedbacks with a Recording", () => {
     const narratedRow = {
       ...withCachedSteps,
       id: "feedback_narrated",
-      comment: "",
+      description: "",
       selector: null,
       recordingDurationMs: 108_000,
       recordingForm: "narrated",
@@ -465,7 +529,13 @@ describe("GET /api/v1/agent/feedbacks with a Recording", () => {
 
       const markdown = await response.text();
       expect(markdown).toContain(
-        '**Narrated recording:** 1 min 48 s, 2 steps. First sentence: "The total is wrong after I add a coupon.". Call `get_feedback` with id `feedback_narrated` to read its timeline and transcript.',
+        [
+          "**Narrated recording:** 1 min 48 s, 2 steps. Call `get_feedback` with id `feedback_narrated` to read its timeline and transcript.",
+          "",
+          "Its first sentence:",
+          "",
+          "> The total is wrong after I add a coupon.",
+        ].join("\n"),
       );
       expect(markdown).toContain(
         "The narrated Recording was removed and the Reviewer wrote no note.",
@@ -796,6 +866,67 @@ describe("POST /api/v1/agent/feedbacks", () => {
     );
   });
 
+  it("imports a closed item as Archived and answers closed", async () => {
+    agentApiPrisma.feedback.create.mockResolvedValue({
+      ...createdRow,
+      status: "archived",
+    });
+
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        body: {
+          ...validCreateBody,
+          feedbacks: [{ ...validCreateBody.feedbacks[0], status: "closed" }],
+        },
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(agentApiPrisma.feedback.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      feedbacks: [{ status: "closed" }],
+    });
+  });
+
+  it("neither accepts nor answers the triage fields of v2", async () => {
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        body: {
+          ...validCreateBody,
+          feedbacks: [
+            {
+              ...validCreateBody.feedbacks[0],
+              assignee: "member_2",
+              labels: ["label_bug"],
+              priority: "high",
+              due_date: "2026-12-18",
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const [{ data }] = agentApiPrisma.feedback.create.mock.calls[0] as [
+      { data: Record<string, unknown> },
+    ];
+    for (const column of ["assigneeId", "labels", "priority", "dueDate"]) {
+      expect(data[column]).toBeUndefined();
+    }
+    const body = (await response.json()) as {
+      feedbacks: Record<string, unknown>[];
+    };
+    for (const field of ["assignee", "labels", "priority", "due_date"]) {
+      expect(body.feedbacks[0]).not.toHaveProperty(field);
+    }
+  });
+
   it("reports the caller as at the cap once the batch fills the plan", async () => {
     agentApiPrisma.feedback.count
       .mockResolvedValueOnce(FREE_PLAN_FEEDBACK_LIMIT - 1)
@@ -815,5 +946,217 @@ describe("POST /api/v1/agent/feedbacks", () => {
     );
 
     expect(inngestSendDouble).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/v1/agent/feedbacks under the token rules", () => {
+  const lastV1Call = {
+    where: { id: AGENT_TOKEN_ID },
+    data: { lastUsedAt: expect.any(Date), lastV1CallAt: expect.any(Date) },
+  };
+
+  beforeEach(() => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+    agentApiPrisma.feedback.count.mockResolvedValue(0);
+    agentApiPrisma.feedback.create.mockResolvedValue(createdRow);
+    agentApiPrisma.reviewer.findFirst.mockResolvedValue({
+      id: REVIEWER_ID,
+      name: "Imported feedback",
+      isActive: true,
+    });
+  });
+
+  it("accepts an `ff_api_` token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:read"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await GET(agentRequest(LIST_URL, { token: API_TOKEN }));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("still resolves the Project by its internal id", async () => {
+    const response = await GET(
+      agentRequest(
+        `https://app.test/api/v1/agent/feedbacks?project=${PROJECT_ID}`,
+      ),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("lets `feedbacks:write` create a batch", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:write"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await POST(
+      agentRequest(CREATE_URL, {
+        method: "POST",
+        token: API_TOKEN,
+        body: validCreateBody,
+      }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("answers 401 to an expired token and records no v1 call", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
+    });
+    expect(agentApiPrisma.agentToken.update).not.toHaveBeenCalled();
+  });
+
+  it("lists a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.findMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses an import into a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await POST(
+      agentRequest(CREATE_URL, { method: "POST", body: validCreateBody }),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.create).not.toHaveBeenCalled();
+  });
+
+  it("records the last v1 call on a 200", async () => {
+    await GET(agentRequest(LIST_URL));
+
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records the last v1 call on a 403", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:create"]),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(403);
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records the last v1 call on a 429", async () => {
+    blockRateLimit();
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(429);
+    expect(agentApiPrisma.agentToken.update).toHaveBeenCalledWith(lastV1Call);
+  });
+
+  it("records nothing on a 401", async () => {
+    const response = await GET(agentRequest(LIST_URL, { token: null }));
+
+    expect(response.status).toBe(401);
+    expect(agentApiPrisma.agentToken.update).not.toHaveBeenCalled();
+  });
+
+  it("answers even when recording the last v1 call fails", async () => {
+    agentApiPrisma.agentToken.update.mockRejectedValue(new Error("db down"));
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/feedbacks", () => {
+  beforeEach(() => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+  });
+
+  it("carries Deprecation, Sunset and the guide's Link on a success", async () => {
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries them on a 401, with the body unchanged", async () => {
+    const response = await GET(agentRequest(LIST_URL, { token: null }));
+
+    expect(response.status).toBe(401);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+    await expect(response.json()).resolves.toEqual({
+      error: "Unauthorized",
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("carries them on a 403", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:create"]),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(403);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries them on a 429, beside its retry headers", async () => {
+    blockRateLimit();
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(429);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+    expect(response.headers.get("retry-after")).not.toBeNull();
+  });
+
+  it("carries them on a refused creation", async () => {
+    const response = await POST(
+      agentRequest(CREATE_URL, { method: "POST", rawBody: "{" }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
+  });
+
+  it("carries none of them while the dates are unset", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(null);
+    agentApiPrisma.feedback.findMany.mockResolvedValue([feedbackRow]);
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual({
+      deprecation: null,
+      sunset: null,
+      link: null,
+    });
   });
 });

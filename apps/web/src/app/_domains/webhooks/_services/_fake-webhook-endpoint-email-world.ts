@@ -6,6 +6,7 @@ type EndpointState = {
   disabledAt?: Date | null;
   disabledCause?: string | null;
   failingSince?: Date | null;
+  payloadVersion?: number;
 };
 
 /**
@@ -22,6 +23,7 @@ export function fakeWebhookEndpointEmailWorld(endpoint: EndpointState | null) {
       disabledAt: null,
       disabledCause: null,
       failingSince: null,
+      payloadVersion: 1,
       ...endpoint,
       organization: {
         members: [

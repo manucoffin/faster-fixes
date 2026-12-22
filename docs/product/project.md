@@ -73,7 +73,7 @@ The MCP server works with any harness that supports the Model Context Protocol (
 - `update_feedback_status`: move a Feedback to another Status.
 - `create_feedbacks`: import Feedback in bulk, for example from a BugHerd or Marker.io export.
 
-The `fix-feedback` Agent Skill, installed with `npx skills add`, teaches the agent the full loop: fetch, mark in progress, fix, mark resolved, summarize.
+The `fix-feedback` Agent Skill, installed with `npx skills add`, teaches the agent the full loop: fetch every page, those Awaiting reply first, mark in progress, fix, mark resolved, summarize. When a Feedback is too vague and the token allows a Reply, it asks the Reviewer one plain question instead of skipping it.
 
 The agent API is rate limited per Plan as an abuse backstop, not a monetization lever (ADR-0007). It enables unattended automation, such as a scheduled task that fetches new Feedback, fixes it and opens pull requests.
 
@@ -91,7 +91,7 @@ Faster Fixes is the source of truth: each Issue link records its Mirrored Status
 | Trello      | Member authorization                    | Trello board  | Lists mapped to Statuses per Project link (ADR-0024)    |
 | Slack       | Custom bot install OAuth (ADR-0006)     | Slack channel | Notification channel only: no Issue, no sync back       |
 
-An Installation whose authorization was refused or revoked is marked **Reconnect required** until a User re-authorizes it. Setup and exact mappings per Tracker are documented in `apps/web/src/content/docs/integrations/`.
+An Installation whose authorization was refused or revoked is marked **Reconnect required** until a User re-authorizes it. Setup and exact mappings per Tracker are documented in `apps/web/src/content/docs/(documentation)/integrations/`.
 
 ## Plans
 

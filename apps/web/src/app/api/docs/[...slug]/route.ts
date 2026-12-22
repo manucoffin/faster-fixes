@@ -9,7 +9,11 @@ export async function GET(
 ) {
   const { slug } = await props.params;
   const page = source.getPage(slug);
-  if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // A generated reference page has no MDX file: its source is the OpenAPI
+  // document, served at /api/v2/openapi.json.
+  if (page?.type !== "docs") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   // page.path already includes the .mdx extension (e.g. "widget/installation.mdx")
   const filePath = join(process.cwd(), "src/content/docs", page.path);

@@ -128,6 +128,10 @@ describe("the schema rules wiring", () => {
     expect(options.allowImportPatterns).toEqual([
       "^@/app/_domains/feedback$",
       "/_domains/project/_helpers/normalize-domain$",
+      "/_domains/feedback/_helpers/comment-visibility$",
+      "/_domains/feedback/_helpers/feedback-priority$",
+      "/_domains/feedback/_helpers/feedback-due-date$",
+      "/_domains/feedback/_helpers/feedback-label$",
       "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
       "^@/app/_domains/subscription$",
     ]);
@@ -171,6 +175,22 @@ describe("the schema rules wiring", () => {
       [
         "src/app/_domains/project/_services/domain.schema.ts",
         "../_helpers/normalize-domain",
+      ],
+      [
+        "src/app/_domains/feedback/_services/create-comment.schema.ts",
+        "../_helpers/comment-visibility",
+      ],
+      [
+        "src/app/_domains/feedback/_services/update-feedback-triage.schema.ts",
+        "../_helpers/feedback-priority",
+      ],
+      [
+        "src/app/_domains/feedback/_services/update-feedback-triage.schema.ts",
+        "../_helpers/feedback-due-date",
+      ],
+      [
+        "src/app/_domains/feedback/_services/create-label.schema.ts",
+        "../_helpers/feedback-label",
       ],
       [
         "src/app/_domains/webhooks/_services/create-webhook-endpoint.schema.ts",
@@ -546,6 +566,56 @@ describe("the server folder import lock", () => {
       "**/src/server/trpc/routers/_app.ts",
       "**/src/server/auth/config/database-hooks.ts",
       "**/src/server/auth/plugins/organization.tsx",
+      "**/src/server/api-v2/get-published-api-feedback.ts",
+      "**/src/server/api-v2/get-published-api-comment.ts",
+      "**/src/server/api-v2/routes/get-feedback-route.ts",
+      "**/src/server/api-v2/routes/list-feedbacks-route.ts",
+      "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
+      "**/src/server/api-v2/routes/create-feedback-route.ts",
+      "**/src/server/api-v2/routes/get-organization-route.ts",
+      "**/src/server/api-v2/routes/list-videos-route.ts",
+      "**/src/server/api-v2/routes/get-video-route.ts",
+      "**/src/server/api-v2/routes/update-feedback-route.ts",
+      "**/src/server/api-v2/routes/list-comments-route.ts",
+      "**/src/server/api-v2/routes/list-activity-route.ts",
+      "**/src/server/api-v2/routes/get-comment-route.ts",
+      "**/src/server/api-v2/routes/create-comment-route.ts",
+      "**/src/server/api-v2/routes/update-comment-route.ts",
+      "**/src/server/api-v2/routes/delete-comment-route.ts",
+      "**/src/server/api-v2/routes/create-attachment-route.ts",
+      "**/src/server/api-v2/routes/complete-attachment-route.ts",
+      "**/src/server/api-v2/routes/get-attachment-route.ts",
+      "**/src/server/api-v2/routes/delete-attachment-route.ts",
+      "**/src/server/api-v2/routes/list-projects-route.ts",
+      "**/src/server/api-v2/routes/get-project-route.ts",
+      "**/src/server/api-v2/routes/create-project-route.ts",
+      "**/src/server/api-v2/routes/update-project-route.ts",
+      "**/src/server/api-v2/routes/delete-project-route.ts",
+      "**/src/server/api-v2/routes/delete-reviewer-route.ts",
+      "**/src/server/api-v2/routes/list-reviewers-route.ts",
+      "**/src/server/api-v2/routes/get-reviewer-route.ts",
+      "**/src/server/api-v2/routes/list-members-route.ts",
+      "**/src/server/api-v2/routes/create-reviewer-route.ts",
+      "**/src/server/api-v2/routes/update-reviewer-route.ts",
+      "**/src/server/api-v2/routes/create-reviewer-link-route.ts",
+      "**/src/server/api-v2/routes/create-reviewer-invite-route.ts",
+      "**/src/server/api-v2/routes/list-labels-route.ts",
+      "**/src/server/api-v2/routes/get-label-route.ts",
+      "**/src/server/api-v2/routes/create-label-route.ts",
+      "**/src/server/api-v2/routes/update-label-route.ts",
+      "**/src/server/api-v2/routes/delete-label-route.ts",
+      "**/src/server/api-v2/routes/list-webhook-endpoints-route.ts",
+      "**/src/server/api-v2/routes/get-webhook-endpoint-route.ts",
+      "**/src/server/api-v2/routes/create-webhook-endpoint-route.ts",
+      "**/src/server/api-v2/routes/update-webhook-endpoint-route.ts",
+      "**/src/server/api-v2/routes/delete-webhook-endpoint-route.ts",
+      "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
+      "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
+      "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
+      "**/src/server/api-v2/routes/list-webhook-deliveries-route.ts",
+      "**/src/server/api-v2/routes/get-webhook-delivery-route.ts",
+      "**/src/server/api-v2/routes/send-webhook-test-event-route.ts",
+      "**/src/server/api-v2/routes/redeliver-webhook-delivery-route.ts",
       "**/src/server/trpc/domain-error-mapping.test.ts",
     ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
@@ -607,11 +677,19 @@ describe("the server folder import lock", () => {
     ).toHaveLength(1);
   });
 
-  it("lets the four exempted files reach the app tree by deep path", async () => {
+  it("lets the exempted files reach the app tree by deep path", async () => {
     for (const file of [
       "src/server/trpc/routers/_app.ts",
       "src/server/auth/config/database-hooks.ts",
       "src/server/auth/plugins/organization.tsx",
+      "src/server/api-v2/routes/get-feedback-route.ts",
+      "src/server/api-v2/routes/list-feedbacks-route.ts",
+      "src/server/api-v2/routes/create-feedback-batch-route.ts",
+      "src/server/api-v2/routes/create-feedback-route.ts",
+      "src/server/api-v2/routes/get-organization-route.ts",
+      "src/server/api-v2/routes/list-videos-route.ts",
+      "src/server/api-v2/routes/get-video-route.ts",
+      "src/server/api-v2/routes/update-feedback-route.ts",
       "src/server/trpc/domain-error-mapping.test.ts",
     ]) {
       expect([file, await restrictedImportsFor(file, DEEP)]).toEqual([
@@ -714,6 +792,7 @@ describe("the layer import table", () => {
       "a service is transport-agnostic",
       "the root buckets are domain-agnostic",
       "the shared infrastructure folders do not reach into the app tree",
+      "the API v2 app stays movable",
       "`TRPCError` is transport, not domain",
       "database access lives in a services folder or the server folder",
       "the database package has public entry points",
@@ -984,6 +1063,56 @@ describe("the layer import table", () => {
           importing("@/app/_domains/subscription"),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe("the API v2 app stays movable", () => {
+    it("rejects a Next.js import in the app's routes, middlewares and schemas", async () => {
+      for (const [file, specifier] of [
+        ["src/server/api-v2/app.ts", "next/server"],
+        ["src/server/api-v2/routes/get-token-route.ts", "next/headers"],
+        ["src/server/api-v2/authenticate.ts", "next"],
+      ]) {
+        const messages = await layerMessagesFor(file, importing(specifier));
+
+        expect([file, messages.map((m) => m.severity)]).toEqual([file, [2]]);
+        expect(messages[0].message).toContain("movable");
+      }
+    });
+
+    // A type is erased, but the folder is meant to compile without Next.js.
+    it("rejects a type-only Next.js import too", async () => {
+      const messages = await layerMessagesFor(
+        "src/server/api-v2/app.ts",
+        `import type { NextRequest } from "next/server";\nexport type R = NextRequest;\n`,
+      );
+
+      expect(messages.map((m) => m.severity)).toEqual([2]);
+    });
+
+    it("leaves the services the app calls and the route file alone", async () => {
+      for (const file of [
+        "src/server/api-tokens/find-api-token.ts",
+        "src/app/api/v2/[[...route]]/route.ts",
+        "src/server/trpc/context.ts",
+      ]) {
+        expect([
+          file,
+          await layerMessagesFor(file, importing("next/cache")),
+        ]).toEqual([file, []]);
+      }
+    });
+
+    it("accepts Hono and Zod in the app", async () => {
+      for (const specifier of ["hono", "@hono/zod-openapi"]) {
+        expect([
+          specifier,
+          await layerMessagesFor(
+            "src/server/api-v2/app.ts",
+            importing(specifier),
+          ),
+        ]).toEqual([specifier, []]);
+      }
     });
   });
 
@@ -1474,7 +1603,7 @@ describe("the style rules", () => {
 describe("no-restricted-patterns", () => {
   const RULE = "local/no-restricted-patterns";
   const TEST_FILE =
-    "src/app/(authenticated)/integrations/_services/list-agent-tokens.test.ts";
+    "src/app/(authenticated)/developers/_services/list-agent-tokens.test.ts";
 
   it("runs on the web app source and nowhere else", async () => {
     const entry = onlyEntryFor(RULE);

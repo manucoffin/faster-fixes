@@ -7,14 +7,31 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
   agentRequest,
+  AGENT_TOKEN_ID,
   agentTokenRow,
+  API_TOKEN,
+  expiredAgentTokenRow,
+  restrictedAgentTokenRow,
   blockRateLimit,
   inngestSendDouble,
   PROJECT_ID,
   resetAgentApiDoubles,
 } from "../../../_helpers/agent-api-test-doubles";
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../../../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } =
@@ -147,7 +164,7 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(response.status).toBe(429);
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "retry-after": "1800",
-      "x-ratelimit-limit": "120",
+      "x-ratelimit-limit": "300",
       "x-ratelimit-remaining": "0",
       "x-ratelimit-reset": String(
         Math.floor(new Date("2026-01-01T00:30:00.000Z").getTime() / 1000),
@@ -155,9 +172,9 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     });
     await expect(response.json()).resolves.toEqual({
       error:
-        "Rate limit exceeded. 0 of 120 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
+        "Rate limit exceeded. 0 of 300 write operations remaining this hour. Retry after 1800 seconds (window resets at 2026-01-01T00:30:00.000Z).",
       code: "RATE_LIMITED",
-      limit: 120,
+      limit: 300,
       remaining: 0,
       retryAfterSeconds: 1800,
       resetAt: "2026-01-01T00:30:00.000Z",
@@ -222,6 +239,55 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
+  it("reports a feedback outside the token's Project coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Feedback not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("lets an `ff_api_` token holding `feedbacks:write` set the status", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      agentTokenRow(["feedbacks:write"], { rawToken: API_TOKEN }),
+    );
+
+    const response = await POST(
+      agentRequest(STATUS_URL, {
+        method: "POST",
+        token: API_TOKEN,
+        body: { status: "resolved" },
+      }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("answers 401 to an expired token and changes nothing", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await POST(
+      statusRequest({ status: "resolved" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(401);
+    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
+  });
+
   it("updates the status and reports the stored row", async () => {
     const response = await POST(
       statusRequest({ status: "resolved" }),
@@ -236,6 +302,23 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     });
   });
 
+  it("accepts closed, stores the Archived Status and answers closed", async () => {
+    const response = await POST(
+      statusRequest({ status: "closed" }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(agentApiPrisma.feedback.updateManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "archived" }),
+      }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      status: "closed",
+    });
+  });
+
   it("fans the change out to the integrations as the agent actor", async () => {
     await POST(statusRequest({ status: "in_progress" }), routeContext());
 
@@ -247,6 +330,13 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
           newStatus: "in_progress",
           previousStatus: "new",
           actor: "agent",
+          // The token row is gone from the doubles' `findUnique`, so its
+          // name is the one an Activity entry keeps for a deleted token.
+          changedBy: {
+            kind: "api",
+            apiTokenId: AGENT_TOKEN_ID,
+            name: "Deleted token",
+          },
         },
       },
     ]);
@@ -303,8 +393,32 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
           newStatus: "resolved",
           previousStatus: "new",
           actor: "agent",
+          // The token row is gone from the doubles' `findUnique`, so its
+          // name is the one an Activity entry keeps for a deleted token.
+          changedBy: {
+            kind: "api",
+            apiTokenId: AGENT_TOKEN_ID,
+            name: "Deleted token",
+          },
         },
       },
     ]);
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/feedbacks/[id]/status", () => {
+  it("carries Deprecation, Sunset and the guide's Link once the dates are set", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+
+    const response = await POST(
+      agentRequest(STATUS_URL, {
+        method: "POST",
+        body: { status: "resolved" },
+      }),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
   });
 });

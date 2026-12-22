@@ -1,3 +1,4 @@
+import { toActivityEntryRow } from "@/app/_domains/feedback";
 import { inngest } from "@/server/inngest";
 import {
   buildEvent,
@@ -15,6 +16,8 @@ type CreateNarratedRecordingFeedbackServiceInput = {
   /** The Project's Organization, which the usage record is counted against. */
   organizationId: string;
   reviewerId: string;
+  /** Kept on the `feedback.created` Activity entry as its Actor's name. */
+  reviewerName: string;
   /** The identifier the Widget generated when the Recording started. */
   recordingClientId: string;
   /** The Asset of the events file, already stored. */
@@ -40,6 +43,7 @@ export async function createNarratedRecordingFeedback({
   projectId,
   organizationId,
   reviewerId,
+  reviewerName,
   recordingClientId,
   eventsId,
   audioSegments,
@@ -57,7 +61,8 @@ export async function createNarratedRecordingFeedback({
       data: {
         projectId,
         reviewerId,
-        comment: data.comment,
+        origin: "widget",
+        description: data.comment,
         pageUrl: data.pageUrl,
         browserName: data.browserName,
         browserVersion: data.browserVersion,
@@ -89,7 +94,17 @@ export async function createNarratedRecordingFeedback({
         transcript: isTranscriptionEnabled()
           ? { create: { state: "pending" } }
           : undefined,
+        activityEntries: {
+          create: toActivityEntryRow(
+            "feedback.created",
+            { origin: "widget" },
+            { kind: "reviewer", reviewerId },
+            reviewerName,
+          ),
+        },
       },
+      // Awaiting reply is never selected on a path that serves a Reviewer.
+      omit: { awaitingReplySince: true, replyAnsweredAt: true },
       include: { reviewer: { select: { id: true, name: true } } },
     }),
     prisma.narratedRecordingUsage.create({ data: { organizationId } }),

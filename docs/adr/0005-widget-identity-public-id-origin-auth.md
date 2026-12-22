@@ -29,3 +29,25 @@ The widget previously embedded a per-Project `apiKey` (`ff_` + 256-bit random), 
 - `validate-origin.ts` loosens to allow subdomains (suffix match with a leading-dot boundary, so `evil-acme.com` and `acme.com.evil.com` do not match). Strictly additive — existing exact-domain matches still pass.
 - The "regenerate API key" feature is retired. **Do not** re-introduce a secret widget key to "harden" the widget — the surface is public by design and the security lives in allowed origins + Reviewer token. The asymmetry with agent tokens (which _are_ real secrets) is deliberate.
 - Step-by-step migration tasks live in `_internals/publishable-key-migration-plan.md`.
+
+## Amendment 2026-12-14: Extra origins, and Open origins where the origin match is the only gate
+
+Two decisions of the public API redesign (issue #722) change the rule above. It is amended, not reversed: a Project is still one website and the billed unit.
+
+**Extra origins.** The Allowed origins become the Project's domain, its subdomains and its **Extra origins**, plus localhost.
+
+- An Extra origin is a host or a host pattern declared on the Project for another environment of the same website: a PR preview, a staging host on another domain.
+- A pattern holds at most one `*`, which never crosses a dot. It stands for one or more characters, cannot sit in the public suffix, and the label directly under the public suffix keeps a literal part: `*.vercel.app` is refused, while `mysite-*.vercel.app` and `*.mysite.pages.dev` pass. The public suffix is read from the Public Suffix List with its private section, which makes `vercel.app` or `pages.dev` a suffix. Subdomains of an Extra origin are not implied.
+- **The guard against one Project serving unrelated sites is a ceiling**, 3 per Project on every Plan, not a check of the host. An allowlist of preview hosts was rejected because it excludes an agency's own staging domain; a proof of ownership was rejected because it does not prove "same website".
+- The other deterrents: one inbox for the Project, and a Reviewer link always built on the Project's domain.
+- Removing an Extra origin is an immediate filter on Widget requests. It invalidates no Reviewer token.
+
+**Open origins.** A Project can list **Open origins**: Allowed origins where anyone can give Feedback without a Reviewer token.
+
+- **On an Open origin the origin match is the only gate.** "The gate on Feedback access is the Reviewer token" no longer holds there: a visitor becomes a Reviewer at their first Feedback, identified by a secret their browser holds. An Open origin is therefore public: the origin match keeps other sites' pages from embedding the Widget, but a script outside a browser can send any `Origin`, so anyone can read and write there what a visitor can.
+- An entry must fall inside the Allowed origins, with the grammar of Extra origins and no implied subdomains. A request must be both allowed and open.
+- Origins are opened, not a link. A secret link modelled on the Share link was rejected: the URL people click is the bare preview URL, and a link would have to be rebuilt for every new preview host.
+- The guards are a confirmation in the dashboard, limits per IP address, a separate budget for open submissions, and Member actions (deactivate a Reviewer, delete all their Feedback, close the origin). No CAPTCHA and no moderation queue.
+- Spam can therefore reach Trackers, Notification channels and Webhook endpoints. That is the risk accepted by opening an origin. Open origins come with the paid Plans only: on the free Plan, the Feedback limit would let the first visitor fill the Project.
+
+Both apply to the Widget routes only. The Feedback page, a Video's Share link page and the API have no origin check and gain none.

@@ -4,6 +4,10 @@
 // held, and answers 204, or 500 with --fail, or stalls past the Attempt
 // timeout with --stall.
 //
+// Point a version 1 and a version 2 endpoint at it, for instance at /v1 and
+// /v2, and pass both secrets: once both bodies of one Webhook event (same
+// `id`) have arrived, it prints them side by side.
+//
 //   pnpm webhook:receiver --secret whsec_... [--secret whsec_...] [--port 4545] [--fail | --stall]
 //
 // Reach it in self-hosted mode with WEBHOOK_ALLOWED_IP_RANGES=127.0.0.0/8 and
@@ -32,6 +36,52 @@ if (secrets.length === 0) {
     "Usage: pnpm webhook:receiver --secret whsec_... [--secret whsec_...] [--port 4545] [--fail | --stall]",
   );
   process.exit(1);
+}
+
+// The bodies received so far, by Webhook event id and Payload version.
+const bodiesByEventId = new Map();
+
+/** Version 2 writes `created_at`, version 1 `createdAt`. */
+function readPayloadVersion(event) {
+  if ("created_at" in event) return 2;
+  if ("createdAt" in event) return 1;
+  return null;
+}
+
+function toColumn(lines, width) {
+  return lines.map((line) =>
+    line.length > width ? `${line.slice(0, width - 1)}…` : line.padEnd(width),
+  );
+}
+
+function printSideBySide(eventId, versionOne, versionTwo) {
+  const columns = process.stdout.columns ?? 160;
+  const width = Math.max(30, Math.floor((columns - 3) / 2));
+  const left = toColumn(
+    ["Version 1", ...JSON.stringify(versionOne, null, 2).split("\n")],
+    width,
+  );
+  const right = toColumn(
+    ["Version 2", ...JSON.stringify(versionTwo, null, 2).split("\n")],
+    width,
+  );
+  const rows = Math.max(left.length, right.length);
+  console.log(`\nBoth versions of ${eventId}:`);
+  for (let row = 0; row < rows; row += 1) {
+    console.log(
+      `${left[row] ?? "".padEnd(width)} | ${right[row] ?? ""}`.trimEnd(),
+    );
+  }
+}
+
+/** Keeps the body, and prints both once the other version of the event is in. */
+function pairVersions(event) {
+  const version = readPayloadVersion(event);
+  if (version === null || typeof event.id !== "string") return;
+  const bodies = bodiesByEventId.get(event.id) ?? {};
+  bodies[version] = event;
+  bodiesByEventId.set(event.id, bodies);
+  if (bodies[1] && bodies[2]) printSideBySide(event.id, bodies[1], bodies[2]);
 }
 
 function verify(secret, body, headers) {
@@ -67,10 +117,19 @@ const server = createServer((request, response) => {
         `Signature with secret #${index + 1}: ${verify(secret, body, headers)}`,
       );
     });
+    let event = null;
     try {
-      console.log("Webhook event:", JSON.stringify(JSON.parse(body), null, 2));
+      event = JSON.parse(body);
     } catch {
       console.log("Body (not JSON):", body);
+    }
+    if (event !== null) {
+      const version = readPayloadVersion(event);
+      console.log(
+        `Webhook event${version ? ` (Payload version ${version})` : ""}:`,
+        JSON.stringify(event, null, 2),
+      );
+      pairVersions(event);
     }
 
     if (values.stall) {

@@ -1,14 +1,14 @@
-import { toAgentFeedbackItem } from "../_helpers/agent-feedback-serializer";
 import { NotFoundError } from "@/server/errors/domain-errors";
-import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { isTranscriptionEnabled } from "@/server/transcription/config";
 import { prisma } from "@workspace/db";
-import { refreshFeedbackRecording } from "./refresh-feedback-recording";
+import { feedbackReadInclude, toFeedbackRead } from "./_feedback-read";
 
 type GetFeedbackInput = {
   feedbackId: string;
   /** The Projects the caller may read: the read's whole scope. */
   projectIds: string[];
+  /** Signs each Attachment's read for that many seconds; omitted, unsigned. */
+  attachmentUrlExpiresIn?: number;
 };
 
 /**
@@ -18,7 +18,7 @@ type GetFeedbackInput = {
  * documents never disagree.
  */
 export async function getFeedback(
-  { feedbackId, projectIds }: GetFeedbackInput,
+  { feedbackId, projectIds, attachmentUrlExpiresIn }: GetFeedbackInput,
   db: typeof prisma = prisma,
 ) {
   const feedback = await db.feedback.findFirst({
@@ -26,13 +26,7 @@ export async function getFeedback(
       id: feedbackId,
       projectId: { in: projectIds },
     },
-    include: {
-      reviewer: { select: { name: true } },
-      video: { select: { title: true } },
-      screenshot: { select: { key: true, provider: true, bucket: true } },
-      recording: { select: { key: true } },
-      transcript: { select: { state: true, language: true, sentences: true } },
-    },
+    include: feedbackReadInclude,
   });
 
   if (!feedback) {
@@ -40,26 +34,9 @@ export async function getFeedback(
     throw new NotFoundError("Feedback not found");
   }
 
-  const instanceTranscribes = isTranscriptionEnabled();
-  const [screenshotUrl, recording] = await Promise.all([
-    feedback.screenshot ? getSignedAssetUrl(feedback.screenshot) : null,
-    refreshFeedbackRecording(feedback, db, instanceTranscribes),
-  ]);
-
-  return {
-    item: {
-      ...toAgentFeedbackItem(feedback, screenshotUrl),
-      recording,
-    },
-    // Not part of the JSON item: the Markdown rendering names the Video.
-    videoTitle: feedback.video?.title ?? null,
-    // Not part of the JSON item either: the Markdown rendering tells an
-    // instance that does not transcribe from a Recording with no transcript.
-    instanceTranscribes,
-    // Nor this: the Markdown rendering says the team removed the Recording.
-    narratedRecordingRemoved:
-      feedback.recordingForm === "narrated" && recording === null,
-  };
+  return toFeedbackRead(feedback, db, isTranscriptionEnabled(), {
+    attachmentUrlExpiresIn,
+  });
 }
 
 export type GetFeedbackOutput = Awaited<ReturnType<typeof getFeedback>>;

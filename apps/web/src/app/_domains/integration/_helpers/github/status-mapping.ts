@@ -17,7 +17,7 @@ export function resolveGitHubStateToWrite(
   if (status === "resolved") {
     return { state: "closed", stateReason: "completed" };
   }
-  if (status === "closed") {
+  if (status === "archived") {
     return { state: "closed", stateReason: "not_planned" };
   }
   return { state: "open" };

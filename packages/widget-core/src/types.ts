@@ -18,6 +18,67 @@ export type WidgetConfig = {
   narratedRecordingOffered?: boolean;
   /** The longest narrated Recording the server takes, in seconds. */
   narratedRecordingMaxDurationSeconds?: number;
+  /**
+   * Whether the server takes Attachments from the Widget. Absent from a
+   * server older than the feature, which means not offered.
+   */
+  attachmentsOffered?: boolean;
+  /**
+   * Whether the server reads and posts the Replies of a Reviewer's own
+   * Feedback. Absent from a server older than the feature, which means not
+   * offered.
+   */
+  conversationOffered?: boolean;
+  /**
+   * Whether the page is on an Open origin, where anyone can give Feedback
+   * without a link. Absent from a server older than Open origins.
+   */
+  openOrigin?: boolean;
+  /**
+   * Whether every visitor reads the Feedback of others. Told on an Open
+   * origin only.
+   */
+  sharedReview?: boolean;
+  /**
+   * What the Reviewer token sent is worth here: `unknown` when none was sent
+   * or the server knows none such. Absent from a server older than Open
+   * origins, which means the token is taken as it always was.
+   */
+  reviewer?: ReviewerTokenStatus;
+};
+
+export type ReviewerTokenStatus = "accepted" | "deactivated" | "unknown";
+
+/**
+ * What the visitor operation answers a browser with no Reviewer token: the
+ * config when the origin is open to anyone, else nothing more.
+ */
+export type VisitorAccess =
+  | { open: false }
+  | { open: true; config: WidgetConfig };
+
+/** The Reviewer a browser became on an Open origin. */
+export type CreateReviewerResponse = {
+  reviewer: FeedbackReviewer;
+};
+
+/** A file a Reviewer attached to a Feedback, as the Widget API returns it. */
+export type FeedbackAttachment = {
+  id: string;
+  filename: string;
+  contentType: string;
+  /** In bytes. */
+  size: number;
+  /** A signed download URL. */
+  url: string;
+};
+
+/** One file the Widget uploads before the Feedback it is attached to exists. */
+export type AttachmentUpload = {
+  file: Blob;
+  filename: string;
+  /** A type of the closed list, read from the file name's extension. */
+  contentType: string;
 };
 
 export type FeedbackReviewer = {
@@ -42,10 +103,46 @@ export type FeedbackItem = {
    * `null` or absent for any other Feedback, and from a server older than it.
    */
   narratedRecording?: { durationMs: number } | null;
+  /** Absent when the Feedback has none, and from a server older than them. */
+  attachments?: FeedbackAttachment[];
+  /**
+   * Whether the Reviewer of the token is this Feedback's own Reviewer. Display
+   * only: the server checks it again on every change. Absent from a server
+   * older than it, which the Widget treats as today, Edit and Delete drawn.
+   */
+  own?: boolean;
 };
 
 export type FeedbackListResponse = {
   feedback: FeedbackItem[];
+};
+
+/** Who wrote a Reply: the team, or the Reviewer of the Feedback. */
+export type ReplyAuthor = {
+  kind: "team" | "reviewer";
+  name: string;
+};
+
+/** A Reply under a Reviewer's own Feedback, as the Widget API returns it. */
+export type Reply = {
+  id: string;
+  /** Markdown, empty when the Reply is made of files alone. */
+  body: string;
+  author: ReplyAuthor;
+  createdAt: string;
+  /** Absent when the Reply has none. */
+  attachments?: FeedbackAttachment[];
+};
+
+export type ReplyListResponse = {
+  /** Oldest first. */
+  replies: Reply[];
+};
+
+/** A Reply to post: a text, the ids of uploaded Attachments, or both. */
+export type CreateReplyData = {
+  body?: string;
+  attachments?: string[];
 };
 
 export type ConsoleLevel = "log" | "info" | "warn" | "error" | "debug";
@@ -125,6 +222,8 @@ export type CreateFeedbackData = {
   customMetadata?: CustomMetadata;
   /** Declares that a Recording upload follows the creation. */
   recordingFollows?: boolean;
+  /** The ids of the Attachments the Widget uploaded for this Feedback. */
+  attachments?: string[];
 };
 
 /** What travels with a Recording file, beside the gzip body itself. */
@@ -197,6 +296,11 @@ export type NarratedRecordingUploadResult =
 
 export type UpdateFeedbackData = {
   comment: string;
+  /**
+   * Attachments of the Feedback to remove for good. Nothing can be added to a
+   * submitted Feedback. A server older than Attachments ignores the field.
+   */
+  removeAttachments?: string[];
 };
 
 export type CreateFeedbackResponse = FeedbackItem;
@@ -219,11 +323,31 @@ export type ApiErrorResponse = {
  * or a mock for tests.
  */
 export type FeedbackClient = {
-  getConfig(): Promise<WidgetConfig>;
+  /** With a token, the answer says what the token is worth on this origin. */
+  getConfig(reviewerToken?: string): Promise<WidgetConfig>;
+  /**
+   * With no token, the Feedback a visitor of an Open origin may read: every
+   * Feedback of the Project with Shared review on.
+   */
   getFeedback(
-    reviewerToken: string,
+    reviewerToken: string | null,
     url?: string,
   ): Promise<FeedbackListResponse>;
+  /**
+   * Optional so a client injected before Open origins existed, such as the
+   * marketing demo's, keeps compiling: without it, a browser with no token
+   * sees no Widget.
+   */
+  getVisitorAccess?(): Promise<VisitorAccess>;
+  /**
+   * Optional for the same reason as `getVisitorAccess`. Makes the Reviewer of
+   * `secret`, a token the browser generated, on an Open origin. The same
+   * secret sent again resolves with the same Reviewer.
+   */
+  createReviewer?(
+    name: string,
+    secret: string,
+  ): Promise<CreateReviewerResponse>;
   createFeedback(
     data: CreateFeedbackData,
     reviewerToken: string,
@@ -260,4 +384,31 @@ export type FeedbackClient = {
     reviewerToken: string,
     options?: NarratedRecordingUploadOptions,
   ): Promise<NarratedRecordingUploadResult>;
+  /**
+   * Optional so a client injected before Attachments existed keeps compiling:
+   * the Widget does not offer Attachments when it is absent. Rejects when the
+   * server refused or could not store the file.
+   */
+  uploadAttachment?(
+    upload: AttachmentUpload,
+    reviewerToken: string,
+  ): Promise<FeedbackAttachment>;
+  /**
+   * Optional so a client injected before the conversation existed, such as
+   * the marketing demo's, keeps compiling: the Widget offers no conversation
+   * when it is absent. Rejects when the Feedback is not the Reviewer's own.
+   */
+  getReplies?(
+    feedbackId: string,
+    reviewerToken: string,
+  ): Promise<ReplyListResponse>;
+  /**
+   * Optional for the same reason as `getReplies`. Resolves with the Reply the
+   * server stored.
+   */
+  createReply?(
+    feedbackId: string,
+    data: CreateReplyData,
+    reviewerToken: string,
+  ): Promise<Reply>;
 };

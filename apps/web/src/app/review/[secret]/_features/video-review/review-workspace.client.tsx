@@ -1,7 +1,7 @@
 "use client";
 
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useVideoPlayer } from "@/app/_domains/video/video-player/use-video-player";
 import { VideoPlayer } from "@/app/_domains/video/video-player/video-player.client";
 import {
@@ -37,6 +37,8 @@ type ReviewWorkspaceProps = {
   data: ReviewPageData;
   initialFeedbackId: string | null;
   onPlaybackError: () => void;
+  /** The "Replies by email" card, at the top of the list column. */
+  emailCard: ReactNode;
 };
 
 function toTimelineMarker(
@@ -74,6 +76,7 @@ export function ReviewWorkspace({
   data,
   initialFeedbackId,
   onPlaybackError,
+  emailCard,
 }: ReviewWorkspaceProps) {
   // A `?feedback=` link opens on that card, revealed even when resolved.
   const [initialFeedback] = useState(() =>
@@ -238,6 +241,7 @@ export function ReviewWorkspace({
         getFeedbackLink={getFeedbackLink}
         onSelect={selectFeedback}
         composer={floatsOnFrame ? null : composer}
+        emailCard={emailCard}
       />
       <NamePromptDialog
         open={postFeedback.namePromptOpen}

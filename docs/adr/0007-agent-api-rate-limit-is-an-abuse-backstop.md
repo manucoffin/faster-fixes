@@ -26,3 +26,14 @@ Limits: Free 120 writes/hour (a full pass over the 50-feedback cap is 100), Paid
 - A genuine one-off onboarding burst (e.g. importing then triaging a multi-thousand-ticket backlog) can still hit the paid ceiling. That is accepted: the agent reads the retry window and resumes, rather than the limit being raised to cover the rarest case.
 - Skipping fan-out on no-op status changes means a redundant `resolved → resolved` call returns success without re-syncing the tracker. This is intended; the tracker is already in the target state.
 - **The skip is asymmetric on purpose and stays that way.** The dashboard's `inbox/_services/update-feedback-status.ts` emits `feedback/status-changed` even on a redundant set; the agent API's own `update-feedback-status.ts` does not. An agent loops over a queue re-setting what it just read, and fan-out is the costly half; a human toggling a Status in the inbox does not. Closing the gap is worse in either direction: making the dashboard skip changes inbox behaviour, and making the agent emit puts unobservable events on the bus.
+
+## Amendment 2026-12-14: reads and writes counted for every caller of the Organization, and new levels
+
+The public API redesign (issue #722) keeps the principles above and extends them. Amended, not superseded.
+
+- **Two hourly counters per Organization, reads and writes**, shared by v1, v2, MCP tool calls made with an API token and calls made through an MCP connection (ADR-0042). Nothing is keyed per token or per Member, so neither minting tokens nor connecting more Members multiplies the budget.
+- **New levels**, writes and reads per hour: Free 300 and 1,000, Pro 3,000 and 10,000, Agency 10,000 and 30,000. A self-hosted instance still has none.
+- **Agency leaves Pro because it carries more Projects on the one counter**, not to sell throughput. The limit is still not a pricing lever.
+- v1 shares the counters and gets the new levels; its `429` format stays frozen. The v2 `429` is an RFC 9457 body with `rate_limited` and `retry_after`, still an actionable sentence, with `X-RateLimit-*` on every response.
+- **A second family of limits exists, on third parties the Organization does not control**: visitors of an Open origin (per IP address and per Project), and holders of a Feedback link (per Feedback). Unlike the Organization's own budget, these apply unchanged on a self-hosted instance, where they are the only automatic guard of an Open origin.
+- Emails to Reviewers have ceilings of their own (the Email ceiling per period, the Invite email ceiling per 24 hours), in the same spirit: an abuse guard, absent from a Plan's feature list.

@@ -12,6 +12,8 @@ import { getUserEmail } from "./_services/get-user-email";
 import { GetUserEmailSchema } from "./_services/get-user-email.schema";
 import { impersonateUser } from "./_services/impersonate-user";
 import { ImpersonateUserSchema } from "./_services/impersonate-user.schema";
+import { listUserEmailCeilings } from "./_services/list-user-email-ceilings";
+import { ListUserEmailCeilingsSchema } from "./_services/list-user-email-ceilings.schema";
 import { listUserOrganizations } from "./_services/list-user-organizations";
 import { ListUserOrganizationsSchema } from "./_services/list-user-organizations.schema";
 import { listUsers } from "./_services/list-users";
@@ -24,6 +26,8 @@ import { revokeUserSessions } from "./_services/revoke-user-sessions";
 import { RevokeUserSessionsSchema } from "./_services/revoke-user-sessions.schema";
 import { toggleEmailVerified } from "./_services/toggle-email-verified";
 import { ToggleEmailVerifiedSchema } from "./_services/toggle-email-verified.schema";
+import { updateOrganizationEmailCeiling } from "./_services/update-organization-email-ceiling";
+import { UpdateOrganizationEmailCeilingSchema } from "./_services/update-organization-email-ceiling.schema";
 import { updateSubscription } from "./_services/update-subscription";
 import { UpdateSubscriptionSchema } from "./_services/update-subscription.schema";
 
@@ -76,6 +80,14 @@ export const usersRouter = router({
     toggleVerified: adminProcedure
       .input(ToggleEmailVerifiedSchema)
       .mutation(({ input }) => toggleEmailVerified(input)),
+  }),
+  emailCeiling: router({
+    list: adminProcedure
+      .input(ListUserEmailCeilingsSchema)
+      .query(({ input }) => listUserEmailCeilings(input)),
+    update: adminProcedure
+      .input(UpdateOrganizationEmailCeilingSchema)
+      .mutation(({ input }) => updateOrganizationEmailCeiling(input)),
   }),
   subscription: router({
     get: adminProcedure

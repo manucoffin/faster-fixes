@@ -55,6 +55,7 @@ export async function createTrelloCardForFeedback(
     buildEvent(feedbackIntegrationIssueRequestedEvent, {
       feedbackId,
       target: "trello",
+      userId,
     }),
   );
 

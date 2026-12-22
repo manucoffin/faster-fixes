@@ -1,11 +1,11 @@
 import type { FeedbackStatus } from "../_types/feedback-status";
 
-// The dashboard's labels: the stored "closed" reads as "Archived".
+// The dashboard's labels.
 const FEEDBACK_STATUS_LABELS: Record<FeedbackStatus, string> = {
   new: "New",
   in_progress: "In Progress",
   resolved: "Resolved",
-  closed: "Archived",
+  archived: "Archived",
 };
 
 export function getFeedbackStatusLabel(status: FeedbackStatus) {

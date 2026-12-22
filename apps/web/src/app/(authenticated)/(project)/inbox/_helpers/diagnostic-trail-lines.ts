@@ -54,3 +54,20 @@ function entriesLeftOut(count: number, stream: string): string {
 export function consoleRepeatLabel(count: number | undefined): string | null {
   return count !== undefined && count > 1 ? `×${count}` : null;
 }
+
+/**
+ * The stream to open the Trail on: the one that holds the errors, console
+ * first, then the one that holds anything.
+ */
+export function pickDiagnosticStream({
+  console,
+  network,
+}: Pick<DiagnosticTrail, "console" | "network">): "console" | "network" {
+  if (console.some((entry) => entry.level === "error")) return "console";
+  // A status of 0 is a request that never got a response.
+  const hasFailedRequest = network.some(
+    (entry) => entry.status === 0 || entry.status >= 400,
+  );
+  if (hasFailedRequest) return "network";
+  return console.length === 0 && network.length > 0 ? "network" : "console";
+}

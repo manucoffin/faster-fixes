@@ -6,7 +6,7 @@ import {
 
 function item(
   id: string,
-  status: "new" | "in_progress" | "resolved" | "closed",
+  status: "new" | "in_progress" | "resolved" | "archived",
   startMs: number,
   createdAt = "2026-11-01T10:00:00.000Z",
 ) {
@@ -41,7 +41,7 @@ describe("listVisibleFeedback", () => {
         item("open", "new", 0),
         item("working", "in_progress", 1_000),
         item("done", "resolved", 2_000),
-        item("archived", "closed", 3_000),
+        item("archived", "archived", 3_000),
       ],
       false,
     );
@@ -80,7 +80,7 @@ describe("isHiddenByDefault", () => {
     ["new", false],
     ["in_progress", false],
     ["resolved", true],
-    ["closed", true],
+    ["archived", true],
   ] as const)("%s is hidden by default: %s", (status, hidden) => {
     expect(isHiddenByDefault(status)).toBe(hidden);
   });

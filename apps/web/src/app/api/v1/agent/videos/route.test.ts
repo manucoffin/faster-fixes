@@ -5,16 +5,32 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  API_V1_DEPRECATION,
+  API_V1_DEPRECATION_HEADERS,
+  deprecationHeadersOf,
+  getApiV1DeprecationDouble,
   agentApiPrisma,
   agentRequest,
   agentTokenRow,
   blockRateLimit,
+  expiredAgentTokenRow,
+  ORGANIZATION_ID,
+  restrictedAgentTokenRow,
   PROJECT_ID,
   PROJECT_PUBLIC_ID,
   resetAgentApiDoubles,
   VIDEO_ID,
   videoRow,
 } from "../_helpers/agent-api-test-doubles";
+
+vi.mock("@/app/_constants/api-v1-deprecation", async (importOriginal) => {
+  const { getApiV1DeprecationDouble } =
+    await import("../_helpers/agent-api-test-doubles");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    getApiV1Deprecation: getApiV1DeprecationDouble,
+  };
+});
 
 vi.mock("@workspace/db", async () => {
   const { agentApiPrisma } = await import("../_helpers/agent-api-test-doubles");
@@ -157,6 +173,13 @@ describe("GET /api/v1/agent/videos", () => {
     });
   });
 
+  it("charges the Organization's read counter, the one API v2 shares", async () => {
+    await GET(agentRequest(LIST_URL));
+
+    const [call] = agentApiPrisma.$queryRaw.mock.calls;
+    expect(call).toContain(`v1:api:read:${ORGANIZATION_ID}`);
+  });
+
   it("answers a rate limited caller with its retry headers and counters", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
@@ -193,6 +216,31 @@ describe("GET /api/v1/agent/videos", () => {
     });
   });
 
+  it("reports a Project outside the token's coverage as not found", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      restrictedAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({
+      error: "Project not found",
+      code: "NOT_FOUND",
+    });
+    expect(agentApiPrisma.video.findMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 to an expired token", async () => {
+    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
+      expiredAgentTokenRow(),
+    );
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(401);
+  });
+
   it("reports a project outside the token's organization as not found", async () => {
     const response = await GET(
       agentRequest(
@@ -206,5 +254,16 @@ describe("GET /api/v1/agent/videos", () => {
       code: "NOT_FOUND",
     });
     expect(agentApiPrisma.video.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("the end of v1 announced on /api/v1/agent/videos", () => {
+  it("carries Deprecation, Sunset and the guide's Link once the dates are set", async () => {
+    getApiV1DeprecationDouble.mockReturnValue(API_V1_DEPRECATION);
+
+    const response = await GET(agentRequest(LIST_URL));
+
+    expect(response.status).toBe(200);
+    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
   });
 });

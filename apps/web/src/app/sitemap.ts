@@ -8,7 +8,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // noindex pages must not be advertised — both would otherwise be emitted here.
   const docPages = source
     .getPages()
-    .filter((page) => page.url !== "/docs" && !page.data.noindex)
+    .filter(
+      (page) =>
+        page.url !== "/docs" && !(page.type === "docs" && page.data.noindex),
+    )
     .map((page) => ({
       url: `${APP_URL}${page.url}`,
       lastModified: new Date(),
@@ -136,6 +139,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${APP_URL}/alternatives/gleap`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${APP_URL}/alternatives/marker-io`,
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.8,

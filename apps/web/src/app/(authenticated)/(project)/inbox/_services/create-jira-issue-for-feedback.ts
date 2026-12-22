@@ -55,6 +55,7 @@ export async function createJiraIssueForFeedback(
     buildEvent(feedbackIntegrationIssueRequestedEvent, {
       feedbackId,
       target: "jira",
+      userId,
     }),
   );
 

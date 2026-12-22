@@ -8,12 +8,13 @@
  * creating that Feedback already spent a `submit` slot.
  */
 
-import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
+import { requireWidgetReviewer } from "@/app/_domains/project/_services/widget-access";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { widgetErrorResponse } from "../../_helpers/widget-error-response";
+import {
+  widgetAccessRefusedResponse,
+  widgetErrorResponse,
+} from "../../_helpers/widget-error-response";
 import { createFeedbackScreenshot } from "@/app/_domains/feedback/_services/create-feedback-screenshot";
 import { getFeedbackAwaitingScreenshot } from "../../_services/get-feedback-awaiting-screenshot";
 import { updateFeedbackScreenshot } from "../../_services/update-feedback-screenshot";
@@ -26,23 +27,9 @@ const ALLOWED_SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(req.headers, project.domain)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
+  const access = await requireWidgetReviewer(req.headers, null);
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   try {
     // Existence and the overwrite refusal both come before the body is read, as
@@ -51,6 +38,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await getFeedbackAwaitingScreenshot({
       feedbackId: id,
       projectId: project.id,
+      reviewerId: reviewer.id,
+      sharedReview: project.sharedReview,
     });
 
     let formData: FormData;

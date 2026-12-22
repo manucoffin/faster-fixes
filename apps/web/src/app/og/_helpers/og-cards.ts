@@ -159,6 +159,12 @@ export const OG_CARDS: Record<string, OgCardContent> = {
     highlight: "Gleap alternatives",
     tags: ["8 tools compared", "Pricing checked 2026", "Pros and cons"],
   },
+  "/alternatives/marker-io": {
+    eyebrow: "Alternatives",
+    title: "The best Marker.io alternatives in 2027",
+    highlight: "Marker.io alternatives",
+    tags: ["9 tools compared", "Pricing checked 2026", "Pros and cons"],
+  },
   "/vs/markup-io": {
     eyebrow: "Comparison",
     title: "The developer-first Markup.io alternative",

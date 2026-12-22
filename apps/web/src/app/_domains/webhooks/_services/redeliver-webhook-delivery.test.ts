@@ -5,7 +5,9 @@ import {
 } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
+import type { WebhookManager } from "../_types/webhook-manager";
 import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
   buildStoredWebhookEndpoint,
@@ -18,7 +20,7 @@ import type {
   sendWebhookAttempt,
 } from "./send-webhook-attempt";
 import { WebhookAttemptSigningError } from "./webhook-attempt-signing-error";
-import { WebhookRedeliveryRefusedError } from "./webhook-redelivery-refused-error";
+import { WebhookRedeliveryRefusedError } from "../_helpers/webhook-redelivery-refused-error";
 
 const NOW = new Date(Date.UTC(2026, 11, 4, 12));
 const HOUR = 60 * 60 * 1000;
@@ -123,7 +125,7 @@ function setup({
       {
         id: "event_1",
         publicId: "evt_abc",
-        payload,
+        snapshots: payload === null ? {} : { 1: payload },
         feedbackId,
         projectId: "project_1",
       },
@@ -163,13 +165,15 @@ function setup({
     userId = "owner_1",
     endpointId = "endpoint_1",
     deliveryId = "delivery_1",
+    manager = { userId },
   }: {
     userId?: string;
     endpointId?: string;
     deliveryId?: string;
+    manager?: WebhookManager;
   } = {}) =>
     redeliverWebhookDelivery(
-      { endpointId, deliveryId, userId },
+      { endpointId, deliveryId, ...manager },
       {
         endpointStore,
         deliveryStore: deliveries.store,
@@ -344,6 +348,68 @@ describe("redeliverWebhookDelivery", () => {
       expect(error).toMatchObject({
         reason,
         message: expect.stringMatching(/\.$/),
+      });
+      expectNothingSent(t);
+    });
+  });
+
+  describe("for an API token", () => {
+    const token = (organizationId = "org_1", coversEveryProject = true) => ({
+      apiToken: {
+        id: "token_1",
+        name: "Release bot",
+        organizationId,
+        coversEveryProject,
+      },
+    });
+
+    it("sends the same event again as one manual Attempt", async () => {
+      const t = setup({ answer: serverError });
+
+      await expect(t.run({ manager: token() })).resolves.toMatchObject({
+        statusCode: 500,
+        deliveryStatus: "failed",
+      });
+      const request = t.send.mock.calls[0]?.[0];
+      expect(JSON.parse(request?.body ?? "")).toEqual(PAYLOAD);
+      expect(request?.headers["webhook-id"]).toBe("evt_abc");
+      expect(t.newAttempts()).toEqual([
+        expect.objectContaining({ isManual: true }),
+      ]);
+    });
+
+    it("refuses a token restricted to some Projects and sends nothing", async () => {
+      const t = setup();
+
+      await expect(
+        t.run({ manager: token("org_1", false) }),
+      ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+      expectNothingSent(t);
+    });
+
+    it("answers a token of another Organization as not found", async () => {
+      const t = setup();
+
+      await expect(t.run({ manager: token("org_2") })).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      expectNothingSent(t);
+    });
+
+    it("refuses a Plan without webhooks and an instance with no encryption key", async () => {
+      await expect(
+        setup({ hasWebhooksFeature: false }).run({ manager: token() }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        setup({ isConfigured: false }).run({ manager: token() }),
+      ).rejects.toBeInstanceOf(PreconditionFailedError);
+    });
+
+    it("refuses a Delivery of a Disabled endpoint and sends nothing", async () => {
+      const t = setup({ disabledAt: new Date(NOW.getTime() - HOUR) });
+
+      await expect(t.run({ manager: token() })).rejects.toMatchObject({
+        reason: "endpointDisabled",
       });
       expectNothingSent(t);
     });

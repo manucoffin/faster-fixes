@@ -1,0 +1,117 @@
+---
+title: Open origins
+description: Let anyone give Feedback on a preview or a staging site without a Reviewer link, and keep spam in check.
+---
+
+On an **Open origin**, the Widget shows to every visitor, with no Reviewer link. A visitor gives their name with their first Feedback and becomes a Reviewer, recognised afterwards by their browser.
+
+Use it when people open the bare URL of a preview or a staging site, from a deployment bot's comment or a chat. Invited Reviewers keep working as before.
+
+## Open an origin
+
+An `owner` or `admin` of the Organization adds it to **Open origins**, in the Project's **Settings**. Somebody already on the site sees the Widget within five minutes.
+
+Through the API, they are the `open_origins` field of the [Project](/docs/api-reference/v2/project#open-origins). The MCP server reads them and cannot change them.
+
+### What can be opened
+
+Each entry is written like an [Extra origin](/docs/concepts/preview-and-staging-sites#write-a-pattern): a host, or a host with one `*` that never crosses a dot. It must fall inside the Project's [Allowed origins](/docs/concepts/preview-and-staging-sites#where-the-widget-answers):
+
+- a host the domain covers, such as `staging.acme.com` or `acme.com` itself on a Project of `acme.com`;
+- or a host or a pattern that one Extra origin covers entirely. `mysite-git-*-myteam.vercel.app` is inside the Extra origin `mysite-*-myteam.vercel.app`.
+
+Anything else is refused: add it as an Extra origin first.
+
+- Subdomains are not implied: opening `acme.com` does not open `app.acme.com`.
+- `localhost` is never open: test there with a [Reviewer link](/docs/concepts/reviewer-tokens#a-link-for-another-url).
+
+### Patterns for previews
+
+One pattern opens every future preview. Keep it inside your Extra origin, and as narrow as the previews you want open:
+
+| Host             | Extra origin                 | Open origin                            |
+| ---------------- | ---------------------------- | -------------------------------------- |
+| Vercel           | `mysite-*-myteam.vercel.app` | `mysite-git-*-myteam.vercel.app`       |
+| Netlify          | `*--mysite.netlify.app`      | `deploy-preview-*--mysite.netlify.app` |
+| Cloudflare Pages | `*.mysite.pages.dev`         | `*.mysite.pages.dev`                   |
+
+A staging site under your domain, such as `staging.acme.com`, needs no Extra origin: open it directly.
+
+## Close an origin
+
+Once an origin is closed, visitors lose the Widget at their next page load, and so do the Reviewers who came through it.
+
+Closing deletes nothing: reopening the origin recognises the same people again. Removing an Extra origin closes the Open origins it covered.
+
+## What a visitor sees
+
+A visitor gets the same Widget as an invited Reviewer, under the same Embed options. Nothing asks for their name while they look at the page: a required "Your name" field shows in the form of their first Feedback. The Widget never asks for an email address.
+
+Every label can be replaced: see [Customization](/docs/widget/customization#labels).
+
+## How a visitor is recognised
+
+At the first Feedback, the browser makes a [Reviewer token](/docs/concepts/reviewer-tokens#a-token-made-by-the-browser) and keeps it. When the visitor comes back with the same browser, they find their Feedback, edit it, and read and answer your Replies in the Widget.
+
+- **One browser, one Reviewer.** The same person on another browser, another device or another Open origin is a new Reviewer.
+- **The token works on Open origins only.** Use **New link** in the Reviewers list to give such a Reviewer a link that works on every Allowed origin.
+- **An invited Reviewer stays themselves.** A browser that already holds a Reviewer link's token gives Feedback under that Reviewer's name.
+
+Such a Reviewer shows in the Reviewers list with the Source **Open origin**, and is managed like any other. To email them about your Replies, add an address with **Edit email**, or let them [add their own](/docs/concepts/emails-to-reviewers#a-reviewer-adds-their-own-address).
+
+## What Shared review shows
+
+[Shared review](/docs/concepts/reviewer-tokens#shared-review) applies to visitors as it does to Reviewers:
+
+- **On**: anyone visiting the Open origin sees every Feedback of the Project in the Widget, with every Reviewer's name, Feedback sent from other origins included.
+- **Off**: a visitor sees their own Feedback only.
+
+Replies are never shown to anyone but the Feedback's own Reviewer.
+
+## Handle spam
+
+Feedback from an Open origin lands in the same inbox, and reaches your Trackers, Slack, Webhooks and the MCP server like any other. An `owner` or `admin` has three actions against spam:
+
+| Action               | Effect                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Deactivate**       | Keeps that browser out: it gets no Widget, even on an Open origin. Their Feedback stays.                  |
+| **Delete**           | Removes the Reviewer with all their Feedback and its files. Their browser can come back as a new visitor. |
+| **Close** the origin | Stops everything at once. Nothing is deleted.                                                             |
+
+## Limits
+
+Visitors are counted apart from invited Reviewers, so spam never blocks the people you invited:
+
+| Counter            | Counted per            | Per hour |
+| ------------------ | ---------------------- | -------- |
+| Reviewer creations | IP address and Project | 10       |
+| Submissions        | IP address and Project | 60       |
+| Open submissions   | Project                | 100      |
+| Reviewer creations | Project                | 100      |
+| Open reads         | Project                | 1,000    |
+
+A submission is a Feedback, an edit, a deletion, an Attachment, a Reply or a narrated Recording. The limits are the same on every Plan and on a self-hosted instance. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
+
+While the open submissions of the hour are used up, the Project's inbox shows **Open feedback is paused** with the time it resumes. Feedback from invited Reviewers is not affected.
+
+### On a busy site
+
+Spam can use up paid allowances: the narrated Recordings of the month and the Attachment storage. On a site with many visitors, turn off what you do not need with the Embed options:
+
+- `narratedRecording: false` stops offering the [narrated Recording](/docs/widget/narrated-recording#turning-it-off);
+- `captureRecording: false` stops the automatic [Recording](/docs/widget/recording#turning-it-off) of the last minute.
+
+They apply to everyone on the site, invited Reviewers included.
+
+## Plans
+
+| Plan                                       | Open origins per Project |
+| ------------------------------------------ | ------------------------ |
+| Free                                       | None                     |
+| Pro                                        | 3                        |
+| Agency                                     | 10                       |
+| [Self-hosted instance](/docs/self-hosting) | No ceiling               |
+
+Moving to Free keeps the list and suspends it: nothing is open until you are back on a paid Plan.
+
+On a self-hosted instance, the proxy must set the client's address for the limits per address to work: see [Self-hosting](/docs/self-hosting#the-clients-address).

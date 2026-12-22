@@ -38,7 +38,7 @@ const pageUrl = `${APP_URL}/alternatives/userback`;
 const title = `Userback alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Userback starts at ${formatPrice(userbackTeam)}/mo for ${userbackTeam.seats} seats and has no self-hosted option. ${toolCount} alternatives compared on price, free plan and self-hosting, one at $0.`;
 const datePublished = "2026-12-02T00:00:00.000Z";
-const dateModified = "2026-12-04T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Userback";
 
 const reasonsToLeave = [

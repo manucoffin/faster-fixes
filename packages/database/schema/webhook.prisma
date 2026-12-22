@@ -25,12 +25,23 @@ model WebhookEndpoint {
   coversAllProjects Boolean                  @default(false)
   projects          WebhookEndpointProject[]
 
-  // Disabled when `disabledAt` is set. `disabledCause` is "member" or
-  // "faster_fixes"; the User is kept for information only.
-  disabledAt    DateTime?
-  disabledCause String?
-  disabledById  String?
-  disabledBy    User?     @relation("WebhookEndpointDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+  // The shape of the body it receives, fixed for the endpoint's life: every
+  // new endpoint is version 2, rows created earlier keep version 1. Version 1
+  // ends with REST API v1 (ADR-0035): while `API_V1_ENABLED` is off, a version
+  // 1 endpoint is disabled and cannot be enabled.
+  payloadVersion Int @default(2)
+
+  // Disabled when `disabledAt` is set. `disabledCause` is "member" (on
+  // purpose, by a Member or an API token) or "faster_fixes". Who did it is
+  // kept for information only: the User, or the API token with a copy of its
+  // name taken when it acted, so the page stays readable once it is deleted.
+  disabledAt          DateTime?
+  disabledCause       String?
+  disabledById        String?
+  disabledBy          User?       @relation("WebhookEndpointDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+  disabledByTokenId   String?
+  disabledByToken     AgentToken? @relation("WebhookEndpointDisabledByToken", fields: [disabledByTokenId], references: [id], onDelete: SetNull)
+  disabledByTokenName String?
 
   // Health: written by delivery, reset by enabling. The start of the current
   // failure streak, null while the last Delivery succeeded, and whether the
@@ -46,6 +57,7 @@ model WebhookEndpoint {
   deliveries     WebhookDelivery[]
 
   @@index([organizationId])
+  @@index([disabledByTokenId])
   @@map("webhook_endpoint")
 }
 
@@ -82,8 +94,8 @@ model WebhookSigningSecret {
 }
 
 // Something that happened to a Feedback, published to the endpoints covering
-// it at that moment. Its Project and Feedback references survive as null; the
-// payload snapshot is removed with the Feedback or its Project.
+// it at that moment. Its Project and Feedback references survive as null; its
+// snapshots are removed with the Feedback or its Project.
 model WebhookEvent {
   id        String   @id @default(uuid())
   createdAt DateTime @default(now())
@@ -100,8 +112,8 @@ model WebhookEvent {
   feedbackId     String?
   feedback       Feedback?    @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
 
-  // The request body every Attempt sends, fixed when the event happened.
-  payload Json?
+  // One per Payload version a matching endpoint needed when it was published.
+  snapshots WebhookEventSnapshot[]
 
   deliveries WebhookDelivery[]
 
@@ -109,6 +121,18 @@ model WebhookEvent {
   @@index([feedbackId])
   @@index([projectId])
   @@map("webhook_event")
+}
+
+// The request body every Attempt to an endpoint of that Payload version sends,
+// fixed when the event happened. Removing the row is how a payload is deleted.
+model WebhookEventSnapshot {
+  webhookEventId String
+  webhookEvent   WebhookEvent @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+  payloadVersion Int
+  payload        Json
+
+  @@id([webhookEventId, payloadVersion])
+  @@map("webhook_event_snapshot")
 }
 
 // One Webhook event to one endpoint. The URL is not stored: each Attempt reads

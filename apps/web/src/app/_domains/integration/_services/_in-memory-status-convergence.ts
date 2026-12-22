@@ -1,11 +1,18 @@
-import type { FeedbackStatus } from "@/app/_domains/feedback";
+import {
+  type FeedbackStatus,
+  readFixedActorName,
+  toResolutionNoticeOnStatusChange,
+} from "@/app/_domains/feedback";
 import type {
   IssueLinkUpdate,
   IssueReference,
   MirroredIssueLink,
+  ReviewerNotificationRequest,
   StatusChangedEventData,
+  StatusActor,
   StatusConvergence,
 } from "./update-status";
+import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
 
 /** A stored Issue link: its Feedback's Status is read from the Feedback. */
 export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
@@ -15,16 +22,36 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
 /**
  * Status convergence over a map of Feedback Statuses, for tests: `statuses`
  * holds what was written, `issueLinks` the Issue link updates recorded with
- * it, `links` the stored Issue links, and `events` what was emitted.
+ * it, `links` the stored Issue links, `actors` the Actor each write received,
+ * `activityEntries` the Activity entries recorded with each write,
+ * `detachedLinks` the Issue links detached, `resolutionNotices` the Feedback
+ * whose resolution notice is pending, `events` what was emitted and
+ * `notificationRequests` the Reviewer notification windows opened. Every
+ * Feedback's Reviewer is `reviewer_1` unless `reviewerIds` names another.
+ * A Member or a token is named by `actorNames`, keyed by its id, or by its id.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
   initialLinks: InMemoryIssueLink[] = [],
+  {
+    reviewerIds = {},
+    actorNames = {},
+  }: {
+    reviewerIds?: Record<string, string>;
+    actorNames?: Record<string, string>;
+  } = {},
 ) {
   const statuses = new Map(Object.entries(initial));
+  const resolutionNotices = new Set<string>();
+  const notificationRequests: ReviewerNotificationRequest[] = [];
   const links = new Map(initialLinks.map((link) => [link.id, { ...link }]));
   const issueLinks: IssueLinkUpdate[] = [];
   const events: StatusChangedEventData[] = [];
+  const actors: StatusActor[] = [];
+  const detachedLinks: Pick<MirroredIssueLink, "tracker" | "id">[] = [];
+  const activityEntries: (ReturnType<typeof toStatusChangedEntries>[number] & {
+    actor: StatusActor;
+  })[] = [];
 
   function recordIssueLink({ tracker, id, data }: IssueLinkUpdate) {
     const stored = links.get(id);
@@ -32,6 +59,12 @@ export function inMemoryStatusConvergence(
     const { mirroredStatus, ...issueState } = data;
     stored.mirroredStatus = mirroredStatus;
     stored.issueState = issueState;
+  }
+
+  function readActorName(actor: StatusActor) {
+    if (actor.kind === "tracker") return readFixedActorName(actor);
+    const id = actor.kind === "user" ? actor.userId : actor.apiTokenId;
+    return actorNames[id] ?? id;
   }
 
   function withFeedbackStatus(
@@ -45,15 +78,47 @@ export function inMemoryStatusConvergence(
 
   const convergence: StatusConvergence = {
     store: {
-      writeStatuses({ feedbackIds, status, from, issueLink }) {
+      writeStatuses({
+        feedbackIds,
+        status,
+        from,
+        issueLink,
+        actor,
+        announceResolution,
+      }) {
+        actors.push(actor);
         const written = [...new Set(feedbackIds)].flatMap((id) => {
           const previousStatus = statuses.get(id);
           if (!previousStatus || (from && !from.includes(previousStatus))) {
             return [];
           }
-          return [{ id, previousStatus }];
+          return [
+            {
+              id,
+              previousStatus,
+              reviewerId: reviewerIds[id] ?? "reviewer_1",
+              actorName: readActorName(actor),
+            },
+          ];
         });
-        for (const { id } of written) statuses.set(id, status);
+        for (const { id, previousStatus } of written) {
+          statuses.set(id, status);
+          const mark = toResolutionNoticeOnStatusChange(
+            previousStatus,
+            status,
+            announceResolution,
+          );
+          if (mark.resolutionNoticePending === true) resolutionNotices.add(id);
+          if (mark.resolutionNoticePending === false) {
+            resolutionNotices.delete(id);
+          }
+        }
+        activityEntries.push(
+          ...toStatusChangedEntries(written, status).map((entry) => ({
+            ...entry,
+            actor,
+          })),
+        );
         if (issueLink) {
           issueLinks.push(issueLink);
           recordIssueLink(issueLink);
@@ -91,14 +156,28 @@ export function inMemoryStatusConvergence(
         return Promise.resolve();
       },
       detachIssueLink(link) {
-        links.delete(link.id);
+        if (links.delete(link.id)) detachedLinks.push(link);
         return Promise.resolve();
       },
     },
     sendEvents(sent) {
       events.push(...sent);
     },
+    requestReviewerNotifications(requests) {
+      notificationRequests.push(...requests);
+    },
   };
 
-  return { ...convergence, statuses, issueLinks, links, events };
+  return {
+    ...convergence,
+    statuses,
+    issueLinks,
+    links,
+    events,
+    actors,
+    activityEntries,
+    detachedLinks,
+    resolutionNotices,
+    notificationRequests,
+  };
 }

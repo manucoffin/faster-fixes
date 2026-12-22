@@ -1,0 +1,795 @@
+---
+title: Events
+description: The JSON body your endpoint receives for each Webhook event type in Payload version 2, with full examples and every field.
+---
+
+Each request is a `POST` with a JSON body carrying one Webhook event. This page describes **Payload version 2**, which every endpoint created today receives: the Feedback exactly as [API v2](/docs/api-reference/overview) returns it, in an envelope that names who acted.
+
+An endpoint marked **Version 1** in the dashboard receives the earlier format, described in [Payload version 1](/docs/webhooks/payload-version-1).
+
+<Callout title="A payload carries what the team keeps internal">
+
+`comment.created` publishes Internal notes as well as Replies, and every Feedback carries its assignee, Labels, Priority and due date. Pointing an endpoint at a client's server sends them all there: choose its Webhook event types and Projects with that in mind.
+
+</Callout>
+
+## Envelope
+
+| Field          | Type       | Description                                                                                                  |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `id`           | `string`   | Starts with `evt_`, otherwise opaque. The same on every retry and redelivery: deduplicate on it              |
+| `type`         | `string`   | One of the [Webhook event types](#event-types)                                                               |
+| `created_at`   | `string`   | When it happened, as an ISO 8601 date. Not when the request was sent                                         |
+| `organization` | `object`   | `{ id }` of the Organization                                                                                 |
+| `project`      | `object`   | `{ id, name }` of the Project. `id` works wherever [API v2](/docs/api-reference/overview) takes a Project id |
+| `actor`        | `object`   | Who acted, see [Actor](#actor)                                                                               |
+| `data`         | `object`   | The Feedback, and what the type adds to it, see [Event types](#event-types)                                  |
+| `omitted`      | `string[]` | Fields removed to fit the [size limit](#size-limit). Almost always empty                                     |
+
+Every key is always present: a value that does not apply is `null`.
+
+## Actor
+
+`actor` is the `Actor` of API v2, the one that writes a Comment's `author`. Its `type` says who acted, and names are those at the time of the change:
+
+| `type`     | Acted                                                                                                                                                             | Carries                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `reviewer` | The Feedback's Reviewer, in the Widget or on a Video                                                                                                              | `reviewer: { id, name }`                          |
+| `user`     | A Member, in the dashboard or through an MCP connection                                                                                                           | `user: { id, name }`, `client`                    |
+| `api`      | A caller of API v2 or of the [MCP server](/docs/mcp/tools), by the token it used                                                                                  | `token: { id, name }`                             |
+| `tracker`  | A two-way synced [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello) | `tracker`: `github`, `linear`, `jira` or `trello` |
+| `system`   | Faster Fixes itself                                                                                                                                               | Nothing more                                      |
+
+An `id` is `null` once its record is gone; `name` then keeps the name of that time.
+
+`client` is the MCP client a Member acted through with an [MCP connection](/docs/concepts/mcp-connections), such as `{ "name": "Claude Code" }`, and `null` for a change made in the dashboard. It keeps the name of that time. Payload version 1 does not carry it.
+
+A receiver that also writes through the API ignores its own changes by comparing `actor.token.id` with the `id` that [`GET /token`](/docs/api-reference/v2/token/get-token) returns for its token. Changes made through any other token still reach it. See [Write a receiver](/docs/webhooks/overview#write-a-receiver).
+
+## Event types
+
+| Type                      | Sent when                                                                           | `data`                        |
+| ------------------------- | ----------------------------------------------------------------------------------- | ----------------------------- |
+| `feedback.created`        | A Feedback is submitted                                                             | `feedback`                    |
+| `feedback.status_changed` | A Feedback's Status becomes another one                                             | `feedback`, `previous_status` |
+| `feedback.updated`        | The team triages a Feedback, a Reviewer edits its Description, or "No reply needed" | `feedback`, `changes`         |
+| `comment.created`         | Anyone posts a Comment on a Feedback, Reply or Internal note                        | `comment`, `feedback`         |
+
+Every type covers a Feedback left on a page and one left on a Video. An endpoint receives only the types it was registered for.
+
+### `feedback.created`
+
+- Sent once per Feedback, naming its Reviewer, or the token for a Feedback created with [`POST /feedbacks`](/docs/api-reference/v2/feedback/create-feedback).
+- Waits up to 30 seconds for a Recording and up to 2 minutes for a transcript, then is sent as is. It is never completed later: read the rest with [Get a feedback](/docs/api-reference/v2/feedback/get-feedback).
+- Carries the triage fields given at creation. They publish no `feedback.updated`.
+
+### `feedback.status_changed`
+
+- Sent whoever changed the Status. Never sent when the Status does not change.
+- `data.feedback.status` is the new Status and `data.previous_status` the one before, even if the Feedback has changed again since.
+
+### `feedback.updated`
+
+`data.changes` holds only the keys that changed:
+
+| Key              | Value                                                                       |
+| ---------------- | --------------------------------------------------------------------------- |
+| `assignee`       | `{ from, to }`, Member ids or `null`                                        |
+| `priority`       | `{ from, to }`, `urgent`, `high`, `medium`, `low` or `null`                 |
+| `due_date`       | `{ from, to }`, `YYYY-MM-DD` or `null`                                      |
+| `labels`         | `{ added, removed }`, lists of Label ids                                    |
+| `description`    | `true`: the Reviewer rewrote the Description, which `data.feedback` carries |
+| `awaiting_reply` | `{ from: true, to: false }`: a Member chose "No reply needed"               |
+
+- One request is one event: a [`PATCH`](/docs/api-reference/v2/feedback/update-feedback) that changes the Priority, the Labels and Awaiting reply publishes one `feedback.updated` naming the three.
+- A request that also changes the Status publishes `feedback.status_changed` as well, so a receiver of only one of the two types misses nothing.
+- The fields in `changes` carry in `data.feedback` the values the change set, even if the Feedback has changed again since.
+- Ignore a key of `changes` you do not know.
+
+### `comment.created`
+
+- Sent for every Comment once it is stored: a Member's, a token's or the Reviewer's, Reply or Internal note. `data.comment.visibility` tells them apart: `reviewer` for a Reply, `internal` for an Internal note.
+- Sent at once, without waiting for the emails to the Reviewer, and even for a Reply posted with `notify: false`.
+- `data.comment` is the Comment as [Get a comment](/docs/api-reference/v2/comments/get-comment) returns it, and `data.feedback` the whole Feedback. When the Reviewer answers, `data.feedback.awaiting_reply` is `true`.
+
+### What publishes nothing
+
+- A write that sets a value the Feedback already has.
+- An [import](/docs/api-reference/v2/feedback/create-feedback-batch).
+- A Comment edited or deleted, and a Comment deleted before its event was published.
+- A Feedback deleted, with its Reviewer or its Project.
+- A Label deleted or renamed, and a Member who leaves the Organization and is unassigned.
+- The order of a Feedback on the board, an Issue linked in a Tracker, and a Screenshot, Recording or Attachment removed.
+- Awaiting reply starting or ending by itself, as when the team replies or the Feedback is resolved.
+
+### Order
+
+Order is not guaranteed. `feedback.created` waits for its Recording, so a `comment.created`, `feedback.updated` or `feedback.status_changed` about the same Feedback can arrive before it. Use `created_at`, or read the Feedback through [Get a feedback](/docs/api-reference/v2/feedback/get-feedback).
+
+## Examples
+
+<Tabs items={["Page feedback", "Video feedback", "Status changed", "Updated", "Comment created"]}>
+<Tab value="Page feedback">
+
+A Reviewer clicked an element and wrote a note, with a file. The Feedback has an automatic [Recording](/docs/widget/recording).
+
+```json
+{
+  "id": "evt_3f9a1c7e5b2d48f6a0c9e1b7d4f2a8c6",
+  "type": "feedback.created",
+  "created_at": "2026-12-16T09:12:34.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "reviewer",
+    "reviewer": {
+      "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+      "name": "Sarah"
+    }
+  },
+  "data": {
+    "feedback": {
+      "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "status": "new",
+      "description": "The Subscribe button does nothing when clicked.",
+      "project": {
+        "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+        "name": "Acme website"
+      },
+      "reviewer": {
+        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+        "name": "Sarah"
+      },
+      "video_id": null,
+      "page_url": "https://acme.com/pricing",
+      "selection": null,
+      "selector": "#pricing > .plan-pro > button",
+      "click_x": 64,
+      "click_y": 18,
+      "viewport_width": 1440,
+      "viewport_height": 900,
+      "browser_name": "Chrome",
+      "browser_version": "142",
+      "os": "macOS",
+      "screenshot_url": "https://…/shot.png?X-Amz-Expires=604800&…",
+      "metadata": {
+        "elementDescription": "button \"Subscribe\""
+      },
+      "diagnostic_trail": {
+        "console": [
+          {
+            "level": "error",
+            "message": "TypeError: Cannot read properties of undefined (reading 'id')",
+            "occurred_at": "2026-12-16T09:12:31.000Z",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "method": "POST",
+            "url": "https://acme.com/api/subscribe",
+            "status": 500,
+            "duration_ms": 182,
+            "occurred_at": "2026-12-16T09:12:30.800Z"
+          }
+        ],
+        "left_out": null
+      },
+      "custom_metadata": {
+        "userId": "user_42",
+        "release": "2.4.1"
+      },
+      "recording": {
+        "form": "automatic",
+        "duration_ms": 42300,
+        "readable": true,
+        "started_at": "2026-12-16T09:11:50.700Z",
+        "ended_at": "2026-12-16T09:12:33.000Z",
+        "steps": [
+          {
+            "type": "click",
+            "occurred_at": "2026-12-16T09:12:29.000Z",
+            "offset_ms": -4000,
+            "label": "Subscribe",
+            "selector": "#pricing > .plan-pro > button",
+            "detail": null,
+            "gap_ms": null
+          }
+        ],
+        "url": null,
+        "transcript": null
+      },
+      "attachments": [
+        {
+          "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+          "filename": "steps.pdf",
+          "content_type": "application/pdf",
+          "size": 182044,
+          "status": "ready",
+          "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+          "comment_id": null,
+          "url": null,
+          "url_expires_at": null,
+          "created_at": "2026-12-16T09:12:20.000Z",
+          "updated_at": "2026-12-16T09:12:22.000Z"
+        }
+      ],
+      "assignee": null,
+      "labels": [],
+      "priority": null,
+      "due_date": null,
+      "awaiting_reply": false,
+      "awaiting_reply_since": null,
+      "feedback_link": null,
+      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "created_at": "2026-12-16T09:12:33.000Z",
+      "updated_at": "2026-12-16T09:12:33.000Z"
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Video feedback">
+
+A Reviewer marked a point on a Video frame. There is no page context and no Recording, so `page_url`, `metadata`, `diagnostic_trail`, `custom_metadata` and `recording` are `null`.
+
+```json
+{
+  "id": "evt_8d2b6f0a4c1e49a7b3f5d9c2e6a0b4f1",
+  "type": "feedback.created",
+  "created_at": "2026-12-16T09:20:05.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "reviewer",
+    "reviewer": {
+      "id": "6f8a0c2e-4b6d-4f8a-a0c2-e4b6d8f0a2c4",
+      "name": "Curious Otter"
+    }
+  },
+  "data": {
+    "feedback": {
+      "id": "7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d",
+      "status": "new",
+      "description": "The logo jumps when the menu opens.",
+      "project": {
+        "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+        "name": "Acme website"
+      },
+      "reviewer": {
+        "id": "6f8a0c2e-4b6d-4f8a-a0c2-e4b6d8f0a2c4",
+        "name": "Curious Otter"
+      },
+      "video_id": "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
+      "page_url": null,
+      "selection": {
+        "start_ms": 12340,
+        "end_ms": null,
+        "point": {
+          "x": 0.42,
+          "y": 0.61
+        },
+        "area": null
+      },
+      "selector": null,
+      "click_x": null,
+      "click_y": null,
+      "viewport_width": null,
+      "viewport_height": null,
+      "browser_name": "Chrome",
+      "browser_version": "142",
+      "os": "macOS",
+      "screenshot_url": "https://…/frame.jpg?X-Amz-Expires=604800&…",
+      "metadata": null,
+      "diagnostic_trail": null,
+      "custom_metadata": null,
+      "recording": null,
+      "attachments": [],
+      "assignee": null,
+      "labels": [],
+      "priority": null,
+      "due_date": null,
+      "awaiting_reply": false,
+      "awaiting_reply_since": null,
+      "feedback_link": null,
+      "dashboard_url": "https://www.faster-fixes.com/videos/d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23?feedbackId=7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d",
+      "created_at": "2026-12-16T09:20:05.000Z",
+      "updated_at": "2026-12-16T09:20:05.000Z"
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Status changed">
+
+An API token resolved a [narrated Recording](/docs/widget/narrated-recording). It has no Selection or Screenshot.
+
+```json
+{
+  "id": "evt_c7e1a9f3b5d24086a2c4e6f8b0d1a3c5",
+  "type": "feedback.status_changed",
+  "created_at": "2026-12-16T14:40:00.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "api",
+    "token": {
+      "id": "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
+      "name": "Release bot"
+    }
+  },
+  "data": {
+    "feedback": {
+      "id": "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+      "status": "resolved",
+      "description": "",
+      "project": {
+        "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+        "name": "Acme website"
+      },
+      "reviewer": {
+        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+        "name": "Sarah"
+      },
+      "video_id": null,
+      "page_url": "https://acme.com/checkout",
+      "selection": null,
+      "selector": null,
+      "click_x": null,
+      "click_y": null,
+      "viewport_width": 1440,
+      "viewport_height": 900,
+      "browser_name": "Safari",
+      "browser_version": "18.1",
+      "os": "macOS",
+      "screenshot_url": null,
+      "metadata": {},
+      "diagnostic_trail": null,
+      "custom_metadata": {
+        "userId": "user_42"
+      },
+      "recording": {
+        "form": "narrated",
+        "duration_ms": 108000,
+        "readable": true,
+        "started_at": "2026-12-15T10:00:23.000Z",
+        "ended_at": "2026-12-15T10:02:11.000Z",
+        "steps": [
+          {
+            "type": "click",
+            "occurred_at": "2026-12-15T10:01:40.000Z",
+            "offset_ms": -31000,
+            "label": "Apply coupon",
+            "selector": "#coupon > button",
+            "detail": null,
+            "gap_ms": null
+          }
+        ],
+        "url": null,
+        "transcript": {
+          "state": "ready",
+          "language": "en",
+          "sentences": [
+            {
+              "text": "The total is wrong after I add a coupon.",
+              "started_at": "2026-12-15T10:01:42.400Z",
+              "ended_at": "2026-12-15T10:01:45.100Z"
+            }
+          ]
+        }
+      },
+      "attachments": [],
+      "assignee": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      "labels": ["4b6d8f0a-2c4e-4a6c-8e0a-2c4e6a8b0d1f"],
+      "priority": "high",
+      "due_date": "2026-12-18",
+      "awaiting_reply": false,
+      "awaiting_reply_since": null,
+      "feedback_link": null,
+      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+      "created_at": "2026-12-15T10:02:11.000Z",
+      "updated_at": "2026-12-16T14:40:00.000Z"
+    },
+    "previous_status": "in_progress"
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Updated">
+
+A Member raised the Priority and added a Label in one change.
+
+```json
+{
+  "id": "evt_a4c6e8f0b2d14a6c8e0f2b4d6a8c0e2f",
+  "type": "feedback.updated",
+  "created_at": "2026-12-16T11:05:00.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "user",
+    "user": {
+      "id": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      "name": "Alex"
+    },
+    "client": null
+  },
+  "data": {
+    "feedback": {
+      "id": "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+      "status": "in_progress",
+      "description": "",
+      "project": {
+        "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+        "name": "Acme website"
+      },
+      "reviewer": {
+        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+        "name": "Sarah"
+      },
+      "video_id": null,
+      "page_url": "https://acme.com/checkout",
+      "selection": null,
+      "selector": null,
+      "click_x": null,
+      "click_y": null,
+      "viewport_width": 1440,
+      "viewport_height": 900,
+      "browser_name": "Safari",
+      "browser_version": "18.1",
+      "os": "macOS",
+      "screenshot_url": null,
+      "metadata": {},
+      "diagnostic_trail": null,
+      "custom_metadata": {
+        "userId": "user_42"
+      },
+      "recording": {
+        "form": "narrated",
+        "duration_ms": 108000,
+        "readable": true,
+        "started_at": "2026-12-15T10:00:23.000Z",
+        "ended_at": "2026-12-15T10:02:11.000Z",
+        "steps": [
+          {
+            "type": "click",
+            "occurred_at": "2026-12-15T10:01:40.000Z",
+            "offset_ms": -31000,
+            "label": "Apply coupon",
+            "selector": "#coupon > button",
+            "detail": null,
+            "gap_ms": null
+          }
+        ],
+        "url": null,
+        "transcript": {
+          "state": "ready",
+          "language": "en",
+          "sentences": [
+            {
+              "text": "The total is wrong after I add a coupon.",
+              "started_at": "2026-12-15T10:01:42.400Z",
+              "ended_at": "2026-12-15T10:01:45.100Z"
+            }
+          ]
+        }
+      },
+      "attachments": [],
+      "assignee": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      "labels": [
+        "4b6d8f0a-2c4e-4a6c-8e0a-2c4e6a8b0d1f",
+        "5c7e9a1b-3d5f-4b7d-9f1b-3d5f7a9c1e2a"
+      ],
+      "priority": "urgent",
+      "due_date": "2026-12-18",
+      "awaiting_reply": false,
+      "awaiting_reply_since": null,
+      "feedback_link": null,
+      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
+      "created_at": "2026-12-15T10:02:11.000Z",
+      "updated_at": "2026-12-16T14:40:00.000Z"
+    },
+    "changes": {
+      "priority": {
+        "from": "high",
+        "to": "urgent"
+      },
+      "labels": {
+        "added": ["5c7e9a1b-3d5f-4b7d-9f1b-3d5f7a9c1e2a"],
+        "removed": []
+      }
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+<Tab value="Comment created">
+
+The Reviewer answered with a screenshot. The Feedback is now Awaiting reply.
+
+```json
+{
+  "id": "evt_e2a4c6b8d0f143a5c7e9b1d3f5a7c9e1",
+  "type": "comment.created",
+  "created_at": "2026-12-16T11:30:00.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "reviewer",
+    "reviewer": {
+      "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+      "name": "Sarah"
+    }
+  },
+  "data": {
+    "comment": {
+      "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+      "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "visibility": "reviewer",
+      "body": "It still fails after a refresh. The console shows the same error.",
+      "author": {
+        "type": "reviewer",
+        "reviewer": {
+          "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+          "name": "Sarah"
+        }
+      },
+      "attachments": [
+        {
+          "id": "9c2e4a6b-8d0f-4c3e-a5b7-9d1f3a5c7e9b",
+          "filename": "console.png",
+          "content_type": "image/png",
+          "size": 48211,
+          "status": "ready",
+          "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+          "comment_id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+          "url": null,
+          "url_expires_at": null,
+          "created_at": "2026-12-16T11:29:40.000Z",
+          "updated_at": "2026-12-16T11:29:41.000Z"
+        }
+      ],
+      "edited_at": null,
+      "notified_at": null,
+      "created_at": "2026-12-16T11:30:00.000Z",
+      "updated_at": "2026-12-16T11:30:00.000Z"
+    },
+    "feedback": {
+      "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "status": "in_progress",
+      "description": "The Subscribe button does nothing when clicked.",
+      "project": {
+        "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+        "name": "Acme website"
+      },
+      "reviewer": {
+        "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+        "name": "Sarah"
+      },
+      "video_id": null,
+      "page_url": "https://acme.com/pricing",
+      "selection": null,
+      "selector": "#pricing > .plan-pro > button",
+      "click_x": 64,
+      "click_y": 18,
+      "viewport_width": 1440,
+      "viewport_height": 900,
+      "browser_name": "Chrome",
+      "browser_version": "142",
+      "os": "macOS",
+      "screenshot_url": "https://…/shot.png?X-Amz-Expires=604800&…",
+      "metadata": {
+        "elementDescription": "button \"Subscribe\""
+      },
+      "diagnostic_trail": {
+        "console": [
+          {
+            "level": "error",
+            "message": "TypeError: Cannot read properties of undefined (reading 'id')",
+            "occurred_at": "2026-12-16T09:12:31.000Z",
+            "count": 1
+          }
+        ],
+        "network": [
+          {
+            "method": "POST",
+            "url": "https://acme.com/api/subscribe",
+            "status": 500,
+            "duration_ms": 182,
+            "occurred_at": "2026-12-16T09:12:30.800Z"
+          }
+        ],
+        "left_out": null
+      },
+      "custom_metadata": {
+        "userId": "user_42",
+        "release": "2.4.1"
+      },
+      "recording": {
+        "form": "automatic",
+        "duration_ms": 42300,
+        "readable": true,
+        "started_at": "2026-12-16T09:11:50.700Z",
+        "ended_at": "2026-12-16T09:12:33.000Z",
+        "steps": [
+          {
+            "type": "click",
+            "occurred_at": "2026-12-16T09:12:29.000Z",
+            "offset_ms": -4000,
+            "label": "Subscribe",
+            "selector": "#pricing > .plan-pro > button",
+            "detail": null,
+            "gap_ms": null
+          }
+        ],
+        "url": null,
+        "transcript": null
+      },
+      "attachments": [
+        {
+          "id": "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
+          "filename": "steps.pdf",
+          "content_type": "application/pdf",
+          "size": 182044,
+          "status": "ready",
+          "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+          "comment_id": null,
+          "url": null,
+          "url_expires_at": null,
+          "created_at": "2026-12-16T09:12:20.000Z",
+          "updated_at": "2026-12-16T09:12:22.000Z"
+        }
+      ],
+      "assignee": "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e",
+      "labels": ["4b6d8f0a-2c4e-4a6c-8e0a-2c4e6a8b0d1f"],
+      "priority": "high",
+      "due_date": null,
+      "awaiting_reply": true,
+      "awaiting_reply_since": "2026-12-16T11:30:00.000Z",
+      "feedback_link": null,
+      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "created_at": "2026-12-16T09:12:33.000Z",
+      "updated_at": "2026-12-16T11:30:00.000Z"
+    }
+  },
+  "omitted": []
+}
+```
+
+</Tab>
+</Tabs>
+
+## The Feedback
+
+`data.feedback` is the Feedback as [Get a feedback](/docs/api-reference/v2/feedback/get-feedback) returns it, with the same keys and the same values but four, because a payload is stored and may be sent again for days:
+
+| Field                                               | In a payload                                                                                                                                 |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screenshot_url`                                    | Signed for 7 days from the event, never signed again: download it when you receive it                                                        |
+| `attachments[].url`, `attachments[].url_expires_at` | `null`. An Attachment is listed with its identity: [Get an attachment](/docs/api-reference/v2/attachments/get-attachment) gives a fresh link |
+| `recording.url`                                     | `null`. Get a feedback gives a fresh link                                                                                                    |
+| `feedback_link`                                     | Always `null`: the API returns this secret only to a token holding `comments:reply`                                                          |
+
+The Attachments of `data.comment` follow the same rule. `dashboard_url` opens the Feedback in the dashboard, for a Member who signs in.
+
+`metadata` and `custom_metadata` are free-form: their keys vary from one Feedback to the next.
+
+## Size limit
+
+A Webhook event weighs at most 1 MiB. Above that, whole fields of `data.feedback` are removed in this order until it fits:
+
+1. `diagnostic_trail`
+2. `metadata`
+3. `recording.transcript.sentences`
+4. everything but `id`, `status` and `dashboard_url`, named `feedback`
+
+On `comment.created`, the Comment is kept through all of them, then is left with its `id`, `feedback_id` and `visibility`, named `comment`. Each removal is named in `omitted`; once `feedback` is, it replaces the earlier names. Read the missing fields with [Get a feedback](/docs/api-reference/v2/feedback/get-feedback) or [Get a comment](/docs/api-reference/v2/comments/get-comment).
+
+```json
+{
+  "id": "evt_5b9d3f7a1c2e48b6a4d0f8e2c6b1a9d7",
+  "type": "comment.created",
+  "created_at": "2026-12-16T11:30:00.000Z",
+  "organization": {
+    "id": "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e"
+  },
+  "project": {
+    "id": "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
+    "name": "Acme website"
+  },
+  "actor": {
+    "type": "reviewer",
+    "reviewer": {
+      "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+      "name": "Sarah"
+    }
+  },
+  "data": {
+    "comment": {
+      "id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+      "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "visibility": "reviewer",
+      "body": "It still fails after a refresh. The console shows the same error.",
+      "author": {
+        "type": "reviewer",
+        "reviewer": {
+          "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e",
+          "name": "Sarah"
+        }
+      },
+      "attachments": [
+        {
+          "id": "9c2e4a6b-8d0f-4c3e-a5b7-9d1f3a5c7e9b",
+          "filename": "console.png",
+          "content_type": "image/png",
+          "size": 48211,
+          "status": "ready",
+          "feedback_id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+          "comment_id": "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
+          "url": null,
+          "url_expires_at": null,
+          "created_at": "2026-12-16T11:29:40.000Z",
+          "updated_at": "2026-12-16T11:29:41.000Z"
+        }
+      ],
+      "edited_at": null,
+      "notified_at": null,
+      "created_at": "2026-12-16T11:30:00.000Z",
+      "updated_at": "2026-12-16T11:30:00.000Z"
+    },
+    "feedback": {
+      "id": "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      "status": "in_progress",
+      "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d"
+    }
+  },
+  "omitted": ["feedback"]
+}
+```
+
+## Test events
+
+**Send test event**, in the dashboard or through [`testWebhookEndpoint`](/docs/api-reference/v2/webhook-endpoints/test-webhook-endpoint), sends one event of a type the endpoint is registered for, about a fictitious page Feedback:
+
+- Its `id` starts with `evt_test_`. Its Feedback, Project, Reviewer and Member ids are unknown to the API; only `organization.id` is real.
+- Every key carries a value of its real kind, `changes` of `feedback.updated` included, so a no-code tool learns every field it can map. Only `video_id` and `selection`, which belong to a Video, are `null`.
+- It is sent to a Disabled endpoint too.
+
+## Versioning
+
+- Payload version 2 only grows: a published key is never removed, renamed or retyped.
+- Ignore keys, `type`, `actor.type`, `status` and `changes` values you do not know.
+- Answer an unknown `type` with a `2xx`.

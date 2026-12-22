@@ -1,3 +1,4 @@
+import { toActivityEntryRow } from "@/app/_domains/feedback";
 import type { CreateVideoFeedbackInput } from "@/app/_domains/feedback/_services/create-video-feedback.schema";
 import { inngest } from "@/server/inngest";
 import { buildEvent, feedbackCreatedEvent } from "@/server/inngest/events";
@@ -12,6 +13,8 @@ type CreateVideoFeedbackServiceInput = {
   projectId: string;
   videoId: string;
   reviewerId: string;
+  /** Kept on the `feedback.created` Activity entry as its Actor's name. */
+  reviewerName: string;
   /** Set only when the page sent a Screenshot and its upload succeeded. */
   screenshotId?: string;
   data: CreateVideoFeedbackInput;
@@ -26,6 +29,7 @@ export async function createVideoFeedback({
   projectId,
   videoId,
   reviewerId,
+  reviewerName,
   screenshotId,
   data,
 }: CreateVideoFeedbackServiceInput) {
@@ -36,7 +40,8 @@ export async function createVideoFeedback({
       projectId,
       videoId,
       reviewerId,
-      comment: data.comment,
+      origin: "video",
+      description: data.comment,
       pageUrl: null,
       startMs: data.startMs,
       endMs: data.endMs,
@@ -50,6 +55,14 @@ export async function createVideoFeedback({
       viewportWidth: data.viewportWidth,
       viewportHeight: data.viewportHeight,
       screenshotId,
+      activityEntries: {
+        create: toActivityEntryRow(
+          "feedback.created",
+          { origin: "video" },
+          { kind: "reviewer", reviewerId },
+          reviewerName,
+        ),
+      },
     },
     select: reviewFeedbackSelect,
   });

@@ -1,0 +1,12 @@
+{
+  "title": "Webhooks",
+  "pages": [
+    "overview",
+    "events",
+    "payload-version-1",
+    "verify-signatures",
+    "manage-endpoints",
+    "no-code",
+    "troubleshooting"
+  ]
+}

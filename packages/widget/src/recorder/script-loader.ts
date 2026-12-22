@@ -1,3 +1,7 @@
+import {
+  createScriptModuleLoader,
+  packageFileUrl,
+} from "../script-module-loader.js";
 import type { LoadRecorder, RecorderModule } from "./contract.js";
 
 /** The recorder file's name in `dist`, next to the script. */
@@ -11,13 +15,11 @@ export const RECORDER_GLOBAL = "FasterFixesRecorder";
  * it, so the two can never be out of step while the script follows the major.
  */
 export function recorderFileUrl(version: string) {
-  return `https://cdn.jsdelivr.net/npm/@fasterfixes/widget@${version}/dist/${RECORDER_FILE_NAME}`;
+  return packageFileUrl(version, RECORDER_FILE_NAME);
 }
 
-function readRecorder(document: Document): RecorderModule | null {
-  const value = (document.defaultView as Record<string, unknown> | null)?.[
-    RECORDER_GLOBAL
-  ];
+function readRecorder(view: Record<string, unknown> | null) {
+  const value = view?.[RECORDER_GLOBAL];
   return typeof value === "object" &&
     value !== null &&
     "startRecording" in value &&
@@ -26,28 +28,11 @@ function readRecorder(document: Document): RecorderModule | null {
     : null;
 }
 
-/**
- * Loads the recorder file with a `<script>` element carrying the inserting
- * script's nonce, so a nonce-only policy lets it run. A dynamic `import()`
- * cannot carry one. The file is requested once per page session, even across
- * `init` calls, and a failure is never retried.
- */
+/** Loads the recorder file once per page session, see `createScriptModuleLoader`. */
 export function createScriptRecorderLoader(
   document: Document,
   src: string,
   nonce: string,
 ): LoadRecorder {
-  let pending: Promise<RecorderModule | null> | null = null;
-  return () => {
-    pending ??= new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = src;
-      script.async = true;
-      if (nonce) script.nonce = nonce;
-      script.addEventListener("load", () => resolve(readRecorder(document)));
-      script.addEventListener("error", () => resolve(null));
-      document.head.appendChild(script);
-    });
-    return pending;
-  };
+  return createScriptModuleLoader(document, src, nonce, readRecorder);
 }

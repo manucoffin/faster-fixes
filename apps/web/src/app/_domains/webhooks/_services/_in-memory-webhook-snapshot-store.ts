@@ -9,7 +9,8 @@ import type {
 type StoredEvent = {
   id: string;
   publicId: string;
-  payload: unknown;
+  /** The body of each Payload version, by version; a removed one is absent. */
+  snapshots: Partial<Record<number, unknown>>;
   feedbackId: string | null;
   projectId: string | null;
 };
@@ -48,7 +49,10 @@ export function inMemoryWebhookSnapshotStore({
   attempts?: StoredAttempt[];
 } = {}) {
   const state = {
-    events: events.map((event) => ({ ...event })),
+    events: events.map((event) => ({
+      ...event,
+      snapshots: { ...event.snapshots },
+    })),
     deliveries: deliveries.map((delivery) => ({ ...delivery })),
     attempts: attempts.map((attempt) => ({ ...attempt })),
   };
@@ -56,7 +60,7 @@ export function inMemoryWebhookSnapshotStore({
   const store: WebhookSnapshotStore = {
     clearWebhookEventPayloads(about) {
       for (const event of state.events) {
-        if (isAbout(event, about)) event.payload = null;
+        if (isAbout(event, about)) event.snapshots = {};
       }
       return Promise.resolve();
     },
@@ -102,8 +106,13 @@ export function inMemoryWebhookSnapshotStore({
     clearOrphanedWebhookEventPayloads() {
       let cleared = 0;
       for (const event of state.events) {
-        if (event.payload !== null && isWebhookEventPayloadDeleted(event)) {
-          event.payload = null;
+        const hasSnapshot = Object.keys(event.snapshots).length > 0;
+        // Any non-null payload: only the references decide here.
+        if (
+          hasSnapshot &&
+          isWebhookEventPayloadDeleted({ ...event, payload: {} })
+        ) {
+          event.snapshots = {};
           cleared += 1;
         }
       }

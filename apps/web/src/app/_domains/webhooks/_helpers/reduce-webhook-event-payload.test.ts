@@ -10,7 +10,7 @@ const LARGE = Math.ceil(CEILING * 0.6);
 const narratedFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "",
+  description: "",
   videoId: null,
   startMs: null,
   endMs: null,
@@ -65,7 +65,7 @@ function payloadWith({
   const payload = buildWebhookEventPayload({
     feedback: {
       ...narratedFeedback,
-      comment,
+      description: comment,
       transcript: {
         ...narratedFeedback.transcript,
         sentences:

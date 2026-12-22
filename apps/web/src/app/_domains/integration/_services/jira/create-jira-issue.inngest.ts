@@ -8,12 +8,14 @@ import { createJiraIssue as createIssue } from "./jira-rest-client";
 import { isJiraStatusCategoryMirroring } from "../../_helpers/jira/transition-mapping";
 import { getValidJiraAccessToken } from "./token-access";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
-import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
+import { createIssueLink } from "../create-issue-link";
+import { toIssueLinkActor } from "../../_helpers/to-issue-link-actor";
 import { jiraTrackerAdapter } from "./_jira-tracker-adapter";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
@@ -92,7 +94,7 @@ export const createJiraIssue = inngest.createFunction(
     const recording = await refreshIssueRecording(feedback);
 
     const description = formatIssueAdf({
-      comment: feedback.comment,
+      description: feedback.description,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -126,7 +128,7 @@ export const createJiraIssue = inngest.createFunction(
         jiraProjectId: link.jiraProjectId,
         issueTypeId: link.issueTypeId,
         summary: formatJiraSummary({
-          comment: feedback.comment,
+          description: feedback.description,
           recordingDurationMs: feedback.recordingDurationMs,
           firstSentence: readTitleFirstSentence(feedback.transcript),
         }),
@@ -151,18 +153,26 @@ export const createJiraIssue = inngest.createFunction(
       issue.statusCategory,
       status,
     );
-    await prisma.feedbackJiraIssueLink.create({
-      data: {
-        feedbackId: feedback.id,
-        projectJiraLinkId: link.id,
-        issueId: issue.id,
-        issueKey: issue.key,
-        issueUrl: `${installation.siteUrl}/browse/${issue.key}`,
-        issueStatusCategory: issue.statusCategory,
-        // A Feedback already Resolved or Archived gets an open issue, so the
-        // link starts pending (ADR-0025).
-        mirroredStatus: mirrored ? status : null,
+    await createIssueLink({
+      link: {
+        tracker: "jira",
+        data: {
+          feedbackId: feedback.id,
+          projectJiraLinkId: link.id,
+          issueId: issue.id,
+          issueKey: issue.key,
+          issueUrl: `${installation.siteUrl}/browse/${issue.key}`,
+          issueStatusCategory: issue.statusCategory,
+          // A Feedback already Resolved or Archived gets an open issue, so the
+          // link starts pending (ADR-0025).
+          mirroredStatus: mirrored ? status : null,
+        },
       },
+      actor: toIssueLinkActor(
+        event.name === "feedback/integration-issue-requested"
+          ? event.data.userId
+          : undefined,
+      ),
     });
 
     if (!mirrored) {

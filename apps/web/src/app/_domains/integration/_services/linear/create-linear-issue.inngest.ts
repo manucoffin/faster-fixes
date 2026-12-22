@@ -10,12 +10,14 @@ import { isLinearStateTypeMirroring } from "../../_helpers/linear/state-mapping"
 import { getValidLabelIds } from "./get-valid-label-ids";
 import { LinearRequestError } from "./linear-request-error";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
-import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
+import { createIssueLink } from "../create-issue-link";
+import { toIssueLinkActor } from "../../_helpers/to-issue-link-actor";
 import { linearTrackerAdapter } from "./_linear-tracker-adapter";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
@@ -104,13 +106,13 @@ export const createLinearIssue = inngest.createFunction(
     const recording = await refreshIssueRecording(feedback);
 
     const title = formatIssueTitle({
-      comment: feedback.comment,
+      description: feedback.description,
       recordingDurationMs: feedback.recordingDurationMs,
       firstSentence: readTitleFirstSentence(feedback.transcript),
     });
     const description = formatIssueBody({
       id: feedback.id,
-      comment: feedback.comment,
+      description: feedback.description,
       pageUrl: feedback.pageUrl,
       selector: feedback.selector,
       clickX: feedback.clickX,
@@ -164,8 +166,9 @@ export const createLinearIssue = inngest.createFunction(
     if (resolved.fellBack) healthUpdate.linkHealthIssue = "stale_default_state";
     else if (droppedCount > 0) healthUpdate.linkHealthIssue = "stale_label";
 
-    await prisma.$transaction([
-      prisma.feedbackLinearIssueLink.create({
+    await createIssueLink({
+      link: {
+        tracker: "linear",
         data: {
           feedbackId: feedback.id,
           projectLinearLinkId: link.id,
@@ -178,16 +181,19 @@ export const createLinearIssue = inngest.createFunction(
           // (ADR-0025).
           mirroredStatus: mirrored ? status : null,
         },
-      }),
-      ...(healthUpdate.linkHealthIssue
-        ? [
-            prisma.projectLinearLink.update({
-              where: { id: link.id },
-              data: healthUpdate,
-            }),
-          ]
-        : []),
-    ]);
+      },
+      actor: toIssueLinkActor(
+        event.name === "feedback/integration-issue-requested"
+          ? event.data.userId
+          : undefined,
+      ),
+    });
+    if (healthUpdate.linkHealthIssue) {
+      await prisma.projectLinearLink.update({
+        where: { id: link.id },
+        data: healthUpdate,
+      });
+    }
 
     if (!mirrored) {
       await convergeTracker(

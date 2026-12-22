@@ -1,11 +1,12 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import {
-  inboxFeedbackInclude,
-  toInboxFeedbackItem,
-} from "./_inbox-feedback-projection";
+  boardFeedbackSelect,
+  toBoardFeedbackItem,
+} from "./_board-feedback-projection";
 import type { ListFeedbackInput } from "./list-feedback.schema";
 
+/** The Feedback on the board: the Archived ones have their own paged list. */
 export async function listFeedback(
   { projectId, userId }: ListFeedbackInput & { userId: string },
   db: typeof prisma = prisma,
@@ -27,12 +28,12 @@ export async function listFeedback(
   }
 
   const feedback = await db.feedback.findMany({
-    where: { projectId },
+    where: { projectId, status: { not: "archived" } },
     orderBy: { createdAt: "desc" },
-    include: inboxFeedbackInclude,
+    select: boardFeedbackSelect,
   });
 
-  return Promise.all(feedback.map(toInboxFeedbackItem));
+  return feedback.map(toBoardFeedbackItem);
 }
 
 export type ListFeedbackOutput = Awaited<ReturnType<typeof listFeedback>>;

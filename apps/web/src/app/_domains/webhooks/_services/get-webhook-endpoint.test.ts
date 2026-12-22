@@ -8,6 +8,7 @@ import {
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { getWebhookEndpoint } from "./get-webhook-endpoint";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 const HOUR = 60 * 60 * 1000;
@@ -41,12 +42,14 @@ function read(
     endpointId = "endpoint_read",
     isConfigured = true,
     webhookOrganizations = ["org_1", "org_2"],
+    isApiV1Enabled = true,
   }: {
     endpoint?: StoredWebhookEndpoint;
     signingSecrets?: StoredSigningSecret[];
     endpointId?: string;
     isConfigured?: boolean;
     webhookOrganizations?: string[];
+    isApiV1Enabled?: boolean;
   } = {},
 ) {
   const { store } = inMemoryWebhookEndpointStore({
@@ -60,6 +63,7 @@ function read(
       store,
       now: () => NOW,
       isConfigured,
+      isApiV1Enabled,
       hasWebhooksFeature: async (organizationId) =>
         webhookOrganizations.includes(organizationId),
     },
@@ -111,6 +115,8 @@ describe("getWebhookEndpoint", () => {
       eventTypes: ["feedback.created"],
       coversAllProjects: false,
       projects: [{ id: "project_1", name: "Storefront" }],
+      createdAt: new Date("2026-12-01T09:00:00Z"),
+      updatedAt: new Date("2026-12-02T09:00:00Z"),
     });
 
     const result = await read("owner_1", { endpoint });
@@ -124,8 +130,13 @@ describe("getWebhookEndpoint", () => {
         kind: "projects",
         projects: [{ id: "project_1", name: "Storefront" }],
       },
+      payloadVersion: 1,
       health: { kind: "active" },
       disabled: null,
+      failingSince: null,
+      createdAt: new Date("2026-12-01T09:00:00Z"),
+      updatedAt: new Date("2026-12-02T09:00:00Z"),
+      canBeEnabled: true,
       signingSecret: { previousExpiresAt: null },
       isConfigured: true,
       hasWebhooksFeature: true,
@@ -160,8 +171,42 @@ describe("getWebhookEndpoint", () => {
     expect(result.disabled).toEqual({
       at: disabledAt,
       cause: "member",
+      reason: "member",
       byUserName: "Ada",
+      byTokenName: null,
     });
+  });
+
+  it("reads a version 1 endpoint Faster Fixes disabled as ended while v1 is off, and not enableable", async () => {
+    const endpoint = buildStoredWebhookEndpoint({
+      id: "endpoint_read",
+      payloadVersion: 1,
+      disabledAt: NOW,
+      disabledCause: "faster_fixes",
+    });
+
+    const off = await read("owner_1", { endpoint, isApiV1Enabled: false });
+    expect(off.disabled).toMatchObject({ reason: "payload_version_ended" });
+    expect(off.canBeEnabled).toBe(false);
+
+    const on = await read("owner_1", { endpoint, isApiV1Enabled: true });
+    expect(on.disabled).toMatchObject({ reason: "failures" });
+    expect(on.canBeEnabled).toBe(true);
+  });
+
+  it("keeps the failures reason for a version 2 endpoint while v1 is off", async () => {
+    const result = await read("owner_1", {
+      endpoint: buildStoredWebhookEndpoint({
+        id: "endpoint_read",
+        payloadVersion: 2,
+        disabledAt: NOW,
+        disabledCause: "faster_fixes",
+      }),
+      isApiV1Enabled: false,
+    });
+
+    expect(result.disabled).toMatchObject({ reason: "failures" });
+    expect(result.canBeEnabled).toBe(true);
   });
 
   it("reads a Faster Fixes cause, with no User", async () => {
@@ -176,6 +221,7 @@ describe("getWebhookEndpoint", () => {
     expect(result.disabled).toMatchObject({
       cause: "faster_fixes",
       byUserName: null,
+      byTokenName: null,
     });
   });
 
@@ -270,5 +316,53 @@ describe("getWebhookEndpoint", () => {
     const result = await read("owner_1", { isConfigured: false });
 
     expect(result.isConfigured).toBe(false);
+  });
+});
+
+describe("getWebhookEndpoint for an API token", () => {
+  function readAsToken(
+    apiToken: { organizationId: string; coversEveryProject: boolean },
+    endpoint = buildStoredWebhookEndpoint({ id: "endpoint_read" }),
+  ) {
+    const { store } = inMemoryWebhookEndpointStore({
+      members,
+      endpoints: [endpoint],
+    });
+    return getWebhookEndpoint(
+      {
+        endpointId: "endpoint_read",
+        apiToken: { id: "token_1", name: "Release bot", ...apiToken },
+      },
+      {
+        store,
+        now: () => NOW,
+        isConfigured: true,
+        isApiV1Enabled: true,
+        hasWebhooksFeature: async () => true,
+      },
+    );
+  }
+
+  it("lets a token of its Organization covering every Project read it", async () => {
+    const updatedAt = new Date("2026-12-03T08:00:00Z");
+
+    await expect(
+      readAsToken(
+        { organizationId: "org_1", coversEveryProject: true },
+        buildStoredWebhookEndpoint({ id: "endpoint_read", updatedAt }),
+      ),
+    ).resolves.toMatchObject({ id: "endpoint_read", updatedAt });
+  });
+
+  it("reads an endpoint of another Organization as not found", async () => {
+    await expect(
+      readAsToken({ organizationId: "org_2", coversEveryProject: true }),
+    ).rejects.toThrow(new NotFoundError("Endpoint not found."));
+  });
+
+  it("refuses a token restricted to some Projects", async () => {
+    await expect(
+      readAsToken({ organizationId: "org_1", coversEveryProject: false }),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
   });
 });

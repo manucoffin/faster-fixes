@@ -112,6 +112,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     projectId: video.projectId,
     videoId: video.id,
     reviewerId: reviewer.id,
+    reviewerName: reviewer.name,
     screenshotId,
     data: parsed.data,
   });

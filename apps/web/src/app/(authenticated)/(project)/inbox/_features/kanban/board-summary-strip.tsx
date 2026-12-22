@@ -20,7 +20,8 @@ export function BoardSummaryStrip({
   selectedIds,
   onToggleSelectAll,
 }: BoardSummaryStripProps) {
-  const summary = getBoardSummary(feedback, new Date());
+  const now = new Date();
+  const summary = getBoardSummary(feedback, now);
   const counts: Record<string, number> = {
     new: summary.newCount,
     in_progress: summary.inProgressCount,

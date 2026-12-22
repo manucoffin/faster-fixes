@@ -1,0 +1,67 @@
+---
+title: Headless Client
+description: Build your own feedback UI on top of the Faster Fixes core client.
+---
+
+To build your own feedback UI, use the core client directly:
+
+```package-install
+@fasterfixes/core
+```
+
+```ts
+import { FasterFixesClient } from "@fasterfixes/core";
+
+const client = new FasterFixesClient({
+  apiKey: "proj_your_project_id",
+  apiOrigin: "https://www.faster-fixes.com", // optional
+});
+```
+
+The core package provides the API client, selector generation utilities, and browser info helpers without any framework dependency. The client sends the requests of the [Widget API](/docs/api-reference/widget-api) for you.
+
+## Replies
+
+The client reads and posts the Replies of a Reviewer's own Feedback, so your interface can carry the [conversation](/docs/widget/conversation):
+
+```ts
+import { ApiError, REPLY_BODY_MAX_LENGTH } from "@fasterfixes/core";
+
+// Oldest first.
+const { replies } = await client.getReplies(feedbackId, reviewerToken);
+
+// A text of REPLY_BODY_MAX_LENGTH characters at most, the ids of uploaded
+// Attachments, or both.
+const reply = await client.createReply(
+  feedbackId,
+  { body: "It is still broken on mobile.", attachments: [attachment.id] },
+  reviewerToken,
+);
+```
+
+Upload each file first with `client.uploadAttachment`, up to five, then name their ids. Both methods reject with an `ApiError` carrying the HTTP `status`: `403` or `404` when the Feedback is not the Reviewer's own, `422` for an empty or too long Reply. `own` on each item of `getFeedback` tells which Feedback have a conversation for this Reviewer, and `conversationOffered` on `getConfig` whether the server has it. See [Read the Replies](/docs/api-reference/widget-api#read-the-replies) for the shapes.
+
+## Open origins
+
+On an [Open origin](/docs/concepts/open-origins), a visitor without a Reviewer token can give Feedback. The client asks and creates their Reviewer:
+
+```ts
+import { STORAGE_KEY_TOKEN } from "@fasterfixes/core";
+
+// Asked when the browser holds no token. Never rejects for a closed origin.
+const access = await client.getVisitorAccess();
+if (access.open) {
+  // With Shared review on, every Feedback of the project, each with own: false.
+  const { feedback } = await client.getFeedback(null, location.href);
+
+  // At the first Feedback: a token the browser makes, 24 random bytes in hex.
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const secret = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const { reviewer } = await client.createReviewer("Marie", secret);
+  localStorage.setItem(STORAGE_KEY_TOKEN, secret);
+}
+```
+
+`getVisitorAccess` resolves with `{ open: false }`, or with `open: true` and the config. Send the same secret again after a lost answer, and the same Reviewer comes back. Keep the secret only once `createReviewer` resolved, then pass it as the token of every other call. With a token, `getConfig` tells what it is worth on this origin in `reviewer`: `accepted`, `deactivated` or `unknown`, and gives `openOrigin` and, on an Open origin, `sharedReview`.
+
+`createReviewer` rejects with an `ApiError` of `status` `403` when the origin is no longer open, `422` for a bad name and `429` past a limit. On a client of your own that implements `FeedbackClient`, both methods are optional: without them, a browser with no token gets no Widget. See [Visitor access](/docs/api-reference/widget-api#visitor-access) for the shapes.

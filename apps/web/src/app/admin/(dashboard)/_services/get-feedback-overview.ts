@@ -40,8 +40,7 @@ export async function getFeedbackOverview({ now }: GetFeedbackOverviewInput) {
     countReceived(previousWindowStart, windowStart),
     countByStatus(FeedbackStatusEnum.enum.new),
     countByStatus(FeedbackStatusEnum.enum.resolved),
-    // Archived is stored as `closed` (see CONTEXT.md).
-    countByStatus(FeedbackStatusEnum.enum.closed),
+    countByStatus(FeedbackStatusEnum.enum.archived),
     // A Feedback with a `videoId` is a video Feedback, any other a page
     // Feedback left on a website (ADR-0020).
     prisma.feedback.count({

@@ -26,7 +26,7 @@ export function SlackSection({ projectId }: SlackSectionProps) {
           Slack integration is available on paid plans.
         </p>
         <Button className="w-fit" asChild>
-          <a href="/account/billing">Upgrade your plan</a>
+          <a href="/organization/billing">Upgrade your plan</a>
         </Button>
       </div>
     );
@@ -62,7 +62,8 @@ function SlackSectionInner({ orgId, projectId }: SlackSectionInnerProps) {
     Empty: (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          Connect Slack in organization settings to pick a channel.
+          Connect Slack on the organization&apos;s Integrations page to pick a
+          channel.
         </p>
         <Button variant="link" className="w-fit px-0" asChild>
           <a href="/integrations">Go to integrations</a>

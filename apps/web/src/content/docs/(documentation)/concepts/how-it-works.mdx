@@ -1,0 +1,51 @@
+---
+title: How It Works
+description: How a Feedback travels from your site to your dashboard, your coding agent and your tools.
+---
+
+Faster Fixes has three parts: the Widget on your site, the API that stores what it sends, and the places where you read and fix Feedback.
+
+## 1. The Widget captures
+
+The Widget shows to a Reviewer who opened their [Reviewer link](/docs/concepts/reviewer-tokens), and to every visitor of an [Open origin](/docs/concepts/open-origins). The Reviewer clicks an element or drags over an area of the page, writes a comment and submits.
+
+The Widget attaches the context a developer needs:
+
+- a Screenshot of the viewport;
+- the page URL and a DOM selector of the element or the area;
+- the React component tree, on development builds of React sites;
+- the browser, its version, the OS and the viewport;
+- the recent console logs and network requests, called the Diagnostic Trail;
+- a [Recording](/docs/widget/recording) of the last minute on the page, without typed values;
+- the [Custom metadata](/docs/widget/custom-metadata) your site declares, such as a user ID or a release version.
+
+## 2. The API stores and forwards
+
+The API accepts a Feedback only from an [Allowed origin](/docs/concepts/preview-and-staging-sites#where-the-widget-answers) of the Project, and with a Reviewer token unless the origin is open. It stores the Feedback, then sends it to what you connected:
+
+- an issue in [GitHub](/docs/integrations/github), [Linear](/docs/integrations/linear), [Jira](/docs/integrations/jira) or [Trello](/docs/integrations/trello);
+- a message in [Slack](/docs/integrations/slack);
+- a signed request to your own [Webhook endpoint](/docs/webhooks/overview).
+
+## 3. You read and fix
+
+- **Dashboard**: a board where the team reads, [triages](/docs/concepts/triage) and resolves Feedback, and [replies to the Reviewer](/docs/concepts/conversation).
+- **MCP server**: your AI coding agent lists the Feedback, reads one with its full context, fixes the code and marks it resolved. See [MCP setup](/docs/mcp/setup).
+- **API**: your own scripts and tools do the same over REST. See the [API reference](/docs/api-reference/overview).
+
+## Data flow
+
+```
+Reviewer clicks an element or drags over an area
+        ↓
+Widget captures the context
+        ↓
+API stores the Feedback
+        ↓
+    ┌───────────┬──────────────┬──────────────┐
+    ↓           ↓              ↓              ↓
+Dashboard   MCP server     Trackers       Webhooks
+    ↓           ↓          and Slack          ↓
+Developer   AI agent           ↓         Your server
+                          Your team
+```

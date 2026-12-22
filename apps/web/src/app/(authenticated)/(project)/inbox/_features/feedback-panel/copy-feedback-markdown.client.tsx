@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
+import { writeToClipboard } from "@/utils/clipboard/write-to-clipboard";
 
 type CopyFeedbackMarkdownProps = {
   projectId: string;
@@ -56,23 +57,4 @@ export function CopyFeedbackMarkdown({
       Copy markdown
     </Button>
   );
-}
-
-/**
- * Hands the clipboard a pending value so Safari keeps the click's user
- * activation while the document is fetched; `writeText` after an `await`
- * would be refused there.
- */
-async function writeToClipboard(text: Promise<string>) {
-  if (typeof ClipboardItem === "undefined") {
-    await navigator.clipboard.writeText(await text);
-    return;
-  }
-  await navigator.clipboard.write([
-    new ClipboardItem({
-      "text/plain": text.then(
-        (value) => new Blob([value], { type: "text/plain" }),
-      ),
-    }),
-  ]);
 }

@@ -13,7 +13,12 @@ function fakeDb(
   user: { id: string } | null,
   testimonials: { photoKey: string | null }[] = [],
 ) {
-  return {
+  const db = {
+    comment: { updateMany: vi.fn() },
+    activityEntry: {
+      updateMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     testimonial: {
       findMany: vi.fn(async ({ where }: { where: { userId: string } }) =>
         where.userId === user?.id
@@ -27,7 +32,9 @@ function fakeDb(
         .fn()
         .mockResolvedValue({ id: "user_1", email: "gone@example.com" }),
     },
-  } as unknown as NonNullable<Parameters<typeof deleteUser>[1]>;
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return db as unknown as NonNullable<Parameters<typeof deleteUser>[1]>;
 }
 
 describe("deleteUser", () => {
@@ -39,6 +46,21 @@ describe("deleteUser", () => {
     await expect(
       deleteUser({ userId: "absent" }, fakeDb(null)),
     ).rejects.toThrow(new NotFoundError("User not found"));
+  });
+
+  it('names the User "Deleted user" on their Comments and Activity entries before deleting them', async () => {
+    const db = fakeDb({ id: "user_1" });
+
+    await deleteUser({ userId: "user_1" }, db);
+
+    expect(db.comment.updateMany).toHaveBeenCalledWith({
+      where: { authorUserId: "user_1" },
+      data: { authorName: "Deleted user" },
+    });
+    expect(db.activityEntry.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: "user_1" },
+      data: { actorName: "Deleted user" },
+    });
   });
 
   it("returns the deleted identifiers", async () => {

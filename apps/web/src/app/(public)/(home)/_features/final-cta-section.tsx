@@ -1,4 +1,4 @@
-import { InstallPanel } from "@/app/(public)/_components/install-panel.client";
+import { InstallPanel } from "@/app/_domains/project/_components/install-panel.client";
 import { signupUrl } from "@/app/_constants/routes";
 import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon } from "lucide-react";

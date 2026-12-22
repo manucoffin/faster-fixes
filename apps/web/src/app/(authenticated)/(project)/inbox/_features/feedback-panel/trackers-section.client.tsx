@@ -1,12 +1,12 @@
 "use client";
 
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 import { GitHubIssueBadge } from "./github-issue-badge.client";
 import { JiraIssueBadge } from "./jira-issue-badge.client";
 import { LinearIssueBadge } from "./linear-issue-badge.client";
 import { TrelloCardBadge } from "./trello-card-badge.client";
 
-type FeedbackItem = ListFeedbackOutput[number];
+type FeedbackItem = GetFeedbackDetailOutput;
 
 type TrackersSectionProps = {
   feedbackId: string;

@@ -13,7 +13,7 @@ type FakeDb = NonNullable<Parameters<typeof deleteFeedbackRecording>[1]>;
 type FakeFeedback = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   screenshotId: string | null;
   diagnosticTrail: unknown;
   recordingId: string | null;
@@ -46,7 +46,7 @@ function fakeDb({
 }: {
   feedback: FakeFeedback | null;
   assets: FakeAsset[];
-  membership: { id: string } | null;
+  membership: { user: { name: string; email: string } } | null;
   segments?: FakeSegment[];
   transcripts?: FakeTranscript[];
 }) {
@@ -55,6 +55,7 @@ function fakeDb({
     assets: [...assets],
     segments: [...segments],
     transcripts: [...transcripts],
+    activityEntries: [] as Record<string, unknown>[],
   };
   const db = {
     feedback: {
@@ -104,6 +105,11 @@ function fakeDb({
       }),
     },
     member: { findFirst: vi.fn(async () => membership) },
+    activityEntry: {
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        rows.activityEntries.push(data);
+      }),
+    },
   };
   return { db: db as unknown as FakeDb, rows };
 }
@@ -111,7 +117,7 @@ function fakeDb({
 const withRecording: FakeFeedback = {
   id: "feedback_1",
   status: "new",
-  comment: "The menu closes too early",
+  description: "The menu closes too early",
   screenshotId: "screenshot_1",
   diagnosticTrail: { console: [], network: [] },
   recordingId: "recording_1",
@@ -136,7 +142,7 @@ const assets: FakeAsset[] = [
 
 const withNarratedRecording: FakeFeedback = {
   ...withRecording,
-  comment: "",
+  description: "",
   recordingForm: "narrated",
   recordingClientId: "client_1",
   languageHint: { languages: ["en-US"], documentLang: "en" },
@@ -174,8 +180,11 @@ function setUpNarrated(feedback: FakeFeedback = withNarratedRecording) {
   });
 }
 
-const member = { id: "member_1" };
-const input = { feedbackId: "feedback_1", userId: "user_1" };
+const member = { user: { name: "Sam Lee", email: "sam@example.test" } };
+const input = {
+  feedbackId: "feedback_1",
+  actor: { kind: "user" as const, userId: "user_1" },
+};
 
 describe("deleteFeedbackRecording", () => {
   beforeEach(() => {
@@ -212,9 +221,30 @@ describe("deleteFeedbackRecording", () => {
     });
   });
 
-  it("works on a closed Feedback", async () => {
+  it("records the removal with the Member who made it", async () => {
     const { db, rows } = fakeDb({
-      feedback: { ...withRecording, status: "closed" },
+      feedback: withRecording,
+      assets,
+      membership: member,
+    });
+
+    await deleteFeedbackRecording(input, db);
+
+    expect(rows.activityEntries).toEqual([
+      expect.objectContaining({
+        feedbackId: "feedback_1",
+        type: "feedback.recording_removed",
+        data: {},
+        actorKind: "user",
+        actorUserId: "user_1",
+        actorName: "Sam Lee",
+      }),
+    ]);
+  });
+
+  it("works on an archived Feedback", async () => {
+    const { db, rows } = fakeDb({
+      feedback: { ...withRecording, status: "archived" },
       assets,
       membership: member,
     });
@@ -222,7 +252,7 @@ describe("deleteFeedbackRecording", () => {
     await deleteFeedbackRecording(input, db);
 
     expect(rows.feedback?.recordingId).toBeNull();
-    expect(rows.feedback?.status).toBe("closed");
+    expect(rows.feedback?.status).toBe("archived");
   });
 
   it("still removes the Recording when storage fails", async () => {
@@ -276,6 +306,7 @@ describe("deleteFeedbackRecording", () => {
     );
     expect(rows.feedback).toEqual(withoutRecording);
     expect(rows.assets).toEqual(assets);
+    expect(rows.activityEntries).toEqual([]);
   });
 
   it("reports an unknown Feedback as not found", async () => {
@@ -389,16 +420,16 @@ describe("deleteFeedbackRecording", () => {
       ]);
     });
 
-    it("works on a closed Feedback", async () => {
+    it("works on an archived Feedback", async () => {
       const { db, rows } = setUpNarrated({
         ...withNarratedRecording,
-        status: "closed",
+        status: "archived",
       });
 
       await deleteFeedbackRecording(input, db);
 
       expect(rows.feedback?.recordingId).toBeNull();
-      expect(rows.feedback?.status).toBe("closed");
+      expect(rows.feedback?.status).toBe("archived");
     });
 
     it("refuses a caller who is not a Member and touches nothing", async () => {

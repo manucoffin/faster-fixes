@@ -14,7 +14,10 @@ WORKDIR /app
 
 FROM base AS build
 # The root `prepare` script installs Git hooks, which a build has no use for.
-ENV HUSKY=0
+# The default heap runs out once the API v2 app (Hono, its OpenAPI generator) is
+# in the build graph (ADR-0036).
+ENV HUSKY=0 \
+    NODE_OPTIONS=--max-old-space-size=4096
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 COPY . .
@@ -28,6 +31,8 @@ ARG NEXT_PUBLIC_FF_API_ORIGIN
 ARG NEXT_PUBLIC_STORAGE_BASE_URL
 ARG NEXT_PUBLIC_GITHUB_APP_NAME
 ARG STORAGE_BUCKET_NAME
+ARG UMAMI_SCRIPT_URL
+ARG UMAMI_WEBSITE_ID
 # `web...` also builds the workspace packages and the Prisma client, in dependency
 # order. The app directory is moved out so the runtime stage copies it once, with
 # its own owner.

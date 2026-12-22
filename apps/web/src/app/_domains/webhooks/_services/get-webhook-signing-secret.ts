@@ -1,4 +1,6 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
+import { getValidSigningSecrets } from "../_helpers/get-valid-signing-secrets";
+import type { WebhookManager } from "../_types/webhook-manager";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
 import type { GetWebhookSigningSecretInput } from "./get-webhook-signing-secret.schema";
@@ -12,25 +14,28 @@ import {
 
 type GetWebhookSigningSecretDependencies = {
   store: WebhookEndpointStore;
+  now: () => Date;
   cipher: SigningSecretCipher;
   isConfigured: boolean;
 };
 
 /**
  * The plain value of the endpoint's current Signing secret, the only read
- * that returns it after creation. Never the previous secret's value, during
- * an overlap. Reading, so allowed on a Plan without webhooks.
+ * that returns it after creation, for a Member or an API token, and when the
+ * previous secret expires during an overlap. Never the previous secret's
+ * value. Reading, so allowed on a Plan without webhooks.
  */
 export async function getWebhookSigningSecret(
-  { endpointId, userId }: GetWebhookSigningSecretInput & { userId: string },
+  { endpointId, ...manager }: GetWebhookSigningSecretInput & WebhookManager,
   {
     store = prismaWebhookEndpointStore(),
+    now = () => new Date(),
     cipher = signingSecretCipher,
     isConfigured = isWebhooksConfigured(),
   }: Partial<GetWebhookSigningSecretDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
-    { endpointId, userId },
+    { endpointId, ...manager },
     store,
   );
   requireWebhooksConfigured(isConfigured);
@@ -40,7 +45,16 @@ export async function getWebhookSigningSecret(
     throw new NotFoundError("Signing secret not found.");
   }
 
-  return { signingSecret: cipher.decrypt(secretEncrypted) };
+  const secrets = await store.listSigningSecretStates(endpoint.id);
+  // A valid secret with an expiry is the previous one, inside its overlap.
+  const previous = getValidSigningSecrets(secrets, now()).find(
+    (secret) => secret.expiresAt !== null,
+  );
+
+  return {
+    signingSecret: cipher.decrypt(secretEncrypted),
+    previousExpiresAt: previous?.expiresAt ?? null,
+  };
 }
 
 export type GetWebhookSigningSecretOutput = Awaited<

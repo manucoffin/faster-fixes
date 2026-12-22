@@ -1,61 +1,36 @@
 "use client";
 
-import { SelectionMarker } from "@/app/_domains/video/_components/selection-marker";
-import { formatFeedbackTime } from "@/app/_domains/video/_helpers/format-timecode";
-import { mapSelectionToBox } from "@/app/_domains/video/_helpers/map-selection-to-box";
-import { readVideoSelection } from "@/app/_domains/video/_helpers/read-video-selection";
+import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
 } from "@workspace/ui/components/sheet";
-import { cn } from "@workspace/ui/lib/utils";
-import { ImageOff } from "lucide-react";
-import { parseAsBoolean, useQueryState } from "nuqs";
 import {
-  getElementContext,
-  getFeedbackDetailSections,
-} from "../../_helpers/feedback-detail";
-import { getSelectionFrame } from "../../_helpers/selection-frame";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
-import { getFeedbackStatusAppearance } from "@/app/_domains/feedback/_components/feedback-status-appearance";
-import { ElementContextCard } from "./element-context-card.client";
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui/components/tabs";
+import { cn } from "@workspace/ui/lib/utils";
+import { parseAsBoolean, useQueryState } from "nuqs";
+import type { ReactNode } from "react";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
+import { FeedbackContentColumn } from "./feedback-content-column.client";
+import { FeedbackConversationColumn } from "./feedback-conversation-column.client";
 import { FeedbackPropertiesRail } from "./feedback-properties-rail.client";
-import { FeedbackTitleText } from "../../_components/feedback-title-text";
-import { RecordingPlayer } from "./recording-player.client";
-import { RecordingRow } from "./recording-row.client";
-import { RecordingTranscript } from "./recording-transcript.client";
-import { ScreenshotDialog } from "./screenshot-dialog.client";
-import { SelectionFrameOverlay } from "./selection-frame-overlay";
 
-type FeedbackItem = ListFeedbackOutput[number];
+type FeedbackItem = GetFeedbackDetailOutput;
 
-// The captured frame is shown at its own aspect ratio, so the image box is the
-// frame and the normalized Selection maps onto it as is.
-const UNIT_BOX = { width: 1, height: 1 };
-
-// Null when the Feedback marks nothing, so the switch is not offered.
-function renderScreenshotOverlay(feedback: FeedbackItem) {
-  if (feedback.videoId === null) {
-    const frame = getSelectionFrame(feedback.metadata);
-    return frame ? <SelectionFrameOverlay frame={frame} /> : null;
-  }
-
-  const geometry = mapSelectionToBox(
-    readVideoSelection(feedback),
-    UNIT_BOX,
-    UNIT_BOX,
-  );
-  return geometry ? (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
-      <SelectionMarker geometry={geometry} />
-    </div>
-  ) : null;
-}
+// A column from `lg` up, a tab panel under it: every pane stays mounted so the
+// columns render side by side, and only the inactive tabs hide below `lg`.
+const PANE_CLASS_NAME = "min-h-0 max-lg:data-[state=inactive]:hidden";
 
 type FeedbackDetailPanelProps = {
   feedback: FeedbackItem | null;
+  /** What an open Sheet shows without a Feedback: loading, or not found. */
+  fallback?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectId: string;
@@ -67,6 +42,7 @@ type FeedbackDetailPanelProps = {
 
 export function FeedbackDetailPanel({
   feedback,
+  fallback = null,
   open,
   onOpenChange,
   projectId,
@@ -81,106 +57,126 @@ export function FeedbackDetailPanel({
     parseAsBoolean.withDefault(false),
   );
 
-  if (!feedback) return null;
+  if (!feedback && !fallback) return null;
 
-  const element = getElementContext(feedback);
-  const sections = getFeedbackDetailSections(feedback);
-  const overlay = renderScreenshotOverlay(feedback);
+  const handleOpenChange = (next: boolean) => {
+    if (!next) void setIsPlayerOpen(null);
+    onOpenChange(next);
+  };
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) void setIsPlayerOpen(null);
-        onOpenChange(next);
-      }}
-    >
-      <SheetContent className="gap-0 overflow-y-auto sm:max-w-3xl">
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent className="w-full gap-0 overflow-hidden sm:max-w-7xl">
         <SheetTitle className="sr-only">Feedback detail</SheetTitle>
         <SheetDescription className="sr-only">
           View and manage feedback details
         </SheetDescription>
 
-        <div
+        {feedback ? (
+          <FeedbackDetail
+            feedback={feedback}
+            projectId={projectId}
+            isPlayerOpen={isPlayerOpen}
+            onPlayerOpenChange={(next) => void setIsPlayerOpen(next || null)}
+            hasGitHubLink={hasGitHubLink}
+            hasLinearLink={hasLinearLink}
+            hasJiraLink={hasJiraLink}
+            hasTrelloLink={hasTrelloLink}
+            // Deleting the Reviewer deletes this Feedback with them.
+            onReviewerDeleted={() => handleOpenChange(false)}
+          />
+        ) : (
+          fallback
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type FeedbackDetailProps = {
+  feedback: FeedbackItem;
+  projectId: string;
+  isPlayerOpen: boolean;
+  onPlayerOpenChange: (open: boolean) => void;
+  hasGitHubLink: boolean;
+  hasLinearLink: boolean;
+  hasJiraLink: boolean;
+  hasTrelloLink: boolean;
+  onReviewerDeleted: () => void;
+};
+
+function FeedbackDetail({
+  feedback,
+  projectId,
+  isPlayerOpen,
+  onPlayerOpenChange,
+  hasGitHubLink,
+  hasLinearLink,
+  hasJiraLink,
+  hasTrelloLink,
+  onReviewerDeleted,
+}: FeedbackDetailProps) {
+  return (
+    <>
+      <div
+        className={cn(
+          "h-1 w-full shrink-0",
+          getFeedbackStatusAppearance(feedback.status).swatchClassName,
+        )}
+      />
+
+      <Tabs
+        defaultValue="conversation"
+        className="min-h-0 flex-1 gap-0 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_15rem] lg:grid-rows-[minmax(0,1fr)]"
+      >
+        <TabsList className="mt-3 mr-12 mb-1 ml-4 shrink-0 lg:hidden">
+          <TabsTrigger value="feedback">Feedback</TabsTrigger>
+          <TabsTrigger value="conversation">Conversation</TabsTrigger>
+          <TabsTrigger value="properties">Properties</TabsTrigger>
+        </TabsList>
+
+        <TabsContent
+          forceMount
+          value="feedback"
+          className={cn(PANE_CLASS_NAME, "flex min-w-0 flex-col")}
+        >
+          <FeedbackContentColumn
+            // Another Feedback opens on its Overview tab.
+            key={feedback.id}
+            feedback={feedback}
+            projectId={projectId}
+            isPlayerOpen={isPlayerOpen}
+            onPlayerOpenChange={onPlayerOpenChange}
+            onReviewerDeleted={onReviewerDeleted}
+          />
+        </TabsContent>
+
+        <TabsContent
+          forceMount
+          value="conversation"
+          className={cn(PANE_CLASS_NAME, "flex min-w-0 flex-col lg:border-l")}
+        >
+          <FeedbackConversationColumn feedbackId={feedback.id} />
+        </TabsContent>
+
+        <TabsContent
+          forceMount
+          value="properties"
           className={cn(
-            "h-1 w-full shrink-0",
-            getFeedbackStatusAppearance(feedback.status).swatchClassName,
+            PANE_CLASS_NAME,
+            "flex min-w-0 flex-col gap-5 overflow-y-auto bg-muted/30 p-5 lg:border-l lg:pt-12",
           )}
-        />
-
-        <div className="grid min-h-full md:grid-cols-[1fr_15rem]">
-          <div className="flex min-w-0 flex-col gap-5 p-5 pr-12 md:pr-5">
-            <FeedbackTitleText
-              className="text-lg leading-snug font-semibold whitespace-pre-wrap"
-              text={feedback.comment}
-              source={feedback.titleSource}
-            />
-
-            {feedback.screenshotUrl ? (
-              <ScreenshotDialog
-                src={feedback.screenshotUrl}
-                overlay={overlay}
-                badge={
-                  feedback.videoId !== null && feedback.startMs !== null ? (
-                    <span className="absolute top-2 left-2 rounded border bg-background/90 px-1.5 py-0.5 font-mono text-xs text-foreground tabular-nums">
-                      {formatFeedbackTime(feedback.startMs, feedback.endMs)}
-                    </span>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <div className="flex items-center justify-center gap-2 rounded-md border border-dashed py-6 text-xs text-muted-foreground">
-                <ImageOff className="size-4 opacity-50" />
-                No screenshot captured
-              </div>
-            )}
-
-            {feedback.recording && (
-              <>
-                <RecordingRow
-                  feedbackId={feedback.id}
-                  durationMs={feedback.recording.durationMs}
-                  form={feedback.recording.form}
-                  onPlay={() => void setIsPlayerOpen(true)}
-                />
-                {feedback.recording.form === "narrated" && (
-                  <RecordingTranscript
-                    key={feedback.id}
-                    feedbackId={feedback.id}
-                  />
-                )}
-                <RecordingPlayer
-                  feedbackId={feedback.id}
-                  projectId={projectId}
-                  selectionFrame={getSelectionFrame(feedback.metadata)}
-                  open={isPlayerOpen}
-                  onOpenChange={(next) => void setIsPlayerOpen(next || null)}
-                />
-              </>
-            )}
-
-            {feedback.narratedRecordingRemoved && (
-              <p className="rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                Narrated recording removed.
-              </p>
-            )}
-
-            {sections.elementContext && element.hasContext && (
-              <ElementContextCard element={element} />
-            )}
-          </div>
-
+        >
           <FeedbackPropertiesRail
             feedback={feedback}
-            sections={sections}
             projectId={projectId}
             hasGitHubLink={hasGitHubLink}
             hasLinearLink={hasLinearLink}
             hasJiraLink={hasJiraLink}
             hasTrelloLink={hasTrelloLink}
           />
-        </div>
-      </SheetContent>
-    </Sheet>
+        </TabsContent>
+      </Tabs>
+    </>
   );
 }

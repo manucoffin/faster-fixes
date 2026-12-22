@@ -1,0 +1,58 @@
+---
+title: Troubleshooting
+description: Find why a Webhook event did not reach your endpoint, fix the failing Attempt, bring back a Disabled endpoint and redeliver.
+---
+
+Every request Faster Fixes sends, and your server's answer, is recorded on the endpoint's page.
+
+## Find a failed delivery
+
+The **Deliveries** tab of an endpoint, on the [Webhooks](https://faster-fixes.com/developers/webhooks) page, shows for each Delivery:
+
+- its Webhook event `id`, to find it in your server's logs,
+- when its next Attempt is scheduled, or why it stopped,
+- each Attempt with its request headers and body, in the endpoint's Payload version, and the response status and body or the reason no response was received.
+
+Deliveries are kept 30 days.
+
+## Attempt errors
+
+| The Attempt shows                                           | Fix                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocked: the URL resolved to a private or reserved address. | Point the host to a public address. To reach your own machine, use a [tunnel](/docs/webhooks/overview#test-locally). Self-hosted: allow the range with [`WEBHOOK_ALLOWED_IP_RANGES`](/docs/self-hosting#webhooks) |
+| Timed out: no complete response within 10 seconds.          | Answer `2xx` as soon as the request is verified, then do the work. The retry carries the same `id`: deduplicate on it                                                                                             |
+| A `301`, `302`, `307` or `308` response                     | Redirects are not followed. Register the final URL, often `https://` or a different trailing slash, in the endpoint's **Settings** tab                                                                            |
+| DNS failure: the URL's host name could not be resolved.     | Check the host name of the URL and its DNS record                                                                                                                                                                 |
+| Connection failed: the server could not be reached.         | Check that your server is up and that its firewall accepts requests on the URL's port                                                                                                                             |
+| TLS failure: a secure connection could not be established.  | Check that your certificate is valid, not expired, and served with its full chain                                                                                                                                 |
+| A `401` or `403` response from your own signature check     | Check the Signing secret and that you verify the raw body. See [Verify signatures](/docs/webhooks/verify-signatures)                                                                                              |
+| Another `4xx` or `5xx` response                             | Read the response body in the Attempt, and your server's logs for the Webhook event `id`                                                                                                                          |
+
+## Disabled endpoints
+
+An endpoint's badge reads:
+
+- **Active**: its last Attempt succeeded, or it has had none.
+- **Failing**: its Attempts fail, but Webhook events are still sent and retried.
+- **Disabled**: nothing is sent to it.
+
+An endpoint whose Attempts have all failed for 5 days is disabled. Owners and admins receive an email when a Delivery to it has failed all 8 Attempts, with the day it will be disabled, and another when it is disabled. An `owner` or an `admin` can also disable it by hand with **Disable endpoint**, and so can a script through the API with a token holding `webhooks:write`: the endpoint's page then says it was disabled via the API and names the token.
+
+A version 1 endpoint is disabled when REST API v1 ends, and cannot be enabled again: create a version 2 endpoint in its place. See [Webhook endpoints](/docs/api-reference/migrate-from-v1#webhook-endpoints) in the migration guide.
+
+To bring it back:
+
+1. Read its last failed Attempts and fix your receiver.
+2. Send a test event to check the fix.
+3. Enable the endpoint.
+4. Catch up through [List feedbacks](/docs/api-reference/v2/feedback/list-feedbacks): Webhook events that happened while it was Disabled are never sent.
+
+## Redeliver
+
+**Redeliver** sends a Delivery again:
+
+- It makes one Attempt at once and shows your server's response.
+- It carries the same Webhook event, same `id` and body, signed again.
+- A success ends the Delivery's remaining automatic Attempts.
+
+A redelivery more than 7 days after the event carries an expired `screenshot_url`, or `screenshotUrl` on a version 1 endpoint.

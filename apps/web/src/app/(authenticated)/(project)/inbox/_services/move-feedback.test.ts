@@ -82,7 +82,7 @@ const input = {
   status: "new" as const,
   beforeId: null,
   afterId: null,
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("moveFeedback", () => {
@@ -213,6 +213,7 @@ describe("moveFeedback", () => {
           newStatus: "in_progress",
           previousStatus: "new",
           actor: "user",
+          changedBy: { kind: "user", userId: "user_1", name: "user_1" },
         },
       ]);
       expect(db.feedback.findMany).toHaveBeenCalledWith(

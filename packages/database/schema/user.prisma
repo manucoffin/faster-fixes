@@ -24,6 +24,9 @@ model User {
 
   testimonialRequest TestimonialRequest?
   testimonials       Testimonial[]
+  comments           Comment[]
+  activityEntries    ActivityEntry[]
+  attachments        Attachment[]
 
   // Asset relations
   uploadedAssets Asset[] @relation("AssetUploader")
@@ -31,6 +34,11 @@ model User {
 
   createdWebhookEndpoints  WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
   disabledWebhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointDisabledBy")
+
+  oauthClients       OauthClient[]
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens  OauthAccessToken[]
+  oauthConsents      OauthConsent[]
 
   @@unique([email])
   @@map("user")
@@ -72,6 +80,9 @@ model Session {
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   impersonatedBy       String?
   activeOrganizationId String?
+
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens  OauthAccessToken[]
 
   @@unique([token])
   @@index([userId])

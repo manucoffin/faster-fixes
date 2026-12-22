@@ -16,9 +16,24 @@ type SlackBlock = Record<string, unknown>;
 export type FeedbackActor = "agent" | "human";
 
 /**
+ * The badge's actor from a Status change event: an API token is an agent,
+ * and so is a Member acting through an MCP client, the client's name being
+ * what tells it from a change made in the dashboard. A Tracker is human.
+ */
+export function readFeedbackActor({
+  actor,
+  changedBy,
+}: {
+  actor: "user" | "agent" | "tracker";
+  changedBy?: { kind: string; clientName?: string };
+}): FeedbackActor {
+  if (actor === "agent") return "agent";
+  return changedBy?.kind === "user" && changedBy.clientName ? "agent" : "human";
+}
+
+/**
  * Renders a short status badge with an emoji prefix. The resolved state varies
- * by actor so the workspace can tell automated fixes from manual ones. The
- * "closed" status is surfaced as "Archived" per the project glossary.
+ * by actor so the workspace can tell automated fixes from manual ones.
  */
 export function statusBadge(
   status: FeedbackStatus,
@@ -31,7 +46,7 @@ export function statusBadge(
       return "⏳ In progress";
     case "resolved":
       return actor === "agent" ? "🤖 Resolved by agent" : "✅ Resolved";
-    case "closed":
+    case "archived":
       return "🗄️ Archived";
     default: {
       // Exhaustiveness guard: a new FeedbackStatus must update this badge.
@@ -43,7 +58,7 @@ export function statusBadge(
 
 type BuildFeedbackBlocksFeedback = {
   reviewerName: string | null;
-  comment: string;
+  description: string;
   recordingDurationMs?: number | null;
   // "narrated" or "automatic"; null when the Feedback never had a Recording.
   recordingForm?: string | null;
@@ -92,7 +107,7 @@ export function buildFeedbackBlocks({
   screenshotUrl,
 }: BuildFeedbackBlocksParams): BuildFeedbackBlocksResult {
   const reviewerName = feedback.reviewerName ?? "Anonymous";
-  const comment = formatSlackTitle(feedback);
+  const description = formatSlackTitle(feedback);
   const narrated = feedback.recordingForm === "narrated";
 
   const blocks: SlackBlock[] = [
@@ -100,7 +115,7 @@ export function buildFeedbackBlocks({
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*${reviewerName}*\n${comment}`,
+        text: `*${reviewerName}*\n${description}`,
       },
     },
   ];
@@ -191,7 +206,7 @@ export function buildFeedbackBlocks({
     });
   }
 
-  const text = `New feedback from ${reviewerName}: ${comment}`;
+  const text = `New feedback from ${reviewerName}: ${description}`;
 
   return { blocks, text };
 }

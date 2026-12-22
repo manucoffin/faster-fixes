@@ -27,6 +27,10 @@ export type MailOptions = {
   templateId?: number | string;
   params?: Record<string, string>;
   attachments?: EmailAttachment[];
+  replyTo?: string;
+  headers?: Record<string, string>;
+  // Plain-text alternative of `body`. Plunk has no field for it and derives one from the HTML.
+  text?: string;
 };
 
 export type Contact = {

@@ -1,44 +1,56 @@
 "use client";
 
-import { formatFeedbackListAsMarkdown } from "@/app/_domains/feedback/_helpers/format-feedback-markdown";
-import { readFeedbackSelection } from "@/app/_domains/feedback/_helpers/read-feedback-selection";
-import { CopyButton } from "@workspace/ui/components/copy-button";
-import { useMemo } from "react";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
-
-type FeedbackItem = ListFeedbackOutput[number];
+import { useTRPC } from "@/lib/trpc/trpc-client";
+import { writeToClipboard } from "@/utils/clipboard/write-to-clipboard";
+import { getErrorMessage } from "@/utils/error/get-error-message";
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@workspace/ui/components/button";
+import { Copy } from "lucide-react";
+import { toast } from "sonner";
 
 type CopySelectedMarkdownProps = {
-  items: FeedbackItem[];
+  projectId: string;
+  feedbackIds: string[];
 };
 
-export function CopySelectedMarkdown({ items }: CopySelectedMarkdownProps) {
-  const markdown = useMemo(
-    () =>
-      formatFeedbackListAsMarkdown(
-        items.map((item) => ({
-          ...item,
-          // An inbox item's comment is its title: only a note is quoted as one.
-          comment: item.titleSource === "note" ? item.comment : "",
-          recording: item.recording && {
-            ...item.recording,
-            firstSentence:
-              item.titleSource === "firstSentence" ? item.comment : null,
-          },
-          selection: readFeedbackSelection(item),
-        })),
-      ),
-    [items],
+export function CopySelectedMarkdown({
+  projectId,
+  feedbackIds,
+}: CopySelectedMarkdownProps) {
+  const trpc = useTRPC();
+  const readMarkdown = useMutation(
+    trpc.authenticated.projects.feedback.copyMarkdown.mutationOptions(),
   );
 
+  const copyMutation = useMutation({
+    mutationFn: async () => {
+      const markdown = readMarkdown.mutateAsync({ projectId, feedbackIds });
+      const [fetched, copied] = await Promise.allSettled([
+        markdown,
+        writeToClipboard(markdown),
+      ]);
+      if (fetched.status === "rejected") {
+        throw new Error(getErrorMessage(fetched.reason));
+      }
+      if (copied.status === "rejected") {
+        throw new Error("Could not copy the markdown to the clipboard.");
+      }
+    },
+    onSuccess: () => toast.success("Markdown copied."),
+    onError: (error) => toast.error(error.message),
+  });
+
   return (
-    <CopyButton
-      content={markdown}
+    <Button
+      type="button"
       variant="outline"
       size="sm"
       className="h-7 text-xs"
+      disabled={copyMutation.isPending}
+      onClick={() => copyMutation.mutate()}
     >
+      <Copy className="size-3.5" />
       Copy markdown
-    </CopyButton>
+    </Button>
   );
 }

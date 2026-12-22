@@ -11,10 +11,13 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 export const AGENT_TOKEN = "ff_agent_characterization";
+export const API_TOKEN = "ff_api_characterization";
 export const AGENT_TOKEN_ID = "token_1";
 export const ORGANIZATION_ID = "organization_1";
 export const PROJECT_ID = "project_1";
 export const PROJECT_PUBLIC_ID = "proj_public_1";
+/** A second Project of the token's Organization, for the coverage cases. */
+export const OTHER_PROJECT_ID = "project_2";
 export const REVIEWER_ID = "reviewer_1";
 export const SIGNED_ASSET_URL = "https://assets.example.test/signed";
 export const VIDEO_ID = "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23";
@@ -25,27 +28,63 @@ export const ALL_AGENT_SCOPES = [
   "feedbacks:update_status",
 ];
 
-const TOKEN_HASH = crypto
-  .createHash("sha256")
-  .update(AGENT_TOKEN)
-  .digest("hex");
+function tokenHashOf(rawToken: string) {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
 
-export function agentTokenRow(scopes: string[] = ALL_AGENT_SCOPES) {
+type AgentTokenRowOptions = {
+  /** The secret the row was issued for. Defaults to an `ff_agent_` token. */
+  rawToken?: string;
+  expiresAt?: Date | null;
+  /** Omitted → the token covers every Project of its Organization. */
+  chosenProjectIds?: string[];
+};
+
+/** The stored API token, as the shared authentication lookup selects it. */
+export function agentTokenRow(
+  scopes: string[] = ALL_AGENT_SCOPES,
+  {
+    rawToken = AGENT_TOKEN,
+    expiresAt = null,
+    chosenProjectIds,
+  }: AgentTokenRowOptions = {},
+) {
   return {
     id: AGENT_TOKEN_ID,
-    tokenHash: TOKEN_HASH,
+    name: "Release bot",
+    tokenHash: tokenHashOf(rawToken),
     scopes,
-    isActive: true,
-    revokedAt: null,
+    organizationId: ORGANIZATION_ID,
+    createdAt: new Date("2026-11-01T09:00:00.000Z"),
+    expiresAt,
+    coversAllProjects: chosenProjectIds === undefined,
+    projects: (chosenProjectIds ?? []).map((projectId) => ({ projectId })),
     organization: {
-      id: ORGANIZATION_ID,
-      projects: [{ id: PROJECT_ID, publicId: PROJECT_PUBLIC_ID }],
+      projects: [
+        { id: PROJECT_ID, publicId: PROJECT_PUBLIC_ID },
+        { id: OTHER_PROJECT_ID, publicId: "proj_public_2" },
+      ],
     },
   };
 }
 
+/** A token that reaches only the Organization's other Project. */
+export function restrictedAgentTokenRow() {
+  return agentTokenRow(ALL_AGENT_SCOPES, {
+    chosenProjectIds: [OTHER_PROJECT_ID],
+  });
+}
+
+/** A token whose expiry has passed. */
+export function expiredAgentTokenRow() {
+  return agentTokenRow(ALL_AGENT_SCOPES, {
+    expiresAt: new Date(Date.now() - 60_000),
+  });
+}
+
 export const agentApiPrisma = {
-  agentToken: { findFirst: vi.fn(), update: vi.fn() },
+  agentToken: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  activityEntry: { createMany: vi.fn() },
   subscription: { findFirst: vi.fn() },
   feedback: {
     findFirst: vi.fn(),
@@ -80,7 +119,7 @@ export const videoRow = {
 export const videoFeedbackRow = {
   id: "feedback_video_1",
   status: "new",
-  comment: "The logo jumps when the menu opens",
+  description: "The logo jumps when the menu opens",
   videoId: VIDEO_ID,
   pageUrl: null,
   startMs: 12340,
@@ -103,10 +142,19 @@ export const videoFeedbackRow = {
   customMetadata: null,
   reviewer: { name: "Curious Otter" },
   video: { title: videoRow.title },
+  attachments: [],
+  labels: [],
   createdAt: new Date("2026-11-04T09:12:33.000Z"),
 };
 
 export const getSignedAssetUrlDouble = vi.fn();
+/** The dates of the end of v1: unset unless a test sets them. */
+export const getApiV1DeprecationDouble = vi.fn();
+/** Dates a test sets to see what v1 announces once its end is dated. */
+export const API_V1_DEPRECATION = {
+  deprecatedAt: new Date("2027-01-12T00:00:00.000Z"),
+  sunsetAt: new Date("2028-01-12T00:00:00.000Z"),
+};
 export const inngestSendDouble = vi.fn();
 
 /**
@@ -118,7 +166,8 @@ export function resetAgentApiDoubles() {
   vi.clearAllMocks();
 
   agentApiPrisma.agentToken.findFirst.mockResolvedValue(agentTokenRow());
-  // Fire-and-forget `lastUsedAt` write: the handler only calls `.catch` on it.
+  // Fire-and-forget `lastUsedAt` / `lastV1CallAt` write: the handler only
+  // calls `.catch` on it.
   agentApiPrisma.agentToken.update.mockResolvedValue(undefined);
   agentApiPrisma.subscription.findFirst.mockResolvedValue(null);
   // Batch form takes the operations, interactive form a callback on the client.
@@ -135,6 +184,7 @@ export function resetAgentApiDoubles() {
   allowRateLimit();
 
   getSignedAssetUrlDouble.mockResolvedValue(SIGNED_ASSET_URL);
+  getApiV1DeprecationDouble.mockReturnValue(null);
   inngestSendDouble.mockResolvedValue(undefined);
 
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -181,4 +231,20 @@ export function agentRequest(url: string, init: AgentRequestInit = {}) {
     headers,
     body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
+}
+
+/** The three headers every v1 response carries once `API_V1_DEPRECATION` is set. */
+export const API_V1_DEPRECATION_HEADERS = {
+  deprecation: "@1799712000",
+  sunset: "Wed, 12 Jan 2028 00:00:00 GMT",
+  link: '<https://www.faster-fixes.com/docs/api-reference/migrate-from-v1>; rel="deprecation"; type="text/html"',
+};
+
+/** The deprecation headers of a response, `null` for each one it lacks. */
+export function deprecationHeadersOf(response: Response) {
+  return {
+    deprecation: response.headers.get("deprecation"),
+    sunset: response.headers.get("sunset"),
+    link: response.headers.get("link"),
+  };
 }

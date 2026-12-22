@@ -18,6 +18,23 @@ export type WebhookDeliveryLogItem = {
   } | null;
 };
 
+/** One Delivery as a page of API v2 lists it. */
+export type WebhookDeliveryPageItem = {
+  id: string;
+  status: WebhookDeliveryStatus;
+  isTest: boolean;
+  webhookEvent: { publicId: string; type: string };
+  /** Automatic and manual Attempts together. */
+  attemptCount: number;
+  stopReason: WebhookDeliveryStopReason | null;
+  nextAttemptAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+};
+
+/** Where a page of Deliveries starts after: a creation time, ties broken by id. */
+export type WebhookDeliveryPagePosition = { value: Date; id: string };
+
 /** One Attempt as the open Delivery shows it. */
 export type WebhookDeliveryLogAttempt = {
   id: string;
@@ -46,7 +63,10 @@ export type WebhookDeliveryLogDetail = {
   webhookEvent: {
     publicId: string;
     type: string;
-    /** The snapshot every Attempt sends, null once removed. */
+    /**
+     * The snapshot of the endpoint's Payload version, which every Attempt
+     * sends, null once removed or never built.
+     */
     payload: unknown;
     /** Null once the Feedback is deleted. */
     feedbackId: string | null;
@@ -71,6 +91,18 @@ export type WebhookDeliveryLogStore = {
     cursor: string | null;
     limit: number;
   }): Promise<WebhookDeliveryLogItem[]>;
+  /**
+   * The endpoint's Deliveries by creation time in `direction`, ties broken by
+   * id, among `statuses` when given, at most `take` of them, starting after
+   * `after` when given. A keyset, so a purged Delivery never breaks a cursor.
+   */
+  listDeliveryPage(input: {
+    endpointId: string;
+    statuses: WebhookDeliveryStatus[] | null;
+    direction: "asc" | "desc";
+    after: WebhookDeliveryPagePosition | null;
+    take: number;
+  }): Promise<WebhookDeliveryPageItem[]>;
   /** One Delivery of the endpoint, null when it does not exist or is another endpoint's. */
   findDelivery(input: {
     endpointId: string;

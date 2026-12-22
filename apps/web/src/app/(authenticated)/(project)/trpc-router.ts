@@ -1,36 +1,56 @@
 import { completeVideoUpload } from "@/app/_domains/video/_services/complete-video-upload";
 import { CompleteVideoUploadSchema } from "@/app/_domains/video/_services/complete-video-upload.schema";
-import { deleteVideo } from "@/app/_domains/video/_services/delete-video";
-import { DeleteVideoSchema } from "@/app/_domains/video/_services/delete-video.schema";
 import { replaceVideoShareLink } from "@/app/_domains/video/_services/replace-video-share-link";
 import { ReplaceVideoShareLinkSchema } from "@/app/_domains/video/_services/replace-video-share-link.schema";
 import { updateVideoAnnotationsOpen } from "@/app/_domains/video/_services/update-video-annotations-open";
 import { UpdateVideoAnnotationsOpenSchema } from "@/app/_domains/video/_services/update-video-annotations-open.schema";
 import { updateVideoTitle } from "@/app/_domains/video/_services/update-video-title";
 import { UpdateVideoTitleSchema } from "@/app/_domains/video/_services/update-video-title.schema";
+import { createComment } from "@/app/_domains/feedback/_services/create-comment";
+import { CreateCommentSchema } from "@/app/_domains/feedback/_services/create-comment.schema";
+import { completeMemberAttachment } from "@/app/_domains/feedback/_services/complete-member-attachment";
+import { CompleteMemberAttachmentSchema } from "@/app/_domains/feedback/_services/complete-member-attachment.schema";
+import { createMemberAttachment } from "@/app/_domains/feedback/_services/create-member-attachment";
+import { CreateMemberAttachmentSchema } from "@/app/_domains/feedback/_services/create-member-attachment.schema";
+import { deleteAttachment } from "@/app/_domains/feedback/_services/delete-attachment";
+import { DeleteAttachmentSchema } from "@/app/_domains/feedback/_services/delete-attachment.schema";
+import { deleteComment } from "@/app/_domains/feedback/_services/delete-comment";
+import { updateFeedbackTriage } from "@/app/_domains/feedback/_services/update-feedback-triage";
+import { UpdateFeedbackTriageSchema } from "@/app/_domains/feedback/_services/update-feedback-triage.schema";
+import { DeleteCommentSchema } from "@/app/_domains/feedback/_services/delete-comment.schema";
+import { DismissAwaitingReplySchema } from "@/app/_domains/feedback/_services/dismiss-awaiting-reply.schema";
+import { updateComment } from "@/app/_domains/feedback/_services/update-comment";
+import { UpdateCommentSchema } from "@/app/_domains/feedback/_services/update-comment.schema";
+import { getFeedbackConversation } from "@/app/_domains/feedback/_services/get-feedback-conversation";
+import { getFeedbackLink } from "@/app/_domains/feedback/_services/get-feedback-link";
+import { GetFeedbackLinkSchema } from "@/app/_domains/feedback/_services/get-feedback-link.schema";
+import { GetFeedbackConversationSchema } from "@/app/_domains/feedback/_services/get-feedback-conversation.schema";
 import { enforceFeature } from "@/server/trpc/middlewares/enforce-feature";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
-import { createReviewer } from "./reviewers/_services/create-reviewer";
-import { CreateReviewerSchema } from "./reviewers/_services/create-reviewer.schema";
-import { deleteReviewer } from "./reviewers/_services/delete-reviewer";
-import { DeleteReviewerSchema } from "./reviewers/_services/delete-reviewer.schema";
+import { createReviewer } from "@/app/_domains/project/_services/create-reviewer";
+import { CreateReviewerSchema } from "@/app/_domains/project/_services/create-reviewer.schema";
+import { deleteReviewer } from "@/app/_domains/project/_services/delete-reviewer";
+import { getReviewerLink } from "./reviewers/_services/get-reviewer-link";
+import { GetReviewerLinkSchema } from "./reviewers/_services/get-reviewer-link.schema";
+import { DeleteReviewerSchema } from "@/app/_domains/project/_services/delete-reviewer.schema";
 import { listReviewers } from "./reviewers/_services/list-reviewers";
 import { ListReviewersSchema } from "./reviewers/_services/list-reviewers.schema";
-import { restoreReviewer } from "./reviewers/_services/restore-reviewer";
-import { RestoreReviewerSchema } from "./reviewers/_services/restore-reviewer.schema";
-import { revokeReviewer } from "./reviewers/_services/revoke-reviewer";
-import { regenerateReviewerToken } from "./reviewers/_services/regenerate-reviewer-token";
-import { RegenerateReviewerTokenSchema } from "./reviewers/_services/regenerate-reviewer-token.schema";
-import { RevokeReviewerSchema } from "./reviewers/_services/revoke-reviewer.schema";
-import { deleteProject } from "./settings/_services/delete-project";
+import { requestReviewerInvite } from "@/app/_domains/project/_services/request-reviewer-invite";
+import { RequestReviewerInviteSchema } from "@/app/_domains/project/_services/request-reviewer-invite.schema";
+import { regenerateReviewerToken } from "@/app/_domains/project/_services/regenerate-reviewer-token";
+import { RegenerateReviewerTokenSchema } from "@/app/_domains/project/_services/regenerate-reviewer-token.schema";
+import { updateReviewer } from "@/app/_domains/project/_services/update-reviewer";
+import { UpdateReviewerSchema } from "@/app/_domains/project/_services/update-reviewer.schema";
+import { deleteProject } from "@/app/_domains/project/_services/delete-project";
+import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/delete-webhook-event-snapshots";
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
-import { regenerateApiKey } from "./settings/_services/regenerate-api-key";
-import { RegenerateApiKeySchema } from "./settings/_services/regenerate-api-key.schema";
-import { updateProject } from "./settings/_services/update-project";
+import { updateProject } from "@/app/_domains/project/_services/update-project";
 import { UpdateProjectSchema } from "./settings/_services/update-project.schema";
+import { UpdateProjectExtraOriginsSchema } from "./settings/_services/update-project-extra-origins.schema";
+import { UpdateProjectOpenOriginsSchema } from "./settings/_services/update-project-open-origins.schema";
 import { getProjectGitHubLink } from "./settings/_services/get-project-github-link";
 import { GetProjectGitHubLinkSchema } from "./settings/_services/get-project-github-link.schema";
 import { getProjectJiraLink } from "./settings/_services/get-project-jira-link";
@@ -86,11 +106,18 @@ import { UnlinkRepoSchema } from "./settings/_services/unlink-repo.schema";
 import { updateProjectGitHubLink } from "./settings/_services/update-project-github-link";
 import { UpdateProjectGitHubLinkSchema } from "./settings/_services/update-project-github-link.schema";
 import { updateProjectSlackLink } from "./settings/_services/update-project-slack-link";
+import { getProjectReviewerSettings } from "./reviewers/_services/get-project-reviewer-settings";
+import { GetProjectReviewerSettingsSchema } from "./reviewers/_services/get-project-reviewer-settings.schema";
+import { UpdateProjectReviewerSettingsSchema } from "./reviewers/_services/update-project-reviewer-settings.schema";
 import { UpdateProjectSlackLinkSchema } from "./settings/_services/update-project-slack-link.schema";
+import { getOpenFeedbackPause } from "./_services/get-open-feedback-pause";
+import { GetOpenFeedbackPauseSchema } from "./_services/get-open-feedback-pause.schema";
 import { listProjects } from "./_services/list-projects";
 import { ListProjectsSchema } from "./_services/list-projects.schema";
-import { countNewFeedback } from "./inbox/_services/count-new-feedback";
-import { CountNewFeedbackSchema } from "./inbox/_services/count-new-feedback.schema";
+import { countFeedbackToHandle } from "./inbox/_services/count-feedback-to-handle";
+import { getFeedbackShareLink } from "./inbox/_services/get-feedback-share-link";
+import { GetFeedbackShareLinkSchema } from "./inbox/_services/get-feedback-share-link.schema";
+import { CountFeedbackToHandleSchema } from "./inbox/_services/count-feedback-to-handle.schema";
 import { createGitHubIssueForFeedback } from "./inbox/_services/create-github-issue-for-feedback";
 import { CreateGitHubIssueForFeedbackSchema } from "./inbox/_services/create-github-issue-for-feedback.schema";
 import { createJiraIssueForFeedback } from "./inbox/_services/create-jira-issue-for-feedback";
@@ -119,22 +146,28 @@ import { listArchivedFeedback } from "./inbox/_services/list-archived-feedback";
 import { ListArchivedFeedbackSchema } from "./inbox/_services/list-archived-feedback.schema";
 import { listSources } from "./inbox/_services/list-sources";
 import { ListSourcesSchema } from "./inbox/_services/list-sources.schema";
+import { getFeedbackDetail } from "./inbox/_services/get-feedback-detail";
+import { GetFeedbackDetailSchema } from "./inbox/_services/get-feedback-detail.schema";
 import { listFeedback } from "./inbox/_services/list-feedback";
+import { listFeedbackMarkdown } from "./inbox/_services/list-feedback-markdown";
+import { ListFeedbackMarkdownSchema } from "./inbox/_services/list-feedback-markdown.schema";
 import { ListFeedbackSchema } from "./inbox/_services/list-feedback.schema";
 import { moveFeedback } from "./inbox/_services/move-feedback";
 import { MoveFeedbackSchema } from "./inbox/_services/move-feedback.schema";
 import { restoreFeedbacks } from "./inbox/_services/restore-feedbacks";
 import { RestoreFeedbacksSchema } from "./inbox/_services/restore-feedbacks.schema";
-import { updateFeedbackAssignee } from "./inbox/_services/update-feedback-assignee";
-import { UpdateFeedbackAssigneeSchema } from "./inbox/_services/update-feedback-assignee.schema";
 import { updateFeedbackStatus } from "./inbox/_services/update-feedback-status";
 import { UpdateFeedbackStatusSchema } from "./inbox/_services/update-feedback-status.schema";
 import { updateFeedbacksStatus } from "./inbox/_services/update-feedbacks-status";
 import { UpdateFeedbacksStatusSchema } from "./inbox/_services/update-feedbacks-status.schema";
+import { listProjectSummaries } from "./projects/_services/list-project-summaries";
+import { ListProjectSummariesSchema } from "./projects/_services/list-project-summaries.schema";
 import { getVideo } from "./videos/[videoId]/_services/get-video";
 import { GetVideoSchema } from "./videos/[videoId]/_services/get-video.schema";
 import { getVideoFeedbackExport } from "./videos/[videoId]/_services/get-video-feedback-export";
 import { GetVideoFeedbackExportSchema } from "./videos/[videoId]/_services/get-video-feedback-export.schema";
+import { deleteVideo } from "./videos/_services/delete-video";
+import { DeleteVideoSchema } from "./videos/_services/delete-video.schema";
 import { getVideoUsage } from "./videos/_services/get-video-usage";
 import { GetVideoUsageSchema } from "./videos/_services/get-video-usage.schema";
 import { listVideos } from "./videos/_services/list-videos";
@@ -150,12 +183,29 @@ export const projectsRouter = router({
       userId: ctx.session.user.id,
     }),
   ),
+  listSummaries: protectedProcedure
+    .input(ListProjectSummariesSchema)
+    .query(({ input, ctx }) =>
+      listProjectSummaries({
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+      }),
+    ),
   get: protectedProcedure.input(GetProjectSchema).query(({ input, ctx }) =>
     getProject({
       projectId: input.projectId,
       userId: ctx.session.user.id,
     }),
   ),
+  // Read by any Member; charges none of the counters it reports on.
+  getOpenFeedbackPause: protectedProcedure
+    .input(GetOpenFeedbackPauseSchema)
+    .query(({ input, ctx }) =>
+      getOpenFeedbackPause({
+        projectId: input.projectId,
+        userId: ctx.session.user.id,
+      }),
+    ),
   update: protectedProcedure
     .input(UpdateProjectSchema)
     .mutation(({ input, ctx }) =>
@@ -164,26 +214,19 @@ export const projectsRouter = router({
         name: input.name,
         domain: input.domain,
         widgetEnabled: input.widgetEnabled,
-        userId: ctx.session.user.id,
+        actor: { kind: "user", userId: ctx.session.user.id },
       }),
     ),
   delete: protectedProcedure
     .input(DeleteProjectSchema)
     .mutation(({ input, ctx }) =>
-      deleteProject({
-        projectId: input.projectId,
-        userId: ctx.session.user.id,
-      }),
-    ),
-  // The key names the API key, not the Project the router already carries, so
-  // it keeps the full service name.
-  regenerateApiKey: protectedProcedure
-    .input(RegenerateApiKeySchema)
-    .mutation(({ input, ctx }) =>
-      regenerateApiKey({
-        projectId: input.projectId,
-        userId: ctx.session.user.id,
-      }),
+      deleteProject(
+        {
+          projectId: input.projectId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        },
+        { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+      ),
     ),
   reviewer: router({
     list: protectedProcedure
@@ -194,21 +237,43 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+    getLink: protectedProcedure
+      .input(GetReviewerLinkSchema)
+      .query(({ input, ctx }) =>
+        getReviewerLink({
+          reviewerId: input.reviewerId,
+          url: input.url,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
     create: protectedProcedure
       .input(CreateReviewerSchema)
       .mutation(({ input, ctx }) =>
         createReviewer({
           projectId: input.projectId,
           name: input.name,
-          userId: ctx.session.user.id,
+          email: input.email,
+          sendInvite: input.sendInvite,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    revoke: protectedProcedure
-      .input(RevokeReviewerSchema)
+    update: protectedProcedure
+      .input(UpdateReviewerSchema)
       .mutation(({ input, ctx }) =>
-        revokeReviewer({
+        updateReviewer({
           reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
+          name: input.name,
+          email: input.email,
+          active: input.active,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    sendInvite: protectedProcedure
+      .input(RequestReviewerInviteSchema)
+      .mutation(({ input, ctx }) =>
+        requestReviewerInvite({
+          reviewerId: input.reviewerId,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     regenerateToken: protectedProcedure
@@ -216,24 +281,20 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         regenerateReviewerToken({
           reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
-      ),
-    restore: protectedProcedure
-      .input(RestoreReviewerSchema)
-      .mutation(({ input, ctx }) =>
-        restoreReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
+          sendInvite: input.sendInvite,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     delete: protectedProcedure
       .input(DeleteReviewerSchema)
       .mutation(({ input, ctx }) =>
-        deleteReviewer({
-          reviewerId: input.reviewerId,
-          userId: ctx.session.user.id,
-        }),
+        deleteReviewer(
+          {
+            reviewerId: input.reviewerId,
+            actor: { kind: "user", userId: ctx.session.user.id },
+          },
+          { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
+        ),
       ),
   }),
   video: router({
@@ -312,10 +373,30 @@ export const projectsRouter = router({
         userId: ctx.session.user.id,
       }),
     ),
-    countNew: protectedProcedure
-      .input(CountNewFeedbackSchema)
+    getDetail: protectedProcedure
+      .input(GetFeedbackDetailSchema)
       .query(({ input, ctx }) =>
-        countNewFeedback({
+        getFeedbackDetail({
+          projectId: input.projectId,
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A read sent as a mutation: the ids of a whole selected column do not fit
+    // in the URL of a query.
+    copyMarkdown: protectedProcedure
+      .input(ListFeedbackMarkdownSchema)
+      .mutation(({ input, ctx }) =>
+        listFeedbackMarkdown({
+          projectId: input.projectId,
+          feedbackIds: input.feedbackIds,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    countToHandle: protectedProcedure
+      .input(CountFeedbackToHandleSchema)
+      .query(({ input, ctx }) =>
+        countFeedbackToHandle({
           projectId: input.projectId,
           userId: ctx.session.user.id,
         }),
@@ -375,22 +456,116 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
+    getConversation: protectedProcedure
+      .input(GetFeedbackConversationSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackConversation({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // Open to every Role: every Member already reads and answers the Feedback.
+    getFeedbackLink: protectedProcedure
+      .input(GetFeedbackLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackLink({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // A Video's Feedback has its Share link instead. Open to every Role too.
+    getShareLink: protectedProcedure
+      .input(GetFeedbackShareLinkSchema)
+      .query(({ input, ctx }) =>
+        getFeedbackShareLink({
+          feedbackId: input.feedbackId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // An Internal note or a Reply: every Member may write both.
+    createComment: protectedProcedure
+      .input(CreateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        createComment({
+          feedbackId: input.feedbackId,
+          body: input.body,
+          visibility: input.visibility,
+          attachmentIds: input.attachmentIds,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // Both steps of an upload, open to every Role that may write a Comment.
+    createAttachment: protectedProcedure
+      .input(CreateMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        createMemberAttachment({
+          ...input,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    completeAttachment: protectedProcedure
+      .input(CompleteMemberAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        completeMemberAttachment({
+          attachmentId: input.attachmentId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    // The author only; the service refuses anyone else.
+    updateComment: protectedProcedure
+      .input(UpdateCommentSchema)
+      .mutation(({ input, ctx }) =>
+        updateComment({
+          commentId: input.commentId,
+          body: input.body,
+          attachmentIds: input.attachmentIds,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // The author, an owner or an admin; the service refuses anyone else.
+    deleteComment: protectedProcedure
+      .input(DeleteCommentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteComment({
+          commentId: input.commentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // One Attachment alone: of a Comment for its author, an owner or an
+    // admin; of the Feedback for an owner or an admin. The service decides.
+    deleteAttachment: protectedProcedure
+      .input(DeleteAttachmentSchema)
+      .mutation(({ input, ctx }) =>
+        deleteAttachment({
+          attachmentId: input.attachmentId,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+    // "No reply needed": every Member may clear Awaiting reply.
+    dismissAwaitingReply: protectedProcedure
+      .input(DismissAwaitingReplySchema)
+      .mutation(({ input, ctx }) =>
+        updateFeedbackTriage({
+          feedbackId: input.feedbackId,
+          awaitingReply: false,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
     updateStatus: protectedProcedure
       .input(UpdateFeedbackStatusSchema)
       .mutation(({ input, ctx }) =>
         updateFeedbackStatus({
           feedbackId: input.feedbackId,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
-    updateAssignee: protectedProcedure
-      .input(UpdateFeedbackAssigneeSchema)
+    updateTriage: protectedProcedure
+      .input(UpdateFeedbackTriageSchema)
       .mutation(({ input, ctx }) =>
-        updateFeedbackAssignee({
-          feedbackId: input.feedbackId,
-          assigneeId: input.assigneeId,
-          userId: ctx.session.user.id,
+        updateFeedbackTriage({
+          ...input,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     move: protectedProcedure
@@ -402,7 +577,7 @@ export const projectsRouter = router({
           status: input.status,
           beforeId: input.beforeId,
           afterId: input.afterId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     // The plural services drop the entity the router already carries, so the
@@ -414,7 +589,7 @@ export const projectsRouter = router({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
           status: input.status,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     restoreMany: protectedProcedure
@@ -423,7 +598,7 @@ export const projectsRouter = router({
         restoreFeedbacks({
           projectId: input.projectId,
           feedbackIds: input.feedbackIds,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     delete: protectedProcedure
@@ -439,7 +614,7 @@ export const projectsRouter = router({
       .mutation(({ input, ctx }) =>
         deleteFeedbackRecording({
           feedbackId: input.feedbackId,
-          userId: ctx.session.user.id,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
     requestTranscript: protectedProcedure
@@ -743,6 +918,50 @@ export const projectsRouter = router({
           projectId: input.projectId,
           enabled: input.enabled,
           userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  extraOrigins: router({
+    update: protectedProcedure
+      .input(UpdateProjectExtraOriginsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProject({
+          projectId: input.projectId,
+          extraOrigins: input.extraOrigins,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+  }),
+  openOrigins: router({
+    update: protectedProcedure
+      .input(UpdateProjectOpenOriginsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProject({
+          projectId: input.projectId,
+          openOrigins: input.openOrigins,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+  }),
+  // Read by any Member; the service lets an owner or admin change them.
+  reviewerSettings: router({
+    get: protectedProcedure
+      .input(GetProjectReviewerSettingsSchema)
+      .query(({ input, ctx }) =>
+        getProjectReviewerSettings({
+          projectId: input.projectId,
+          userId: ctx.session.user.id,
+        }),
+      ),
+    update: protectedProcedure
+      .input(UpdateProjectReviewerSettingsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProject({
+          projectId: input.projectId,
+          sharedReview: input.sharedReview,
+          notifyReviewerOnReply: input.notifyReviewerOnReply,
+          notifyReviewerOnResolved: input.notifyReviewerOnResolved,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
   }),

@@ -1,0 +1,425 @@
+---
+title: Widget API
+description: The HTTP API the Widget calls on behalf of a Reviewer. A reference for self-hosting and debugging, not for your own integrations.
+---
+
+The Widget API is the HTTP API the [Widget](/docs/widget/overview), every framework package and the [headless client](/docs/widget/headless-client) call on behalf of a Reviewer. You do not call it yourself. Use this page when running a [self-hosted instance](/docs/self-hosting), writing a [Content Security Policy](/docs/widget/content-security-policy), or debugging the Widget's requests.
+
+For your own tools, use the [REST API](/docs/api-reference/overview) with an [API token](/docs/concepts/api-tokens).
+
+**Base URL:** `https://www.faster-fixes.com/api/v1`
+
+| Endpoint                                              | Purpose                            |
+| ----------------------------------------------------- | ---------------------------------- |
+| [`POST /feedback`](#submit-feedback)                  | Submit a Feedback                  |
+| [`GET /feedback`](#list-feedback)                     | List the Project's Feedback        |
+| [`POST /feedback/attachments`](#upload-an-attachment) | Upload one file                    |
+| [`PUT /feedback/:id`](#update-feedback)               | Edit a Feedback                    |
+| [`DELETE /feedback/:id`](#delete-feedback)            | Delete a Feedback                  |
+| [`GET /feedback/:id/replies`](#read-the-replies)      | Read the Replies of a Feedback     |
+| [`POST /feedback/:id/replies`](#post-a-reply)         | Post a Reply                       |
+| [`GET /widget/visitor`](#visitor-access)              | Ask whether the origin is open     |
+| [`POST /widget/reviewer`](#become-a-reviewer)         | Create the Reviewer of a visitor   |
+| [`GET /widget/config`](#widget-config)                | Read the Project's Widget settings |
+
+## Authentication
+
+Requests carry two headers:
+
+| Header             | Description                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `x-api-key`        | The Project public ID (`proj_...`). Despite the header name, it is public and carries no secret |
+| `x-reviewer-token` | The Reviewer token of the Reviewer submitting or reading Feedback                               |
+
+Every operation needs both, except four: [Visitor access](#visitor-access), which takes the Project in its query and no header, [Become a Reviewer](#become-a-reviewer), [Widget config](#widget-config), and [List feedback](#list-feedback) on an Open origin.
+
+The browser's `Origin` header, or its `Referer` when it sends no `Origin`, must be on one of the Project's Allowed origins:
+
+- the Project's domain and every subdomain of it;
+- its [Extra origins](/docs/concepts/preview-and-staging-sites): hosts, or patterns with one `*` standing for one or more characters other than a dot. An Extra origin does not cover its own subdomains;
+- localhost.
+
+The whole host is compared. Scheme, port and a leading `www.` are ignored. A request from any other host answers `403` with `Origin not allowed`.
+
+### Open origins
+
+On an [Open origin](/docs/concepts/open-origins), a browser without a Reviewer token is a visitor: it reads the Widget config and the list, and becomes a Reviewer with its first Feedback. A token the browser made there is accepted on the Open origins of the Project only, until a Member issues a new link.
+
+| The browser holds                                       | On an Open origin                                        | On any other Allowed origin |
+| ------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
+| No token                                                | A visitor                                                | No Widget                   |
+| An active token a Member or an API token handed out     | That Reviewer                                            | That Reviewer               |
+| An active token the browser made on an Open origin      | That Reviewer                                            | No Widget                   |
+| The token of a deactivated Reviewer                     | No Widget                                                | No Widget                   |
+| An unknown token: replaced, deleted, of another Project | A visitor. A new token replaces it at the first Feedback | No Widget                   |
+
+Where a token is not accepted, every operation that needs one answers `403` with `Invalid reviewer token`.
+
+---
+
+## Submit feedback
+
+```
+POST /feedback
+Content-Type: multipart/form-data
+```
+
+### Body (multipart form)
+
+| Field        | Type        | Required | Description                             |
+| ------------ | ----------- | -------- | --------------------------------------- |
+| `data`       | JSON string | Yes      | Feedback data (see below)               |
+| `screenshot` | File        | No       | PNG, JPEG, or WebP screenshot (max 5MB) |
+
+### `data` JSON fields
+
+| Field             | Type     | Required | Description                                                                                                 |
+| ----------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `comment`         | `string` | Yes      | Feedback comment                                                                                            |
+| `pageUrl`         | `string` | Yes      | Page URL where feedback was left                                                                            |
+| `selector`        | `string` | No       | DOM selector of the annotated element, or of the container of an area                                       |
+| `clickX`          | `number` | No       | Click X coordinate                                                                                          |
+| `clickY`          | `number` | No       | Click Y coordinate                                                                                          |
+| `browserName`     | `string` | No       | Browser name                                                                                                |
+| `browserVersion`  | `string` | No       | Browser version                                                                                             |
+| `os`              | `string` | No       | Operating system                                                                                            |
+| `viewportWidth`   | `number` | No       | Viewport width                                                                                              |
+| `viewportHeight`  | `number` | No       | Viewport height                                                                                             |
+| `metadata`        | `object` | No       | Element context and pin placement, set by the Widget. Returned to every Reviewer of the project             |
+| `diagnosticTrail` | `object` | No       | Captured console logs and network requests: `{ console: [...], network: [...] }`                            |
+| `customMetadata`  | `object` | No       | Key/value pairs declared by your site. Never returned to Reviewers. See [Custom metadata](#custom-metadata) |
+| `attachments`     | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment)      |
+
+The Selection's geometry is under `metadata.selection`, in viewport CSS pixels. A click sends `{ viewport, element, click }` with `clickX` and `clickY`. A drag sends `{ viewport, area }` with no click coordinates, and `selector` names the area's container. See the [REST API](/docs/api-reference/rest-api#page-selection) for both shapes.
+
+An id in `attachments` that is unknown, was uploaded by another Reviewer or is already attached returns `400`, and nothing is stored.
+
+### Custom metadata
+
+`customMetadata` is a flat object of string keys to `string`, `number`, `boolean` or `null` values. It is never included in a response from this API.
+
+| Limit        | Value          |
+| ------------ | -------------- |
+| Keys         | 50             |
+| Key length   | 40 characters  |
+| Value length | 500 characters |
+
+The server never rejects a Feedback over these limits: keys beyond the 50th are dropped, longer keys and string values are truncated, and nested objects, arrays and other non-primitive values are dropped. A `customMetadata` that is not an object returns `422`.
+
+### Response
+
+```json
+{
+  "id": "uuid",
+  "status": "new",
+  "comment": "The button color should be blue",
+  "pageUrl": "https://myapp.com/dashboard",
+  "selector": "[data-testid=\"save-btn\"]",
+  "clickX": 450,
+  "clickY": 320,
+  "screenshotUrl": "https://...",
+  "metadata": {},
+  "reviewer": { "id": "uuid", "name": "Sarah" },
+  "createdAt": "2025-01-15T10:30:00Z",
+  "own": true
+}
+```
+
+---
+
+## List feedback
+
+```
+GET /feedback
+```
+
+Returns all feedback for the project.
+
+On an Open origin, it also answers without a token: every Feedback of the Project, each with `own: false`, when Shared review is on, and an empty list when it is off. A token that is sent and not accepted is still refused.
+
+### Query parameters
+
+| Parameter | Type     | Required | Description        |
+| --------- | -------- | -------- | ------------------ |
+| `url`     | `string` | No       | Filter by page URL |
+
+### Response
+
+Each item has the shape of the [Submit feedback](#submit-feedback) response, with its Attachments:
+
+```json
+{
+  "feedback": [
+    {
+      "id": "uuid",
+      "status": "new",
+      "comment": "The button color should be blue",
+      "own": true,
+      "attachments": [
+        {
+          "id": "uuid",
+          "filename": "brief.pdf",
+          "contentType": "application/pdf",
+          "size": 182044,
+          "url": "https://..."
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `own` is `true` when the Feedback's Reviewer is the Reviewer of the token, and `false` for another Reviewer's Feedback and for every imported Feedback. The server checks the Feedback's own Reviewer again on every change.
+- `attachments` is left out of a Feedback that has none. `url` is a signed download, valid for one hour.
+- The list carries no Replies and no mark that a Feedback has any.
+
+---
+
+## Upload an Attachment
+
+```
+POST /feedback/attachments
+Content-Type: multipart/form-data
+```
+
+Stores one file before the Feedback exists. The Widget sends each file as soon as it is picked, then names the ids in the `attachments` field when it submits the Feedback.
+
+### Body (multipart form)
+
+| Field  | Type | Required | Description                                                                     |
+| ------ | ---- | -------- | ------------------------------------------------------------------------------- |
+| `file` | File | Yes      | One file of the closed list, 4 MB (4,000,000 bytes) at most, sent with its type |
+
+The part's own type must be on the [closed list](/docs/api-reference/v2/attachments#types-and-sizes), the file name's extension one that type accepts, and the first bytes of the file must match the type.
+
+### Response
+
+`201`, with the stored Attachment:
+
+```json
+{
+  "id": "uuid",
+  "filename": "brief.pdf",
+  "contentType": "application/pdf",
+  "size": 182044,
+  "url": "https://..."
+}
+```
+
+| Status | When                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `400`  | No `file` part, a type outside the list, a mismatched extension or content, or a file over 4 MB        |
+| `403`  | The Organization's Attachment storage is full. The message names neither the Plan nor the Organization |
+| `413`  | The request body is larger than the file cap allows                                                    |
+
+An Attachment that is never attached to a Feedback is removed after 24 hours. Each upload counts as a write in the [rate limits](#rate-limits).
+
+---
+
+## Update feedback
+
+```
+PUT /feedback/:id
+Content-Type: application/json
+```
+
+### Body
+
+| Field               | Type     | Required | Description                                                     |
+| ------------------- | -------- | -------- | --------------------------------------------------------------- |
+| `comment`           | `string` | Yes      | Updated comment                                                 |
+| `removeAttachments` | `array`  | No       | Ids of the Feedback's Attachments to remove for good, 5 at most |
+
+Only the Feedback's own Reviewer may edit it. An id that is not an Attachment of this Feedback returns `400`, and nothing is changed. Nothing can be added to a submitted Feedback.
+
+### Response
+
+```json
+{
+  "id": "uuid",
+  "comment": "Updated comment text",
+  "updatedAt": "2025-01-15T11:00:00Z"
+}
+```
+
+---
+
+## Delete feedback
+
+```
+DELETE /feedback/:id
+```
+
+Permanently deletes the feedback item. Returns `204 No Content`.
+
+---
+
+## Read the Replies
+
+```
+GET /feedback/:id/replies
+```
+
+Returns the Replies of the Reviewer's own Feedback, oldest first, not paginated. Counts as a read in the [rate limits](#rate-limits). See [Who may read and post](#who-may-read-and-post).
+
+### Response
+
+```json
+{
+  "replies": [
+    {
+      "id": "uuid",
+      "body": "Fixed in the latest deploy. Can you check?",
+      "author": { "kind": "team", "name": "Alex" },
+      "createdAt": "2025-01-16T09:12:00Z",
+      "attachments": [
+        {
+          "id": "uuid",
+          "filename": "after.png",
+          "contentType": "image/png",
+          "size": 48211,
+          "url": "https://..."
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `body` is Markdown, and empty for a Reply made of files alone.
+- `author.kind` is `team` or `reviewer`. A Reply written through an [API token](/docs/concepts/api-tokens) is signed with the Organization's name, never the token's.
+- `attachments` is left out of a Reply that has none, and `url` is a signed download, valid for one hour.
+- Internal notes are never returned.
+
+---
+
+## Post a Reply
+
+```
+POST /feedback/:id/replies
+Content-Type: application/json
+```
+
+### Body
+
+| Field         | Type     | Required | Description                                                                                            |
+| ------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `body`        | `string` | No       | Markdown, 10,000 characters at most                                                                    |
+| `attachments` | `array`  | No       | 0 to 5 ids of Attachments this Reviewer uploaded through [Upload an Attachment](#upload-an-attachment) |
+
+At least one of the two is required. The Reply is posted whatever the Feedback's Status, and never changes it. It puts the Feedback in Awaiting reply, emails the Members and publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated). Counts as a write in the [rate limits](#rate-limits).
+
+### Response
+
+`201`, with the Reply created, in the shape of [Read the Replies](#read-the-replies).
+
+### Who may read and post
+
+Only the Feedback's own Reviewer, whatever [Shared review](/docs/concepts/reviewer-tokens#shared-review) says. An imported Feedback is nobody's own.
+
+| Status | When                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------ |
+| `400`  | The body is not JSON, or an id in `attachments` is unknown, another Reviewer's or attached |
+| `403`  | Another Reviewer's Feedback, with Shared review on                                         |
+| `404`  | An unknown Feedback, or another Reviewer's with Shared review off                          |
+| `422`  | Neither a text nor a file, a text over 10,000 characters, or more than five ids            |
+| `429`  | The rate limit is reached                                                                  |
+
+---
+
+## Visitor access
+
+```
+GET /widget/visitor?project=proj_...
+```
+
+What the Widget asks on each page load when the browser holds no Reviewer token. It takes the Project public ID in the query and no custom header, always answers `200`, and charges no rate limit.
+
+```json
+{ "open": false }
+```
+
+An unknown Project, a host outside the Allowed origins, a closed origin, a Plan that suspends the Open origins and a disabled Widget all give this same answer. The browser may keep it for five minutes. On an Open origin, the answer is never kept, and carries the [Widget config](#widget-config), shortened here:
+
+```json
+{
+  "open": true,
+  "config": {
+    "enabled": true,
+    "openOrigin": true,
+    "sharedReview": true,
+    "reviewer": "unknown"
+  }
+}
+```
+
+A server older than Open origins answers `404`, and the Widget then shows nothing.
+
+---
+
+## Become a Reviewer
+
+```
+POST /widget/reviewer
+Content-Type: application/json
+X-Reviewer-Token: <token made by the browser>
+```
+
+Creates the Reviewer of a visitor of an Open origin, at their first Feedback. The browser makes the token itself, 24 random bytes in hexadecimal, and sends it with the name. The server stores its hash only.
+
+### Body
+
+| Field  | Type     | Required | Description                                                                                 |
+| ------ | -------- | -------- | ------------------------------------------------------------------------------------------- |
+| `name` | `string` | Yes      | Trimmed, inner spaces collapsed, 1 to 50 characters. Not unique: two Reviewers may share it |
+
+### Response
+
+`201`, with the Reviewer created:
+
+```json
+{ "reviewer": { "id": "uuid", "name": "Marie" } }
+```
+
+A token already known in this Project answers `200` with its Reviewer, unchanged, and counts against no limit, so a retry with the same token gets the same Reviewer.
+
+Refusals, in this order:
+
+| Status | When                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| `401`  | An unknown Project                                                                                     |
+| `403`  | A host outside the Allowed origins, an origin that is not open, or the token of a deactivated Reviewer |
+| `400`  | A token that is not 48 hexadecimal characters                                                          |
+| `422`  | A name that is empty or longer than 50 characters                                                      |
+| `429`  | A limit of the Open origin is reached. See [Rate limits](#rate-limits)                                 |
+
+---
+
+## Widget config
+
+`GET /widget/config` returns the Project's Widget settings. It takes no Reviewer token. When one is sent in `x-reviewer-token`, the answer says what it is worth on this origin:
+
+| Field                 | Description                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `openOrigin`          | `true` on an Open origin.                                                                                                            |
+| `sharedReview`        | Whether a visitor reads the Feedback of others. Sent on an Open origin only.                                                         |
+| `reviewer`            | `accepted` when the token is accepted here, `deactivated` for a deactivated Reviewer, and `unknown` for no token or any other token. |
+| `attachmentsOffered`  | `true` when the server takes Attachments.                                                                                            |
+| `conversationOffered` | `true` when the server reads and posts Replies.                                                                                      |
+
+An older server leaves out the fields of a feature it does not have, and the Widget falls back:
+
+- Without `openOrigin`, `sharedReview` and `reviewer`, it takes the token as it always did.
+- Without `attachmentsOffered`, it shows no paperclip.
+- Without `conversationOffered`, the [conversation in the Widget](/docs/widget/conversation) is off: it opens every Feedback in the Pin's popover.
+
+---
+
+## Rate limits
+
+| Action                                                   | Limit               |
+| -------------------------------------------------------- | ------------------- |
+| Write operations (submit, upload, update, delete, Reply) | 500 requests/hour   |
+| Read operations                                          | 1,000 requests/hour |
+
+These are per Project, for Reviewers whose token a Member or an API token handed out. Visitors of an Open origin and the Reviewers whose browser made their token are counted apart, per IP address and per Project: see [Rate limits](/docs/api-reference/rate-limits#open-origins). Past one of their limits, a request answers `429`.

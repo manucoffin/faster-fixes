@@ -6,10 +6,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  attachmentRow,
   blockRateLimit,
+  commentRow,
   CREATED_AT,
   FEEDBACK_ID,
   feedbackRow,
+  ORGANIZATION_ID,
   OTHER_REVIEWER_ID,
   OTHER_REVIEWER_NAME,
   otherReviewerRow,
@@ -208,8 +211,30 @@ describe("PATCH /api/v1/review/:secret/feedbacks/:id", () => {
       area: null,
     });
     expect(reviewApiTables.feedbacks[0]).toMatchObject({
-      comment: "The logo jumps",
+      description: "The logo jumps",
     });
+  });
+
+  it("records the edit with the Reviewer as Actor", async () => {
+    await patchFeedback({ comment: "The logo jumps" });
+
+    expect(reviewApiTables.activityEntries).toEqual([
+      expect.objectContaining({
+        feedbackId: FEEDBACK_ID,
+        type: "feedback.description_edited",
+        data: {},
+        actorKind: "reviewer",
+        actorReviewerId: REVIEWER_ID,
+        actorName: REVIEWER_NAME,
+      }),
+    ]);
+  });
+
+  it("records nothing when the Description is sent unchanged", async () => {
+    const response = await patchFeedback({ comment: "The logo jumps here" });
+
+    expect(response.status).toBe(200);
+    expect(reviewApiTables.activityEntries).toEqual([]);
   });
 
   it("answers the Screenshot URL signed for one hour", async () => {
@@ -237,7 +262,7 @@ describe("PATCH /api/v1/review/:secret/feedbacks/:id", () => {
       "Write a comment before posting.",
     );
     expect(reviewApiTables.feedbacks[0]).toMatchObject({
-      comment: "The logo jumps here",
+      description: "The logo jumps here",
     });
   });
 
@@ -309,6 +334,42 @@ describe("DELETE /api/v1/review/:secret/feedbacks/:id", () => {
     });
     expect(reviewApiTables.assets).toEqual([
       { id: "asset_other", key: "feedback-screenshots/other.jpg" },
+    ]);
+  });
+
+  it("frees the files of the Attachments of the Feedback and of its Replies", async () => {
+    reviewApiTables.assets = [
+      { id: "asset_feedback_file", key: "attachments/x/attachment_1/file" },
+      { id: "asset_reply_file", key: "attachments/x/attachment_2/file" },
+      { id: "asset_other_file", key: "attachments/x/attachment_3/file" },
+    ];
+    reviewApiTables.comments = [
+      commentRow({ id: "comment_1", feedbackId: FEEDBACK_ID }),
+    ];
+    reviewApiTables.attachments = [
+      attachmentRow("attachment_1", "asset_feedback_file", {
+        feedbackId: FEEDBACK_ID,
+      }),
+      attachmentRow("attachment_2", "asset_reply_file", {
+        commentId: "comment_1",
+      }),
+      attachmentRow("attachment_3", "asset_other_file", {
+        feedbackId: "feedback_2",
+      }),
+    ];
+
+    const response = await deleteFeedback();
+
+    expect(response.status).toBe(204);
+    expect(storageDouble.deleteMany).toHaveBeenCalledWith(STORAGE_BUCKET, [
+      `attachments/${ORGANIZATION_ID}/attachment_1/file`,
+      `attachments/${ORGANIZATION_ID}/attachment_2/file`,
+    ]);
+    expect(reviewApiTables.assets.map((row) => row.id)).toEqual([
+      "asset_other_file",
+    ]);
+    expect(reviewApiTables.attachments.map((row) => row.id)).toEqual([
+      "attachment_3",
     ]);
   });
 

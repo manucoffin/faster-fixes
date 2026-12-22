@@ -1,0 +1,38 @@
+---
+title: Idempotency
+description: Send an Idempotency-Key with a POST so a retry never acts twice.
+metaTitle: Retry requests safely with Idempotency-Key
+---
+
+A request can time out after the server has acted on it. To retry it without acting twice, send an `Idempotency-Key` header with a `POST`:
+
+```bash
+curl -X POST https://www.faster-fixes.com/api/v2/feedbacks/batch \
+  -H "Authorization: Bearer ff_api_xxx" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 5f0c3a8e-7f0b-4c55-9d43-0a8c2b1e9f6d" \
+  -d '{ "project": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f", "items": [...] }'
+```
+
+The header is optional, and honoured on `POST` operations only. A key is any value of 1 to 255 visible ASCII characters. Generate a new one, such as a UUID, for each new request, and send the same one again when you retry that request.
+
+## How a key is honoured
+
+The first request with a key runs, and its response is kept for 24 hours. Within those 24 hours, a request with the same key and the same token:
+
+| The request                                    | The answer                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Same method, path and body, first one answered | The first response, replayed as it was, with the header `Idempotent-Replayed: true`. Nothing runs again. |
+| Same method, path and body, first one running  | `409` `idempotency_request_in_progress`. Retry once the first request has answered.                      |
+| Another method, path or body                   | `422` `idempotency_key_reused`. Send a new key for a new request.                                        |
+
+- A replay returns the first response whatever it was, an error included. A request refused with `400` replays the same `400`: fix the request and send it with a new key.
+- `401`, `429` and any `5xx` are not kept, so the same key can be retried.
+- Keys belong to the API token that sent them. Two tokens can use the same key.
+- After 24 hours, a key is forgotten: a request reusing it runs as a new request.
+
+## When to send one
+
+Send a key on every `POST` your code may retry. Retry on a timeout, a network error, a `409` `idempotency_request_in_progress`, a `429` or a `5xx`, with the same key and the same body. Do not retry other `4xx` responses: the request itself needs fixing.
+
+`PATCH` needs no key: sending it twice leaves the resource as sending it once does.

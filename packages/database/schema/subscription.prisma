@@ -63,3 +63,37 @@ model NarratedRecordingLimitNotice {
   @@unique([organizationId, windowKey])
   @@map("narrated_recording_limit_notice")
 }
+
+// One email to a Reviewer handed to the mailer, counted against the
+// Organization's Email ceiling (CONTEXT.md). It holds no address. The use of a
+// period is the count of rows since the period's start; rows older than the
+// longest period are purged.
+model EmailCeilingUnit {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  // `invite` or `reviewer_notification`.
+  kind      String
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
+  @@map("email_ceiling_unit")
+}
+
+// The claim that the `owner` and `admin` Members were told the Organization
+// reached its Email ceiling in a period, keyed by the instant the period
+// resets. The unique pair is the claim, so one email leaves per period however
+// many emails are dropped after it.
+model EmailCeilingNotice {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  periodKey String
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, periodKey])
+  @@map("email_ceiling_notice")
+}

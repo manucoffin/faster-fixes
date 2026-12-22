@@ -1,0 +1,56 @@
+---
+title: Conversation
+description: Internal notes and Replies under a Feedback, where the Reviewer answers, and the Activity.
+---
+
+Each Feedback carries a conversation. The team discusses it there, asks the Reviewer for a detail, and reads what happened to the Feedback since it was submitted.
+
+## Comments
+
+A Comment is a message under a Feedback, written in Markdown. It is one of two kinds, chosen when it is written and never changed afterwards:
+
+- An **Internal note** is read by the Organization alone.
+- A **Reply** is also read by the Reviewer of the Feedback.
+
+API tokens read and write Comments too: see [Comments](/docs/api-reference/v2/comments) in the API reference. Every Comment publishes the `comment.created` [Webhook event](/docs/webhooks/events#commentcreated).
+
+## Where the Reviewer answers
+
+The Reviewer reads the team's Replies and answers in one of three places. They never see an Internal note, the [triage fields](/docs/concepts/triage) or the Activity. Once they answer, the Feedback is marked **Awaiting reply** on the board until the team responds.
+
+### In the Widget
+
+On the site itself, a Reviewer opens their own Feedback from its Pin or from the Widget's list, reads the Replies and answers. Replies are shown to the Feedback's own Reviewer only, even with [Shared review](/docs/concepts/reviewer-tokens#shared-review) on. See [Conversation in the Widget](/docs/widget/conversation).
+
+### The Feedback page
+
+The Feedback page is hosted by Faster Fixes and shows one Feedback with its Replies. It opens through a **Feedback link**: a secret URL bound to one Reviewer and one Feedback, with no account and no password. The [emails about a Reply](/docs/concepts/emails-to-reviewers) lead there, and any Member can copy the link with **Copy Feedback link**, in the header of the conversation.
+
+A Feedback link stops working when:
+
+- **New link** is used on the Reviewer, which also replaces their Reviewer link;
+- the Reviewer is deactivated, until they are restored;
+- the Feedback is deleted.
+
+### On a Video
+
+A Feedback about a Video has no Feedback link. Its Reviewer reads the Replies and answers on the Share link page, where they gave the Feedback. Anyone holding the Share link reads the Replies under every Feedback of the Video, and writes only under their own.
+
+## Activity
+
+The Activity records what happened to a Feedback: its creation, each change of its Status and of its triage fields, an edited Description, Issue links created and removed, and what was removed or deleted. It shows in the conversation, between the Comments.
+
+Each entry names who made the change: a Member, the Reviewer, an API token by its name, a Tracker, or Faster Fixes itself. A change a Member made through an [MCP connection](/docs/concepts/mcp-connections) reads "by Alex Martin via Claude Code".
+
+The API reads the Activity too: see [Activity](/docs/api-reference/v2/activity) in the API reference.
+
+## Limits
+
+| Limit                   | Value                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Attachments per Comment | 5                                                                                                       |
+| Size of an Attachment   | 25 MB                                                                                                   |
+| Accepted files          | Images (PNG, JPEG, WebP, GIF), PDF, text, log, CSV, JSON, and Word, Excel and PowerPoint without macros |
+| Attachment storage      | 100 MB on Free, 5 GB on Pro and 25 GB on Agency, per Organization                                       |
+
+Once the storage is full, new files are refused and everything already stored keeps working.

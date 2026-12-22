@@ -1,3 +1,4 @@
+import { APP_URL } from "@/app/_constants/app";
 import { decryptWithKey, encryptWithKey } from "@/utils/crypto/aes-gcm";
 import { requireEnv } from "@/utils/environment/require-env";
 import { createHash, hkdfSync, randomBytes } from "node:crypto";
@@ -33,4 +34,38 @@ export function generateShareLinkSecret() {
     hash: hashShareLinkSecret(secret),
     encrypted: encryptWithKey(secret, getShareLinkKey()),
   };
+}
+
+/**
+ * Opens the Share link page on one Feedback, from the stored secret, which is
+ * decrypted once. `null` when it was encrypted under a since-rotated auth
+ * secret: the page can no longer be linked to.
+ */
+export function buildShareLinkPageUrlOf(shareTokenEncrypted: string) {
+  const pageUrl = readShareLinkPageUrl(shareTokenEncrypted);
+  if (pageUrl === null) return null;
+  return (feedbackId: string) =>
+    `${pageUrl}?feedback=${encodeURIComponent(feedbackId)}`;
+}
+
+/**
+ * The Share link page with one Reviewer designated, which a confirmation link
+ * needs to know whose address it confirms. `null` like the builder above.
+ */
+export function buildReviewerShareLinkPageUrl(
+  shareTokenEncrypted: string,
+  reviewerId: string,
+) {
+  const pageUrl = readShareLinkPageUrl(shareTokenEncrypted);
+  if (pageUrl === null) return null;
+  return `${pageUrl}?reviewer=${encodeURIComponent(reviewerId)}`;
+}
+
+function readShareLinkPageUrl(shareTokenEncrypted: string) {
+  try {
+    const secret = decryptShareLinkSecret(shareTokenEncrypted);
+    return `${APP_URL}/review/${encodeURIComponent(secret)}`;
+  } catch {
+    return null;
+  }
 }

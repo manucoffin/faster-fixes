@@ -37,7 +37,16 @@ export function useVideoActions({
     trpc.authenticated.projects.video.replaceShareLink.mutationOptions({
       onSuccess: () => toast.success("Link rotated"),
       onError: (error) => toast.error(error.message),
-      onSettled: () => refreshVideo(),
+      onSettled: () =>
+        Promise.all([
+          refreshVideo(),
+          // Its Reviewers get no email until they open the new link, which the
+          // line under the composer says.
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.authenticated.projects.feedback.getConversation.pathKey(),
+          }),
+        ]),
     }),
   );
 

@@ -22,7 +22,7 @@ const HELPER =
 const FEATURE =
   "/repo/apps/web/src/app/(authenticated)/(project)/inbox/_features/inbox-tabs.client.tsx";
 const SERVICE_TEST =
-  "/repo/apps/web/src/app/(authenticated)/integrations/_services/list-agent-tokens.test.ts";
+  "/repo/apps/web/src/app/(authenticated)/developers/_services/list-agent-tokens.test.ts";
 
 // The wiring the shared config passes: a test builds a partial Prisma double
 // and can only reach the client type through the widening step.

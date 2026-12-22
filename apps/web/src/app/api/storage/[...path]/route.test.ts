@@ -52,6 +52,7 @@ vi.stubEnv("STORAGE_PROVIDER", "local");
 
 const { GET, PUT } = await import("./route");
 const { createLocalStorageUrl } = await import("@/server/storage/local-url");
+const { LocalStorage } = await import("@/server/storage/local");
 
 function storageRequest(key: string, init?: RequestInit, token?: string) {
   const url = new URL(`https://app.test/api/storage/${BUCKET}/${key}`);
@@ -386,6 +387,193 @@ describe("video on the local provider", () => {
     await expect(
       readdir(join(storageRoot, BUCKET, "videos/project_1/video_4")),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("an Attachment upload URL on the local provider", () => {
+  const KEY = "attachments/org_1/attachment_9/file";
+  const BODY = Buffer.from("%PDF-1.7 upload");
+
+  async function putWith(headers: Record<string, string>, body = BODY) {
+    const signedUrl = await new LocalStorage(storageRoot).getSignedUploadUrl(
+      { bucket: BUCKET, key: KEY },
+      { contentType: "application/pdf", size: BODY.length },
+      900,
+    );
+    return PUT(
+      storageRequest(KEY, { method: "PUT", headers, body }, tokenOf(signedUrl)),
+      routeContext(KEY),
+    );
+  }
+
+  it("refuses another content type and stores nothing", async () => {
+    const response = await putWith({
+      "Content-Type": "text/html",
+      "Content-Length": String(BODY.length),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(readFile(join(storageRoot, BUCKET, KEY))).rejects.toThrow();
+  });
+
+  it("refuses another size and stores nothing", async () => {
+    const longer = Buffer.concat([BODY, Buffer.from("more")]);
+    const response = await putWith(
+      {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(longer.length),
+      },
+      longer,
+    );
+
+    expect(response.status).toBe(400);
+    await expect(readFile(join(storageRoot, BUCKET, KEY))).rejects.toThrow();
+  });
+
+  it("stores exactly the declared type and size", async () => {
+    const response = await putWith({
+      "Content-Type": "application/pdf",
+      "Content-Length": String(BODY.length),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await readFile(join(storageRoot, BUCKET, KEY))).toEqual(BODY);
+  });
+});
+
+describe("a forced download on the local provider", () => {
+  const PDF_KEY = "attachments/org_1/attachment_1/file";
+  const PDF_BYTES = Buffer.from("%PDF-1.7 bytes");
+
+  async function signDownload(
+    key: string,
+    download: { filename: string; contentType: string },
+  ) {
+    const signedUrl = await new LocalStorage(storageRoot).getSignedUrl(
+      { bucket: BUCKET, key },
+      60,
+      { download },
+    );
+    return GET(
+      storageRequest(key, undefined, tokenOf(signedUrl)),
+      routeContext(key),
+    );
+  }
+
+  it("downloads under the signed name with the signed content type", async () => {
+    await writeObject(PDF_KEY, PDF_BYTES);
+
+    const response = await signDownload(PDF_KEY, {
+      filename: "Brief.pdf",
+      contentType: "application/pdf",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="Brief.pdf"; filename*=UTF-8''Brief.pdf`,
+    );
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(PDF_BYTES);
+  });
+
+  it.each([
+    [
+      "docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+    ["csv", "text/csv"],
+    ["log", "text/plain"],
+    ["gif", "image/gif"],
+  ])(
+    "serves a .%s file, outside the extension map, as %s",
+    async (extension, contentType) => {
+      const key = `attachments/org_1/attachment_2/report.${extension}`;
+      await writeObject(key, Buffer.from("bytes"));
+
+      const response = await signDownload(key, {
+        filename: `report.${extension}`,
+        contentType,
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe(contentType);
+      expect(response.headers.get("content-disposition")).toMatch(
+        /^attachment; /,
+      );
+    },
+  );
+
+  it("serves a key whose extension says image as the signed content type", async () => {
+    const key = "attachments/org_1/attachment_3/page.png";
+    await writeObject(key, Buffer.from("plain text"));
+
+    const response = await signDownload(key, {
+      filename: "page.txt",
+      contentType: "text/plain",
+    });
+
+    expect(response.headers.get("content-type")).toBe("text/plain");
+  });
+
+  it("keeps quotes, a path and line breaks out of the header", async () => {
+    await writeObject(PDF_KEY, PDF_BYTES);
+
+    const response = await signDownload(PDF_KEY, {
+      filename: '../../etc/a"b\r\nSet-Cookie: x=1.pdf',
+      contentType: "application/pdf",
+    });
+
+    const header = response.headers.get("content-disposition") ?? "";
+    expect(header).toBe(
+      `attachment; filename="a_bSet-Cookie: x=1.pdf"; filename*=UTF-8''a%22bSet-Cookie%3A%20x%3D1.pdf`,
+    );
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("gives a non-ASCII name an ASCII fallback and its exact UTF-8 form", async () => {
+    await writeObject(PDF_KEY, PDF_BYTES);
+
+    const response = await signDownload(PDF_KEY, {
+      filename: "Résumé (final).pdf",
+      contentType: "application/pdf",
+    });
+
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="R_sum_ (final).pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%28final%29.pdf`,
+    );
+  });
+
+  it("refuses a download token signed for another key", async () => {
+    await writeObject(PDF_KEY, PDF_BYTES);
+    const signedUrl = await new LocalStorage(storageRoot).getSignedUrl(
+      { bucket: BUCKET, key: SCREENSHOT_KEY },
+      60,
+      { download: { filename: "x.pdf", contentType: "application/pdf" } },
+    );
+
+    const response = await GET(
+      storageRequest(PDF_KEY, undefined, tokenOf(signedUrl)),
+      routeContext(PDF_KEY),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("serves a screenshot signed without a download exactly as before", async () => {
+    const signedUrl = await new LocalStorage(storageRoot).getSignedUrl(
+      { bucket: BUCKET, key: SCREENSHOT_KEY },
+      60,
+    );
+
+    const response = await GET(
+      storageRequest(SCREENSHOT_KEY, undefined, tokenOf(signedUrl)),
+      routeContext(SCREENSHOT_KEY),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("content-disposition")).toBeNull();
   });
 });
 

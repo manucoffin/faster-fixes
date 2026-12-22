@@ -1,3 +1,4 @@
+import { toLegacyFeedbackDescription } from "@/app/_domains/feedback";
 import {
   toAgentFeedbackItem,
   toAgentVideoBlock,
@@ -52,9 +53,12 @@ export async function getVideoFeedbackExport(
 
   const items = await Promise.all(
     feedbacks.map(async (f) =>
-      toAgentFeedbackItem(
-        f,
-        f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
+      // The documented copy of the API v1 listing: the Description is `comment`.
+      toLegacyFeedbackDescription(
+        toAgentFeedbackItem(
+          f,
+          f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
+        ),
       ),
     ),
   );

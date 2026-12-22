@@ -61,3 +61,32 @@ describe("LocalStorage.head", () => {
     });
   });
 });
+
+describe("LocalStorage.getStart", () => {
+  it("returns at most the first bytes asked for", async () => {
+    const storage = new LocalStorage(root);
+    const key = "attachments/org_1/attachment_1/file";
+    await storage.put({
+      bucket: BUCKET,
+      key,
+      body: Buffer.from("0123456789"),
+      contentType: "text/plain",
+    });
+
+    expect(await storage.getStart({ bucket: BUCKET, key }, 4)).toEqual(
+      Buffer.from("0123"),
+    );
+    expect(await storage.getStart({ bucket: BUCKET, key }, 100)).toEqual(
+      Buffer.from("0123456789"),
+    );
+  });
+
+  it("reports an absent object as null", async () => {
+    expect(
+      await new LocalStorage(root).getStart(
+        { bucket: BUCKET, key: "attachments/none/file" },
+        4,
+      ),
+    ).toBeNull();
+  });
+});

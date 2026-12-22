@@ -31,7 +31,7 @@ type WaitStep = {
 
 /** What the wait reads of a Feedback to decide whether to hold it back. */
 type AwaitableFeedback = {
-  comment: string;
+  description: string;
   recording: unknown;
   recordingForm: string | null;
   transcript: { state: string } | null;
@@ -98,7 +98,7 @@ export async function findAwaitedFeedback<TFeedback extends AwaitableFeedback>({
 function awaitsTitle(feedback: AwaitableFeedback): boolean {
   return (
     feedback.recordingForm === "narrated" &&
-    feedback.comment.trim() === "" &&
+    feedback.description.trim() === "" &&
     feedback.transcript?.state === "pending"
   );
 }

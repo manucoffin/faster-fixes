@@ -9,7 +9,9 @@ import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { cn } from "@workspace/ui/lib/utils";
-import { Clock, UserRound } from "lucide-react";
+import { formatDistanceToNowStrict } from "date-fns";
+import { Clock, Reply, UserRound } from "lucide-react";
+import { formatAwaitingReplyWait } from "../../_helpers/awaiting-reply-wait";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 
 type FeedbackItem = ListFeedbackOutput[number];
@@ -122,5 +124,43 @@ export function WaitingChip({ days }: WaitingChipProps) {
       <Clock className="size-3" />
       Waiting {days} days
     </span>
+  );
+}
+
+type AwaitingReplyChipProps = {
+  since: Date;
+};
+
+// After the title of an Archived Feedback that is Awaiting reply.
+export function AwaitingReplyChip({ since }: AwaitingReplyChipProps) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-violet-500/12 px-1.5 py-px text-[11px] font-medium text-violet-700 dark:text-violet-300">
+      <Reply className="size-3" aria-hidden />
+      Awaiting reply
+      <span className="font-normal tabular-nums">
+        {formatAwaitingReplyWait(since, new Date())}
+      </span>
+    </span>
+  );
+}
+
+type AwaitingReplyBandProps = {
+  reviewerName: string;
+  since: Date;
+};
+
+// Says who replied and when, never "waiting": the band is the mark itself.
+export function AwaitingReplyBand({
+  reviewerName,
+  since,
+}: AwaitingReplyBandProps) {
+  return (
+    <div className="flex items-center gap-1.5 bg-violet-500/12 px-3 py-1.5 text-xs font-medium text-violet-700 dark:text-violet-300">
+      <Reply className="size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">{reviewerName} replied</span>
+      <span className="ml-auto shrink-0 font-normal">
+        {formatDistanceToNowStrict(since, { addSuffix: true })}
+      </span>
+    </div>
   );
 }

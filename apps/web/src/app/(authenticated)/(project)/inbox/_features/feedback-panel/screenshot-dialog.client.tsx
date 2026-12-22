@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@workspace/ui/components/dialog";
 import { type ReactNode, useState } from "react";
+import { ImageViewerDialog } from "@/app/_domains/feedback/_components/image-viewer-dialog.client";
 import { SelectionFrameSwitch } from "./selection-frame-switch.client";
 
 type ScreenshotDialogProps = {
@@ -29,8 +23,18 @@ export function ScreenshotDialog({
 
   return (
     <div className="flex flex-col gap-2">
-      <Dialog>
-        <DialogTrigger asChild>
+      {hasOverlay && (
+        <SelectionFrameSwitch
+          checked={isFrameShown}
+          onCheckedChange={setIsFrameShown}
+        />
+      )}
+      <ImageViewerDialog
+        src={src}
+        alt="Feedback screenshot"
+        title="Screenshot preview"
+        description="Full-size feedback screenshot"
+        trigger={
           <button type="button" className="relative cursor-zoom-in">
             {/* eslint-disable-next-line @next/next/no-img-element -- screenshots come from the deployment's own storage host, which is not in the static remotePatterns allowlist */}
             <img
@@ -41,40 +45,23 @@ export function ScreenshotDialog({
             {visibleOverlay}
             {badge}
           </button>
-        </DialogTrigger>
-        <DialogContent className="flex h-[calc(100vh-2rem)] flex-col gap-0 overflow-auto rounded-none border-none p-0 sm:max-w-[calc(100%-2rem)]">
-          <DialogTitle className="sr-only">Screenshot preview</DialogTitle>
-          <DialogDescription className="sr-only">
-            Full-size feedback screenshot
-          </DialogDescription>
-          {hasOverlay && (
+        }
+        toolbar={
+          hasOverlay && (
             <SelectionFrameSwitch
               checked={isFrameShown}
               onCheckedChange={setIsFrameShown}
               className="shrink-0 px-4 py-3 pr-12"
             />
-          )}
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            {/* The wrapper shrinks to the image, so the frame's percentages map onto its pixels. */}
-            <div className="relative max-h-full max-w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element -- screenshots come from the deployment's own storage host, which is not in the static remotePatterns allowlist */}
-              <img
-                src={src}
-                alt="Feedback screenshot"
-                className="block max-h-[calc(100vh-2rem-3rem)] max-w-full object-contain"
-              />
-              {visibleOverlay}
-              {badge}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-      {hasOverlay && (
-        <SelectionFrameSwitch
-          checked={isFrameShown}
-          onCheckedChange={setIsFrameShown}
-        />
-      )}
+          )
+        }
+        overlay={
+          <>
+            {visibleOverlay}
+            {badge}
+          </>
+        }
+      />
     </div>
   );
 }

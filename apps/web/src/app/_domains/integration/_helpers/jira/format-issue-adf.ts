@@ -62,7 +62,7 @@ export type AdfDocument = {
 
 export type FeedbackForJiraIssue = {
   // The written note, empty when there is none.
-  comment: string;
+  description: string;
   pageUrl: string | null;
   selector: string | null;
   clickX: number | null;
@@ -117,13 +117,13 @@ function bullet(content: AdfNode[]): AdfNode {
 
 /**
  * Jira rejects a summary containing newline characters outright (400), unlike
- * GitHub and Linear which accept them — so the comment is flattened to one line
+ * GitHub and Linear which accept them — so the description is flattened to one line
  * before the shared 80-char truncation. Truncating first would not help: a
  * newline can sit anywhere inside the first 80 characters.
  */
 export function formatJiraSummary(feedback: FeedbackTitleSource): string {
   return formatIssueTitle({
-    comment: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
+    description: getFeedbackTitle(feedback).replace(/\s+/g, " ").trim(),
   });
 }
 
@@ -131,8 +131,8 @@ export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   if (feedback.videoId) return formatVideoIssueAdf(feedback);
 
   // Only a note is quoted: a first sentence or a label is a title (ADR-0028).
-  const content: AdfNode[] = hasNote(feedback.comment)
-    ? [quoteComment(feedback.comment)]
+  const content: AdfNode[] = hasNote(feedback.description)
+    ? [quoteDescription(feedback.description)]
     : [];
 
   if (feedback.pageUrl) {
@@ -179,7 +179,7 @@ export function formatIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
 // metadata or Diagnostics, and the captured frame is the Screenshot.
 function formatVideoIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
   const content: AdfNode[] = [
-    quoteComment(feedback.comment),
+    quoteDescription(feedback.description),
     paragraph([
       text("Video: ", [{ type: "strong" }]),
       text(describeVideoLocation(feedback).join(SEPARATOR)),
@@ -214,10 +214,10 @@ function formatVideoIssueAdf(feedback: FeedbackForJiraIssue): AdfDocument {
 
 // The reviewer's words lead, quoted, so they read as a citation rather than as
 // Faster Fixes speaking.
-function quoteComment(comment: string): AdfNode {
+function quoteDescription(description: string): AdfNode {
   return {
     type: "blockquote",
-    content: comment
+    content: description
       .split("\n")
       .map((line) => paragraph(line.length > 0 ? [text(line)] : [])),
   };

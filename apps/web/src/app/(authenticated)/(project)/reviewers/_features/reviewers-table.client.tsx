@@ -11,10 +11,14 @@ import {
 } from "@workspace/ui/components/table";
 
 import type { ListReviewersOutput } from "../_services/list-reviewers";
-import { DeleteReviewerButton } from "./delete/delete-reviewer-button.client";
-import { RegenerateReviewerTokenButton } from "./regenerate/regenerate-reviewer-token-button.client";
-import { RestoreReviewerButton } from "./restore/restore-reviewer-button.client";
-import { RevokeReviewerButton } from "./revoke/revoke-reviewer-button.client";
+import { ReviewerRowActions } from "./reviewer-row-actions.client";
+
+const SOURCE_LABELS: Record<ListReviewersOutput[number]["createdVia"], string> =
+  {
+    member: "Dashboard",
+    api: "API",
+    open_origin: "Open origin",
+  };
 
 type ReviewersTableProps = {
   projectId: string;
@@ -32,56 +36,61 @@ export function ReviewersTable({
       <TableHeader>
         <TableRow>
           <TableHead>Name</TableHead>
+          <TableHead>Email</TableHead>
+          <TableHead>Source</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Feedback</TableHead>
-          <TableHead />
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {reviewers.map((reviewer) => (
           <TableRow key={reviewer.id}>
             <TableCell className="font-medium">{reviewer.name}</TableCell>
+            <TableCell className="text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span>{reviewer.email ?? "None"}</span>
+                {reviewer.emailsStopped && (
+                  <Badge variant="outline">Emails stopped</Badge>
+                )}
+              </div>
+              {reviewer.invitedAt && (
+                <div className="text-xs">
+                  Invited {formatInvitedAt(reviewer.invitedAt)}
+                </div>
+              )}
+            </TableCell>
+            <TableCell className="text-muted-foreground">
+              {SOURCE_LABELS[reviewer.createdVia]}
+            </TableCell>
             <TableCell>
               {reviewer.isActive ? (
                 <Badge variant="default">Active</Badge>
               ) : (
-                <Badge variant="secondary">Revoked</Badge>
+                <Badge variant="secondary">Deactivated</Badge>
               )}
             </TableCell>
             <TableCell>{reviewer.feedbackCount}</TableCell>
             <TableCell>
-              <div className="flex items-center gap-1">
-                {reviewer.isActive ? (
-                  <>
-                    <RegenerateReviewerTokenButton
-                      reviewerId={reviewer.id}
-                      reviewerName={reviewer.name}
-                      onRegenerated={onTokenRegenerated}
-                    />
-                    <RevokeReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                      reviewerName={reviewer.name}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <RestoreReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                    />
-                    <DeleteReviewerButton
-                      projectId={projectId}
-                      reviewerId={reviewer.id}
-                      reviewerName={reviewer.name}
-                    />
-                  </>
-                )}
-              </div>
+              <ReviewerRowActions
+                projectId={projectId}
+                reviewer={reviewer}
+                onTokenRegenerated={onTokenRegenerated}
+              />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+function formatInvitedAt(date: Date) {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }

@@ -3,7 +3,10 @@ import { WebhookEventTypeEnum } from "../_helpers/webhook-event-type";
 
 export const SendWebhookTestEventSchema = z.object({
   endpointId: z.string(),
-  /** Any type of the catalogue, registered on the endpoint or not. */
+  /**
+   * A type of the endpoint's Payload version, registered on it or not. The
+   * service checks the version.
+   */
   type: WebhookEventTypeEnum,
 });
 

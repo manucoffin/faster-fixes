@@ -12,8 +12,8 @@ import { resolveProjectId } from "../../_helpers/resolve-project-id";
 type ListFeedbacksInput = {
   /** Public ID or internal ID, as the caller sent it. */
   project: string;
-  /** The projects the Agent token's Organization owns: the read's whole scope. */
-  organizationProjects: Array<{ id: string; publicId: string }>;
+  /** The Projects the API token's coverage reaches: the read's whole scope. */
+  coveredProjects: Array<{ id: string; publicId: string }>;
   status?: FeedbackStatus;
   pageUrl?: string;
   /** A Video of the resolved Project; the boundary keeps it exclusive with `pageUrl`. */
@@ -21,16 +21,10 @@ type ListFeedbacksInput = {
 };
 
 export async function listFeedbacks(
-  {
-    project,
-    organizationProjects,
-    status,
-    pageUrl,
-    videoId,
-  }: ListFeedbacksInput,
+  { project, coveredProjects, status, pageUrl, videoId }: ListFeedbacksInput,
   db: typeof prisma = prisma,
 ) {
-  const projectId = resolveProjectId(project, organizationProjects);
+  const projectId = resolveProjectId(project, coveredProjects);
 
   if (!projectId) {
     // No period: this copy is the published agent API contract.

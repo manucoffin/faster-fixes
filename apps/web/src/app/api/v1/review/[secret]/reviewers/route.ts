@@ -48,6 +48,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       projectId: video.projectId,
       name: parsed.data.name,
       secret: reviewerSecret,
+      shareTokenHash: video.shareTokenHash,
     });
     return NextResponse.json({ reviewer }, { status: created ? 201 : 200 });
   } catch (error) {

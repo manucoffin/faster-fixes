@@ -15,10 +15,67 @@ const RATE_LIMITS = {
   // Feedback limit is the real ceiling. Sized for a live review session.
   submit: { max: 500, windowMs: 3_600_000 } satisfies RateLimitConfig,
   read: { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  // Agent ceilings are plan-tiered (see AGENT_API_RATE_LIMITS); the `max` here
-  // is only a fallback and is overridden per request via `overrideMax`.
-  "agent:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  "agent:write": { max: 120, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // The counters of an Open origin, charged by visitors and browser-held
+  // tokens instead of `submit` and `read`, so spam never blocks invited
+  // Reviewers. The same values on every Plan and every instance. The
+  // `:address` counters are keyed by a fingerprint of the caller's address and
+  // the Project, never the address itself.
+  "open:submit:address": {
+    max: 60,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  "open:create:address": {
+    max: 10,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  "open:submit": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "open:create": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "open:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // Per Feedback, on every instance: a leaked Feedback link cannot be
+  // hammered, whatever the caller's address.
+  "feedback-page:read": {
+    max: 1000,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  "feedback-page:submit": {
+    max: 60,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  // The Attachments a Reviewer uploads from the Feedback page, per Feedback:
+  // a leaked Feedback link cannot fill the Organization's Attachment storage.
+  "feedback-page:upload": {
+    max: 30,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  // The confirmation emails a Reviewer asks for from the "Replies by email"
+  // card, per Reviewer and not per Feedback, so the many Feedback links of one
+  // Reviewer do not multiply it. On every instance.
+  "reviewer-email-confirmation": {
+    max: 10,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  // The confirmation emails of every Reviewer of a Project together, on every
+  // instance and not configurable: on an Open origin or a Share link anyone
+  // becomes a Reviewer, so the per-Reviewer counter alone bounds nothing.
+  "reviewer-email-confirmation:project": {
+    max: 100,
+    windowMs: 3_600_000,
+  } satisfies RateLimitConfig,
+  // Per Stop link, on every instance: opening its page and confirming both
+  // count, so a leaked link cannot be hammered.
+  "stop-link": { max: 10, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // The request budget of an Organization, shared by API v1 and v2. Its
+  // ceilings are plan-tiered (see API_REQUEST_BUDGETS); the `max` here is only
+  // a fallback and is overridden per request via `overrideMax`.
+  "api:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "api:write": { max: 300, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  // The Invite email ceiling of an Organization, a fixed 24-hour window. Its
+  // ceilings are plan-tiered (see INVITE_EMAIL_CEILINGS); the `max` here is
+  // only a fallback overridden per request via `overrideMax`.
+  "invite-email": {
+    max: 20,
+    windowMs: 86_400_000,
+  } satisfies RateLimitConfig,
   trpc: { max: 300, windowMs: 60_000 } satisfies RateLimitConfig,
   // Public Testimonial request procedures, keyed by the request token. A User
   // needs a handful of calls; the ceiling only stops a leaked token being
@@ -29,7 +86,21 @@ const RATE_LIMITS = {
   } satisfies RateLimitConfig,
 } as const;
 
-type RateLimitAction = keyof typeof RATE_LIMITS;
+export type RateLimitAction = keyof typeof RATE_LIMITS;
+
+export function rateLimitWindowMs(action: RateLimitAction) {
+  return RATE_LIMITS[action].windowMs;
+}
+
+/** The ceiling of an action whose `max` no Plan overrides. */
+export function rateLimitMax(action: RateLimitAction) {
+  return RATE_LIMITS[action].max;
+}
+
+/** The `rateLimit` row of one counter. */
+export function rateLimitKey(bucketKey: string, action: RateLimitAction) {
+  return `v1:${action}:${bucketKey}`;
+}
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -60,7 +131,7 @@ export async function checkRateLimit(
 ): Promise<RateLimitResult> {
   const { max: defaultMax, windowMs } = RATE_LIMITS[action];
   const max = overrideMax ?? defaultMax;
-  const key = `v1:${action}:${bucketKey}`;
+  const key = rateLimitKey(bucketKey, action);
   const now = Date.now();
   const windowStart = now - windowMs;
   const id = crypto.randomUUID();

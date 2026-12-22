@@ -12,7 +12,7 @@ import { ProfileForm } from "./_features/profile/profile-form.client";
 export default function ParametersPage() {
   return (
     <DashboardPageContent
-      breadcrumbs={[{ label: "My Account" }, { label: "Settings" }]}
+      breadcrumbs={[{ label: "Account" }, { label: "Settings" }]}
     >
       <div className="flex flex-col gap-12">
         <DashboardSection

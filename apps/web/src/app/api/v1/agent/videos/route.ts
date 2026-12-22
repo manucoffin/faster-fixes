@@ -6,12 +6,13 @@ import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { ListVideosQuerySchema } from "../_services/agent.schema";
 import { requireAgentAuth } from "../_services/require-agent-auth";
 import { listVideos } from "./_services/list-videos";
+import { withApiV1Deprecation } from "../_helpers/with-api-v1-deprecation";
 
-export async function GET(req: NextRequest) {
+async function listVideosV1(req: NextRequest) {
   const auth = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
-    "agent:read",
+    "read",
   );
   if (isAuthFailure(auth)) return auth;
   const agentToken = auth;
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   try {
     const { projectId, videos } = await listVideos({
       project: parsed.data.project,
-      organizationProjects: agentToken.organization.projects,
+      coveredProjects: agentToken.projects,
     });
 
     console.info(
@@ -41,3 +42,5 @@ export async function GET(req: NextRequest) {
     return response;
   }
 }
+
+export const GET = withApiV1Deprecation(listVideosV1);

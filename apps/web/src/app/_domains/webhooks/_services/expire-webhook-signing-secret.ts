@@ -1,5 +1,6 @@
-import { ConflictError } from "@/server/errors/domain-errors";
 import { getSigningSecretExpiry } from "../_helpers/get-signing-secret-expiry";
+import { WebhookPreviousSigningSecretNotFoundError } from "../_helpers/webhook-refusal-errors";
+import type { WebhookManager } from "../_types/webhook-manager";
 import { hasWebhooksFeatureInPlan } from "./has-webhooks-feature-in-plan";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
@@ -15,11 +16,11 @@ type ExpireWebhookSigningSecretDependencies = {
 
 /**
  * "Expire it now": drops the previous Signing secret during its overlap, so
- * only the current one stays valid. Refused when no overlap is open. Needs no
- * encryption key: it decrypts nothing.
+ * only the current one stays valid, for a Member or an API token. Refused when
+ * no overlap is open. Needs no encryption key: it decrypts nothing.
  */
 export async function expireWebhookSigningSecret(
-  { endpointId, userId }: ExpireWebhookSigningSecretInput & { userId: string },
+  { endpointId, ...manager }: ExpireWebhookSigningSecretInput & WebhookManager,
   {
     store = prismaWebhookEndpointStore(),
     now = () => new Date(),
@@ -27,7 +28,7 @@ export async function expireWebhookSigningSecret(
   }: Partial<ExpireWebhookSigningSecretDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
-    { endpointId, userId },
+    { endpointId, ...manager },
     store,
   );
   await requireWebhooksFeature(endpoint.organizationId, hasWebhooksFeature);
@@ -37,7 +38,7 @@ export async function expireWebhookSigningSecret(
     now(),
   );
   if (expiry === null) {
-    throw new ConflictError("There is no previous signing secret to expire.");
+    throw new WebhookPreviousSigningSecretNotFoundError();
   }
 
   await store.deleteSigningSecrets({

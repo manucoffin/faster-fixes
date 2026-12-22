@@ -11,6 +11,7 @@ import {
 } from "../../_helpers/reviewer-identity";
 import type {
   ReviewFeedbackItem,
+  ReviewFeedbackWrite,
   ReviewPageData,
 } from "../../_types/review-page-data";
 import { getReviewPageQueryKey } from "./use-review-page-query";
@@ -96,13 +97,14 @@ export function usePostFeedback({
       const screenshot = await captureFrameAt(videoRef.current, draft.startMs);
       if (screenshot) body.set("screenshot", screenshot, "frame.jpg");
 
-      return sendReviewRequest<ReviewFeedbackItem>(secret, "/feedbacks", {
+      return sendReviewRequest<ReviewFeedbackWrite>(secret, "/feedbacks", {
         method: "POST",
         headers: { "x-reviewer-token": identity.secret },
         body,
       });
     },
-    onSuccess: (feedback) => {
+    onSuccess: (written) => {
+      const feedback: ReviewFeedbackItem = { ...written, replies: [] };
       updatePageData((page) => ({
         ...page,
         feedback: [...page.feedback, feedback],
@@ -138,7 +140,18 @@ export function usePostFeedback({
   function handleClaimed(identity: ReviewerIdentity) {
     updatePageData((page) => ({
       ...page,
-      reviewer: { id: identity.reviewerId, name: identity.name },
+      // A Reviewer who just claimed a name holds no address yet.
+      reviewer: {
+        id: identity.reviewerId,
+        name: identity.name,
+        emailCard: {
+          state: "asked",
+          email: null,
+          pendingEmail: null,
+          addedByOrganization: false,
+          sendsEmails: page.sendsReviewerEmails,
+        },
+      },
     }));
     if (pendingDraft) postFeedback.mutate({ draft: pendingDraft, identity });
     setPendingDraft(null);

@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import { endMemberMcpConnections } from "@/app/_domains/integration/_services/end-member-mcp-connections";
 import { prisma } from "@workspace/db";
 import type { LeaveOrganizationInput } from "./leave-organization.schema";
 
@@ -25,8 +26,9 @@ export async function leaveOrganization(
     );
   }
 
-  await db.member.delete({
-    where: { id: membership.id },
+  await db.$transaction(async (tx) => {
+    await tx.member.delete({ where: { id: membership.id } });
+    await endMemberMcpConnections({ userId, organizationId }, tx);
   });
 
   return { success: true };

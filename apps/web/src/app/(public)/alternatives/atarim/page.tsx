@@ -36,7 +36,7 @@ const pageUrl = `${APP_URL}/alternatives/atarim`;
 const title = `Atarim alternatives: ${toolCount} tools compared, one self-hosted for $0`;
 const description = `Atarim ${atarimPro.name} is ${formatPrice(atarimPro)}/mo, with AI credits on top. ${toolCount} alternatives compared on price, free plan, developer context and self-hosting, one at $0.`;
 const datePublished = "2026-12-04T00:00:00.000Z";
-const dateModified = "2026-12-04T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Atarim";
 const atarimProYearly = formatAmount(
   atarimPro.billedYearlyAmount,

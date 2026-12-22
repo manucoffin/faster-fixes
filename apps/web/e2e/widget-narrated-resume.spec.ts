@@ -22,6 +22,11 @@ type Event = {
   };
 };
 
+// The line beside the pill, not the live region that announces it.
+function lineBeside(page: Page, text: string) {
+  return page.getByText(text).and(page.locator(":not([role=status])"));
+}
+
 test.describe("a narrated Recording across a full page load", () => {
   test.beforeEach(async ({ page, context, browserName }) => {
     // Firefox grants the fake microphone through its preferences.
@@ -51,7 +56,7 @@ test.describe("a narrated Recording across a full page load", () => {
 
     // Back by itself, the clock counting from the start on the first page.
     await expect(pill).toBeVisible();
-    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
     await expect(pill.getByText(/^0:0[3-9]$/)).toBeVisible();
     expect(
       await page.evaluate(() => document.activeElement === document.body),
@@ -153,7 +158,7 @@ test.describe("the Diagnostic Trail of a narrated Recording across a full page l
         ?.click();
     });
     await page.waitForURL("**/e2e/script-embed/second");
-    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
     await page.evaluate(async () => {
       console.error("trail on the second page");
       await fetch("/e2e-trail/second").catch(() => undefined);
@@ -244,6 +249,10 @@ function holdsNarratedRecording(page: Page) {
   });
 }
 
+// The voice kept by `recordTwoSeconds`: two one-second slices, which Firefox may
+// hand over a few milliseconds early.
+const TWO_SLICES_MS = 1_900;
+
 // Records about two seconds on the first page and answers when it started.
 async function recordTwoSeconds(page: Page) {
   await page.goto("/e2e/script-embed");
@@ -332,7 +341,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     await page.waitForTimeout(2_000);
     const upload = await sendWhatWasCaptured(page, api);
     expect(upload.data.pageUrl).toBe(startedOn);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt - 2_000);
     expect(upload.audio).toHaveLength(1);
     expect(upload.events.filter(({ type }) => type === 2)).toHaveLength(1);
@@ -367,7 +376,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     ).toBe(0);
 
     const upload = await sendWhatWasCaptured(page, api);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(5_000);
     expect(upload.audio).toHaveLength(1);
   });
@@ -472,7 +481,7 @@ test.describe("a narrated Recording in another tab", () => {
     expect(await microphoneRequests(other)).toBe(0);
 
     const upload = await sendWhatWasCaptured(other, api);
-    expect(upload.data.durationMs).toBeGreaterThanOrEqual(2_000);
+    expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
     expect(upload.data.durationMs).toBeLessThan(Date.now() - startedAt);
     expect(upload.audio).toHaveLength(1);
   });
@@ -485,7 +494,7 @@ const PILL_NAME = "Recording the page and your voice";
 // page left within a second keeps no voice (#548).
 async function expectResumed(page: Page) {
   await expect(page.getByRole("group", { name: PILL_NAME })).toBeVisible();
-  await expect(page.getByText("Recording resumed.")).toBeVisible();
+  await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
   await page.waitForTimeout(1_500);
 }
 
@@ -722,11 +731,6 @@ test.describe("a narrated Recording across several page loads", () => {
 
 const PAUSED_LINE = "Microphone paused. Answer your browser to continue.";
 
-// The line beside the pill, not the live region that announces it.
-function pausedLine(page: Page) {
-  return page.getByText(PAUSED_LINE).and(page.locator(":not([role=status])"));
-}
-
 // Arrives on the second page with the browser still asking: the pill and the
 // paused line show, and the page is still recorded.
 async function arriveWhileAsked(page: Page) {
@@ -735,7 +739,7 @@ async function arriveWhileAsked(page: Page) {
   await page.waitForURL("**/e2e/script-embed/second");
   const pill = page.getByRole("group", { name: PILL_NAME });
   await expect(pill).toBeVisible();
-  await expect(pausedLine(page)).toBeVisible();
+  await expect(lineBeside(page, PAUSED_LINE)).toBeVisible();
   // The clock runs on.
   await expect(pill.getByText(/^0:0[5-9]$/)).toBeVisible({ timeout: 5_000 });
   expect(
@@ -772,8 +776,8 @@ test.describe("a narrated Recording when the browser asks for the microphone aga
     await arriveWhileAsked(page);
 
     await answerMicrophone(page, true);
-    await expect(page.getByText("Recording resumed.")).toBeVisible();
-    await expect(pausedLine(page)).toBeHidden();
+    await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
+    await expect(lineBeside(page, PAUSED_LINE)).toBeHidden();
     await page.waitForTimeout(1_500);
 
     const upload = await stopAndSend(page, api);
@@ -874,7 +878,7 @@ test.describe("a narrated Recording on a page restored from the back/forward cac
 
     await leaveAndRestoreFromCache(page);
     await expect(page.getByRole("group", { name: PILL_NAME })).toBeVisible();
-    await expect(page.getByText("Recording resumed.")).toBeVisible();
+    await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
     expect(
       await page.evaluate(() => document.activeElement === document.body),
     ).toBe(true);

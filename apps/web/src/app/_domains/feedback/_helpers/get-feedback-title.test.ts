@@ -7,32 +7,32 @@ import {
 } from "./get-feedback-title";
 
 describe("getFeedbackTitle", () => {
-  it("returns the comment when there is one", () => {
+  it("returns the description when there is one", () => {
     expect(
       getFeedbackTitle({
-        comment: "The button is cut",
+        description: "The button is cut",
         recordingDurationMs: 108_000,
       }),
     ).toBe("The button is cut");
   });
 
-  it("returns the narrated Recording label when the comment is empty", () => {
+  it("returns the narrated Recording label when the description is empty", () => {
     expect(
-      getFeedbackTitle({ comment: "", recordingDurationMs: 108_000 }),
+      getFeedbackTitle({ description: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
 
-  it("treats a whitespace-only comment as empty", () => {
+  it("treats a whitespace-only description as empty", () => {
     expect(
-      getFeedbackTitle({ comment: "  \n", recordingDurationMs: 42_000 }),
+      getFeedbackTitle({ description: "  \n", recordingDurationMs: 42_000 }),
     ).toBe("Narrated recording, 42 s");
   });
 
   it("names the Recording without a duration when none is stored", () => {
-    expect(getFeedbackTitle({ comment: "" })).toBe("Narrated recording");
-    expect(getFeedbackTitle({ comment: "", recordingDurationMs: null })).toBe(
-      "Narrated recording",
-    );
+    expect(getFeedbackTitle({ description: "" })).toBe("Narrated recording");
+    expect(
+      getFeedbackTitle({ description: "", recordingDurationMs: null }),
+    ).toBe("Narrated recording");
   });
 });
 
@@ -40,7 +40,7 @@ describe("getFeedbackTitle with a first sentence", () => {
   it("prefers the written note to the first sentence", () => {
     expect(
       getFeedbackTitle({
-        comment: "The button is cut",
+        description: "The button is cut",
         recordingDurationMs: 108_000,
         firstSentence: "Look at this header.",
       }),
@@ -50,7 +50,7 @@ describe("getFeedbackTitle with a first sentence", () => {
   it("returns the first sentence when there is no note", () => {
     expect(
       getFeedbackTitle({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence: "Look at this header.",
       }),
@@ -62,7 +62,7 @@ describe("getFeedbackTitle with a first sentence", () => {
     (firstSentence) => {
       expect(
         getFeedbackTitle({
-          comment: "",
+          description: "",
           recordingDurationMs: 108_000,
           firstSentence,
         }),
@@ -90,9 +90,15 @@ describe("formatNarratedRecordingLabel", () => {
 
 describe("readFeedbackTitle", () => {
   it.each([
-    [{ comment: "The button is cut", firstSentence: "Look." }, "note"],
-    [{ comment: "", firstSentence: "Look at this header." }, "firstSentence"],
-    [{ comment: " ", firstSentence: "", recordingDurationMs: 1000 }, "label"],
+    [{ description: "The button is cut", firstSentence: "Look." }, "note"],
+    [
+      { description: "", firstSentence: "Look at this header." },
+      "firstSentence",
+    ],
+    [
+      { description: " ", firstSentence: "", recordingDurationMs: 1000 },
+      "label",
+    ],
   ] as const)("names the source of %j as %s", (feedback, source) => {
     const title = readFeedbackTitle(feedback);
     expect(title.source).toBe(source);

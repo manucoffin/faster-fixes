@@ -4,6 +4,7 @@ import {
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { SIGNING_SECRET_PREFIX } from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
@@ -56,7 +57,54 @@ const allowed = (hours: number) => ({
   isConfigured: true,
 });
 
+const token = (
+  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
+) => ({
+  apiToken: {
+    id: "token_1",
+    name: "Release bot",
+    organizationId: "org_1",
+    coversEveryProject: true,
+    ...overrides,
+  },
+});
+
 describe("rotateWebhookSigningSecret", () => {
+  it("lets a token of the Organization covering every Project rotate", async () => {
+    const { store, signingSecrets } = setup();
+
+    const rotated = await rotateWebhookSigningSecret(
+      { endpointId: "endpoint_1", ...token() },
+      { store, ...allowed(1) },
+    );
+
+    expect(rotated.previousExpiresAt).toEqual(at(25));
+    expect(signingSecrets.at(-1)).toEqual(
+      expect.objectContaining({
+        secretEncrypted: `encrypted:${rotated.signingSecret}`,
+        expiresAt: null,
+      }),
+    );
+  });
+
+  it("refuses a restricted token, and answers a token of another Organization as not found", async () => {
+    const { store, signingSecrets } = setup();
+
+    await expect(
+      rotateWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ coversEveryProject: false }) },
+        { store, ...allowed(1) },
+      ),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+    await expect(
+      rotateWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ organizationId: "org_2" }) },
+        { store, ...allowed(1) },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(signingSecrets).toHaveLength(1);
+  });
+
   it.each(["owner_1", "admin_1"])(
     "lets %s rotate: the previous secret expires in 24 hours and a new one is current",
     async (userId) => {
@@ -93,9 +141,12 @@ describe("rotateWebhookSigningSecret", () => {
     await expect(
       getWebhookSigningSecret(
         { endpointId: "endpoint_1", userId: "owner_1" },
-        { store, cipher, isConfigured: true },
+        { store, cipher, isConfigured: true, now: () => at(2) },
       ),
-    ).resolves.toEqual({ signingSecret: rotated.signingSecret });
+    ).resolves.toEqual({
+      signingSecret: rotated.signingSecret,
+      previousExpiresAt: at(25),
+    });
 
     const read = await getWebhookEndpoint(
       { endpointId: "endpoint_1", userId: "owner_1" },

@@ -118,6 +118,16 @@ describe("POST /api/v1/review/:secret/feedbacks", () => {
       projectId: PROJECT_ID,
       videoId: VIDEO_ID,
       reviewerId: REVIEWER_ID,
+      origin: "video",
+      activityEntries: {
+        create: {
+          type: "feedback.created",
+          data: { origin: "video" },
+          actorKind: "reviewer",
+          actorReviewerId: REVIEWER_ID,
+          actorName: REVIEWER_NAME,
+        },
+      },
       pageUrl: null,
       startMs: 12_000,
       endMs: null,

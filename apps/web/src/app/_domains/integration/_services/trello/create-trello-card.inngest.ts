@@ -16,6 +16,8 @@ import {
 } from "./get-trello-card-description";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
+import { createIssueLink } from "../create-issue-link";
+import { toIssueLinkActor } from "../../_helpers/to-issue-link-actor";
 import { trelloTrackerWriter } from "./_trello-tracker-adapter";
 import { refreshTrelloLinkHealth } from "./refresh-trello-link-health";
 import { createCard } from "./trello-client";
@@ -76,7 +78,7 @@ export const createTrelloCard = inngest.createFunction(
         createCard(token, {
           listId: link.newListId,
           name: formatTrelloCardName({
-            comment: feedback.comment,
+            description: feedback.description,
             recordingDurationMs: feedback.recordingDurationMs,
             firstSentence: readTitleFirstSentence(feedback.transcript),
           }),
@@ -102,17 +104,21 @@ export const createTrelloCard = inngest.createFunction(
       isTrelloCardMirroring(position, status, link) ||
       (leavesTrelloCardInPlace(status, link) && !card.closed);
 
-    await prisma.feedbackTrelloIssueLink.create({
-      data: {
-        feedbackId: feedback.id,
-        projectTrelloLinkId: link.id,
-        cardId: card.id,
-        cardShortLink: card.shortLink,
-        cardUrl: card.url,
-        listId: card.idList,
-        archived: card.closed,
-        mirroredStatus: mirrored ? status : null,
+    await createIssueLink({
+      link: {
+        tracker: "trello",
+        data: {
+          feedbackId: feedback.id,
+          projectTrelloLinkId: link.id,
+          cardId: card.id,
+          cardShortLink: card.shortLink,
+          cardUrl: card.url,
+          listId: card.idList,
+          archived: card.closed,
+          mirroredStatus: mirrored ? status : null,
+        },
       },
+      actor: toIssueLinkActor(event.data.userId),
     });
 
     if (!mirrored) {

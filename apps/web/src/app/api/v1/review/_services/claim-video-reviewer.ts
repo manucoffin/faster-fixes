@@ -7,6 +7,7 @@ type ClaimVideoReviewerInput = {
   projectId: string;
   name: string;
   secret: string;
+  shareTokenHash: string;
 };
 
 const NAME_TAKEN_MESSAGE =
@@ -22,6 +23,7 @@ export async function claimVideoReviewer({
   projectId,
   name,
   secret,
+  shareTokenHash,
 }: ClaimVideoReviewerInput) {
   const token = hashReviewerSecret(secret);
 
@@ -30,7 +32,14 @@ export async function claimVideoReviewer({
 
   try {
     const reviewer = await prisma.reviewer.create({
-      data: { projectId, videoId, name, token },
+      data: {
+        projectId,
+        videoId,
+        name,
+        token,
+        createdVia: "video",
+        videoShareTokenHash: shareTokenHash,
+      },
       select: { id: true, name: true },
     });
     return { created: true, reviewer };

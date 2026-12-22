@@ -33,6 +33,8 @@
         "EMAIL_FROM",
         "MAIL_FROM_DOMAIN",
         "COMMERCIAL_EMAIL_FROM",
+        "INSTANCE_NAME",
+        "REVIEWER_PRIVACY_NOTICE_URL",
         "SMTP_HOST",
         "SMTP_PORT",
         "SMTP_SECURE",
@@ -93,7 +95,14 @@
         "TRANSCRIPTION_PROVIDER",
         "TRANSCRIPTION_API_KEY",
         "TRANSCRIPTION_BASE_URL",
-        "TRANSCRIPTION_MODEL"
+        "TRANSCRIPTION_MODEL",
+
+        // Umami is off while either is unset.
+        "UMAMI_SCRIPT_URL",
+        "UMAMI_WEBSITE_ID",
+
+        // REST API v1 is on unless this is "false".
+        "API_V1_ENABLED"
       ]
     }
   }

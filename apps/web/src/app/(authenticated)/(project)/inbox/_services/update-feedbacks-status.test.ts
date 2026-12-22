@@ -26,7 +26,7 @@ const input = {
   projectId: "project_1",
   feedbackIds: ["feedback_1", "feedback_foreign"],
   status: "resolved" as const,
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("updateFeedbacksStatus", () => {
@@ -70,6 +70,7 @@ describe("updateFeedbacksStatus", () => {
         newStatus: "resolved",
         previousStatus: "new",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });

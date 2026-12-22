@@ -1,6 +1,7 @@
 const LABEL_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/;
 
-function isValidDomain(value: string): boolean {
+/** Whether a bare hostname has two labels or more and a TLD of letters. */
+export function isValidDomain(value: string): boolean {
   const parts = value.split(".");
   if (parts.length < 2) return false;
   for (const part of parts) {
@@ -12,13 +13,11 @@ function isValidDomain(value: string): boolean {
 }
 
 /**
- * Normalize a user-provided domain or URL to a bare hostname.
- *
- * Accepts: "https://www.acme.com/path", "www.acme.com", "ACME.COM:8080".
- * Returns: "acme.com" (lowercased, no scheme/path/port/www.).
- * Returns null when the input cannot be reduced to a valid domain.
+ * Reduce a user-provided domain or URL to its lowercased hostname, without
+ * scheme, path, port, `www.` or trailing dot, before any validation. Null
+ * when a URL cannot be parsed.
  */
-export function normalizeDomain(input: string): string | null {
+export function reduceToHost(input: string): string | null {
   let value = input.trim().toLowerCase();
   if (!value) return null;
 
@@ -35,7 +34,17 @@ export function normalizeDomain(input: string): string | null {
 
   value = value.replace(/:\d+$/, "");
   value = value.replace(/^www\./, "");
-  value = value.replace(/\.$/, "");
+  return value.replace(/\.$/, "");
+}
 
-  return isValidDomain(value) ? value : null;
+/**
+ * Normalize a user-provided domain or URL to a bare hostname.
+ *
+ * Accepts: "https://www.acme.com/path", "www.acme.com", "ACME.COM:8080".
+ * Returns: "acme.com" (lowercased, no scheme/path/port/www.).
+ * Returns null when the input cannot be reduced to a valid domain.
+ */
+export function normalizeDomain(input: string): string | null {
+  const value = reduceToHost(input);
+  return value && isValidDomain(value) ? value : null;
 }

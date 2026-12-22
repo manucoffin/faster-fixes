@@ -1,12 +1,10 @@
 "use client";
 
-import { defaultRedirect, forgotPasswordUrl } from "@/app/_constants/routes";
+import { forgotPasswordUrl } from "@/app/_constants/routes";
 import { SendVerificationEmailButton } from "@/app/_domains/auth/send-verification-email-button/send-verification-email-button.client";
 import type { SignInUserInput } from "@/app/_domains/auth/_services/sign-in-user.schema";
 import { SignInUserSchema } from "@/app/_domains/auth/_services/sign-in-user.schema";
-import { useTRPC } from "@/lib/trpc/trpc-client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
 import {
   Alert,
   AlertDescription,
@@ -24,17 +22,17 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { PasswordInput } from "@workspace/ui/components/password-input";
 import { AlertCircleIcon, MailIcon } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useSignIn } from "./use-sign-in";
 
-export function LoginForm() {
-  const trpc = useTRPC();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("nextUrl");
+type LoginFormProps = {
+  /** The URL carries an MCP connection's signed query, to resume after. */
+  resumesMcpConnection: boolean;
+};
+
+export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const form = useForm<SignInUserInput>({
@@ -45,34 +43,20 @@ export function LoginForm() {
     },
   });
 
-  const loginMutation = useMutation(
-    trpc.auth.signInUser.mutationOptions({
-      onError: (error) => {
-        // PRECONDITION_FAILED is reserved by the sign-in service for an
-        // unverified email, so the branch never reads the copy.
-        if (error.data?.code === "PRECONDITION_FAILED") {
-          setUnverifiedEmail(form.getValues("email"));
-          return;
-        }
-        const message =
-          error.message === ""
-            ? "Sign in failed. Please try again."
-            : error.message;
-        form.setError("root", { message });
-      },
-      onSuccess: () => {
-        router.push(
-          (nextUrl === null || nextUrl === ""
-            ? defaultRedirect
-            : nextUrl) as Route,
-        );
-      },
-    }),
-  );
+  const { signIn, isPending } = useSignIn({
+    resumesMcpConnection,
+    onError: (error) => {
+      if (error.kind === "unverified-email") {
+        setUnverifiedEmail(form.getValues("email"));
+        return;
+      }
+      form.setError("root", { message: error.message });
+    },
+  });
 
   const onSubmit = async (data: { email: string; password: string }) => {
     setUnverifiedEmail(null);
-    loginMutation.mutate(data);
+    signIn(data);
   };
 
   return (
@@ -119,7 +103,7 @@ export function LoginForm() {
                   type="email"
                   placeholder="john@example.com"
                   {...field}
-                  disabled={loginMutation.isPending}
+                  disabled={isPending}
                 />
               </FormControl>
               <FormMessage />
@@ -146,7 +130,7 @@ export function LoginForm() {
                 <PasswordInput
                   placeholder="••••••••"
                   {...field}
-                  disabled={loginMutation.isPending}
+                  disabled={isPending}
                 />
               </FormControl>
               <FormMessage />
@@ -155,13 +139,8 @@ export function LoginForm() {
         />
 
         {/* Submit Button */}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={loginMutation.isPending}
-          size="lg"
-        >
-          {loginMutation.isPending ? "Signing in..." : "Sign in"}
+        <Button type="submit" className="w-full" disabled={isPending} size="lg">
+          {isPending ? "Signing in..." : "Sign in"}
         </Button>
       </form>
     </Form>

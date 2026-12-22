@@ -1,3 +1,4 @@
+import { ATTACHMENTS_PER_PARENT } from "@/app/_domains/feedback";
 import { z } from "zod";
 
 const ConsoleEntrySchema = z.object({
@@ -59,6 +60,11 @@ export const CreateFeedbackSchema = z.object({
   customMetadata: z.record(z.string(), z.unknown()).optional(),
   // The Widget's word that a Recording upload follows; never stored.
   recordingFollows: z.boolean().optional(),
+  // Ready Attachments the same Reviewer uploaded, attached at the creation.
+  attachments: z
+    .array(z.string().min(1))
+    .max(ATTACHMENTS_PER_PARENT)
+    .optional(),
 });
 
 export type CreateFeedbackInput = z.infer<typeof CreateFeedbackSchema>;

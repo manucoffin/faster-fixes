@@ -81,17 +81,19 @@ export function formatPagePath(pageUrl: string) {
   }
 }
 
-export function formatEnvironment(f: EnvironmentSource) {
-  const browser = f.browserName
-    ? [f.browserName, f.browserVersion].filter(Boolean).join(" ")
-    : null;
+/** What the browser told of itself. Only the browser is named when unknown. */
+export function getEnvironmentRows(f: EnvironmentSource) {
+  const browser = [f.browserName, f.browserVersion].filter(Boolean).join(" ");
   const viewport =
     f.viewportWidth && f.viewportHeight
       ? `${f.viewportWidth}×${f.viewportHeight}`
       : null;
-  const details = [f.os, viewport].filter(Boolean).join(" · ");
 
-  return { browser, details: details || null };
+  return [
+    { key: "Browser", value: browser || "Unknown" },
+    ...(f.os ? [{ key: "System", value: f.os }] : []),
+    ...(viewport ? [{ key: "Viewport", value: viewport }] : []),
+  ];
 }
 
 export function getCustomMetadataRows(customMetadata: CustomMetadata | null) {

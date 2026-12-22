@@ -37,7 +37,7 @@ to recover events from _before_ mount, so the Trail is the recent tail, not the 
 - **Storing the Trail in `Feedback.metadata`** — rejected: the Widget reads `metadata` on every
   `getFeedback` to resolve pins on the live host page, so a Trail there would be re-downloaded
   to every Reviewer's browser. Stored instead in a dedicated `Feedback.diagnosticTrail Json?`
-  column, never selected except by the dashboard "View diagnostics" modal.
+  column, never selected except by the Diagnostics tab of the dashboard's detail panel.
 - **Storing the Trail as an S3/R2 Asset blob** (like screenshots) — rejected for v1: 64 KB fits
   comfortably in Postgres JSONB; a blob adds an upload round-trip on submit and a new authed
   fetch endpoint for no current benefit. Revisit if Trails grow (bodies, larger caps).

@@ -5,6 +5,7 @@ import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 
 type Query<TData> = {
   isLoading: boolean;
+  isPending?: boolean;
   isError: boolean;
   error: unknown;
   data: TData | undefined;
@@ -57,6 +58,10 @@ describe("matchQueryStatus", () => {
 
   it("renders Loading before Errored when both flags are set", () => {
     expect(match(queryOf({ isLoading: true, isError: true }))).toBe(loading);
+  });
+
+  it("renders Loading, not Empty, while a disabled query waits", () => {
+    expect(match(queryOf({ isPending: true }))).toBe(loading);
   });
 
   it("renders the Errored element when the query failed", () => {

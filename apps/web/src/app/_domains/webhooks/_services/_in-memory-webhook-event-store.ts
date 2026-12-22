@@ -1,3 +1,8 @@
+import type {
+  ApiV2Actor,
+  ApiV2Comment,
+} from "@/server/api-v2/routes/comment-schema";
+import type { ApiV2Feedback } from "@/server/api-v2/routes/feedback-schema";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type {
   NewWebhookEvent,
@@ -27,9 +32,18 @@ export function inMemoryWebhookEventStore({
   feedbacks = [],
   endpoints = [],
   events = [],
+  apiFeedbacks = [],
+  apiComments = [],
+  creationActors = {},
 }: {
   /** Each with its `project.organizationId`, as the Prisma store reads it. */
   feedbacks?: PublishableFeedback[];
+  /** The same Feedbacks as API v2 returns them. */
+  apiFeedbacks?: ApiV2Feedback[];
+  /** The Comments as API v2 returns them, each with the Actor of its posting. */
+  apiComments?: { comment: ApiV2Comment; actor: ApiV2Actor }[];
+  /** The Actor of each Feedback's creation, by Feedback id. */
+  creationActors?: Record<string, ApiV2Actor>;
   endpoints?: (PublishableWebhookEndpoint & { organizationId: string })[];
   events?: StoredWebhookEvent[];
 } = {}) {
@@ -45,6 +59,21 @@ export function inMemoryWebhookEventStore({
       return Promise.resolve(
         state.feedbacks.find((feedback) => feedback.id === feedbackId) ?? null,
       );
+    },
+    readApiFeedback({ feedbackId, screenshotUrl }) {
+      const feedback = apiFeedbacks.find(({ id }) => id === feedbackId);
+      // The read takes the link the publication signed, as the Prisma one does.
+      return Promise.resolve(
+        feedback ? { ...feedback, screenshot_url: screenshotUrl } : null,
+      );
+    },
+    readApiComment({ commentId }) {
+      return Promise.resolve(
+        apiComments.find(({ comment }) => comment.id === commentId) ?? null,
+      );
+    },
+    findCreationActor(feedbackId) {
+      return Promise.resolve(creationActors[feedbackId] ?? null);
     },
     hasWebhookEvent({ feedbackId, type }) {
       return Promise.resolve(
@@ -64,12 +93,14 @@ export function inMemoryWebhookEventStore({
               coversAllProjects,
               projectIds,
               disabledAt,
+              payloadVersion,
             }) => ({
               id,
               eventTypes: [...eventTypes],
               coversAllProjects,
               projectIds: [...projectIds],
               disabledAt,
+              payloadVersion,
             }),
           ),
       );

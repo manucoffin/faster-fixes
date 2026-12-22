@@ -1,0 +1,17 @@
+{
+  "title": "Widget",
+  "pages": [
+    "overview",
+    "install",
+    "control-the-widget",
+    "custom-metadata",
+    "recording",
+    "narrated-recording",
+    "attachments",
+    "conversation",
+    "customization",
+    "headless-client",
+    "content-security-policy",
+    "upgrading"
+  ]
+}

@@ -2,6 +2,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  EXTRA_ORIGIN,
+  EXTRA_ORIGIN_HOST,
   blockRateLimit,
   createAssetDouble,
   deleteObjectsDouble,
@@ -83,7 +85,7 @@ function createdFeedbackRow(overrides: Record<string, unknown> = {}) {
   return {
     id: "feedback_narrated_1",
     status: "new",
-    comment: "",
+    description: "",
     pageUrl: validPayload.pageUrl,
     clickX: null,
     clickY: null,
@@ -232,6 +234,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
       narratedRecording: { durationMs: validPayload.durationMs },
+      own: true,
     });
   });
 
@@ -302,7 +305,17 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     expect(data).toMatchObject({
       projectId: PROJECT_ID,
       reviewerId: REVIEWER_ID,
-      comment: "",
+      origin: "widget",
+      activityEntries: {
+        create: {
+          type: "feedback.created",
+          data: { origin: "widget" },
+          actorKind: "reviewer",
+          actorReviewerId: REVIEWER_ID,
+          actorName: REVIEWER_NAME,
+        },
+      },
+      description: "",
       pageUrl: validPayload.pageUrl,
       browserName: "Chrome",
       viewportWidth: 1440,
@@ -332,6 +345,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
       createdAt: CREATED_AT.toISOString(),
       narratedRecording: { durationMs: validPayload.durationMs },
+      own: true,
     };
 
     it("creates a pending transcript with the Feedback when a provider is configured", async () => {
@@ -517,7 +531,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     );
 
     const data = createdData();
-    expect(data.comment).toBe("Step 3 hangs.");
+    expect(data.description).toBe("Step 3 hangs.");
   });
 
   it("announces the Feedback once, saying it carries a narrated Recording", async () => {
@@ -558,6 +572,53 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       error: "Origin not allowed",
     });
     expect(putObjectDouble).not.toHaveBeenCalled();
+  });
+
+  it("accepts an Extra origin of the Project", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), {
+        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Origin not allowed",
+    });
+  });
+
+  it("refuses an invalid reviewer token on an Extra origin", async () => {
+    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
+    const response = await POST(
+      uploadRequest(uploadForm(), { origin: EXTRA_ORIGIN }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
+  });
+
+  it("refuses a request without a reviewer token on an Extra origin", async () => {
+    const response = await POST(
+      uploadRequest(uploadForm(), {
+        origin: EXTRA_ORIGIN,
+        reviewerToken: null,
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: "Invalid reviewer token",
+    });
   });
 
   it("refuses an invalid reviewer token", async () => {
@@ -611,6 +672,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       await expect(response.json()).resolves.toMatchObject({
         id: "feedback_narrated_1",
         screenshotUrl: null,
+        own: true,
       });
       expect(widgetApiPrisma.feedback.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({

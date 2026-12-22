@@ -6,6 +6,7 @@
 @import "tw-animate-css";
 @import "fumadocs-ui/css/shadcn.css";
 @import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
 
 /* renamed to avoid conflict with fumadocs' built-in prose plugin */
 @plugin "@tailwindcss/typography" {
@@ -72,6 +73,28 @@
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
+  /* Label palette: the solid colour for a dot or a tint, and a text colour
+     that stays readable on its own tint. */
+  --label-red: oklch(0.64 0.2 25);
+  --label-red-foreground: oklch(0.45 0.2 25);
+  --label-orange: oklch(0.64 0.18 50);
+  --label-orange-foreground: oklch(0.45 0.18 50);
+  --label-yellow: oklch(0.64 0.15 90);
+  --label-yellow-foreground: oklch(0.45 0.15 90);
+  --label-green: oklch(0.64 0.16 150);
+  --label-green-foreground: oklch(0.45 0.16 150);
+  --label-teal: oklch(0.64 0.12 185);
+  --label-teal-foreground: oklch(0.45 0.12 185);
+  --label-blue: oklch(0.64 0.17 250);
+  --label-blue-foreground: oklch(0.45 0.17 250);
+  --label-indigo: oklch(0.64 0.17 275);
+  --label-indigo-foreground: oklch(0.45 0.17 275);
+  --label-purple: oklch(0.64 0.18 305);
+  --label-purple-foreground: oklch(0.45 0.18 305);
+  --label-pink: oklch(0.64 0.18 350);
+  --label-pink-foreground: oklch(0.45 0.18 350);
+  --label-gray: oklch(0.64 0 0);
+  --label-gray-foreground: oklch(0.45 0 0);
 }
 
 .dark {
@@ -128,6 +151,27 @@
   --shadow-xl:
     0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  /* Label palette, dark rendering. */
+  --label-red: oklch(0.72 0.2 25);
+  --label-red-foreground: oklch(0.85 0.14 25);
+  --label-orange: oklch(0.72 0.18 50);
+  --label-orange-foreground: oklch(0.85 0.126 50);
+  --label-yellow: oklch(0.72 0.15 90);
+  --label-yellow-foreground: oklch(0.85 0.105 90);
+  --label-green: oklch(0.72 0.16 150);
+  --label-green-foreground: oklch(0.85 0.112 150);
+  --label-teal: oklch(0.72 0.12 185);
+  --label-teal-foreground: oklch(0.85 0.084 185);
+  --label-blue: oklch(0.72 0.17 250);
+  --label-blue-foreground: oklch(0.85 0.119 250);
+  --label-indigo: oklch(0.72 0.17 275);
+  --label-indigo-foreground: oklch(0.85 0.119 275);
+  --label-purple: oklch(0.72 0.18 305);
+  --label-purple-foreground: oklch(0.85 0.126 305);
+  --label-pink: oklch(0.72 0.18 350);
+  --label-pink-foreground: oklch(0.85 0.126 350);
+  --label-gray: oklch(0.72 0 0);
+  --label-gray-foreground: oklch(0.85 0 0);
 }
 
 /* fumadocs: the app's --primary is a blue bg color, but fumadocs uses
@@ -144,12 +188,14 @@
 }
 
 /* sidebar keeps the blue accent for active items, lightened in dark mode */
-#nd-sidebar {
+#nd-sidebar,
+#nd-sidebar-mobile {
   --color-fd-primary: var(--sidebar-primary);
   --color-fd-primary-foreground: var(--sidebar-primary-foreground);
 }
 
-.dark #nd-sidebar {
+.dark #nd-sidebar,
+.dark #nd-sidebar-mobile {
   --color-fd-primary: oklch(0.65 0.1073 242.7919);
 }
 
@@ -197,6 +243,26 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-label-red: var(--label-red);
+  --color-label-red-foreground: var(--label-red-foreground);
+  --color-label-orange: var(--label-orange);
+  --color-label-orange-foreground: var(--label-orange-foreground);
+  --color-label-yellow: var(--label-yellow);
+  --color-label-yellow-foreground: var(--label-yellow-foreground);
+  --color-label-green: var(--label-green);
+  --color-label-green-foreground: var(--label-green-foreground);
+  --color-label-teal: var(--label-teal);
+  --color-label-teal-foreground: var(--label-teal-foreground);
+  --color-label-blue: var(--label-blue);
+  --color-label-blue-foreground: var(--label-blue-foreground);
+  --color-label-indigo: var(--label-indigo);
+  --color-label-indigo-foreground: var(--label-indigo-foreground);
+  --color-label-purple: var(--label-purple);
+  --color-label-purple-foreground: var(--label-purple-foreground);
+  --color-label-pink: var(--label-pink);
+  --color-label-pink-foreground: var(--label-pink-foreground);
+  --color-label-gray: var(--label-gray);
+  --color-label-gray-foreground: var(--label-gray-foreground);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);

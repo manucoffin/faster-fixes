@@ -5,6 +5,7 @@ import type {
   FeedbackItem,
 } from "@fasterfixes/core";
 
+import type { VisitorNamePrompt } from "./comment-popover.js";
 import { resolveCustomMetadata } from "./custom-metadata.js";
 import { createNarratedCard, isHeld } from "./narrated-card.js";
 import type { NarratedCardMode, NarratedCardTake } from "./narrated-card.js";
@@ -12,6 +13,10 @@ import { readNarratedRecordingOffer } from "./narrated-eligibility.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
 import { isNarratedRecordingWaiting } from "./narrated-marker.js";
 import { createNarratedPill } from "./narrated-pill.js";
+import {
+  isOpenNarratedRefusal,
+  sendNarratedAsReviewer,
+} from "./narrated-submission.js";
 import type { ResolvedDisplayOptions } from "./options.js";
 import type {
   LoadRecorder,
@@ -23,6 +28,7 @@ import type {
   RecorderModule,
 } from "./recorder/contract.js";
 import { captureViewportScreenshot } from "./screenshot.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
 
 type NarratedMode = NarratedCardMode | "narrated-recording";
 
@@ -48,7 +54,12 @@ type NarratedFlowInput = {
   shadow: ShadowRoot;
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
-  reviewerToken: string;
+  /** The identity the Recording is sent under; a visitor gains it at "Send". */
+  reviewer: ReviewerIdentity;
+  /** Asks a visitor of an Open origin their name on the card before "Send". */
+  visitor: VisitorNamePrompt | null;
+  /** On an Open origin, a limit or a closing is told with a neutral sentence. */
+  openOrigin: boolean;
   loadRecorder: LoadRecorder | undefined;
   /** Where a new narrated Recording can be made; `null` leaves the control out. */
   offer: NarratedRecordingOffer | null;
@@ -89,7 +100,9 @@ export function createNarratedFlow({
   shadow,
   options,
   client,
-  reviewerToken,
+  reviewer,
+  visitor,
+  openOrigin,
   loadRecorder,
   offer,
   takesPart,
@@ -115,6 +128,8 @@ export function createNarratedFlow({
   // A send the flow began by itself: its cards leave the focus on the page
   // until the Reviewer acts.
   let sendingByItself = false;
+  // The last send was refused by the Open origin, for the failed card.
+  let refused = false;
   // Tells a start still waiting on the microphone that it was abandoned.
   let attempt = 0;
   // A Recording resumed after a page load shows its pill without taking the
@@ -167,7 +182,9 @@ export function createNarratedFlow({
       const opensByItself = heldNote !== undefined || sendingByItself;
       const shown = card?.show(
         next,
-        take ? { durationMs: take.durationMs, how, note: heldNote } : undefined,
+        take
+          ? { durationMs: take.durationMs, how, note: heldNote, refused }
+          : undefined,
         !opensByItself,
       );
       // With the focus left on the page, the card is heard as a status.
@@ -319,7 +336,9 @@ export function createNarratedFlow({
       resume(module, held);
       return;
     }
-    if (held.outcome === "resumeUpload") {
+    // Sent at an earlier load before any identity was kept: the name is
+    // asked again, so it waits for "Send".
+    if (held.outcome === "resumeUpload" && reviewer.token !== null) {
       // "Send" was pressed at an earlier load: it means it will be sent.
       sendingByItself = true;
       offerKept(held.take, "sendResumed", held.note);
@@ -328,7 +347,9 @@ export function createNarratedFlow({
     }
     offerKept(
       held.take,
-      held.stoppedByItself ? "stoppedOnPageLoad" : "unsent",
+      held.outcome === "unsent" && held.stoppedByItself
+        ? "stoppedOnPageLoad"
+        : "unsent",
       held.note,
     );
   }
@@ -360,25 +381,30 @@ export function createNarratedFlow({
     ) {
       return;
     }
+    refused = false;
     setMode("narrated-sending");
     const module = await (loadRecorder?.() ?? null);
     const customMetadata = resolveCustomMetadata(options.customMetadata);
     const result = module
-      ? await module.sendNarratedRecording(
-          sending,
-          {
-            comment: note,
-            ...getBrowserInfo(),
-            ...(customMetadata && { customMetadata }),
-          },
-          {
-            client,
-            reviewerToken,
-            onProgress: (fraction) => {
-              if (isSending(sending)) card?.setProgress(fraction);
-            },
-          },
-        )
+      ? await sendNarratedAsReviewer({
+          identity: reviewer,
+          send: (reviewerToken) =>
+            module.sendNarratedRecording(
+              sending,
+              {
+                comment: note,
+                ...getBrowserInfo(),
+                ...(customMetadata && { customMetadata }),
+              },
+              {
+                client,
+                reviewerToken,
+                onProgress: (fraction) => {
+                  if (isSending(sending)) card?.setProgress(fraction);
+                },
+              },
+            ),
+        })
       : ({ outcome: "failed", status: 0 } as const);
     if (!isSending(sending)) return;
     if (result.outcome === "plan-refused") {
@@ -386,6 +412,7 @@ export function createNarratedFlow({
       return;
     }
     if (result.outcome === "failed") {
+      refused = openOrigin && isOpenNarratedRefusal(result);
       setMode("narrated-send-failed");
       return;
     }
@@ -420,6 +447,7 @@ export function createNarratedFlow({
           onCommentInstead: () => host.exit("annotating"),
           onRetryMicrophone: () => void start(),
         },
+        visitor,
       )
     : null;
 

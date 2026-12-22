@@ -10,9 +10,12 @@ import {
   EmptyTitle,
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import type { ReactNode } from "react";
+import type { ConfirmationNotice } from "@/app/_domains/feedback/reviewer-email-card/reviewer-email-card.client";
+import { useState, type ReactNode } from "react";
 import { ReviewLinkNotFound } from "../../_components/review-link-not-found";
 import { ReviewerChip } from "../../_components/reviewer-chip";
+import type { ReviewEmailConfirmationParams } from "../../_types/review-page-data";
+import { ReviewEmailCard } from "./review-email-card.client";
 import { ReviewWorkspace } from "./review-workspace.client";
 import { useReviewPageQuery } from "./use-review-page-query";
 
@@ -23,10 +26,30 @@ const PLAYBACK_RETRY_INTERVAL_MS = 30 * 1000;
 type VideoReviewProps = {
   secret: string;
   initialFeedbackId: string | null;
+  /** The confirmation email the page was opened from. */
+  initialConfirmation: ReviewEmailConfirmationParams | null;
 };
 
-export function VideoReview({ secret, initialFeedbackId }: VideoReviewProps) {
-  const reviewPageQuery = useReviewPageQuery(secret);
+export function VideoReview({
+  secret,
+  initialFeedbackId,
+  initialConfirmation,
+}: VideoReviewProps) {
+  const [confirmation, setConfirmation] = useState(initialConfirmation);
+  const [confirmationNotice, setConfirmationNotice] =
+    useState<ConfirmationNotice>(null);
+  const reviewPageQuery = useReviewPageQuery(secret, confirmation);
+
+  // Once used or left behind by another act, the confirmation leaves the
+  // address bar; a designated Feedback stays.
+  function endConfirmation(notice: ConfirmationNotice) {
+    setConfirmationNotice(notice);
+    setConfirmation(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("reviewer");
+    url.searchParams.delete("confirm");
+    window.history.replaceState(null, "", url);
+  }
 
   function handlePlaybackError() {
     const sinceLastRead = Date.now() - reviewPageQuery.dataUpdatedAt;
@@ -66,6 +89,15 @@ export function VideoReview({ secret, initialFeedbackId }: VideoReviewProps) {
           data={data}
           initialFeedbackId={initialFeedbackId}
           onPlaybackError={handlePlaybackError}
+          emailCard={
+            <ReviewEmailCard
+              secret={secret}
+              data={data}
+              confirmation={confirmation}
+              confirmationNotice={confirmationNotice}
+              onConfirmationEnded={endConfirmation}
+            />
+          }
         />
       </ReviewShell>
     ),

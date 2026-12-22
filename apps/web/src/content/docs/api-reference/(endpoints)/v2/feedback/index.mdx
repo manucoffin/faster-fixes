@@ -1,0 +1,91 @@
+---
+title: The Feedback object
+description: A Feedback is one report a Reviewer gave on a page or a Video, with its Status, its context and its triage fields.
+---
+
+A Feedback carries what the Reviewer wrote, where they pointed, the context captured with it, and the team's Status and triage fields.
+
+`feedbacks:read` reads it and `feedbacks:write` creates and updates it. `feedback_link` also needs `comments:reply`.
+
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "status": "new",
+  "description": "The save button does nothing.",
+  "project": {
+    "id": "9c1d4e6f-0b5e-4f7e-8c1a-2a3b4c5d6e7f",
+    "name": "Marketing site"
+  },
+  "reviewer": { "id": "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e", "name": "Dana" },
+  "video_id": null,
+  "page_url": "https://client.example/settings",
+  "selection": null,
+  "selector": "#save",
+  "click_x": 412,
+  "click_y": 230,
+  "viewport_width": 1280,
+  "viewport_height": 800,
+  "browser_name": "Chrome",
+  "browser_version": "142",
+  "os": "macOS",
+  "screenshot_url": "https://assets.example/screenshots/abc.png",
+  "metadata": { "elementDescription": "button \"Save\"" },
+  "diagnostic_trail": null,
+  "custom_metadata": { "plan": "pro" },
+  "recording": null,
+  "attachments": [],
+  "assignee": null,
+  "labels": [],
+  "priority": null,
+  "due_date": null,
+  "awaiting_reply": false,
+  "awaiting_reply_since": null,
+  "feedback_link": null,
+  "dashboard_url": "https://www.faster-fixes.com/inbox?feedbackId=11111111-1111-4111-8111-111111111111",
+  "created_at": "2026-11-04T09:12:33.000Z",
+  "updated_at": "2026-11-05T14:02:10.000Z"
+}
+```
+
+| Property               | Type                                         | Description                                                                                                                                                       |
+| ---------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `string`                                     | The id of the Feedback.                                                                                                                                           |
+| `status`               | `new`, `in_progress`, `resolved`, `archived` | The Status. Ignore a value you do not know.                                                                                                                       |
+| `description`          | `string`                                     | What the Reviewer wrote.                                                                                                                                          |
+| `project`              | `object`                                     | The `id` and `name` of its [Project](/docs/api-reference/v2/project).                                                                                             |
+| `reviewer`             | `object`                                     | The `id` and `name` of its [Reviewer](/docs/api-reference/v2/reviewer).                                                                                           |
+| `video_id`             | `string or null`                             | The [Video](/docs/api-reference/v2/video) of a video Feedback. `null` on a page Feedback.                                                                         |
+| `page_url`             | `string or null`                             | The page of a page Feedback. `null` on a video Feedback.                                                                                                          |
+| `selection`            | `Selection or null`                          | Where a video Feedback points: a time range or an instant, and optionally a point or an area. See [Get a Feedback](/docs/api-reference/v2/feedback/get-feedback). |
+| `selector`             | `string or null`                             | The CSS selector of the element the Reviewer pointed at.                                                                                                          |
+| `click_x`              | `number or null`                             | The horizontal position of the click.                                                                                                                             |
+| `click_y`              | `number or null`                             | The vertical position of the click.                                                                                                                               |
+| `viewport_width`       | `integer or null`                            | The width of the Reviewer's viewport.                                                                                                                             |
+| `viewport_height`      | `integer or null`                            | The height of the Reviewer's viewport.                                                                                                                            |
+| `browser_name`         | `string or null`                             | The Reviewer's browser.                                                                                                                                           |
+| `browser_version`      | `string or null`                             | The version of that browser.                                                                                                                                      |
+| `os`                   | `string or null`                             | The Reviewer's operating system.                                                                                                                                  |
+| `screenshot_url`       | `string or null`                             | A signed, short-lived link to the Screenshot.                                                                                                                     |
+| `metadata`             | `object or null`                             | The page context the Widget captured. `null` on a video Feedback.                                                                                                 |
+| `diagnostic_trail`     | `Diagnostic Trail or null`                   | The console messages and network requests the Widget captured. See [Get a Feedback](/docs/api-reference/v2/feedback/get-feedback).                                |
+| `custom_metadata`      | `object or null`                             | The key/value pairs the host site declared. `null` on a video Feedback.                                                                                           |
+| `recording`            | `Recording or null`                          | The Recording, `automatic` or `narrated`, with its steps. See [Get a Feedback](/docs/api-reference/v2/feedback/get-feedback).                                     |
+| `attachments`          | `array`                                      | The [Attachments](/docs/api-reference/v2/attachments) the Feedback was submitted with, oldest first.                                                              |
+| `assignee`             | `string or null`                             | The `id` of the [Member](/docs/api-reference/v2/member) who handles the Feedback.                                                                                 |
+| `labels`               | `array`                                      | The ids of its [Labels](/docs/api-reference/v2/label). Their order means nothing.                                                                                 |
+| `priority`             | `urgent`, `high`, `medium`, `low` or `null`  | How urgent the team judges the Feedback.                                                                                                                          |
+| `due_date`             | `string or null`                             | The day the team means to finish by, as `YYYY-MM-DD`, with no time zone.                                                                                          |
+| `awaiting_reply`       | `boolean`                                    | `true` when the Reviewer replied and the team has not answered yet.                                                                                               |
+| `awaiting_reply_since` | `string or null`                             | When the oldest unanswered Reply of the Reviewer was written.                                                                                                     |
+| `feedback_link`        | `string or null`                             | The secret URL where the Reviewer reads the Replies and answers.                                                                                                  |
+| `dashboard_url`        | `string`                                     | The link that opens the Feedback in the dashboard, for a signed-in Member.                                                                                        |
+| `created_at`           | `string`                                     | ISO 8601, UTC.                                                                                                                                                    |
+| `updated_at`           | `string`                                     | ISO 8601, UTC.                                                                                                                                                    |
+
+## Triage fields
+
+`assignee`, `labels`, `priority` and `due_date` are internal to the team and never shown to the Reviewer. A Feedback carries 10 Labels at most. See [Triage Feedback](/docs/guides/triage-feedback).
+
+## The Feedback link
+
+`feedback_link` is `null` for a token without `comments:reply`, for a video Feedback and for an imported Feedback. See [Reply to Reviewers](/docs/guides/reply-to-reviewers#the-feedback-link).

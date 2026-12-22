@@ -25,7 +25,7 @@ const member = { id: "member_1" };
 const input = {
   projectId: "project_1",
   feedbackIds: ["feedback_1", "feedback_2", "feedback_3"],
-  userId: "user_1",
+  actor: { kind: "user" as const, userId: "user_1" },
 };
 
 describe("restoreFeedbacks", () => {
@@ -36,12 +36,12 @@ describe("restoreFeedbacks", () => {
   });
 
   it("refuses a caller who is not a member of the project's organization", async () => {
-    const convergence = inMemoryStatusConvergence({ feedback_1: "closed" });
+    const convergence = inMemoryStatusConvergence({ feedback_1: "archived" });
 
     await expect(
       restoreFeedbacks(input, fakeDb(project, null), convergence),
     ).rejects.toThrow(new ForbiddenError("Access denied."));
-    expect(convergence.statuses.get("feedback_1")).toBe("closed");
+    expect(convergence.statuses.get("feedback_1")).toBe("archived");
   });
 
   it("restores only archived feedback of the project to new and announces each one", async () => {
@@ -50,8 +50,8 @@ describe("restoreFeedbacks", () => {
       { id: "feedback_2" },
     ]);
     const convergence = inMemoryStatusConvergence({
-      feedback_1: "closed",
-      feedback_2: "closed",
+      feedback_1: "archived",
+      feedback_2: "archived",
       feedback_3: "resolved",
     });
 
@@ -63,7 +63,7 @@ describe("restoreFeedbacks", () => {
       where: {
         id: { in: input.feedbackIds },
         projectId: "project_1",
-        status: "closed",
+        status: "archived",
       },
       select: { id: true },
     });
@@ -76,14 +76,16 @@ describe("restoreFeedbacks", () => {
       {
         feedbackId: "feedback_1",
         newStatus: "new",
-        previousStatus: "closed",
+        previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
       {
         feedbackId: "feedback_2",
         newStatus: "new",
-        previousStatus: "closed",
+        previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });
@@ -94,7 +96,7 @@ describe("restoreFeedbacks", () => {
       { id: "feedback_2" },
     ]);
     const convergence = inMemoryStatusConvergence({
-      feedback_1: "closed",
+      feedback_1: "archived",
       feedback_2: "in_progress",
     });
 
@@ -107,8 +109,9 @@ describe("restoreFeedbacks", () => {
       {
         feedbackId: "feedback_1",
         newStatus: "new",
-        previousStatus: "closed",
+        previousStatus: "archived",
         actor: "user",
+        changedBy: { kind: "user", userId: "user_1", name: "user_1" },
       },
     ]);
   });

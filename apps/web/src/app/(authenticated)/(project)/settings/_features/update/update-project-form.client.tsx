@@ -7,7 +7,7 @@ import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Alert,
   AlertDescription,
@@ -38,6 +38,9 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+
+import { domainRefusalMessage } from "@/app/(authenticated)/(project)/settings/_helpers/origin-refusal-message";
+import { useInvalidateProject } from "./use-invalidate-project";
 
 type UpdateProjectFormProps = {
   projectId: string;
@@ -84,22 +87,21 @@ type UpdateProjectFieldsProps = {
 
 function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidateProject = useInvalidateProject(projectId);
 
   const updateProject = useMutation(
     trpc.authenticated.projects.update.mutationOptions({
       onSuccess: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries(
-            trpc.authenticated.projects.get.queryOptions({ projectId }),
-          ),
-          queryClient.invalidateQueries({
-            queryKey: trpc.authenticated.projects.list.queryKey(),
-          }),
-        ]);
+        await invalidateProject();
         toast.success("Project updated");
       },
       onError: (error) => {
+        const refusals = error.data?.originRefusals;
+        // Only a new domain is refused here, by an entry of the stored lists.
+        if (refusals) {
+          form.setError("domain", { message: domainRefusalMessage(refusals) });
+          return;
+        }
         form.setError("root", { message: error.message });
       },
     }),
@@ -115,14 +117,10 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
     },
   });
 
-  const onSubmit = (data: UpdateProjectInput) => {
-    updateProject.mutate(data);
-  };
-
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((data) => updateProject.mutate(data))}
         className="flex flex-col gap-6"
       >
         {form.formState.errors.root && (

@@ -32,7 +32,7 @@ export function TrelloSection({ projectId }: TrelloSectionProps) {
           Trello integration is available on paid plans.
         </p>
         <Button className="w-fit" asChild>
-          <a href="/account/billing">Upgrade your plan</a>
+          <a href="/organization/billing">Upgrade your plan</a>
         </Button>
         <ExistingTrelloBoardLink projectId={projectId} />
       </div>
@@ -69,7 +69,8 @@ function TrelloSectionInner({ orgId, projectId }: TrelloSectionInnerProps) {
     Empty: (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          Connect Trello in organization settings to link a Trello board.
+          Connect Trello on the organization&apos;s Integrations page to link a
+          Trello board.
         </p>
         <Button variant="link" className="w-fit px-0" asChild>
           <a href="/integrations">Go to integrations</a>

@@ -19,7 +19,7 @@ const SIGNED_ASSET_URL = "https://assets.example.test/signed";
 const feedbackRow = {
   id: "feedback_1",
   status: "new",
-  comment: "The submit button does nothing",
+  description: "The submit button does nothing",
   videoId: null,
   pageUrl: "https://client.test/checkout",
   startMs: null,
@@ -73,7 +73,7 @@ describe("listFeedbacks", () => {
       listFeedbacks(
         {
           project: "someone-elses",
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
         },
         db,
       ),
@@ -85,7 +85,7 @@ describe("listFeedbacks", () => {
     const result = await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
       },
       fakeDb(),
     );
@@ -100,7 +100,7 @@ describe("listFeedbacks", () => {
       {
         id: "feedback_1",
         status: "new",
-        comment: "The submit button does nothing",
+        description: "The submit button does nothing",
         videoId: null,
         pageUrl: "https://client.test/checkout",
         selection: null,
@@ -125,11 +125,11 @@ describe("listFeedbacks", () => {
     ]);
   });
 
-  it("answers an empty comment for a narrated Feedback with no note", async () => {
+  it("answers an empty description for a narrated Feedback with no note", async () => {
     const db = fakeDb([
       {
         ...feedbackRow,
-        comment: "",
+        description: "",
         selector: null,
         recordingId: "asset_1",
         recordingDurationMs: 108_000,
@@ -141,16 +141,16 @@ describe("listFeedbacks", () => {
     ]);
 
     const { items } = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       db,
     );
 
-    expect(items[0]?.comment).toBe("");
+    expect(items[0]?.description).toBe("");
   });
 
   it("carries the Video title with a video item", async () => {
     const result = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       fakeDb([
         {
           ...feedbackRow,
@@ -170,7 +170,7 @@ describe("listFeedbacks", () => {
 
   it("accepts the project's internal id as well as its public one", async () => {
     const result = await listFeedbacks(
-      { project: "project_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "project_1", coveredProjects: ORGANIZATION_PROJECTS },
       fakeDb([]),
     );
 
@@ -183,7 +183,7 @@ describe("listFeedbacks", () => {
     await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         status: "resolved",
         pageUrl: "https://client.test/checkout",
       },
@@ -207,7 +207,7 @@ describe("listFeedbacks", () => {
     const result = await listFeedbacks(
       {
         project: "proj_public_1",
-        organizationProjects: ORGANIZATION_PROJECTS,
+        coveredProjects: ORGANIZATION_PROJECTS,
         videoId: "video_1",
       },
       db,
@@ -230,7 +230,7 @@ describe("listFeedbacks", () => {
     const db = fakeDb([]);
 
     const result = await listFeedbacks(
-      { project: "proj_public_1", organizationProjects: ORGANIZATION_PROJECTS },
+      { project: "proj_public_1", coveredProjects: ORGANIZATION_PROJECTS },
       db,
     );
 
@@ -245,7 +245,7 @@ describe("listFeedbacks", () => {
       listFeedbacks(
         {
           project: "proj_public_1",
-          organizationProjects: ORGANIZATION_PROJECTS,
+          coveredProjects: ORGANIZATION_PROJECTS,
           videoId: "video_1",
         },
         db,

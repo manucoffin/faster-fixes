@@ -65,7 +65,7 @@ export function VideoFeedbackCard({
           <FeedbackStatusPill status={feedback.status} className="ml-auto" />
         </div>
         <p className="line-clamp-3 text-sm leading-snug break-words whitespace-pre-wrap">
-          {feedback.comment}
+          {feedback.description}
         </p>
       </div>
     </button>

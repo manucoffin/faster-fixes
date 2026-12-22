@@ -36,7 +36,7 @@ const pageUrl = `${APP_URL}/alternatives/usersnap`;
 const title = `Usersnap alternatives: ${toolCount} tools, one self-hosted for $0`;
 const description = `Usersnap has no free plan and starts at ${formatPrice(usersnapStarter)}/mo for ${usersnapStarter.seats} seats. ${toolCount} alternatives compared on price, free plan, self-hosting and report detail, one at $0.`;
 const datePublished = "2026-12-07T00:00:00.000Z";
-const dateModified = "2026-12-07T00:00:00.000Z";
+const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Usersnap";
 
 const reasonsToLeave = [

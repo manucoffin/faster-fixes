@@ -14,7 +14,7 @@ const markerIoFitPoints = [
 const fasterFixesFitPoints = [
   "You want an open-source tool you can self-host for data control or compliance.",
   "Your team grows and you do not want to pay per seat.",
-  "You want Claude Code, Cursor or Codex to read and resolve feedback over MCP.",
+  "You want the MCP server your coding agent talks to on your own infrastructure.",
   "Your developers need the DOM selector, component path, console and network logs on every plan.",
   "You work in GitHub, Linear, Jira or Trello and want status to sync both ways.",
 ];
@@ -43,10 +43,8 @@ export function MarkerIoFitSection() {
       <SectionBody className="mt-12 max-w-2xl">
         <p>
           If neither fits, our{" "}
-          <Link href="/blog/marker-io-alternatives">
-            8 Marker.io alternatives
-          </Link>{" "}
-          compares the rest on pricing, free plans and self-hosting.
+          <Link href="/alternatives/marker-io">Marker.io alternatives</Link>{" "}
+          page compares nine tools on price, free plan and self-hosting.
         </p>
       </SectionBody>
     </VsSection>

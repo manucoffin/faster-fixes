@@ -131,14 +131,14 @@ export const usersnapAlternatives: AlternativeTool[] = [
     ],
     cons: [
       "No free plan, only a 7-day trial",
-      "No console logs, network requests or session replay",
+      `Console logs and session replay need ${bugherd.plans.premium.name}`,
       `Jira and Linear start on ${bugherd.plans.premium.name}, at ${formatPrice(bugherd.plans.premium)}/mo`,
       "No self-hosted option",
     ],
     competitorStillWins:
-      "the report has to carry console errors, or you want surveys next to the board.",
+      "you need console errors on the entry plan, or want surveys next to the board.",
     verdict:
-      "The board clients actually open, without the detail developers ask for.",
+      "The board clients actually open, with the detail developers ask for kept on Premium.",
     vsLink: { href: "/vs/bugherd", label: "FasterFixes vs BugHerd" },
   },
   {

@@ -5,13 +5,14 @@ import { prismaWebhookDeliveryStore } from "./_prisma-webhook-delivery-store";
 import { prismaWebhookEndpointStore } from "./_prisma-webhook-endpoint-store";
 import type { WebhookDeliveryStore } from "./_webhook-delivery-store";
 import type { WebhookEndpointStore } from "./_webhook-endpoint-store";
+import type { WebhookManager } from "../_types/webhook-manager";
 import type { RedeliverWebhookDeliveryInput } from "./redeliver-webhook-delivery.schema";
 import { requireWebhookEndpointManager } from "./require-webhook-endpoint-manager";
 import { requireWebhooksConfigured } from "./require-webhooks-configured";
 import { requireWebhooksFeature } from "./require-webhooks-feature";
 import { runWebhookAttempt } from "./run-webhook-attempt";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
-import { WebhookRedeliveryRefusedError } from "./webhook-redelivery-refused-error";
+import { WebhookRedeliveryRefusedError } from "../_helpers/webhook-redelivery-refused-error";
 
 type RedeliverWebhookDeliveryDependencies = {
   endpointStore: WebhookEndpointStore;
@@ -27,8 +28,9 @@ type RedeliverWebhookDeliveryDependencies = {
 };
 
 /**
- * Sends a Delivery of an endpoint again at once, as one manual Attempt, and
- * says how it went. Decides nothing about the Delivery: the Attempt service's
+ * Sends a Delivery of an endpoint again at once, as one manual Attempt, for a
+ * Member or an API token, and says how it went: the same event, `id` and
+ * body, signed again. Decides nothing about the Delivery: the Attempt service's
  * manual mode does, and its refusals reach the caller as
  * `WebhookRedeliveryRefusedError`, or "not found" when the Delivery is gone.
  *
@@ -39,8 +41,8 @@ export async function redeliverWebhookDelivery(
   {
     endpointId,
     deliveryId,
-    userId,
-  }: RedeliverWebhookDeliveryInput & { userId: string },
+    ...manager
+  }: RedeliverWebhookDeliveryInput & WebhookManager,
   {
     endpointStore = prismaWebhookEndpointStore(),
     deliveryStore = prismaWebhookDeliveryStore(),
@@ -51,7 +53,7 @@ export async function redeliverWebhookDelivery(
   }: Partial<RedeliverWebhookDeliveryDependencies> = {},
 ) {
   const endpoint = await requireWebhookEndpointManager(
-    { endpointId, userId },
+    { endpointId, ...manager },
     endpointStore,
   );
   await requireWebhooksFeature(endpoint.organizationId, hasWebhooksFeature);

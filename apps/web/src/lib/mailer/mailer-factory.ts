@@ -1,8 +1,11 @@
 import "server-only";
 
+import { getEnvironmentInfo } from "@/utils/environment/env";
 import { requireEnv } from "@/utils/environment/require-env";
+import { getAppUrl } from "@/utils/url/get-app-url";
 import { createTransport } from "nodemailer";
 
+import { ConsoleMailer, EMAIL_PREVIEW_DIRECTORY } from "./console";
 import { PlunkMailer } from "./plunk";
 import { ResendMailer } from "./resend";
 import { SmtpMailer } from "./smtp";
@@ -12,6 +15,17 @@ export function createMailer(): Mailer {
   const provider = process.env.MAILER_PROVIDER ?? "resend";
 
   switch (provider) {
+    case "console":
+      // In production it would drop every email without an error
+      if (getEnvironmentInfo().isProduction) {
+        throw new Error(
+          "MAILER_PROVIDER=console is for local development only",
+        );
+      }
+      return new ConsoleMailer(
+        EMAIL_PREVIEW_DIRECTORY,
+        `${getAppUrl()}/dev/emails`,
+      );
     case "smtp": {
       const port = Number(process.env.SMTP_PORT ?? "587");
       if (!Number.isInteger(port) || port < 1 || port > 65535) {

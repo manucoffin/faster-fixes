@@ -23,7 +23,7 @@ import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 
-const { standard } = COMPETITOR_PRICES.bugherd.plans;
+const { standard, premium } = COMPETITOR_PRICES.bugherd.plans;
 const { extraSeat } = COMPETITOR_PRICES.bugherd.otherPrices;
 
 const keyDifferences: VsPoint[] = [
@@ -36,8 +36,8 @@ const keyDifferences: VsPoint[] = [
     body: `FasterFixes is $0 self-hosted, or $${proPrice}/month hosted for ${proPlan.seats} members. BugHerd ${standard.name} is ${formatPublishedPrice(standard, "/month")} for ${standard.seats} members, plus ${formatPublishedPrice(extraSeat, "/month")} per extra user.`,
   },
   {
-    title: "Feedback reaches your coding agent",
-    body: "The MCP server lets Claude Code, Cursor, and Codex read and resolve each report with the model you choose. BugHerd AI stays inside the BugHerd dashboard.",
+    title: "Debug context on every plan",
+    body: `Console logs, network requests and a Recording of the last minute reach your developers, and your coding agent over MCP, on every plan. BugHerd also has an MCP server, but keeps console logs and session replay for ${premium.name}, at ${formatPublishedPrice(premium, "/month")}.`,
   },
 ];
 
@@ -72,7 +72,7 @@ const rows: VsComparisonRow[] = [
     label: "Bring your own AI agent (MCP)",
     cells: [
       { type: "yes", note: "Claude Code, Cursor, Codex · any model" },
-      { type: "no" },
+      { type: "yes", note: "Claude Code, Cursor, Codex · all plans" },
     ],
   },
   {
@@ -133,7 +133,10 @@ const rows: VsComparisonRow[] = [
     label: "Session replay",
     cells: [
       { type: "yes", note: "Last minute before each feedback · all plans" },
-      { type: "no", note: "Links to LogRocket or FullStory sessions" },
+      {
+        type: "yes",
+        note: "Last 40 seconds before the report · Premium plan and above",
+      },
     ],
   },
   {
@@ -196,7 +199,7 @@ export function BugherdComparisonSection() {
         <VsComparisonTable
           competitorName="BugHerd"
           rows={rows}
-          footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Nov 12, 2026."
+          footnote="Pricing and feature availability as publicly listed on each vendor's website. Last updated Dec 22, 2026."
         />
       </div>
     </VsSection>

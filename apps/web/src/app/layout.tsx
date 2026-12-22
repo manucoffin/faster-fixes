@@ -6,7 +6,7 @@ import {
   SITE_OG_LOCALE,
   SITE_TAGLINE,
 } from "@/app/_constants/seo";
-import { GoogleAnalytics } from "@/app/_components/google-analytics.client";
+import { UmamiAnalytics } from "@/app/_components/umami-analytics.client";
 import { TRPCProviderWrapper as TRPCProvider } from "@/lib/trpc/trpc-provider.client";
 import { isCloud } from "@/utils/environment/env";
 import { Analytics } from "@vercel/analytics/next";
@@ -67,6 +67,10 @@ export const metadata: Metadata = {
   },
 };
 
+// Unset on a self-hosted instance by default: nothing is then loaded or sent.
+const umamiScriptUrl = process.env.UMAMI_SCRIPT_URL;
+const umamiWebsiteId = process.env.UMAMI_WEBSITE_ID;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -89,14 +93,23 @@ export default function RootLayout({
                 <StopImpersonateButton />
 
                 <AppFeedbackProvider>
-                  <RootProvider>{children}</RootProvider>
+                  {/* Fumadocs' "d" theme shortcut swallows the letter typed in
+                      the Widget, whose fields sit in a shadow root. */}
+                  <RootProvider theme={{ hotKey: false }}>
+                    {children}
+                  </RootProvider>
                 </AppFeedbackProvider>
 
                 <Toaster />
               </NuqsAdapter>
             </TRPCProvider>
 
-            <GoogleAnalytics />
+            {umamiScriptUrl && umamiWebsiteId && (
+              <UmamiAnalytics
+                scriptUrl={umamiScriptUrl}
+                websiteId={umamiWebsiteId}
+              />
+            )}
           </ConsentProvider>
         </ThemeProvider>
 

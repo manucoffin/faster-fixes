@@ -106,10 +106,10 @@ export const markupIoAlternatives: AlternativeTool[] = [
     cons: [
       "No free plan, 7-day trial",
       `Jira, Linear, Asana and ClickUp only from the ${formatPrice(bugherd.plans.premium)}/mo Premium plan`,
-      "Websites only",
+      "No review of uploaded video files",
     ],
     competitorStillWins:
-      "you review PDFs, images or videos, or need more than 25 internal users.",
+      "you review uploaded videos, or need more than 25 internal users.",
     verdict:
       "A solid client-feedback board, but tracker sync sits on the top tier.",
     vsLink: { href: "/vs/bugherd", label: "FasterFixes vs BugHerd" },

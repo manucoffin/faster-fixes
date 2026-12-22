@@ -5,10 +5,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@workspace/ui/components/button";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { toast } from "sonner";
-import type { ListFeedbackOutput } from "../../_services/list-feedback";
+import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 
 type LinearIssueBadgeProps = {
-  issueLink: ListFeedbackOutput[number]["linearIssueLink"];
+  issueLink: GetFeedbackDetailOutput["linearIssueLink"];
   feedbackId: string;
   hasLinearLink: boolean;
   projectId: string;
@@ -40,6 +40,11 @@ export function LinearIssueBadge({
         await Promise.all([
           queryClient.invalidateQueries({
             queryKey: trpc.authenticated.projects.feedback.list.queryKey({
+              projectId,
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.feedback.getDetail.queryKey({
               projectId,
             }),
           }),

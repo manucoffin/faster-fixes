@@ -1,7 +1,8 @@
-import { isAllowedOrigin } from "@/app/_domains/project/_helpers/is-allowed-origin";
-import { findProjectByPublicId } from "@/app/_domains/project/_services/find-project-by-public-id";
-import { findReviewerByToken } from "@/app/_domains/project/_services/find-reviewer-by-token";
-import { checkRateLimit } from "@/server/rate-limit/check-rate-limit";
+import {
+  requireWidgetReader,
+  requireWidgetReviewer,
+} from "@/app/_domains/project/_services/widget-access";
+import { deleteAssets } from "@/server/storage/delete-assets";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -10,37 +11,23 @@ import { CreateFeedbackSchema } from "./_services/create-feedback.schema";
 import { createFeedbackScreenshot } from "@/app/_domains/feedback/_services/create-feedback-screenshot";
 import { getFeedbackCapacity } from "@/app/_domains/feedback/_services/get-feedback-capacity";
 import { listFeedbacks } from "./_services/list-feedbacks";
+import {
+  widgetAccessRefusedResponse,
+  widgetErrorResponse,
+} from "./_helpers/widget-error-response";
 
 const ALLOWED_SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 // POST /api/v1/feedback — submit new feedback (multipart)
 export async function POST(req: NextRequest) {
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    console.warn("[feedback] unauthorized: invalid API key");
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const access = await requireWidgetReviewer(req.headers, "submit");
+  if (!access.ok) {
+    if (access.refusal === "unknown_project") {
+      console.warn("[feedback] unauthorized: invalid API key");
+    }
+    return widgetAccessRefusedResponse(access.refusal);
   }
-
-  if (!isAllowedOrigin(req.headers, project.domain)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "submit");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const { project, reviewer } = access;
 
   // Checked before the body is read, as it always has been: an Organization at
   // its ceiling is refused without uploading anything.
@@ -130,43 +117,36 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const feedback = await createFeedback({
-    projectId: project.id,
-    reviewerId: reviewer.id,
-    screenshotId,
-    data,
-  });
-
-  return NextResponse.json(feedback, { status: 201 });
+  try {
+    const feedback = await createFeedback({
+      projectId: project.id,
+      organizationId: project.organizationId,
+      reviewerId: reviewer.id,
+      reviewerName: reviewer.name,
+      screenshotId,
+      data,
+    });
+    return NextResponse.json(feedback, { status: 201 });
+  } catch (error) {
+    // An Attachment id that cannot be attached: no Feedback points at the
+    // Screenshot just stored, so it goes too.
+    if (screenshotId) {
+      await deleteAssets([screenshotId]).catch((cleanupError: unknown) => {
+        console.error("[feedback] screenshot cleanup failed:", cleanupError);
+      });
+    }
+    const response = widgetErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
 }
 
-// GET /api/v1/feedback — fetch feedback for a page
+// GET /api/v1/feedback — fetch feedback for a page, for a Reviewer or for a
+// visitor of an Open origin
 export async function GET(req: NextRequest) {
-  const project = await findProjectByPublicId(req.headers.get("x-api-key"));
-  if (!project) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isAllowedOrigin(req.headers, project.domain)) {
-    return NextResponse.json({ error: "Origin not allowed" }, { status: 403 });
-  }
-
-  const reviewerToken = req.headers.get("x-reviewer-token");
-  const reviewer = await findReviewerByToken(reviewerToken, project.id);
-  if (!reviewer) {
-    return NextResponse.json(
-      { error: "Invalid reviewer token" },
-      { status: 403 },
-    );
-  }
-
-  const { allowed } = await checkRateLimit(project.id, "read");
-  if (!allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again later." },
-      { status: 429 },
-    );
-  }
+  const access = await requireWidgetReader(req.headers, "read");
+  if (!access.ok) return widgetAccessRefusedResponse(access.refusal);
+  const { project, reviewer } = access;
 
   const { searchParams } = req.nextUrl;
   const url = searchParams.get("url");
@@ -174,6 +154,8 @@ export async function GET(req: NextRequest) {
   const feedback = await listFeedbacks({
     projectId: project.id,
     pageUrl: url ?? undefined,
+    reviewerId: reviewer?.id ?? null,
+    sharedReview: project.sharedReview,
   });
 
   return NextResponse.json({ feedback });

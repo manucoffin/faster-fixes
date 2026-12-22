@@ -1,0 +1,182 @@
+---
+title: Rate limits
+description: The request budget of each Plan, the headers that publish it, what a 429 tells you, and the ceilings on emails to Reviewers.
+metaTitle: Rate limits of the Faster Fixes API
+---
+
+Each Organization has a request budget: a number of reads and a number of writes per hour. A `GET` is a read. Any other method is a write.
+
+An [Attachment](/docs/api-reference/v2/attachments) upload costs two writes, `POST /attachments` and `POST /attachments/{id}/complete`. The `PUT` that sends the bytes goes to the storage and costs nothing.
+
+## Budget per Plan
+
+| Plan   | Reads per hour | Writes per hour |
+| ------ | -------------- | --------------- |
+| Free   | 1,000          | 300             |
+| Pro    | 10,000         | 3,000           |
+| Agency | 30,000         | 10,000          |
+
+Every API token and every MCP connection of the Organization draws on the same budget, and so does every call to [v1](/docs/api-reference/rest-api). Each counter runs for one hour from the first request it counts, then starts again from zero.
+
+A self-hosted instance has no request budget and sends no rate-limit header.
+
+## MCP tool calls
+
+The [MCP server](/docs/mcp/setup) draws on the same budget, whether the client uses an API token or an [MCP connection](/docs/concepts/mcp-connections). Each tool call counts as one request: a read for a read-only tool, such as `list_feedbacks` or `get_feedback`, and a write for any other. Connecting and listing the tools are not counted.
+
+Past the budget, the tool call answers with a tool error that carries the retry delay. The HTTP response stays a success and carries no rate-limit header. See [Tools](/docs/mcp/tools#request-budget).
+
+## Feedback page
+
+The [Feedback page](/docs/guides/reply-to-reviewers#the-feedback-link), where a Reviewer reads the Replies and answers, has three counters per Feedback, on every instance, self-hosted included:
+
+| Counter            | Per hour, per Feedback |
+| ------------------ | ---------------------- |
+| Replies            | 60                     |
+| Page reads         | 1,000                  |
+| Attachment uploads | 30                     |
+
+They do not draw on the Organization's request budget. Past any one, the page asks the Reviewer to try again later.
+
+## Open origins
+
+On an [Open origin](/docs/concepts/open-origins), anyone can give Feedback without a link. The visitors there, and the Reviewers they became, are counted apart from the Reviewers you invited:
+
+| Counter            | Counted per            | Per hour |
+| ------------------ | ---------------------- | -------- |
+| Reviewer creations | IP address and Project | 10       |
+| Submissions        | IP address and Project | 60       |
+| Open submissions   | Project                | 100      |
+| Reviewer creations | Project                | 100      |
+| Open reads         | Project                | 1,000    |
+
+- A submission is a Feedback, an edit, a deletion, an Attachment, a Reply or a narrated Recording. A read is the Widget's config, its list of Feedback and the Replies.
+- The counters per address are checked first: a request they refuse does not touch the Project's counters.
+- Reviewers invited with a link keep the Widget's own limits, 500 submissions and 1,000 reads per hour per Project.
+- Past the open reads, the Widget still works for visitors, without Pins.
+- While the open submissions of a Project are used up, its inbox and settings show **Open feedback is paused**, with the time it resumes.
+- The same values hold on every Plan and on a [self-hosted instance](/docs/self-hosting#the-clients-address). They cannot be changed, and they do not draw on the Organization's request budget.
+
+The address is the first one of `X-Forwarded-For`, else `X-Real-IP`. An IPv6 address counts by its /64. When neither header holds an address, only the counters of the Project apply.
+
+## Emails to Reviewers
+
+Each Organization has two ceilings on the emails Faster Fixes sends to its Reviewers. A self-hosted instance has neither.
+
+The **Email ceiling** counts every email sent to a Reviewer, Invite emails and Reviewer notifications alike. One email counts once, however many Replies or Feedback it holds. [Confirmation emails](#confirmation-emails) and emails to Members do not count.
+
+| Plan   | Emails per period |
+| ------ | ----------------- |
+| Free   | 100               |
+| Pro    | 5,000             |
+| Agency | 25,000            |
+
+On a paid Plan the period is the month of your billing period. On Free it is the calendar month in UTC. Nothing carries over, and a Plan change applies the new level at once.
+
+Reaching the Email ceiling stops the emails to Reviewers until the period resets. No request is refused because of it. Owners and admins see a banner in the dashboard and receive one email for the period. There is no warning before the ceiling.
+
+The **Invite email ceiling** counts Invite emails over 24 hours, from the first one of the window:
+
+| Plan   | Invite emails per 24 hours |
+| ------ | -------------------------- |
+| Free   | 20                         |
+| Pro    | 200                        |
+| Agency | 1,000                      |
+
+Past it, an Invite email is refused until the window resets.
+
+### Resending an Invite email
+
+The same Reviewer link can be sent to a Reviewer once per 24 hours, on every instance, self-hosted included.
+
+### The Invite email through the API
+
+`POST /reviewers/{id}/invite` answers `429` when one of these rules refuses the Invite email:
+
+| `code`                         | When                                                            |
+| ------------------------------ | --------------------------------------------------------------- |
+| `invite_recently_sent`         | The same link was sent to this Reviewer less than 24 hours ago. |
+| `invite_email_ceiling_reached` | The Organization reached its Invite email ceiling for 24 hours. |
+
+Both carry `retry_after` and the `Retry-After` header. The `X-RateLimit-*` headers still describe the request budget, and the refused request counts as a write. Wait `retry_after` seconds, or issue a new link, which the 24-hour rule does not apply to.
+
+The Email ceiling never refuses a request: the operation answers `200` with `invite.sent: false`. When a ceiling stops the email sent with a creation or a new link, the Reviewer is created or the link replaced, and `invite` reports it. See [Reviewers](/docs/guides/onboard-a-client#the-invite-email).
+
+## Confirmation emails
+
+A Reviewer who adds their own address receives one [confirmation email](/docs/concepts/emails-to-reviewers#the-confirmation-email). Two counters bound them, on every instance, self-hosted included:
+
+| Counter             | Counted per | Per hour |
+| ------------------- | ----------- | -------- |
+| Confirmation emails | Reviewer    | 10       |
+| Confirmation emails | Project     | 100      |
+
+- Every request for a confirmation link counts against both, a resend or a change of address included.
+- Past either counter, nothing is stored and the Reviewer is asked to try again later.
+- The values cannot be changed, and these counters do not draw on the Organization's request budget.
+
+## Stop link
+
+The Stop link, in every email to a Reviewer except the [confirmation email](/docs/concepts/emails-to-reviewers#the-confirmation-email), accepts 10 requests per hour per link, on every instance, self-hosted included. Opening its page and confirming both count.
+
+## Headers
+
+Every authenticated response carries the state of the counter the request was charged to:
+
+| Header                  | Description                                                     |
+| ----------------------- | --------------------------------------------------------------- |
+| `X-RateLimit-Limit`     | The counter's limit for the hour.                               |
+| `X-RateLimit-Remaining` | The requests left on that counter until it resets.              |
+| `X-RateLimit-Reset`     | When the counter resets, in seconds since the Unix epoch (UTC). |
+
+A read reports the reads counter, a write the writes counter.
+
+## Past the budget
+
+Once a counter is used up, requests charged to it answer `429` `rate_limited` until it resets. The other counter is not affected: reads still succeed when the writes are used up.
+
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 1800
+X-RateLimit-Limit: 3000
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1797238800
+
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "The Organization has used its 3000 writes for this hour. Retry after 1800 seconds, when the window resets at 2026-12-14T10:30:00.000Z.",
+  "code": "rate_limited",
+  "request_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "retry_after": 1800
+}
+```
+
+`retry_after` and the `Retry-After` header both give the seconds to wait before retrying. A `429` never spends an [`Idempotency-Key`](/docs/api-reference/idempotency).
+
+## Read the budget
+
+[`GET /organization`](/docs/api-reference/v2/organization/get-organization) returns the Plan, each of its ceilings with what is used, both counters of the request budget, the two ceilings on emails to Reviewers, and Attachment storage in bytes. Any token can call it, and it counts as a read.
+
+```json
+{
+  "plan": "pro",
+  "request_budget": {
+    "reads": {
+      "limit": 10000,
+      "used": 127,
+      "resets_at": "2026-12-14T10:30:00.000Z"
+    },
+    "writes": { "limit": 3000, "used": 0, "resets_at": null }
+  },
+  "email_ceiling": {
+    "limit": 5000,
+    "used": 412,
+    "resets_at": "2027-01-03T08:00:00.000Z"
+  }
+}
+```
+
+The response is shortened here. `limit` is `null` where there is no ceiling, so everywhere on a self-hosted instance. `resets_at` is `null` when no request has opened the counter's current hour.

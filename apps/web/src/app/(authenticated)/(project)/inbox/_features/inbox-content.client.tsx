@@ -11,6 +11,7 @@ import {
 } from "@workspace/ui/components/empty";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { FolderOpen } from "lucide-react";
+import { OpenFeedbackPausedNotice } from "@/app/(authenticated)/(project)/_features/open-feedback-paused-notice.client";
 import { InboxTabs } from "./inbox-tabs.client";
 import { NarratedRecordingLimitBanner } from "./narrated-recording-limit-banner.client";
 
@@ -46,6 +47,7 @@ export function InboxContent() {
     <DashboardPageContent breadcrumbs={[{ label: "Task board" }]}>
       <div className="flex flex-col gap-4">
         <NarratedRecordingLimitBanner />
+        <OpenFeedbackPausedNotice projectId={activeProject.id} />
         <InboxTabs />
       </div>
     </DashboardPageContent>

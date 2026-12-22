@@ -55,6 +55,7 @@ Theme variables:
 **Accepted blind spot:** consumers of `useActiveProject()` read `isPending` from a state the provider publishes, not from a query result, so the rule does not see them. Render those through `projectsQuery` and `matchQueryStatus` anyway.
 
 - Use the `matchQueryStatus` utility for query states; do not write imperative `isLoading`/`isError` branches.
+- A disabled query with no data renders `Loading`: it waits for what it depends on, usually the active Organization. A query that stays disabled for good, such as one gated on a Role, is not matched at all: `{canManage && matchQueryStatus(…)}`.
 - Handle all four states: `Loading`, `Errored`, `Empty`, `Success`.
 - Keep components declarative: no multiple return statements for status, no repeated layout wrappers, no cluttered conditional rendering.
 

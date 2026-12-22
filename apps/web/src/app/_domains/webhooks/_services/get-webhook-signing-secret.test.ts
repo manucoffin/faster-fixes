@@ -4,6 +4,7 @@ import {
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
+import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
@@ -20,6 +21,20 @@ const members = [
 
 const T0 = new Date(Date.UTC(2026, 11, 1, 12));
 const IN_OVERLAP = new Date(Date.UTC(2026, 11, 2, 0));
+const DURING_OVERLAP = new Date(Date.UTC(2026, 11, 1, 18));
+const AFTER_OVERLAP = new Date(Date.UTC(2026, 11, 2, 1));
+
+const token = (
+  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
+) => ({
+  apiToken: {
+    id: "token_1",
+    name: "Release bot",
+    organizationId: "org_1",
+    coversEveryProject: true,
+    ...overrides,
+  },
+});
 
 // Reversible and visibly not the plain value, so a test can tell both apart.
 const cipher = {
@@ -59,11 +74,60 @@ describe("getWebhookSigningSecret", () => {
       await expect(
         getWebhookSigningSecret(
           { endpointId: "endpoint_1", userId },
-          { store, cipher, isConfigured: true },
+          { store, cipher, isConfigured: true, now: () => DURING_OVERLAP },
         ),
-      ).resolves.toEqual({ signingSecret: "whsec_current" });
+      ).resolves.toEqual({
+        signingSecret: "whsec_current",
+        previousExpiresAt: IN_OVERLAP,
+      });
     },
   );
+
+  it("reads no previous expiry once the overlap is over", async () => {
+    const { store } = setup();
+
+    await expect(
+      getWebhookSigningSecret(
+        { endpointId: "endpoint_1", userId: "owner_1" },
+        { store, cipher, isConfigured: true, now: () => AFTER_OVERLAP },
+      ),
+    ).resolves.toEqual({
+      signingSecret: "whsec_current",
+      previousExpiresAt: null,
+    });
+  });
+
+  it("reveals the current secret to a token of the Organization covering every Project", async () => {
+    const { store } = setup();
+
+    await expect(
+      getWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token() },
+        { store, cipher, isConfigured: true, now: () => DURING_OVERLAP },
+      ),
+    ).resolves.toEqual({
+      signingSecret: "whsec_current",
+      previousExpiresAt: IN_OVERLAP,
+    });
+  });
+
+  it("refuses a restricted token, and answers a token of another Organization as not found", async () => {
+    const { store } = setup();
+    const dependencies = { store, cipher, isConfigured: true };
+
+    await expect(
+      getWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ coversEveryProject: false }) },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
+    await expect(
+      getWebhookSigningSecret(
+        { endpointId: "endpoint_1", ...token({ organizationId: "org_2" }) },
+        dependencies,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
 
   it("refuses a member, and answers a non-member or a missing endpoint as not found", async () => {
     const { store } = setup();

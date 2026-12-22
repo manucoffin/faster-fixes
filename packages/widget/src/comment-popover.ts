@@ -1,5 +1,13 @@
+import { ATTACHMENT_PICKER_ACCEPT } from "@fasterfixes/core";
 import type { Labels } from "@fasterfixes/core";
 
+import { formatAttachmentCount } from "./attachment-offer.js";
+import type { AttachmentsOffer } from "./attachment-offer.js";
+import type { AttachmentTray } from "./attachments/contract.js";
+import { createIcon } from "./icons.js";
+import { canSubmitComment } from "./visitor-identity.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
+import { createVisitorNameField } from "./visitor-name-field.js";
 import {
   anchorBelow,
   createActionButton,
@@ -7,10 +15,25 @@ import {
 } from "./popover-shell.js";
 
 type CommentPopoverActions = {
-  /** Sends the comment; a rejection shows the error state. */
-  onSubmit: (comment: string) => Promise<void>;
+  /**
+   * Sends the comment. `uploadAttachments` uploads the files held until
+   * Submit and resolves with the ids of every file; it is called once the
+   * Reviewer exists. A rejection shows the error state, except a file that
+   * failed, whose line shows under the chips with the form kept.
+   */
+  onSubmit: (
+    comment: string,
+    uploadAttachments: () => Promise<string[]>,
+  ) => Promise<void>;
   /** The popover closed, by cancel, Escape or after a successful submit. */
   onClose: () => void;
+};
+
+/** What the form needs to ask a visitor of an Open origin their name. */
+export type VisitorNamePrompt = {
+  identity: ReviewerIdentity;
+  /** Whether other visitors read the Feedback, which the line under the name says. */
+  sharedReview: boolean;
 };
 
 export type CommentPopover = {
@@ -22,13 +45,19 @@ export type CommentPopover = {
 
 /**
  * The comment form anchored under the selected element. It stays anchored on
- * scroll and resize, and owns its submitting, error and fade-out states.
+ * scroll and resize, and owns its submitting, error and fade-out states. With
+ * `attachments`, a paperclip opens the picker; the chips and their uploads
+ * live in a file of their own, loaded the first time it is used. With
+ * `visitor`, a required name field shows under the text until the browser has
+ * an identity.
  */
 export function createCommentPopover(
   document: Document,
   container: ShadowRoot,
   labels: Labels,
   { onSubmit, onClose }: CommentPopoverActions,
+  attachments: AttachmentsOffer | null = null,
+  visitor: VisitorNamePrompt | null = null,
 ): CommentPopover {
   const popover = document.createElement("div");
   popover.className = "popover";
@@ -56,7 +85,64 @@ export function createCommentPopover(
     "primary",
   );
   formActions.append(cancelButton, submitButton);
+
+  const { element: nameField, input: nameInput } = createVisitorNameField(
+    document,
+    labels,
+    { sharedReview: visitor?.sharedReview ?? false, id: "ff-visitor-readers" },
+  );
   form.append(textarea, formActions);
+
+  let tray: AttachmentTray | null = null;
+  let trayLoading: Promise<AttachmentTray | null> | null = null;
+  // Shown when the Attachments file could not be loaded, so a pick is never
+  // silently lost.
+  const loadFailedLine = document.createElement("p");
+  loadFailedLine.className = "error-message";
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.multiple = true;
+  picker.accept = ATTACHMENT_PICKER_ACCEPT;
+  picker.hidden = true;
+  const clip = document.createElement("button");
+  clip.type = "button";
+  clip.className = "attach";
+  clip.setAttribute("aria-label", labels.attachFiles);
+  clip.title = labels.attachFiles;
+  const clipCount = document.createElement("span");
+  clip.append(createIcon(document, "paperclip", 14), clipCount);
+  if (attachments) formActions.prepend(picker, clip);
+
+  function loadTray() {
+    if (!attachments) return Promise.resolve(null);
+    trayLoading ??= attachments.load().then((module) => {
+      tray =
+        module?.createAttachmentTray({
+          document,
+          container,
+          labels,
+          upload: attachments.upload,
+          holds: attachments.holds,
+          createRemoveIcon: () => createIcon(document, "close", 12),
+          onChange: render,
+        }) ?? null;
+      return tray;
+    });
+    return trayLoading;
+  }
+
+  async function addPicked(files: File[]) {
+    const loaded = await loadTray();
+    const last = files[files.length - 1];
+    if (!isOpen || !last) return;
+    if (!loaded) {
+      loadFailedLine.textContent = labels.attachmentFailed(last.name);
+      textarea.after(loadFailedLine);
+      return;
+    }
+    if (!loaded.element.isConnected) textarea.after(loaded.element);
+    loaded.add(files);
+  }
 
   const errorState = document.createElement("div");
   errorState.setAttribute("role", "alert");
@@ -83,12 +169,26 @@ export function createCommentPopover(
   let fadeTimer: ReturnType<typeof setTimeout> | null = null;
   let submitting = false;
   let isOpen = false;
+  // Read at each opening: once the first Feedback created the Reviewer, the
+  // next form asks nothing.
+  let nameAsked = false;
 
   function render() {
-    const empty = textarea.value.trim() === "";
     textarea.disabled = submitting;
+    nameInput.disabled = submitting;
     cancelButton.disabled = submitting;
-    submitButton.disabled = submitting || empty;
+    clip.disabled = submitting;
+    clipCount.textContent = formatAttachmentCount(tray?.count ?? 0);
+    // A Feedback never leaves without a file the Reviewer saw uploading; a
+    // held file uploads on Submit, so it does not block it.
+    submitButton.disabled =
+      submitting ||
+      !canSubmitComment({
+        comment: textarea.value,
+        name: nameInput.value,
+        nameAsked,
+      }) ||
+      (tray?.busy ?? false);
     submitButton.setAttribute("aria-busy", String(submitting));
   }
 
@@ -107,6 +207,8 @@ export function createCommentPopover(
     popover.classList.remove("fading");
     isOpen = false;
     submitting = false;
+    tray?.clear();
+    loadFailedLine.remove();
   }
 
   function cancel() {
@@ -117,16 +219,33 @@ export function createCommentPopover(
 
   async function submit() {
     const comment = textarea.value.trim();
-    if (!comment || submitting) return;
+    if (
+      submitting ||
+      tray?.busy ||
+      !canSubmitComment({ comment, name: nameInput.value, nameAsked })
+    ) {
+      return;
+    }
     submitting = true;
     showError(null);
     render();
+    let fileError: unknown = null;
+    async function uploadAttachments() {
+      try {
+        return (await tray?.uploadHeld()) ?? [];
+      } catch (error) {
+        fileError = error;
+        throw error;
+      }
+    }
     try {
-      await onSubmit(comment);
+      await onSubmit(comment, uploadAttachments);
     } catch (error) {
       if (!isOpen) return;
       submitting = false;
       render();
+      // The tray shows the file's line; text, name and other files stay.
+      if (error === fileError) return;
       showError(error instanceof Error ? error.message : labels.errorMessage);
       retryButton.focus();
       return;
@@ -140,10 +259,33 @@ export function createCommentPopover(
   }
 
   textarea.addEventListener("input", render);
+  nameInput.addEventListener("input", () => {
+    if (visitor) visitor.identity.name = nameInput.value;
+    render();
+  });
+  // Enter in the name field submits, as a one-line field does in a form.
+  nameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submit();
+    }
+  });
   cancelButton.addEventListener("click", cancel);
   errorCancelButton.addEventListener("click", cancel);
   submitButton.addEventListener("click", () => void submit());
   retryButton.addEventListener("click", () => void submit());
+  clip.addEventListener("click", () => {
+    // Opened within the click: once the file has loaded, the gesture that
+    // lets a page open the picker may have expired.
+    picker.click();
+    void loadTray();
+  });
+  picker.addEventListener("change", () => {
+    const files = Array.from(picker.files ?? []);
+    picker.value = "";
+    loadFailedLine.remove();
+    void addPicked(files);
+  });
   popover.addEventListener("keydown", (event) => {
     if (event.key === "Escape") cancel();
   });
@@ -153,6 +295,13 @@ export function createCommentPopover(
       teardown();
       isOpen = true;
       textarea.value = "";
+      nameAsked = visitor !== null && visitor.identity.token === null;
+      if (nameAsked && visitor) {
+        nameInput.value = visitor.identity.name;
+        formActions.before(nameField);
+      } else {
+        nameField.remove();
+      }
       recordingLine.remove();
       showError(null);
       render();

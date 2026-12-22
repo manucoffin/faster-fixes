@@ -1,0 +1,103 @@
+---
+title: Emails to Reviewers
+description: Give a Reviewer an email address or let them add their own, send them their Reviewer link and tell them when the team replies or resolves their Feedback.
+---
+
+With an email address, a Reviewer can be written to on your behalf. Every email comes from "&lt;Your organization&gt; via Faster Fixes".
+
+| Email                                          | Sent to                             | Sent when                           | Default |
+| ---------------------------------------------- | ----------------------------------- | ----------------------------------- | ------- |
+| [Invite email](#the-invite-email)              | The Reviewer                        | You ask for it.                     | Manual  |
+| [Reply](#when-the-team-replies)                | The Reviewer                        | The team replies on their Feedback. | On      |
+| [Resolution](#when-a-feedback-is-resolved)     | The Reviewer                        | Their Feedback becomes Resolved.    | Off     |
+| [Reviewer's Reply](#when-the-reviewer-replies) | The Members who follow the Feedback | The Reviewer replies.               | On      |
+
+## The email address
+
+An `owner` or `admin` adds an address when creating a Reviewer, or later with **Edit email** in the [Reviewers](https://faster-fixes.com/reviewers) list. An integration does the same through the [API](/docs/guides/onboard-a-client#update-a-reviewer). A Reviewer can also [add their own](#a-reviewer-adds-their-own-address).
+
+- The address is optional, and is never a way to sign in: the Reviewer still reaches the Widget through their [Reviewer link](/docs/concepts/reviewer-tokens).
+- One address belongs to one Reviewer per Project.
+- Changing an address sends nothing and leaves the Reviewer link as it is. If the previous address belonged to someone else, use **New link** so they cannot keep using the link they were sent.
+- A Reviewer of a Video gets an address only by adding it themself.
+
+## The Invite email
+
+The Invite email sends a Reviewer their Reviewer link. It leaves only when you ask for it:
+
+- **Send the link by email**, when you create a Reviewer with an email address;
+- **Send invite** in the Reviewers list, then **Resend invite**;
+- **Send the link by email** in the **New link** confirmation, to replace a link and send the new one in one action.
+
+When a Member sends it, answering the email reaches that Member.
+
+An Invite email is refused when the Reviewer is deactivated, has no email address or [stopped the emails](#stopping-the-emails), when the same link was sent less than 24 hours ago, or when the Organization reached its daily ceiling. See [Rate limits](/docs/api-reference/rate-limits#emails-to-reviewers).
+
+## When the team replies
+
+When a Member, or an integration through an API token, posts a [Reply](/docs/concepts/conversation) on a Feedback, its Reviewer is emailed. An Internal note emails nobody.
+
+The email holds the text of each Reply with its author's name, a reminder of what the Reviewer reported, and a button to the [Feedback page](/docs/concepts/conversation#the-feedback-page), where they answer. It has no reply address.
+
+An integration can keep a Reply silent with `notify: false`: see [Comments](/docs/guides/reply-to-reviewers#emails-to-the-reviewer).
+
+### The window
+
+The email does not leave at once. It waits 10 minutes after the last Reply on the Feedback, and 30 minutes at most after the first one, so several Replies written close together arrive as one email. A Reply edited or deleted in the meantime goes out as edited, or not at all.
+
+### When nothing is sent
+
+The Reply is always posted. No email is sent, then or later, when:
+
+- the Reviewer is deactivated, has no email address or stopped the emails;
+- the Feedback was imported or deleted;
+- Reply emails are off for the Project;
+- the Organization reached its [Email ceiling](/docs/api-reference/rate-limits#emails-to-reviewers).
+
+The composer says which of these applies before you reply.
+
+### Turning Reply emails off
+
+On the Project's **Reviewers** page, under **Settings**, an `owner` or `admin` turns off **Email the Reviewer when the team replies.**
+
+## When a Feedback is resolved
+
+When a Feedback becomes Resolved, its Reviewer can be emailed. This is off by default: an `owner` or `admin` turns on **Email the Reviewer when their feedback is resolved.** on the Project's **Reviewers** page, under **Settings**.
+
+Any change to Resolved counts, whoever makes it: a Member, an API token, or a Tracker that closes the linked issue. An integration that sends `notify: false` with the Status change announces nothing.
+
+The email waits for the same [window](#the-window), and leaves only if the Feedback is still Resolved when it closes. Several Feedback resolved together are announced in one email.
+
+## When the Reviewer replies
+
+When a Reviewer posts a Reply, the Members who follow the Feedback are emailed:
+
+- the Member it is assigned to;
+- every Member who wrote a Reply on it.
+
+A Feedback with no assignee and no Reply from the team emails nobody. The email waits for the same [window](#the-window), and is not sent if a Member already answered or used **No reply needed**.
+
+Each Member turns these emails off for themselves, in the **Notifications** section of the [Organization](https://faster-fixes.com/organization?tab=notifications) page.
+
+## Stopping the emails
+
+Every email to a Reviewer holds a Stop link. Following it and confirming ends the emails to that Reviewer for the Project. The Reviewers list then shows **Emails stopped**, and an Invite email to them is refused.
+
+Only the Reviewer can turn the emails back on, from the **Replies by email** card described below.
+
+## A Reviewer adds their own address
+
+A Reviewer can set, change or remove their address without asking you. This is how a Reviewer of a Video, a visitor of an [Open origin](/docs/concepts/open-origins) or a Reviewer you created with a name only becomes reachable.
+
+They do it in the **Replies by email** card, on two pages:
+
+- the [Feedback page](/docs/concepts/conversation#the-feedback-page), which you send them with **Copy Feedback link**;
+- the Share link page of a Video, once they posted a first comment under a name.
+
+You see the address in the dashboard and the API only once it is confirmed. It then works like one you typed. An `owner` or `admin` can still edit or remove it.
+
+### The confirmation email
+
+An address typed on the card is not used until the Reviewer confirms it. Faster Fixes sends one email to it, with a **Confirm email address** button that works for 7 days. An address never confirmed is erased after 7 days.
+
+The confirmation email does not count against the Email ceiling. Its own limits are in [Rate limits](/docs/api-reference/rate-limits#confirmation-emails).

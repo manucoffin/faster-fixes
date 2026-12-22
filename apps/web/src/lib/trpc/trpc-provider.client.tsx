@@ -2,15 +2,22 @@
 
 import { getQueryClient, getUrl, TRPCProvider } from "@/lib/trpc/trpc-client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpLink,
+  splitLink,
+} from "@trpc/client";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 import superjson from "superjson";
 
 const trpcClient = createTRPCClient<AppRouter>({
   links: [
-    httpBatchLink({
-      transformer: superjson,
-      url: getUrl(),
+    splitLink({
+      // A slow read holds back its whole batch, so it can ask to travel alone.
+      condition: (op) => op.context.skipBatch === true,
+      true: httpLink({ transformer: superjson, url: getUrl() }),
+      false: httpBatchLink({ transformer: superjson, url: getUrl() }),
     }),
   ],
 });

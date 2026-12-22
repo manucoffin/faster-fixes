@@ -1,5 +1,7 @@
 import {
+  becomesResolved,
   FeedbackStatusEnum,
+  type ActorOf,
   type FeedbackStatus,
 } from "@/app/_domains/feedback";
 
@@ -7,10 +9,13 @@ import {
 // through this module, so no writer hand-writes the event, its `origin` or its
 // Status actor. Plain functions: the store and the event sender are injected.
 
-type Tracker = "github" | "linear" | "jira" | "trello";
+type Tracker = ActorOf<"tracker">["tracker"];
 
-/** Who drove the change: a User in the inbox, the Agent, or a Tracker sync. */
-export type StatusActor = "user" | "agent" | Tracker;
+/** The Actor of a Status change: a User in the inbox, an API token, or a Tracker sync. */
+export type StatusActor = ActorOf<"user" | "api" | "tracker">;
+
+/** The Actor of a Status change with the display name it had at the change. */
+export type NamedStatusActor = StatusActor & { name: string };
 
 /** The data of one `feedback/status-changed` event. */
 export type StatusChangedEventData = {
@@ -19,6 +24,8 @@ export type StatusChangedEventData = {
   previousStatus: FeedbackStatus;
   origin?: Tracker;
   actor: "user" | "agent" | "tracker";
+  /** The full Actor, which Payload version 2 publishes. */
+  changedBy: NamedStatusActor;
 };
 
 /** The Issue state an Issue link records at its last convergence, per Tracker. */
@@ -78,20 +85,39 @@ export type FeedbackIssueLinkReference<
 > = { tracker: T; feedbackId: string };
 
 /** A Feedback a guarded write wrote, with the Status it had before the write. */
-export type WrittenStatus = { id: string; previousStatus: FeedbackStatus };
+export type WrittenStatus = {
+  id: string;
+  previousStatus: FeedbackStatus;
+  reviewerId: string;
+  /** The Actor's display name, as the write's Activity entry keeps it. */
+  actorName: string;
+};
+
+/** Opens or extends the window of a Reviewer notification. */
+export type ReviewerNotificationRequest = {
+  reviewerId: string;
+  feedbackId: string;
+};
 
 export type StatusConvergenceStore = {
   /**
    * Writes `status` to each Feedback whose Status is in `from` (any Status
    * when omitted), in one guarded write, and returns those it wrote with the
-   * Status each had before, read in the same transaction. An `issueLink` is
-   * updated in the same transaction, whether or not the Feedback was written.
+   * Status each had before, read in the same transaction. The same write
+   * marks a Feedback that becomes `resolved` as having a resolution notice
+   * pending, unless `announceResolution` is `false`, and clears that mark on
+   * one that leaves it. In that transaction
+   * it records, with the Actor, the Activity entries `toStatusChangedEntries`
+   * derives from what it wrote, and updates an `issueLink` whether or not the
+   * Feedback was written.
    */
   writeStatuses(input: {
     feedbackIds: string[];
     status: FeedbackStatus;
     from?: FeedbackStatus[];
     issueLink?: IssueLinkUpdate;
+    actor: StatusActor;
+    announceResolution?: boolean;
   }): Promise<WrittenStatus[]>;
   /** Answers a link of the reference's Tracker. */
   findIssueLink(reference: IssueReference): Promise<MirroredIssueLink | null>;
@@ -103,13 +129,22 @@ export type StatusConvergenceStore = {
   recordConvergence(update: IssueLinkUpdate): Promise<void>;
   /** Records the Issue state of a link that is not pending, leaving its Mirrored Status. */
   refreshIssueState(refresh: IssueStateRefresh): Promise<void>;
-  /** Deletes the Issue link and leaves its Feedback alone. */
-  detachIssueLink(link: MirroredIssueLink): Promise<void>;
+  /**
+   * Deletes the Issue link and leaves its Feedback alone, recording its
+   * `feedback.issue_link_removed` entry, with the Tracker as Actor, in the
+   * same transaction.
+   */
+  detachIssueLink(
+    link: Pick<MirroredIssueLink, "tracker" | "id">,
+  ): Promise<void>;
 };
 
 export type StatusConvergence = {
   store: StatusConvergenceStore;
   sendEvents: (events: StatusChangedEventData[]) => void | Promise<void>;
+  requestReviewerNotifications: (
+    requests: ReviewerNotificationRequest[],
+  ) => void | Promise<void>;
 };
 
 type UpdateStatusInput = {
@@ -120,19 +155,38 @@ type UpdateStatusInput = {
   actor: StatusActor;
   /** The Issue link of the Tracker that drove the change, recorded atomically with it. */
   issueLink?: IssueLinkUpdate;
+  /** `false` announces no resolution to the Reviewer: an API caller's `notify: false`. */
+  notify?: boolean;
+  /**
+   * The change comes through the API, from a token or a User's MCP
+   * connection: it writes only a real change, whatever the Actor.
+   */
+  throughApi?: boolean;
 };
 
-/** Change a Status: writes it, emits one event per Feedback written, and returns their ids. */
+/**
+ * Change a Status: writes it, emits one event per Feedback written, opens the
+ * Reviewer notification window of each Feedback that became `resolved` unless
+ * `notify` is `false`, and returns their ids.
+ */
 export async function updateStatus(
-  { feedbackIds, status, onlyFrom, actor, issueLink }: UpdateStatusInput,
-  { store, sendEvents }: StatusConvergence,
+  {
+    feedbackIds,
+    status,
+    onlyFrom,
+    actor,
+    issueLink,
+    notify = true,
+    throughApi = false,
+  }: UpdateStatusInput,
+  { store, sendEvents, requestReviewerNotifications }: StatusConvergence,
 ) {
   if (feedbackIds.length === 0) return [];
 
-  // ADR-0007: a User re-setting the same Status still converges the Trackers,
-  // the Agent and a Tracker only write a real change.
+  // ADR-0007: a User re-setting the same Status in the dashboard still
+  // converges the Trackers; the API and a Tracker only write a real change.
   const from =
-    actor === "user"
+    actor.kind === "user" && !throughApi
       ? onlyFrom && [onlyFrom]
       : FeedbackStatusEnum.options.filter(
           (candidate) =>
@@ -144,16 +198,32 @@ export async function updateStatus(
     status,
     from,
     issueLink,
+    actor,
+    announceResolution: notify,
   });
 
   if (written.length > 0) {
     await sendEvents(
-      written.map(({ id, previousStatus }) => ({
+      written.map(({ id, previousStatus, actorName }) => ({
         feedbackId: id,
         newStatus: status,
         previousStatus,
         ...toEventActor(actor),
+        changedBy: { ...actor, name: actorName },
       })),
+    );
+  }
+
+  // Whoever the Actor, a Tracker sync included: whether an email leaves is
+  // judged when the window closes.
+  const resolved = notify
+    ? written.filter(({ previousStatus }) =>
+        becomesResolved(previousStatus, status),
+      )
+    : [];
+  if (resolved.length > 0) {
+    await requestReviewerNotifications(
+      resolved.map(({ id, reviewerId }) => ({ reviewerId, feedbackId: id })),
     );
   }
 
@@ -163,6 +233,9 @@ export async function updateStatus(
 function toEventActor(
   actor: StatusActor,
 ): Pick<StatusChangedEventData, "origin" | "actor"> {
-  if (actor === "user" || actor === "agent") return { actor };
-  return { origin: actor, actor: "tracker" };
+  // The event keeps its own literals: Payload version 1 and the Notification
+  // channels read `agent` for an API caller.
+  if (actor.kind === "user") return { actor: "user" };
+  if (actor.kind === "api") return { actor: "agent" };
+  return { origin: actor.tracker, actor: "tracker" };
 }

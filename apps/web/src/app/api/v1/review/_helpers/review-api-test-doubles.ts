@@ -19,6 +19,7 @@ import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 export const ORGANIZATION_ID = "organization_1";
+export const ORGANIZATION_NAME = "Northwind Studio";
 export const PROJECT_ID = "project_1";
 export const VIDEO_ID = "video_1";
 export const VIDEO_TITLE = "Spring campaign, cut 2";
@@ -65,7 +66,12 @@ export function videoRow(overrides: Row = {}): Row {
     shareTokenHash: SHARE_LINK_SECRET_HASH,
     fileAsset: { key: VIDEO_FILE_KEY },
     posterAsset: { key: VIDEO_POSTER_KEY },
-    project: { organizationId: ORGANIZATION_ID },
+    project: {
+      organizationId: ORGANIZATION_ID,
+      organization: { name: ORGANIZATION_NAME },
+      notifyReviewerOnReply: true,
+      notifyReviewerOnResolved: true,
+    },
     ...overrides,
   };
 }
@@ -79,6 +85,13 @@ export function reviewerRow(overrides: Row = {}): Row {
     name: REVIEWER_NAME,
     token: REVIEWER_SECRET_HASH,
     isActive: true,
+    email: null,
+    pendingEmail: null,
+    pendingEmailRequestedAt: null,
+    emailConfirmedAt: null,
+    stoppedEmailFingerprints: [],
+    // Read through the Reviewer by the "Replies by email" card.
+    project: { notifyReviewerOnReply: true, notifyReviewerOnResolved: true },
     ...overrides,
   };
 }
@@ -100,7 +113,7 @@ export function feedbackRow(overrides: Row = {}): Row {
     videoId: VIDEO_ID,
     reviewerId: REVIEWER_ID,
     status: "new",
-    comment: "The logo jumps here",
+    description: "The logo jumps here",
     pageUrl: null,
     clickX: null,
     clickY: null,
@@ -116,6 +129,12 @@ export function feedbackRow(overrides: Row = {}): Row {
     screenshotId: null,
     screenshot: null,
     reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+    project: { organizationId: ORGANIZATION_ID },
+    assigneeId: "member_1",
+    // Triaged: no answer to a Reviewer may carry the team's fields.
+    priority: 4,
+    dueDate: new Date("2026-12-11T00:00:00.000Z"),
+    labels: [{ label: { id: "label_1", name: "Bug" } }],
     ...overrides,
   };
 }
@@ -126,7 +145,60 @@ export const reviewApiTables: {
   reviewers: Row[];
   feedbacks: Row[];
   assets: Row[];
-} = { videos: [], reviewers: [], feedbacks: [], assets: [] };
+  activityEntries: Row[];
+  comments: Row[];
+  attachments: Row[];
+} = {
+  videos: [],
+  reviewers: [],
+  feedbacks: [],
+  assets: [],
+  activityEntries: [],
+  comments: [],
+  attachments: [],
+};
+
+/**
+ * A Comment under the known Feedback, as `reviewerReplySelect` reads it: a
+ * Reply by the Feedback's Reviewer unless overridden.
+ */
+export function commentRow(overrides: Row = {}): Row {
+  return {
+    id: "comment_1",
+    feedbackId: FEEDBACK_ID,
+    visibility: "reviewer",
+    body: "Is it on the intro too?",
+    createdAt: CREATED_AT,
+    authorKind: "reviewer",
+    authorName: REVIEWER_NAME,
+    authorReviewerId: REVIEWER_ID,
+    authorUser: null,
+    authorReviewer: { name: REVIEWER_NAME },
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/**
+ * A `ready` Attachment as a read selects it under its parent, nested on the
+ * parent's row as the nested read returns it.
+ */
+export function readAttachmentRow(id: string, overrides: Row = {}): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    filename: "brief.pdf",
+    contentType: "application/pdf",
+    size: 120_000,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    ...overrides,
+  };
+}
 
 // Scalar conditions only: a nested filter (`{ not: null }`, a relation) is not
 // interpreted and always matches, which is enough for the review routes.
@@ -138,11 +210,34 @@ function matchesWhere(row: Row, where: Row = {}) {
   );
 }
 
-// A selected relation is returned as the row stores it, not re-selected.
-function applySelect(row: Row, select?: Row) {
+type NestedFindArgs = { where?: Row; select?: Row };
+
+// The Comments of a Feedback, read from their own table with the nested
+// `where` applied and oldest first, as the nested read asks.
+function selectComments(feedbackId: unknown, args: NestedFindArgs) {
+  return reviewApiTables.comments
+    .filter(
+      (comment) =>
+        comment.feedbackId === feedbackId && matchesWhere(comment, args.where),
+    )
+    .sort(
+      (left, right) =>
+        (left.createdAt as Date).getTime() -
+        (right.createdAt as Date).getTime(),
+    )
+    .map((comment) => applySelect(comment, args.select));
+}
+
+// A selected relation is returned as the row stores it, not re-selected,
+// except a Feedback's `comments`, read from the Comment table.
+function applySelect(row: Row, select?: Row): Row {
   if (!select) return row;
   return Object.fromEntries(
-    Object.keys(select).map((field) => [field, row[field]]),
+    Object.entries(select).map(([field, args]) =>
+      field === "comments" && typeof args === "object" && args !== null
+        ? [field, selectComments(row.id, args as NestedFindArgs)]
+        : [field, row[field]],
+    ),
   );
 }
 
@@ -225,27 +320,192 @@ function deleteIn(table: () => Row[]) {
   });
 }
 
+// Matches scalar conditions only, like `findFirst`: Awaiting reply's
+// `awaitingReplySince: null` guard is read as a plain equality.
+function updateManyIn(table: () => Row[]) {
+  return vi.fn(async ({ where, data }: WriteArgs) => {
+    const rows = table().filter((row) =>
+      Object.entries(where).every(([field, condition]) =>
+        condition === null
+          ? row[field] === null || row[field] === undefined
+          : matchesWhere(row, { [field]: condition }),
+      ),
+    );
+    for (const row of rows) Object.assign(row, data);
+    return { count: rows.length };
+  });
+}
+
+/** The time the Comment double stamps on a new Comment. */
+export const COMMENT_CREATED_AT = new Date("2026-01-03T00:00:00.000Z");
+
+const createComment = vi.fn(async ({ data, select }: CreateArgs) => {
+  const row: Row = {
+    id: `comment_${reviewApiTables.comments.length + 1}`,
+    createdAt: COMMENT_CREATED_AT,
+    ...data,
+  };
+  reviewApiTables.comments.push(row);
+  return applySelect(row, select);
+});
+
+/** A `ready` Attachment of the Organization, its parent set by `overrides`. */
+export function attachmentRow(
+  id: string,
+  assetId: string,
+  overrides: Row = {},
+): Row {
+  return {
+    id,
+    organizationId: ORGANIZATION_ID,
+    assetId,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    ...overrides,
+  };
+}
+
+type AttachmentWhere = Row & {
+  id?: string | { in: string[] };
+  OR?: [{ feedback: { id: string } }, ...unknown[]];
+};
+
+// The reads of the Attachment table: those under one Feedback, directly or
+// through its Comments, as freeing files asks; otherwise by the scalar fields
+// of `where`, an `id: { in }` list included.
+function matchesAttachment(row: Row, where: AttachmentWhere = {}) {
+  const { id, OR, ...scalars } = where;
+  if (OR) {
+    const feedbackId = OR[0].feedback.id;
+    const comment = reviewApiTables.comments.find(
+      (candidate) => candidate.id === row.commentId,
+    );
+    return row.feedbackId === feedbackId || comment?.feedbackId === feedbackId;
+  }
+  if (id !== undefined) {
+    const ids = typeof id === "string" ? [id] : id.in;
+    if (!ids.includes(row.id as string)) return false;
+  }
+  return Object.entries(scalars).every(
+    ([field, condition]) =>
+      (row[field] ?? null) === condition ||
+      (condition !== null && typeof condition === "object"),
+  );
+}
+
+const findAttachments = vi.fn(
+  async ({ where, select }: { where?: AttachmentWhere; select?: Row } = {}) =>
+    reviewApiTables.attachments
+      .filter((row) => matchesAttachment(row, where))
+      .map((row) => applySelect(row, select)),
+);
+
+/** The bytes of the Organization's `ready` Attachments, as the storage check sums them. */
+export const attachmentStorage = { readyBytes: 0 };
+
+const attachmentTable = {
+  findMany: findAttachments,
+  findFirst: vi.fn(
+    async ({ where, select }: { where?: AttachmentWhere; select?: Row }) => {
+      const row = reviewApiTables.attachments.find((candidate) =>
+        matchesAttachment(candidate, where),
+      );
+      return row ? applySelect(row, select) : null;
+    },
+  ),
+  create: vi.fn(async ({ data, select }: CreateArgs) => {
+    const row: Row = {
+      id: `attachment_${reviewApiTables.attachments.length + 1}`,
+      feedbackId: null,
+      commentId: null,
+      comment: null,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      ...data,
+    };
+    reviewApiTables.attachments.push(row);
+    return applySelect(row, select);
+  }),
+  // The asset a completion creates is not kept: only the state is read back.
+  update: vi.fn(async ({ where, data, select }: WriteArgs) => {
+    const row = findRowOrThrow(reviewApiTables.attachments, where);
+    row.state = data?.state ?? row.state;
+    return applySelect(row, select);
+  }),
+  updateMany: vi.fn(
+    async ({ where, data }: { where: AttachmentWhere; data: Row }) => {
+      const rows = reviewApiTables.attachments.filter((row) =>
+        matchesAttachment(row, where),
+      );
+      for (const row of rows) Object.assign(row, data);
+      return { count: rows.length };
+    },
+  ),
+  delete: deleteIn(() => reviewApiTables.attachments),
+  groupBy: vi.fn(async () => [
+    { state: "ready", _sum: { size: attachmentStorage.readyBytes } },
+  ]),
+};
+
+// Deleting a Feedback cascades its Comments and their Attachments, as the
+// database does.
+const deleteFeedbackRow = vi.fn(async ({ select, ...args }: WriteArgs) => {
+  const row = await deleteIn(() => reviewApiTables.feedbacks)(args);
+  const commentIds = reviewApiTables.comments
+    .filter((comment) => comment.feedbackId === row.id)
+    .map((comment) => comment.id);
+  reviewApiTables.comments = reviewApiTables.comments.filter(
+    (comment) => comment.feedbackId !== row.id,
+  );
+  reviewApiTables.attachments = reviewApiTables.attachments.filter(
+    (attachment) =>
+      attachment.feedbackId !== row.id &&
+      !commentIds.includes(attachment.commentId),
+  );
+  return applySelect(row, select);
+});
+
 export const reviewApiPrisma = {
   video: { findFirst: findFirstIn(() => reviewApiTables.videos) },
   reviewer: {
     findFirst: findFirstIn(() => reviewApiTables.reviewers),
+    findUnique: findFirstIn(() => reviewApiTables.reviewers),
     create: createIn(() => reviewApiTables.reviewers, "reviewer"),
+    update: updateIn(() => reviewApiTables.reviewers),
+    updateMany: updateManyIn(() => reviewApiTables.reviewers),
   },
   feedback: {
     findFirst: findFirstIn(() => reviewApiTables.feedbacks),
+    findUnique: findFirstIn(() => reviewApiTables.feedbacks),
     findMany: findManyIn(() => reviewApiTables.feedbacks),
     count: vi.fn(),
     create: createFeedback,
     update: updateIn(() => reviewApiTables.feedbacks),
-    delete: deleteIn(() => reviewApiTables.feedbacks),
+    updateMany: updateManyIn(() => reviewApiTables.feedbacks),
+    delete: deleteFeedbackRow,
   },
+  attachment: attachmentTable,
+  comment: { create: createComment },
   asset: {
     findUnique: findFirstIn(() => reviewApiTables.assets),
     create: createIn(() => reviewApiTables.assets, "asset"),
     delete: deleteIn(() => reviewApiTables.assets),
+    deleteMany: vi.fn(
+      async ({ where }: { where: { id: { in: string[] } } }) => {
+        const before = reviewApiTables.assets.length;
+        reviewApiTables.assets = reviewApiTables.assets.filter(
+          (row) => !where.id.in.includes(row.id as string),
+        );
+        return { count: before - reviewApiTables.assets.length };
+      },
+    ),
+  },
+  activityEntry: {
+    create: createIn(() => reviewApiTables.activityEntries, "activity_entry"),
   },
   subscription: { findFirst: vi.fn() },
-  webhookEvent: { updateMany: vi.fn() },
+  webhookEventSnapshot: { deleteMany: vi.fn() },
   webhookDelivery: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
@@ -272,11 +532,17 @@ export const inngestSendDouble = vi.fn();
 export function resetReviewApiDoubles() {
   vi.clearAllMocks();
   vi.stubEnv("STORAGE_BUCKET_NAME", STORAGE_BUCKET);
+  // What the Stop link and confirmation secrets derive their keys from.
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
 
   reviewApiTables.videos = [videoRow()];
   reviewApiTables.reviewers = [reviewerRow()];
   reviewApiTables.feedbacks = [];
   reviewApiTables.assets = [];
+  reviewApiTables.activityEntries = [];
+  reviewApiTables.comments = [];
+  reviewApiTables.attachments = [];
+  attachmentStorage.readyBytes = 0;
 
   reviewApiPrisma.subscription.findFirst.mockResolvedValue(null);
   reviewApiPrisma.feedback.count.mockResolvedValue(0);
@@ -284,7 +550,9 @@ export function resetReviewApiDoubles() {
   reviewApiPrisma.$transaction.mockImplementation(
     (run: (client: typeof reviewApiPrisma) => unknown) => run(reviewApiPrisma),
   );
-  reviewApiPrisma.webhookEvent.updateMany.mockResolvedValue({ count: 0 });
+  reviewApiPrisma.webhookEventSnapshot.deleteMany.mockResolvedValue({
+    count: 0,
+  });
   reviewApiPrisma.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
   allowRateLimit();
 
@@ -294,6 +562,7 @@ export function resetReviewApiDoubles() {
   );
   storageDouble.put.mockResolvedValue(undefined);
   storageDouble.delete.mockResolvedValue(undefined);
+  storageDouble.deleteMany.mockResolvedValue({ errors: [] });
   inngestSendDouble.mockResolvedValue(undefined);
 
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -308,6 +577,20 @@ function rateLimitRow(count: number, windowStartOffsetMs: number) {
 
 export function allowRateLimit() {
   reviewApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
+}
+
+/**
+ * Each limiter row reaches the count given for its key on its next charge,
+ * 30 minutes into the window, and 1 otherwise. Returns the keys charged.
+ */
+export function countRateLimits(counts: Record<string, number>) {
+  reviewApiPrisma.$queryRaw.mockImplementation(async (...call: unknown[]) =>
+    rateLimitRow(counts[call[2] as string] ?? 1, 1_800_000),
+  );
+  return () =>
+    reviewApiPrisma.$queryRaw.mock.calls.map(
+      (call: unknown[]) => call[2] as string,
+    );
 }
 
 /** Pushes the counter past any review ceiling, 30 minutes into the window. */

@@ -1,4 +1,5 @@
 {
-  "title": "API Reference",
-  "pages": ["rest-api", "widget-api"]
+  "title": "API reference",
+  "root": true,
+  "pages": ["(api)", "(endpoints)"]
 }

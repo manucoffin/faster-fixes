@@ -4,6 +4,7 @@ import {
   type StatusConvergence,
 } from "@/app/_domains/integration/_services/update-status";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
+import type { ActorOf } from "@/app/_domains/feedback";
 import { prisma } from "@workspace/db";
 import type { UpdateFeedbacksStatusInput } from "./update-feedbacks-status.schema";
 
@@ -12,8 +13,8 @@ export async function updateFeedbacksStatus(
     projectId,
     feedbackIds,
     status,
-    userId,
-  }: UpdateFeedbacksStatusInput & { userId: string },
+    actor,
+  }: UpdateFeedbacksStatusInput & { actor: ActorOf<"user"> },
   db: typeof prisma = prisma,
   convergence: StatusConvergence = prismaStatusConvergence(db),
 ) {
@@ -29,7 +30,7 @@ export async function updateFeedbacksStatus(
   // Membership in the Project's Organization needs the loaded Project, so the
   // denial lives here rather than at the transport edge.
   const membership = await db.member.findFirst({
-    where: { organizationId: project.organizationId, userId },
+    where: { organizationId: project.organizationId, userId: actor.userId },
   });
 
   if (!membership) {
@@ -50,7 +51,7 @@ export async function updateFeedbacksStatus(
 
   // Dashboard bulk edits are always a human in the inbox.
   const updated = await updateStatus(
-    { feedbackIds: targetIds, status, actor: "user" },
+    { feedbackIds: targetIds, status, actor },
     convergence,
   );
 

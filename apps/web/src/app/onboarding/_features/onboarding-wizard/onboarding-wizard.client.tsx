@@ -2,6 +2,7 @@
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
 import { useMutation } from "@tanstack/react-query";
+import { cn } from "@workspace/ui/lib/utils";
 import * as React from "react";
 import { NextStepsStep } from "../complete-onboarding/next-steps-step.client";
 import { ProjectNameStep } from "../create-project/project-name-step.client";
@@ -51,9 +52,19 @@ export function OnboardingWizard() {
 
   return (
     <div className="flex flex-col gap-8">
-      {currentStep < 3 && <Stepper currentStep={currentStep} />}
+      {currentStep < 3 && (
+        <div className="mx-auto w-full max-w-lg">
+          <Stepper currentStep={currentStep} />
+        </div>
+      )}
 
-      <div className="rounded-xl border bg-card p-6">
+      <div
+        className={cn(
+          "mx-auto w-full rounded-xl border bg-card p-6",
+          // The install snippets need the extra width to show the Project ID.
+          currentStep === 2 ? "max-w-3xl" : "max-w-lg",
+        )}
+      >
         {currentStep === 0 && (
           <ProjectNameStep
             name={name}

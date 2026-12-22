@@ -24,6 +24,11 @@ import {
   type BoardSource,
   matchesBoardSource,
 } from "../../_helpers/board-source";
+import { useMediaQuery } from "@/app/_hooks/use-media-query";
+import { toLocalCalendarDay } from "@/app/_domains/feedback/_helpers/feedback-due-date";
+import { matchesBoardFilters } from "../../_helpers/board-filters";
+import { AppliedBoardFilters } from "../filters/applied-board-filters.client";
+import type { BoardFiltersState } from "../filters/use-board-filters";
 import { BulkActionToolbar } from "../actions-toolbar/bulk-action-toolbar.client";
 import type { ListFeedbackOutput } from "../../_services/list-feedback";
 import { readDropStatus } from "../../_helpers/board-drop-target";
@@ -35,11 +40,16 @@ import { KanbanMobile } from "./kanban-mobile.client";
 type FeedbackItem = ListFeedbackOutput[number];
 
 type KanbanBoardProps = {
+  projectId: string;
   feedback: FeedbackItem[];
   source: BoardSource;
   sort: BoardSort;
+  boardFilters: BoardFiltersState;
   onSelectFeedback: (id: string) => void;
 };
+
+// Tailwind's `lg` breakpoint, where the columns fit side by side.
+const DESKTOP_QUERY = "(min-width: 64rem)";
 
 const COLUMNS = [
   { id: "new", title: "New" },
@@ -67,13 +77,19 @@ function resolveDropIndex(
 }
 
 export function KanbanBoard({
+  projectId,
   feedback,
   source,
   sort,
+  boardFilters,
   onSelectFeedback,
 }: KanbanBoardProps) {
+  const { filters, currentMemberId } = boardFilters;
   const { updateStatus, bulkUpdateStatus, moveFeedback } =
     useFeedbackMutations();
+  // Only the layout on screen is mounted: hiding the other one with CSS would
+  // still render its cards.
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
@@ -90,12 +106,21 @@ export function KanbanBoard({
     }),
   );
 
-  const filtered = React.useMemo(
+  // The board under the source filter alone: the "N of M shown" total.
+  const onBoard = React.useMemo(
     () =>
       feedback.filter(
-        (f) => f.status !== "closed" && matchesBoardSource(f, source),
+        (f) => f.status !== "archived" && matchesBoardSource(f, source),
       ),
     [feedback, source],
+  );
+  const today = toLocalCalendarDay(new Date());
+  const filtered = React.useMemo(
+    () =>
+      onBoard.filter((f) =>
+        matchesBoardFilters(f, filters, { today, currentMemberId }),
+      ),
+    [onBoard, filters, today, currentMemberId],
   );
 
   const grouped = React.useMemo(() => {
@@ -136,7 +161,7 @@ export function KanbanBoard({
     }
     if (over.id === feedbackId) return;
 
-    // Under the source filter these are the visible cards, so the card lands
+    // Under the filters these are the visible cards, so the card lands
     // between its visible neighbours.
     const columnIds = (grouped[newStatus] ?? []).map((f) => f.id);
     const overIndex = columnIds.indexOf(over.id as string);
@@ -205,68 +230,86 @@ export function KanbanBoard({
 
   const bulkToolbar = (
     <BulkActionToolbar
-      selectedItems={feedback.filter((f) => selectedIds.has(f.id))}
+      projectId={projectId}
+      selectedIds={feedback.flatMap((f) =>
+        selectedIds.has(f.id) ? [f.id] : [],
+      )}
       onMoveToStatus={(status) => handleBulkAction(status)}
-      onArchive={() => handleBulkAction("closed")}
+      onArchive={() => handleBulkAction("archived")}
       onClearSelection={() => setSelectedIds(new Set())}
+    />
+  );
+
+  const appliedFilters = (
+    <AppliedBoardFilters
+      state={boardFilters}
+      shownCount={filtered.length}
+      totalCount={onBoard.length}
     />
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="hidden lg:block">
-        <BoardSummaryStrip
-          columns={COLUMNS}
-          feedback={filtered}
-          selectedIds={selectedIds}
-          onToggleSelectAll={handleToggleSelectAll}
-        />
-      </div>
-
-      <KanbanMobile
-        columns={COLUMNS}
-        grouped={grouped}
-        selectedIds={selectedIds}
-        toolbar={bulkToolbar}
-        onToggleSelect={handleToggleSelect}
-        onToggleSelectAll={handleToggleSelectAll}
-        onSelectFeedback={onSelectFeedback}
-      />
-
-      <div className="hidden lg:block">{bulkToolbar}</div>
-
-      {/* Desktop: columns with DnD */}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel}
-      >
-        <div className="hidden gap-4 lg:grid lg:grid-cols-3">
-          {COLUMNS.map((col) => (
-            <KanbanColumnBody
-              key={col.id}
-              id={col.id}
-              items={grouped[col.id] ?? []}
+      {isDesktop ? (
+        <>
+          {/* top-13 is the height of the sticky filter row in InboxTabs. */}
+          <div className="sticky top-13 z-10 -mb-2 flex flex-col gap-2 bg-background pb-2">
+            {appliedFilters}
+            <BoardSummaryStrip
+              columns={COLUMNS}
+              feedback={filtered}
               selectedIds={selectedIds}
-              isSortable={sort === "manual"}
-              onToggleSelect={handleToggleSelect}
-              onSelectFeedback={onSelectFeedback}
+              onToggleSelectAll={handleToggleSelectAll}
             />
-          ))}
-        </div>
-        {/* dropAnimation=null avoids the overlay sliding back to the source
-            slot when the item has actually moved to another column. */}
-        <DragOverlay dropAnimation={null}>
-          {activeFeedback ? (
-            <KanbanCardOverlay
-              feedback={activeFeedback}
-              isSelected={selectedIds.has(activeFeedback.id)}
-            />
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+            {bulkToolbar}
+          </div>
+
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCorners}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={handleDragCancel}
+          >
+            <div className="grid grid-cols-3 gap-4">
+              {COLUMNS.map((col) => (
+                <KanbanColumnBody
+                  key={col.id}
+                  id={col.id}
+                  items={grouped[col.id] ?? []}
+                  selectedIds={selectedIds}
+                  isSortable={sort === "manual"}
+                  onToggleSelect={handleToggleSelect}
+                  onSelectFeedback={onSelectFeedback}
+                />
+              ))}
+            </div>
+            {/* dropAnimation=null avoids the overlay sliding back to the source
+                slot when the item has actually moved to another column. */}
+            <DragOverlay dropAnimation={null}>
+              {activeFeedback ? (
+                <KanbanCardOverlay
+                  feedback={activeFeedback}
+                  isSelected={selectedIds.has(activeFeedback.id)}
+                />
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        </>
+      ) : (
+        <>
+          {appliedFilters}
+          <KanbanMobile
+            columns={COLUMNS}
+            grouped={grouped}
+            selectedIds={selectedIds}
+            toolbar={bulkToolbar}
+            onToggleSelect={handleToggleSelect}
+            onToggleSelectAll={handleToggleSelectAll}
+            onSelectFeedback={onSelectFeedback}
+          />
+        </>
+      )}
     </div>
   );
 }

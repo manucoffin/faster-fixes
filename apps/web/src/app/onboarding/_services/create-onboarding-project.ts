@@ -1,5 +1,4 @@
-import { generateApiKey } from "@/app/_domains/project/_helpers/generate-api-key";
-import { generatePublicId } from "@/app/_domains/project/_helpers/generate-public-id";
+import { createProject } from "@/app/_domains/project/_services/create-project";
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 
@@ -18,39 +17,22 @@ export async function createOnboardingProject(
     throw new ForbiddenError("No organization found.");
   }
 
-  // Handle refresh scenario: project already created during a previous attempt
+  // A refresh after the first attempt finds the Project already created.
   const existingProject = await db.project.findFirst({
     where: { organizationId: membership.organizationId },
     select: { id: true, name: true, publicId: true },
   });
+  if (existingProject) return existingProject;
 
-  if (existingProject) {
-    return {
-      id: existingProject.id,
-      name: existingProject.name,
-      publicId: existingProject.publicId,
-      rawApiKey: null,
-    };
-  }
-
-  const { raw, hash, lastFour } = generateApiKey();
-
-  const project = await db.project.create({
-    data: {
+  const project = await createProject(
+    {
+      organizationId: membership.organizationId,
+      actor: { kind: "user", userId },
       name,
       domain,
-      publicId: generatePublicId(),
-      apiKeyHash: hash,
-      apiKeyLastFour: lastFour,
-      organizationId: membership.organizationId,
-      widgetConfig: { create: {} },
     },
-  });
+    db,
+  );
 
-  return {
-    id: project.id,
-    name: project.name,
-    publicId: project.publicId,
-    rawApiKey: raw,
-  };
+  return { id: project.id, name: project.name, publicId: project.publicId };
 }

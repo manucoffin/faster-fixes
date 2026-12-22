@@ -1,0 +1,59 @@
+---
+title: Triage
+description: The assignee, Labels, Priority and due date of a Feedback, who sees them, and how the board filters by them.
+---
+
+The Status of a Feedback says where it stands. Triage adds who handles it, what it is about, how much it matters and when it is due.
+
+## The four fields
+
+| Field    | Holds                                                                  |
+| -------- | ---------------------------------------------------------------------- |
+| Assignee | One Member of the Organization, or nobody.                             |
+| Labels   | Up to 10 Labels from the Organization's list, such as "Bug" or "Copy". |
+| Priority | Urgent, High, Medium or Low, or no Priority.                           |
+| Due date | A calendar date, with no time.                                         |
+
+Every field is optional. Any Member sets them, whatever the Status of the Feedback, and a Status change keeps them.
+
+## Who sees them
+
+The four fields are internal to the team. The Reviewer never sees them, and they are not sent to a Tracker or to Slack.
+
+API v2, the [MCP server](/docs/mcp/tools) and [Payload version 2](/docs/webhooks/events) of the Webhooks carry them. API v1 and [Payload version 1](/docs/webhooks/payload-version-1) do not. Setting a field publishes the `feedback.updated` [Webhook event](/docs/webhooks/events#feedbackupdated).
+
+## Priority
+
+The Priority does not order the board. The order of a column is set by dragging cards, and setting a Priority never moves one.
+
+## Labels
+
+Labels are one list per Organization, shared by every Project, so one filter works across every client site.
+
+- Names ignore case: "Bug" and "bug" are one Label.
+- An Organization holds 100 Labels at most, on every Plan.
+- Any Member creates, renames and recolours a Label, under **Labels** in the **Filter** button of the board. Only an `owner` or `admin` deletes one, which removes it from every Feedback and cannot be undone.
+
+## Overdue
+
+A Feedback is overdue when its due date is before today and it is neither Resolved nor Archived.
+
+## Filters
+
+The **Filter** button of the board holds:
+
+| Filter         | Choices                                    | Several at once                                |
+| -------------- | ------------------------------------------ | ---------------------------------------------- |
+| Awaiting reply | On or off.                                 | No.                                            |
+| Assignee       | Assigned to me, Unassigned, or one Member. | No.                                            |
+| Due date       | Overdue, or Due in the next 7 days.        | No.                                            |
+| Priority       | Urgent, High, Medium, Low, No priority.    | Yes: a Feedback matches any of them.           |
+| Labels         | Any Label of the Organization.             | Yes: a Feedback must carry every Label chosen. |
+
+The filters live in the page address, so a shared address shows the same view. "Assigned to me" stays as such in the address: whoever opens it sees their own work.
+
+To filter by a free date range, use the [API](/docs/guides/triage-feedback#the-overdue-feedback).
+
+## Activity
+
+Each change of a field is recorded in the [Activity](/docs/concepts/conversation#activity) with who made it. See [Feedback and triage](/docs/guides/triage-feedback) to set the fields through the API.

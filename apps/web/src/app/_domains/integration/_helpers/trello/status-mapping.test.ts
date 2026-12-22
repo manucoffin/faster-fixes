@@ -54,7 +54,7 @@ describe("resolveTrelloCardWrites", () => {
     },
     {
       name: "archives the card of an Archived Feedback and leaves its list",
-      status: "closed",
+      status: "archived",
       mapping,
       writes: { closed: true },
     },
@@ -123,17 +123,17 @@ describe("isTrelloCardMirroring", () => {
     {
       name: "a card archived from the resolved list mirrors resolved and Archived",
       card: archivedIn("list_resolved"),
-      mirrors: ["resolved", "closed"],
+      mirrors: ["resolved", "archived"],
     },
     {
       name: "a card archived from any other list mirrors Archived only",
       card: archivedIn("list_new"),
-      mirrors: ["closed"],
+      mirrors: ["archived"],
     },
     {
       name: "a card archived from an unmapped list mirrors Archived only",
       card: archivedIn("list_qa"),
-      mirrors: ["closed"],
+      mirrors: ["archived"],
     },
   ];
 
@@ -141,7 +141,7 @@ describe("isTrelloCardMirroring", () => {
     "new",
     "in_progress",
     "resolved",
-    "closed",
+    "archived",
   ];
 
   it.each(rows)("$name", ({ card, mapping: rowMapping, mirrors }) => {
@@ -193,12 +193,12 @@ describe("feedbackStatusFromTrelloCard", () => {
     {
       name: "a card archived from the new list implies Archived",
       card: archivedIn("list_new"),
-      status: "closed",
+      status: "archived",
     },
     {
       name: "a card archived from an unmapped list implies Archived",
       card: archivedIn("list_qa"),
-      status: "closed",
+      status: "archived",
     },
   ];
 

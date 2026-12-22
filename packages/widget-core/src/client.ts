@@ -1,14 +1,21 @@
 import type {
+  AttachmentUpload,
   CreateFeedbackData,
   CreateFeedbackResponse,
+  CreateReplyData,
+  CreateReviewerResponse,
+  FeedbackAttachment,
   FeedbackClient,
   FeedbackListResponse,
   NarratedRecordingUpload,
   NarratedRecordingUploadOptions,
   NarratedRecordingUploadResult,
   RecordingDetails,
+  Reply,
+  ReplyListResponse,
   UpdateFeedbackData,
   UpdateFeedbackResponse,
+  VisitorAccess,
   WidgetConfig,
 } from "./types.js";
 import { DEFAULT_API_ORIGIN } from "./constants.js";
@@ -33,7 +40,7 @@ export class FasterFixesClient implements FeedbackClient {
     );
   }
 
-  private headers(reviewerToken?: string) {
+  private headers(reviewerToken?: string | null) {
     const h: Record<string, string> = {
       "X-API-Key": this.apiKey,
     };
@@ -54,15 +61,41 @@ export class FasterFixesClient implements FeedbackClient {
     return res.json() as Promise<T>;
   }
 
-  async getConfig(): Promise<WidgetConfig> {
+  async getConfig(reviewerToken?: string): Promise<WidgetConfig> {
     return this.request<WidgetConfig>("/api/v1/widget/config", {
       method: "GET",
-      headers: this.headers(),
+      headers: this.headers(reviewerToken),
+    });
+  }
+
+  /**
+   * Asked on every page load by a browser with no Reviewer token. The Project
+   * travels in the query and no header is set, so the browser sends no
+   * preflight and may keep a closed answer as the server allows.
+   */
+  async getVisitorAccess(): Promise<VisitorAccess> {
+    const query = new URLSearchParams({ project: this.apiKey }).toString();
+    return this.request<VisitorAccess>(`/api/v1/widget/visitor?${query}`, {
+      method: "GET",
+    });
+  }
+
+  async createReviewer(
+    name: string,
+    secret: string,
+  ): Promise<CreateReviewerResponse> {
+    return this.request<CreateReviewerResponse>("/api/v1/widget/reviewer", {
+      method: "POST",
+      headers: {
+        ...this.headers(secret),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
     });
   }
 
   async getFeedback(
-    reviewerToken: string,
+    reviewerToken: string | null,
     url?: string,
   ): Promise<FeedbackListResponse> {
     const query = url ? `?${new URLSearchParams({ url }).toString()}` : "";
@@ -143,6 +176,52 @@ export class FasterFixesClient implements FeedbackClient {
       headers: this.headers(reviewerToken),
       body: formData,
     });
+  }
+
+  /** Sends one file, which the server stores as a `ready` Attachment. */
+  async uploadAttachment(
+    { file, filename, contentType }: AttachmentUpload,
+    reviewerToken: string,
+  ): Promise<FeedbackAttachment> {
+    const formData = new FormData();
+    // The server reads the part's own type, which must be the declared one.
+    formData.append("file", file.slice(0, file.size, contentType), filename);
+
+    return this.request<FeedbackAttachment>("/api/v1/feedback/attachments", {
+      method: "POST",
+      headers: this.headers(reviewerToken),
+      body: formData,
+    });
+  }
+
+  /** The Replies of the Reviewer's own Feedback, oldest first. */
+  async getReplies(
+    feedbackId: string,
+    reviewerToken: string,
+  ): Promise<ReplyListResponse> {
+    return this.request<ReplyListResponse>(
+      `/api/v1/feedback/${encodeURIComponent(feedbackId)}/replies`,
+      { method: "GET", headers: this.headers(reviewerToken) },
+    );
+  }
+
+  /** Posts a Reply under the Reviewer's own Feedback. */
+  async createReply(
+    feedbackId: string,
+    data: CreateReplyData,
+    reviewerToken: string,
+  ): Promise<Reply> {
+    return this.request<Reply>(
+      `/api/v1/feedback/${encodeURIComponent(feedbackId)}/replies`,
+      {
+        method: "POST",
+        headers: {
+          ...this.headers(reviewerToken),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
   /**

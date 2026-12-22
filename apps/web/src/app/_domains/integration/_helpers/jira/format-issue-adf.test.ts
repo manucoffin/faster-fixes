@@ -13,7 +13,7 @@ import {
 } from "./format-issue-adf";
 
 const feedback: FeedbackForJiraIssue = {
-  comment: "The save button does nothing",
+  description: "The save button does nothing",
   pageUrl: "https://example.com/settings",
   selector: "#save",
   clickX: null,
@@ -40,22 +40,22 @@ function expandTitles(doc: ReturnType<typeof formatIssueAdf>): string[] {
 }
 
 describe("formatJiraSummary", () => {
-  it("flattens the comment to one line", () => {
-    expect(formatJiraSummary({ comment: "Broken\nsave  button" })).toBe(
+  it("flattens the description to one line", () => {
+    expect(formatJiraSummary({ description: "Broken\nsave  button" })).toBe(
       "Broken save button",
     );
   });
 
   it("names a narrated Recording whose note is empty", () => {
     expect(
-      formatJiraSummary({ comment: "", recordingDurationMs: 108_000 }),
+      formatJiraSummary({ description: "", recordingDurationMs: 108_000 }),
     ).toBe("Narrated recording, 1 min 48 s");
   });
 
   it("keeps the note over the first sentence", () => {
     expect(
       formatJiraSummary({
-        comment: "The save button does nothing",
+        description: "The save button does nothing",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -65,7 +65,7 @@ describe("formatJiraSummary", () => {
   it("takes the first sentence when the note is empty, with no quotes", () => {
     expect(
       formatJiraSummary({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence: "So I clicked save.",
       }),
@@ -75,7 +75,7 @@ describe("formatJiraSummary", () => {
   it("cuts a long first sentence at 80 characters", () => {
     expect(
       formatJiraSummary({
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         firstSentence:
           "So when I click on the save button at the bottom of the settings page nothing happens at all",
@@ -86,15 +86,19 @@ describe("formatJiraSummary", () => {
   });
 
   it("names a removed Recording with no note", () => {
-    expect(formatJiraSummary({ comment: "", recordingDurationMs: null })).toBe(
-      "Narrated recording",
-    );
+    expect(
+      formatJiraSummary({ description: "", recordingDurationMs: null }),
+    ).toBe("Narrated recording");
   });
 });
 
 describe("formatIssueAdf", () => {
   it("opens on the page line when the note is empty", () => {
-    const doc = formatIssueAdf({ ...feedback, comment: "", selector: null });
+    const doc = formatIssueAdf({
+      ...feedback,
+      description: "",
+      selector: null,
+    });
     expect(doc.content.some((node) => node.type === "blockquote")).toBe(false);
     expect(JSON.stringify(doc.content[0])).toContain("Page: ");
   });
@@ -168,7 +172,7 @@ describe("formatIssueAdf", () => {
 describe("formatIssueAdf for a video Feedback", () => {
   const videoFeedback: FeedbackForJiraIssue = {
     ...feedback,
-    comment: "The logo jumps when the menu opens",
+    description: "The logo jumps when the menu opens",
     pageUrl: null,
     selector: null,
     viewportWidth: null,
@@ -842,7 +846,7 @@ describe("formatIssueAdf with a narrated Recording", () => {
     );
   const narrated: FeedbackForJiraIssue = {
     ...feedback,
-    comment: "",
+    description: "",
     selector: "#save",
     clickX: 10,
     clickY: 20,
@@ -948,7 +952,7 @@ describe("formatIssueAdf with a narrated Recording", () => {
   it("quotes the note only when there is one", () => {
     expect(formatIssueAdf(narrated).content[0]?.type).toBe("paragraph");
     expect(
-      formatIssueAdf({ ...narrated, comment: "Saving fails" }).content[0],
+      formatIssueAdf({ ...narrated, description: "Saving fails" }).content[0],
     ).toEqual({
       type: "blockquote",
       content: [

@@ -1,5 +1,5 @@
 import { buildFeedbackBlocks } from "../../_helpers/slack/build-feedback-blocks";
-import { buildFeedbackDashboardUrl } from "../../_helpers/build-feedback-dashboard-url";
+import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
@@ -54,7 +54,7 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
     const { blocks, text } = buildFeedbackBlocks({
       feedback: {
         reviewerName: feedback.reviewer.name,
-        comment: feedback.comment,
+        description: feedback.description,
         recordingDurationMs: feedback.recordingDurationMs,
         recordingForm: feedback.recordingForm,
         firstSentence: readTitleFirstSentence(feedback.transcript),

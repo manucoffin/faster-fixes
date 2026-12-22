@@ -37,9 +37,9 @@ export async function listArchivedFeedback(
 
   const where = {
     projectId,
-    status: "closed",
+    status: "archived",
     ...(search
-      ? { comment: { contains: search, mode: "insensitive" as const } }
+      ? { description: { contains: search, mode: "insensitive" as const } }
       : {}),
   };
 
@@ -84,6 +84,9 @@ export async function listArchivedFeedback(
       frameWidth: f.frameWidth,
       frameHeight: f.frameHeight,
       reviewer: f.reviewer,
+      // A Reviewer's Reply after archiving starts the state again; the row
+      // stays in the Archive with a chip. Null when not Awaiting reply.
+      awaitingReplySince: f.awaitingReplySince,
       assignee: f.assignee
         ? {
             id: f.assignee.id,

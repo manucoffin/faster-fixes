@@ -1,3 +1,4 @@
+import { updateDeletedUserNameCopies } from "@/app/_domains/feedback/_services/update-deleted-user-name-copies";
 import { deleteTestimonialPhotos } from "@/app/_domains/testimonial/_services/delete-testimonial-photos";
 import { listTestimonialPhotoKeys } from "@/app/_domains/testimonial/_services/list-testimonial-photo-keys";
 import { NotFoundError } from "@/server/errors/domain-errors";
@@ -20,9 +21,14 @@ export async function deleteUser(
 
   const photoKeys = await listTestimonialPhotoKeys({ userId }, db);
 
-  const deletedUser = await db.user.delete({
-    where: { id: userId },
-    select: { id: true, email: true },
+  // A direct delete skips the Better Auth hooks, so the name copies are
+  // rewritten here, in the same transaction.
+  const deletedUser = await db.$transaction(async (tx) => {
+    await updateDeletedUserNameCopies({ userId }, tx);
+    return tx.user.delete({
+      where: { id: userId },
+      select: { id: true, email: true },
+    });
   });
 
   await deleteTestimonialPhotos({ keys: photoKeys });

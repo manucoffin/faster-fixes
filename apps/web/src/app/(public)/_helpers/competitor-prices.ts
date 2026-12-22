@@ -70,7 +70,7 @@ export const COMPETITOR_PRICES = {
     otherPrices: { extraSeat: { amount: 8, currency: "USD" } },
   },
   markerIo: {
-    verifiedOn: "2026-12-02",
+    verifiedOn: "2026-12-22",
     plans: {
       starter: {
         name: "Starter",
@@ -78,6 +78,7 @@ export const COMPETITOR_PRICES = {
         billedYearlyAmount: 39,
         currency: "USD",
         seats: 3,
+        projects: 10,
       },
       team: {
         name: "Team",
@@ -85,6 +86,16 @@ export const COMPETITOR_PRICES = {
         billedYearlyAmount: 149,
         currency: "USD",
         seats: 15,
+        projects: 50,
+      },
+      // By application, for eligible agencies only.
+      agency: {
+        name: "Agency",
+        amount: 129,
+        billedYearlyAmount: 99,
+        currency: "USD",
+        seats: 15,
+        projects: 50,
       },
     },
     otherPrices: {

@@ -1,4 +1,4 @@
-import { createDiagnosticsRecorder } from "@fasterfixes/core";
+import { ApiError, createDiagnosticsRecorder } from "@fasterfixes/core";
 import type {
   DiagnosticsRecorder,
   FeedbackClient,
@@ -10,14 +10,24 @@ import type {
 import { createAnnotationMode } from "./annotation.js";
 import { resolveAreaContainer } from "./area-container.js";
 import { createAreaFrame } from "./area-frame.js";
+import { renderAttachmentChips } from "./attachment-chips.js";
+import type { AttachmentsOffer } from "./attachment-offer.js";
 import { createCommentPopover } from "./comment-popover.js";
+import { submitComment } from "./comment-submission.js";
+import type {
+  ConversationPanel,
+  LoadConversation,
+} from "./conversation/contract.js";
+import { opensPanel } from "./feedback-ownership.js";
 import { createFeedbackList } from "./feedback-list.js";
 import type { NarratedRecordingOffer } from "./narrated-eligibility.js";
 import { createNarratedFlow } from "./narrated-flow.js";
 import { buildFeedbackPayload } from "./feedback-payload.js";
 import { WIDGET_ATTRIBUTE } from "./capture-attributes.js";
 import { guardHost } from "./host-guard.js";
+import { createIcon } from "./icons.js";
 import type { Widget } from "./instance.js";
+import { decideLinkedSurface, takeLinkedFeedback } from "./linked-feedback.js";
 import {
   isNavigableUrl,
   storePendingFeedback,
@@ -45,11 +55,23 @@ import {
 import { createWidgetState } from "./state.js";
 import { accentRule, WIDGET_CSS } from "./styles.js";
 import { createToolbar } from "./toolbar.js";
+import { createUnavailableNotice } from "./unavailable-notice.js";
+import { isOpenFeedbackRefusal } from "./visitor-identity.js";
+import type { ReviewerIdentity } from "./visitor-identity.js";
 
 type MountInput = {
   options: ResolvedDisplayOptions;
   client: FeedbackClient;
-  reviewerToken: string;
+  /**
+   * The identity every write sends. A visitor of an Open origin starts
+   * without a token: they read the list only with Shared review on, and own
+   * no Feedback until their first Submit creates the Reviewer.
+   */
+  reviewer: ReviewerIdentity;
+  /** Whether a visitor reads every Feedback of the Project. */
+  sharedReview: boolean;
+  /** Whether the page is on an Open origin, where limits give a neutral refusal. */
+  openOrigin: boolean;
   /** Whether the Project's config asks for the product link in the list. */
   branding: boolean;
   /**
@@ -61,6 +83,13 @@ type MountInput = {
   narratedRecording: NarratedRecordingOffer | null;
   /** Whether a narrated Recording already made is resumed or offered here. */
   narratedTakesPart: boolean;
+  /** How the comment form takes files; `null` leaves the paperclip out. */
+  attachments: AttachmentsOffer | null;
+  /**
+   * Fetches the conversation panel of the Reviewer's own Feedback; `null`
+   * when it is not offered, so every Feedback opens the popover.
+   */
+  loadConversation: LoadConversation | null;
 };
 
 // `selected` covers the comment popover in every state: typing, submitting, error.
@@ -106,14 +135,30 @@ function applyStackLayout(stack: HTMLElement, position: WidgetPosition) {
 export function mountWidget({
   options,
   client,
-  reviewerToken,
+  reviewer,
+  sharedReview,
+  openOrigin,
   branding,
   loadRecorder,
   narratedRecording,
   narratedTakesPart,
+  attachments,
+  loadConversation,
 }: MountInput): Widget {
   const host = document.createElement("div");
   host.setAttribute(WIDGET_ATTRIBUTE, "");
+
+  // Read at mount: a visitor is asked their name until their first Feedback.
+  const visitor =
+    reviewer.token === null ? { identity: reviewer, sharedReview } : null;
+
+  // The token every write sends. A visitor's Feedback are never their own, so
+  // only submitting the comment form reaches this without one.
+  function identity() {
+    const { token } = reviewer;
+    if (!token) throw new Error("No reviewer identity yet");
+    return token;
+  }
 
   const shadow = host.attachShadow({ mode: "open" });
   const sheet = new CSSStyleSheet();
@@ -161,7 +206,11 @@ export function mountWidget({
     mode = next;
     if (next !== "narrated") narrated.leave();
     // Annotating and commenting take over the page; a pin popover would sit in the way.
-    if (next !== "idle") closePinPopover();
+    if (next !== "idle") {
+      closePinPopover();
+      closePanel();
+      notice.hide();
+    }
     // The card stands beside the collapsed button, in the list's place.
     toolbar.setActive(next === "annotating" || next === "selected");
     if (next === "idle" || next === "narrated") setListOpen(false);
@@ -207,9 +256,13 @@ export function mountWidget({
         pinPopover.dismiss();
         return;
       }
+      if (panel?.itemId === item.id) {
+        panel.dismiss();
+        return;
+      }
       // Leaves the comment popover but stays in feedback mode, like the React Embed.
       if (mode === "selected") setMode("annotating");
-      openPinPopover(item, pin);
+      openFeedback(item, () => openPinPopover(item, pin));
     },
   );
   const state = createWidgetState({
@@ -228,29 +281,53 @@ export function mountWidget({
       ...pinned,
       ...next.filter((item) => item.narratedRecording),
     ]);
+    panel?.sync(next);
     list.render(next);
     state.set({ feedbackItems: next });
   }
 
+  // Edit and Delete of the Reviewer's own Feedback, from the popover or the panel.
+  async function saveFeedback(
+    item: FeedbackItem,
+    comment: string,
+    removedAttachmentIds: string[],
+  ) {
+    await client.updateFeedback(
+      item.id,
+      removedAttachmentIds.length > 0
+        ? { comment, removeAttachments: removedAttachmentIds }
+        : { comment },
+      identity(),
+    );
+    if (destroyed) return;
+    setFeedbackItems(
+      state.current.feedbackItems.map((current) =>
+        current.id === item.id
+          ? {
+              ...current,
+              comment,
+              attachments: current.attachments?.filter(
+                ({ id }) => !removedAttachmentIds.includes(id),
+              ),
+            }
+          : current,
+      ),
+    );
+    void loadFeedback();
+  }
+
+  async function deleteFeedback(item: FeedbackItem) {
+    await client.deleteFeedback(item.id, identity());
+    if (destroyed) return;
+    setFeedbackItems(
+      state.current.feedbackItems.filter(({ id }) => id !== item.id),
+    );
+    void loadFeedback();
+  }
+
   const pinPopover = createPinPopover(document, shadow, options.labels, {
-    async onSave(item, comment) {
-      await client.updateFeedback(item.id, { comment }, reviewerToken);
-      if (destroyed) return;
-      setFeedbackItems(
-        state.current.feedbackItems.map((current) =>
-          current.id === item.id ? { ...current, comment } : current,
-        ),
-      );
-      void loadFeedback();
-    },
-    async onDelete(item) {
-      await client.deleteFeedback(item.id, reviewerToken);
-      if (destroyed) return;
-      setFeedbackItems(
-        state.current.feedbackItems.filter(({ id }) => id !== item.id),
-      );
-      void loadFeedback();
-    },
+    onSave: saveFeedback,
+    onDelete: deleteFeedback,
     onClose() {
       popoverOnList = false;
       pinLayer.setActive(null);
@@ -259,6 +336,8 @@ export function mountWidget({
   let popoverOnList = false;
 
   function openPinPopover(item: FeedbackItem, pin: HTMLElement) {
+    closePanel();
+    notice.hide();
     pinPopover.open(item, {
       follow: (floating) => anchorBelow(pin, floating),
       returnFocus: () => pin.focus(),
@@ -269,6 +348,8 @@ export function mountWidget({
 
   // Beside the list, on the side away from the screen edge the list slides from.
   function openListPopover(item: FeedbackItem) {
+    closePanel();
+    notice.hide();
     const side = options.position.includes("right") ? "left" : "right";
     pinPopover.open(item, {
       follow: (floating) => anchorBeside(list.element, floating, side),
@@ -286,26 +367,134 @@ export function mountWidget({
     pinLayer.setActive(null);
   }
 
+  let panel: ConversationPanel | null = null;
+  // Counts the panel's openings and closings: a file still loading for an
+  // opening that was since superseded opens nothing.
+  let panelRequest = 0;
+
+  async function closeWhenGone<T>(feedbackId: string, request: Promise<T>) {
+    try {
+      return await request;
+    } catch (error) {
+      // Deleted, or hidden since: the same as gone from the list.
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        panel?.itemId === feedbackId
+      ) {
+        panel.dismiss();
+        notice.show();
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Opens the Reviewer's own Feedback in the panel when it is offered, else
+   * the popover `openPopover` draws, which also stands in when the panel's
+   * file cannot load.
+   */
+  function openFeedback(item: FeedbackItem, openPopover: () => void) {
+    const load = opensPanel(item, loadConversation !== null)
+      ? loadConversation
+      : null;
+    if (!load) {
+      openPopover();
+      return;
+    }
+    const request = ++panelRequest;
+    void load().then((module) => {
+      if (destroyed || request !== panelRequest) return;
+      if (!module) {
+        openPopover();
+        return;
+      }
+      panel ??= module.createConversationPanel({
+        document,
+        container: shadow,
+        labels: options.labels,
+        position: options.position,
+        toolbar: toolbar.element,
+        createCloseIcon: () => createIcon(document, "close", 14),
+        loadReplies: async (feedbackId) => {
+          const { getReplies } = client;
+          if (!getReplies) return [];
+          const { replies } = await closeWhenGone(
+            feedbackId,
+            getReplies.call(client, feedbackId, identity()),
+          );
+          return replies;
+        },
+        sendReply: async (feedbackId, reply) => {
+          const { createReply } = client;
+          // The panel is offered only with both Reply methods.
+          if (!createReply) throw new Error("Replies are not offered");
+          return closeWhenGone(
+            feedbackId,
+            createReply.call(client, feedbackId, reply, identity()),
+          );
+        },
+        uploadAttachment: attachments?.upload ?? null,
+        createRemoveIcon: () => createIcon(document, "close", 12),
+        saveFeedback,
+        deleteFeedback,
+        renderAttachmentChips,
+        onClose: () => pinLayer.setActive(null),
+        onGone() {
+          pinLayer.setActive(null);
+          notice.show();
+        },
+      });
+      closePinPopover();
+      setListOpen(false);
+      notice.hide();
+      panel.open(item, () => {
+        const pin = state.current.showPins ? pinLayer.pinOf(item.id) : null;
+        (pin ?? toolbar).focus();
+      });
+      // Marks its Pin, or outlines its element when it has none; on another
+      // page, the same selector may match an unrelated element.
+      pinLayer.setActive(item.pageUrl === window.location.href ? item : null);
+    });
+  }
+
+  function closePanel() {
+    panelRequest++;
+    if (!panel?.itemId) return;
+    panel.close();
+    pinLayer.setActive(null);
+  }
+
   let pendingChecked = false;
   const pendingTimers: ReturnType<typeof setTimeout>[] = [];
 
   async function loadFeedback() {
     try {
-      const { feedback } = await client.getFeedback(reviewerToken);
+      // A visitor with Shared review off reads nobody's Feedback: the list
+      // stays empty, unasked.
+      const { feedback } =
+        reviewer.token || sharedReview
+          ? await client.getFeedback(reviewer.token)
+          : { feedback: [] };
       if (destroyed) return;
       setFeedbackItems(feedback);
       if (!pendingChecked) {
         pendingChecked = true;
-        restorePendingFeedback();
+        // Taken either way, so the link wins over a row's pending item.
+        const pendingId = takePendingFeedback(sessionStore);
+        const linkedId = takeLinkedFeedback();
+        if (linkedId) openLinkedFeedback(linkedId);
+        else restorePendingFeedback(pendingId);
       }
     } catch {
-      // The Widget works without pins when the list cannot be loaded
+      // The Widget works without pins when the list cannot be loaded. Not
+      // knowing whether the linked Feedback exists, it shows nothing for it.
+      if (!destroyed) takeLinkedFeedback();
     }
   }
 
   // Set by a list row for another page, just before navigating there.
-  function restorePendingFeedback() {
-    const pendingId = takePendingFeedback(sessionStore);
+  function restorePendingFeedback(pendingId: string | null) {
     const pending = state.current.feedbackItems.find(
       ({ id }) => id === pendingId,
     );
@@ -320,6 +509,46 @@ export function mountWidget({
     );
   }
 
+  // Named by the "Open on the site" link. Never navigates: a site that
+  // redirects would loop.
+  function openLinkedFeedback(id: string) {
+    const item = state.current.feedbackItems.find(
+      (candidate) => candidate.id === id,
+    );
+    const pinOf = () => (state.current.showPins ? pinLayer.pinOf(id) : null);
+    const surface = decideLinkedSurface(item, {
+      panelOffered: loadConversation !== null,
+      // Whether the item is pinned on this page, its Pin possibly still hidden
+      // while its element renders: the Pin on screen is read after the delay.
+      hasPin:
+        state.current.showPins &&
+        item !== undefined &&
+        isOpenOnPage(item, window.location.href),
+    });
+    if (!item || surface === "unavailable") {
+      notice.show();
+      return;
+    }
+    const openBesideList = () => {
+      setListOpen(true);
+      openListPopover(item);
+    };
+    if (surface === "list-popover") {
+      openBesideList();
+      return;
+    }
+    if (item.pageUrl === window.location.href) scrollToTarget(item);
+    pendingTimers.push(
+      setTimeout(() => {
+        const pin = pinOf();
+        const openPopover = () =>
+          pin ? openPinPopover(item, pin) : openBesideList();
+        if (surface === "panel") openFeedback(item, openPopover);
+        else openPopover();
+      }, PENDING_ACTIVATE_DELAY_MS),
+    );
+  }
+
   function scrollToTarget(item: FeedbackItem) {
     resolveTarget(item)?.scrollIntoView({
       behavior: "smooth",
@@ -327,15 +556,28 @@ export function mountWidget({
     });
   }
 
-  // Opens the item's pin popover, or only outlines its element when it has no pin.
+  // Opens the item's panel or pin popover, or only outlines its element when it has neither.
   function activate(item: FeedbackItem) {
     const pin = state.current.showPins ? pinLayer.pinOf(item.id) : null;
-    if (pin) {
-      openPinPopover(item, pin);
-      return;
-    }
-    pinPopover.close();
-    pinLayer.setActive(item);
+    openFeedback(item, () => {
+      if (pin) {
+        openPinPopover(item, pin);
+        return;
+      }
+      // A row of an open item whose element is gone: its Pin is hidden.
+      if (
+        state.current.showPins &&
+        list.isOpen &&
+        isOpenOnPage(item, window.location.href)
+      ) {
+        openListPopover(item);
+        return;
+      }
+      closePanel();
+      pinPopover.close();
+      notice.hide();
+      pinLayer.setActive(item);
+    });
   }
 
   // Best-effort and never awaited by the submit: a missing screenshot is not an error.
@@ -349,7 +591,7 @@ export function mountWidget({
     );
     if (!screenshot) return;
     try {
-      await client.attachScreenshot(feedbackId, screenshot, reviewerToken);
+      await client.attachScreenshot(feedbackId, screenshot, identity());
       if (!destroyed) void loadFeedback();
     } catch (err) {
       console.warn("[faster-fixes] screenshot upload failed:", err);
@@ -365,7 +607,7 @@ export function mountWidget({
         feedbackId,
         file.file,
         { durationMs: file.durationMs, formatVersion: file.formatVersion },
-        reviewerToken,
+        identity(),
       ),
     );
   }
@@ -426,41 +668,67 @@ export function mountWidget({
         areaFrame.follow(container, area);
       },
       onCancel() {
-        // Escape from inside the Feedback popover closes the popover only.
-        if (!pinPopover.hasFocus) setMode("idle");
+        // Escape from inside the Feedback popover or the panel closes it only.
+        if (!pinPopover.hasFocus && !panel?.hasFocus) setMode("idle");
       },
     },
   );
 
-  const popover = createCommentPopover(document, shadow, options.labels, {
-    async onSubmit(comment) {
-      if (!selection) return;
-      const { screenshot } = selection;
-      const payload = buildFeedbackPayload({
-        comment,
-        element: selection.element,
-        pinPoint: selection.pinPoint,
-        selection: selection.geometry,
-        diagnosticTrail: recorder?.snapshot(),
-        customMetadata: options.customMetadata,
-      });
-      // Compressed while the Reviewer typed, so this is settled in practice.
-      const recordingFile = await selection.recording;
-      const created = await client.createFeedback(
-        recordingFile ? { ...payload, recordingFollows: true } : payload,
-        reviewerToken,
-      );
-      // Without a capture, the fallback must not run either: it would take one.
-      if (screenshot) void attachScreenshot(created.id, screenshot);
-      if (recordingFile) attachRecording(created.id, recordingFile);
-      if (destroyed) return;
-      setFeedbackItems([...state.current.feedbackItems, created]);
-      void loadFeedback();
+  const popover = createCommentPopover(
+    document,
+    shadow,
+    options.labels,
+    {
+      async onSubmit(comment, uploadAttachments) {
+        if (!selection) return;
+        const { screenshot } = selection;
+        const payload = buildFeedbackPayload({
+          comment,
+          element: selection.element,
+          pinPoint: selection.pinPoint,
+          selection: selection.geometry,
+          diagnosticTrail: recorder?.snapshot(),
+          customMetadata: options.customMetadata,
+        });
+        // Compressed while the Reviewer typed, so this is settled in practice.
+        const recordingFile = await selection.recording;
+        let created: FeedbackItem;
+        try {
+          created = await submitComment({
+            identity: reviewer,
+            uploadAttachments,
+            createFeedback: (token, attachmentIds) =>
+              client.createFeedback(
+                {
+                  ...payload,
+                  ...(recordingFile && { recordingFollows: true }),
+                  ...(attachmentIds.length > 0 && {
+                    attachments: attachmentIds,
+                  }),
+                },
+                token,
+              ),
+          });
+        } catch (error) {
+          if (openOrigin && isOpenFeedbackRefusal(error)) {
+            throw new Error(options.labels.openFeedbackRefused);
+          }
+          throw error;
+        }
+        // Without a capture, the fallback must not run either: it would take one.
+        if (screenshot) void attachScreenshot(created.id, screenshot);
+        if (recordingFile) attachRecording(created.id, recordingFile);
+        if (destroyed) return;
+        setFeedbackItems([...state.current.feedbackItems, created]);
+        void loadFeedback();
+      },
+      onClose() {
+        if (mode === "selected") setMode("idle");
+      },
     },
-    onClose() {
-      if (mode === "selected") setMode("idle");
-    },
-  });
+    attachments,
+    visitor,
+  );
 
   const list = createFeedbackList(
     document,
@@ -473,8 +741,12 @@ export function mountWidget({
             pinPopover.dismiss();
             return;
           }
+          if (panel?.itemId === item.id) {
+            panel.dismiss();
+            return;
+          }
           if (mode === "selected") setMode("annotating");
-          openListPopover(item);
+          openFeedback(item, () => openListPopover(item));
           return;
         }
         if (item.pageUrl !== window.location.href) {
@@ -492,6 +764,10 @@ export function mountWidget({
 
   function setListOpen(open: boolean) {
     if (!open && popoverOnList) closePinPopover();
+    if (open) {
+      closePanel();
+      notice.hide();
+    }
     list.setOpen(open);
     toolbar.setListShown(open);
   }
@@ -501,7 +777,9 @@ export function mountWidget({
     shadow,
     options,
     client,
-    reviewerToken,
+    reviewer,
+    visitor,
+    openOrigin,
     loadRecorder,
     offer: narratedRecording,
     takesPart: narratedTakesPart,
@@ -534,13 +812,17 @@ export function mountWidget({
   });
   toolbar.setListShown(false);
 
+  const notice = createUnavailableNotice(document, options.labels, () =>
+    toolbar.focus(),
+  );
+
   const stack = document.createElement("div");
   stack.className = "stack";
   applyStackLayout(stack, options.position);
   // First, so it sits nearest the screen edge in the toolbar's place.
-  stack.append(...narrated.pill, toolbar.element, list.element);
+  stack.append(...narrated.pill, toolbar.element, notice.element, list.element);
   if (narrated.card) stack.append(narrated.card);
-  shadow.append(overlay, hint, stack);
+  shadow.append(overlay, hint, stack, notice.status);
 
   // A client-side route change shows the new page's pins and drops the active item.
   const stopWatchingLocation = watchLocation(() => {
@@ -573,6 +855,8 @@ export function mountWidget({
       if (destroyed || !state.current.isVisible) return;
       setMode("idle");
       closePinPopover();
+      closePanel();
+      notice.hide();
       list.close();
       host.remove();
       state.set({ isVisible: false });
@@ -604,6 +888,7 @@ export function mountWidget({
       narrated.destroy();
       setMode("idle");
       closePinPopover();
+      closePanel();
       list.close();
       recorder?.stop();
       recording?.stop();

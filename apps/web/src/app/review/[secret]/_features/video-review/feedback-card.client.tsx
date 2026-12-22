@@ -15,6 +15,7 @@ import type {
 } from "../../_types/review-page-data";
 import { DeleteFeedbackButton } from "./delete-feedback-button.client";
 import { EditFeedbackForm } from "./edit-feedback-form.client";
+import { FeedbackReplies } from "./feedback-replies.client";
 import { useOwnFeedbackMutations } from "./use-own-feedback-mutations";
 
 // The thumbnail box is 16:9 whatever the Video's shape; the frame is
@@ -150,6 +151,14 @@ export function FeedbackCard({
           ) : null}
         </div>
       )}
+
+      <FeedbackReplies
+        secret={secret}
+        videoId={video.id}
+        feedbackId={feedback.id}
+        replies={feedback.replies}
+        isOwn={isOwn}
+      />
     </article>
   );
 }

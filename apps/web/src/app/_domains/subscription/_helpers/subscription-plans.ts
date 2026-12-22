@@ -40,7 +40,7 @@ export const PAID_PLAN_NAMES = [
   SubscriptionPlanName.Agency,
 ] as const;
 
-// Video sizes are counted in decimal units, the way the Pricing page and the
+// Video and Attachment sizes are counted in decimal units, the way the Pricing page and the
 // browser's file picker show them.
 const MB = 1_000_000;
 const GB = 1_000_000_000;
@@ -62,10 +62,15 @@ export const PLAN_LIMITS = {
     // Bytes, not countable resources: only the video quota check reads them.
     videoFileSize: 500 * MB,
     videoStorage: 500 * MB,
+    // Bytes, read only by the Attachment storage check.
+    attachmentStorage: 100 * MB,
     // A total of those that exist on Free, a number per month on the paid
     // Plans: only the narrated Recording allowance reads them.
     narratedRecordings: 5,
     narratedRecordingMaxDurationSeconds: 60,
+    // Per Project, not per Organization: only the Open origins ceiling reads
+    // it, and a self-hosted instance has none.
+    openOriginsPerProject: 0,
   },
   [SubscriptionPlanName.Pro]: {
     projects: 5,
@@ -82,8 +87,10 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 2 * GB,
     videoStorage: 20 * GB,
+    attachmentStorage: 5 * GB,
     narratedRecordings: 50,
     narratedRecordingMaxDurationSeconds: 180,
+    openOriginsPerProject: 3,
   },
   [SubscriptionPlanName.Agency]: {
     projects: Infinity,
@@ -100,23 +107,46 @@ export const PLAN_LIMITS = {
     videos: Infinity,
     videoFileSize: 4 * GB,
     videoStorage: 100 * GB,
+    attachmentStorage: 25 * GB,
     narratedRecordings: 200,
     narratedRecordingMaxDurationSeconds: 300,
+    openOriginsPerProject: 10,
   },
 } as const;
 
 /**
- * Hourly ceilings for the agent API, per plan. This is an abuse/runaway-loop
- * backstop, not a monetization lever — see docs/adr/0007. Numbers are set so a
- * normal Claude Code session never hits them: Free covers several full passes
- * over its Feedback cap (about two writes per Feedback); Paid covers ~500
- * tickets/hour. Self-hosted is unlimited (the rate-limit check is skipped
- * entirely off cloud).
+ * The request budget of an Organization: two hourly counters, writes and
+ * reads, shared by API v1 and v2 and by every token of the Organization. An
+ * abuse backstop, not a pricing lever (ADR-0007 and its 2026-12-14
+ * amendment): Agency sits above Pro because it carries more Projects on the
+ * one counter. A self-hosted instance has no budget at all.
  */
-export const AGENT_API_RATE_LIMITS = {
-  [SubscriptionPlanName.Free]: { write: 120, read: 1000 },
-  [SubscriptionPlanName.Pro]: { write: 1000, read: 5000 },
-  [SubscriptionPlanName.Agency]: { write: 1000, read: 5000 },
+export const API_REQUEST_BUDGETS = {
+  [SubscriptionPlanName.Free]: { writes: 300, reads: 1_000 },
+  [SubscriptionPlanName.Pro]: { writes: 3_000, reads: 10_000 },
+  [SubscriptionPlanName.Agency]: { writes: 10_000, reads: 30_000 },
+} as const;
+
+/**
+ * The Email ceiling: emails to Reviewers an Organization may hand to the
+ * mailer per period (CONTEXT.md). An abuse guard, absent from a Plan's
+ * feature list, and none on a self-hosted instance.
+ */
+export const EMAIL_CEILINGS = {
+  [SubscriptionPlanName.Free]: 100,
+  [SubscriptionPlanName.Pro]: 5_000,
+  [SubscriptionPlanName.Agency]: 25_000,
+} as const;
+
+/**
+ * The Invite email ceiling: Invite emails an Organization may send per 24
+ * hours, a fixed window of the database limiter. None on a self-hosted
+ * instance.
+ */
+export const INVITE_EMAIL_CEILINGS = {
+  [SubscriptionPlanName.Free]: 20,
+  [SubscriptionPlanName.Pro]: 200,
+  [SubscriptionPlanName.Agency]: 1_000,
 } as const;
 
 export const PLAN_PRICES = {
@@ -143,6 +173,16 @@ function narratedRecordingFeature(plan: SubscriptionPlanName) {
     id: "narrated_recordings",
     label: `${limits.narratedRecordings} narrated recordings${window}, up to ${formatDurationInMinutes(limits.narratedRecordingMaxDurationSeconds)} each`,
     highlighted: false,
+  };
+}
+
+/** A paid Plan's Open origins line: its ceiling per Project. */
+function openOriginsFeature(plan: SubscriptionPlanName): PlanFeature {
+  return {
+    id: "open_origins",
+    label: `${PLAN_LIMITS[plan].openOriginsPerProject} open origins per project`,
+    highlighted: false,
+    href: "/docs/concepts/open-origins",
   };
 }
 
@@ -174,6 +214,11 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
     {
       id: "videos",
       label: "1 video, up to 500 MB",
+      highlighted: false,
+    },
+    {
+      id: "attachment_storage",
+      label: "100 MB of Attachment storage",
       highlighted: false,
     },
     {
@@ -219,7 +264,13 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
       label: "20 GB of video storage, files up to 2 GB",
       highlighted: false,
     },
+    {
+      id: "attachment_storage",
+      label: "5 GB of Attachment storage",
+      highlighted: false,
+    },
     narratedRecordingFeature(SubscriptionPlanName.Pro),
+    openOriginsFeature(SubscriptionPlanName.Pro),
     {
       id: "github_integration",
       label: "GitHub integration",
@@ -288,7 +339,13 @@ export const PLAN_FEATURES: Record<SubscriptionPlanName, PlanFeature[]> = {
       label: "100 GB of video storage, files up to 4 GB",
       highlighted: false,
     },
+    {
+      id: "attachment_storage",
+      label: "25 GB of Attachment storage",
+      highlighted: false,
+    },
     narratedRecordingFeature(SubscriptionPlanName.Agency),
+    openOriginsFeature(SubscriptionPlanName.Agency),
     {
       id: "priority_support",
       label: "Priority email support",

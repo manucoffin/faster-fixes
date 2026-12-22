@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { buildFeedbackBlocks } from "./build-feedback-blocks";
+import {
+  buildFeedbackBlocks,
+  readFeedbackActor,
+  statusBadge,
+} from "./build-feedback-blocks";
 
 describe("buildFeedbackBlocks", () => {
   it("names a narrated Recording whose note is empty", () => {
     const { blocks, text } = buildFeedbackBlocks({
       feedback: {
         reviewerName: "Ada",
-        comment: "",
+        description: "",
         recordingDurationMs: 108_000,
         pageUrl: "https://example.com/settings",
         browserName: "Chrome",
@@ -28,7 +32,7 @@ describe("buildFeedbackBlocks", () => {
     // A full Feedback row, as a caller could hand over, carrying Custom metadata.
     const feedback = {
       reviewerName: "Ada",
-      comment: "The save button does nothing",
+      description: "The save button does nothing",
       pageUrl: "https://example.com/settings",
       browserName: "Chrome",
       os: "macOS",
@@ -59,7 +63,7 @@ describe("buildFeedbackBlocks", () => {
     const { blocks } = buildFeedbackBlocks({
       feedback: {
         reviewerName: "Ada",
-        comment: "The cut at 0:42 is too abrupt",
+        description: "The cut at 0:42 is too abrupt",
         pageUrl: null,
         browserName: "Chrome",
         os: "macOS",
@@ -82,7 +86,7 @@ describe("buildFeedbackBlocks", () => {
     const { blocks } = buildFeedbackBlocks({
       feedback: {
         reviewerName: "Ada",
-        comment: "The cut at 0:42 is too abrupt",
+        description: "The cut at 0:42 is too abrupt",
         pageUrl: null,
         browserName: null,
         os: null,
@@ -99,7 +103,7 @@ describe("buildFeedbackBlocks", () => {
   describe("video Feedback", () => {
     const videoFeedback = {
       reviewerName: "Curious Otter",
-      comment: "The logo jumps when the menu opens",
+      description: "The logo jumps when the menu opens",
       pageUrl: null,
       browserName: "Chrome",
       os: "macOS",
@@ -191,7 +195,7 @@ describe("buildFeedbackBlocks", () => {
     const { blocks } = buildFeedbackBlocks({
       feedback: {
         reviewerName: "Ada",
-        comment: "The save button does nothing",
+        description: "The save button does nothing",
         pageUrl: "https://example.com/settings",
         browserName: "Chrome",
         os: "macOS",
@@ -244,7 +248,7 @@ describe("buildFeedbackBlocks", () => {
   describe("page Feedback with a Recording", () => {
     const feedback = {
       reviewerName: "Ada",
-      comment: "The save button does nothing",
+      description: "The save button does nothing",
       pageUrl: "https://example.com/settings",
       browserName: "Chrome",
       os: "macOS",
@@ -315,7 +319,7 @@ describe("buildFeedbackBlocks", () => {
   describe("page Feedback with a narrated Recording", () => {
     const narrated = {
       reviewerName: "Ada",
-      comment: "",
+      description: "",
       recordingForm: "narrated",
       recordingDurationMs: 108_000 as number | null,
       firstSentence: null as string | null,
@@ -350,7 +354,7 @@ describe("buildFeedbackBlocks", () => {
 
     it("is titled by the note as written when there is one", () => {
       const { blocks, text } = build({
-        comment: "Checkout fails",
+        description: "Checkout fails",
         firstSentence: "So when I click pay nothing happens.",
       });
 
@@ -428,7 +432,7 @@ describe("buildFeedbackBlocks", () => {
 
     it("keeps the automatic form's button and context line", () => {
       const { blocks } = build({
-        comment: "The save button does nothing",
+        description: "The save button does nothing",
         recordingForm: "automatic",
         recordingDurationMs: 48_000,
       });
@@ -439,5 +443,33 @@ describe("buildFeedbackBlocks", () => {
       ]);
       expect(JSON.stringify(blocks.at(-1))).toContain('"Play recording"');
     });
+  });
+});
+
+describe("the badge of a resolution", () => {
+  const resolvedBadge = (event: Parameters<typeof readFeedbackActor>[0]) =>
+    statusBadge("resolved", readFeedbackActor(event));
+
+  it("reads as an agent's for an API token", () => {
+    expect(resolvedBadge({ actor: "agent" })).toBe("🤖 Resolved by agent");
+  });
+
+  it("reads as an agent's for a Member acting through an MCP client", () => {
+    expect(
+      resolvedBadge({
+        actor: "user",
+        changedBy: { kind: "user", clientName: "Claude Code" },
+      }),
+    ).toBe("🤖 Resolved by agent");
+  });
+
+  it("keeps the usual badge for a Member in the dashboard, or a Tracker", () => {
+    expect(resolvedBadge({ actor: "user", changedBy: { kind: "user" } })).toBe(
+      "✅ Resolved",
+    );
+    expect(resolvedBadge({ actor: "user" })).toBe("✅ Resolved");
+    expect(
+      resolvedBadge({ actor: "tracker", changedBy: { kind: "tracker" } }),
+    ).toBe("✅ Resolved");
   });
 });

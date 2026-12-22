@@ -1,0 +1,135 @@
+---
+title: Overview
+description: Add a Webhook endpoint, write a receiver that verifies each request, and send a test event.
+---
+
+Webhooks send a signed `POST` to your server when a Feedback is created, triaged or its Status changes, and when a Comment is posted on it. They only notify: to change a Feedback, call [API v2](/docs/api-reference/overview) with an [API token](/docs/concepts/api-tokens).
+
+Webhooks require a Pro or Agency Plan. They are managed by an `owner` or an `admin` of the Organization in the dashboard, or by a script through the API with a token holding `webhooks:write`.
+
+## Add an endpoint
+
+<Steps>
+<Step>
+
+Open the [Webhooks](https://faster-fixes.com/developers/webhooks) page and click **Add endpoint**.
+
+</Step>
+<Step>
+
+Fill in the form:
+
+- **Endpoint URL**: a public HTTPS URL, with no username or password. Redirects are not followed, so register the final URL.
+- **Events**: the [Webhook event types](/docs/webhooks/events#event-types) this endpoint receives. `comment.created` includes Internal notes.
+- **Projects**: **All projects**, including future ones, or **Selected projects**.
+
+</Step>
+<Step>
+
+Copy the Signing secret, which starts with `whsec_`. You can reveal it again later from the endpoint's **Settings** tab.
+
+</Step>
+</Steps>
+
+An endpoint created today receives [Payload version 2](/docs/webhooks/events). One marked **Version 1** receives [Payload version 1](/docs/webhooks/payload-version-1) until REST API v1 ends.
+
+### Test locally
+
+On the cloud, `localhost` and private addresses are refused. Expose your local receiver through a tunnel, such as [ngrok](https://ngrok.com), and register the public HTTPS URL it gives you.
+
+A self-hosted instance accepts plain HTTP, and can reach private addresses listed in `WEBHOOK_ALLOWED_IP_RANGES`. See [Webhooks](/docs/self-hosting#webhooks) in the Self-hosting guide.
+
+## Write a receiver
+
+This Node server verifies a Webhook event, acknowledges it, then sets each new Feedback's Status to `in_progress` through [API v2](/docs/api-reference/overview). It reads its own token's id once from [`GET /token`](/docs/api-reference/v2/token/get-token) and ignores the events it caused itself. It uses the [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) library (`npm install standardwebhooks`) and Node 20 or later.
+
+```js title="receiver.mjs"
+import { createServer } from "node:http";
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.FASTER_FIXES_SIGNING_SECRET);
+const API_URL = "https://www.faster-fixes.com/api/v2";
+const AUTHORIZATION = `Bearer ${process.env.FASTER_FIXES_API_TOKEN}`;
+
+// The id of this receiver's own token, to recognise its own changes.
+const token = await fetch(`${API_URL}/token`, {
+  headers: { Authorization: AUTHORIZATION },
+}).then((response) => response.json());
+
+createServer(async (request, response) => {
+  // Verify the raw body, exactly as received, never a re-serialised JSON.
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const body = Buffer.concat(chunks).toString("utf8");
+
+  let event;
+  try {
+    event = webhook.verify(body, request.headers);
+  } catch {
+    return response.writeHead(401).end();
+  }
+
+  // Acknowledge first, work afterwards.
+  response.writeHead(204).end();
+
+  // A change this receiver made itself, through its own token.
+  if (event.actor.type === "api" && event.actor.token.id === token.id) return;
+
+  // A test event is about a fictitious Feedback the API does not know.
+  if (event.type !== "feedback.created" || event.id.startsWith("evt_test_")) {
+    return;
+  }
+
+  const feedbackId = event.data.feedback.id;
+  const result = await fetch(`${API_URL}/feedbacks/${feedbackId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: AUTHORIZATION,
+      "Content-Type": "application/merge-patch+json",
+    },
+    body: JSON.stringify({ status: "in_progress" }),
+  });
+  console.log(`Feedback ${feedbackId}: status ${result.status}`);
+}).listen(3000);
+```
+
+Run it with the endpoint's Signing secret and an API token that has the `feedbacks:write` scope:
+
+```bash
+FASTER_FIXES_SIGNING_SECRET="whsec_..." FASTER_FIXES_API_TOKEN="ff_api_..." node receiver.mjs
+```
+
+Every receiver should:
+
+- **Verify the raw body**, byte for byte, before parsing it. See [Verify signatures](/docs/webhooks/verify-signatures).
+- **Answer `2xx` within 10 seconds**, then do the work.
+- **Deduplicate on `id`**: the same Webhook event can arrive more than once.
+- **Ignore its own changes** when it writes through the API: skip the events whose `actor.token.id` is its own token's id. Changes made through other tokens still reach it.
+
+The body of each Webhook event is documented in [Events](/docs/webhooks/events).
+
+## Send a test event
+
+Click **Send test event** at the end of **Add endpoint**, or from the endpoint's page, to send a signed Webhook event about a fictitious Feedback and see your server's response. Its `id` starts with `evt_test_`. See [Test events](/docs/webhooks/events#test-events).
+
+## Delivery
+
+- An Attempt succeeds on any `2xx` response within 10 seconds. A `3xx` is a failure.
+- A failed Attempt is retried, up to 8 Attempts over about 27 hours: after 5 s, 5 min, 30 min, 2 h, 5 h, 10 h and 10 h.
+- Delivery is at least once: deduplicate on `id`, which stays the same on every retry.
+- Order is not guaranteed: use `created_at`, or read the Feedback through [Get a feedback](/docs/api-reference/v2/feedback/get-feedback). See [Order](/docs/webhooks/events#order).
+- An endpoint whose Attempts fail for 5 days is disabled, and the Organization's owners and admins are emailed.
+- Webhook events that happen while an endpoint is disabled are never sent later.
+
+To debug a failing endpoint, see [Troubleshooting](/docs/webhooks/troubleshooting).
+
+## Limits
+
+- An Organization holds up to 20 Webhook endpoints on the cloud. A self-hosted instance has no limit.
+- On a Plan without webhooks, endpoints receive nothing. They resume when the Organization moves back to Pro or Agency, and the Webhook events in between are not sent.
+
+## Next steps
+
+- Model your receiver on the payload in [Events](/docs/webhooks/events).
+- Verify requests without a library, or rotate a secret, in [Verify signatures](/docs/webhooks/verify-signatures).
+- Connect a catch hook in [Zapier, Make and n8n](/docs/webhooks/no-code).

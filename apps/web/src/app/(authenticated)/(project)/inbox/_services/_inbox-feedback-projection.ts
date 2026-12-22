@@ -1,14 +1,28 @@
 import { readFeedbackTitle } from "@/app/_domains/feedback";
+import { readStoredDueDate } from "@/app/_domains/feedback/_helpers/feedback-due-date";
+import { readStoredPriority } from "@/app/_domains/feedback/_helpers/feedback-priority";
 import { summarizeFeedbackRecording } from "@/app/_domains/feedback/_helpers/read-cached-recording-steps";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import type { CustomMetadata } from "@fasterfixes/core";
 import type { Prisma } from "@workspace/db/types";
 
 // The inbox projection of a Feedback, shared by every read that feeds the
-// detail Sheet (the Task board, the Video page) so it accepts their items as is.
+// detail Sheet (the single Feedback, the Video page) so it accepts their items
+// as is. The board's cards have a lighter one, in `_board-feedback-projection`.
 
 export const inboxFeedbackInclude = {
-  reviewer: { select: { id: true, name: true } },
+  // The source and the Status let the panel mark and act on a Reviewer from
+  // an Open origin, whose name need not be unique. The address lets it remove
+  // the one a Reviewer of a Video set themself, who is on no Reviewers list.
+  reviewer: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      createdVia: true,
+      isActive: true,
+    },
+  },
   video: { select: { title: true } },
   assignee: {
     select: {
@@ -50,6 +64,11 @@ export const inboxFeedbackInclude = {
       archived: true,
     },
   },
+  // By name, as the rail and the card show them.
+  labels: {
+    select: { label: { select: { id: true, name: true, color: true } } },
+    orderBy: { label: { normalizedName: "asc" } },
+  },
   rank: { select: { key: true } },
   // The stored first sentence only: a listing never loads the sentences.
   transcript: { select: { firstSentence: true } },
@@ -81,16 +100,16 @@ export function summarizeInboxRecording(f: InboxRecordingColumns) {
 
 /** The title of an inbox item and where it came from (note, first sentence, label). */
 export function readInboxFeedbackTitle(f: {
-  comment: string;
+  description: string;
   recordingDurationMs: number | null;
   transcript: { firstSentence: string } | null;
 }) {
   const title = readFeedbackTitle({
-    comment: f.comment,
+    description: f.description,
     recordingDurationMs: f.recordingDurationMs,
     firstSentence: f.transcript?.firstSentence ?? null,
   });
-  return { comment: title.text, titleSource: title.source };
+  return { description: title.text, titleSource: title.source };
 }
 
 export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
@@ -126,6 +145,10 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
           image: f.assignee.user.image,
         }
       : null,
+    priority: readStoredPriority(f.priority),
+    // `YYYY-MM-DD`: the browser never turns it into an instant.
+    dueDate: readStoredDueDate(f.dueDate),
+    labels: f.labels.map(({ label }) => label),
     screenshotUrl: f.screenshot ? await getSignedAssetUrl(f.screenshot) : null,
     metadata: f.metadata as Record<string, unknown> | null,
     customMetadata: f.customMetadata as CustomMetadata | null,
@@ -135,5 +158,8 @@ export async function toInboxFeedbackItem(f: InboxFeedbackRow) {
     jiraIssueLink: f.jiraIssueLink,
     trelloIssueLink: f.trelloIssueLink,
     rank: f.rank?.key ?? null,
+    // When the Reviewer's oldest unanswered Reply was posted; null when the
+    // Feedback is not Awaiting reply.
+    awaitingReplySince: f.awaitingReplySince,
   };
 }

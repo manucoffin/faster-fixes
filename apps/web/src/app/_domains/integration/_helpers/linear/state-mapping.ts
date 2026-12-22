@@ -27,7 +27,7 @@ export function feedbackStatusFromLinearStateType(
     case "completed":
       return "resolved";
     case "canceled":
-      return "closed";
+      return "archived";
     case "started":
       return "in_progress";
     default:
@@ -49,7 +49,7 @@ function linearStateTypeForFeedbackStatus(
   switch (status) {
     case "resolved":
       return "completed";
-    case "closed":
+    case "archived":
       return "canceled";
     case "in_progress":
       return "started";

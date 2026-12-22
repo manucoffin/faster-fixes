@@ -1,3 +1,6 @@
+import { ListedReviewerCreatedViaEnum } from "@/app/_domains/project/_helpers/reviewer-created-via";
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
+import { areReviewerEmailsStopped } from "@/app/_domains/project/_helpers/stop-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { prisma } from "@workspace/db";
 import type { ListReviewersInput } from "./list-reviewers.schema";
@@ -22,20 +25,31 @@ export async function listReviewers(
     throw new ForbiddenError("Access denied.");
   }
 
-  // Reviewers that came through a Share link belong to their Video, not here.
+  // Reviewers of a Video belong to their Video's page, and the import
+  // Reviewer is no person: the list holds the people brought to the website.
   const reviewers = await db.reviewer.findMany({
-    where: { projectId, videoId: null },
-    orderBy: { createdAt: "desc" },
-    include: {
-      _count: { select: { feedback: true } },
+    where: {
+      projectId,
+      createdVia: { in: ListedReviewerCreatedViaEnum.options },
     },
+    orderBy: { createdAt: "desc" },
+    include: { _count: { select: { feedback: true } } },
   });
 
-  // The stored token hash stays on the server: only the raw token, shown once
-  // when it is created or regenerated, makes a link.
+  // The link itself is read on demand by an `owner` or `admin` through
+  // `getReviewerLink`: the list only says whether it can be rebuilt.
   return reviewers.map((r) => ({
     id: r.id,
     name: r.name,
+    email: r.email,
+    emailsStopped: areReviewerEmailsStopped(r),
+    invitedAt: r.invitedAt,
+    createdVia: ListedReviewerCreatedViaEnum.parse(r.createdVia),
+    hasLink:
+      buildReviewerLink({
+        domain: project.domain,
+        tokenEncrypted: r.tokenEncrypted,
+      }) !== null,
     isActive: r.isActive,
     createdAt: r.createdAt,
     feedbackCount: r._count.feedback,

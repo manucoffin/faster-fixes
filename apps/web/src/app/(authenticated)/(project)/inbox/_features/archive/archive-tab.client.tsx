@@ -23,6 +23,7 @@ import { NarratedRecordingChip } from "../../_components/narrated-recording-chip
 import { getPageAfterRemoval } from "../../_helpers/archive-deletion";
 import type { ListArchivedFeedbackOutput } from "../../_services/list-archived-feedback";
 import { ColumnSelectCheckbox } from "../kanban/column-select-checkbox.client";
+import { AwaitingReplyChip } from "../kanban/kanban-card-parts";
 import { ArchiveSelectionToolbar } from "./archive-selection-toolbar.client";
 import { ArchivedFeedbackActionsDropdown } from "./archived-feedback-actions-dropdown.client";
 import { useDeleteArchivedFeedback } from "./use-delete-archived-feedback";
@@ -158,19 +159,22 @@ export function ArchiveTab({ projectId }: ArchiveTabProps) {
       ),
     },
     {
-      accessorKey: "comment",
+      accessorKey: "description",
       header: "Comment",
       cell: ({ row }) => (
         <div className="flex max-w-[300px] items-center gap-1.5">
           <FeedbackTitleText
             className="min-w-0 truncate text-sm"
-            text={row.original.comment}
+            text={row.original.description}
             source={row.original.titleSource}
           />
           {row.original.recording?.form === "narrated" && (
             <NarratedRecordingChip
               durationMs={row.original.recording.durationMs}
             />
+          )}
+          {row.original.awaitingReplySince && (
+            <AwaitingReplyChip since={row.original.awaitingReplySince} />
           )}
         </div>
       ),

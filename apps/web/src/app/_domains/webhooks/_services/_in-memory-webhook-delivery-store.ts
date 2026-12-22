@@ -17,12 +17,15 @@ type StoredEndpoint = {
   disabledById?: string | null;
   failingSince?: Date | null;
   failureEmailSent?: boolean;
+  /** Defaults to 1. */
+  payloadVersion?: number;
 };
 
 type StoredEvent = {
   id: string;
   publicId: string;
-  payload: unknown;
+  /** The body of each Payload version, by version; a removed one is absent. */
+  snapshots: Partial<Record<number, unknown>>;
   feedbackId: string | null;
   projectId: string | null;
   /** Defaults to `feedback.created`. */
@@ -74,10 +77,14 @@ export function inMemoryWebhookDeliveryStore({
       disabledById: null,
       failingSince: null,
       failureEmailSent: false,
+      payloadVersion: 1,
       ...endpoint,
     })),
     signingSecrets: signingSecrets.map((secret) => ({ ...secret })),
-    events: events.map((event) => ({ ...event })),
+    events: events.map((event) => ({
+      ...event,
+      snapshots: { ...event.snapshots },
+    })),
     deliveries: deliveries.map((delivery) => ({ ...delivery })),
     attempts: attempts.map((attempt) => ({ ...attempt })),
   };
@@ -98,7 +105,13 @@ export function inMemoryWebhookDeliveryStore({
         status: delivery.status,
         isTest: delivery.isTest,
         nextAttemptAt: delivery.nextAttemptAt,
-        webhookEvent: { ...event },
+        webhookEvent: {
+          id: event.id,
+          publicId: event.publicId,
+          payload: event.snapshots[endpoint.payloadVersion] ?? null,
+          feedbackId: event.feedbackId,
+          projectId: event.projectId,
+        },
         endpoint: {
           id: endpoint.id,
           url: endpoint.url,
@@ -170,7 +183,7 @@ export function inMemoryWebhookDeliveryStore({
     },
     clearWebhookEventPayload(webhookEventId) {
       const event = state.events.find(({ id }) => id === webhookEventId);
-      if (event) event.payload = null;
+      if (event) event.snapshots = {};
       return Promise.resolve();
     },
   };
@@ -219,6 +232,57 @@ export function inMemoryWebhookDeliveryStore({
         }),
       );
     },
+    listDeliveryPage({ endpointId, statuses, direction, after, take }) {
+      const sign = direction === "desc" ? -1 : 1;
+      const byKey = (
+        a: { createdAt: Date; id: string },
+        b: { createdAt: Date; id: string },
+      ) =>
+        sign *
+        (a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id));
+
+      return Promise.resolve(
+        state.deliveries
+          .filter(
+            (delivery) =>
+              delivery.endpointId === endpointId &&
+              (statuses === null || statuses.includes(delivery.status)),
+          )
+          .map((delivery) => ({
+            ...delivery,
+            createdAt: delivery.createdAt ?? new Date(0),
+          }))
+          .filter(
+            (delivery) =>
+              after === null ||
+              byKey(delivery, { createdAt: after.value, id: after.id }) > 0,
+          )
+          .sort(byKey)
+          .slice(0, take)
+          .map((delivery) => {
+            const event = state.events.find(
+              ({ id }) => id === delivery.webhookEventId,
+            );
+            return {
+              id: delivery.id,
+              status: delivery.status,
+              isTest: delivery.isTest,
+              webhookEvent: {
+                publicId: event?.publicId ?? "",
+                type: event?.type ?? "feedback.created",
+              },
+              attemptCount: state.attempts.filter(
+                (attempt) => attempt.deliveryId === delivery.id,
+              ).length,
+              stopReason: delivery.stopReason,
+              nextAttemptAt: delivery.nextAttemptAt,
+              completedAt: delivery.completedAt,
+              createdAt: delivery.createdAt,
+            };
+          }),
+      );
+    },
     findDelivery({ endpointId, deliveryId }) {
       const delivery = state.deliveries.find(
         ({ id, endpointId: owner }) =>
@@ -228,6 +292,10 @@ export function inMemoryWebhookDeliveryStore({
         ({ id }) => id === delivery?.webhookEventId,
       );
       if (!delivery || !event) return Promise.resolve(null);
+      // A log fixture may leave its endpoints out: they read version 1.
+      const payloadVersion =
+        state.endpoints.find(({ id }) => id === endpointId)?.payloadVersion ??
+        1;
 
       return Promise.resolve({
         id: delivery.id,
@@ -240,7 +308,7 @@ export function inMemoryWebhookDeliveryStore({
         webhookEvent: {
           publicId: event.publicId,
           type: event.type ?? "feedback.created",
-          payload: event.payload,
+          payload: event.snapshots[payloadVersion] ?? null,
           feedbackId: event.feedbackId,
           projectId: event.projectId,
         },
@@ -254,11 +322,18 @@ export function inMemoryWebhookDeliveryStore({
   };
 
   const testEventStore: WebhookTestEventStore = {
-    createTestDelivery({ endpointId, createdAt, ...event }) {
+    createTestDelivery({
+      endpointId,
+      createdAt,
+      payload,
+      payloadVersion,
+      ...event
+    }) {
       const webhookEventId = `event_${state.events.length + 1}`;
       const deliveryId = `delivery_${state.deliveries.length + 1}`;
       state.events.push({
         ...event,
+        snapshots: { [payloadVersion]: payload },
         id: webhookEventId,
         feedbackId: null,
         projectId: null,

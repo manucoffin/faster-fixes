@@ -3,11 +3,13 @@ import {
   type WebhookEndpointDisabledEmailProps,
 } from "@/lib/mailer/templates/webhook-endpoint-disabled";
 import { mailer } from "@/lib/mailer/client";
+import { isApiV1Enabled } from "@/server/api-tokens/is-api-v1-enabled";
 import type { Mailer } from "@/lib/mailer/types";
 import { render } from "@react-email/components";
 import { prisma } from "@workspace/db";
 import { createElement } from "react";
 
+import { getWebhookEndpointDisabledReason } from "../_helpers/get-webhook-endpoint-disabled-reason";
 import type { WebhookEndpointDisabledCause } from "../_types/webhook-endpoint-disabled-cause";
 import {
   findWebhookEndpointForEmail,
@@ -18,12 +20,15 @@ const FASTER_FIXES_CAUSE: WebhookEndpointDisabledCause = "faster_fixes";
 
 /**
  * Tells the owners and admins of a Webhook endpoint's Organization that Faster
- * Fixes disabled it after 5 days of failed Attempts. The endpoint is read
- * again: deleted, enabled again, or Disabled by a Member since, it sends
- * nothing.
+ * Fixes disabled it: after 5 days of failed Attempts, or because Payload
+ * version 1 has ended with REST API v1. The endpoint is read again: deleted,
+ * enabled again, or Disabled by a Member since, it sends nothing.
  */
 export async function sendWebhookEndpointDisabledEmail(
-  { endpointId }: { endpointId: string },
+  {
+    endpointId,
+    apiV1Enabled = isApiV1Enabled(),
+  }: { endpointId: string; apiV1Enabled?: boolean },
   db: typeof prisma = prisma,
   mail: Mailer = mailer,
 ) {
@@ -43,6 +48,11 @@ export async function sendWebhookEndpointDisabledEmail(
         endpointUrl: endpoint.url,
         endpointDescription: endpoint.description ?? undefined,
         endpointLink: endpoint.link,
+        reason:
+          getWebhookEndpointDisabledReason(endpoint, apiV1Enabled) ===
+          "payload_version_ended"
+            ? "payload_version_ended"
+            : "failures",
       },
     ),
   );

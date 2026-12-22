@@ -106,8 +106,8 @@ describe("the MDX content of this app", () => {
 
     expect(found).toEqual(
       expect.arrayContaining([
-        "content/docs/index.mdx",
-        "content/blog/marker-io-alternatives.mdx",
+        "content/docs/(documentation)/index.mdx",
+        "content/blog/website-qa-checklist.mdx",
         "app/(public)/(legal)/privacy-policy/page.mdx",
       ]),
     );

@@ -11,7 +11,7 @@ import { readFeedbackSelection } from "./read-feedback-selection";
 type FeedbackRow = {
   id: string;
   status: string;
-  comment: string;
+  description: string;
   videoId: string | null;
   pageUrl: string | null;
   startMs: number | null;
@@ -54,7 +54,7 @@ export function toAgentFeedbackItem(
     id: f.id,
     status: f.status,
     // The note as written: never the fallback label, never a spoken sentence.
-    comment: f.comment,
+    description: f.description,
     videoId: f.videoId,
     pageUrl: f.pageUrl,
     selection: readFeedbackSelection(f),

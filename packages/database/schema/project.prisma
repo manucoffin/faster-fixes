@@ -12,6 +12,22 @@ model Project {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // Shared review: whether the Widget shows a Reviewer the Feedback of the
+  // Project's other Reviewers. Off, each sees only their own.
+  sharedReview             Boolean @default(true)
+  // Whether a Reply of the team emails the Feedback's Reviewer.
+  notifyReviewerOnReply    Boolean @default(true)
+  // Whether a Feedback becoming resolved emails its Reviewer.
+  notifyReviewerOnResolved Boolean @default(false)
+
+  // Extra origins: other hosts of the same website the Widget answers on, such
+  // as a staging site or a preview. Stored normalised, at most 3.
+  extraOrigins String[] @default([])
+  // Open origins: Allowed origins where anyone can give Feedback without a
+  // Reviewer token. Stored normalised; an entry outside the Allowed origins
+  // is kept and opens nothing.
+  openOrigins  String[] @default([])
+
   widgetConfig WidgetConfig?
   reviewers    Reviewer[]
   feedback     Feedback[]
@@ -24,6 +40,7 @@ model Project {
 
   webhookEndpoints WebhookEndpointProject[]
   webhookEvents    WebhookEvent[]
+  agentTokens      AgentTokenProject[]
 
   @@index([organizationId])
   @@index([publicId])
@@ -53,16 +70,57 @@ model Reviewer {
 
   // Set for a Reviewer of a Video; null for a Widget Reviewer. Postgres treats
   // nulls as distinct, so the unique pair binds video Reviewers only.
-  videoId String?
-  video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  videoId             String?
+  video               Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // The hash of the Share link a Reviewer of a Video last came through. Once a
+  // new link replaces it, the Reviewer gets no email until they open the page
+  // through the new one: an email must not hand them a link they were not given.
+  videoShareTokenHash String?
 
-  name     String
-  token    String  @unique
-  isActive Boolean @default(true)
+  name                     String
+  // What brought the Reviewer: "member" (the dashboard), "api", "open_origin",
+  // "video" (a name claimed on a Video) or "import". Set by every creation
+  // path, never changed. No default, so a new path must choose one.
+  createdVia               String
+  // The SHA-256 of the Reviewer token: what a request is matched against.
+  token                    String    @unique
+  // The same token encrypted under a key derived from the auth secret
+  // (ADR-0040), so the Reviewer link can be rebuilt. Null for a Reviewer
+  // created before it was stored, whose link cannot be shown again.
+  tokenEncrypted           String?
+  isActive                 Boolean   @default(true)
+  // The random value every Feedback link of this Reviewer is derived from
+  // (ADR-0039). "New link" replaces it with the token, killing those links.
+  linkGeneration           String    @default(uuid())
+  // Optional, never an identity. Trimmed and lower-cased by the services.
+  // Unique among the Widget Reviewers of a Project only: Reviewers of a Video
+  // may share an address.
+  email                    String?
+  // Keyed fingerprints of the addresses that used the Stop link, never the
+  // addresses themselves. An address whose fingerprint is here gets nothing.
+  stoppedEmailFingerprints String[]  @default([])
+  // When an Invite email was last requested, and the link generation value it
+  // carried: the 24-hour rule applies to sending the same link again only.
+  invitedAt                DateTime?
+  invitedLinkGeneration    String?
+  // An address the Reviewer typed on the Feedback page or the Share link page
+  // and has not confirmed yet: never emailed but for its confirmation, never
+  // shown to a Member, and outside the unique pair. Trimmed and lower-cased.
+  pendingEmail             String?
+  // When its confirmation email was last requested: the confirmation link
+  // works for 7 days from it, and the address is erased after them.
+  pendingEmailRequestedAt  DateTime?
+  // When the Reviewer confirmed `email` themself. Null when a Member or an
+  // API caller set it, which is what the page reads as "Added by".
+  emailConfirmedAt         DateTime?
 
-  feedback Feedback[]
+  feedback        Feedback[]
+  comments        Comment[]
+  activityEntries ActivityEntry[]
+  attachments     Attachment[]
 
   @@unique([videoId, name])
+  @@unique([projectId, email], where: { videoId: null })
   @@index([projectId])
   @@map("reviewer")
 }
@@ -84,9 +142,13 @@ model Feedback {
   videoId String?
   video   Video?  @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
-  status  String  @default("new")
-  comment String
-  pageUrl String?
+  status      String  @default("new")
+  description String
+  // Where the Feedback came from: "widget", "video", "import" or "api" (one
+  // report created for a Reviewer through API v2). Set by every creation
+  // path, never changed. No default, so a new path must choose one.
+  origin      String
+  pageUrl     String?
 
   clickX   Float?
   clickY   Float?
@@ -166,6 +228,34 @@ model Feedback {
   assigneeId String?
   assignee   Member? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
 
+  // Priority, stored as an ordered number so the database sorts and pages on
+  // it: 1 low, 2 medium, 3 high, 4 urgent, null for none. Published as a word
+  // only, through the feedback domain's Priority helper.
+  priority Int?
+
+  // Due date: a calendar day, with no time and no time zone. Published as
+  // `YYYY-MM-DD` only, through the feedback domain's due date helper.
+  dueDate DateTime? @db.Date
+
+  // Awaiting reply, written by the feedback domain's Awaiting reply module
+  // only. `awaitingReplySince` is the time of the oldest unanswered Reply of
+  // the Reviewer, null when the Feedback is not Awaiting reply.
+  // `replyAnsweredAt` is the last time the team answered (a Reply, "No reply
+  // needed", a change to resolved or Archived), and only moves forward. Never
+  // selected on a path that serves a Reviewer.
+  awaitingReplySince DateTime?
+  replyAnsweredAt    DateTime?
+
+  // Set when the Feedback really becomes resolved, cleared when it leaves
+  // resolved, both by the guarded write of Status convergence (ADR-0025).
+  // The Reviewer notification claims it when its window closes.
+  resolutionNoticePending Boolean @default(false)
+
+  // The last time the Members following this Feedback were emailed about its
+  // Reviewer's Replies: the time of the latest Reply a closed window took,
+  // moved forward whether or not anything was sent. Only moves forward.
+  membersNotifiedAt DateTime?
+
   issueLink       FeedbackIssueLink?
   linearIssueLink FeedbackLinearIssueLink?
   jiraIssueLink   FeedbackJiraIssueLink?
@@ -173,12 +263,18 @@ model Feedback {
   slackMessage    FeedbackSlackMessage?
   rank            FeedbackRank?
   webhookEvents   WebhookEvent[]
+  comments        Comment[]
+  activityEntries ActivityEntry[]
+  attachments     Attachment[]
+  labels          FeedbackLabel[]
 
   @@unique([projectId, recordingClientId])
   @@index([projectId])
   @@index([reviewerId])
   @@index([assigneeId])
   @@index([videoId])
+  @@index([projectId, awaitingReplySince])
+  @@index([reviewerId, resolutionNoticePending])
   @@map("feedback")
 }
 

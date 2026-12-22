@@ -1,8 +1,14 @@
+import { z } from "zod";
+
 export const ORGANIZATION_ROLES = {
   owner: "Owner",
   admin: "Admin",
   member: "Member",
 } as const;
+
+// A Member's Role, as stored on it. The DB column is a free-form String, so
+// this Zod enum is the only runtime validator.
+export const MemberRoleEnum = z.enum(["owner", "admin", "member"]);
 
 export function getRoleLabel(role: string): string {
   // Widened so an unknown role reads as `undefined` instead of being cast into a key.

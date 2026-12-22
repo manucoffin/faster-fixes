@@ -1,19 +1,29 @@
 import type {
   CreateFeedbackData,
+  CreateReplyData,
+  FeedbackAttachment,
   FeedbackItem,
+  Reply,
   WidgetConfig,
 } from "@fasterfixes/core";
 import type { Page, Request, Route } from "@playwright/test";
 
+import { routeOfferedFiles } from "./offered-files";
 import { routeRecorderFile } from "./recorder-file";
 import {
   NARRATED_RECORDING_PATH,
+  readUploadedAttachment,
   readUploadedNarratedRecording,
 } from "./recording-upload";
 import type { UploadedNarratedRecording } from "./recording-upload";
 
 export const WIDGET_API_ORIGIN = "http://widget-api.e2e.test";
 export const WIDGET_PROJECT_ID = "proj_e2e";
+
+const ATTACHMENTS_PATH = "/api/v1/feedback/attachments";
+/** What the Widget asks on each page load without a Reviewer token. */
+export const VISITOR_PATH = "/api/v1/widget/visitor";
+const REPLIES_PATH = /^\/api\/v1\/feedback\/([^/]+)\/replies$/;
 
 // Answered like the real route: the narrated Recording offered, five minutes at most.
 const ENABLED_CONFIG: WidgetConfig = {
@@ -43,9 +53,20 @@ export type NarratedRecordingResponse =
   | "hang"
   | "answer-lost";
 
+/** How the stub answers a request of the conversation: as the server does, or with an error. */
+export type ConversationAnswer = "ok" | 404 | 500;
+
+/** A promised answer holds the request until it settles. */
+type ConversationAnswers = Record<
+  "getReplies" | "createReply" | "uploadAttachment",
+  ConversationAnswer | Promise<ConversationAnswer>
+>;
+
 type StubOptions = {
   config?: WidgetConfig;
   feedback?: FeedbackItem[];
+  /** The Replies already under each Feedback, by its id, oldest first. */
+  replies?: Record<string, Reply[]>;
   recording?: RecordingResponse;
   narratedRecording?: NarratedRecordingResponse;
 };
@@ -74,6 +95,10 @@ export type WidgetApiStub = {
   answerNarratedRecording: (response: NarratedRecordingResponse) => void;
   /** Changes how later config reads are answered: another config, or a 500. */
   answerConfig: (response: WidgetConfig | "failed") => void;
+  /** Changes how later requests of the conversation are answered. */
+  answerConversation: (changes: Partial<ConversationAnswers>) => void;
+  /** The payload of every Reply posted, refused ones included, in order. */
+  postedReplies: () => CreateReplyData[];
 };
 
 // The widget calls the API cross-origin with custom headers, so every answer,
@@ -115,20 +140,27 @@ function toCreatedItem(data: CreateFeedbackData | null): FeedbackItem {
     reviewer: { id: "e2e-reviewer", name: "E2E Reviewer" },
     createdAt: new Date().toISOString(),
     metadata: data?.metadata ?? null,
+    own: true,
   };
+}
+
+function readReplyData(body: Buffer | null) {
+  return JSON.parse(body?.toString() ?? "{}") as CreateReplyData;
 }
 
 /**
  * Answers every widget HTTP API endpoint for `page` with bodies shaped like
  * the real route handlers, and records each request for assertions. Serves
- * the recorder file from the workspace build, in place of the CDN. The
- * Feedback list is stateful: a created item shows up in later list calls.
+ * the Widget's lazily loaded files from the workspace build, in place of the
+ * CDN. The Feedback list and the Replies are stateful: what is created shows
+ * up in later reads.
  */
 export async function stubWidgetApi(
   page: Page,
   {
     config = ENABLED_CONFIG,
     feedback = [],
+    replies = {},
     recording = "stored",
     narratedRecording = "stored",
   }: StubOptions = {},
@@ -140,7 +172,15 @@ export async function stubWidgetApi(
   let configResponse: WidgetConfig | "failed" = config;
   // The Feedback created for each Recording identifier, as the real route keeps it.
   const narratedFeedback = new Map<string, FeedbackItem>();
+  const repliesOf = new Map(Object.entries(replies));
+  const attachments = new Map<string, FeedbackAttachment>();
+  const conversationAnswers: ConversationAnswers = {
+    getReplies: "ok",
+    createReply: "ok",
+    uploadAttachment: "ok",
+  };
   const recorderRequests = await routeRecorderFile(page);
+  await routeOfferedFiles(page);
 
   await page.route(`${WIDGET_API_ORIGIN}/**`, async (route) => {
     const request = route.request();
@@ -166,6 +206,10 @@ export async function stubWidgetApi(
         return json(route, 500, { error: "Internal error" });
       }
       return json(route, 200, configResponse);
+    }
+    // No stubbed origin is an Open origin.
+    if (pathname === VISITOR_PATH && method === "GET") {
+      return json(route, 200, { open: false });
     }
     if (pathname === "/api/v1/feedback" && method === "GET") {
       return json(route, 200, { feedback: items });
@@ -230,6 +274,45 @@ export async function stubWidgetApi(
       return route.fulfill({ status: 204, headers: corsHeaders(request) });
     }
 
+    if (pathname === ATTACHMENTS_PATH && method === "POST") {
+      const answer = await conversationAnswers.uploadAttachment;
+      if (answer !== "ok") return json(route, answer, { error: "Refused" });
+      const file = readUploadedAttachment(stubbed);
+      const attachment = {
+        ...file,
+        // Its name, so a test can tell which files a Reply took.
+        id: file.filename,
+        url: `${WIDGET_API_ORIGIN}/files/${encodeURIComponent(file.filename)}`,
+      };
+      attachments.set(attachment.id, attachment);
+      return json(route, 201, attachment);
+    }
+
+    const repliedId = REPLIES_PATH.exec(pathname)?.[1];
+    if (repliedId && method === "GET") {
+      const answer = await conversationAnswers.getReplies;
+      if (answer !== "ok") return json(route, answer, { error: "Refused" });
+      return json(route, 200, { replies: repliesOf.get(repliedId) ?? [] });
+    }
+    if (repliedId && method === "POST") {
+      const answer = await conversationAnswers.createReply;
+      if (answer !== "ok") return json(route, answer, { error: "Refused" });
+      const data = readReplyData(body);
+      const earlier = repliesOf.get(repliedId) ?? [];
+      const files = (data.attachments ?? []).flatMap(
+        (id) => attachments.get(id) ?? [],
+      );
+      const reply: Reply = {
+        id: `e2e-reply-${String(earlier.length + 1)}`,
+        body: data.body ?? "",
+        author: { kind: "reviewer", name: "E2E Reviewer" },
+        createdAt: new Date().toISOString(),
+        ...(files.length > 0 && { attachments: files }),
+      };
+      repliesOf.set(repliedId, [...earlier, reply]);
+      return json(route, 201, reply);
+    }
+
     const itemMatch = /^\/api\/v1\/feedback\/([^/]+)$/.exec(pathname);
     const id = itemMatch?.[1];
     if (id && method === "PUT") {
@@ -279,5 +362,10 @@ export async function stubWidgetApi(
     answerConfig: (response) => {
       configResponse = response;
     },
+    answerConversation: (changes) => {
+      Object.assign(conversationAnswers, changes);
+    },
+    postedReplies: () =>
+      requestsTo("POST", REPLIES_PATH).map(({ body }) => readReplyData(body)),
   };
 }

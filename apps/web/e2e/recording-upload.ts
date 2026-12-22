@@ -23,6 +23,7 @@ export const NARRATED_RECORDING_PATH = "/api/v1/feedback/narrated-recording";
 
 type MultipartPart = {
   name: string;
+  filename: string | undefined;
   contentType: string | undefined;
   body: Buffer;
 };
@@ -43,11 +44,13 @@ function readPartList({ headers, body }: UploadRequest) {
       .subarray(headersStart, headersEnd)
       .toString("latin1");
     const name = /name="([^"]+)"/.exec(partHeaders)?.[1];
+    const filename = /filename="([^"]+)"/.exec(partHeaders)?.[1];
     const contentType = /content-type:\s*([^\r\n]+)/i.exec(partHeaders)?.[1];
     // The part's content runs to the CRLF before the next delimiter.
     if (name) {
       parts.push({
         name,
+        filename,
         contentType,
         body: body.subarray(headersEnd + 4, next - 2),
       });
@@ -108,5 +111,16 @@ export function readUploadedNarratedRecording(
     audio: parts
       .filter(({ name }) => name === "audio")
       .map(({ contentType, body }) => ({ contentType, bytes: body })),
+  };
+}
+
+/** Reads an Attachment upload: the file's name, its declared type and its size. */
+export function readUploadedAttachment(request: UploadRequest) {
+  const file = readPartList(request).find(({ name }) => name === "file");
+  if (!file?.filename) throw new Error("No file part in the upload");
+  return {
+    filename: file.filename,
+    contentType: file.contentType ?? "",
+    size: file.body.length,
   };
 }

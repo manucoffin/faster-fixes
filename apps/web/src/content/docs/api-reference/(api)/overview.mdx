@@ -1,0 +1,59 @@
+---
+title: Overview
+description: The Faster Fixes API v2. Its base URL, how it sits beside v1, and how it changes over time.
+metaTitle: Faster Fixes API v2 overview
+---
+
+The Faster Fixes API lets your own tools, scripts and AI agents read Feedback, set its Status, import Feedback and read Videos. Every request authenticates with an [API token](/docs/concepts/api-tokens).
+
+## Base URL
+
+```
+https://www.faster-fixes.com/api/v2
+```
+
+Every path in this reference is relative to that base URL. A self-hosted instance serves the same API on its own origin, at `/api/v2`.
+
+The OpenAPI 3.1 document is published at `/api/v2/openapi.json`, and needs no token.
+
+## v2 beside v1
+
+The [REST API v1](/docs/api-reference/rest-api), at `/api/v1/agent`, is deprecated. It ends on <ApiV1Date of="sunset" />, when it starts answering `410`: follow [Migrate from v1](/docs/api-reference/migrate-from-v1). Until then, the same token works on both versions, and both draw on one [request budget](/docs/api-reference/rate-limits).
+
+v2 covers everything v1 can do, with these differences:
+
+| v1                                             | v2                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| `camelCase` and `snake_case` mixed             | `snake_case` everywhere                                                    |
+| Lists return every item at once                | Lists are [paginated](/docs/api-reference/pagination)                      |
+| `{ "error": "...", "code": "..." }`            | [Problem details](/docs/api-reference/errors)                              |
+| The Archived Status is `closed`                | The Archived Status is `archived`                                          |
+| The Feedback's text is `comment`               | The Feedback's text is `description`                                       |
+| A Project is read by `publicId` or internal id | A Project is read by its `id` only                                         |
+| No retry protection                            | An optional [`Idempotency-Key`](/docs/api-reference/idempotency) on `POST` |
+
+## Conventions
+
+- Every field, query parameter and error code is `snake_case`.
+- Every resource carries `id`, `created_at` and `updated_at`. Timestamps are ISO 8601, in UTC.
+- A field without a value is `null`. It is never omitted.
+- Every response carries an `X-Request-Id` header. Quote it when you contact support.
+- A request with a body sends it as JSON, with `Content-Type: application/json`. `PATCH` follows JSON Merge Patch: a field you leave out is unchanged, and `null` clears it.
+
+## How v2 changes
+
+Once v2 is stable, it only grows: new operations, new optional parameters, new fields in responses, and new values in enums. Nothing is renamed or removed within v2.
+
+Write your client so that an addition never breaks it:
+
+- **Ignore unknown fields** in a response.
+- **Ignore unknown enum values.** Handle a new value of a field such as `status` as a fallback case.
+- **Test `code`, not `detail`.** The `code` of an error is stable. Its `detail` may be reworded.
+
+## Next steps
+
+- [Authentication](/docs/api-reference/authentication): send a token and pick its scopes.
+- [Pagination](/docs/api-reference/pagination): read a list page by page.
+- [Errors](/docs/api-reference/errors): the problem body and its codes.
+- [Idempotency](/docs/api-reference/idempotency): retry a `POST` without acting twice.
+- [Rate limits](/docs/api-reference/rate-limits): the request budget of your Plan.
