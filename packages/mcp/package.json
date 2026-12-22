@@ -1,6 +1,6 @@
 {
   "name": "@fasterfixes/mcp",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "description": "Stdio bridge to the Faster Fixes MCP server, for AI agents that launch a local process",
   "type": "module",
   "license": "MIT",
