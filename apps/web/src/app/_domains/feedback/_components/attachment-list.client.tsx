@@ -19,10 +19,10 @@ type AttachmentListProps = {
   renderActions?: (attachment: AttachmentLink) => React.ReactNode;
 };
 
-// The Attachments of a Feedback or a Comment: images as previews that open
-// full size, any other file as a row. Every link is a signed read the storage
-// serves as a download, so no file ever opens in the page. Shared by the
-// inbox, the Feedback page and the Share link page.
+// The Attachments of a Feedback or a Comment, one square tile each: an image
+// opens full size, any other file downloads. Every link is a signed read the
+// storage serves as a download, so no file ever opens in the page. Shared by
+// the inbox, the Feedback page and the Share link page.
 export function AttachmentList({
   attachments,
   className,
@@ -32,32 +32,38 @@ export function AttachmentList({
   const { images, files } = splitAttachmentsForDisplay(attachments);
 
   return (
-    <div className={cn("flex w-full flex-col gap-1.5", className)}>
-      {images.length > 0 && (
-        <ul className="grid grid-cols-3 gap-1.5">
-          {images.map((image) => (
-            <li key={image.id} className="relative">
-              <AttachmentImage image={image} />
-              {renderActions && (
-                <div className="absolute top-1 right-1">
-                  {renderActions(image)}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+    <ul
+      className={cn(
+        // As many as fit, each wide enough to read a filename on.
+        "grid w-full grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-1.5",
+        className,
       )}
-      {files.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
-          {files.map((file) => (
-            <li key={file.id} className="flex items-center gap-1.5">
-              <AttachmentFileRow file={file} />
-              {renderActions?.(file)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    >
+      {images.map((image) => (
+        <AttachmentTile key={image.id} actions={renderActions?.(image)}>
+          <AttachmentImage image={image} />
+        </AttachmentTile>
+      ))}
+      {files.map((file) => (
+        <AttachmentTile key={file.id} actions={renderActions?.(file)}>
+          <AttachmentFile file={file} />
+        </AttachmentTile>
+      ))}
+    </ul>
+  );
+}
+
+type AttachmentTileProps = {
+  actions: React.ReactNode;
+  children: React.ReactNode;
+};
+
+function AttachmentTile({ actions, children }: AttachmentTileProps) {
+  return (
+    <li className="relative aspect-square min-w-0">
+      {children}
+      {actions && <div className="absolute top-1 right-1">{actions}</div>}
+    </li>
   );
 }
 
@@ -75,7 +81,7 @@ function AttachmentImage({ image }: AttachmentImageProps) {
       trigger={
         <button
           type="button"
-          className="block w-full cursor-zoom-in overflow-hidden rounded-md border bg-muted"
+          className="block size-full cursor-zoom-in overflow-hidden rounded-md border bg-muted"
           aria-label={`Open ${image.filename}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- Attachments come from the deployment's own storage host, which is not in the static remotePatterns allowlist */}
@@ -83,7 +89,7 @@ function AttachmentImage({ image }: AttachmentImageProps) {
             src={image.url}
             alt={image.filename}
             loading="lazy"
-            className="aspect-square w-full object-cover"
+            className="size-full object-cover"
           />
         </button>
       }
@@ -107,25 +113,32 @@ function AttachmentImage({ image }: AttachmentImageProps) {
   );
 }
 
-type AttachmentFileRowProps = {
+type AttachmentFileProps = {
   file: AttachmentLink;
 };
 
-function AttachmentFileRow({ file }: AttachmentFileRowProps) {
+function AttachmentFile({ file }: AttachmentFileProps) {
   return (
     <a
       href={file.url}
       download={file.filename}
-      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md border bg-background px-2.5 py-2 text-left transition-colors hover:bg-muted/50"
+      title={file.filename}
+      className="flex size-full flex-col justify-between overflow-hidden rounded-md border bg-background p-2.5 text-left transition-colors hover:bg-muted/50"
     >
-      <FileText className="size-4 shrink-0 text-muted-foreground" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{file.filename}</span>
-        <span className="text-xs text-muted-foreground">
-          {getAttachmentTypeLabel(file)}, {formatBytes(file.size)}
+      {/* Leaves the corner to the menu. */}
+      <span className="flex min-w-0 items-center gap-1.5 pr-6 text-xs text-muted-foreground">
+        <FileText aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">{getAttachmentTypeLabel(file)}</span>
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="line-clamp-2 text-sm leading-snug font-medium [overflow-wrap:anywhere]">
+          {file.filename}
+        </span>
+        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          {formatBytes(file.size)}
+          <Download aria-hidden className="size-3.5 shrink-0" />
         </span>
       </span>
-      <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </a>
   );
 }

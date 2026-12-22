@@ -39,7 +39,7 @@ describe("getAttachmentTypeLabel", () => {
         contentType:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       }),
-    ).toBe("Excel spreadsheet");
+    ).toBe("Excel");
   });
 
   it("falls back to File for a type outside the list", () => {

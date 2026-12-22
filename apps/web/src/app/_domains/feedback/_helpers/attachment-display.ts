@@ -1,7 +1,7 @@
 import type { AttachmentContentType } from "./attachment-types";
 
 // How a surface draws an Attachment: only an image is previewed, any other
-// file is a row naming its kind.
+// file is a tile naming its kind.
 
 const TYPE_LABELS: Record<AttachmentContentType, string> = {
   "image/png": "PNG image",
@@ -13,11 +13,10 @@ const TYPE_LABELS: Record<AttachmentContentType, string> = {
   "text/csv": "CSV",
   "application/json": "JSON",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-    "Word document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-    "Excel spreadsheet",
+    "Word",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation":
-    "PowerPoint presentation",
+    "PowerPoint",
 };
 
 /** Whether an Attachment is previewed: the images of the closed list only. */
@@ -36,7 +35,7 @@ export function getAttachmentTypeLabel({
     : "File";
 }
 
-/** Images first, as a grid of previews, then the other files as rows, each in its order. */
+/** The images, shown first, apart from the other files, each in its order. */
 export function splitAttachmentsForDisplay<T extends { contentType: string }>(
   attachments: T[],
 ) {
