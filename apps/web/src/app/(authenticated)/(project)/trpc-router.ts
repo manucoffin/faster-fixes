@@ -49,6 +49,8 @@ import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
 import { updateProject } from "@/app/_domains/project/_services/update-project";
 import { UpdateProjectSchema } from "./settings/_services/update-project.schema";
+import { UpdateProjectExtraOriginsSchema } from "./settings/_services/update-project-extra-origins.schema";
+import { UpdateProjectOpenOriginsSchema } from "./settings/_services/update-project-open-origins.schema";
 import { getProjectGitHubLink } from "./settings/_services/get-project-github-link";
 import { GetProjectGitHubLinkSchema } from "./settings/_services/get-project-github-link.schema";
 import { getProjectJiraLink } from "./settings/_services/get-project-jira-link";
@@ -211,8 +213,6 @@ export const projectsRouter = router({
         projectId: input.projectId,
         name: input.name,
         domain: input.domain,
-        extraOrigins: input.extraOrigins,
-        openOrigins: input.openOrigins,
         widgetEnabled: input.widgetEnabled,
         actor: { kind: "user", userId: ctx.session.user.id },
       }),
@@ -918,6 +918,28 @@ export const projectsRouter = router({
           projectId: input.projectId,
           enabled: input.enabled,
           userId: ctx.session.user.id,
+        }),
+      ),
+  }),
+  extraOrigins: router({
+    update: protectedProcedure
+      .input(UpdateProjectExtraOriginsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProject({
+          projectId: input.projectId,
+          extraOrigins: input.extraOrigins,
+          actor: { kind: "user", userId: ctx.session.user.id },
+        }),
+      ),
+  }),
+  openOrigins: router({
+    update: protectedProcedure
+      .input(UpdateProjectOpenOriginsSchema)
+      .mutation(({ input, ctx }) =>
+        updateProject({
+          projectId: input.projectId,
+          openOrigins: input.openOrigins,
+          actor: { kind: "user", userId: ctx.session.user.id },
         }),
       ),
   }),

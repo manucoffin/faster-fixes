@@ -18,3 +18,17 @@ export function originRefusalMessage(refusal: OriginRefusal): string {
       return "Not an allowed origin. Add it to the domain or the extra origins first.";
   }
 }
+
+/**
+ * The sentence shown under a new domain that the stored Extra origins or Open
+ * origins refuse: those lists are edited in their own forms.
+ */
+export function domainRefusalMessage(refusals: OriginRefusal[]): string {
+  return refusals
+    .map((refusal) =>
+      refusal.field === "extraOrigins"
+        ? `This domain conflicts with the extra origin ${refusal.entry}. Remove it from the extra origins first.`
+        : `This domain does not cover the open origin ${refusal.entry}. Remove it from the open origins first.`,
+    )
+    .join(" ");
+}

@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  hasOpenOriginsChanged,
-  listNewOpenOrigins,
-} from "./open-origins-change";
+import { hasOriginsChanged, listNewOpenOrigins } from "./origins-change";
 
-describe("hasOpenOriginsChanged", () => {
-  it("leaves an untouched list unsent", () => {
+describe("hasOriginsChanged", () => {
+  it("ignores case and surrounding spaces", () => {
     expect(
-      hasOpenOriginsChanged(["staging.acme.com"], [" Staging.acme.com "]),
+      hasOriginsChanged(["staging.acme.com"], [" Staging.acme.com "]),
     ).toBe(false);
   });
 
-  it("sends a list with an entry removed, added or reordered", () => {
-    expect(hasOpenOriginsChanged(["a.acme.com"], [])).toBe(true);
-    expect(hasOpenOriginsChanged([], ["a.acme.com"])).toBe(true);
+  it("sees an entry removed, down to an empty list, added or reordered", () => {
+    expect(hasOriginsChanged(["a.acme.com"], [])).toBe(true);
+    expect(hasOriginsChanged([], ["a.acme.com"])).toBe(true);
     expect(
-      hasOpenOriginsChanged(
+      hasOriginsChanged(
         ["a.acme.com", "b.acme.com"],
         ["b.acme.com", "a.acme.com"],
       ),

@@ -4,7 +4,7 @@ function comparable(entry: string): string {
 }
 
 /** Whether the list typed differs from the list stored, entry by entry. */
-export function hasOpenOriginsChanged(
+export function hasOriginsChanged(
   stored: readonly string[],
   typed: readonly string[],
 ): boolean {

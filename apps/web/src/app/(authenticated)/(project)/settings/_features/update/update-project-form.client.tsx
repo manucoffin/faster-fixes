@@ -7,22 +7,12 @@ import { useTRPC } from "@/lib/trpc/trpc-client";
 import { getErrorMessage } from "@/utils/error/get-error-message";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
 import { CopyableText } from "@workspace/ui/components/copyable-text";
 import {
@@ -46,17 +36,11 @@ import { Label } from "@workspace/ui/components/label";
 import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { ExtraOriginsField } from "./extra-origins-field.client";
-import {
-  hasOpenOriginsChanged,
-  listNewOpenOrigins,
-} from "@/app/(authenticated)/(project)/settings/_helpers/open-origins-change";
-import { OpenOriginsField } from "./open-origins-field.client";
-import { originRefusalMessage } from "./origin-refusal-message";
+import { domainRefusalMessage } from "@/app/(authenticated)/(project)/settings/_helpers/origin-refusal-message";
+import { useInvalidateProject } from "./use-invalidate-project";
 
 type UpdateProjectFormProps = {
   projectId: string;
@@ -103,42 +87,19 @@ type UpdateProjectFieldsProps = {
 
 function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  // A save that adds an Open origin waits here for its confirmation.
-  const [pendingSave, setPendingSave] = useState<{
-    input: UpdateProjectInput;
-    newOpenOrigins: string[];
-  } | null>(null);
+  const invalidateProject = useInvalidateProject(projectId);
 
   const updateProject = useMutation(
     trpc.authenticated.projects.update.mutationOptions({
       onSuccess: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries(
-            trpc.authenticated.projects.get.queryOptions({ projectId }),
-          ),
-          queryClient.invalidateQueries({
-            queryKey: trpc.authenticated.projects.list.queryKey(),
-          }),
-          // The Shared review confirmation warns while an Open origin is listed.
-          queryClient.invalidateQueries(
-            trpc.authenticated.projects.reviewerSettings.get.queryOptions({
-              projectId,
-            }),
-          ),
-        ]);
+        await invalidateProject();
         toast.success("Project updated");
       },
       onError: (error) => {
         const refusals = error.data?.originRefusals;
-        // Each index is an input: the Extra origins are always sent, and the
-        // Open origins either sent or, when unchanged, read in stored order.
+        // Only a new domain is refused here, by an entry of the stored lists.
         if (refusals) {
-          for (const refusal of refusals) {
-            form.setError(`${refusal.field}.${refusal.index}`, {
-              message: originRefusalMessage(refusal),
-            });
-          }
+          form.setError("domain", { message: domainRefusalMessage(refusals) });
           return;
         }
         form.setError("root", { message: error.message });
@@ -152,30 +113,14 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
       projectId,
       name: project.name,
       domain: project.domain,
-      extraOrigins: project.extraOrigins,
-      openOrigins: project.openOrigins,
       widgetEnabled: project.widgetConfig?.enabled ?? true,
     },
   });
 
-  const onSubmit = (data: UpdateProjectInput) => {
-    const typed = data.openOrigins ?? [];
-    const changed = hasOpenOriginsChanged(project.openOrigins, typed);
-    const input = { ...data, openOrigins: changed ? typed : undefined };
-    const newOpenOrigins = changed
-      ? listNewOpenOrigins(project.openOrigins, typed)
-      : [];
-    if (newOpenOrigins.length > 0) {
-      setPendingSave({ input, newOpenOrigins });
-      return;
-    }
-    updateProject.mutate(input);
-  };
-
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((data) => updateProject.mutate(data))}
         className="flex flex-col gap-6"
       >
         {form.formState.errors.root && (
@@ -232,13 +177,6 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
           )}
         />
 
-        <ExtraOriginsField disabled={updateProject.isPending} />
-
-        <OpenOriginsField
-          disabled={updateProject.isPending}
-          project={project}
-        />
-
         <FormField
           control={form.control}
           name="widgetEnabled"
@@ -276,45 +214,6 @@ function UpdateProjectFields({ projectId, project }: UpdateProjectFieldsProps) {
           {updateProject.isPending ? "Updating..." : "Update"}
         </Button>
       </form>
-
-      <AlertDialog
-        open={pendingSave !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingSave(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingSave?.newOpenOrigins.length === 1
-                ? "Open this origin?"
-                : "Open these origins?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {project.sharedReview
-                ? "Anyone visiting this origin can leave feedback and read the feedback of others."
-                : "Anyone visiting this origin can leave feedback."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="flex flex-col gap-1">
-            {pendingSave?.newOpenOrigins.map((origin) => (
-              <li key={origin} className="font-mono text-sm break-all">
-                {origin}
-              </li>
-            ))}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pendingSave) updateProject.mutate(pendingSave.input);
-              }}
-            >
-              Open and update
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Form>
   );
 }

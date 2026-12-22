@@ -1,7 +1,7 @@
 "use client";
 
 import type { GetProjectOutput } from "@/app/(authenticated)/(project)/settings/_services/get-project";
-import type { UpdateProjectInput } from "@/app/(authenticated)/(project)/settings/_services/update-project.schema";
+import type { UpdateProjectOpenOriginsInput } from "@/app/(authenticated)/(project)/settings/_services/update-project-open-origins.schema";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -17,6 +17,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import { OriginsEmpty } from "./origins-empty.client";
+
 // The target of "Manage open origins" in the saturation notice.
 const ANCHOR_ID = "open-origins";
 
@@ -27,17 +29,19 @@ type OpenOriginsFieldProps = {
 
 export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
   const { control, setValue, clearErrors } =
-    useFormContext<UpdateProjectInput>();
-  const openOrigins = useWatch({ control, name: "openOrigins" }) ?? [];
-  const labelId = useId();
+    useFormContext<UpdateProjectOpenOriginsInput>();
+  const openOrigins = useWatch({ control, name: "openOrigins" });
   const descriptionId = useId();
   const groupRef = useRef<HTMLDivElement>(null);
   const ceiling = project.openOriginsCeiling;
   // On Free the stored list is kept but opens nothing until the Plan returns.
   const isSuspended = ceiling === 0;
+  const isEmpty = openOrigins.length === 0;
+  const showsCeiling = Boolean(ceiling) && !isEmpty;
 
   // The list renders once the Project is read, after the browser and the router
-  // looked for the anchor and did not find it.
+  // looked for the anchor and did not find it. Its scroll margin leaves the
+  // section heading in view, above the card or beside it on a wide screen.
   useEffect(() => {
     if (window.location.hash !== `#${ANCHOR_ID}`) return;
     groupRef.current?.scrollIntoView();
@@ -50,25 +54,34 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
     setValue("openOrigins", next, { shouldDirty: true });
   };
 
+  const addButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      // A self-hosted instance has no ceiling.
+      disabled={disabled || (ceiling !== null && openOrigins.length >= ceiling)}
+      onClick={() => replaceList([...openOrigins, ""])}
+    >
+      <PlusIcon />
+      Add origin
+    </Button>
+  );
+
   return (
     <div
       ref={groupRef}
       id={ANCHOR_ID}
       role="group"
-      aria-labelledby={labelId}
-      aria-describedby={descriptionId}
-      className="flex scroll-mt-20 flex-col gap-3"
+      aria-label="Open origins"
+      aria-describedby={showsCeiling ? descriptionId : undefined}
+      className="flex scroll-mt-48 flex-col gap-3 lg:scroll-mt-28"
     >
-      <div className="flex flex-col gap-1">
-        <span id={labelId} className="text-sm leading-none font-medium">
-          Open origins
-        </span>
+      {showsCeiling ? (
         <p id={descriptionId} className="text-sm text-muted-foreground">
-          Allowed origins where anyone can give feedback without a link, such as
-          staging.acme.com or mysite-*.vercel.app.
-          {ceiling ? ` Up to ${ceiling} per project on your plan.` : null}
+          Up to {ceiling} per project on your plan.
         </p>
-      </div>
+      ) : null}
 
       {openOrigins.map((value, index) => (
         <FormField
@@ -116,7 +129,27 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
         />
       ))}
 
-      {isSuspended ? (
+      {isEmpty ? (
+        <OriginsEmpty
+          title="No open origins"
+          description={
+            isSuspended
+              ? "Open origins are available on Pro and Agency."
+              : "Only reviewers with a link can give feedback."
+          }
+          action={
+            isSuspended ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/organization/billing">View plans</Link>
+              </Button>
+            ) : (
+              addButton
+            )
+          }
+        />
+      ) : null}
+
+      {!isEmpty && isSuspended ? (
         <p className="text-sm text-muted-foreground">
           Open origins are available on Pro and Agency.{" "}
           <Link
@@ -126,22 +159,9 @@ export function OpenOriginsField({ disabled, project }: OpenOriginsFieldProps) {
             View plans
           </Link>
         </p>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start"
-          // A self-hosted instance has no ceiling.
-          disabled={
-            disabled || (ceiling !== null && openOrigins.length >= ceiling)
-          }
-          onClick={() => replaceList([...openOrigins, ""])}
-        >
-          <PlusIcon />
-          Add origin
-        </Button>
-      )}
+      ) : null}
+
+      {!isEmpty && !isSuspended ? <div>{addButton}</div> : null}
     </div>
   );
 }

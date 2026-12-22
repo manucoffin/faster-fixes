@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
+import { EXTRA_ORIGINS_CEILING } from "@/app/_domains/project";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import {
   Tabs,
@@ -17,6 +18,8 @@ import { JiraSection } from "./jira/jira-section.client";
 import { LinearSection } from "./linear/linear-section.client";
 import { SlackSection } from "./slack/slack-section.client";
 import { TrelloSection } from "./trello/trello-section.client";
+import { UpdateExtraOriginsForm } from "./update/update-extra-origins-form.client";
+import { UpdateOpenOriginsForm } from "./update/update-open-origins-form.client";
 import { UpdateProjectForm } from "./update/update-project-form.client";
 
 const PROJECT_SETTINGS_TABS = ["general", "integrations"] as const;
@@ -47,11 +50,29 @@ export function ProjectSettingsTabs({ projectId }: ProjectSettingsTabsProps) {
         <div className="flex flex-col gap-12">
           <DashboardSection
             title="Project information"
-            description="Edit the name, the domain and the origins the widget accepts."
+            description="Edit the name and the domain, and turn the widget on or off."
             cardTitle="General settings"
             cardClassName="lg:max-w-lg"
           >
             <UpdateProjectForm projectId={projectId} />
+          </DashboardSection>
+
+          <DashboardSection
+            title="Extra origins"
+            description={`Other environments of this website, such as staging-agency.com or mysite-*.vercel.app. Up to ${EXTRA_ORIGINS_CEILING}.`}
+            cardTitle="Extra origins"
+            cardClassName="lg:max-w-lg"
+          >
+            <UpdateExtraOriginsForm projectId={projectId} />
+          </DashboardSection>
+
+          <DashboardSection
+            title="Open origins"
+            description="Allowed origins where anyone can give feedback without a link, such as staging.acme.com or mysite-*.vercel.app."
+            cardTitle="Open origins"
+            cardClassName="lg:max-w-lg"
+          >
+            <UpdateOpenOriginsForm projectId={projectId} />
           </DashboardSection>
 
           <DashboardSection

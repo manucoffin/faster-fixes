@@ -1,6 +1,6 @@
 "use client";
 
-import type { UpdateProjectInput } from "@/app/(authenticated)/(project)/settings/_services/update-project.schema";
+import type { UpdateProjectExtraOriginsInput } from "@/app/(authenticated)/(project)/settings/_services/update-project-extra-origins.schema";
 import { EXTRA_ORIGINS_CEILING } from "@/app/_domains/project";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -12,8 +12,9 @@ import {
 } from "@workspace/ui/components/form";
 import { Input } from "@workspace/ui/components/input";
 import { PlusIcon, XIcon } from "lucide-react";
-import { useId } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+
+import { OriginsEmpty } from "./origins-empty.client";
 
 type ExtraOriginsFieldProps = {
   disabled: boolean;
@@ -21,10 +22,8 @@ type ExtraOriginsFieldProps = {
 
 export function ExtraOriginsField({ disabled }: ExtraOriginsFieldProps) {
   const { control, setValue, clearErrors } =
-    useFormContext<UpdateProjectInput>();
+    useFormContext<UpdateProjectExtraOriginsInput>();
   const extraOrigins = useWatch({ control, name: "extraOrigins" });
-  const labelId = useId();
-  const descriptionId = useId();
 
   const replaceList = (next: string[]) => {
     // A refusal names an index, which a removal shifts: drop them all rather
@@ -33,25 +32,25 @@ export function ExtraOriginsField({ disabled }: ExtraOriginsFieldProps) {
     setValue("extraOrigins", next, { shouldDirty: true });
   };
 
+  const addButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={disabled || extraOrigins.length >= EXTRA_ORIGINS_CEILING}
+      onClick={() => replaceList([...extraOrigins, ""])}
+    >
+      <PlusIcon />
+      Add origin
+    </Button>
+  );
+
   return (
     <div
       role="group"
-      aria-labelledby={labelId}
-      aria-describedby={descriptionId}
+      aria-label="Extra origins"
       className="flex flex-col gap-3"
     >
-      <div className="flex flex-col gap-1">
-        <span id={labelId} className="text-sm leading-none font-medium">
-          Extra origins
-        </span>
-        {/* A plain paragraph: FormDescription needs a FormField, and this one
-            describes the whole list. */}
-        <p id={descriptionId} className="text-sm text-muted-foreground">
-          Other environments of this website, such as staging-agency.com or
-          mysite-*.vercel.app. Up to {EXTRA_ORIGINS_CEILING}.
-        </p>
-      </div>
-
       {extraOrigins.map((_, index) => (
         <FormField
           // Inputs are controlled, so an index key keeps each value in place.
@@ -90,17 +89,15 @@ export function ExtraOriginsField({ disabled }: ExtraOriginsFieldProps) {
         />
       ))}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={disabled || extraOrigins.length >= EXTRA_ORIGINS_CEILING}
-        onClick={() => replaceList([...extraOrigins, ""])}
-      >
-        <PlusIcon />
-        Add origin
-      </Button>
+      {extraOrigins.length === 0 ? (
+        <OriginsEmpty
+          title="No extra origins"
+          description="The widget answers on the domain, its subdomains and localhost only."
+          action={addButton}
+        />
+      ) : (
+        <div>{addButton}</div>
+      )}
     </div>
   );
 }
