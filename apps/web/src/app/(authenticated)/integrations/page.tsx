@@ -3,7 +3,6 @@ import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
 import { TrelloIcon } from "@workspace/ui/components/icons/trello-icon";
-import { DashboardSectionGroup } from "@/app/(authenticated)/_features/dashboard/dashboard-section-group";
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
 import { DashboardPageContent } from "@/app/_components/dashboard/dashboard-page-content";
 import { GitHubIntegrationSection } from "./_features/github/github-integration-section.client";
@@ -23,88 +22,76 @@ export default async function IntegrationsPage({
     <DashboardPageContent
       breadcrumbs={[{ label: "Organization" }, { label: "Integrations" }]}
     >
-      <div className="flex flex-col gap-16">
-        <DashboardSectionGroup
-          title="Issue trackers"
-          description="Mirror feedback as issues and keep their status in sync."
+      <div className="flex flex-col gap-12">
+        <DashboardSection
+          title={
+            <span className="flex items-center gap-2.5">
+              <GithubIcon className="size-6 shrink-0" />
+              GitHub
+            </span>
+          }
+          description="Connect your GitHub account to automatically create issues from feedback."
+          cardTitle="GitHub integration"
+          cardClassName="lg:max-w-lg"
         >
-          <DashboardSection
-            title={
-              <span className="flex items-center gap-2.5">
-                <GithubIcon className="size-6 shrink-0" />
-                GitHub
-              </span>
-            }
-            description="Connect your GitHub account to automatically create issues from feedback."
-            cardTitle="GitHub integration"
-            cardClassName="lg:max-w-lg"
-          >
-            <GitHubIntegrationSection />
-          </DashboardSection>
+          <GitHubIntegrationSection />
+        </DashboardSection>
 
-          <DashboardSection
-            title={
-              <span className="flex items-center gap-2.5">
-                <LinearIcon colored className="size-6 shrink-0" />
-                Linear
-              </span>
-            }
-            description="Connect your Linear workspace to mirror feedback into Linear as issues."
-            cardTitle="Linear integration"
-            cardClassName="lg:max-w-lg"
-          >
-            <LinearIntegrationSection />
-          </DashboardSection>
-
-          <DashboardSection
-            title={
-              <span className="flex items-center gap-2.5">
-                <JiraIcon colored className="size-6 shrink-0" />
-                Jira
-              </span>
-            }
-            description="Connect your Jira Cloud site to mirror feedback into Jira as issues."
-            cardTitle="Jira integration"
-            cardClassName="lg:max-w-lg"
-          >
-            <JiraIntegrationSection />
-          </DashboardSection>
-
-          <DashboardSection
-            title={
-              <span className="flex items-center gap-2.5">
-                <TrelloIcon colored className="size-6 shrink-0" />
-                Trello
-              </span>
-            }
-            description="Connect your Trello account to mirror feedback into Trello as cards."
-            cardTitle="Trello integration"
-            cardClassName="lg:max-w-lg"
-          >
-            <TrelloIntegrationSection
-              consentCancelled={trello === "cancelled"}
-            />
-          </DashboardSection>
-        </DashboardSectionGroup>
-
-        <DashboardSectionGroup
-          title="Notifications"
-          description="Announce new feedback in a channel."
+        <DashboardSection
+          title={
+            <span className="flex items-center gap-2.5">
+              <LinearIcon colored className="size-6 shrink-0" />
+              Linear
+            </span>
+          }
+          description="Connect your Linear workspace to mirror feedback into Linear as issues."
+          cardTitle="Linear integration"
+          cardClassName="lg:max-w-lg"
         >
-          <DashboardSection
-            title={
-              <span className="flex items-center gap-2.5">
-                <SlackIcon colored className="size-6 shrink-0" />
-                Slack
-              </span>
-            }
-            description="Connect your Slack workspace to get a message when new feedback arrives."
-            cardTitle="Slack integration"
-            cardClassName="lg:max-w-lg"
-          >
-            <SlackIntegrationSection />
-          </DashboardSection>
-        </DashboardSectionGroup>
+          <LinearIntegrationSection />
+        </DashboardSection>
+
+        <DashboardSection
+          title={
+            <span className="flex items-center gap-2.5">
+              <JiraIcon colored className="size-6 shrink-0" />
+              Jira
+            </span>
+          }
+          description="Connect your Jira Cloud site to mirror feedback into Jira as issues."
+          cardTitle="Jira integration"
+          cardClassName="lg:max-w-lg"
+        >
+          <JiraIntegrationSection />
+        </DashboardSection>
+
+        <DashboardSection
+          title={
+            <span className="flex items-center gap-2.5">
+              <TrelloIcon colored className="size-6 shrink-0" />
+              Trello
+            </span>
+          }
+          description="Connect your Trello account to mirror feedback into Trello as cards."
+          cardTitle="Trello integration"
+          cardClassName="lg:max-w-lg"
+        >
+          <TrelloIntegrationSection consentCancelled={trello === "cancelled"} />
+        </DashboardSection>
+
+        <DashboardSection
+          title={
+            <span className="flex items-center gap-2.5">
+              <SlackIcon colored className="size-6 shrink-0" />
+              Slack
+            </span>
+          }
+          description="Connect your Slack workspace to get a message when new feedback arrives."
+          cardTitle="Slack integration"
+          cardClassName="lg:max-w-lg"
+        >
+          <SlackIntegrationSection />
+        </DashboardSection>
       </div>
     </DashboardPageContent>
   );

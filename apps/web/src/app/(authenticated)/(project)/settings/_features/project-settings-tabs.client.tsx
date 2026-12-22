@@ -1,7 +1,6 @@
 "use client";
 
 import { DashboardSection } from "@/app/(authenticated)/_features/dashboard/dashboard-section";
-import { DashboardSectionGroup } from "@/app/(authenticated)/_features/dashboard/dashboard-section-group";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import {
   Tabs,
@@ -86,61 +85,51 @@ export function ProjectSettingsTabs({ projectId }: ProjectSettingsTabsProps) {
       </TabsContent>
 
       <TabsContent value="integrations" className="mt-6">
-        <div className="flex flex-col gap-16">
-          <DashboardSectionGroup
-            title="Issue trackers"
-            description="Mirror feedback as issues and keep their status in sync."
+        <div className="flex flex-col gap-12">
+          <DashboardSection
+            title="GitHub"
+            description="Link a GitHub repository to automatically create issues from feedback."
+            cardTitle="GitHub integration"
+            cardClassName="lg:max-w-lg"
           >
-            <DashboardSection
-              title="GitHub"
-              description="Link a GitHub repository to automatically create issues from feedback."
-              cardTitle="GitHub integration"
-              cardClassName="lg:max-w-lg"
-            >
-              <GitHubSection projectId={projectId} />
-            </DashboardSection>
+            <GitHubSection projectId={projectId} />
+          </DashboardSection>
 
-            <DashboardSection
-              title="Linear"
-              description="Link a Linear team to mirror feedback into Linear as issues."
-              cardTitle="Linear integration"
-              cardClassName="lg:max-w-lg"
-            >
-              <LinearSection projectId={projectId} />
-            </DashboardSection>
-
-            <DashboardSection
-              title="Jira"
-              description="Link a Jira project to mirror feedback into Jira as issues."
-              cardTitle="Jira integration"
-              cardClassName="lg:max-w-lg"
-            >
-              <JiraSection projectId={projectId} />
-            </DashboardSection>
-
-            <DashboardSection
-              title="Trello"
-              description="Link a Trello board to mirror feedback into Trello as cards."
-              cardTitle="Trello integration"
-              cardClassName="lg:max-w-lg"
-            >
-              <TrelloSection projectId={projectId} />
-            </DashboardSection>
-          </DashboardSectionGroup>
-
-          <DashboardSectionGroup
-            title="Notifications"
-            description="Announce new feedback in a channel."
+          <DashboardSection
+            title="Linear"
+            description="Link a Linear team to mirror feedback into Linear as issues."
+            cardTitle="Linear integration"
+            cardClassName="lg:max-w-lg"
           >
-            <DashboardSection
-              title="Slack"
-              description="Post a message to a channel when new feedback arrives."
-              cardTitle="Slack integration"
-              cardClassName="lg:max-w-lg"
-            >
-              <SlackSection projectId={projectId} />
-            </DashboardSection>
-          </DashboardSectionGroup>
+            <LinearSection projectId={projectId} />
+          </DashboardSection>
+
+          <DashboardSection
+            title="Jira"
+            description="Link a Jira project to mirror feedback into Jira as issues."
+            cardTitle="Jira integration"
+            cardClassName="lg:max-w-lg"
+          >
+            <JiraSection projectId={projectId} />
+          </DashboardSection>
+
+          <DashboardSection
+            title="Trello"
+            description="Link a Trello board to mirror feedback into Trello as cards."
+            cardTitle="Trello integration"
+            cardClassName="lg:max-w-lg"
+          >
+            <TrelloSection projectId={projectId} />
+          </DashboardSection>
+
+          <DashboardSection
+            title="Slack"
+            description="Post a message to a channel when new feedback arrives."
+            cardTitle="Slack integration"
+            cardClassName="lg:max-w-lg"
+          >
+            <SlackSection projectId={projectId} />
+          </DashboardSection>
         </div>
       </TabsContent>
     </Tabs>
