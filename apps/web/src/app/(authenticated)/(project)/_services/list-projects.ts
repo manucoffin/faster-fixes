@@ -28,7 +28,6 @@ export async function listProjects(
     id: p.id,
     name: p.name,
     domain: p.domain,
-    apiKeyLastFour: p.apiKeyLastFour,
     createdAt: p.createdAt,
     feedbackCount: p._count.feedback,
   }));

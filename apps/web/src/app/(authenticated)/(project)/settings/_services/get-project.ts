@@ -45,7 +45,6 @@ export async function getProject(
     ),
     openOriginsCeiling,
     sharedReview: project.sharedReview,
-    apiKeyLastFour: project.apiKeyLastFour,
     createdAt: project.createdAt,
     widgetConfig: project.widgetConfig
       ? {

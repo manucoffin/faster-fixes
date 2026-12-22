@@ -47,8 +47,6 @@ import { deleteWebhookEventSnapshots } from "@/app/_domains/webhooks/_services/d
 import { DeleteProjectSchema } from "./settings/_services/delete-project.schema";
 import { getProject } from "./settings/_services/get-project";
 import { GetProjectSchema } from "./settings/_services/get-project.schema";
-import { regenerateApiKey } from "./settings/_services/regenerate-api-key";
-import { RegenerateApiKeySchema } from "./settings/_services/regenerate-api-key.schema";
 import { updateProject } from "@/app/_domains/project/_services/update-project";
 import { UpdateProjectSchema } from "./settings/_services/update-project.schema";
 import { getProjectGitHubLink } from "./settings/_services/get-project-github-link";
@@ -229,16 +227,6 @@ export const projectsRouter = router({
         },
         { deleteWebhookSnapshots: deleteWebhookEventSnapshots },
       ),
-    ),
-  // The key names the API key, not the Project the router already carries, so
-  // it keeps the full service name.
-  regenerateApiKey: protectedProcedure
-    .input(RegenerateApiKeySchema)
-    .mutation(({ input, ctx }) =>
-      regenerateApiKey({
-        projectId: input.projectId,
-        userId: ctx.session.user.id,
-      }),
     ),
   reviewer: router({
     list: protectedProcedure

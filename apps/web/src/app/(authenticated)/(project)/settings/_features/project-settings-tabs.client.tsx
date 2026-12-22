@@ -11,7 +11,6 @@ import {
 import { AlertTriangleIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
-import { ApiKeyMigrationNotice } from "./api-key-migration-notice.client";
 import { DeleteProjectButton } from "./delete/delete-project-button.client";
 import { GitHubSection } from "./github/github-section.client";
 import { JiraSection } from "./jira/jira-section.client";
@@ -53,15 +52,6 @@ export function ProjectSettingsTabs({ projectId }: ProjectSettingsTabsProps) {
             cardClassName="lg:max-w-lg"
           >
             <UpdateProjectForm projectId={projectId} />
-          </DashboardSection>
-
-          <DashboardSection
-            title="API key"
-            description="API keys are deprecated. The widget now authenticates with your Project ID."
-            cardTitle="API key (deprecated)"
-            cardClassName="lg:max-w-lg"
-          >
-            <ApiKeyMigrationNotice projectId={projectId} />
           </DashboardSection>
 
           <DashboardSection

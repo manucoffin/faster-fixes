@@ -79,7 +79,6 @@ describe("getProject", () => {
       outsideOpenOrigins: ["beta.other.test"],
       openOriginsCeiling: 3,
       sharedReview: false,
-      apiKeyLastFour: "1234",
       createdAt,
       widgetConfig: { enabled: true },
     });
