@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3
+
+### Patch Changes
+
+- Updated dependencies [[`a4791fc`](https://github.com/manucoffin/faster-fixes/commit/a4791fc046b895ba1aab70053f24e717a948144e)]:
+  - @fasterfixes/widget@1.7.1
+
 ## 1.2.2
 
 ### Patch Changes
