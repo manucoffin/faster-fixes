@@ -112,6 +112,15 @@ describe("countMutations", () => {
     expect(countMutations(scroll)).toBe(0);
     expect(countMutations(meta)).toBe(0);
   });
+
+  it("counts nothing for a CSS rule added to a style sheet", () => {
+    const styleSheetRule = {
+      type: 3,
+      timestamp: 0,
+      data: { source: 8, id: 1, adds: [{ rule: ".a { color: red }" }] },
+    } as unknown as eventWithTime;
+    expect(countMutations(styleSheetRule)).toBe(0);
+  });
 });
 
 describe("markPageSessions", () => {

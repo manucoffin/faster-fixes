@@ -10,7 +10,7 @@ export const metadata = {
 
 # Privacy policy
 
-**Last updated: December 21, 2026**
+**Last updated: December 24, 2026**
 
 This Privacy Policy describes how FasterFixes ("we", "us", "our") collects, uses, and protects your personal data when you use our website and services.
 
@@ -36,11 +36,22 @@ When end-users submit feedback through the FasterFixes widget embedded on your w
 - When the end-user makes a narrated recording: the page content and their interactions while they record, their voice, and the transcript of their voice, for up to five minutes per narrated recording
 - The page URL
 - Browser and device metadata (user agent, screen resolution, operating system)
+- The recent messages of the browser console, as the page wrote them
+- The recent network requests of the page: their method, address, status and duration, never what they contain. The values of sensitive address parameters, such as tokens and passwords, are removed before anything is sent
+- The custom information your website chooses to attach, such as a user ID
 - Timestamp
+
+You can turn off the capture of console messages and network requests in the settings of the widget on your website.
 
 ### Payment data
 
 When you subscribe to a paid plan, payment processing is handled by Stripe. We do not store credit card numbers or full payment details on our servers. Stripe may collect billing information in accordance with their own privacy policy.
+
+### AI agent connections and API tokens
+
+When you connect an AI agent or another client to our MCP server by signing in, we store the name of the client, the organization and the permissions you chose, and when the connection was created and last used. When an API token is created, we store its name, its permissions, a hash of the token with its last four characters, who created it, and when it was last used.
+
+The changes made through a connection or a token are recorded in the activity of your organization, with the name of the client or the token.
 
 ### Usage data
 
@@ -59,6 +70,8 @@ This section is for people a FasterFixes customer invited to give feedback on on
 ### Why
 
 To show your feedback to the customer that invited you, to send you the link that opens the feedback widget, to confirm an email address you gave, and to tell you when the customer's team replies to your feedback or resolves it. We send these emails on the customer's behalf.
+
+The customer's team may read and answer your feedback with an AI agent it connects to its account, as described under "AI agents you connect" below.
 
 ### For how long
 
@@ -89,6 +102,22 @@ We use your data to:
 
 We do not sell your personal data. We do not use your data for advertising.
 
+## AI agents you connect
+
+Our MCP server and our API let you connect an AI agent, or another client, to your organization. No agent has access until a member of your organization signs in from it or gives it an API token.
+
+A connected agent can read, within the permissions you give it:
+
+- The feedback of the projects it can reach, with its screenshot, page and browser details, console and network history, custom information, recording timeline, transcript and attachments
+- The replies and internal notes under that feedback
+- The names and email addresses of Reviewers, and the names of the members of your organization
+
+With the matching permissions, it can also change feedback, write replies and internal notes, and manage projects and Reviewers.
+
+We send this data to the client you connected, at its request. That client, and the AI provider behind it, are chosen by you and not by us: they handle the data under their own terms and privacy policy. Check them before you connect an agent to a project that holds personal data.
+
+You can end a connection or revoke a token at any time from the API keys page of your dashboard. The next call is then refused. Data the client has already received stays with it.
+
 ## Third-party services
 
 We use the following third-party services that may process personal data on our behalf:
@@ -117,6 +146,8 @@ Your data is stored on servers located in the European Union (Frankfurt, Germany
 We retain your personal data for as long as your account is active or as needed to provide the service. If you delete your account, we will delete your personal data within 30 days, except where retention is required by law.
 
 Feedback data associated with a project is retained for as long as the project exists on the platform.
+
+A connection to our MCP server ends after 30 days without use, when you end it, or when you leave the organization, and is then deleted. The activity it left in your organization keeps the name of the client.
 
 A narrated recording, its audio and its transcript are retained for as long as the feedback they belong to. The team that owns the project can remove them at any time, and an end-user who wants theirs removed can ask that team.
 

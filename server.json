@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.faster-fixes/mcp",
+  "title": "Faster Fixes",
+  "description": "Read, fix and resolve the feedback clients leave on your website, from your coding agent.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.faster-fixes.com/integrations/mcp",
+  "repository": {
+    "url": "https://github.com/manucoffin/faster-fixes",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://www.faster-fixes.com/logo.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.faster-fixes.com/api/mcp"
+    }
+  ]
+}

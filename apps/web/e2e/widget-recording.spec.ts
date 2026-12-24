@@ -434,6 +434,60 @@ for (const embed of EMBEDS) {
       expect(recording.json).toContain("After the route change");
     });
 
+    test("leaves the page's CSS rule insertions as they are, and records them", async ({
+      page,
+    }) => {
+      const api = await stubWidgetApi(page);
+      await page.goto(embed.path);
+      await waitForRecorder(page);
+
+      const outcome = await page.evaluate(async () => {
+        const style = document.createElement("style");
+        style.textContent = "@media all { .e2e-nested { color: red } }";
+        document.head.appendChild(style);
+        // The recorder reports a rule only once it knows the style element.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const sheet = style.sheet;
+        const media = sheet?.cssRules[0];
+        if (!sheet || !(media instanceof CSSMediaRule)) return null;
+
+        const index = sheet.insertRule(".e2e-inserted { color: red }", 1);
+        media.insertRule(".e2e-inserted-nested { color: red }", 1);
+        // CSS-in-JS libraries count their rules by whether this throws.
+        let refusal: unknown;
+        try {
+          sheet.insertRule("%", 0);
+        } catch (error) {
+          refusal = error;
+        }
+        return {
+          index,
+          rules: sheet.cssRules.length,
+          nestedRules: media.cssRules.length,
+          refusal: refusal instanceof DOMException ? refusal.name : null,
+        };
+      });
+      expect(outcome).toEqual({
+        index: 1,
+        rules: 2,
+        nestedRules: 2,
+        refusal: "SyntaxError",
+      });
+
+      await select(page);
+      await submit(page, "The menu has no style");
+
+      await expect
+        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
+        .toHaveLength(1);
+      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
+      const { json } = readUploadedRecording(
+        upload ?? { headers: {}, body: null },
+      );
+      expect(json).toContain(".e2e-inserted { color: red }");
+      expect(json).toContain(".e2e-inserted-nested { color: red }");
+    });
+
     test("takes no snapshot while the tab is hidden", async ({ page }) => {
       await page.clock.install();
       const api = await stubWidgetApi(page);
