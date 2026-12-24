@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+### Patch Changes
+
+- [#991](https://github.com/manucoffin/faster-fixes/pull/991) [`a4791fc`](https://github.com/manucoffin/faster-fixes/commit/a4791fc046b895ba1aab70053f24e717a948144e) Thanks [@manucoffin](https://github.com/manucoffin)! - Fix the automatic Recording dropping the CSS rules a page inserts with `CSSStyleSheet.insertRule`. On a site using styled-components, Emotion or another CSS-in-JS library, a component that rendered for the first time after the Recording started had no style. The rules now reach the page and the Recording, and an invalid rule throws its `SyntaxError` to the page again. If you turned off `insertRule` injection in your library or set `captureRecording` to `false` to work around this, you can revert it.
+
 ## 1.7.0
 
 ### Minor Changes
