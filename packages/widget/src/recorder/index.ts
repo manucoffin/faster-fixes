@@ -86,11 +86,17 @@ export function startRecording(): PageRecording {
     });
     const stopRecord = record({
       emit: (emitted) => {
-        // The stop and discard clicks, among others, name the Widget.
-        const event = withoutWidgetTargets(emitted, isPageNode);
-        if (!event) return;
-        if (narratedSink) narratedSink(event);
-        else if (!suspended) buffer.add(event);
+        // rrweb emits from inside the page's own calls, `insertRule` among
+        // them, before it runs them: an error here would cancel the call.
+        try {
+          // The stop and discard clicks, among others, name the Widget.
+          const event = withoutWidgetTargets(emitted, isPageNode);
+          if (!event) return;
+          if (narratedSink) narratedSink(event);
+          else if (!suspended) buffer.add(event);
+        } catch {
+          // The Recording misses one event.
+        }
       },
       sampling: {
         mousemove: MOUSEMOVE_SAMPLE_MS,
@@ -107,7 +113,9 @@ export function startRecording(): PageRecording {
       inlineImages: false,
       collectFonts: false,
       // Returning true swallows the error, so the host's console stays clean.
-      errorHandler: () => true,
+      // A DOMException is the browser refusing the page's own call, such as an
+      // invalid rule given to `insertRule`: the page must still catch it.
+      errorHandler: (error) => !(error instanceof DOMException),
     });
     if (!stopRecord) return idle;
     // A hidden tab takes no periodic snapshot; the next tick once visible does.
