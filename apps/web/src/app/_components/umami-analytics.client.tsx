@@ -4,7 +4,7 @@ import {
   redactUmamiPayload,
   type UmamiPayload,
 } from "@/utils/analytics/redact-umami-payload";
-import { useConsentManager } from "@c15t/nextjs";
+import { useConsent } from "@c15t/nextjs";
 import Script from "next/script";
 import { useEffect } from "react";
 
@@ -21,8 +21,7 @@ type UmamiAnalyticsProps = {
 };
 
 export function UmamiAnalytics({ scriptUrl, websiteId }: UmamiAnalyticsProps) {
-  const { has } = useConsentManager();
-  const hasConsent = has("measurement");
+  const hasConsent = useConsent("measurement");
 
   // The script stays on the page once loaded, so withdrawn consent is applied to each send.
   useEffect(() => {
