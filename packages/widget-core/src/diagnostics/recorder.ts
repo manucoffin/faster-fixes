@@ -273,8 +273,13 @@ function serializeArg(value: unknown): string {
   if (value === undefined) return "undefined";
   if (value instanceof Error) return `${value.name}: ${value.message}`;
   if (typeof value === "function") return "[Function]";
-  if (typeof value !== "object") {
-    return String(value as number | boolean | bigint | symbol);
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint" ||
+    typeof value === "symbol"
+  ) {
+    return String(value);
   }
 
   try {
