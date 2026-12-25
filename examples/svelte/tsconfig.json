@@ -1,9 +1,8 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
     "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "skipLibCheck": true,
-    "moduleResolution": "Bundler"
-  }
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["src", "vite.config.ts"]
 }

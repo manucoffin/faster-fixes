@@ -30,10 +30,6 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
-          # SvelteKit's denial of service on a remote functions `form`, fixed in 3.1.1 only.
-          # Kit 2 is here for the Svelte example, which has no remote function, and every
-          # patch of it counts as a new vulnerable version. Drop with the move to Kit 3.
-          allow-ghsas: GHSA-3r8g-jcqq-3p5j
 
   packages:
     name: Publishable packages

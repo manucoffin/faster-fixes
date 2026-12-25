@@ -122,7 +122,7 @@ export default defineConfig({
     },
     {
       // Server rendering stays on, so the suite covers the Embed's server path.
-      // `$env/dynamic/public` reads the process env, which wins over any
+      // `$app/env/public` reads the process env, which wins over any
       // `.env.local` in the example.
       command: "pnpm --filter @workspace/example-svelte exec vite dev",
       url: SVELTE_EXAMPLE_ORIGIN,

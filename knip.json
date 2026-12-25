@@ -17,6 +17,9 @@
       "ignoreBinaries": ["portless", "stripe"],
       "ignoreDependencies": ["@tailwindcss/postcss", "tailwindcss"]
     },
+    "examples/svelte": {
+      "entry": ["src/env.ts"]
+    },
     "packages/database": {
       "ignoreDependencies": ["@prisma/client"]
     },
