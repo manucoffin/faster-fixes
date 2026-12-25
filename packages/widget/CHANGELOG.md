@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.7.1
+
+### Patch Changes
+
+- [#991](https://github.com/manucoffin/faster-fixes/pull/991) [`a4791fc`](https://github.com/manucoffin/faster-fixes/commit/a4791fc046b895ba1aab70053f24e717a948144e) Thanks [@manucoffin](https://github.com/manucoffin)! - Fix the automatic Recording dropping the CSS rules a page inserts with `CSSStyleSheet.insertRule`. On a site using styled-components, Emotion or another CSS-in-JS library, a component that rendered for the first time after the Recording started had no style. The rules now reach the page and the Recording, and an invalid rule throws its `SyntaxError` to the page again. If you turned off `insertRule` injection in your library or set `captureRecording` to `false` to work around this, you can revert it.
+
+## 1.7.0
+
+### Minor Changes
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`2836f01`](https://github.com/manucoffin/faster-fixes/commit/2836f01118d95f866133470d6cd091ae7957c706) Thanks [@manucoffin](https://github.com/manucoffin)! - Add Attachments: a Reviewer adds up to five files to a Feedback from a paperclip in the comment form, such as a brief, a logo, an export or a photo taken on a phone. Images, PDF, text, CSV, JSON and Word, Excel and PowerPoint documents are accepted, 4 MB each; an image above 4 MB is resized to fit, a GIF never. Each file uploads as soon as it is picked, and Submit waits for the uploads. The Pin lists the Attachments of a Feedback under its Description, a click downloads the file, and the Reviewer removes one by editing their own Feedback. See https://faster-fixes.com/docs/widget/attachments.
+
+  It needs no code change: the paperclip shows when the server announces Attachments. On a self-hosted instance, update the server before the Widget. A server older than the feature does not announce them, so an upgraded Widget shows no paperclip until the server is updated.
+
+  The picker's rules, the comment form's chips, the uploads and the resizing live in a file of their own, loaded the first time a Reviewer uses the paperclip: `dist/attachments.iife.js` from the CDN for the script embed, at the Widget's version, and a separate chunk of your bundle for the framework packages. A Content Security Policy that allows the CDN host or uses a nonce covers it, as it covers the recorder file.
+
+  New `attach*` and `attachment*` label keys set the text of the paperclip, the chips and the lines under them, and `removeAttachment` also names the remove control in the Pin. If you pass `labels`, translate them: see https://faster-fixes.com/docs/widget/customization#attachment-labels.
+
+  `@fasterfixes/core` adds `uploadAttachment` to `FasterFixesClient`, as an optional method of `FeedbackClient` so an injected client written before this release keeps working and shows no paperclip, the `FeedbackAttachment`, `AttachmentUpload` and `AttachmentContentType` types, the closed list and caps (`ATTACHMENT_EXTENSIONS_BY_TYPE`, `ATTACHMENT_PICKER_ACCEPT`, `ATTACHMENTS_PER_PARENT`, `WIDGET_ATTACHMENT_MAX_SIZE`, `getAttachmentContentType`), the optional `attachmentsOffered` on `WidgetConfig`, `attachments` on `FeedbackItem` and on `CreateFeedbackData`, and `removeAttachments` on `UpdateFeedbackData`. `@fasterfixes/react`, `@fasterfixes/vue`, `@fasterfixes/angular` and `@fasterfixes/svelte` need no change and pick it up with the Widget.
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`dc6fd53`](https://github.com/manucoffin/faster-fixes/commit/dc6fd53366f4af4f83d100e87e82cdea11473949) Thanks [@manucoffin](https://github.com/manucoffin)! - Add the conversation in the Widget: a Pin of the Reviewer's own Feedback, or its row in the list, opens a panel docked on the Widget's side with the Status, the Feedback and its Attachments, the Replies of the team in Markdown, oldest first, and a reply field that takes up to five files. The page stays usable beside it. Edit and Delete of the Feedback move into the panel, and another Reviewer's Feedback keeps the compact popover, now without Edit and Delete. The Feedback page's "Open on the site" link carries `ff_feedback`, which the Widget reads, removes from the URL and opens. See https://faster-fixes.com/docs/widget/conversation.
+
+  It needs no code change: the panel shows when the server announces it. On a self-hosted instance, update the server before the Widget. A server older than the feature does not announce it, so an upgraded Widget keeps today's popover, Edit and Delete included, until the server is updated.
+
+  The panel, its styles, the Markdown parser and the full-size image view live in a file of their own, loaded the first time a Reviewer opens the panel: `dist/conversation.iife.js` from the CDN for the script embed, at the Widget's version, and a separate chunk of your bundle for the framework packages. A Content Security Policy that allows the CDN host or uses a nonce covers it, as it covers the recorder file. When it cannot be loaded, the Reviewer's own Feedback opens the popover. Pictures of Attachments in the panel come from the storage host: allow it in `img-src`, or the panel shows the file's extension instead.
+
+  New label keys set the panel's text: `conversationTitle`, `statusNew`, `statusInProgress`, `statusResolved`, `statusArchived`, `repliesTitle`, `noReplies`, `repliesLoading`, `repliesFailed`, `replyTime`, `replyPlaceholder`, `sendReply`, `replyFailed`, `openAttachmentImage`, `downloadAttachment` and `feedbackUnavailable`. If you pass `labels`, translate them: see https://faster-fixes.com/docs/widget/customization#conversation-labels.
+
+  `@fasterfixes/core` adds `getReplies` and `createReply` to `FasterFixesClient`, as optional methods of `FeedbackClient` so an injected client written before this release keeps working and offers no conversation, the `Reply`, `ReplyAuthor`, `ReplyListResponse` and `CreateReplyData` types, `own` on `FeedbackItem`, the optional `conversationOffered` on `WidgetConfig`, `URL_PARAM_FEEDBACK`, `REPLY_BODY_MAX_LENGTH`, and the `readUrlParam` and `withoutUrlParams` helpers. `@fasterfixes/react`, `@fasterfixes/vue`, `@fasterfixes/angular` and `@fasterfixes/svelte` need no change and pick it up with the Widget.
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`8c309d4`](https://github.com/manucoffin/faster-fixes/commit/8c309d4035057f04bf710b0b9617afb17cb65d7b) Thanks [@manucoffin](https://github.com/manucoffin)! - Add Open origins: on an origin a Member opened in the Project settings, the Widget shows to every visitor, without a Reviewer link. The visitor gives their name in the comment form of their first Feedback, or on the card of a narrated Recording, and becomes a Reviewer recognised afterwards by their browser. Attachments, the narrated Recording, the conversation and the automatic Recording work as for any Reviewer. See https://faster-fixes.com/docs/concepts/open-origins.
+
+  The Widget now sends one request per page load for a visitor without a Reviewer token, `GET /api/v1/widget/visitor`, whether or not anything is open: the setting lives in the dashboard, so the Widget has to ask. It needs no preflight, counts against no limit, and a closed answer may be kept by the browser for five minutes. Until the origin is known to be open, the Widget loads no other file and writes nothing to the browser. A browser that holds the token of a deactivated Reviewer, or a token the origin does not accept, now gets no Widget, where it used to show one whose every request was refused.
+
+  On a self-hosted instance, update the server before the Widget. An older server answers the new request with `404`, and the Widget then shows nothing, as before.
+
+  New label keys set the visitor's text: `visitorName`, `visibleToEveryone`, `visibleToTeam` and `openFeedbackRefused`. If you pass `labels`, translate them: see https://faster-fixes.com/docs/widget/customization#labels.
+
+  `@fasterfixes/core` adds `getVisitorAccess` and `createReviewer` to `FasterFixesClient`, as optional methods of `FeedbackClient` so an injected client written before this release keeps working and shows no Widget to a browser without a token, lets `getFeedback` be called without a token, adds the optional `openOrigin`, `sharedReview` and `reviewer` on `WidgetConfig`, and the `VisitorAccess`, `CreateReviewerResponse` and `ReviewerTokenStatus` types. `@fasterfixes/react`, `@fasterfixes/vue`, `@fasterfixes/angular` and `@fasterfixes/svelte` need no change and pick it up with the Widget.
+
+### Patch Changes
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`6126076`](https://github.com/manucoffin/faster-fixes/commit/6126076ee5d73c39649c761b06ac06399ecb96af) Thanks [@manucoffin](https://github.com/manucoffin)! - Fix the Widget not starting when the browser blocks site data. Reading the Reviewer token threw on `localStorage`, so neither an invited Reviewer nor a visitor of an Open origin got a Widget, and the token stayed in the URL. The Widget now starts, and the Reviewer is recognised for as long as the page is open.
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`51acc6f`](https://github.com/manucoffin/faster-fixes/commit/51acc6f2d01c1a3403bc17b640d1f8fb65b4222c) Thanks [@manucoffin](https://github.com/manucoffin)! - Fix four cases of the conversation panel. A Reply to a Feedback that is gone closes the panel and shows "This feedback is no longer available." instead of asking to try again. When the Replies could not be loaded, the line that says so and its Retry stay after the Reviewer sends a Reply. The reply field and "Send reply" stay above the on-screen keyboard with up to five files attached: the files scroll. The files of a Reply can no longer be removed while it is being sent.
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`4882afc`](https://github.com/manucoffin/faster-fixes/commit/4882afca21886ab4eb421623822f4087596445ec) Thanks [@manucoffin](https://github.com/manucoffin)! - A Feedback whose element is no longer on the page, so its Pin is hidden, now opens its popover beside the list, from its row or from an "Open on the site" link. It used to open at the top-left corner of the page, anchored to the hidden Pin.
+
+- [#989](https://github.com/manucoffin/faster-fixes/pull/989) [`a2d4430`](https://github.com/manucoffin/faster-fixes/commit/a2d4430acfc25e497b459b2e3d5e2eaa1c4fef43) Thanks [@manucoffin](https://github.com/manucoffin)! - On a page that enforces Trusted Types with no policy for script URLs, the files the script tag loads on demand (the recorder, Attachments, the conversation panel) now count as unavailable instead of throwing an unhandled rejection. A click on the Reviewer's own Pin opens the popover with Edit and Delete, where it used to open nothing. To get those files under Trusted Types, add a policy that allows the jsDelivr URLs of `@fasterfixes/widget`, or self-host them. See https://faster-fixes.com/docs/widget/content-security-policy.
+- Updated dependencies [[`2836f01`](https://github.com/manucoffin/faster-fixes/commit/2836f01118d95f866133470d6cd091ae7957c706), [`6126076`](https://github.com/manucoffin/faster-fixes/commit/6126076ee5d73c39649c761b06ac06399ecb96af), [`dc6fd53`](https://github.com/manucoffin/faster-fixes/commit/dc6fd53366f4af4f83d100e87e82cdea11473949), [`8c309d4`](https://github.com/manucoffin/faster-fixes/commit/8c309d4035057f04bf710b0b9617afb17cb65d7b)]:
+  - @fasterfixes/core@0.7.0
+
 ## 1.6.1
 
 ### Patch Changes
