@@ -17,29 +17,31 @@ jobs:
     name: Version or publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # changesets needs the full history to compute which packages changed since main
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # No registry-url: with it, setup-node writes an .npmrc that reads an unset NODE_AUTH_TOKEN,
       # and an auth line, even empty, stops npm from attempting the OIDC exchange.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
-      # pnpm 10 delegates publish to the npm CLI, and trusted publishing needs npm >= 11.5.1.
-      # Node 22 still bundles npm 10. Pinned to a major rather than `latest`: the npm 12 release
-      # changed the `npm info --json` shape and crashed `changeset publish` until changesets 3.0.3.
+      # Left from pnpm 10, which delegated publish to the npm CLI: trusted publishing needs
+      # npm >= 11.5.1 and Node 22 bundles npm 10. pnpm 12 publishes on its own, so this step
+      # can go once a release has succeeded under it. Pinned to a major rather than `latest`:
+      # the npm 12 release changed the `npm info --json` shape and crashed `changeset publish`
+      # until changesets 3.0.3.
       - run: npm install -g npm@11
 
       - run: pnpm install --frozen-lockfile
 
       # Provenance is attached automatically under trusted publishing; no flag or token needed.
       - name: Version packages or publish to npm
-        uses: changesets/action@v2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm version-packages
           publish-script: pnpm release

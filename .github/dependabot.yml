@@ -1,0 +1,67 @@
+# Dependabot reads this file from the default branch (main) only.
+# A pull request that updates a dependency a @fasterfixes/* package ships gets its
+# changeset from .github/workflows/dependabot-changeset.yml.
+version: 2
+
+updates:
+  # Version updates land on dev, like every other change, in one weekly pull request for
+  # minor and patch releases. A major release gets its own pull request.
+  - package-ecosystem: "npm"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Paris"
+    open-pull-requests-limit: 5
+    # A release must be this old before it is proposed: most compromised versions are
+    # unpublished within days. Kept above `minimumReleaseAge` in pnpm-workspace.yaml,
+    # or pnpm would refuse the version Dependabot picked.
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      minor-and-patch:
+        applies-to: "version-updates"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # Security updates always target the default branch and ignore the block above, so this
+  # one configures them: version updates are off here, security fixes come grouped.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: "security-updates"
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # Keeps the commit SHA each workflow pins an action to, and its version comment, current.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Paris"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

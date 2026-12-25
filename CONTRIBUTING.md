@@ -16,7 +16,7 @@ When you open your first pull request, the CLA Assistant bot posts a comment wit
 
 ## Development setup
 
-Requirements: Node.js 20 or later and pnpm 10.
+Requirements: Node.js 20 or later and pnpm 12.
 
 ```bash
 pnpm install
@@ -37,7 +37,7 @@ The [self-hosting guide](https://faster-fixes.com/docs/self-hosting) describes t
 - Add or update tests for the behavior you change.
 - If you add an environment variable, document it in `apps/web/.env.example`.
 - If you change a published `@fasterfixes/*` package, add a changeset with `pnpm changeset`.
-- Do not commit unrelated `pnpm-lock.yaml` changes. Only touch the lockfile when you add or remove a dependency.
+- Do not commit unrelated `pnpm-lock.yaml` changes. Only touch the lockfile when you add, remove or update a dependency.
 
 ## Commit messages
 

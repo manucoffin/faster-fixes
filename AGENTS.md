@@ -10,7 +10,8 @@
 - Delete files your change makes obsolete. Never delete untracked or gitignored files you did not create: git cannot restore them.
 - If a file already shows as `deleted` in git status, the user removed it on purpose: include the deletion as-is in the commit.
 - If env vars change, update `.env.example` only.
-- Install only to add or remove a dependency, never a bare `pnpm install` to refresh: pnpm rewrites the Prettier-quoted `pnpm-lock.yaml` into a ~20,000-line unrelated diff. Check the lockfile diff before committing.
+- Install only to add, remove or update a dependency, never a bare `pnpm install` to refresh. `pnpm-lock.yaml` stays as pnpm writes it (Prettier ignores it), so its diff holds only the packages you changed: check it before committing.
+- Dependency settings live in `pnpm-workspace.yaml`: `overrides`, the release-age and provenance checks, and `allowBuilds`, where every dependency build script is allowed or refused by name. An install fails on an undecided one.
 - Run development migrations only (`pnpm --filter @workspace/db migrate:dev`); production migrations are user-managed.
 - Code identifiers, comments, filenames, schemas: English only.
 - User-facing UI copy: English, in the precise, understated register of Vercel, Linear or Stripe. End sentences with periods, never exclamation marks.

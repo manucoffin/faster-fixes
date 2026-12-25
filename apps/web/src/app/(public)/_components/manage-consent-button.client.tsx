@@ -1,6 +1,6 @@
 "use client";
 
-import { useConsentManager } from "@c15t/nextjs";
+import { useSetActiveUI } from "@c15t/nextjs";
 import type { buttonVariants } from "@workspace/ui/components/button";
 import { Button } from "@workspace/ui/components/button";
 import type { VariantProps } from "class-variance-authority";
@@ -17,13 +17,13 @@ export function ManageConsentButton({
   children = "Privacy preferences",
   ...props
 }: Props) {
-  const { setIsPrivacyDialogOpen } = useConsentManager();
+  const setActiveUI = useSetActiveUI();
 
   return (
     <Button
       variant={variant}
       size={size}
-      onClick={() => setIsPrivacyDialogOpen(true)}
+      onClick={() => setActiveUI("dialog")}
       {...props}
     >
       {children}

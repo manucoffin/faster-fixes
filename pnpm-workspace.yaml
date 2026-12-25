@@ -2,3 +2,41 @@ packages:
   - "apps/*"
   - "packages/*"
   - "examples/*"
+
+# A version must be a day old before it can be installed: most compromised releases
+# are unpublished within hours. Value in minutes.
+minimumReleaseAge: 1440
+
+# Refuses a version published with weaker provenance than an earlier one of the same
+# package, the signature of a stolen maintainer token.
+trustPolicy: no-downgrade
+# Skips the check for versions older than 30 days (in minutes): old backports such as
+# semver@6.3.1 predate provenance and would otherwise fail every install.
+trustPolicyIgnoreAfter: 43200
+
+# Only direct dependencies may come from a git or tarball URL.
+blockExoticSubdeps: true
+
+# An install fails on a dependency build script that is not decided below.
+strictDepBuilds: true
+
+allowBuilds:
+  # Prisma 7 needs neither postinstall: `db:gen` generates the client explicitly.
+  "@prisma/engines": false
+  prisma: false
+  # Angular build cache: both fall back to the prebuilt binaries they ship as optional dependencies.
+  lmdb: false
+  msgpackr-extract: false
+  # Only prints a version notice.
+  protobufjs: false
+  # Its binary arrives as an optional dependency: the postinstall only re-checks it.
+  esbuild: false
+  # Falls back to the prebuilt binary it ships as an optional dependency.
+  "@parcel/watcher": false
+
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  "@types/react": 19.3.0
+  "@types/react-dom": 19.3.0
+  "@radix-ui/react-slot": 1.2.4

@@ -2,14 +2,16 @@
 
 FROM node:22-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1 \
     CHECKPOINT_DISABLE=1
+# The whole directory: it also holds the node-gyp pnpm builds native dependencies
+# with. Keep the tag in step with `packageManager` in package.json.
+COPY --from=ghcr.io/pnpm/pnpm:12.30.1 /opt/pnpm /opt/pnpm
 # Prisma's schema engine, used by `migrate deploy`, links against OpenSSL.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/* \
-    && corepack enable
+    && for bin in pnpm pnpx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 WORKDIR /app
 
 FROM base AS build

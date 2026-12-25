@@ -1,0 +1,63 @@
+name: Dependabot changeset
+
+on:
+  pull_request:
+
+# A rebase by Dependabot replaces the run in flight for the same pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    name: Changeset for published dependencies
+    # Dependabot cannot write a changeset. Without one, a bump to a dependency a
+    # @fasterfixes/* package ships would merge and never reach npm.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the changeset commit to the Dependabot branch
+      actions: write # start CI on that commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch, not the merge commit GitHub checks out by default: the commit is pushed to it.
+          ref: ${{ github.event.pull_request.head.ref }}
+          # The script compares with the merge base of the two branches.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # No install step: the script has no dependency, so no package code runs
+      # next to a token that can write to the repository.
+      - name: Write the changesets owed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/dependency-changeset.mjs "origin/$BASE_REF" --write
+
+      - name: Commit and push them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [ -z "$(git status --porcelain .changeset)" ]; then
+            echo "No changeset to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .changeset
+          # The marker lets Dependabot keep rebasing its branch: it force-pushes over
+          # this commit, and the run that follows writes the changeset again.
+          git commit -m "chore(release): add changeset for dependency updates [dependabot skip]"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+
+          # A push made with the workflow token starts no workflow, so the new head
+          # commit would carry no check. A manual dispatch is the documented exception.
+          gh workflow run ci.yml --ref "$HEAD_REF"
