@@ -22,6 +22,7 @@
     "check:packages": "pnpm build:packages && turbo run typecheck lint --filter='@fasterfixes/*' && pnpm publint",
     "publint": "pnpm -r --filter \"@fasterfixes/*\" exec publint --strict",
     "changeset": "changeset",
+    "changeset:dependencies": "node scripts/dependency-changeset.mjs",
     "version-packages": "changeset version && pnpm install --lockfile-only && prettier --write \"**/CHANGELOG.md\"",
     "release": "pnpm build:packages && changeset publish",
     "prepare": "husky",
