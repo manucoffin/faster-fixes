@@ -1,9 +1,9 @@
 "use client";
 
+import { serializeCsv } from "@/utils/csv/serialize-csv";
 import { Button } from "@workspace/ui/components/button";
 import { Download } from "lucide-react";
 import * as React from "react";
-import * as XLSX from "xlsx";
 
 type DataTableExportButtonProps = {
   filename?: string;
@@ -23,13 +23,6 @@ export function DataTableExportButton({
         return;
       }
 
-      // Create worksheet from data
-      const ws = XLSX.utils.json_to_sheet(data);
-
-      // Create workbook
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-
       // Generate filename with timestamp
       const timestamp = new Date().toISOString().split("T")[0];
       const finalFilename =
@@ -37,8 +30,17 @@ export function DataTableExportButton({
           ? `export-${timestamp}.csv`
           : filename;
 
-      // Write and trigger download with proper UTF-8 encoding
-      XLSX.writeFile(wb, finalFilename, { bookType: "csv" });
+      // The byte order mark makes Excel read the file as UTF-8.
+      const blob = new Blob(["\uFEFF", serializeCsv(data)], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement("a"), {
+        href: url,
+        download: finalFilename,
+      });
+      link.click();
+      URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Error exporting data:", error);
     }
