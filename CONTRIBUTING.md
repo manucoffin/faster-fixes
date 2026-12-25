@@ -16,7 +16,7 @@ When you open your first pull request, the CLA Assistant bot posts a comment wit
 
 ## Development setup
 
-Requirements: Node.js 20 or later and pnpm 10.
+Requirements: Node.js 20 or later and pnpm 12.
 
 ```bash
 pnpm install

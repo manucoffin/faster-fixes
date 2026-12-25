@@ -30,9 +30,11 @@ jobs:
         with:
           node-version: 22
 
-      # pnpm 10 delegates publish to the npm CLI, and trusted publishing needs npm >= 11.5.1.
-      # Node 22 still bundles npm 10. Pinned to a major rather than `latest`: the npm 12 release
-      # changed the `npm info --json` shape and crashed `changeset publish` until changesets 3.0.3.
+      # Left from pnpm 10, which delegated publish to the npm CLI: trusted publishing needs
+      # npm >= 11.5.1 and Node 22 bundles npm 10. pnpm 12 publishes on its own, so this step
+      # can go once a release has succeeded under it. Pinned to a major rather than `latest`:
+      # the npm 12 release changed the `npm info --json` shape and crashed `changeset publish`
+      # until changesets 3.0.3.
       - run: npm install -g npm@11
 
       - run: pnpm install --frozen-lockfile

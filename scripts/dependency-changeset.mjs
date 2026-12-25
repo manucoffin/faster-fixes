@@ -44,12 +44,16 @@ function unquote(text) {
 // Reads the `importers` section only, by indentation: project at 2 spaces,
 // dependency group at 4, dependency at 6, its `specifier` and `version` at 8.
 // That is enough for this script and spares it a YAML parser to install.
+// pnpm 12 writes two YAML documents, the first one pinning pnpm itself: both
+// have an `importers` section, so a project met twice keeps what each holds.
 export function readImporters(lockfile) {
   const importers = {};
   let inImporters = false;
   let project;
   let group;
   let dependency;
+
+  const readKey = (text) => unquote(text.slice(0, text.lastIndexOf(":")));
 
   for (const line of lockfile.split("\n")) {
     if (/^\S/.test(line)) {
@@ -61,11 +65,11 @@ export function readImporters(lockfile) {
     const indent = line.search(/\S/);
     const text = line.trim();
     if (indent === 2) {
-      project = importers[unquote(text.slice(0, -1))] = {};
+      project = importers[readKey(text)] ??= {};
     } else if (indent === 4) {
-      group = project[text.slice(0, -1)] = {};
+      group = project[readKey(text)] ??= {};
     } else if (indent === 6) {
-      dependency = group[unquote(text.slice(0, -1))] = {};
+      dependency = group[readKey(text)] ??= {};
     } else if (indent === 8) {
       const separator = text.indexOf(": ");
       dependency[text.slice(0, separator)] = unquote(text.slice(separator + 2));
