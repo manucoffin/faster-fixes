@@ -1,27 +1,19 @@
 "use client";
 
-import type { buttonVariants } from "@workspace/ui/components/button";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import type { VariantProps } from "class-variance-authority";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Copy, type LucideIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 type CopyButtonProps = {
   content: string;
-  /** Duration in ms the check icon stays visible (default: 1500) */
-  feedbackDuration?: number;
   /** Icon shown before the copy confirms (default: Copy) */
   icon?: LucideIcon;
-} & Omit<React.ComponentProps<"button">, "onClick"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  };
+} & Omit<React.ComponentProps<typeof Button>, "onClick">;
 
 export function CopyButton({
   content,
-  feedbackDuration = 1500,
   icon: Icon = Copy,
   children,
   className,
@@ -34,8 +26,8 @@ export function CopyButton({
     await navigator.clipboard.writeText(content);
     setCopied(true);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setCopied(false), feedbackDuration);
-  }, [content, feedbackDuration]);
+    timeoutRef.current = setTimeout(() => setCopied(false), 1500);
+  }, [content]);
 
   return (
     <Button
