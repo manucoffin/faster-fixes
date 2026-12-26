@@ -9,7 +9,7 @@
     "build": "pnpm build:recording-player && next build",
     "build:recording-player": "vite build --config recording-player.vite.config.ts",
     "start": "next start",
-    "lint": "eslint --max-warnings 0 .",
+    "lint": "node ../../packages/eslint-config/lint-affected.js",
     "lint:fix": "eslint --fix .",
     "typecheck": "next typegen && tsc --noEmit",
     "stripe:listen": "stripe listen --forward-to localhost:3000/api/auth/stripe/webhook",
