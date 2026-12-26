@@ -12,8 +12,21 @@ const { deleteUser } = await import("./delete-user");
 function fakeDb(
   user: { id: string } | null,
   testimonials: { photoKey: string | null }[] = [],
+  soleMemberOrganizations: { id: string }[] = [],
 ) {
   const db = {
+    organization: {
+      findMany: vi.fn().mockResolvedValue(soleMemberOrganizations),
+      findUnique: vi.fn().mockResolvedValue({ logo: null }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    subscription: { findMany: vi.fn().mockResolvedValue([]) },
+    testimonialRequest: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    feedback: { findMany: vi.fn().mockResolvedValue([]) },
+    video: { findMany: vi.fn().mockResolvedValue([]) },
+    attachment: { findMany: vi.fn().mockResolvedValue([]) },
     comment: { updateMany: vi.fn() },
     activityEntry: {
       updateMany: vi.fn(),
@@ -98,6 +111,27 @@ describe("deleteUser", () => {
     );
 
     expect(deleteStorageObjects).not.toHaveBeenCalled();
+  });
+
+  it("deletes the Organization the User was the only Member of, once the User is gone", async () => {
+    const db = fakeDb({ id: "user_1" }, [], [{ id: "org_1" }]);
+
+    await deleteUser({ userId: "user_1" }, db);
+
+    expect(db.organization.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: "org_1", members: { none: {} } },
+    });
+    expect(vi.mocked(db.user.delete).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(db.organization.deleteMany).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("deletes no Organization for a User who shares all of theirs", async () => {
+    const db = fakeDb({ id: "user_1" });
+
+    await deleteUser({ userId: "user_1" }, db);
+
+    expect(db.organization.deleteMany).not.toHaveBeenCalled();
   });
 
   it("still deletes the User when the photo cannot be removed", async () => {

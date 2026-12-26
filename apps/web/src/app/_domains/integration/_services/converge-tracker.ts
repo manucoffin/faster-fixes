@@ -40,7 +40,7 @@ type ConvergeTrackerInput = {
 export async function convergeTracker<T extends Tracker>(
   { feedbackId, origin }: ConvergeTrackerInput,
   writer: TrackerWriter<T>,
-  { store }: StatusConvergence,
+  { store, hasTrackerInPlan }: StatusConvergence,
 ) {
   if (origin === writer.tracker) return { skipped: "origin_tracker" } as const;
 
@@ -51,6 +51,12 @@ export async function convergeTracker<T extends Tracker>(
     feedbackId,
   })) as MirroredIssueLink<T> | null;
   if (!link) return { skipped: "no_issue_link" } as const;
+
+  // Nothing is written and the link is left pending: the first Status change
+  // once the Plan includes the Tracker again converges it.
+  if (!(await hasTrackerInPlan(link))) {
+    return { skipped: "tracker_not_in_plan" } as const;
+  }
 
   // The Status read now, not the event's: two quick changes end with the
   // Tracker showing the last one whatever order their events run in.

@@ -1,4 +1,8 @@
-import { BadRequestError } from "@/server/errors/domain-errors";
+import {
+  BadRequestError,
+  PreconditionFailedError,
+} from "@/server/errors/domain-errors";
+import { APIError, BASE_ERROR_CODES } from "@better-auth/core/error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deleteUser = vi.fn();
@@ -8,10 +12,14 @@ vi.mock("@/server/auth", () => ({
 }));
 
 const findTestimonials = vi.fn();
+const findPasswordAccount = vi.fn();
 const deleteStorageObjects = vi.fn();
 
 vi.mock("@workspace/db", () => ({
-  prisma: { testimonial: { findMany: findTestimonials } },
+  prisma: {
+    testimonial: { findMany: findTestimonials },
+    account: { findFirst: findPasswordAccount },
+  },
 }));
 
 vi.mock("@/server/storage/objects", () => ({
@@ -30,6 +38,7 @@ describe("deleteAccount", () => {
   beforeEach(() => {
     deleteUser.mockReset();
     findTestimonials.mockReset().mockResolvedValue([]);
+    findPasswordAccount.mockReset().mockResolvedValue({ id: "account_1" });
     deleteStorageObjects.mockReset().mockResolvedValue({ errors: [] });
   });
 
@@ -77,6 +86,35 @@ describe("deleteAccount", () => {
       body: { password: "s3cret" },
       headers: input.headers,
     });
+  });
+
+  it("asks a User who has a password for it", async () => {
+    await expect(
+      deleteAccount({ ...input, password: undefined }),
+    ).rejects.toThrow(
+      new BadRequestError("Password is required to confirm deletion"),
+    );
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("deletes the account of a User who has no password", async () => {
+    findPasswordAccount.mockResolvedValue(null);
+    deleteUser.mockResolvedValue({ success: true });
+
+    await expect(
+      deleteAccount({ ...input, password: undefined }),
+    ).resolves.toEqual({ success: true });
+  });
+
+  it("asks a User who has no password to sign in again when the session is old", async () => {
+    findPasswordAccount.mockResolvedValue(null);
+    deleteUser.mockRejectedValue(
+      APIError.from("BAD_REQUEST", BASE_ERROR_CODES.SESSION_EXPIRED),
+    );
+
+    await expect(
+      deleteAccount({ ...input, password: undefined }),
+    ).rejects.toBeInstanceOf(PreconditionFailedError);
   });
 
   it("deletes the Testimonial photo object once the account is gone", async () => {

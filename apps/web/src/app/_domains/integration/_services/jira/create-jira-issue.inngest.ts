@@ -11,6 +11,7 @@ import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
@@ -58,6 +59,12 @@ export const createJiraIssue = inngest.createFunction(
 
     const link = found.project.jiraLink;
     if (!link) return { skipped: "no_jira_link" };
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it. Read once: a run past this point goes to its end.
+    if (!(await hasIntegrationInPlan(found.project.organizationId, "jira"))) {
+      return { skipped: "jira_not_in_plan" };
+    }
 
     // Auto-create only gates `feedback/created`. Manual export
     // (`feedback/integration-issue-requested`) bypasses the switch.

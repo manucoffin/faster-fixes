@@ -8,7 +8,22 @@ const SIGN_IN_FAILED = "Sign in failed. Please try again.";
  * What the form shows when Better Auth's client refuses a sign-in, in the
  * words the server's sign-in path uses, so both read the same.
  */
-export function readSignInError({ code }: { code?: string }): SignInError {
+export function readSignInError({
+  code,
+  status,
+}: {
+  code?: string;
+  status?: number;
+}): SignInError {
+  // Better Auth's limiter answers with a status and no code. Its window for a
+  // sign-in is one minute.
+  if (status === 429) {
+    return {
+      kind: "message",
+      message: "Too many attempts. Try again in 1 minute.",
+    };
+  }
+
   switch (code) {
     case "EMAIL_NOT_VERIFIED":
       return { kind: "unverified-email" };

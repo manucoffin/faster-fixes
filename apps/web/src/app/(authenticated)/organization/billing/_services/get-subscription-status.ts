@@ -1,28 +1,18 @@
-import { auth } from "@/server/auth";
-import { isCloud } from "@/utils/environment/env";
 import { SubscriptionStatus } from "@/app/_domains/subscription";
+import { getOrganizationSubscription } from "@/app/_domains/subscription/_services/get-organization-subscription";
 
 export async function getSubscriptionStatus({ headers }: { headers: Headers }) {
-  if (!isCloud()) return null;
+  const subscription = await getOrganizationSubscription({ headers });
 
-  const activeOrganization = await auth.api.getFullOrganization({ headers });
+  // Only a trial, a failed payment or a subscription ending at the period end
+  // has a status the banner announces; anything else resolves to null and
+  // renders nothing.
+  const isAnnounced =
+    subscription?.status === SubscriptionStatus.Trialing ||
+    subscription?.status === SubscriptionStatus.PastDue ||
+    subscription?.cancelAtPeriodEnd === true;
 
-  if (!activeOrganization) return null;
-
-  const subscriptions = await auth.api.listActiveSubscriptions({
-    query: { referenceId: activeOrganization.id },
-    headers,
-  });
-
-  // Only a trial or a subscription ending at the period end has a status the
-  // banner announces; anything else resolves to null and renders nothing.
-  const statusSubscription = subscriptions.find(
-    (subscription) =>
-      subscription.status === SubscriptionStatus.Trialing ||
-      subscription.cancelAtPeriodEnd === true,
-  );
-
-  return statusSubscription ?? null;
+  return isAnnounced ? subscription : null;
 }
 
 export type GetSubscriptionStatusOutput = Awaited<

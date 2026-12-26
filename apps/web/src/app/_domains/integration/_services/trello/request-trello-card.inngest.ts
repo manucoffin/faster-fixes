@@ -1,4 +1,5 @@
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import {
@@ -36,6 +37,12 @@ export const requestTrelloCard = inngest.createFunction(
 
     const link = found.project.trelloLink;
     if (!link) return { skipped: "no_trello_link" };
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it. Read once: a run past this point goes to its end.
+    if (!(await hasIntegrationInPlan(found.project.organizationId, "trello"))) {
+      return { skipped: "trello_not_in_plan" };
+    }
 
     // Auto-create only gates `feedback/created`. Manual creation
     // (`feedback/integration-issue-requested`) bypasses the switch.
@@ -84,6 +91,7 @@ function readFeedback(feedbackId: string) {
       trelloIssueLink: { select: { id: true } },
       project: {
         select: {
+          organizationId: true,
           trelloLink: {
             select: { autoCreateIssues: true, trelloInstallationId: true },
           },

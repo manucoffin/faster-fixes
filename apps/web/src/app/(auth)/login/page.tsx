@@ -1,8 +1,11 @@
 import { PublicMessage } from "@/app/_components/public-message";
 import { signupUrl } from "@/app/_constants/routes";
 import { MCP_SIGN_IN_EXPIRED_MESSAGE } from "@/app/_domains/auth/_helpers/mcp-sign-in-expired-message";
+import { omitSignInErrorParams } from "@/app/_domains/auth/_helpers/omit-sign-in-error-params";
 import { getMcpSignInQuery } from "@/app/_domains/auth/_services/get-mcp-sign-in-query";
+import { GitHubSignIn } from "@/app/_domains/auth/github-sign-in/github-sign-in.client";
 import { auth } from "@/server/auth";
+import { isGitHubSignInEnabled } from "@/server/auth/config/social-providers";
 import type { PageParams } from "@/types/next";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -17,7 +20,9 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: PageParams) {
-  const signedQuery = await getMcpSignInQuery(await searchParams);
+  const signedQuery = await getMcpSignInQuery(
+    omitSignInErrorParams(await searchParams),
+  );
   const resumesMcpConnection = signedQuery.kind === "valid";
 
   // In a flow, a client may ask for a fresh sign-in: the form shows even
@@ -49,6 +54,7 @@ export default async function LoginPage({ searchParams }: PageParams) {
             </div>
 
             <Suspense>
+              {isGitHubSignInEnabled() && <GitHubSignIn />}
               <LoginForm resumesMcpConnection={resumesMcpConnection} />
             </Suspense>
 

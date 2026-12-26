@@ -293,12 +293,28 @@ describe("getNarratedRecordingAllowance", () => {
   });
 
   describe("Subscription states", () => {
-    it("falls to the free rule while past due", async () => {
+    it("keeps the paid rule while past due", async () => {
       await expect(
         getNarratedRecordingAllowance(
           "org_1",
           fakeDb({
             subscription: { plan: "pro", status: "past_due" },
+            feedbacks: narrated(5),
+          }),
+        ),
+      ).resolves.toMatchObject({
+        allowed: true,
+        maxDurationSeconds: 180,
+        count: { basis: "month", used: 0, limit: 50 },
+      });
+    });
+
+    it("falls to the free rule once unpaid", async () => {
+      await expect(
+        getNarratedRecordingAllowance(
+          "org_1",
+          fakeDb({
+            subscription: { plan: "pro", status: "unpaid" },
             feedbacks: narrated(5),
           }),
         ),

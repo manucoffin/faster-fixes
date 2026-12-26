@@ -1,3 +1,4 @@
+import { hasIntegrationInPlan } from "@/app/_domains/integration/_services/has-integration-in-plan";
 import {
   BadRequestError,
   ConflictError,
@@ -52,6 +53,20 @@ export async function createGitHubIssueForFeedback(
 
   if (!feedback.project.gitHubLink) {
     throw new BadRequestError("No GitHub repository linked to this project.");
+  }
+
+  // Refused rather than queued: the function that creates the Issue skips a
+  // Plan without GitHub.
+  const isInPlan = await hasIntegrationInPlan(
+    feedback.project.organizationId,
+    "github",
+    db,
+  );
+
+  if (!isInPlan) {
+    throw new ForbiddenError(
+      "GitHub integration is available on paid plans. Upgrade your plan to create a GitHub issue.",
+    );
   }
 
   await inngest.send(

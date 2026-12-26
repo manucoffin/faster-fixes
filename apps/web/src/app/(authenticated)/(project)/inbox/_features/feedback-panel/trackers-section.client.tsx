@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlanGate } from "@/app/_domains/subscription";
 import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detail";
 import { GitHubIssueBadge } from "./github-issue-badge.client";
 import { JiraIssueBadge } from "./jira-issue-badge.client";
@@ -33,10 +34,19 @@ export function TrackersSection({
   jiraIssueLink,
   trelloIssueLink,
 }: TrackersSectionProps) {
-  const showGitHub = hasGitHubLink || githubIssueLink !== null;
-  const showLinear = hasLinearLink || linearIssueLink !== null;
-  const showJira = hasJiraLink || jiraIssueLink !== null;
-  const showTrello = hasTrelloLink || trelloIssueLink !== null;
+  const { canAccess } = usePlanGate();
+
+  // On a Plan without a Tracker, its Project link is kept and creates nothing:
+  // only an existing Issue link is shown.
+  const canCreateGitHubIssue = hasGitHubLink && canAccess("githubIntegration");
+  const canCreateLinearIssue = hasLinearLink && canAccess("linearIntegration");
+  const canCreateJiraIssue = hasJiraLink && canAccess("jiraIntegration");
+  const canCreateTrelloCard = hasTrelloLink && canAccess("trelloIntegration");
+
+  const showGitHub = canCreateGitHubIssue || githubIssueLink !== null;
+  const showLinear = canCreateLinearIssue || linearIssueLink !== null;
+  const showJira = canCreateJiraIssue || jiraIssueLink !== null;
+  const showTrello = canCreateTrelloCard || trelloIssueLink !== null;
 
   if (!showGitHub && !showLinear && !showJira && !showTrello) return null;
 
@@ -50,7 +60,7 @@ export function TrackersSection({
           <GitHubIssueBadge
             issueLink={githubIssueLink}
             feedbackId={feedbackId}
-            hasGitHubLink={hasGitHubLink}
+            canCreateIssue={canCreateGitHubIssue}
             projectId={projectId}
           />
         )}
@@ -58,7 +68,7 @@ export function TrackersSection({
           <LinearIssueBadge
             issueLink={linearIssueLink}
             feedbackId={feedbackId}
-            hasLinearLink={hasLinearLink}
+            canCreateIssue={canCreateLinearIssue}
             projectId={projectId}
           />
         )}
@@ -66,7 +76,7 @@ export function TrackersSection({
           <JiraIssueBadge
             issueLink={jiraIssueLink}
             feedbackId={feedbackId}
-            hasJiraLink={hasJiraLink}
+            canCreateIssue={canCreateJiraIssue}
             projectId={projectId}
           />
         )}
@@ -74,7 +84,7 @@ export function TrackersSection({
           <TrelloCardBadge
             issueLink={trelloIssueLink}
             feedbackId={feedbackId}
-            hasTrelloLink={hasTrelloLink}
+            canCreateCard={canCreateTrelloCard}
             projectId={projectId}
           />
         )}

@@ -201,6 +201,41 @@ describe("applyObservedIssueState", () => {
     expect(convergence.statuses.get("feedback_1")).toBe("new");
   });
 
+  it("leaves the Feedback alone on a Plan without the Tracker", async () => {
+    const convergence = seed({
+      status: "in_progress",
+      issueStatusCategory: "indeterminate",
+      trackersInPlan: false,
+    });
+
+    const result = await applyObservedIssueState(
+      { reference },
+      fakeJiraAdapter(found("done")),
+      convergence,
+    );
+
+    expect(result).toEqual({ skipped: "tracker_not_in_plan" });
+    expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
+    expect(convergence.events).toEqual([]);
+  });
+
+  it("keeps the link of a missing Issue on a Plan without the Tracker", async () => {
+    const convergence = seed({
+      status: "in_progress",
+      issueStatusCategory: "indeterminate",
+      trackersInPlan: false,
+    });
+
+    await applyObservedIssueState(
+      { reference },
+      fakeJiraAdapter("missing"),
+      convergence,
+    );
+
+    expect(convergence.detachedLinks).toEqual([]);
+    expect(convergence.links.has("link_1")).toBe(true);
+  });
+
   it("finds no link for an Issue of another Installation", async () => {
     const convergence = seed({ status: "new", issueStatusCategory: "new" });
 

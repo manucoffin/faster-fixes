@@ -21,6 +21,7 @@ import type {
   WrittenStatus,
 } from "./update-status";
 import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
+import { hasIntegrationInPlan } from "./has-integration-in-plan";
 import {
   type IssueLinkIdentity,
   toCitedIssue,
@@ -212,6 +213,16 @@ export function prismaStatusConvergence(
           });
         });
       },
+    },
+    async hasTrackerInPlan({ tracker, feedbackId }) {
+      const feedback = await db.feedback.findUnique({
+        where: { id: feedbackId },
+        select: { project: { select: { organizationId: true } } },
+      });
+      // Deleted since its Issue link was read: nothing is left to mirror.
+      if (!feedback) return false;
+
+      return hasIntegrationInPlan(feedback.project.organizationId, tracker, db);
     },
     async sendEvents(events) {
       // One event per Feedback so each Tracker sync gets its own retries.

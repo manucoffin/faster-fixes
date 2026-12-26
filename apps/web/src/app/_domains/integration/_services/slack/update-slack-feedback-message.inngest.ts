@@ -7,6 +7,7 @@ import { decryptSlackToken } from "./token-crypto";
 import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-error";
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { updateMessage } from "./slack-client";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   readTitleFirstSentence,
@@ -54,6 +55,14 @@ export const updateSlackFeedbackMessage = inngest.createFunction(
     if (!link) return { skipped: "no_slack_link" };
     if (!link.enabled) return { skipped: "slack_link_disabled" };
     if (!link.linkHealthy) return { skipped: "slack_link_unhealthy" };
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it: the message keeps the Status it last showed.
+    if (
+      !(await hasIntegrationInPlan(feedback.project.organizationId, "slack"))
+    ) {
+      return { skipped: "slack_not_in_plan" };
+    }
 
     const botToken = decryptSlackToken(link.installation.botToken);
     const screenshotUrl = await getFreshScreenshotUrl(feedback);

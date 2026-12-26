@@ -37,6 +37,7 @@ export type InMemoryIssueLink = Omit<MirroredIssueLink, "feedbackStatus"> & {
  * `notificationRequests` the Reviewer notification windows opened. Every
  * Feedback's Reviewer is `reviewer_1` unless `reviewerIds` names another.
  * A Member or a token is named by `actorNames`, keyed by its id, or by its id.
+ * The Plan includes every Tracker unless `trackersInPlan` is `false`.
  */
 export function inMemoryStatusConvergence(
   initial: Record<string, FeedbackStatus> = {},
@@ -44,9 +45,11 @@ export function inMemoryStatusConvergence(
   {
     reviewerIds = {},
     actorNames = {},
+    trackersInPlan = true,
   }: {
     reviewerIds?: Record<string, string>;
     actorNames?: Record<string, string>;
+    trackersInPlan?: boolean;
   } = {},
 ) {
   const statuses = new Map(Object.entries(initial));
@@ -168,6 +171,7 @@ export function inMemoryStatusConvergence(
         return Promise.resolve();
       },
     },
+    hasTrackerInPlan: () => Promise.resolve(trackersInPlan),
     sendEvents(sent) {
       events.push(...sent);
     },
@@ -201,10 +205,12 @@ export function seedJiraConvergence({
   status,
   mirroredStatus = status,
   issueStatusCategory,
+  trackersInPlan,
 }: {
   status: FeedbackStatus;
   mirroredStatus?: FeedbackStatus | null;
   issueStatusCategory: string;
+  trackersInPlan?: boolean;
 }) {
   const link: InMemoryIssueLink = {
     tracker: "jira",
@@ -214,7 +220,9 @@ export function seedJiraConvergence({
     issueState: { issueStatusCategory },
     reference: jiraReference,
   };
-  return inMemoryStatusConvergence({ feedback_1: status }, [link]);
+  return inMemoryStatusConvergence({ feedback_1: status }, [link], {
+    trackersInPlan,
+  });
 }
 
 /** A Tracker with Jira's two-state mapping and a scripted re-read. */

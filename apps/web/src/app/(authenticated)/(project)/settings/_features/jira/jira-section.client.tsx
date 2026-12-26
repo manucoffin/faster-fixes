@@ -13,8 +13,11 @@ import {
 } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { IntegrationUpgradePrompt } from "../../_components/integration-upgrade-prompt";
+import { PausedIntegrationAlert } from "../../_components/paused-integration-alert";
 import { JiraProjectPicker } from "./link-project/jira-project-picker.client";
 import { LinkedJiraProjectView } from "./linked-jira-project-view.client";
+import { UnlinkJiraProjectButton } from "./unlink-project/unlink-jira-project-button.client";
 
 type JiraSectionProps = {
   projectId: string;
@@ -25,19 +28,44 @@ export function JiraSection({ projectId }: JiraSectionProps) {
   const { canAccess } = usePlanGate();
 
   if (!canAccess("jiraIntegration")) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          Jira integration is available on paid plans.
-        </p>
-        <Button className="w-fit" asChild>
-          <a href="/organization/billing">Upgrade your plan</a>
-        </Button>
-      </div>
-    );
+    return <JiraWithoutPlan projectId={projectId} />;
   }
 
   return <JiraSectionInner orgId={activeOrg?.id} projectId={projectId} />;
+}
+
+type JiraWithoutPlanProps = {
+  projectId: string;
+};
+
+// A Jira project linked on a paid Plan stays linked: nothing goes through it,
+// and it can still be unlinked.
+function JiraWithoutPlan({ projectId }: JiraWithoutPlanProps) {
+  const trpc = useTRPC();
+
+  const linkQuery = useQuery(
+    trpc.authenticated.projects.jira.getLink.queryOptions({ projectId }),
+  );
+
+  return matchQueryStatus(linkQuery, {
+    Loading: <Skeleton className="h-16 w-full" />,
+    Errored: (
+      <Alert variant="destructive">
+        <AlertDescription>
+          Failed to load the Jira project link. Try refreshing the page.
+        </AlertDescription>
+      </Alert>
+    ),
+    Empty: <IntegrationUpgradePrompt integration="Jira" />,
+    Success: ({ data: link }) => (
+      <PausedIntegrationAlert
+        title="The Jira integration is paused on this plan."
+        description={`The link to the Jira project ${link.jiraProjectName} is kept as it is. Issues are created and synced again once the plan includes the Jira integration.`}
+      >
+        <UnlinkJiraProjectButton projectId={projectId} />
+      </PausedIntegrationAlert>
+    ),
+  });
 }
 
 type JiraSectionInnerProps = {

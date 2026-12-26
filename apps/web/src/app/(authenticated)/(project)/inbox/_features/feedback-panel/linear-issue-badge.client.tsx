@@ -10,7 +10,7 @@ import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detai
 type LinearIssueBadgeProps = {
   issueLink: GetFeedbackDetailOutput["linearIssueLink"];
   feedbackId: string;
-  hasLinearLink: boolean;
+  canCreateIssue: boolean;
   projectId: string;
 };
 
@@ -28,7 +28,7 @@ const STATE_TYPE_COLOR: Record<string, string> = {
 export function LinearIssueBadge({
   issueLink,
   feedbackId,
-  hasLinearLink,
+  canCreateIssue,
   projectId,
 }: LinearIssueBadgeProps) {
   const trpc = useTRPC();
@@ -77,7 +77,7 @@ export function LinearIssueBadge({
     );
   }
 
-  if (!hasLinearLink) return null;
+  if (!canCreateIssue) return null;
 
   return (
     <Button

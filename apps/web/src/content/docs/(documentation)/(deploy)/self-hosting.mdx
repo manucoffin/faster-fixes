@@ -17,6 +17,7 @@ You will need:
 - A **storage backend** for screenshots and images: Cloudflare R2 (the default), AWS S3, an S3-compatible server such as MinIO, or persistent local disk. Docker Compose uses local disk.
 - An **SMTP server**, **Resend**, or **Plunk** for transactional email: required to send sign-up confirmations and password resets.
 - (Optional) A **GitHub App** if you want the GitHub integration.
+- (Optional) A **GitHub OAuth App** if you want people to [sign in with GitHub](#github-sign-in).
 
 Stripe is not needed for self-hosted installs. The billing code only runs on the hosted cloud version.
 
@@ -71,14 +72,14 @@ The Inngest dashboard listens on `127.0.0.1:8288` and has no authentication. Ope
 
 ### The client's address
 
-The limits of [Open origins](/docs/concepts/open-origins) count each visitor by their IP address, read from the first entry of `X-Forwarded-For`, else from `X-Real-IP`. The proxy must set that header itself, from the address it received the connection from, rather than append to what the client sent: a client can send any `X-Forwarded-For`, and an appended value leaves theirs first, so the limits per address could be bypassed. On nginx:
+The limits of [Open origins](/docs/concepts/open-origins) and of the sign-in, sign-up and password reset forms count each caller by their IP address, read from the first entry of `X-Forwarded-For`, else from `X-Real-IP`. The proxy must set that header itself, from the address it received the connection from, rather than append to what the client sent: a client can send any `X-Forwarded-For`, and an appended value leaves theirs first, so the limits per address could be bypassed. On nginx:
 
 ```nginx
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Real-IP $remote_addr;
 ```
 
-Not `$proxy_add_x_forwarded_for`, which appends. Caddy replaces the header by default, unless `trusted_proxies` names where the client comes from. Without either header, the limits per address are skipped and only those per Project apply. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
+Not `$proxy_add_x_forwarded_for`, which appends. Caddy replaces the header by default, unless `trusted_proxies` names where the client comes from. Without either header, the limits per address of an Open origin are skipped and only those per Project apply, and every caller of the sign-in, sign-up and password reset forms shares one counter. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
 
 ### Data volumes
 
@@ -117,6 +118,10 @@ DATABASE_URL="postgresql://user:password@host:5432/db?schema=public"
 # Auth
 BETTER_AUTH_SECRET="<generate with: openssl rand -base64 32>"
 BETTER_AUTH_URL="https://your-domain.com"
+
+# GitHub sign-in (optional, see "GitHub sign-in" in step 3)
+# GITHUB_SIGN_IN_CLIENT_ID="..."
+# GITHUB_SIGN_IN_CLIENT_SECRET="..."
 
 # Storage (Cloudflare R2, default). The bucket can stay private.
 STORAGE_REGION="auto"
@@ -316,6 +321,16 @@ Without transcription, the product is complete: a narrated Recording plays with 
 Turning transcription on later transcribes new narrated Recordings only: nothing is backfilled. For one received before, a Member opens its Feedback in the inbox and clicks **Transcribe**. A transcript that failed shows **Retry** instead.
 
 On the cloud, the voice is transcribed by Mistral AI on its EU endpoint. With your own provider, you decide where the voice is processed: it leaves your instance for whichever endpoint `TRANSCRIPTION_BASE_URL` names.
+
+### GitHub sign-in
+
+The sign-in and sign-up pages show "Continue with GitHub" once its two variables are set. Without them, people sign in with an email address and a password.
+
+1. On GitHub, open **Settings > Developer settings > OAuth Apps** and create an OAuth App. It is separate from the GitHub App of the integration.
+2. Set the authorization callback URL to `https://your-domain.com/api/auth/callback/github`.
+3. Set `GITHUB_SIGN_IN_CLIENT_ID` to its client ID, and `GITHUB_SIGN_IN_CLIENT_SECRET` to a client secret you generate there.
+
+Someone who already has an account with the same verified email address signs in to that account.
 
 ### Trello
 

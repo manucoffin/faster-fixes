@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { IntegrationUpgradePrompt } from "../../_components/integration-upgrade-prompt";
+import { PausedIntegrationAlert } from "../../_components/paused-integration-alert";
 import { ChannelPicker } from "./link-channel/channel-picker.client";
 import { SlackEnabledSwitch } from "./update-link/slack-enabled-switch.client";
 
@@ -20,19 +22,42 @@ export function SlackSection({ projectId }: SlackSectionProps) {
   const { canAccess } = usePlanGate();
 
   if (!canAccess("slackIntegration")) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          Slack integration is available on paid plans.
-        </p>
-        <Button className="w-fit" asChild>
-          <a href="/organization/billing">Upgrade your plan</a>
-        </Button>
-      </div>
-    );
+    return <SlackWithoutPlan projectId={projectId} />;
   }
 
   return <SlackSectionInner orgId={activeOrg?.id} projectId={projectId} />;
+}
+
+type SlackWithoutPlanProps = {
+  projectId: string;
+};
+
+// A channel linked on a paid Plan stays linked, and nothing is announced
+// there. A Slack link has no unlink of its own.
+function SlackWithoutPlan({ projectId }: SlackWithoutPlanProps) {
+  const trpc = useTRPC();
+
+  const linkQuery = useQuery(
+    trpc.authenticated.projects.slack.getLink.queryOptions({ projectId }),
+  );
+
+  return matchQueryStatus(linkQuery, {
+    Loading: <Skeleton className="h-16 w-full" />,
+    Errored: (
+      <Alert variant="destructive">
+        <AlertDescription>
+          Failed to load Slack channel link. Try refreshing the page.
+        </AlertDescription>
+      </Alert>
+    ),
+    Empty: <IntegrationUpgradePrompt integration="Slack" />,
+    Success: ({ data: link }) => (
+      <PausedIntegrationAlert
+        title="The Slack integration is paused on this plan."
+        description={`The link to #${link.channelName} is kept as it is. Feedback is announced there again once the plan includes the Slack integration.`}
+      />
+    ),
+  });
 }
 
 type SlackSectionInnerProps = {

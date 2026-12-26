@@ -121,6 +121,8 @@ export function CurrentPlanCard() {
           ? `Period from ${formatDate(subscription.periodStart)} to ${formatDate(subscription.periodEnd)}`
           : "Billing period unavailable";
 
+      const isPastDue = subscription.status === SubscriptionStatus.PastDue;
+
       return (
         <Card>
           <CardHeader>
@@ -130,9 +132,12 @@ export function CurrentPlanCard() {
                 <span className="capitalize">{subscription.plan}</span>
               </CardTitle>
 
-              <StatusIndicators
-                cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
-              />
+              {/* The banner above the card states the failed payment. */}
+              {!isPastDue && (
+                <StatusIndicators
+                  cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
+                />
+              )}
             </div>
 
             <CardDescription>{billingPeriodText}</CardDescription>
@@ -158,7 +163,9 @@ export function CurrentPlanCard() {
 
                 <NarratedRecordingUsage />
 
-                <UpgradeSubscriptionDialog />
+                {/* A past due Subscription is not one Better Auth upgrades:
+                    a plan change would open a second checkout. */}
+                {!isPastDue && <UpgradeSubscriptionDialog />}
               </div>
 
               <BillingDetailsCard
@@ -171,7 +178,8 @@ export function CurrentPlanCard() {
 
           <CardFooter className="flex justify-end">
             {subscription.status === SubscriptionStatus.Active ||
-            subscription.status === SubscriptionStatus.Trialing ? (
+            subscription.status === SubscriptionStatus.Trialing ||
+            isPastDue ? (
               <div className="flex gap-2 pt-4">
                 <ManageSubscriptionButton />
               </div>
