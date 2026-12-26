@@ -46,7 +46,7 @@ function unquote(text) {
 // That is enough for this script and spares it a YAML parser to install.
 // pnpm 12 writes two YAML documents, the first one pinning pnpm itself: both
 // have an `importers` section, so a project met twice keeps what each holds.
-export function readImporters(lockfile) {
+function readImporters(lockfile) {
   const importers = {};
   let inImporters = false;
   let project;
@@ -98,7 +98,7 @@ function listShipped(importer, projectPath) {
 
 // A dependency met on one side only is a change someone made by hand, with a
 // changeset of its own to write: only updates are reported.
-export function listDependencyUpdates(baseImporter, headImporter, projectPath) {
+function listDependencyUpdates(baseImporter, headImporter, projectPath) {
   const base = listShipped(baseImporter, projectPath);
   const head = listShipped(headImporter, projectPath);
   const updates = [];
@@ -129,7 +129,7 @@ function joinList(items) {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-export function writeSummary(updates) {
+function writeSummary(updates) {
   const versions = updates
     .filter((update) => update.kind === "version")
     .map(({ name, from, to }) => `\`${name}\` from ${from} to ${to}`);
