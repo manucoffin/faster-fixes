@@ -7,18 +7,12 @@ import {
   TeamLane,
 } from "./report-flow-parts";
 
-type ReportFlowIllustrationProps = {
-  className?: string;
-};
-
 // One report followed end to end. From a 52rem container the three steps sit
 // in a row, captions in the first grid row and drawings in the second; below
 // it they stack and the connectors turn vertical.
-export function ReportFlowIllustration({
-  className,
-}: ReportFlowIllustrationProps) {
+export function ReportFlowIllustration() {
   return (
-    <figure aria-hidden className={cn("@container w-full", className)}>
+    <figure aria-hidden className="@container w-full">
       <div className="grid grid-cols-1 justify-items-center @min-[52rem]:grid-cols-[minmax(0,0.9fr)_2.5rem_minmax(0,1fr)_2.5rem_minmax(0,1.15fr)] @min-[52rem]:grid-rows-[auto_1fr] @min-[52rem]:justify-items-stretch @min-[52rem]:gap-y-6">
         <Step
           number={1}

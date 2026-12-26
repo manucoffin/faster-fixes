@@ -4,7 +4,7 @@ import { useUploadFile } from "@better-upload/client";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Loader2, Upload } from "lucide-react";
-import { type ReactNode, useId, useRef } from "react";
+import { useId, useRef } from "react";
 
 type UploadButtonProps = {
   /** better-upload route name */
@@ -18,16 +18,8 @@ type UploadButtonProps = {
   disabled?: boolean;
   /** Client metadata to send with the upload */
   metadata?: Record<string, string>;
-  onUploadComplete?: (info: {
-    key: string;
-    filename: string;
-    size: number;
-    mimeType: string;
-    raw: File;
-  }) => void;
+  onUploadComplete?: (info: { key: string; raw: File }) => void;
   onError?: (error: { type: string; message: string }) => void;
-  /** Icon displayed in the button (default: Upload icon) */
-  icon?: ReactNode;
   className?: string;
 };
 
@@ -40,7 +32,6 @@ export function UploadButton({
   metadata,
   onUploadComplete,
   onError,
-  icon,
   className,
 }: UploadButtonProps) {
   const id = useId();
@@ -51,9 +42,6 @@ export function UploadButton({
     onUploadComplete: ({ file }) => {
       onUploadComplete?.({
         key: file.objectInfo.key,
-        filename: file.raw.name,
-        size: file.raw.size,
-        mimeType: file.raw.type,
         raw: file.raw,
       });
     },
@@ -92,7 +80,7 @@ export function UploadButton({
         {control.isPending ? (
           <Loader2 className="size-4 animate-spin" />
         ) : (
-          (icon ?? <Upload className="size-4" />)
+          <Upload className="size-4" />
         )}
         {control.isPending ? "Uploading..." : label}
       </Button>

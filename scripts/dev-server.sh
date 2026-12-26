@@ -29,7 +29,7 @@ running_pid() {
 }
 
 http_code() {
-  curl -s -o /dev/null -w '%{http_code}' --max-time "${2:-5}" "$1" || true
+  curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" || true
 }
 
 report() {

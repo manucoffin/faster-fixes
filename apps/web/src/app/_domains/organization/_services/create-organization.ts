@@ -48,7 +48,3 @@ export async function createOrganization(
     slug: organization.slug,
   };
 }
-
-export type CreateOrganizationOutput = Awaited<
-  ReturnType<typeof createOrganization>
->;

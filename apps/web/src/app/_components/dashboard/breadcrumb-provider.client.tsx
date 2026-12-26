@@ -42,12 +42,11 @@ export function useBreadcrumbs() {
 // Helper hook to set breadcrumbs
 export function useSetBreadcrumbs(breadcrumbs: BreadcrumbItem[]) {
   const { setBreadcrumbs } = useBreadcrumbs();
-  const breadcrumbsString = JSON.stringify(breadcrumbs);
 
   React.useEffect(() => {
     setBreadcrumbs(breadcrumbs);
 
     // Clean up breadcrumbs when component unmounts
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, breadcrumbs, breadcrumbsString]);
+  }, [setBreadcrumbs, breadcrumbs]);
 }

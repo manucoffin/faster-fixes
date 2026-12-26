@@ -517,8 +517,6 @@ type FeedbackFormInit = {
   /** Passed through untouched, so a test can send invalid JSON. */
   rawData?: string;
   screenshot?: File;
-  /** A non-file value under the `screenshot` field. */
-  rawScreenshot?: string;
 };
 
 export const validFeedbackPayload = {
@@ -530,12 +528,7 @@ export const validFeedbackPayload = {
 };
 
 export function feedbackFormData(init: FeedbackFormInit = {}) {
-  const {
-    data = validFeedbackPayload,
-    rawData,
-    screenshot,
-    rawScreenshot,
-  } = init;
+  const { data = validFeedbackPayload, rawData, screenshot } = init;
   const formData = new FormData();
 
   if (rawData !== undefined) {
@@ -545,15 +538,10 @@ export function feedbackFormData(init: FeedbackFormInit = {}) {
   }
 
   if (screenshot) formData.set("screenshot", screenshot);
-  if (rawScreenshot !== undefined) formData.set("screenshot", rawScreenshot);
 
   return formData;
 }
 
-export function screenshotFile(
-  type = "image/png",
-  bytes = 8,
-  name = "shot.png",
-) {
-  return new File([new Uint8Array(bytes)], name, { type });
+export function screenshotFile(type = "image/png", bytes = 8) {
+  return new File([new Uint8Array(bytes)], "shot.png", { type });
 }

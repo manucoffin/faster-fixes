@@ -18,7 +18,3 @@ export async function updateVideoReviewerShareLink({
     data: { videoShareTokenHash: shareTokenHash },
   });
 }
-
-export type UpdateVideoReviewerShareLinkOutput = Awaited<
-  ReturnType<typeof updateVideoReviewerShareLink>
->;

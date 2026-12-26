@@ -21,7 +21,7 @@ const businessYearlyOnMonthly = formatAmount(
 
 // Monthly billing, the rate the section quotes; extra seats sit on top of Business.
 const userbackTiers = [
-  { name: business.name, seats: business.seats, monthlyPrice: business.amount },
+  { seats: business.seats, monthlyPrice: business.amount },
 ];
 
 export function UserbackPricingSection() {

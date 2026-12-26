@@ -1,8 +1,5 @@
 import { ApiV1Date } from "@/app/_components/mdx/api-v1-date";
-import { FaqList } from "@/app/_components/mdx/faq-list";
-import { HowTo } from "@/app/_components/mdx/how-to";
 import { Side, SideBySide } from "@/app/_components/mdx/side-by-side";
-import { YoutubeEmbed } from "@/app/_components/mdx/youtube-embed";
 import { AngularIcon } from "@workspace/ui/components/icons/angular-icon";
 import { JavascriptIcon } from "@workspace/ui/components/icons/javascript-icon";
 import { ReactIcon } from "@workspace/ui/components/icons/react-icon";
@@ -55,20 +52,7 @@ export function getContentMDXComponents(
     tr: (props) => <TableRow {...props} />,
     th: (props) => <TableHead {...props} />,
     td: (props) => <TableCell {...props} />,
-    FAQ: FaqList,
-    HowTo,
-    YoutubeEmbed,
     ApiV1Date,
     ...components,
   };
-}
-
-/**
- * Next.js MDX global provider, defaults to content (non-docs) components.
- * @alias
- */
-export const useMDXComponents = getContentMDXComponents;
-
-declare global {
-  type MDXProvidedComponents = ReturnType<typeof getContentMDXComponents>;
 }

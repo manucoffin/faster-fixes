@@ -57,8 +57,6 @@ export const CreateVideoFeedbackSchema = VideoSelectionSchema.safeExtend({
 
 /** A Reviewer's edit of their own new Feedback: the comment only. */
 export const UpdateVideoFeedbackSchema = z.object({ comment });
-
-export type VideoSelectionInput = z.infer<typeof VideoSelectionSchema>;
 export type CreateVideoFeedbackInput = z.infer<
   typeof CreateVideoFeedbackSchema
 >;

@@ -31,7 +31,3 @@ export async function updateFeedbackScreenshot({
 
   return { screenshotUrl };
 }
-
-export type UpdateFeedbackScreenshotOutput = Awaited<
-  ReturnType<typeof updateFeedbackScreenshot>
->;

@@ -11,13 +11,12 @@ import {
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import { connect, jsonIdsOf, responses, texts } from "../mcp-test-client";
+import { connect, jsonIdsOf, texts } from "../mcp-test-client";
 
 vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
 });
 
 /** Newest first: e4 .. e1, across both covered Projects. */

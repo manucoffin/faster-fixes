@@ -1,5 +1,3 @@
-import { cn } from "@workspace/ui/lib/utils";
-
 import {
   PLAN_LIMITS,
   PLAN_PRICES,
@@ -12,7 +10,6 @@ import {
 } from "./seat-pricing-chart.client";
 
 export type SeatPricingTier = {
-  name: string;
   seats: number;
   monthlyPrice: number;
 };
@@ -21,12 +18,12 @@ export type SeatPricingChartProps = {
   competitorName: string;
   tiers: SeatPricingTier[];
   extraSeatPrice?: number;
-  maxSeats?: number;
-  className?: string;
 };
 
 // The open source app costs nothing to run on your own server, whatever the team size.
 const SELF_HOSTED_PRICE = 0;
+
+const MAX_SEATS = 25;
 
 const HOSTED_LABEL = "FasterFixes hosted";
 const SELF_HOSTED_LABEL = "Self-hosted";
@@ -58,10 +55,8 @@ export function SeatPricingChart({
   competitorName,
   tiers,
   extraSeatPrice,
-  maxSeats = 25,
-  className,
 }: SeatPricingChartProps) {
-  const rows: SeatPricingRow[] = Array.from({ length: maxSeats }, (_, i) => {
+  const rows: SeatPricingRow[] = Array.from({ length: MAX_SEATS }, (_, i) => {
     const members = i + 1;
     return {
       members,
@@ -86,9 +81,9 @@ export function SeatPricingChart({
         PLAN_LIMITS[SubscriptionPlanName.Pro].seats,
         ...tiers.map((tier) => tier.seats),
       ]
-        .filter((seats) => seats < maxSeats)
+        .filter((seats) => seats < MAX_SEATS)
         .sort((a, b) => a - b),
-      maxSeats,
+      MAX_SEATS,
     ]),
   ];
 
@@ -100,13 +95,12 @@ export function SeatPricingChart({
       previous === undefined ||
       i === rows.length - 1 ||
       previous.competitor !== row.competitor ||
-      previous.hosted !== row.hosted ||
-      previous.selfHosted !== row.selfHosted
+      previous.hosted !== row.hosted
     );
   });
 
   return (
-    <figure className={cn("w-full", className)}>
+    <figure className="w-full">
       <figcaption className="font-mono text-xs text-muted-foreground">
         Monthly cost by team size.
       </figcaption>
