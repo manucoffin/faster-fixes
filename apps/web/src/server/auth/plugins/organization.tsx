@@ -1,5 +1,10 @@
 import { endMemberMcpConnections } from "@/app/_domains/integration/_services/end-member-mcp-connections";
 import { ORGANIZATION_ROLES } from "@/app/_domains/organization";
+import { deleteOrganizationFiles } from "@/app/_domains/organization/_services/delete-organization-files";
+import {
+  listOrganizationFiles,
+  type ListOrganizationFilesOutput,
+} from "@/app/_domains/organization/_services/list-organization-files";
 import { expireOrganizationTestimonialRequest } from "@/app/_domains/testimonial/_services/expire-organization-testimonial-request";
 import { mailer } from "@/lib/mailer/client";
 import { SENDER_EMAIL } from "@/lib/mailer/constants";
@@ -12,6 +17,13 @@ import { organization } from "better-auth/plugins";
 
 // Widened so an invitation role outside the known set reads as `undefined`.
 const ROLE_LABELS: Partial<Record<string, string>> = ORGANIZATION_ROLES;
+
+// Better Auth hands both deletion hooks the same Organization object, which
+// carries the files read before the cascade to the cleanup after it.
+const filesOfDeletedOrganizations = new WeakMap<
+  object,
+  ListOrganizationFilesOutput
+>();
 
 export const organizationPlugin = organization({
   schema: {
@@ -26,12 +38,32 @@ export const organizationPlugin = organization({
     },
   },
   organizationHooks: {
-    // Before, not after: the deletion nulls the request's Organization link.
     beforeDeleteOrganization: async ({ organization: org }) => {
+      // Before, not after: the cascade keeps the Assets and stored files but
+      // drops the rows that lead to them. Read first, so a failure refuses
+      // the deletion with nothing changed.
+      filesOfDeletedOrganizations.set(
+        org,
+        await listOrganizationFiles({ organizationId: org.id }),
+      );
+      // Before, not after: the deletion nulls the request's Organization link.
       await expireOrganizationTestimonialRequest({
         organizationId: org.id,
         now: new Date(),
       });
+    },
+    afterDeleteOrganization: async ({ organization: org }) => {
+      const files = filesOfDeletedOrganizations.get(org);
+      if (!files) return;
+      try {
+        await deleteOrganizationFiles(files);
+      } catch (error) {
+        // The Organization is gone: a failed cleanup must not fail the deletion.
+        console.error(
+          `Failed to free the files of deleted organization ${org.id}:`,
+          error,
+        );
+      }
     },
     // Better Auth's own `/organization/remove-member`: the dashboard removes
     // through `deleteMember`, which ends them itself.
