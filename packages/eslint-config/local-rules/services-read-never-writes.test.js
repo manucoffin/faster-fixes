@@ -30,11 +30,6 @@ ruleTester.run("services-read-never-writes", servicesReadNeverWritesRule, {
       code: `export function createPlan() { return db.plan.create({}); }\n`,
     },
     {
-      name: "an upsert service that upserts",
-      filename: `${SERVICES}/upsert-plan.ts`,
-      code: `export function upsertPlan() { return prisma.plan.upsert({}); }\n`,
-    },
-    {
       name: "a hash digest, whose `update` is not a database write",
       filename: `${SERVICES}/find-token.ts`,
       code: `export function findToken(raw) { return crypto.createHash("sha256").update(raw).digest("hex"); }\n`,

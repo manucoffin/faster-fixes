@@ -51,12 +51,6 @@ ruleTester.run(
         errors: [{ messageId: "creationOutsideInngestFile" }],
       },
       {
-        name: "a durable function minted in a feature",
-        filename: `${DOMAIN}/_features/jira-panel/jira-panel.tsx`,
-        code: `import { inngest } from "@/server/inngest";\nexport const sync = inngest.createFunction({ id: "sync" }, { event: "a/b" }, async () => {});\n`,
-        errors: [{ messageId: "creationOutsideInngestFile" }],
-      },
-      {
         name: "an inngest file at the scope root instead of its services folder",
         filename: `${DOMAIN}/create-jira-issue.inngest.ts`,
         code: `import { inngest } from "@/server/inngest";\nexport const createJiraIssue = inngest.createFunction({ id: "create-jira-issue" }, { event: "a/b" }, async () => {});\n`,

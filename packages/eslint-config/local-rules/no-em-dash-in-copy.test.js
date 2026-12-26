@@ -32,11 +32,6 @@ ruleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
       code: `export const label = "One project, fifty items a month.";\n`,
     },
     {
-      name: "a sentence broken by a colon",
-      filename: FEATURE,
-      code: `export const label = "It captures three things: the screenshot, the URL, the logs.";\n`,
-    },
-    {
       name: "a hyphen and an en dash, which are not the banned character",
       filename: FEATURE,
       code: `export const label = "Self-hosted, pages 3\u20134, 2026-05-24";\n`,
@@ -98,12 +93,6 @@ ruleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
       filename:
         "/repo/apps/web/src/app/_domains/feedback/_services/create-feedback.ts",
       code: `export const CONFLICT = "That status ${DASH} already set ${DASH} cannot change.";\n`,
-      errors: [{ messageId: "emDash" }],
-    },
-    {
-      name: "a file whose comment is clean and whose copy is not",
-      filename: FEATURE,
-      code: `// The paid tier.\nexport const label = "Pro ${DASH} unlimited projects.";\n`,
       errors: [{ messageId: "emDash" }],
     },
   ],

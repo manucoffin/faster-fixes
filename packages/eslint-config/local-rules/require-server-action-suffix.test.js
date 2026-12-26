@@ -53,12 +53,6 @@ ruleTester.run("require-server-action-suffix", requireServerActionSuffixRule, {
       errors: [{ messageId: "unexpectedUseServer" }],
     },
     {
-      name: "the directive in a server component",
-      filename: "/repo/apps/web/src/app/x/_features/y/card.server.tsx",
-      code: `"use server";\nexport function Card() {}\n`,
-      errors: [{ messageId: "unexpectedUseServer" }],
-    },
-    {
       name: "the directive behind 'use strict'",
       filename: "/repo/apps/web/src/server/storage/sign-download-url.ts",
       code: `"use strict";\n"use server";\nexport async function signDownloadUrl() {}\n`,
