@@ -110,7 +110,6 @@ export const createLabelRoute = createApiV2Route({
   },
 });
 
-/** Creates the Label in the token's Organization. */
 export function postLabel(body: LabelCreate, apiToken: AuthenticatedApiToken) {
   return createLabel({
     organizationId: apiToken.organizationId,

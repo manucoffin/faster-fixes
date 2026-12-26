@@ -1,12 +1,10 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import crypto from "crypto";
-import {
-  buildReviewerLink,
-  generateReviewerToken,
-} from "@/app/_domains/project/_helpers/reviewer-link";
+import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { fingerprintReviewerEmail } from "@/app/_domains/project/_helpers/stop-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { regenerateReviewerToken } from "./regenerate-reviewer-token";
+import { fakeReviewerWorld, HOUR, NOW } from "./_reviewer-invite-test-doubles";
 import { ReviewerHasNoLinkError } from "../_helpers/reviewer-has-no-link-error";
 import {
   ReviewerEmailsStoppedError,
@@ -15,23 +13,6 @@ import {
 } from "../_helpers/reviewer-invite-errors";
 
 type FakeDb = NonNullable<Parameters<typeof regenerateReviewerToken>[1]>;
-type InviteDeps = NonNullable<Parameters<typeof regenerateReviewerToken>[2]>;
-
-type FakeReviewer = {
-  projectId: string;
-  createdVia: string;
-  isActive: boolean;
-  email: string | null;
-  stoppedEmailFingerprints: string[];
-  token: string;
-  tokenEncrypted: string | null;
-  linkGeneration: string;
-  invitedAt: Date | null;
-  invitedLinkGeneration: string | null;
-};
-
-const NOW = new Date("2026-12-15T12:00:00.000Z");
-const HOUR = 60 * 60 * 1000;
 
 const user = { actor: { kind: "user" as const, userId: "user_1" } };
 const apiToken = {
@@ -40,99 +21,7 @@ const apiToken = {
 };
 const input = { reviewerId: "reviewer_1", ...user };
 
-/**
- * One Reviewer kept in memory, so the Invite email asked with "New link"
- * reads the link this write just stored, with the ceilings and the emails
- * handed to the background function collected.
- */
-function fakeWorld({
-  reviewer: overrides = {},
-  membership = { id: "member_1" },
-  emailCeilingReached = false,
-  inviteCeilingReached = false,
-}: {
-  reviewer?: Partial<FakeReviewer> | null;
-  membership?: { id: string } | null;
-  emailCeilingReached?: boolean;
-  inviteCeilingReached?: boolean;
-} = {}) {
-  const reviewer: FakeReviewer | null =
-    overrides === null
-      ? null
-      : {
-          projectId: "project_1",
-          createdVia: "member",
-          isActive: true,
-          email: "marie@example.com",
-          stoppedEmailFingerprints: [],
-          token: "hash_0",
-          tokenEncrypted: generateReviewerToken().encrypted,
-          linkGeneration: "gen_1",
-          invitedAt: null,
-          invitedLinkGeneration: null,
-          ...overrides,
-        };
-
-  const units: string[] = [];
-  const events: { reviewerId: string; invitedByUserId?: string }[] = [];
-
-  const db = {
-    project: {
-      findUnique: vi.fn().mockResolvedValue({
-        id: "project_1",
-        organizationId: "org_1",
-        domain: "example.com",
-      }),
-    },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    reviewer: {
-      findUnique: vi.fn(async () => (reviewer ? { ...reviewer } : null)),
-      update: vi.fn(async ({ data }: { data: Partial<FakeReviewer> }) => {
-        Object.assign(reviewer!, data);
-        return { id: "reviewer_1" };
-      }),
-      updateMany: vi.fn(
-        async ({
-          data,
-        }: {
-          data: { invitedAt: Date; invitedLinkGeneration: string };
-        }) => {
-          const free =
-            reviewer!.invitedAt === null ||
-            reviewer!.invitedAt.getTime() <= NOW.getTime() - 24 * HOUR ||
-            reviewer!.invitedLinkGeneration !== reviewer!.linkGeneration;
-          if (!free) return { count: 0 };
-          Object.assign(reviewer!, data);
-          return { count: 1 };
-        },
-      ),
-    },
-  } as unknown as FakeDb;
-
-  const inviteDeps: InviteDeps = {
-    now: () => NOW,
-    readEmailCeiling: async () => ({
-      allowed: !emailCeilingReached,
-      resetsAt: new Date("2027-01-01T00:00:00.000Z"),
-    }),
-    chargeInviteCeiling: async () => ({
-      allowed: !inviteCeilingReached,
-      limit: 20,
-      remaining: inviteCeilingReached ? 0 : 19,
-      resetAt: NOW.getTime() + 5 * HOUR,
-      retryAfterSeconds: 0,
-    }),
-    recordUnit: async (organizationId) => {
-      units.push(organizationId);
-    },
-    announceCeilingReached: async () => {},
-    sendEvent: async (data) => {
-      events.push(data);
-    },
-  };
-
-  return { db, inviteDeps, reviewer, units, events };
-}
+const fakeWorld = fakeReviewerWorld<FakeDb>;
 
 describe("regenerateReviewerToken", () => {
   beforeEach(() => {

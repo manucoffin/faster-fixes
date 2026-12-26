@@ -8,6 +8,7 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import { SESSION_REPLAY_ROW } from "../../_features/vs-comparison-rows";
 import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
@@ -104,13 +105,7 @@ const rows: VsComparisonRow[] = [
       { type: "yes", note: "Timestamped comments" },
     ],
   },
-  {
-    label: "Session replay",
-    cells: [
-      { type: "yes", note: "Last minute before each feedback · all plans" },
-      { type: "no" },
-    ],
-  },
+  SESSION_REPLAY_ROW,
   {
     label: NARRATED_RECORDING_ROW_LABEL,
     cells: [{ type: "yes", note: NARRATED_RECORDING_NOTE }, { type: "no" }],

@@ -19,5 +19,4 @@ export const appRouter = router({
   testimonial: testimonialRouter,
 });
 
-// Export type definition of API
 export type AppRouter = typeof appRouter;

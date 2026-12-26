@@ -6,8 +6,6 @@ export async function updateMemberRole(
   { memberId, role, userId }: UpdateMemberRoleInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // Both branches need the loaded Member and the caller's role in its
-  // Organization, so they belong here rather than at the transport edge.
   const member = await db.member.findFirst({
     where: { id: memberId },
   });

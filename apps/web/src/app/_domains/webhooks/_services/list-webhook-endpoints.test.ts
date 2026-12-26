@@ -7,18 +7,12 @@ import {
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 function list(
   userId: string,

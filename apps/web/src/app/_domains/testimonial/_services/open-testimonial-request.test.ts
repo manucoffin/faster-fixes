@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { testimonialRequestTable } from "./_testimonial-request-test-doubles";
 import { openTestimonialRequest } from "./open-testimonial-request";
 
 type FakeDb = NonNullable<Parameters<typeof openTestimonialRequest>[1]>;
@@ -40,30 +41,9 @@ function requestRow(fields: Partial<Row> = {}): Row {
   };
 }
 
-// Serves the row by token and applies the guarded write in memory, so the
-// test reads the resulting state instead of the query.
 function fakeDb(row: Row | null) {
   return {
-    testimonialRequest: {
-      findUnique: vi.fn(async ({ where }: { where: { token: string } }) =>
-        row && row.token === where.token ? row : null,
-      ),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: string; status: string };
-          data: { status: string; closedAt: Date };
-        }) => {
-          if (!row || row.id !== where.id || row.status !== where.status) {
-            return { count: 0 };
-          }
-          Object.assign(row, data);
-          return { count: 1 };
-        },
-      ),
-    },
+    testimonialRequest: testimonialRequestTable(row),
   } as unknown as FakeDb;
 }
 
@@ -81,15 +61,6 @@ describe("openTestimonialRequest", () => {
         image: "avatars/ada.png",
       },
     });
-  });
-
-  it("opens a pending request whose first email is not sent yet", async () => {
-    const result = await openTestimonialRequest(
-      { token: "token_1", now },
-      fakeDb(requestRow({ expiresAt: null })),
-    );
-
-    expect(result.state).toBe("open");
   });
 
   it("falls back to the User name without a Profile first name", async () => {

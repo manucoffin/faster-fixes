@@ -1,4 +1,4 @@
-import type { MailOptions, Mailer } from "@/lib/mailer/types";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -129,7 +129,6 @@ function fakeWorld({
   };
   const comments_ = [...comments];
   const members_ = [...members];
-  const sent: MailOptions[] = [];
   const emailCeilingUnitCreate = vi.fn();
 
   const db = {
@@ -212,13 +211,7 @@ function fakeWorld({
     emailCeilingUnit: { create: emailCeilingUnitCreate },
   };
 
-  const mail: Mailer = {
-    emails: {
-      send: vi.fn(async (options: MailOptions) => {
-        sent.push(options);
-      }),
-    },
-  } as unknown as Mailer;
+  const { mail, sent } = collectingMailer();
 
   return {
     feedback,

@@ -27,11 +27,6 @@ function referencePageName(
   return operationId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }
 
-/**
- * The docs: the MDX pages (`page.type === "docs"`), and one virtual page per
- * v2 operation generated from the versioned OpenAPI copy, grouped by tag under
- * the API reference (`page.type === "openapi"`).
- */
 const ENDPOINTS_DIR = "api-reference/(endpoints)/v2";
 
 const endpoints = await openapi.staticSource({
@@ -53,6 +48,11 @@ const endpointFiles = endpoints.files.map(
       : file,
 );
 
+/**
+ * The docs: the MDX pages (`page.type === "docs"`), and one virtual page per
+ * v2 operation generated from the versioned OpenAPI copy, grouped by tag under
+ * the API reference (`page.type === "openapi"`).
+ */
 export const source = loader(
   {
     docs: docs.toFumadocsSource(),

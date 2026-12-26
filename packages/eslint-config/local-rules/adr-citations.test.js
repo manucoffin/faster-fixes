@@ -110,7 +110,7 @@ const CONFIG_ONLY_ADR = "0015";
 // The modules of this folder that are not rules, so the table below stays a
 // list of rules. `imports.js` is the shared import helper: it cites no ADR of
 // its own and is observed through the rules that consume it.
-const NON_RULE_MODULES = ["imports.js", "index.js"];
+const NON_RULE_MODULES = ["imports.js", "index.js", "rule-testers.js"];
 
 function sourceFiles() {
   return readdirSync(localRulesDir).filter(

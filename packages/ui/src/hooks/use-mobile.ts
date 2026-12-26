@@ -13,7 +13,7 @@ function getSnapshot() {
   return window.matchMedia(MOBILE_QUERY).matches;
 }
 
-// The server has no viewport, so it renders the desktop layout, as the previous effect did on first paint.
+// The server has no viewport, so it renders the desktop layout.
 function getServerSnapshot() {
   return false;
 }

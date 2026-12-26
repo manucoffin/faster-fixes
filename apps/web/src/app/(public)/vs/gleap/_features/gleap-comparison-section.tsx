@@ -9,6 +9,7 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import { VIDEO_REVIEW_ROW } from "../../_features/vs-comparison-rows";
 import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
@@ -146,13 +147,7 @@ const rows: VsComparisonRow[] = [
       { type: "partial", note: "Screen recording · voice not documented" },
     ],
   },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
-    ],
-  },
+  VIDEO_REVIEW_ROW,
   {
     label: "Issue tracker sync",
     cells: [

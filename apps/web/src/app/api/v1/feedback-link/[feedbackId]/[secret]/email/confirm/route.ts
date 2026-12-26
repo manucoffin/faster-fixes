@@ -27,8 +27,6 @@ const ConfirmReviewerEmailBodySchema = z.object({
   confirmation: z.string().max(200),
 });
 
-// POST /api/v1/feedback-link/:feedbackId/:secret/email/confirm — confirm the
-// address awaiting confirmation
 export async function POST(req: NextRequest, { params }: RouteParams) {
   const { feedbackId, secret } = await params;
 

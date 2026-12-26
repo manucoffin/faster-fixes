@@ -1,8 +1,8 @@
 /**
  * The closed vocabulary for expected business failures. Zero imports on
  * purpose: a service throwing one of these must stay transport-agnostic, and
- * every boundary (tRPC today, route handlers, RSC and jobs in step 4) maps the
- * code exactly once. See `docs/adr/` for the domain errors ADR.
+ * every boundary (tRPC, route handlers, RSC and jobs) maps the code exactly
+ * once. See ADR-0012.
  *
  * `UNAUTHORIZED` is absent: identity is established at the transport edge
  * before a service runs. `ForbiddenError` covers permission facts.

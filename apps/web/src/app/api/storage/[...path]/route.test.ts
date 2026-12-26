@@ -1,12 +1,8 @@
 /**
- * Characterization tests: they pin what a browser observes on
- * `GET /api/storage/<bucket>/<key>` with the local provider (status, headers,
- * body) and which keys are reachable without a token, so widening the route to
- * the other providers can be proven to leave the local path untouched. They
- * assert on responses only, never on how the handler reaches them.
- *
- * The S3 cases pin the contract the other providers add: avatar and logo keys
- * redirect to a short-lived signed URL, everything else stays unreachable.
+ * Contract tests for `GET /api/storage/<bucket>/<key>`: what a browser observes
+ * with the local provider and which keys need no token. With the S3 providers,
+ * avatar and logo keys redirect to a short-lived signed URL, everything else
+ * stays unreachable.
  */
 
 import {

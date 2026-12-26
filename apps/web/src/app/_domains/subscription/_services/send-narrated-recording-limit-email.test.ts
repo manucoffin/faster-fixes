@@ -1,5 +1,8 @@
-import type { Mailer, MailOptions } from "@/lib/mailer/types";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
+import type { MailOptions } from "@/lib/mailer/types";
+import { narratedUsageTables } from "@/server/auth/subscription/narrated-usage-test-doubles";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendNarratedRecordingLimitEmail } from "./send-narrated-recording-limit-email";
 
 type FakeDb = NonNullable<
@@ -15,9 +18,6 @@ const NEXT_MONTH = new Date("2026-12-15T12:00:00.000Z");
 type Usage = { organizationId: string; createdAt: Date };
 type Notice = { organizationId: string; windowKey: string };
 
-type UsageQuery = {
-  where: { organizationId: string; createdAt: { gte: Date } };
-};
 type FeedbackQuery = { where: { project: { organizationId: string } } };
 
 // The state the fake reads and writes, so a test can change the usage between
@@ -36,28 +36,7 @@ function fakeWorld({
   };
 
   const db = {
-    subscription: {
-      findFirst: vi.fn().mockResolvedValue(
-        plan && {
-          plan,
-          status: "active",
-          periodStart: PERIOD_START,
-          periodEnd: null,
-          createdAt: PERIOD_START,
-        },
-      ),
-    },
-    narratedRecordingUsage: {
-      count: vi.fn(({ where }: UsageQuery) =>
-        Promise.resolve(
-          world.usages.filter(
-            (usage) =>
-              usage.organizationId === where.organizationId &&
-              usage.createdAt >= where.createdAt.gte,
-          ).length,
-        ),
-      ),
-    },
+    ...narratedUsageTables(PERIOD_START, plan && { plan }, world.usages),
     feedback: {
       count: vi.fn(({ where }: FeedbackQuery) =>
         Promise.resolve(
@@ -96,14 +75,7 @@ function fakeWorld({
     },
   } as unknown as FakeDb;
 
-  const mail: Mailer = {
-    emails: {
-      send: vi.fn((options: MailOptions) => {
-        world.sent.push(options);
-        return Promise.resolve({ success: true, message: "sent" });
-      }),
-    },
-  };
+  const { mail } = collectingMailer(world.sent);
 
   return { world, db, mail };
 }
@@ -118,15 +90,9 @@ function usedThisMonth(count: number, organizationId = "org_1") {
 const input = { organizationId: "org_1" };
 
 describe("sendNarratedRecordingLimitEmail", () => {
+  registerCloudClock(NOW);
   beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
     vi.stubEnv("BASE_URL", "https://app.test");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
   });
 
   it("claims the notice and emails every owner at the pro count", async () => {

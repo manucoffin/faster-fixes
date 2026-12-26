@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { servicesReadNeverWritesRule } from "./services-read-never-writes.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 

@@ -1,4 +1,5 @@
 import type { BreadcrumbList, WithContext } from "schema-dts";
+import { JsonLd } from "./json-ld";
 
 type BreadcrumbItem = {
   name: string;
@@ -21,10 +22,5 @@ export function BreadcrumbSchema({ items }: BreadcrumbSchemaProps) {
     })),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

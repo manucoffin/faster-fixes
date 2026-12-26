@@ -4,6 +4,7 @@
  * and on what was stored.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -90,10 +91,6 @@ function postReply(
     ),
     { params: Promise.resolve({ feedbackId, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 beforeEach(() => {

@@ -7,19 +7,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiTokenRow,
   apiV2Prisma,
-  commentRow,
   apiV2Request,
+  commentRow,
+  feedbackRow,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
   seedApiTokenScopes,
 } from "../api-v2-test-doubles";
+import { seedFeedback } from "../feedback-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const SIGNED_URL = "https://assets.example.test/signed";
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
@@ -43,19 +42,12 @@ const { apiV2App } = await import("../app");
 const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
 
 const pageFeedbackRow = {
-  id: FEEDBACK_ID,
-  projectId: PROJECT_ID,
-  project: { id: PROJECT_ID, name: "Marketing site" },
-  status: "archived",
+  ...feedbackRow(FEEDBACK_ID, {
+    status: "archived",
+    createdAt: "2026-11-04T09:12:33.000Z",
+    updatedAt: "2026-11-05T14:02:10.000Z",
+  }),
   description: "The save button does nothing",
-  videoId: null,
-  pageUrl: "https://client.test/settings",
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
   selector: "#save",
   clickX: 12,
   clickY: 34,
@@ -82,13 +74,6 @@ const pageFeedbackRow = {
     leftOut: { console: 2, network: 0 },
   },
   customMetadata: { plan: "pro" },
-  reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
-  origin: "widget",
-  priority: null as number | null,
-  dueDate: null as Date | null,
-  labels: [] as { label: { id: string; name: string } }[],
-  awaitingReplySince: null,
-  video: null,
   recording: { key: "recording.json.gz" },
   recordingId: "asset_recording",
   recordingDurationMs: 8000,
@@ -109,32 +94,11 @@ const pageFeedbackRow = {
     ],
   },
   recordingStepsVersion: RECORDING_STEPS_VERSION,
-  attachments: [],
-  transcript: null,
-  createdAt: new Date("2026-11-04T09:12:33.000Z"),
-  updatedAt: new Date("2026-11-05T14:02:10.000Z"),
 };
-
-/**
- * Stands in for the row, filtered the way the query is: the Feedback is found
- * only when its Project is among the Projects the read may reach.
- */
-function seedFeedback(row: Record<string, unknown> = pageFeedbackRow) {
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: string; projectId: { in: string[] } };
-    }) =>
-      where.id === row.id && where.projectId.in.includes(String(row.projectId))
-        ? row
-        : null,
-  );
-}
 
 beforeEach(() => {
   resetApiV2Doubles();
-  seedFeedback();
+  seedFeedback(pageFeedbackRow);
   vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-of-the-instance");
 });
 

@@ -1,9 +1,6 @@
 /**
- * Characterization tests: they pin what an installed widget observes today
- * (status, JSON body, headers) on `POST` and `GET /api/v1/feedback`, so the
- * step 5 move to services behind the route boundary can be proven
- * byte-compatible. They assert on responses only, never on how the handler
- * reaches them.
+ * Contract tests: what an installed widget observes (status, JSON body, headers)
+ * on `POST` and `GET /api/v1/feedback`.
  *
  * A test here that has to change is a broken contract, not a test to update:
  * widgets already installed on customer sites cannot be forced to update.

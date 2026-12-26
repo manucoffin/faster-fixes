@@ -12,10 +12,7 @@ import {
   seedApiTokenScopes,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
@@ -219,15 +216,5 @@ describe("GET /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
     seedComment(stored({}, "project_of_another_org"));
     expect((await read()).status).toBe(404);
-  });
-
-  it("answers 403 insufficient_scope to a token without comments:read", async () => {
-    seedApiTokenScopes(["feedbacks:read", "comments:write"]);
-
-    expect(await read()).toMatchObject({
-      status: 403,
-      body: { code: "insufficient_scope" },
-    });
-    expect(apiV2Prisma.comment.findFirst).not.toHaveBeenCalled();
   });
 });

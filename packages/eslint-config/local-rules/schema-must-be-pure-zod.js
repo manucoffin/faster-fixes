@@ -5,11 +5,8 @@
 //
 // The rule is an allowlist, not a denylist: a schema may import Zod, another
 // schema, the generated Prisma enums, and the exceptions named in the shared
-// config. Everything else is reported. A denylist only ever knew the leaks
-// somebody had already met (`@/server/`, the Prisma client, a sibling
-// service), so the next server-only specifier to appear in a schema was
-// admitted by default. This way round, the new import is the one that has to
-// argue for itself.
+// config. Everything else is reported, so a new server-only specifier is never
+// admitted by default.
 //
 // The four import forms and the relative spelling of the same path are covered
 // by the shared import helper: a schema re-exporting a service reaches the

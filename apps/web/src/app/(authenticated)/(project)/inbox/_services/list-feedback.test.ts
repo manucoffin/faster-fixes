@@ -1,54 +1,16 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
+import { fakeInboxDb, pageRow, videoRow } from "./_inbox-test-doubles";
 import { listFeedback } from "./list-feedback";
 
 type FakeDb = NonNullable<Parameters<typeof listFeedback>[1]>;
-
-const baseRow = {
-  createdAt: new Date("2026-11-01T00:00:00Z"),
-  updatedAt: new Date("2026-11-01T00:00:00Z"),
-  status: "new",
-  description: "Fix this",
-  reviewer: { name: "Ada" },
-  assignee: null,
-  labels: [],
-  issueLink: null,
-  linearIssueLink: null,
-  jiraIssueLink: null,
-  trelloIssueLink: null,
-  rank: null,
-};
-
-const pageRow = {
-  ...baseRow,
-  id: "page_feedback",
-  pageUrl: "https://example.com/pricing",
-  videoId: null,
-  video: null,
-  startMs: null,
-  endMs: null,
-};
-
-const videoRow = {
-  ...baseRow,
-  id: "video_feedback",
-  pageUrl: null,
-  videoId: "video_1",
-  video: { title: "Launch teaser" },
-  startMs: 12_000,
-  endMs: 15_500,
-};
 
 function fakeDb(
   project: { organizationId: string } | null,
   membership: { id: string } | null,
   rows: unknown[] = [videoRow, pageRow],
 ) {
-  return {
-    project: { findUnique: vi.fn().mockResolvedValue(project) },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    feedback: { findMany: vi.fn().mockResolvedValue(rows) },
-  } as unknown as FakeDb;
+  return fakeInboxDb<FakeDb>(project, membership, rows);
 }
 
 const input = { projectId: "project_1", userId: "user_1" };

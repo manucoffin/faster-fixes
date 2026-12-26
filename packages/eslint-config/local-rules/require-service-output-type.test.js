@@ -1,26 +1,11 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { requireServiceOutputTypeRule } from "./require-service-output-type.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// The rule reads TypeScript type aliases, so the TS parser is required.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 const CONSUMER =
   "/repo/apps/web/src/app/(authenticated)/_features/billing/plan-card.tsx";
 
-ruleTester.run("require-service-output-type", requireServiceOutputTypeRule, {
+tsRuleTester.run("require-service-output-type", requireServiceOutputTypeRule, {
   valid: [
     {
       name: "a read service exporting its awaited return type as <Service>Output",
@@ -104,8 +89,6 @@ ruleTester.run("require-service-output-type", requireServiceOutputTypeRule, {
       errors: [{ messageId: "missing" }],
     },
     {
-      // The point of the rename: the old rule accepted a `ReturnType` of
-      // anything at all.
       name: "an alias named <Service>Output built from another function",
       filename: `${SERVICES}/get-plan.ts`,
       code: `import { getInvoice } from "./get-invoice";\nexport async function getPlan() {\n  return { id: "1" };\n}\nexport type GetPlanOutput = Awaited<ReturnType<typeof getInvoice>>;\n`,

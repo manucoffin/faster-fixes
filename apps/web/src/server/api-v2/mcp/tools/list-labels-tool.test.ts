@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
+  chargedKeys,
   fakeLabelTable,
   labelRow,
   ORGANIZATION_ID,
@@ -10,18 +11,9 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  jsonIdsOf,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { connect, jsonIdsOf, texts, toolNames } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 const LABELS = Array.from({ length: 25 }, (_, index) =>
   labelRow(`Label ${String(index).padStart(2, "0")}`, {

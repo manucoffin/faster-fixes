@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { testimonialRequestTable } from "./_testimonial-request-test-doubles";
 import { submitTestimonial } from "./submit-testimonial";
 
 const send = vi
@@ -83,35 +84,13 @@ const testimonial = {
 
 const photoKey = `testimonial-photos/request_1/${now.getTime()}`;
 
-// Serves the row by token and applies writes in memory, so the test reads the
-// resulting state instead of the query. The transaction runs on the same fake.
-// `servedRow` lets the read return a stale copy, as when another submission
-// closes the request between the read and the write.
+// The transaction runs on the same fake.
 function fakeDb(row: RequestRow | null, servedRow = row) {
   const testimonials: TestimonialRow[] = [];
 
   const db = {
     testimonials,
-    testimonialRequest: {
-      findUnique: vi.fn(async ({ where }: { where: { token: string } }) =>
-        servedRow && servedRow.token === where.token ? { ...servedRow } : null,
-      ),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: string; status: string };
-          data: { status: string; closedAt: Date };
-        }) => {
-          if (!row || row.id !== where.id || row.status !== where.status) {
-            return { count: 0 };
-          }
-          Object.assign(row, data);
-          return { count: 1 };
-        },
-      ),
-    },
+    testimonialRequest: testimonialRequestTable(row, servedRow),
     testimonial: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const created = {

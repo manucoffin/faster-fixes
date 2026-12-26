@@ -1,16 +1,7 @@
 /**
- * Characterization tests: they pin what a User coming back from the Slack
- * consent screen observes today (status, redirect target, query parameter,
- * state cookie) and the Installation row the connection records, so moving the
- * Member check and the Installation upsert behind services can be proven
- * behaviour-preserving. They assert on responses only, never on how the
- * handler reaches them.
- *
- * A test here that has to change is a broken contract: the callback URL is
- * registered in the Slack app and its redirect targets are what the
- * integrations screen reads back to tell the User what happened. Slack answers
- * every refusal with the same `?slack=error`, which is why so many cases below
- * assert the same target: telling them apart is out of scope here.
+ * Contract tests: the callback URL is registered in the Slack app, and the
+ * integrations screen reads its redirect targets. Slack answers every refusal
+ * with the same `?slack=error`, which is why so many cases assert that target.
  */
 
 import { NextRequest } from "next/server";

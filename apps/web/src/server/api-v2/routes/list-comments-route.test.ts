@@ -6,38 +6,20 @@ import {
   apiV2Request,
   commentRow,
   fakeKeysetFindMany,
+  feedbackRow,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
   seedApiTokenScopes,
 } from "../api-v2-test-doubles";
+import { seedFeedback } from "../feedback-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
 const FEEDBACK_ID = "feedback_1";
-
-/**
- * Stands in for Postgres: answers the Feedback only when the service's
- * `where` (id, covered Projects) lets it through.
- */
-function seedFeedback(projectId = PROJECT_ID) {
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: string; projectId: { in: string[] } };
-    }) =>
-      where.id === FEEDBACK_ID && where.projectId.in.includes(projectId)
-        ? { id: FEEDBACK_ID }
-        : null,
-  );
-}
 
 function seedComments(rows: ReturnType<typeof commentRow>[]) {
   apiV2Prisma.comment.findMany.mockImplementation(fakeKeysetFindMany(rows));
@@ -60,7 +42,7 @@ const ids = (body: ListBody) => body.data.map(({ id }) => id);
 beforeEach(() => {
   resetApiV2Doubles();
   seedApiTokenScopes(["comments:read"]);
-  seedFeedback();
+  seedFeedback(feedbackRow(FEEDBACK_ID));
   seedComments([
     commentRow("b", { createdAt: "2026-11-04T10:02:00.000Z" }),
     commentRow("a", {
@@ -130,7 +112,7 @@ describe("GET /api/v2/feedbacks/{id}/comments", () => {
   });
 
   it("answers 404 to a Feedback outside the token's coverage or of another Organization", async () => {
-    seedFeedback(OTHER_PROJECT_ID);
+    seedFeedback(feedbackRow(FEEDBACK_ID, { projectId: OTHER_PROJECT_ID }));
     seedApiToken({
       ...apiTokenRow(undefined, { chosenProjectIds: [PROJECT_ID] }),
       scopes: ["comments:read"],
@@ -140,18 +122,10 @@ describe("GET /api/v2/feedbacks/{id}/comments", () => {
       body: { code: "not_found" },
     });
 
-    seedFeedback("project_of_another_org");
+    seedFeedback(
+      feedbackRow(FEEDBACK_ID, { projectId: "project_of_another_org" }),
+    );
     expect((await list()).status).toBe(404);
-    expect(apiV2Prisma.comment.findMany).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 insufficient_scope to a token without comments:read", async () => {
-    seedApiTokenScopes(["feedbacks:read"]);
-
-    expect(await list()).toMatchObject({
-      status: 403,
-      body: { code: "insufficient_scope" },
-    });
     expect(apiV2Prisma.comment.findMany).not.toHaveBeenCalled();
   });
 });

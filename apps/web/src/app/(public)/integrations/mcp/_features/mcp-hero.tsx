@@ -7,15 +7,9 @@ import { McpIcon } from "@workspace/ui/components/icons/mcp-icon";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ComponentType } from "react";
 import { HeroDotBackground } from "../../../(home)/_features/hero/hero-dot-background.client";
 
-type Tool = {
-  label: string;
-  Icon: ComponentType<{ className?: string }>;
-};
-
-const tools: Tool[] = [
+const tools = [
   { label: "Claude Code", Icon: ClaudeCodeIcon },
   { label: "Cursor", Icon: CursorIcon },
   { label: "Codex", Icon: CodexIcon },

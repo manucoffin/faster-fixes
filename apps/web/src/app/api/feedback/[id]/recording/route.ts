@@ -12,7 +12,6 @@ import { getRecordingFile } from "./_services/get-recording-file";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-// GET /api/feedback/:id/recording — the Recording file, for a Member
 export async function GET(req: Request, { params }: RouteParams) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) {

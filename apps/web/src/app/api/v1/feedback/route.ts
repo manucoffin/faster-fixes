@@ -18,7 +18,6 @@ import {
 
 const ALLOWED_SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
-// POST /api/v1/feedback — submit new feedback (multipart)
 export async function POST(req: NextRequest) {
   const access = await requireWidgetReviewer(req.headers, "submit");
   if (!access.ok) {
@@ -76,17 +75,8 @@ export async function POST(req: NextRequest) {
 
   const data = parsed.data;
 
-  // Handle optional screenshot upload
   let screenshotId: string | undefined;
   const screenshotField = formData.get("screenshot");
-  if (screenshotField !== null && !(screenshotField instanceof File)) {
-    console.warn(
-      "[feedback] screenshot field is not a File, type:",
-      typeof screenshotField,
-      "| value preview:",
-      String(screenshotField).slice(0, 100),
-    );
-  }
   if (screenshotField instanceof File) {
     if (!ALLOWED_SCREENSHOT_TYPES.includes(screenshotField.type)) {
       return NextResponse.json(

@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { errorBoundaryRendersErrorScreenRule } from "./error-boundary-renders-error-screen.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const ROOT_BOUNDARY = "/repo/apps/web/src/app/error.tsx";
 const GLOBAL_BOUNDARY = "/repo/apps/web/src/app/global-error.tsx";
@@ -36,7 +21,7 @@ const LOGS_AND_RENDERS = boundary(`  useEffect(() => {
 
   return <ErrorScreen title="Something went wrong" description="Try again." />;`);
 
-ruleTester.run(
+tsRuleTester.run(
   "error-boundary-renders-error-screen",
   errorBoundaryRendersErrorScreenRule,
   {

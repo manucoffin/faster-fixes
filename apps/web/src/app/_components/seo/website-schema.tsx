@@ -1,6 +1,7 @@
 import { SITE_META_DESCRIPTION, SITE_NAME } from "@/app/_constants/seo";
 import { getAppUrl } from "@/utils/url/get-app-url";
 import type { WebSite, WithContext } from "schema-dts";
+import { JsonLd } from "./json-ld";
 
 const appUrl = getAppUrl();
 
@@ -26,10 +27,5 @@ export function WebSiteSchema() {
     },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

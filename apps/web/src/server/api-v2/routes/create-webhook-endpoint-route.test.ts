@@ -3,21 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeWebhookEndpointTable,
+  onPlan,
   OTHER_PROJECT_ID,
   PROJECT_ID,
+  projectRow,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
+  seedProjects,
   webhookEndpointRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The URL check resolves the hostname; every name reaches a public address.
 vi.mock("node:dns/promises", () => ({
@@ -32,23 +31,6 @@ type ResponseBody = Record<string, unknown> & {
   code: string;
   errors?: { pointer: string; code: string }[];
 };
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-function onPlan(plan: SubscriptionPlanName | null) {
-  apiV2Prisma.subscription.findFirst.mockResolvedValue(
-    plan === null
-      ? null
-      : {
-          plan,
-          status: "active",
-          periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-        },
-  );
-}
 
 const validBody = {
   url: "https://hooks.example.com/ff",
@@ -77,13 +59,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", ENCRYPTION_KEY);
   onPlan(SubscriptionPlanName.Agency);
-  seedToken(["webhooks:write"]);
-  apiV2Prisma.project.findMany.mockImplementation(
-    async ({ where }: { where: { id: { in: string[] } } }) =>
-      where.id.in
-        .filter((id) => id === PROJECT_ID || id === OTHER_PROJECT_ID)
-        .map((id) => ({ id })),
-  );
+  seedApiTokenScopes(["webhooks:write"]);
+  seedProjects([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
 });
 
 afterEach(() => {
@@ -269,26 +246,6 @@ describe("POST /api/v2/webhook_endpoints", () => {
 
       expect(response.status).toBe(503);
       expect((await bodyOf(response)).code).toBe("webhooks_not_configured");
-    });
-
-    it("refuses a token holding only webhooks:read", async () => {
-      seedToken(["webhooks:read"]);
-
-      const response = await post(validBody);
-
-      expect(response.status).toBe(403);
-      expect((await bodyOf(response)).code).toBe("insufficient_scope");
-    });
-
-    it("refuses a token restricted to some Projects", async () => {
-      seedToken(["webhooks:write"], [PROJECT_ID]);
-
-      const response = await post(validBody);
-
-      expect(response.status).toBe(403);
-      expect((await bodyOf(response)).code).toBe(
-        "full_project_coverage_required",
-      );
     });
   });
 

@@ -14,6 +14,7 @@
  * Test-only module: nothing under `src/` imports it at runtime.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
@@ -210,11 +211,11 @@ function matchesWhere(row: Row, where: Row = {}) {
   );
 }
 
-type NestedFindArgs = { where?: Row; select?: Row };
+type FindArgs = { where?: Row; select?: Row };
 
 // The Comments of a Feedback, read from their own table with the nested
 // `where` applied and oldest first, as the nested read asks.
-function selectComments(feedbackId: unknown, args: NestedFindArgs) {
+function selectComments(feedbackId: unknown, args: FindArgs) {
   return reviewApiTables.comments
     .filter(
       (comment) =>
@@ -235,13 +236,11 @@ function applySelect(row: Row, select?: Row): Row {
   return Object.fromEntries(
     Object.entries(select).map(([field, args]) =>
       field === "comments" && typeof args === "object" && args !== null
-        ? [field, selectComments(row.id, args as NestedFindArgs)]
+        ? [field, selectComments(row.id, args as FindArgs)]
         : [field, row[field]],
     ),
   );
 }
-
-type FindArgs = { where?: Row; select?: Row };
 
 function findFirstIn(table: () => Row[]) {
   return vi.fn(async ({ where, select }: FindArgs = {}) => {
@@ -348,6 +347,11 @@ const createComment = vi.fn(async ({ data, select }: CreateArgs) => {
   reviewApiTables.comments.push(row);
   return applySelect(row, select);
 });
+
+/** The Reviewer as the database holds it now. */
+export function storedReviewer(id = REVIEWER_ID) {
+  return reviewApiTables.reviewers.find((row) => row.id === id);
+}
 
 /** A `ready` Attachment of the Organization, its parent set by `overrides`. */
 export function attachmentRow(
@@ -570,11 +574,6 @@ export function resetReviewApiDoubles() {
   vi.spyOn(console, "error").mockImplementation(() => {});
 }
 
-/** The rate limit counter, as `checkRateLimit`'s raw upsert returns it. */
-function rateLimitRow(count: number, windowStartOffsetMs: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
-}
-
 export function allowRateLimit() {
   reviewApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
 }
@@ -585,7 +584,7 @@ export function allowRateLimit() {
  */
 export function countRateLimits(counts: Record<string, number>) {
   reviewApiPrisma.$queryRaw.mockImplementation(async (...call: unknown[]) =>
-    rateLimitRow(counts[call[2] as string] ?? 1, 1_800_000),
+    rateLimitRow(counts[call[2] as string] ?? 1),
   );
   return () =>
     reviewApiPrisma.$queryRaw.mock.calls.map(
@@ -595,7 +594,7 @@ export function countRateLimits(counts: Record<string, number>) {
 
 /** Pushes the counter past any review ceiling, 30 minutes into the window. */
 export function blockRateLimit() {
-  reviewApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
+  reviewApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000));
 }
 
 /** `https://app.test/api/v1/review/{secret}{suffix}`, e.g. `/feedbacks`. */
@@ -609,6 +608,17 @@ export function reviewRouteParams<Extra extends Record<string, string>>(
   secret = SHARE_LINK_SECRET,
 ) {
   return { params: Promise.resolve({ secret, ...extra }) };
+}
+
+/** A `POST` of the "Replies by email" card, e.g. `cancel`. */
+export function emailCardRequest(
+  action: string,
+  reviewerSecret?: string | null,
+) {
+  return reviewRequest(reviewUrl(`/email/${action}`), {
+    method: "POST",
+    reviewerSecret,
+  });
 }
 
 type ReviewRequestInit = {

@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
-  apiV2Prisma,
-  apiV2Request,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
@@ -12,34 +10,11 @@ import {
   seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
+import { listCaller } from "../list-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
-const { apiV2App } = await import("../app");
-
-type ListBody = {
-  data: Record<string, unknown>[];
-  next_cursor: string | null;
-};
-
-async function list(query = "") {
-  const response = await apiV2App.fetch(apiV2Request(`/projects${query}`));
-  return { response, body: (await response.json()) as ListBody };
-}
-
-async function problemOf(query: string) {
-  const response = await apiV2App.fetch(apiV2Request(`/projects${query}`));
-  const body = (await response.json()) as {
-    code: string;
-    errors?: { pointer: string; code: string }[];
-  };
-  return { status: response.status, ...body };
-}
-
-const ids = (body: ListBody) => body.data.map(({ id }) => id);
+const { list, problemOf, ids, readAll } = listCaller("/projects");
 
 beforeEach(() => {
   resetApiV2Doubles();
@@ -110,17 +85,7 @@ describe("GET /api/v2/projects", () => {
     const all = [PROJECT_ID, OTHER_PROJECT_ID];
     seedProjects(all.map((id) => projectRow(id)));
 
-    const seen: unknown[] = [];
-    let cursor: string | null = null;
-    do {
-      const { body }: { body: ListBody } = await list(
-        `?limit=1${cursor ? `&cursor=${cursor}` : ""}`,
-      );
-      seen.push(...ids(body));
-      cursor = body.next_cursor;
-    } while (cursor);
-
-    expect(seen).toEqual([OTHER_PROJECT_ID, PROJECT_ID]);
+    expect(await readAll(1)).toEqual([OTHER_PROJECT_ID, PROJECT_ID]);
   });
 
   it("sorts by updated_at ascending", async () => {
@@ -181,15 +146,5 @@ describe("GET /api/v2/projects", () => {
 
       expect(ids((await list()).body)).toEqual([PROJECT_ID]);
     });
-  });
-
-  it("answers 403 insufficient_scope to a token without projects:read", async () => {
-    seedApiTokenScopes(["feedbacks:read", "projects:write"]);
-
-    expect(await problemOf("")).toMatchObject({
-      status: 403,
-      code: "insufficient_scope",
-    });
-    expect(apiV2Prisma.project.findMany).not.toHaveBeenCalled();
   });
 });

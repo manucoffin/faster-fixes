@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import type { ListUsersOutput } from "@/app/admin/users/_services/list-users";
 import { UsersTableActionDropdown } from "./users-table-action-dropdown.client";
 
-// Define the columns for the Users table
 const columns: ColumnDef<ListUsersOutput["users"][number]>[] = [
   {
     accessorKey: "name",
@@ -96,7 +95,6 @@ const columns: ColumnDef<ListUsersOutput["users"][number]>[] = [
 
 export function UsersTable() {
   const trpc = useTRPC();
-  // Sync 'search', 'page', and 'role' with URL query parameters
   const [search, setSearch] = useQueryState(
     "search",
     parseAsString.withDefault(""),
@@ -175,17 +173,14 @@ export function UsersTable() {
     }),
   );
 
-  // Fetch export data separately (will be fetched on demand by the export button)
   const { data: exportData } = useQuery(
     trpc.admin.users.listForExport.queryOptions({
       search,
     }),
   );
 
-  // Calculate total pages
   const pageCount = data ? Math.ceil(data.count / pageSize) : 0;
 
-  // Handle sorting changes
   const handleSortingChange = (
     newSorting: Array<{ id: string; desc: boolean }>,
   ) => {
@@ -196,7 +191,6 @@ export function UsersTable() {
       const sort = newSorting[0];
       void setSortBy(sort?.id ?? null);
       void setSortOrder(sort?.desc ? "desc" : "asc");
-      // Reset to first page when sorting changes
       void setCurrentPage(1);
     }
   };

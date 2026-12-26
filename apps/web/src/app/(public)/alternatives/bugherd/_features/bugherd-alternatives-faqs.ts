@@ -5,7 +5,7 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { VsFaqItem } from "../../../vs/_features/vs-faq-section";
@@ -22,9 +22,6 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const { starter: markerIoStarter, team: markerIoTeam } =
   COMPETITOR_PRICES.markerIo.plans;
 const userbackBusiness = COMPETITOR_PRICES.userback.plans.business;
-
-const yearly = (plan: { billedYearlyAmount: number }) =>
-  formatAmount(plan.billedYearlyAmount, "USD");
 
 // The /vs/bugherd FAQ answers the head-to-head questions: the two FAQs share
 // no question.
@@ -45,7 +42,7 @@ export const bugherdAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How much does BugHerd cost in 2027?",
-    answer: `BugHerd has no free plan, only a 7-day trial. ${bugherdStandard.name} is ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members, or ${yearly(bugherdStandard)} billed yearly. ${bugherdStudio.name} is ${formatPrice(bugherdStudio)} a month for ${bugherdStudio.seats} members, or ${yearly(bugherdStudio)} billed yearly. ${bugherdPremium.name} is ${formatPrice(bugherdPremium)} a month for ${bugherdPremium.seats} members, or ${yearly(bugherdPremium)} billed yearly. Each extra member costs ${formatPrice(bugherdExtraSeat)} a month, and client users are unlimited on every plan. Prices were checked on BugHerd's pricing page in ${BUGHERD_ALTERNATIVES_CHECKED_ON}.`,
+    answer: `BugHerd has no free plan, only a 7-day trial. ${bugherdStandard.name} is ${formatPrice(bugherdStandard)} a month for ${bugherdStandard.seats} members, or ${formatBilledYearly(bugherdStandard)} billed yearly. ${bugherdStudio.name} is ${formatPrice(bugherdStudio)} a month for ${bugherdStudio.seats} members, or ${formatBilledYearly(bugherdStudio)} billed yearly. ${bugherdPremium.name} is ${formatPrice(bugherdPremium)} a month for ${bugherdPremium.seats} members, or ${formatBilledYearly(bugherdPremium)} billed yearly. Each extra member costs ${formatPrice(bugherdExtraSeat)} a month, and client users are unlimited on every plan. Prices were checked on BugHerd's pricing page in ${BUGHERD_ALTERNATIVES_CHECKED_ON}.`,
   },
   {
     question: "What is the difference between BugHerd and Marker.io?",
@@ -53,6 +50,6 @@ export const bugherdAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "Which BugHerd alternative works best with GitHub and Linear?",
-    answer: `FasterFixes Pro includes GitHub, Linear, Jira and Trello at $${proPrice} a month, with status synced both ways. Marker.io syncs with GitHub and Linear from Starter (${yearly(markerIoStarter)} a month billed yearly), but Jira needs Team (${yearly(markerIoTeam)} billed yearly). Userback's two-way Jira and ClickUp sync starts on Business (${yearly(userbackBusiness)} billed yearly). BugHerd itself keeps Linear and Jira for ${bugherdPremium.name}, at ${formatPrice(bugherdPremium)} a month.`,
+    answer: `FasterFixes Pro includes GitHub, Linear, Jira and Trello at $${proPrice} a month, with status synced both ways. Marker.io syncs with GitHub and Linear from Starter (${formatBilledYearly(markerIoStarter)} a month billed yearly), but Jira needs Team (${formatBilledYearly(markerIoTeam)} billed yearly). Userback's two-way Jira and ClickUp sync starts on Business (${formatBilledYearly(userbackBusiness)} billed yearly). BugHerd itself keeps Linear and Jira for ${bugherdPremium.name}, at ${formatPrice(bugherdPremium)} a month.`,
   },
 ];

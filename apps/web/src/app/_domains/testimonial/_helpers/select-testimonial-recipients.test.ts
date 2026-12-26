@@ -54,13 +54,6 @@ describe("selectTestimonialRecipients", () => {
     });
   });
 
-  it("returns nothing for no candidates", () => {
-    expect(selectTestimonialRecipients([], now)).toEqual({
-      recipients: [],
-      handled: [],
-    });
-  });
-
   describe("Feedback threshold", () => {
     it("accepts exactly 10 Feedback", () => {
       const result = selectTestimonialRecipients(

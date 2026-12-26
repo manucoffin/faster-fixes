@@ -1,26 +1,10 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { servicesFilenameMatchesExportRule } from "./services-filename-matches-export.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// Service files carry type exports beside the function, so the TS parser is
-// required to tell a type export from a value export.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 const EXEMPT_SUFFIXES = [{ exemptSuffixes: ["client", "error"] }];
 
-ruleTester.run(
+tsRuleTester.run(
   "services-filename-matches-export",
   servicesFilenameMatchesExportRule,
   {

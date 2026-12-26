@@ -11,13 +11,6 @@
  * - `events`: the gzipped events file.
  * - `audio`: one part per audio segment, in the order of `data.audioSegments`.
  *
- * Checks run in this order: Project key (401), allowed origin (403), Reviewer
- * token (403), the `submit` rate limit (429), the identifier (400, or 200 with
- * the Feedback it already created), the Plan's Feedback capacity (403), the
- * Plan's count of narrated Recordings (403), then the body: 413 above 4 MiB,
- * 400 for a malformed form or a missing part, 422 for invalid data (above five
- * minutes included), and 403 above the Plan's maximum duration.
- *
  * Every Plan refusal answers 403 with `RESOURCE_LIMIT_EXCEEDED`, which the
  * Widget treats as final: "Discard" only, no retry. Two sends that pass the
  * count together may overshoot it by one or two: no lock, no reservation.

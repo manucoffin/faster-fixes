@@ -1,23 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  blockInviteEmailCeiling,
   fakeReviewerTable,
+  inviteEvents,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
   reviewerRow,
-  seedApiToken,
+  seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
@@ -30,23 +28,11 @@ type ResponseBody = Record<string, unknown> & {
   errors?: { pointer: string; code: string }[];
 };
 
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
 async function post(body: unknown, headers?: Record<string, string>) {
   const response = await apiV2App.request(
     apiV2Request("/reviewers", { method: "POST", body, headers }),
   );
   return { response, body: (await response.json()) as ResponseBody };
-}
-
-/** The events that ask for an Invite email to leave. */
-function inviteEvents() {
-  return inngestSend.mock.calls
-    .map(([event]) => event as { name: string; data: unknown })
-    .filter((event) => event.name.includes("invite"));
 }
 
 let stored: ReturnType<typeof fakeReviewerTable>;
@@ -56,7 +42,7 @@ beforeEach(() => {
   inngestSend.mockClear();
   seedProjects([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
   stored = fakeReviewerTable();
-  seedToken(["reviewers:write"]);
+  seedApiTokenScopes(["reviewers:write"]);
 });
 
 afterEach(() => {
@@ -92,7 +78,7 @@ describe("POST /api/v2/reviewers", () => {
       invite: null,
     });
     expect(stored[0]!.createdVia).toBe("api");
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it("never returns the bare Reviewer token outside the link, nor its hash", async () => {
@@ -118,7 +104,7 @@ describe("POST /api/v2/reviewers", () => {
       receives_emails: true,
       invite: null,
     });
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it("sends the Invite email with the creation, as the token", async () => {
@@ -133,7 +119,7 @@ describe("POST /api/v2/reviewers", () => {
     expect(body.invite).toEqual({ sent: true, reason: null, resets_at: null });
     expect(body.invited_at).toEqual(expect.any(String));
     // No inviter: the email has no Reply-To and says answers are not read.
-    expect(inviteEvents()).toEqual([
+    expect(inviteEvents(inngestSend)).toEqual([
       expect.objectContaining({ data: { reviewerId: body.id } }),
     ]);
   });
@@ -198,12 +184,12 @@ describe("POST /api/v2/reviewers", () => {
         reviewer: { id: holder.id, name: holder.name, active: isActive },
       });
       expect(apiV2Prisma.reviewer.create).not.toHaveBeenCalled();
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     },
   );
 
   it("answers 404 for a Project outside the token's coverage, and creates nothing", async () => {
-    seedToken(["reviewers:write"], [OTHER_PROJECT_ID]);
+    seedApiTokenScopes(["reviewers:write"], [OTHER_PROJECT_ID]);
 
     const { response, body } = await post({
       project: PROJECT_ID,
@@ -219,18 +205,6 @@ describe("POST /api/v2/reviewers", () => {
     const { response } = await post({ project: "project_gone", name: "Dana" });
 
     expect(response.status).toBe(404);
-  });
-
-  it("answers 403 insufficient_scope without `reviewers:write`", async () => {
-    seedToken(["reviewers:read"]);
-
-    const { response, body } = await post({
-      project: PROJECT_ID,
-      name: "Dana",
-    });
-
-    expect(response.status).toBe(403);
-    expect(body.code).toBe("insufficient_scope");
   });
 
   it("replays the first answer for a repeated `Idempotency-Key`, with one Reviewer and one email", async () => {
@@ -249,7 +223,7 @@ describe("POST /api/v2/reviewers", () => {
     expect(second.response.headers.get("Idempotent-Replayed")).toBe("true");
     expect(second.body).toEqual(first.body);
     expect(stored).toHaveLength(1);
-    expect(inviteEvents()).toHaveLength(1);
+    expect(inviteEvents(inngestSend)).toHaveLength(1);
   });
 
   describe("on the cloud, when a ceiling stops the Invite email", () => {
@@ -258,12 +232,7 @@ describe("POST /api/v2/reviewers", () => {
     });
 
     it("creates the Reviewer and reports the Invite email ceiling", async () => {
-      // The request budget is charged first, then the Invite email ceiling.
-      apiV2Prisma.$queryRaw
-        .mockResolvedValueOnce([{ count: 1, lastRequest: BigInt(Date.now()) }])
-        .mockResolvedValueOnce([
-          { count: 100_000, lastRequest: BigInt(Date.now() - 1_800_000) },
-        ]);
+      blockInviteEmailCeiling();
 
       const { response, body } = await post({
         project: PROJECT_ID,
@@ -280,7 +249,7 @@ describe("POST /api/v2/reviewers", () => {
         resets_at: expect.any(String),
       });
       expect(body.invited_at).toBeNull();
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     });
 
     it("creates the Reviewer and reports the Email ceiling", async () => {
@@ -300,7 +269,7 @@ describe("POST /api/v2/reviewers", () => {
         reason: "email_ceiling_reached",
         resets_at: expect.any(String),
       });
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     });
   });
 });

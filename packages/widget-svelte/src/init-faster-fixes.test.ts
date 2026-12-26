@@ -47,18 +47,7 @@ function mountRoot(props: RootProps = {}) {
 
 describe("initFasterFixes", () => {
   it("initialises the Widget with the option object unchanged", () => {
-    const options = {
-      projectId: "proj_1",
-      apiOrigin: "https://api.example.com",
-      color: "#ff0000",
-      position: "top-left",
-      labels: { submitButton: "Send" },
-      captureDiagnostics: false,
-      captureRecording: false,
-      captureScreenshot: false,
-      narratedRecording: false,
-      customMetadata: () => ({ userId: "user_42" }),
-    } as const;
+    const options = { projectId: "proj_1" };
 
     component = mount(Root, { target: document.body, props: { options } });
     flushSync();

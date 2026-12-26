@@ -6,8 +6,6 @@ export async function deleteInvitation(
   { invitationId, userId }: DeleteInvitationInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // Both branches need the loaded Invitation and the membership it points to,
-  // so they belong here rather than at the transport edge.
   const invitation = await db.invitation.findFirst({
     where: { id: invitationId },
   });

@@ -69,7 +69,7 @@ export function EmailInformation({ userId }: EmailInformationProps) {
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="icon">
-                <MoreVertical className="" />
+                <MoreVertical />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-fit" align="end">
@@ -78,15 +78,6 @@ export function EmailInformation({ userId }: EmailInformationProps) {
                   userId={userId}
                   isVerified={emailData.emailVerified}
                 />
-
-                {/* We can send verification email only for currently logged in user, find a workaround */}
-                {/* <SendVerificationEmailButton
-                  email={emailData.email}
-                  variant="default"
-                  size="sm"
-                >
-                  Resend verification email
-                </SendVerificationEmailButton> */}
               </div>
             </PopoverContent>
           </Popover>

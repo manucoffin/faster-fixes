@@ -3,18 +3,13 @@ import { describe, expect, it } from "vitest";
 import { WebhookPreviousSigningSecretNotFoundError } from "../_helpers/webhook-refusal-errors";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
   type StoredSigningSecret,
 } from "./_in-memory-webhook-endpoint-store";
 import { expireWebhookSigningSecret } from "./expire-webhook-signing-secret";
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date(Date.UTC(2026, 11, 1, 12));
@@ -46,18 +41,6 @@ function setup(signingSecrets = [previous, current]) {
 const allowed = (hours: number) => ({
   now: () => at(hours),
   hasWebhooksFeature: () => Promise.resolve(true),
-});
-
-const token = (
-  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
-) => ({
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId: "org_1",
-    coversEveryProject: true,
-    ...overrides,
-  },
 });
 
 describe("expireWebhookSigningSecret", () => {

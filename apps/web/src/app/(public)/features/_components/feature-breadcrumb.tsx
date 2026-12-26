@@ -6,10 +6,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@workspace/ui/components/breadcrumb";
-import type { Route } from "next";
 import Link from "next/link";
 
-export function ActionableBugReportsBreadcrumb() {
+type FeatureBreadcrumbProps = {
+  // Omitted on the features index itself.
+  label?: string;
+};
+
+export function FeatureBreadcrumb({ label }: FeatureBreadcrumbProps) {
   return (
     <Breadcrumb>
       <BreadcrumbList>
@@ -19,14 +23,18 @@ export function ActionableBugReportsBreadcrumb() {
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
+        {label && (
+          <>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link href="/features">Features</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </>
+        )}
         <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link href={"/features" as Route}>Features</Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>Actionable bug reports</BreadcrumbPage>
+          <BreadcrumbPage>{label ?? "Features"}</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

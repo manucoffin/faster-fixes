@@ -11,9 +11,7 @@ const points: VsPoint[] = [
       <>
         A script tag on any site, or a package for React, Vue, Angular and
         Svelte. A{" "}
-        <Link href={"/features/website-annotation" as Route}>
-          website annotation tool
-        </Link>{" "}
+        <Link href="/features/website-annotation">website annotation tool</Link>{" "}
         clients use without an account or an extension.
       </>
     ),
@@ -26,7 +24,7 @@ const points: VsPoint[] = [
     title: "Context captured, not typed",
     body: "Every Feedback carries a screenshot, a replay of the last minute, the URL and DOM selector, browser, viewport, console logs, network requests and, on React sites, the component tree.",
     link: {
-      href: "/features/actionable-bug-reports" as Route,
+      href: "/features/actionable-bug-reports",
       label: "What a report contains",
     },
   },

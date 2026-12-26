@@ -14,6 +14,7 @@
  * Test-only module: nothing under `src/` imports it at runtime.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
 
@@ -423,11 +424,6 @@ export function resetWidgetApiDoubles() {
   vi.spyOn(console, "error").mockImplementation(() => {});
 }
 
-/** The rate limit counter, as `checkRateLimit`'s raw upsert returns it. */
-function rateLimitRow(count: number, windowStartOffsetMs: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - windowStartOffsetMs) }];
-}
-
 /**
  * The rate limit rows the database double holds, by key, as the limiter's
  * upsert leaves them: a fixed window anchored at its first request.
@@ -478,7 +474,7 @@ export function fillRateLimit(
 
 /** Pushes the counter past any widget ceiling, 30 minutes into the window. */
 export function blockRateLimit() {
-  widgetApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
+  widgetApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000));
 }
 
 type WidgetRequestInit = {

@@ -5,6 +5,11 @@ import {
 } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  fakeAttachmentDb,
+  uploadedAttachment,
+} from "./_attachment-test-doubles";
+
 // The storage double: the files an upload URL received, by key.
 const storedFiles = new Map<string, Buffer>();
 const getStorageObjectStart = vi.fn(
@@ -32,70 +37,20 @@ const KEY = "attachments/org_1/attachment_1/file";
 const PDF = Buffer.from("%PDF-1.7\nrest of the file");
 const TOKEN = { kind: "api", apiTokenId: "token_1" } as const;
 
-type Row = Record<string, unknown> & { id: string };
-
-function attachmentRow(overrides: Partial<Row> = {}): Row {
-  return {
-    id: "attachment_1",
-    organizationId: "org_1",
-    filename: "brief.pdf",
-    contentType: "application/pdf",
-    size: PDF.length,
-    state: "uploading",
-    feedbackId: null,
-    commentId: null,
-    comment: null,
-    createdAt: new Date("2026-12-15T10:00:00.000Z"),
-    updatedAt: new Date("2026-12-15T10:00:00.000Z"),
-    uploaderKind: "api",
-    uploaderTokenId: "token_1",
-    uploaderUserId: null,
-    uploaderReviewerId: null,
-    ...overrides,
-  };
-}
-
-// Applies the writes in memory, so a case asserts the rows it ends up holding.
-function fakeDb(rows: Row[] = [attachmentRow()]) {
-  const table = new Map(rows.map((row) => [row.id, { ...row }]));
-  const assets: Record<string, unknown>[] = [];
-  const db = {
-    table,
-    assets,
-    attachment: {
-      findFirst: vi.fn(({ where }: { where: Record<string, unknown> }) =>
-        Promise.resolve(
-          [...table.values()].find((row) =>
-            Object.entries(where).every(
-              ([field, value]) => row[field] === value,
-            ),
-          ) ?? null,
-        ),
-      ),
-      delete: vi.fn(({ where }: { where: { id: string } }) => {
-        table.delete(where.id);
-        return Promise.resolve();
+function fakeDb() {
+  return fakeAttachmentDb<FakeDb>({
+    attachments: [
+      uploadedAttachment("attachment_1", {
+        filename: "brief.pdf",
+        contentType: "application/pdf",
+        size: PDF.length,
+        state: "uploading",
+        uploaderKind: "api",
+        uploaderUserId: null,
+        uploaderTokenId: "token_1",
       }),
-      update: vi.fn(
-        ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: { state: string; asset: { create: Record<string, unknown> } };
-        }) => {
-          const row = table.get(where.id)!;
-          assets.push(data.asset.create);
-          row.state = data.state;
-          return Promise.resolve(row);
-        },
-      ),
-    },
-  };
-  return db as unknown as FakeDb & {
-    table: Map<string, Row>;
-    assets: Record<string, unknown>[];
-  };
+    ],
+  });
 }
 
 beforeEach(() => {
@@ -154,7 +109,7 @@ describe("completeAttachment", () => {
         db,
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(db.table.get("attachment_1")?.state).toBe("uploading");
+    expect(db.rows[0]?.state).toBe("uploading");
   });
 
   it("deletes the file and the Attachment when the content does not match the declared type", async () => {
@@ -168,7 +123,7 @@ describe("completeAttachment", () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestError);
     expect(storedFiles.has(KEY)).toBe(false);
-    expect(db.table.size).toBe(0);
+    expect(db.rows).toEqual([]);
     await expect(
       completeAttachment(
         { attachmentId: "attachment_1", uploader: TOKEN, urlExpiresIn: 300 },
@@ -191,7 +146,7 @@ describe("completeAttachment", () => {
         db,
       ),
     ).rejects.toBeInstanceOf(BadRequestError);
-    expect(db.table.size).toBe(0);
+    expect(db.rows).toEqual([]);
     consoleError.mockRestore();
   });
 
@@ -209,6 +164,6 @@ describe("completeAttachment", () => {
         db,
       ),
     ).rejects.toBeInstanceOf(NotFoundError);
-    expect(db.table.get("attachment_1")?.state).toBe("uploading");
+    expect(db.rows[0]?.state).toBe("uploading");
   });
 });

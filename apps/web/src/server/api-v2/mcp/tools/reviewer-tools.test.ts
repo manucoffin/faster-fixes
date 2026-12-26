@@ -1,31 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   fakeReviewerTable,
-  ORGANIZATION_ID,
+  inviteEvents,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
   reviewerRow,
-  seedApiToken,
+  seedApiTokenScopes,
   seedProjects,
 } from "../../api-v2-test-doubles";
 import {
   connect,
   jsonIdsOf,
-  MEMBER_USER_ID,
   memberCaller,
+  seedMember,
   texts,
   type ToolResult,
 } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 const { inngestSend } = vi.hoisted(() => ({
   inngestSend: vi.fn().mockResolvedValue(undefined),
@@ -43,11 +39,6 @@ type ReviewerAnswer = Record<string, unknown> & {
   link?: string | null;
   invite?: unknown;
 };
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 let stored: ReturnType<typeof fakeReviewerTable>;
 
@@ -70,12 +61,6 @@ function answerOf(result: ToolResult) {
   return JSON.parse(texts(result)[0] ?? "") as ReviewerAnswer;
 }
 
-function inviteEvents() {
-  return inngestSend.mock.calls
-    .map(([event]) => event as { name: string; data: unknown })
-    .filter((event) => event.name.includes("invite"));
-}
-
 beforeEach(() => {
   vi.unstubAllEnvs();
   resetApiV2Doubles();
@@ -92,12 +77,12 @@ beforeEach(() => {
       createdAt: "2026-10-20T09:00:00.000Z",
     }),
   ]);
-  seedToken(["reviewers:read", "reviewers:write"]);
+  seedApiTokenScopes(["reviewers:read", "reviewers:write"]);
 });
 
 describe("The Reviewer tools a caller sees", () => {
   it("announces list_reviewers alone with reviewers:read", async () => {
-    seedToken(["reviewers:read"]);
+    seedApiTokenScopes(["reviewers:read"]);
     const { client } = await connect();
 
     const { tools } = await client.listTools();
@@ -107,7 +92,7 @@ describe("The Reviewer tools a caller sees", () => {
   });
 
   it("announces the four write tools with reviewers:write, renew_reviewer_link alone destructive", async () => {
-    seedToken(["reviewers:write"]);
+    seedApiTokenScopes(["reviewers:write"]);
     const { client } = await connect();
 
     const { tools } = await client.listTools();
@@ -142,7 +127,7 @@ describe("The Reviewer tools a caller sees", () => {
   });
 
   it("answers a write tool called without reviewers:write as an unknown tool", async () => {
-    seedToken(["reviewers:read"]);
+    seedApiTokenScopes(["reviewers:read"]);
 
     await expect(
       callTool("renew_reviewer_link", { reviewer_id: DANA }),
@@ -211,7 +196,7 @@ describe("create_reviewer", () => {
       invite: null,
     });
     expect(answer.link).toMatch(/ff_token=/);
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it("creates in the default Project and sends the Invite email when asked", async () => {
@@ -228,7 +213,7 @@ describe("create_reviewer", () => {
       reason: null,
       resets_at: null,
     });
-    expect(inviteEvents()).toHaveLength(1);
+    expect(inviteEvents(inngestSend)).toHaveLength(1);
   });
 
   it("requires `project` without a default Project, and creates nothing", async () => {
@@ -273,7 +258,7 @@ describe("create_reviewer", () => {
   });
 
   it("answers not_found for a Project outside the token's coverage", async () => {
-    seedToken(["reviewers:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["reviewers:write"], [PROJECT_ID]);
 
     const result = await callTool("create_reviewer", {
       project: OTHER_PROJECT_ID,
@@ -336,7 +321,7 @@ describe("renew_reviewer_link", () => {
     expect(answer).toMatchObject({ id: DANA, invite: null });
     expect(answer.link).toMatch(/ff_token=/);
     expect(storedReviewer(DANA).linkGeneration).not.toBe(previous);
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it("sends the new link by Invite email with `send_invite`", async () => {
@@ -350,7 +335,7 @@ describe("renew_reviewer_link", () => {
       reason: null,
       resets_at: null,
     });
-    expect(inviteEvents()).toHaveLength(1);
+    expect(inviteEvents(inngestSend)).toHaveLength(1);
   });
 
   it("refuses `send_invite` to a deactivated Reviewer with reviewer_inactive, and keeps the link", async () => {
@@ -384,7 +369,7 @@ describe("send_reviewer_invite", () => {
     expect(answer).not.toHaveProperty("link");
     expect(texts(result)[0]).not.toContain("ff_token");
     expect(storedReviewer(DANA).linkGeneration).toBe(previous);
-    expect(inviteEvents()).toHaveLength(1);
+    expect(inviteEvents(inngestSend)).toHaveLength(1);
   });
 
   it("refuses within 24 hours with invite_recently_sent and the retry delay", async () => {
@@ -401,7 +386,7 @@ describe("send_reviewer_invite", () => {
     const [text] = texts(result);
     expect(text).toContain("Code: invite_recently_sent");
     expect(text).toMatch(/Retry after: \d+ seconds/);
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it.each([
@@ -421,7 +406,7 @@ describe("send_reviewer_invite", () => {
   });
 
   it("answers not_found for a Reviewer outside the token's coverage", async () => {
-    seedToken(["reviewers:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["reviewers:write"], [PROJECT_ID]);
 
     const result = await callTool("send_reviewer_invite", { reviewer_id: LEE });
 
@@ -431,26 +416,6 @@ describe("send_reviewer_invite", () => {
 });
 
 describe("The Reviewer tools with a Member as caller", () => {
-  /** The Member holds `role` in the Organization. */
-  function seedRole(role: "owner" | "admin" | "member") {
-    apiV2Prisma.member.findFirst.mockImplementation(
-      async ({
-        where,
-      }: {
-        where: {
-          userId: string;
-          organizationId: string;
-          role?: { in: string[] };
-        };
-      }) =>
-        where.userId === MEMBER_USER_ID &&
-        where.organizationId === ORGANIZATION_ID &&
-        (!where.role || where.role.in.includes(role))
-          ? { id: "member_sam" }
-          : null,
-    );
-  }
-
   async function createAsMember() {
     const { client } = await connect({
       caller: memberCaller({ scopes: ["reviewers:read", "reviewers:write"] }),
@@ -462,7 +427,7 @@ describe("The Reviewer tools with a Member as caller", () => {
   }
 
   it("records that the API brought a Reviewer an admin creates", async () => {
-    seedRole("admin");
+    seedMember("admin");
 
     const result = await createAsMember();
 
@@ -474,7 +439,7 @@ describe("The Reviewer tools with a Member as caller", () => {
   });
 
   it("refuses a member, through the domain service, even with reviewers:write", async () => {
-    seedRole("member");
+    seedMember("member");
     const before = stored.length;
 
     const result = await createAsMember();

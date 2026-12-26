@@ -1,6 +1,8 @@
 import { BadRequestError } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeAttachmentDb } from "./_attachment-test-doubles";
+
 const getStorageObjectUploadUrl = vi.fn(
   ({ key }: { key: string }, upload: { contentType: string; size: number }) =>
     Promise.resolve(
@@ -15,34 +17,7 @@ type FakeDb = NonNullable<Parameters<typeof createAttachment>[1]>;
 
 const NOW = new Date("2026-12-15T10:00:00.000Z");
 
-function fakeDb() {
-  const rows: Record<string, unknown>[] = [];
-  const db = {
-    rows,
-    attachment: {
-      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
-        const row = {
-          id: `attachment_${rows.length + 1}`,
-          feedbackId: null,
-          commentId: null,
-          comment: null,
-          createdAt: NOW,
-          updatedAt: NOW,
-          ...data,
-        };
-        rows.push(row);
-        return Promise.resolve(row);
-      }),
-      groupBy: vi.fn().mockResolvedValue([]),
-    },
-    subscription: { findFirst: vi.fn().mockResolvedValue(null) },
-    $queryRaw: vi.fn().mockResolvedValue([]),
-  };
-  Object.assign(db, {
-    $transaction: (run: (tx: typeof db) => unknown) => run(db),
-  });
-  return db as unknown as FakeDb & { rows: Record<string, unknown>[] };
-}
+const fakeDb = fakeAttachmentDb<FakeDb>;
 
 const declared = {
   organizationId: "org_1",
@@ -122,10 +97,7 @@ describe("createAttachment", () => {
 
   it("reserves nothing and signs no URL when Attachment storage has no room", async () => {
     vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    const db = fakeDb();
-    vi.mocked(db.attachment.groupBy).mockResolvedValue([
-      { state: "ready", _sum: { size: 99_950_000 } },
-    ] as never);
+    const db = fakeDb({ storedBytes: 99_950_000 });
 
     const created = await createAttachment(declared, db);
 

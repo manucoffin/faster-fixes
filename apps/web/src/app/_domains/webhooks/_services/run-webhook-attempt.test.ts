@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { WEBHOOK_ATTEMPT_MAX_COUNT } from "../_helpers/webhook-limits";
 import type { WebhookAttemptMode } from "../_types/webhook-attempt-mode";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
+import {
+  automaticAttempt,
+  inMemoryWebhookDeliveryStore,
+  serverError,
+  success,
+  timeout,
+} from "./_in-memory-webhook-delivery-store";
 import { runWebhookAttempt } from "./run-webhook-attempt";
 import type {
   SendWebhookAttemptOutput,
@@ -22,27 +28,6 @@ const PAYLOAD = {
   data: { feedback: { id: "feedback_1", comment: "Le bouton est cassé" } },
 };
 const policy = { isCloud: true, allowedRanges: [] };
-
-const success: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: true,
-  statusCode: 204,
-  durationMs: 120,
-  responseExcerpt: "ok",
-};
-const serverError: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: false,
-  statusCode: 500,
-  durationMs: 80,
-  responseExcerpt: "boom",
-};
-const timeout: SendWebhookAttemptOutput = {
-  kind: "failure",
-  isSuccess: false,
-  reason: "timeout",
-  durationMs: 10_000,
-};
 
 type Fixture = NonNullable<Parameters<typeof inMemoryWebhookDeliveryStore>[0]>;
 type Item<T> = NonNullable<T> extends readonly (infer I)[] ? I : never;
@@ -133,19 +118,6 @@ function setup({
     run: (mode: WebhookAttemptMode = "automatic") =>
       runWebhookAttempt({ deliveryId: "delivery_1", mode }, deps),
     delivery: () => fixture.deliveries[0],
-  };
-}
-
-function automaticAttempt(index: number) {
-  return {
-    deliveryId: "delivery_1",
-    attemptedAt: new Date(NOW.getTime() - (10 - index) * HOUR),
-    durationMs: 50,
-    responseStatus: 500,
-    failureReason: null,
-    responseBody: null,
-    requestHeaders: {},
-    isManual: false,
   };
 }
 

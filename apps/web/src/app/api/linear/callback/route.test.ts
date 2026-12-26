@@ -1,14 +1,6 @@
 /**
- * Characterization tests: they pin what a User coming back from the Linear
- * consent screen observes today (status, redirect target, error query
- * parameter, state cookie), so moving the Member check, the Linear
- * organization read and the Installation upsert behind services can be proven
- * behaviour-preserving. They assert on responses only, never on how the handler
- * reaches them.
- *
- * A test here that has to change is a broken contract: the callback URL is
- * registered in the OAuth app at Linear and its redirect targets are what the
- * integrations screen reads back to tell the User what happened.
+ * Contract tests: the callback URL is registered in the OAuth app at Linear,
+ * and the integrations screen reads its redirect targets.
  */
 
 import { NextRequest } from "next/server";

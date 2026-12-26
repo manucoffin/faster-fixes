@@ -2,17 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { RuleTester } from "eslint";
-import { afterAll, describe, it } from "vitest";
+import { afterAll } from "vitest";
 
 import { testFilePlacementRule } from "./test-file-placement.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 // The rule reads the subject from disk, so the subjects are real files in a
 // throwaway tree. Test files themselves need not exist: ESLint lints the code

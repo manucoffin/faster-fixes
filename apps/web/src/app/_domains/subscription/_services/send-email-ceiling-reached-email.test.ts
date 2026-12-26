@@ -1,5 +1,7 @@
-import type { Mailer, MailOptions } from "@/lib/mailer/types";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
+import type { MailOptions } from "@/lib/mailer/types";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendEmailCeilingReachedEmail } from "./send-email-ceiling-reached-email";
 
 type FakeDb = NonNullable<Parameters<typeof sendEmailCeilingReachedEmail>[1]>;
@@ -86,14 +88,7 @@ function fakeWorld({
     },
   } as unknown as FakeDb;
 
-  const mail: Mailer = {
-    emails: {
-      send: vi.fn(async (options: MailOptions) => {
-        world.sent.push(options);
-        return { success: true, message: "sent" };
-      }),
-    },
-  };
+  const { mail } = collectingMailer(world.sent);
 
   return { world, db, mail };
 }
@@ -108,15 +103,9 @@ function sentAt(count: number, createdAt: Date) {
 const input = { organizationId: "org_1" };
 
 describe("sendEmailCeilingReachedEmail", () => {
+  registerCloudClock(NOW);
   beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
     vi.stubEnv("BASE_URL", "https://app.test");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
   });
 
   it("emails every owner and admin, and no other Member, once the ceiling is reached", async () => {

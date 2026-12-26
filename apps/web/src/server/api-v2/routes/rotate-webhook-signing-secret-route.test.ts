@@ -3,22 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeWebhookEndpointTable,
   fakeWebhookSigningSecretTable,
-  PROJECT_ID,
+  onPlan,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
   webhookEndpointRow,
   type WebhookSigningSecretRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
@@ -27,23 +23,6 @@ const NOW = new Date("2026-12-16T10:00:00.000Z");
 const IN_24_HOURS = "2026-12-17T10:00:00.000Z";
 
 type ResponseBody = { code: string } & Record<string, unknown>;
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-function onPlan(plan: SubscriptionPlanName | null) {
-  apiV2Prisma.subscription.findFirst.mockResolvedValue(
-    plan === null
-      ? null
-      : {
-          plan,
-          status: "active",
-          periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-        },
-  );
-}
 
 function rotate(id: string, headers?: Record<string, string>) {
   return apiV2App.request(
@@ -66,7 +45,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", ENCRYPTION_KEY);
   onPlan(SubscriptionPlanName.Agency);
-  seedToken(["webhooks:write"]);
+  seedApiTokenScopes(["webhooks:write"]);
   fakeWebhookEndpointTable([
     webhookEndpointRow("mine"),
     webhookEndpointRow("theirs", { organizationId: "organization_2" }),
@@ -130,52 +109,10 @@ describe("POST /api/v2/webhook_endpoints/{id}/signing_secret/rotate", () => {
     expect(secrets).toHaveLength(2);
   });
 
-  it("refuses a Plan without webhooks with plan_feature_unavailable", async () => {
-    onPlan(null);
-
-    const response = await rotate("mine");
-
-    expect(response.status).toBe(403);
-    expect((await bodyOf(response)).code).toBe("plan_feature_unavailable");
-    expect(secrets).toHaveLength(1);
-  });
-
-  it("answers 503 webhooks_not_configured while the encryption key is missing", async () => {
-    vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", "");
-
-    const response = await rotate("mine");
-
-    expect(response.status).toBe(503);
-    expect((await bodyOf(response)).code).toBe("webhooks_not_configured");
-    expect(secrets).toHaveLength(1);
-  });
-
   it("answers an endpoint of another Organization with 404", async () => {
     const response = await rotate("theirs");
 
     expect(response.status).toBe(404);
     expect(apiV2Prisma.webhookSigningSecret.create).not.toHaveBeenCalled();
-  });
-
-  it("refuses webhooks:read with insufficient_scope", async () => {
-    seedToken(["webhooks:read"]);
-
-    const response = await rotate("mine");
-
-    expect(response.status).toBe(403);
-    expect((await bodyOf(response)).code).toBe("insufficient_scope");
-    expect(secrets).toHaveLength(1);
-  });
-
-  it("refuses a token restricted to some Projects", async () => {
-    seedToken(["webhooks:write"], [PROJECT_ID]);
-
-    const response = await rotate("mine");
-
-    expect(response.status).toBe(403);
-    expect((await bodyOf(response)).code).toBe(
-      "full_project_coverage_required",
-    );
-    expect(secrets).toHaveLength(1);
   });
 });

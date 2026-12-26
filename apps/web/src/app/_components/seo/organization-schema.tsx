@@ -13,6 +13,7 @@ import {
 import { SITE_META_DESCRIPTION, SITE_NAME } from "@/app/_constants/seo";
 import { getAppUrl } from "@/utils/url/get-app-url";
 import type { Organization, WithContext } from "schema-dts";
+import { JsonLd } from "./json-ld";
 
 export function OrganizationSchema() {
   const appUrl = getAppUrl();
@@ -29,7 +30,6 @@ export function OrganizationSchema() {
     },
     description: SITE_META_DESCRIPTION,
     email: CONTACT_EMAIL,
-    // telephone,
     address: {
       "@type": "PostalAddress",
       streetAddress: COMPANY_STREET_ADDRESS,
@@ -41,10 +41,5 @@ export function OrganizationSchema() {
     sameAs: [INSTAGRAM_URL, TIKTOK_URL, LINKEDIN_URL, YOUTUBE_URL],
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

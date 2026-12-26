@@ -1,8 +1,5 @@
 /**
- * Characterization tests: they pin what an Agent-token caller observes today
- * (status, JSON body, headers) so the step 4 move to a service behind a route
- * boundary can be proven byte-compatible. They assert on responses only, never
- * on how the handler reaches them, with one exception noted in place.
+ * Contract tests for the frozen v1 agent API, on the status update.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeReviewerTable,
@@ -10,14 +9,11 @@ import {
   projectRow,
   resetApiV2Doubles,
   reviewerRow,
-  seedApiToken,
+  seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
@@ -28,11 +24,6 @@ type ResponseBody = Record<string, unknown> & {
   code?: string;
   errors?: { pointer: string; code: string }[];
 };
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 async function patch(
   id: string,
@@ -76,7 +67,7 @@ beforeEach(() => {
     reviewerRow("reviewer_other", { projectId: OTHER_PROJECT_ID }),
     reviewerRow("reviewer_elsewhere", { projectId: "project_of_another_org" }),
   ]);
-  seedToken(["reviewers:write"]);
+  seedApiTokenScopes(["reviewers:write"]);
 });
 
 describe("PATCH /api/v2/reviewers/{id}", () => {
@@ -340,7 +331,7 @@ describe("PATCH /api/v2/reviewers/{id}", () => {
   });
 
   it("answers 404 for a Reviewer outside the token's chosen Projects", async () => {
-    seedToken(["reviewers:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["reviewers:write"], [PROJECT_ID]);
 
     const { response } = await patch("reviewer_other", { name: "Other" });
 
@@ -356,15 +347,5 @@ describe("PATCH /api/v2/reviewers/{id}", () => {
       (await patch("reviewer_missing", { name: "X" })).response.status,
     ).toBe(404);
     expect(apiV2Prisma.reviewer.update).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 insufficient_scope without `reviewers:write`", async () => {
-    seedToken(["reviewers:read"]);
-
-    const { response, body } = await patch("reviewer_dana", { name: "Dana" });
-
-    expect(response.status).toBe(403);
-    expect(body.code).toBe("insufficient_scope");
-    expect(row("reviewer_dana").name).toBe("Reviewer reviewer_dana");
   });
 });

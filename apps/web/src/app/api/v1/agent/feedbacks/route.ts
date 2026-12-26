@@ -1,9 +1,3 @@
-/**
- * The agent API's HTTP boundary (ADR 0012, migration step 4): agent auth,
- * parsing, transport codes and the `DomainError` mapping live here, so the
- * `_services/` functions below stay transport-agnostic.
- */
-
 import {
   toLegacyFeedbackDescription,
   toLegacyFeedbackStatus,
@@ -19,20 +13,18 @@ import {
   CreateFeedbacksSchema,
   ListFeedbacksQuerySchema,
 } from "../_services/agent.schema";
-import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../_services/require-agent-auth";
 import { resolveProjectId } from "../_helpers/resolve-project-id";
 import { listFeedbacks } from "./_services/list-feedbacks";
 import { withApiV1Deprecation } from "../_helpers/with-api-v1-deprecation";
 
 async function listFeedbacksV1(req: NextRequest) {
-  const auth = await requireAgentAuth(
+  const agentToken = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
     "read",
   );
-  if (isAuthFailure(auth)) return auth;
-  const agentToken = auth;
+  if (agentToken instanceof NextResponse) return agentToken;
 
   const { searchParams } = req.nextUrl;
 
@@ -103,13 +95,12 @@ async function listFeedbacksV1(req: NextRequest) {
 }
 
 async function createFeedbacksV1(req: NextRequest) {
-  const auth = await requireAgentAuth(
+  const agentToken = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:create",
     "write",
   );
-  if (isAuthFailure(auth)) return auth;
-  const agentToken = auth;
+  if (agentToken instanceof NextResponse) return agentToken;
 
   let body: unknown;
   try {

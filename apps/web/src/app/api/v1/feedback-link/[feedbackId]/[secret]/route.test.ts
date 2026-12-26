@@ -3,6 +3,7 @@
  * the Feedback page renders from. They assert on responses only.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,10 +126,6 @@ function readFeedbackPage(
     ),
     { params: Promise.resolve({ feedbackId, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 const neutralAnswer = {

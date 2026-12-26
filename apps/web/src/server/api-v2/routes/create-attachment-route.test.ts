@@ -2,18 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiV2Prisma,
   apiV2Request,
   attachmentRows,
+  chargedKeys,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: signs nothing, and says which file the URL takes.
 vi.mock("@/server/storage/objects", () => ({
@@ -38,15 +35,6 @@ const BRIEF = {
 function post(body: unknown, headers?: Record<string, string>) {
   return apiV2App.request(
     apiV2Request("/attachments", { method: "POST", body, headers }),
-  );
-}
-
-// The limiter's counters among the raw queries, the storage lock excepted.
-function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.flatMap((call: unknown[]) =>
-    call
-      .slice(1)
-      .filter((value) => typeof value === "string" && value.startsWith("v1:")),
   );
 }
 
@@ -103,7 +91,10 @@ describe("POST /api/v2/attachments", () => {
   it("charges one write", async () => {
     await post(BRIEF);
 
-    expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
+    // The storage lock is a raw query too, with no counter key.
+    expect(chargedKeys().filter(Boolean)).toEqual([
+      `v1:api:write:${ORGANIZATION_ID}`,
+    ]);
   });
 
   it.each([

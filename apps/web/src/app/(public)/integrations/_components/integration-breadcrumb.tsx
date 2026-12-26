@@ -6,10 +6,13 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@workspace/ui/components/breadcrumb";
-import type { Route } from "next";
 import Link from "next/link";
 
-export function WebsiteAnnotationBreadcrumb() {
+type IntegrationBreadcrumbProps = {
+  label: string;
+};
+
+export function IntegrationBreadcrumb({ label }: IntegrationBreadcrumbProps) {
   return (
     <Breadcrumb>
       <BreadcrumbList>
@@ -20,13 +23,11 @@ export function WebsiteAnnotationBreadcrumb() {
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link href={"/features" as Route}>Features</Link>
-          </BreadcrumbLink>
+          <span className="text-muted-foreground">Integrations</span>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage>Website annotation</BreadcrumbPage>
+          <BreadcrumbPage>{label}</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

@@ -5,27 +5,17 @@ import {
   apiV2Prisma,
   apiV2Request,
   blockRequestBudget,
+  chargedKeys,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 
 /** The `rateLimit` key each raw upsert was charged to. */
-function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-    call
-      .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
-  );
-}
-
 beforeEach(() => {
   resetApiV2Doubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");

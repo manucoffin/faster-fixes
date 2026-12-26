@@ -1,3 +1,4 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import type { FaqItem } from "@/app/_components/seo/faq-schema";
 import {
   PLAN_LIMITS,
@@ -59,14 +60,7 @@ export function OpenSourceFaqSection() {
   return (
     <section className="w-full py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            FAQ
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Frequently asked questions
-          </h2>
-        </div>
+        <SectionIntro eyebrow="FAQ" title="Frequently asked questions" />
 
         {/* Rendered open, not in an accordion: closed Radix accordion items
             are absent from the server HTML, and the FAQPage schema must match

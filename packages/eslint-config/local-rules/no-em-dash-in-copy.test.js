@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noEmDashInCopyRule } from "./no-em-dash-in-copy.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // Built from its code point, like the rule's own pattern: a suite about a
 // banned character should not be the one file that plants one, and Prettier
@@ -24,7 +9,7 @@ const DASH = String.fromCodePoint(0x2014);
 const FEATURE =
   "/repo/apps/web/src/app/(public)/pricing/_features/plan-card.tsx";
 
-ruleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
+tsRuleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
   valid: [
     {
       name: "a sentence broken by a comma",

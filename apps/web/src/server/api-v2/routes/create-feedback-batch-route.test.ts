@@ -3,24 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
-  API_TOKEN_ID,
   apiTokenRow,
   apiV2Prisma,
-  attachmentRows,
   apiV2Request,
+  attachmentRows,
   LEGACY_API_TOKEN,
-  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
   seedApiTokenScopes,
+  storeAttachment,
 } from "../api-v2-test-doubles";
+import {
+  ALEX,
+  BUG,
+  COPY,
+  fakeFeedbackImport,
+  seedTriageRecords,
+} from "../feedback-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -41,82 +44,8 @@ const { apiV2App } = await import("../app");
 const FREE_PLAN_FEEDBACK_LIMIT =
   PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
 
-const IMPORT_REVIEWER = {
-  id: "reviewer_import",
-  name: "Imported feedback",
-  isActive: true,
-};
-
-type StoredFeedback = Record<string, unknown> & { id: string };
-
 /** The Feedback the fake database holds, written by `create`. */
-let stored: StoredFeedback[] = [];
-
-function storedRow(id: string, data: Record<string, unknown>) {
-  return {
-    id,
-    projectId: data.projectId,
-    project: { id: data.projectId, name: "Marketing site" },
-    status: data.status,
-    description: data.description,
-    videoId: null,
-    pageUrl: data.pageUrl,
-    startMs: null,
-    endMs: null,
-    frameX: null,
-    frameY: null,
-    frameWidth: null,
-    frameHeight: null,
-    selector: data.selector ?? null,
-    clickX: data.clickX ?? null,
-    clickY: data.clickY ?? null,
-    viewportWidth: data.viewportWidth ?? null,
-    viewportHeight: data.viewportHeight ?? null,
-    browserName: data.browserName ?? null,
-    browserVersion: data.browserVersion ?? null,
-    os: data.os ?? null,
-    screenshot: null,
-    metadata: data.metadata ?? null,
-    diagnosticTrail: null,
-    customMetadata: null,
-    reviewer: { id: IMPORT_REVIEWER.id, name: IMPORT_REVIEWER.name },
-    video: null,
-    recording: null,
-    recordingId: null,
-    recordingDurationMs: null,
-    recordingFormatVersion: null,
-    recordingForm: null,
-    recordingSteps: null,
-    recordingStepsVersion: null,
-    attachments: [],
-    ...storedTriage(data),
-    transcript: null,
-    createdAt: (data.createdAt as Date | undefined) ?? new Date(),
-    updatedAt: new Date("2026-12-14T10:00:00.000Z"),
-  };
-}
-
-const ALEX = { id: "member_2", name: "Alex Martin" };
-const BUG = { id: "label_bug", name: "Bug" };
-const COPY = { id: "label_copy", name: "Copy" };
-
-/** The triage columns of a created row, as the read selects them. */
-function storedTriage(data: Record<string, unknown>) {
-  const labels = data.labels as { create: { labelId: string }[] } | undefined;
-  return {
-    assigneeId: data.assigneeId ?? null,
-    assignee:
-      data.assigneeId === ALEX.id
-        ? { id: ALEX.id, user: { name: ALEX.name, email: "a@example.test" } }
-        : null,
-    priority: data.priority ?? null,
-    dueDate: data.dueDate ?? null,
-    labels: (labels?.create ?? []).map(({ labelId }) => ({
-      labelId,
-      label: [BUG, COPY].find((label) => label.id === labelId),
-    })),
-  };
-}
+let stored: ReturnType<typeof fakeFeedbackImport>;
 
 function importRequest(body: unknown, token?: string | null) {
   return apiV2App.request(
@@ -145,47 +74,10 @@ function item(index: number) {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  stored = [];
+  stored = fakeFeedbackImport();
   // The Plan resolver reads the cloud flag: off the cloud every Organization
   // has the unlimited self-hosted Plan.
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-
-  apiV2Prisma.reviewer.findFirst.mockResolvedValue(IMPORT_REVIEWER);
-  apiV2Prisma.feedback.create.mockImplementation(
-    async ({ data }: { data: Record<string, unknown> }) => {
-      const row = storedRow(`feedback_${stored.length + 1}`, data);
-      stored.push(row);
-      return {
-        id: row.id,
-        status: row.status,
-        description: row.description,
-        pageUrl: row.pageUrl,
-        createdAt: row.createdAt,
-      };
-    },
-  );
-  apiV2Prisma.feedback.findMany.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: { in: string[] }; projectId: { in: string[] } };
-    }) =>
-      // Reversed, so the answer's order is the route's doing.
-      stored
-        .filter(
-          (row) =>
-            where.id.in.includes(row.id) &&
-            where.projectId.in.includes(row.projectId as string),
-        )
-        .map((row) => ({
-          ...row,
-          // What the import attached to it.
-          attachments: attachmentRows.filter(
-            (attachment) => attachment.feedbackId === row.id,
-          ),
-        }))
-        .reverse(),
-  );
 });
 
 afterEach(() => {
@@ -223,7 +115,7 @@ describe("POST /api/v2/feedbacks/batch", () => {
       status: "archived",
       description: "Imported 1",
       project: { id: PROJECT_ID, name: "Marketing site" },
-      reviewer: { id: IMPORT_REVIEWER.id, name: "Imported feedback" },
+      reviewer: { id: "reviewer_import", name: "Imported feedback" },
       page_url: "https://client.test/page-1",
       selector: "#save",
       click_x: 12,
@@ -442,32 +334,10 @@ describe("POST /api/v2/feedbacks/batch", () => {
   });
 
   describe("attachments", () => {
-    /** A ready Attachment the calling token uploaded, unless overridden. */
-    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
-      attachmentRows.push({
-        id,
-        organizationId: ORGANIZATION_ID,
-        filename: `${id}.pdf`,
-        contentType: "application/pdf",
-        size: 1200,
-        state: "ready",
-        feedbackId: null,
-        commentId: null,
-        comment: null,
-        createdAt: new Date("2026-12-15T10:00:00.000Z"),
-        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
-        uploaderKind: "api",
-        uploaderTokenId: API_TOKEN_ID,
-        uploaderUserId: null,
-        uploaderReviewerId: null,
-        ...overrides,
-      });
-    }
-
     it("imports items with and without Attachments, one of files alone, each answered with its Attachments", async () => {
-      uploaded("attachment_1");
-      uploaded("attachment_2");
-      uploaded("attachment_3");
+      storeAttachment("attachment_1");
+      storeAttachment("attachment_2");
+      storeAttachment("attachment_3");
 
       const response = await importRequest({
         project: PROJECT_ID,
@@ -498,8 +368,8 @@ describe("POST /api/v2/feedbacks/batch", () => {
     });
 
     it("rejects the whole batch for an id that cannot be attached, pointed at within its item", async () => {
-      uploaded("attachment_1");
-      uploaded("attachment_2", { uploaderTokenId: "token_2" });
+      storeAttachment("attachment_1");
+      storeAttachment("attachment_2", { uploaderTokenId: "token_2" });
 
       const response = await importRequest({
         project: PROJECT_ID,
@@ -523,7 +393,7 @@ describe("POST /api/v2/feedbacks/batch", () => {
     });
 
     it("refuses an id still uploading as attachment_not_ready", async () => {
-      uploaded("attachment_1", { state: "uploading" });
+      storeAttachment("attachment_1", { state: "uploading" });
 
       const response = await importRequest({
         project: PROJECT_ID,
@@ -540,7 +410,7 @@ describe("POST /api/v2/feedbacks/batch", () => {
     });
 
     it("refuses the same id on two items of one batch", async () => {
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
 
       const response = await importRequest({
         project: PROJECT_ID,
@@ -592,7 +462,7 @@ describe("POST /api/v2/feedbacks/batch", () => {
 
     it("refuses a token holding only the legacy feedbacks:create that sends the field", async () => {
       seedApiTokenScopes(["feedbacks:create"]);
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
 
       const response = await importRequest({
         project: PROJECT_ID,
@@ -606,32 +476,7 @@ describe("POST /api/v2/feedbacks/batch", () => {
   });
 
   describe("triage fields", () => {
-    beforeEach(() => {
-      // Alex is the Organization's one Member; Bug and Copy its Labels.
-      apiV2Prisma.member.findMany.mockImplementation(
-        async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; organizationId: string };
-        }) =>
-          where.organizationId === ORGANIZATION_ID &&
-          where.id.in.includes(ALEX.id)
-            ? [{ id: ALEX.id }]
-            : [],
-      );
-      apiV2Prisma.label.findMany.mockImplementation(
-        async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; organizationId: string };
-        }) =>
-          where.organizationId === ORGANIZATION_ID
-            ? [BUG, COPY]
-                .filter((label) => where.id.in.includes(label.id))
-                .map(({ id }) => ({ id }))
-            : [],
-      );
-    });
+    beforeEach(seedTriageRecords);
 
     const triaged = {
       ...item(1),

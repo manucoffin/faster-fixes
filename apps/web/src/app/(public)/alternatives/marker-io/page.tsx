@@ -6,7 +6,7 @@ import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metada
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
   EXCHANGE_RATE_NOTE,
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
@@ -34,7 +34,6 @@ import {
 } from "./_helpers/marker-io-alternatives";
 
 const { otherPrices } = COMPETITOR_PRICES.markerIo;
-const usd = (amount: number) => formatAmount(amount, "USD");
 
 const toolCount = markerIoAlternatives.length;
 const pageUrl = `${APP_URL}/alternatives/marker-io`;
@@ -51,7 +50,7 @@ const reasonsToLeave = [
   },
   {
     title: "Jira needs a higher plan",
-    body: `Jira starts on ${markerIoTeam.name}, at ${formatPrice(markerIoTeam)} a month or ${usd(markerIoTeam.billedYearlyAmount)} billed yearly. ${markerIoAgency.name} includes it for ${formatPrice(markerIoAgency)}, by application and for eligible agencies only. ${markerIoStarter.name} connects GitHub, Linear, Trello, Asana, ClickUp and GitLab, but not Jira.`,
+    body: `Jira starts on ${markerIoTeam.name}, at ${formatPrice(markerIoTeam)} a month or ${formatBilledYearly(markerIoTeam)} billed yearly. ${markerIoAgency.name} includes it for ${formatPrice(markerIoAgency)}, by application and for eligible agencies only. ${markerIoStarter.name} connects GitHub, Linear, Trello, Asana, ClickUp and GitLab, but not Jira.`,
   },
   {
     title: "Starter leaves out the debug context",

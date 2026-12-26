@@ -2,7 +2,7 @@
  * Gets the base URL for the application based on the current environment.
  * - Development: http://localhost:3000
  * - Preview (Vercel): https://{VERCEL_URL}
- * - Production: BASE_URL or VERCEL_PRODUCTION_URL
+ * - Production: https://{VERCEL_PROJECT_PRODUCTION_URL} or BASE_URL
  */
 export function getAppUrl(): string {
   // An empty BASE_URL counts as unset, so it falls through to the fallbacks below.
@@ -18,7 +18,6 @@ export function getAppUrl(): string {
 
   // Preview environment (Vercel staging/preview deployments)
   if (process.env.VERCEL_ENV === "preview") {
-    // return `https://${process.env.VERCEL_URL}`;
     return baseUrl === "" ? `https://${process.env.VERCEL_URL}` : baseUrl;
   }
 

@@ -260,7 +260,7 @@ export function mountWidget({
         panel.dismiss();
         return;
       }
-      // Leaves the comment popover but stays in feedback mode, like the React Embed.
+      // Leaves the comment popover but stays in feedback mode.
       if (mode === "selected") setMode("annotating");
       openFeedback(item, () => openPinPopover(item, pin));
     },

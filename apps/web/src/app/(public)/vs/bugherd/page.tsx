@@ -1,9 +1,4 @@
 import { APP_URL } from "@/app/_constants/app";
-import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
-import { FaqSchema } from "@/app/_components/seo/faq-schema";
-import { HowToSchema } from "@/app/_components/seo/how-to-schema";
-import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
-import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import { formatPublishedPrice } from "@/app/(public)/_helpers/format-competitor-price";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
@@ -18,9 +13,10 @@ import {
   migrationSteps,
 } from "./_features/bugherd-migration-section";
 import { BugherdPricingSection } from "./_features/bugherd-pricing-section";
-import { BugherdWhatIsSection } from "./_features/bugherd-what-is-section";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
+import { VsPageSchemas } from "../_features/vs-page-schemas";
+import { VsWhatIsSection } from "../_features/vs-what-is-section";
 
 const { standard } = COMPETITOR_PRICES.bugherd.plans;
 
@@ -61,38 +57,23 @@ export default function Page() {
       <BugherdHero />
       <BugherdComparisonSection />
       <BugherdPricingSection />
-      <BugherdWhatIsSection />
+      <VsWhatIsSection />
       <BugherdFitSection />
       <BugherdMigrationSection />
       <VsFaqSection faqs={bugherdFaqs} />
       <BugherdCtaSection />
       <VsCrossLinks currentSlug="bugherd" />
 
-      <SoftwareApplicationSchema />
-
-      <WebPageSchema
+      <VsPageSchemas
+        competitorName="BugHerd"
         title={title}
         description={description}
         url={pageUrl}
         datePublished={datePublished}
         dateModified={dateModified}
-        aboutId={`${APP_URL}#software`}
+        migrationSteps={migrationSteps}
+        faqs={bugherdFaqs}
       />
-      <BreadcrumbSchema
-        items={[
-          { name: "Home", url: APP_URL },
-          { name: "BugHerd alternative", url: pageUrl },
-        ]}
-      />
-      <HowToSchema
-        name="How to switch from BugHerd to FasterFixes"
-        description="Migrate client feedback from BugHerd to FasterFixes in four steps."
-        steps={migrationSteps.map((step) => ({
-          name: step.label,
-          text: step.body,
-        }))}
-      />
-      <FaqSchema faqs={bugherdFaqs} />
     </div>
   );
 }

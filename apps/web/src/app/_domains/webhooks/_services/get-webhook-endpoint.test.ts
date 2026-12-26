@@ -4,6 +4,7 @@ import { WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS } from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members as organizationMembers,
   type StoredSigningSecret,
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
@@ -14,10 +15,7 @@ const NOW = new Date("2026-12-04T12:00:00Z");
 const HOUR = 60 * 60 * 1000;
 
 const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
+  ...organizationMembers,
   // A User of two Organizations: `owner` in org_2, `member` in org_1.
   { organizationId: "org_2", userId: "both", role: "owner" },
   { organizationId: "org_1", userId: "both", role: "member" },

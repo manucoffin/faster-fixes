@@ -1,6 +1,7 @@
 import { generateShareLinkSecret } from "@/app/_domains/video/_helpers/share-link-secret";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeVideoAccess, type Membership } from "./_video-read-test-doubles";
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: ({ key }: { key: string }, expiresIn = 3600) =>
@@ -10,8 +11,6 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 const { getVideo } = await import("./get-video");
 
 type FakeDb = NonNullable<Parameters<typeof getVideo>[1]>;
-
-type Membership = { organizationId: string; userId: string };
 
 type FeedbackRow = ReturnType<typeof feedbackRow>;
 
@@ -103,24 +102,7 @@ function fakeDb({
   feedback = [] as FeedbackRow[],
 } = {}) {
   const db = {
-    video: {
-      findUnique: vi.fn(({ where }: { where: { id: string } }) =>
-        Promise.resolve(video?.id === where.id ? video : null),
-      ),
-    },
-    member: {
-      findFirst: vi.fn(({ where }: { where: Membership }) =>
-        Promise.resolve(
-          memberships.some(
-            (m) =>
-              m.organizationId === where.organizationId &&
-              m.userId === where.userId,
-          )
-            ? { id: "member_1" }
-            : null,
-        ),
-      ),
-    },
+    ...fakeVideoAccess(video, memberships),
     feedback: {
       findMany: vi.fn(
         ({

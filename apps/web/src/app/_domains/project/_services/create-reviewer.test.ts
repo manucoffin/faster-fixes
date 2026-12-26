@@ -3,10 +3,10 @@ import crypto from "crypto";
 import { buildReviewerLink } from "@/app/_domains/project/_helpers/reviewer-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createReviewer } from "./create-reviewer";
+import { fakeInviteDeps, NOW } from "./_reviewer-invite-test-doubles";
 import { ReviewerEmailTakenError } from "../_helpers/reviewer-email-taken-error";
 
 type FakeDb = NonNullable<Parameters<typeof createReviewer>[1]>;
-type InviteDeps = NonNullable<Parameters<typeof createReviewer>[2]>;
 
 type FakeReviewer = {
   id: string;
@@ -256,7 +256,6 @@ describe("createReviewer", () => {
   });
 
   describe('with "Send the link by email"', () => {
-    const NOW = new Date("2026-12-15T12:00:00.000Z");
     const withAddress = { ...input, email: "marie@example.com" };
 
     /**
@@ -264,14 +263,8 @@ describe("createReviewer", () => {
      * with the creation reads it, with the ceilings and the emails handed to
      * the background function collected.
      */
-    function fakeWorld({
-      emailCeilingReached = false,
-      inviteCeilingReached = false,
-    } = {}) {
+    function fakeWorld(ceilings?: Parameters<typeof fakeInviteDeps>[0]) {
       let stored: Record<string, unknown> | null = null;
-      const units: string[] = [];
-      const events: { reviewerId: string; invitedByUserId?: string }[] = [];
-
       const db = {
         project: { findUnique: vi.fn().mockResolvedValue(project) },
         member: { findFirst: vi.fn().mockResolvedValue({ id: "member_1" }) },
@@ -298,29 +291,7 @@ describe("createReviewer", () => {
         },
       } as unknown as FakeDb;
 
-      const inviteDeps: InviteDeps = {
-        now: () => NOW,
-        readEmailCeiling: async () => ({
-          allowed: !emailCeilingReached,
-          resetsAt: new Date("2027-01-01T00:00:00.000Z"),
-        }),
-        chargeInviteCeiling: async () => ({
-          allowed: !inviteCeilingReached,
-          limit: 20,
-          remaining: inviteCeilingReached ? 0 : 19,
-          resetAt: NOW.getTime() + 60 * 60 * 1000,
-          retryAfterSeconds: 0,
-        }),
-        recordUnit: async (organizationId) => {
-          units.push(organizationId);
-        },
-        announceCeilingReached: async () => {},
-        sendEvent: async (data) => {
-          events.push(data);
-        },
-      };
-
-      return { db, inviteDeps, units, events, stored: () => stored };
+      return { db, ...fakeInviteDeps(ceilings), stored: () => stored };
     }
 
     it("sends nothing when the box is unchecked", async () => {

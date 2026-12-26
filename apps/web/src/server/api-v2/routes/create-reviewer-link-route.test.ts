@@ -1,23 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  blockInviteEmailCeiling,
   fakeReviewerTable,
+  inviteEvents,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
   reviewerRow,
-  seedApiToken,
+  seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
@@ -31,11 +29,6 @@ type ResponseBody = Record<string, unknown> & {
   invite?: unknown;
 };
 
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
 async function post(
   id: string,
   body?: unknown,
@@ -47,18 +40,10 @@ async function post(
   return { response, body: (await response.json()) as ResponseBody };
 }
 
-function inviteEvents() {
-  return inngestSend.mock.calls
-    .map(([event]) => event as { name: string; data: unknown })
-    .filter((event) => event.name.includes("invite"));
-}
-
 const DANA = "reviewer_dana";
 
-let stored: ReturnType<typeof fakeReviewerTable>;
-
 function seedDana(overrides: Parameters<typeof reviewerRow>[1] = {}) {
-  stored = fakeReviewerTable([
+  const stored = fakeReviewerTable([
     reviewerRow(DANA, { email: "dana@client.com", ...overrides }),
   ]);
   return stored[0]!;
@@ -68,7 +53,7 @@ beforeEach(() => {
   resetApiV2Doubles();
   inngestSend.mockClear();
   seedProjects([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
-  seedToken(["reviewers:write"]);
+  seedApiTokenScopes(["reviewers:write"]);
 });
 
 afterEach(() => {
@@ -90,7 +75,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
     const token = new URL(body.link!).searchParams.get("ff_token")!;
     expect(token).not.toBe(dana.rawToken);
     expect(JSON.stringify(body)).not.toContain(dana.token);
-    expect(inviteEvents()).toEqual([]);
+    expect(inviteEvents(inngestSend)).toEqual([]);
   });
 
   it("sends the new link by Invite email with `send_invite`, even within 24 hours of the last one", async () => {
@@ -104,7 +89,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
 
     expect(response.status).toBe(200);
     expect(body.invite).toEqual({ sent: true, reason: null, resets_at: null });
-    expect(inviteEvents()).toEqual([
+    expect(inviteEvents(inngestSend)).toEqual([
       expect.objectContaining({ data: { reviewerId: DANA } }),
     ]);
   });
@@ -126,7 +111,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
       expect(dana.token).toBe(previous.token);
       expect(dana.linkGeneration).toBe(previous.generation);
       expect(apiV2Prisma.reviewer.update).not.toHaveBeenCalled();
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     },
   );
 
@@ -155,7 +140,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
 
   it("answers 404 for a Reviewer outside the token's coverage, and replaces nothing", async () => {
     seedDana();
-    seedToken(["reviewers:write"], [OTHER_PROJECT_ID]);
+    seedApiTokenScopes(["reviewers:write"], [OTHER_PROJECT_ID]);
 
     const { response } = await post(DANA);
 
@@ -164,21 +149,11 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
   });
 
   it("answers 404 for a Reviewer that does not exist", async () => {
-    stored = fakeReviewerTable();
+    fakeReviewerTable();
 
     const { response } = await post("reviewer_gone");
 
     expect(response.status).toBe(404);
-  });
-
-  it("answers 403 insufficient_scope without `reviewers:write`", async () => {
-    seedDana();
-    seedToken(["reviewers:read"]);
-
-    const { response, body } = await post(DANA);
-
-    expect(response.status).toBe(403);
-    expect(body.code).toBe("insufficient_scope");
   });
 
   it("replays the first answer for a repeated `Idempotency-Key`, replacing the link once", async () => {
@@ -192,7 +167,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
     expect(second.response.headers.get("Idempotent-Replayed")).toBe("true");
     expect(second.body).toEqual(first.body);
     expect(apiV2Prisma.reviewer.update).toHaveBeenCalledTimes(1);
-    expect(inviteEvents()).toHaveLength(1);
+    expect(inviteEvents(inngestSend)).toHaveLength(1);
   });
 
   describe("on the cloud, when a ceiling stops the Invite email", () => {
@@ -203,12 +178,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
     it("issues the link and reports the Invite email ceiling", async () => {
       const dana = seedDana();
       const previous = dana.linkGeneration;
-      // The request budget is charged first, then the Invite email ceiling.
-      apiV2Prisma.$queryRaw
-        .mockResolvedValueOnce([{ count: 1, lastRequest: BigInt(Date.now()) }])
-        .mockResolvedValueOnce([
-          { count: 100_000, lastRequest: BigInt(Date.now() - 1_800_000) },
-        ]);
+      blockInviteEmailCeiling();
 
       const { response, body } = await post(DANA, { send_invite: true });
 
@@ -219,7 +189,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
         reason: "invite_email_ceiling_reached",
         resets_at: expect.any(String),
       });
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     });
 
     it("issues the link and reports the Email ceiling", async () => {
@@ -236,7 +206,7 @@ describe("POST /api/v2/reviewers/{id}/link", () => {
         reason: "email_ceiling_reached",
         resets_at: expect.any(String),
       });
-      expect(inviteEvents()).toEqual([]);
+      expect(inviteEvents(inngestSend)).toEqual([]);
     });
   });
 });

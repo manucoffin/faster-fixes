@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { ReportAnatomyIllustration } from "../_components/illustrations/report-anatomy-illustration";
+import { NumberedSteps } from "../../_components/numbered-steps";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
 
@@ -39,22 +40,7 @@ export function WebsiteAnnotationHowItWorks() {
 
         <div className="mt-12 grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-16">
           <SectionBody>
-            <ol className="flex flex-col gap-6">
-              {steps.map((step, index) => (
-                <li key={step.title} className="flex gap-4">
-                  <span
-                    aria-hidden
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-sm text-foreground"
-                  >
-                    {index + 1}
-                  </span>
-                  <p>
-                    <span className="text-foreground">{step.title}</span>{" "}
-                    {step.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <NumberedSteps steps={steps} />
             <p className="border-t pt-5 text-base">
               Every install path mounts the same widget: the{" "}
               <Link href={"/docs/widget/overview" as Route}>

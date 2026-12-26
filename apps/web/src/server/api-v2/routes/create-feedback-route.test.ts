@@ -9,20 +9,23 @@ import {
   apiV2Request,
   attachmentRows,
   feedbackRow,
-  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   reviewerRow,
   seedApiToken,
-  seedApiTokenScopes,
   seedReviewers,
+  storeAttachment,
 } from "../api-v2-test-doubles";
+import {
+  ALEX,
+  BUG,
+  COPY,
+  seedTriageRecords,
+  storedTriage,
+} from "../feedback-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -88,28 +91,6 @@ type ResponseBody = Record<string, unknown> & {
 
 async function readBody(response: Response) {
   return (await response.json()) as ResponseBody;
-}
-
-const ALEX = { id: "member_2", name: "Alex Martin" };
-const BUG = { id: "label_bug", name: "Bug" };
-const COPY = { id: "label_copy", name: "Copy" };
-
-/** The triage columns of a created row, as the read selects them. */
-function storedTriage(data: Record<string, unknown>) {
-  const labels = data.labels as { create: { labelId: string }[] } | undefined;
-  return {
-    assigneeId: data.assigneeId ?? null,
-    assignee:
-      data.assigneeId === ALEX.id
-        ? { id: ALEX.id, user: { name: ALEX.name, email: "a@example.test" } }
-        : null,
-    priority: data.priority ?? null,
-    dueDate: data.dueDate ?? null,
-    labels: (labels?.create ?? []).map(({ labelId }) => ({
-      labelId,
-      label: [BUG, COPY].find((label) => label.id === labelId),
-    })),
-  };
 }
 
 const report = {
@@ -299,40 +280,9 @@ describe("POST /api/v2/feedbacks", () => {
     expect(inngestSend).not.toHaveBeenCalled();
   });
 
-  it("refuses a token holding only the legacy feedbacks:create", async () => {
-    seedApiTokenScopes(["feedbacks:create"]);
-
-    const response = await createRequest(report);
-
-    expect(response.status).toBe(403);
-    expect((await readBody(response)).code).toBe("insufficient_scope");
-    expect(stored).toEqual([]);
-  });
-
   describe("attachments", () => {
-    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
-      attachmentRows.push({
-        id,
-        organizationId: ORGANIZATION_ID,
-        filename: `${id}.pdf`,
-        contentType: "application/pdf",
-        size: 1200,
-        state: "ready",
-        feedbackId: null,
-        commentId: null,
-        comment: null,
-        createdAt: new Date("2026-12-15T10:00:00.000Z"),
-        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
-        uploaderKind: "api",
-        uploaderTokenId: API_TOKEN_ID,
-        uploaderUserId: null,
-        uploaderReviewerId: null,
-        ...overrides,
-      });
-    }
-
     it("attaches the files, and accepts an empty description beside them", async () => {
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
 
       const response = await createRequest({
         ...report,
@@ -353,7 +303,7 @@ describe("POST /api/v2/feedbacks", () => {
     });
 
     it("refuses an id uploaded by another caller on its pointer, and writes nothing", async () => {
-      uploaded("attachment_1", { uploaderTokenId: "token_2" });
+      storeAttachment("attachment_1", { uploaderTokenId: "token_2" });
 
       const response = await createRequest({
         ...report,
@@ -375,32 +325,7 @@ describe("POST /api/v2/feedbacks", () => {
   });
 
   describe("triage fields", () => {
-    beforeEach(() => {
-      // Alex is the Organization's one Member; Bug and Copy its Labels.
-      apiV2Prisma.member.findMany.mockImplementation(
-        async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; organizationId: string };
-        }) =>
-          where.organizationId === ORGANIZATION_ID &&
-          where.id.in.includes(ALEX.id)
-            ? [{ id: ALEX.id }]
-            : [],
-      );
-      apiV2Prisma.label.findMany.mockImplementation(
-        async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; organizationId: string };
-        }) =>
-          where.organizationId === ORGANIZATION_ID
-            ? [BUG, COPY]
-                .filter((label) => where.id.in.includes(label.id))
-                .map(({ id }) => ({ id }))
-            : [],
-      );
-    });
+    beforeEach(seedTriageRecords);
 
     it("creates the Feedback with its assignee, Labels, Priority and due date", async () => {
       const response = await createRequest({

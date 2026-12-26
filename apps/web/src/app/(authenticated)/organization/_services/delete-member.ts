@@ -7,8 +7,6 @@ export async function deleteMember(
   { memberId, userId }: DeleteMemberInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // The three branches need the loaded Member and the caller's membership in
-  // its Organization, so they belong here rather than at the transport edge.
   const member = await db.member.findFirst({
     where: { id: memberId },
   });

@@ -43,7 +43,6 @@ export function useBreadcrumbs() {
 export function useSetBreadcrumbs(breadcrumbs: BreadcrumbItem[]) {
   const { setBreadcrumbs } = useBreadcrumbs();
 
-  // Set breadcrumbs on component mount
   React.useEffect(() => {
     setBreadcrumbs(breadcrumbs);
 

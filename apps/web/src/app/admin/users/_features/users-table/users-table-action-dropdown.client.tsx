@@ -23,7 +23,7 @@ export function UsersTableActionDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-8 w-8 p-0">
-          <span className="sr-only">Ouvrir le menu</span>
+          <span className="sr-only">Open menu</span>
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -31,7 +31,7 @@ export function UsersTableActionDropdown({
         <DropdownMenuLabel>Actions</DropdownMenuLabel>
         <DropdownMenuItem onClick={() => navigator.clipboard.writeText(userId)}>
           <Copy className="mr-2 w-4" />
-          Copier l&apos;ID de l&apos;utilisateur
+          Copy user ID
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

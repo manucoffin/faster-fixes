@@ -1,4 +1,3 @@
-import { getAppUrl } from "@/utils/url/get-app-url";
 import {
   Body,
   Button,
@@ -14,19 +13,17 @@ import {
 import { emailTailwindConfig } from "./tailwind.config";
 
 type OrganizationInvitationProps = {
-  organizationName?: string;
-  inviterName?: string;
-  invitationLink?: string;
-  role?: string;
+  organizationName: string;
+  inviterName: string;
+  invitationLink: string;
+  role: string;
 };
 
-const baseUrl = getAppUrl();
-
 export function OrganizationInvitation({
-  organizationName = "My organization",
-  inviterName = "A user",
-  invitationLink = `${baseUrl}/organization/invitations`,
-  role = "member",
+  organizationName,
+  inviterName,
+  invitationLink,
+  role,
 }: OrganizationInvitationProps) {
   return (
     <Html lang="en" dir="ltr">

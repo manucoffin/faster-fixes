@@ -1,8 +1,5 @@
 /**
- * Characterization tests: they pin what an Agent-token caller observes today
- * (status, JSON body, headers) so the step 4 move to a service behind a route
- * boundary can be proven byte-compatible. They assert on responses only, never
- * on how the handler reaches them.
+ * Contract tests for the frozen v1 agent API, on `GET` and `POST`.
  */
 
 import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
@@ -20,6 +17,7 @@ import {
   API_TOKEN,
   blockRateLimit,
   expiredAgentTokenRow,
+  feedbackRow,
   getSignedAssetUrlDouble,
   inngestSendDouble,
   PROJECT_ID,
@@ -71,51 +69,6 @@ const { GET, POST } = await import("./route");
 
 const LIST_URL = `https://app.test/api/v1/agent/feedbacks?project=${PROJECT_PUBLIC_ID}`;
 const CREATE_URL = "https://app.test/api/v1/agent/feedbacks";
-
-const feedbackRow = {
-  id: "feedback_1",
-  status: "new",
-  description: "The submit button does nothing",
-  videoId: null,
-  pageUrl: "https://client.test/checkout",
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
-  selector: "#submit",
-  clickX: 12,
-  clickY: 34,
-  viewportWidth: 1280,
-  viewportHeight: 800,
-  browserName: "Chrome",
-  browserVersion: "120",
-  os: "macOS",
-  screenshot: { key: "shot.png", provider: "s3", bucket: "assets" },
-  metadata: { source: "bugherd" },
-  diagnosticTrail: null,
-  customMetadata: { userId: "user_42", beta: true },
-  reviewer: { name: "Dana" },
-  // Assigned: the v1 answer carries no triage field.
-  assigneeId: "member_2",
-  assignee: {
-    id: "member_2",
-    user: { name: "Alex Martin", email: "alex@example.test" },
-  },
-  // Urgent: the v1 answer carries no Priority either.
-  priority: 4,
-  // Nor a due date.
-  dueDate: new Date("2026-12-11T00:00:00.000Z"),
-  // Nor its Labels.
-  labels: [{ label: { id: "label_1", name: "Bug" } }],
-  createdAt: new Date("2026-01-02T03:04:05.000Z"),
-  recordingId: null,
-  recordingDurationMs: null,
-  recordingFormatVersion: null,
-  recordingSteps: null,
-  recordingStepsVersion: null,
-};
 
 const createdRow = {
   id: "feedback_2",

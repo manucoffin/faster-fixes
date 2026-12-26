@@ -4,6 +4,10 @@ import {
   NotFoundError,
 } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fakeTrelloLinkDb,
+  type TrelloLinkState,
+} from "./_trello-link-test-doubles";
 import { updateProjectTrelloLink } from "./update-project-trello-link";
 
 vi.mock("@/app/_domains/integration/_services/trello/token-access", () => ({
@@ -35,36 +39,11 @@ function stubTrelloBoard(status: number, body: unknown = openBoard) {
 
 type FakeDb = NonNullable<Parameters<typeof updateProjectTrelloLink>[1]>;
 
-type FakeDbState = {
-  membership?: { id: string } | null;
-  installation?: { id: string; healthState: string } | null;
-  subscription?: { plan: string; status: string } | null;
-  link?: { id: string; boardId: string } | null;
-  update?: ReturnType<typeof vi.fn>;
-};
-
-function fakeDb({
-  membership = { id: "member_1" },
-  installation = { id: "installation_1", healthState: "connected" },
-  subscription = { plan: "pro", status: "active" },
-  link = { id: "link_1", boardId: "board_1" },
-  update = vi.fn().mockResolvedValue({ id: "link_1" }),
-}: FakeDbState = {}) {
-  return {
-    project: {
-      findUnique: vi.fn().mockResolvedValue({ organizationId: "org_1" }),
-    },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    trelloInstallation: {
-      findUnique: vi.fn().mockResolvedValue(installation),
-    },
-    subscription: { findFirst: vi.fn().mockResolvedValue(subscription) },
-    projectTrelloLink: {
-      findUnique: vi.fn().mockResolvedValue(link),
-      update,
-    },
-  } as unknown as FakeDb;
-}
+const fakeDb = (state: TrelloLinkState = {}) =>
+  fakeTrelloLinkDb<FakeDb>({
+    link: { id: "link_1", boardId: "board_1" },
+    ...state,
+  });
 
 const lists = {
   newListId: "list_new",

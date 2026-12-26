@@ -5,37 +5,7 @@ import {
   RECORDER_GLOBAL,
   recorderFileUrl,
 } from "./script-loader.js";
-
-type FakeScript = {
-  src: string;
-  async: boolean;
-  nonce: string;
-  listeners: Record<string, () => void>;
-  addEventListener: (type: string, listener: () => void) => void;
-};
-
-// Just enough of a document for the loader: it creates and appends scripts.
-function createFakeDocument() {
-  const view: Record<string, unknown> = {};
-  const appended: FakeScript[] = [];
-  const document = {
-    defaultView: view,
-    createElement: () => {
-      const script: FakeScript = {
-        src: "",
-        async: false,
-        nonce: "",
-        listeners: {},
-        addEventListener(type, listener) {
-          script.listeners[type] = listener;
-        },
-      };
-      return script;
-    },
-    head: { appendChild: (script: FakeScript) => appended.push(script) },
-  };
-  return { document: document as unknown as Document, view, appended };
-}
+import { createFakeDocument } from "../script-loader-test-doubles.js";
 
 const SRC = recorderFileUrl("1.4.0");
 const startRecording = () => ({ stop() {} });

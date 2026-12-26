@@ -1,6 +1,6 @@
 import { withEmailConfirmation } from "@/app/_domains/project";
 import { generateShareLinkSecret } from "@/app/_domains/video";
-import type { MailOptions, Mailer } from "@/lib/mailer/types";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
 import { APP_URL } from "@/app/_constants/app";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,11 +22,6 @@ type FakeReviewer = {
 
 const LINK_GENERATION = "generation_1";
 
-/**
- * One Feedback, its Reviewer and Project, and a mailer that collects. The
- * database knows the Feedback only: reading or charging the Email ceiling
- * would throw.
- */
 type FakeHolder = {
   id: string;
   videoId: string | null;
@@ -34,6 +29,11 @@ type FakeHolder = {
   isActive: boolean;
 };
 
+/**
+ * One Feedback, its Reviewer and Project, and a mailer that collects. The
+ * database knows the Feedback only: reading or charging the Email ceiling
+ * would throw.
+ */
 function fakeWorld({
   feedback = {},
   reviewer = {},
@@ -92,17 +92,7 @@ function fakeWorld({
     },
   } as unknown as FakeDb;
 
-  const sent: MailOptions[] = [];
-  const mail: Mailer = {
-    emails: {
-      send: async (options) => {
-        sent.push(options);
-        return { success: true, message: "sent" };
-      },
-    },
-  };
-
-  return { db, mail, sent };
+  return { db, ...collectingMailer() };
 }
 
 function send(world: ReturnType<typeof fakeWorld>) {
@@ -113,16 +103,16 @@ function send(world: ReturnType<typeof fakeWorld>) {
   );
 }
 
+beforeEach(() => {
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+  vi.stubEnv("INSTANCE_NAME", "");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("sendReviewerEmailConfirmation", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-    vi.stubEnv("INSTANCE_NAME", "");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("sends the address awaiting confirmation one email from the Organization", async () => {
     const world = fakeWorld();
 
@@ -263,23 +253,27 @@ describe("sendReviewerEmailConfirmation", () => {
  */
 function fakeVideoWorld({
   reviewer = {},
-  video,
+  onVideo = true,
 }: {
-  reviewer?: Partial<FakeReviewer> & { videoShareTokenHash?: string | null };
-  video?: {
-    title: string;
-    shareTokenEncrypted: string;
-    shareTokenHash: string;
-  } | null;
+  reviewer?: Partial<FakeReviewer> & { videoShareTokenHash?: string };
+  /** False for a Widget Reviewer, whom no Video carries. */
+  onVideo?: boolean;
 } = {}) {
+  const link = generateShareLinkSecret();
   const row = {
     id: "reviewer_1",
     isActive: true,
     pendingEmail: "marie@example.com",
     // On the Video's current Share link unless a test says otherwise.
-    videoShareTokenHash: video?.shareTokenHash ?? null,
+    videoShareTokenHash: onVideo ? link.hash : null,
     ...reviewer,
-    video: video === undefined ? null : video,
+    video: onVideo
+      ? {
+          title: "Spring campaign, cut 2",
+          shareTokenEncrypted: link.encrypted,
+          shareTokenHash: link.hash,
+        }
+      : null,
     project: { organization: { name: "Acme" } },
   };
   const db = {
@@ -289,28 +283,10 @@ function fakeVideoWorld({
     },
   } as unknown as FakeDb;
 
-  const sent: MailOptions[] = [];
-  const mail: Mailer = {
-    emails: {
-      send: async (options) => {
-        sent.push(options);
-        return { success: true, message: "sent" };
-      },
-    },
-  };
-  return { db, mail, sent };
+  return { db, secret: link.secret, ...collectingMailer() };
 }
 
 describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-    vi.stubEnv("INSTANCE_NAME", "");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   function sendForVideo(world: ReturnType<typeof fakeVideoWorld>) {
     return sendReviewerEmailConfirmation(
       { reviewerId: "reviewer_1", feedbackId: null },
@@ -320,14 +296,7 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   }
 
   it("links to the Share link page with the Reviewer designated and the confirmation secret", async () => {
-    const { secret, encrypted, hash } = generateShareLinkSecret();
-    const world = fakeVideoWorld({
-      video: {
-        title: "Spring campaign, cut 2",
-        shareTokenEncrypted: encrypted,
-        shareTokenHash: hash,
-      },
-    });
+    const world = fakeVideoWorld();
 
     const result = await sendForVideo(world);
 
@@ -339,7 +308,7 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
       "Confirm your email address for replies from Acme",
     );
     const link = withEmailConfirmation(
-      `${APP_URL}/review/${secret}?reviewer=reviewer_1`,
+      `${APP_URL}/review/${world.secret}?reviewer=reviewer_1`,
       { reviewerId: "reviewer_1", pendingEmail: "marie@example.com" },
     );
     expect(email?.body).toContain(link.replaceAll("&", "&amp;"));
@@ -347,14 +316,7 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   });
 
   it("says which Video the request is about, with no Stop link", async () => {
-    const { encrypted, hash } = generateShareLinkSecret();
-    const world = fakeVideoWorld({
-      video: {
-        title: "Spring campaign, cut 2",
-        shareTokenEncrypted: encrypted,
-        shareTokenHash: hash,
-      },
-    });
+    const world = fakeVideoWorld();
 
     await sendForVideo(world);
 
@@ -369,15 +331,8 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   });
 
   it("sends nothing once the Share link can no longer be rebuilt", async () => {
-    const { encrypted, hash } = generateShareLinkSecret();
+    const world = fakeVideoWorld();
     vi.stubEnv("BETTER_AUTH_SECRET", "rotated-auth-secret");
-    const world = fakeVideoWorld({
-      video: {
-        title: "Spring campaign, cut 2",
-        shareTokenEncrypted: encrypted,
-        shareTokenHash: hash,
-      },
-    });
 
     const result = await sendForVideo(world);
 
@@ -387,14 +342,8 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
 
   it("sends nothing once the Share link the Reviewer came through was revoked", async () => {
     const revoked = generateShareLinkSecret();
-    const current = generateShareLinkSecret();
     const world = fakeVideoWorld({
       reviewer: { videoShareTokenHash: revoked.hash },
-      video: {
-        title: "Spring campaign, cut 2",
-        shareTokenEncrypted: current.encrypted,
-        shareTokenHash: current.hash,
-      },
     });
 
     const result = await sendForVideo(world);
@@ -407,14 +356,8 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
     ["no address awaiting any more", { pendingEmail: null }],
     ["a deactivated Reviewer", { isActive: false }],
   ])("sends nothing for %s", async (_, reviewer) => {
-    const { encrypted, hash } = generateShareLinkSecret();
     const world = fakeVideoWorld({
       reviewer,
-      video: {
-        title: "Spring campaign, cut 2",
-        shareTokenEncrypted: encrypted,
-        shareTokenHash: hash,
-      },
     });
 
     const result = await sendForVideo(world);
@@ -424,7 +367,7 @@ describe("sendReviewerEmailConfirmation for a Reviewer of a Video", () => {
   });
 
   it("sends nothing for a Widget Reviewer, who has no Share link page", async () => {
-    const world = fakeVideoWorld({ video: null });
+    const world = fakeVideoWorld({ onVideo: false });
 
     const result = await sendForVideo(world);
 

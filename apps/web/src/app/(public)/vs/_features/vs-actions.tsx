@@ -19,7 +19,7 @@ export function VsActions({
   className,
 }: VsActionsProps) {
   return (
-    <div className={cn("flex flex-col gap-4 sm:flex-row", className)}>
+    <div className={cn(className, "flex flex-col gap-4 sm:flex-row")}>
       <Button asChild size="lg">
         <Link href={signupUrl}>
           {signupLabel}

@@ -8,15 +8,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { disableWebhookEndpoint } from "./disable-webhook-endpoint";
 
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 const users = [
   { id: "owner_1", name: "Olivia Owner" },
   { id: "admin_1", name: "Adam Admin" },

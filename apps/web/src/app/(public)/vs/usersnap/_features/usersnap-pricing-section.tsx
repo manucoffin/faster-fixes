@@ -9,7 +9,7 @@ import {
 } from "@/app/(public)/_helpers/competitor-prices";
 import {
   EXCHANGE_RATE_NOTE,
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
   formatPublishedPrice,
   formatUsdEquivalent,
@@ -20,6 +20,7 @@ import {
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
 import {
+  SELF_HOSTED_PRICING_CARD,
   type VsPricingCard,
   VsPricingCards,
 } from "../../_features/vs-pricing-cards";
@@ -37,14 +38,7 @@ const fasterFixesPro = `Pro · $${proPrice}/mo`;
 const fasterFixesAgency = `Agency · $${agencyPrice}/mo`;
 
 const cards: VsPricingCard[] = [
-  {
-    vendor: "FasterFixes · Self-hosted",
-    plan: "Open source under AGPL-3.0",
-    price: "$0",
-    suffix: "/ month, forever",
-    note: "Clone the repo, deploy on infrastructure you already pay for, and you owe us nothing. Same product as the hosted version.",
-    highlight: true,
-  },
+  SELF_HOSTED_PRICING_CARD,
   {
     vendor: "FasterFixes · Hosted",
     plan: `Pro plan, ${proPlan.seats} members and ${proPlan.projects} projects`,
@@ -57,14 +51,14 @@ const cards: VsPricingCard[] = [
     plan: `Unlimited seats, ${growth.projects} projects`,
     price: formatPrice(growth),
     suffix: `/ month (${formatUsdEquivalent(growth)})`,
-    note: `The first plan above ${starter.seats} seats. ${formatAmount(growth.billedYearlyAmount, growth.currency)}/month billed yearly, and ${professional.name} starts with the ${growth.projects + 1}th project.`,
+    note: `The first plan above ${starter.seats} seats. ${formatBilledYearly(growth)}/month billed yearly, and ${professional.name} starts with the ${growth.projects + 1}th project.`,
   },
 ];
 
 function formatUsersnapPlan(
   plan: CompetitorPlan & { readonly billedYearlyAmount: number },
 ) {
-  return `${plan.name} · ${formatPublishedPrice(plan, "/mo")}, ${formatAmount(plan.billedYearlyAmount, plan.currency)}/mo yearly`;
+  return `${plan.name} · ${formatPublishedPrice(plan, "/mo")}, ${formatBilledYearly(plan)}/mo yearly`;
 }
 
 // Each row pairs the cheapest plan of each tool that covers the same team.

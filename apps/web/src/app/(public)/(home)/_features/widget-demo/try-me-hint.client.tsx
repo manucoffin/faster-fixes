@@ -25,8 +25,6 @@ export function TryMeHint() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
     const isMobile = window.matchMedia("(pointer: coarse)").matches;
     if (isMobile) return;
 

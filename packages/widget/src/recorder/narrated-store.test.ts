@@ -6,35 +6,14 @@ import {
   openNarratedStore,
   type NarratedStoreEnvironment,
 } from "./narrated-store.js";
-
-class MemoryStorage implements Storage {
-  private items = new Map<string, string>();
-  get length() {
-    return this.items.size;
-  }
-  clear() {
-    this.items.clear();
-  }
-  getItem(key: string) {
-    return this.items.get(key) ?? null;
-  }
-  key(index: number) {
-    return [...this.items.keys()][index] ?? null;
-  }
-  removeItem(key: string) {
-    this.items.delete(key);
-  }
-  setItem(key: string, value: string) {
-    this.items.set(key, value);
-  }
-}
+import { memoryStorage } from "./storage-test-doubles.js";
 
 function setup() {
   let time = 1_800_000_000_000;
   const environment: NarratedStoreEnvironment = {
     indexedDB: new IDBFactory(),
-    localStorage: new MemoryStorage(),
-    sessionStorage: new MemoryStorage(),
+    localStorage: memoryStorage(),
+    sessionStorage: memoryStorage(),
     now: () => time,
     page: new EventTarget(),
   };
@@ -341,7 +320,7 @@ describe("openNarratedStore", () => {
       // Another tab: the same origin's store, its own session storage.
       const otherTab = await openOrFail({
         ...clock.environment,
-        sessionStorage: new MemoryStorage(),
+        sessionStorage: memoryStorage(),
       });
       expect(otherTab.isRecordingTab()).toBe(false);
     });

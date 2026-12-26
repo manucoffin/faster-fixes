@@ -10,7 +10,6 @@ type WebhookEndpointSettingsProps = {
   endpoint: GetWebhookEndpointOutput;
 };
 
-/** The Settings tab: destination, Signing secret and deletion. */
 export function WebhookEndpointSettings({
   endpoint,
 }: WebhookEndpointSettingsProps) {

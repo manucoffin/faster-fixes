@@ -2,23 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
-  attachmentRows,
   apiV2Prisma,
   apiV2Request,
+  attachmentRows,
   commentRows,
   fakeCommentTable,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
+  storeAttachment,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
@@ -46,11 +43,6 @@ const { apiV2App } = await import("../app");
 const FEEDBACK_ID = "feedback_1";
 const OTHER_PROJECT_FEEDBACK_ID = "feedback_2";
 
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
 function post(
   body: unknown,
   {
@@ -77,7 +69,7 @@ beforeEach(() => {
     [OTHER_PROJECT_FEEDBACK_ID]: OTHER_PROJECT_ID,
   });
   apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "Release bot" });
-  seedToken(["comments:write"]);
+  seedApiTokenScopes(["comments:write"]);
 });
 
 describe("POST /api/v2/feedbacks/{id}/comments", () => {
@@ -100,7 +92,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
   });
 
   it("creates a Reply when the token holds `comments:reply` too", async () => {
-    seedToken(["comments:write", "comments:reply"]);
+    seedApiTokenScopes(["comments:write", "comments:reply"]);
 
     const response = await post({
       body: "Could you share your browser version?",
@@ -116,7 +108,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
   });
 
   describe("notify and notified_at", () => {
-    beforeEach(() => seedToken(["comments:write", "comments:reply"]));
+    beforeEach(() => seedApiTokenScopes(["comments:write", "comments:reply"]));
 
     it("answers a Reply with notified_at: null while its email is pending", async () => {
       const response = await post({
@@ -192,7 +184,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
   });
 
   it("refuses a token without `comments:write`, even holding `comments:reply`", async () => {
-    seedToken(["comments:read", "comments:reply"]);
+    seedApiTokenScopes(["comments:read", "comments:reply"]);
 
     const response = await post({ body: "Hello." });
 
@@ -222,7 +214,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
       [PROJECT_ID],
     ],
   ])("answers 404 for %s", async (_case, feedbackId, chosenProjectIds) => {
-    seedToken(["comments:write"], chosenProjectIds);
+    seedApiTokenScopes(["comments:write"], chosenProjectIds);
 
     const response = await post({ body: "Hello." }, { feedbackId });
 
@@ -244,28 +236,6 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
   });
 
   describe("attachments", () => {
-    /** A ready Attachment the calling token uploaded, unless overridden. */
-    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
-      attachmentRows.push({
-        id,
-        organizationId: ORGANIZATION_ID,
-        filename: `${id}.pdf`,
-        contentType: "application/pdf",
-        size: 1200,
-        state: "ready",
-        feedbackId: null,
-        commentId: null,
-        comment: null,
-        createdAt: new Date("2026-12-15T10:00:00.000Z"),
-        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
-        uploaderKind: "api",
-        uploaderTokenId: API_TOKEN_ID,
-        uploaderUserId: null,
-        uploaderReviewerId: null,
-        ...overrides,
-      });
-    }
-
     async function problemOf(response: Response) {
       return (await response.json()) as {
         code: string;
@@ -274,8 +244,8 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     }
 
     it("creates a Comment with its Attachments, each with a signed download for 5 minutes", async () => {
-      uploaded("attachment_1");
-      uploaded("attachment_2", {
+      storeAttachment("attachment_1");
+      storeAttachment("attachment_2", {
         filename: "shot.png",
         contentType: "image/png",
       });
@@ -320,7 +290,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     });
 
     it("creates a Comment made of Attachments alone, its body empty", async () => {
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
 
       const response = await post({ attachments: ["attachment_1"] });
 
@@ -333,7 +303,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
 
     it("accepts five Attachments and answers 400 on the field for a sixth", async () => {
       const ids = ["a1", "a2", "a3", "a4", "a5", "a6"];
-      for (const id of ids) uploaded(id);
+      for (const id of ids) storeAttachment(id);
 
       const six = await post({ body: "Files.", attachments: ids });
       expect(six.status).toBe(400);
@@ -401,8 +371,8 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     ])(
       "answers 400 on its pointer for %s, and stores nothing",
       async (_case, id, overrides, code) => {
-        uploaded("attachment_1");
-        uploaded("attachment_9", overrides);
+        storeAttachment("attachment_1");
+        storeAttachment("attachment_9", overrides);
 
         const response = await post({
           body: "Files.",
@@ -421,7 +391,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     );
 
     it("refuses the same id twice in one list", async () => {
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
 
       const response = await post({
         body: "Files.",
@@ -439,7 +409,7 @@ describe("POST /api/v2/feedbacks/{id}/comments", () => {
     });
 
     it("attaches an Attachment once: a second Comment cannot take it", async () => {
-      uploaded("attachment_1");
+      storeAttachment("attachment_1");
       expect((await post({ attachments: ["attachment_1"] })).status).toBe(201);
 
       const response = await post({ attachments: ["attachment_1"] });

@@ -155,7 +155,7 @@ function EmailFields({ currentEmail, emailVerified }: EmailFieldsProps) {
                   </InputGroupAddon>
                   <InputGroupInput
                     type="email"
-                    placeholder="nouveau@example.com"
+                    placeholder="new@example.com"
                     {...field}
                   />
                   {emailVerified && (

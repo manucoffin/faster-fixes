@@ -8,7 +8,6 @@ export async function updateOrganizationLogo(
   { organizationId, userId }: UpdateOrganizationLogoInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // The denial needs the loaded membership and its role, so it belongs here.
   const membership = await db.member.findFirst({
     where: {
       organizationId,
@@ -23,7 +22,6 @@ export async function updateOrganizationLogo(
     );
   }
 
-  // Delete previous logo object from R2 if one exists
   const organization = await db.organization.findUniqueOrThrow({
     where: { id: organizationId },
     select: { logo: true },

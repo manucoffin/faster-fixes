@@ -1,17 +1,12 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
+import type { QueryLike } from "@/utils/tanstack-query/match-query-status";
 import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 
-type Query<TData> = {
-  isLoading: boolean;
-  isPending?: boolean;
-  isError: boolean;
-  error: unknown;
-  data: TData | undefined;
-};
-
-function queryOf<TData>(overrides: Partial<Query<TData>>): Query<TData> {
+function queryOf<TData>(
+  overrides: Partial<QueryLike<TData>>,
+): QueryLike<TData> {
   return {
     isLoading: false,
     isError: false,
@@ -30,19 +25,19 @@ function renderData(query: { data: unknown }) {
 }
 
 function match<TData>(
-  query: Query<TData>,
+  query: QueryLike<TData>,
   extra: { dataKey?: string; withEmpty?: boolean } = {},
 ) {
   const { dataKey, withEmpty = true } = extra;
   if (!withEmpty) {
-    return matchQueryStatus<TData, Query<TData>>(query, {
+    return matchQueryStatus<TData, QueryLike<TData>>(query, {
       Loading: loading,
       Errored: errored,
       dataKey,
       Success: renderData,
     });
   }
-  return matchQueryStatus<TData, Query<TData>>(query, {
+  return matchQueryStatus<TData, QueryLike<TData>>(query, {
     Loading: loading,
     Errored: errored,
     Empty: empty,

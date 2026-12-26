@@ -17,7 +17,7 @@ const points: VsPoint[] = [
     title: "Context captured, not typed",
     body: "Every Feedback carries a screenshot, a replay of the last minute, the URL and DOM selector, browser, viewport, console logs, network requests and, on React sites, the component tree.",
     link: {
-      href: "/features/actionable-bug-reports" as Route,
+      href: "/features/actionable-bug-reports",
       label: "What a report contains",
     },
   },
@@ -25,7 +25,7 @@ const points: VsPoint[] = [
     title: "Two-way sync with your tracker",
     body: "Each Feedback becomes a GitHub, Linear, Jira or Trello item, and closing one side resolves the other.",
     link: {
-      href: "/integrations/github" as Route,
+      href: "/integrations/github",
       label: "GitHub integration",
     },
   },
