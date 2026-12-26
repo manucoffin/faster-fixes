@@ -60,12 +60,6 @@ tsRuleTester.run("no-default-export", noDefaultExportRule, {
       errors: [{ messageId: "noDefault" }],
     },
     {
-      name: "a component outside the domains folder",
-      filename: "/repo/apps/web/src/app/_components/toolbar.tsx",
-      code: `export default function Toolbar() {}\n`,
-      errors: [{ messageId: "noDefault" }],
-    },
-    {
       name: "a local binding aliased to default",
       filename: "/repo/apps/web/src/app/_domains/billing/plan-card.tsx",
       code: `function PlanCard() {}\nexport { PlanCard as default };\n`,

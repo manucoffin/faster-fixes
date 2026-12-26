@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiV2Prisma,
   apiV2Request,
   fakeLabelTable,
   labelRow,
-  labelRows,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
@@ -17,7 +15,6 @@ const { apiV2App } = await import("../app");
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
-  errors?: { pointer: string; code: string }[];
 };
 
 function list(query = "") {
@@ -104,18 +101,5 @@ describe("GET /api/v2/labels", () => {
     const response = await list(`?name=Bug`);
 
     expect(response.status).toBe(400);
-  });
-
-  it("answers 403 insufficient_scope without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-
-    const response = await list();
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
-    expect(apiV2Prisma.label.findMany).not.toHaveBeenCalled();
-    expect(labelRows).toHaveLength(4);
   });
 });

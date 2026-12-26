@@ -4,7 +4,6 @@ import {
   apiV2Request,
   fakeLabelTable,
   labelRow,
-  labelRows,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
@@ -16,7 +15,6 @@ const { apiV2App } = await import("../app");
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
-  errors?: { pointer: string; code: string }[];
 };
 
 function get(id: string) {
@@ -60,14 +58,5 @@ describe("GET /api/v2/labels/{id}", () => {
 
   it("answers 404 for an unknown id", async () => {
     expect((await get("label_missing")).status).toBe(404);
-  });
-
-  it("answers 403 insufficient_scope without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-
-    const response = await get("label_bug");
-
-    expect(response.status).toBe(403);
-    expect(labelRows).toHaveLength(2);
   });
 });

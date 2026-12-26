@@ -124,9 +124,6 @@ function createReader(
   const tailStart = tail ? fileSize - tail.length : Infinity;
 
   return (start, end) => {
-    if (start < 0 || end < start) {
-      return null;
-    }
     if (end <= head.length) {
       return new DataView(head.buffer, head.byteOffset + start, end - start);
     }

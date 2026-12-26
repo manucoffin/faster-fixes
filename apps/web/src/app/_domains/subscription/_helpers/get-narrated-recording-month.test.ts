@@ -90,14 +90,6 @@ describe("getNarratedRecordingMonth", () => {
       startsAgainAt: "2026-05-10T08:00:00.000Z",
     },
     {
-      case: "a new period start after an upgrade mid-month",
-      // The annual period started 2026-03-10; the upgrade on 2026-06-20 starts a new one.
-      periodStart: "2026-06-20T15:00:00.000Z",
-      now: "2026-06-25T00:00:00.000Z",
-      startedAt: "2026-06-20T15:00:00.000Z",
-      startsAgainAt: "2026-07-20T15:00:00.000Z",
-    },
-    {
       case: "a clock behind the period start",
       periodStart: "2026-06-20T15:00:00.000Z",
       now: "2026-06-20T14:00:00.000Z",

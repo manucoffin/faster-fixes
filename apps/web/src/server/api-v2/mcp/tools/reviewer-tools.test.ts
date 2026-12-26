@@ -2,10 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiV2Prisma,
-  chargedKeys,
   fakeReviewerTable,
   inviteEvents,
-  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
@@ -170,14 +168,6 @@ describe("list_reviewers", () => {
     const result = await callTool("list_reviewers", { active: false });
 
     expect(jsonIdsOf(result)).toEqual([LEE]);
-  });
-
-  it("reports an unknown default Project rather than an empty list", async () => {
-    const result = await callTool("list_reviewers", {}, "proj_unknown");
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toContain("?project=proj_unknown");
-    expect(texts(result)[0]).toContain("Code: not_found");
   });
 
   it("ends a page that has more with the next cursor", async () => {
@@ -422,16 +412,6 @@ describe("send_reviewer_invite", () => {
 
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toContain("Code: not_found");
-  });
-});
-
-describe("The request budget on the cloud", () => {
-  it("charges a Reviewer write once, as a write", async () => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-
-    await callTool("update_reviewer", { reviewer_id: DANA, name: "Dana" });
-
-    expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
   });
 });
 

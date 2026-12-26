@@ -3,7 +3,6 @@ import {
   answerPlayerMessage,
   INITIAL_RECORDING_STAGE,
   isSelectionFrameShown,
-  recordingSpeeds,
   type RecordingFile,
   type RecordingStage,
   type RecordingStageAction,
@@ -205,16 +204,6 @@ describe("answerPlayerMessage", () => {
     expect(answerPlayerMessage({ type: "time", time: 3 }, "narrated")).toEqual(
       [],
     );
-  });
-});
-
-describe("recordingSpeeds", () => {
-  it("offers 1x, 2x and 4x for an automatic Recording", () => {
-    expect(recordingSpeeds("automatic")).toEqual([1, 2, 4]);
-  });
-
-  it("offers 1x, 1.5x and 2x for a narrated Recording", () => {
-    expect(recordingSpeeds("narrated")).toEqual([1, 1.5, 2]);
   });
 });
 

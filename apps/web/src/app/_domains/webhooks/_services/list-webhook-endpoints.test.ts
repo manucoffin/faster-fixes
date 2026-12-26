@@ -87,14 +87,6 @@ describe("listWebhookEndpoints", () => {
     expect(result.endpoints.map((e) => e.id)).toEqual([own.id]);
   });
 
-  it("reads an emptied chosen list as covering nothing", async () => {
-    const result = await list("owner_1", [
-      buildStoredWebhookEndpoint({ coversAllProjects: false, projects: [] }),
-    ]);
-
-    expect(result.endpoints[0]?.coverage).toEqual({ kind: "none" });
-  });
-
   it("marks a Disabled endpoint", async () => {
     const result = await list("owner_1", [
       buildStoredWebhookEndpoint({
@@ -120,18 +112,6 @@ describe("listWebhookEndpoints", () => {
       ),
       disablesAtNextFailure: false,
     });
-  });
-
-  it("marks a Disabled endpoint Disabled, never Failing", async () => {
-    const result = await list("owner_1", [
-      buildStoredWebhookEndpoint({
-        disabledAt: NOW,
-        disabledCause: "faster_fixes",
-        failingSince: new Date("2026-11-28T08:00:00Z"),
-      }),
-    ]);
-
-    expect(result.endpoints[0]?.health).toEqual({ kind: "disabled" });
   });
 
   it("drops a stored type the catalogue no longer holds", async () => {

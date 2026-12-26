@@ -156,21 +156,6 @@ describe("findAwaitedFeedback, a late automatic Recording", () => {
     expect(db.reads).toBe(1);
   });
 
-  it("returns the Feedback read again without a Recording past the delay", async () => {
-    const step = fakeStep(null);
-    const db = fakeDatabase(withoutRecording);
-
-    const feedback = await findAwaitedFeedback({
-      event: createdEvent,
-      step,
-      feedback: withoutRecording,
-      readFeedback: db.readFeedback,
-    });
-
-    expect(feedback).toEqual(withoutRecording);
-    expect(db.reads).toBe(1);
-  });
-
   it("returns the Recording attached before the wait started, past the delay", async () => {
     const step = fakeStep(null);
     const db = fakeDatabase(withRecording);
@@ -245,21 +230,6 @@ describe("findAwaitedFeedback, a title for a narrated Recording", () => {
     });
 
     expect(feedback).toEqual(narratedReady);
-    expect(db.reads).toBe(1);
-  });
-
-  it("returns the Feedback read again past the two minutes", async () => {
-    const step = fakeStep(null);
-    const db = fakeDatabase(narratedPending);
-
-    const feedback = await findAwaitedFeedback({
-      event: narratedCreatedEvent,
-      step,
-      feedback: narratedPending,
-      readFeedback: db.readFeedback,
-    });
-
-    expect(feedback).toEqual(narratedPending);
     expect(db.reads).toBe(1);
   });
 

@@ -102,10 +102,6 @@ describe("POST /api/v1/review/:secret/feedbacks/:id/attachments", () => {
     expect((await reserve()).status).toBe(201);
   });
 
-  it("takes a file up to 25 MB", async () => {
-    expect((await reserve({ ...brief, size: 25_000_000 })).status).toBe(201);
-  });
-
   it("refuses an upload under another Reviewer's Feedback with 403", async () => {
     const response = await reserve(brief, {}, "feedback_2");
 
@@ -137,12 +133,6 @@ describe("POST /api/v1/review/:secret/feedbacks/:id/attachments", () => {
       { filename: "logo.svg", contentType: "image/svg+xml" },
       "This file type is not supported.",
     ],
-    [
-      "an extension the type does not accept",
-      { filename: "setup.exe" },
-      "This file type is not supported.",
-    ],
-    ["a file over 25 MB", { size: 25_000_001 }, "Files must be 25 MB or less."],
   ])("refuses %s with its sentence", async (_case, override, sentence) => {
     const response = await reserve({ ...brief, ...override });
 

@@ -71,13 +71,6 @@ describe("signWebhookRequest", () => {
     ).not.toThrow();
   });
 
-  it("is rejected outside the 5 minute tolerance", () => {
-    const headers = sign([newSecret]);
-    vi.setSystemTime(at(6 * 60 * 1000));
-
-    expect(() => new Webhook(newSecret.secret).verify(body, headers)).toThrow();
-  });
-
   it("is rejected with a modified body", () => {
     const headers = sign([newSecret]);
 

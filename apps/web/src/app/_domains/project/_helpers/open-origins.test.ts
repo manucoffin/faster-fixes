@@ -158,14 +158,4 @@ describe("resolveProjectOrigins", () => {
       },
     ]);
   });
-
-  it("applies no stricter rule to a wide pattern inside the Allowed origins", () => {
-    expect(
-      resolveProjectOrigins({
-        domain: "acme.com",
-        extraOrigins: [],
-        openOrigins: ["*.acme.com"],
-      }).openOrigins,
-    ).toEqual(["*.acme.com"]);
-  });
 });

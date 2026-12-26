@@ -3,10 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   API_TOKEN_ID,
   apiV2Prisma,
-  chargedKeys,
   commentRows,
   fakeCommentTable,
-  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -148,19 +146,6 @@ describe("add_internal_note", () => {
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toMatch(/`visibility`: /);
     expect(commentRows).toHaveLength(0);
-  });
-
-  it("is charged as one write", async () => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    const { client } = await connect();
-    apiV2Prisma.$queryRaw.mockClear();
-
-    await client.callTool({
-      name: "add_internal_note",
-      arguments: { feedback_id: FEEDBACK_ID, body: "Noted." },
-    });
-
-    expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
   });
 });
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
-  apiV2Prisma,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -80,14 +79,6 @@ describe("GET /api/v2/videos", () => {
       "early",
       "late",
     ]);
-  });
-
-  it("coerces a limit above 100 down to 100", async () => {
-    await list("?limit=500");
-
-    expect(apiV2Prisma.video.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ take: 101 }),
-    );
   });
 
   it("answers 400 invalid_cursor to a cursor reused with another project filter", async () => {

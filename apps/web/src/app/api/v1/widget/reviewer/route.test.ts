@@ -370,15 +370,8 @@ describe("POST /api/v1/widget/reviewer", () => {
     }
 
     it("refuses an 11th creation from one address in the hour with 429", async () => {
-      const statuses = await createMany(11, "203.0.113.7");
-
-      expect(statuses.slice(0, 10)).toEqual(Array(10).fill(201));
-      expect(statuses[10]).toBe(429);
-      expect(reviewers).toHaveLength(10);
-    });
-
-    it("answers the refusal in the published shape", async () => {
-      await createMany(10, "203.0.113.7");
+      const statuses = await createMany(10, "203.0.113.7");
+      expect(statuses).toEqual(Array(10).fill(201));
 
       const response = await POST(
         createRequest({ secret: OTHER_SECRET, address: "203.0.113.7" }),
@@ -388,6 +381,7 @@ describe("POST /api/v1/widget/reviewer", () => {
       await expect(response.json()).resolves.toEqual({
         error: "Rate limit exceeded. Try again later.",
       });
+      expect(reviewers).toHaveLength(10);
     });
 
     it("lets another address create once one is past its limit", async () => {

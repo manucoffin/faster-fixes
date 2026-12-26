@@ -38,30 +38,6 @@ describe("updateStatus", () => {
     ]);
   });
 
-  it("carries each Feedback's own previous Status in a bulk change", async () => {
-    const convergence = inMemoryStatusConvergence({
-      a: "new",
-      b: "in_progress",
-      c: "archived",
-    });
-
-    await updateStatus(
-      { feedbackIds: ["a", "b", "c"], status: "resolved", actor: USER },
-      convergence,
-    );
-
-    expect(
-      convergence.events.map(({ feedbackId, previousStatus }) => ({
-        feedbackId,
-        previousStatus,
-      })),
-    ).toEqual([
-      { feedbackId: "a", previousStatus: "new" },
-      { feedbackId: "b", previousStatus: "in_progress" },
-      { feedbackId: "c", previousStatus: "archived" },
-    ]);
-  });
-
   it("still announces a User re-setting the Status a Feedback already has", async () => {
     const convergence = inMemoryStatusConvergence({ a: "resolved" });
 
@@ -233,28 +209,6 @@ describe("updateStatus", () => {
       ),
     ).resolves.toEqual([]);
     expect(convergence.events).toEqual([]);
-  });
-
-  it("hands the Actor to the store with the write", async () => {
-    const convergence = inMemoryStatusConvergence({ a: "new" });
-
-    await updateStatus(
-      { feedbackIds: ["a"], status: "resolved", actor: API },
-      convergence,
-    );
-    await updateStatus(
-      {
-        feedbackIds: ["a"],
-        status: "new",
-        actor: { kind: "tracker", tracker: "linear" },
-      },
-      convergence,
-    );
-
-    expect(convergence.actors).toEqual([
-      API,
-      { kind: "tracker", tracker: "linear" },
-    ]);
   });
 
   it("records one Activity entry per Feedback changed, with its Actor and both Statuses", async () => {

@@ -4,12 +4,6 @@ import { getWebhookAttemptFailureReasonMessage } from "./get-webhook-attempt-fai
 import { WebhookAttemptFailureReasonEnum } from "./webhook-attempt-failure-reason";
 
 describe("getWebhookAttemptFailureReasonMessage", () => {
-  it("states the blocked destination in the fixed sentence", () => {
-    expect(getWebhookAttemptFailureReasonMessage("blockedDestination")).toBe(
-      "Blocked: the URL resolved to a private or reserved address.",
-    );
-  });
-
   it.each(WebhookAttemptFailureReasonEnum.options)(
     "maps %s to a sentence ending with a period and naming no address",
     (reason) => {

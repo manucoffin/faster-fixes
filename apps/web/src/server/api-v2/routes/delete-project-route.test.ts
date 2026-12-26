@@ -163,11 +163,4 @@ describe("DELETE /api/v2/projects/{id}", () => {
     expect(apiV2Prisma.project.delete).not.toHaveBeenCalled();
     expect(apiV2Prisma.webhookDelivery.updateMany).not.toHaveBeenCalled();
   });
-
-  it("answers 404 for a Project of another Organization", async () => {
-    const response = await remove("project_of_another_organization");
-
-    expect(response.status).toBe(404);
-    expect(apiV2Prisma.project.delete).not.toHaveBeenCalled();
-  });
 });

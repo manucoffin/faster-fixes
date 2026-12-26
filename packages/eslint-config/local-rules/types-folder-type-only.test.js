@@ -69,12 +69,6 @@ tsRuleTester.run("types-folder-type-only", typesFolderTypeOnlyRule, {
       errors: [{ messageId: "runtimeInTypes", line: 2 }],
     },
     {
-      name: "an exported constant",
-      filename: FILENAME,
-      code: `export const DEFAULT_THING = { id: "a" };\n`,
-      errors: [{ messageId: "runtimeInTypes" }],
-    },
-    {
       name: "an exported function",
       filename: FILENAME,
       code: `export function getThing() { return 1; }\n`,

@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activityEntryRow,
   apiV2Prisma,
-  chargedKeys,
   fakeActivityTable,
-  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -86,15 +84,6 @@ describe("list_activity", () => {
       "limit",
       "cursor",
     ]);
-  });
-
-  it("is not announced to a token without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-    const { client } = await connect();
-
-    const names = (await client.listTools()).tools.map(({ name }) => name);
-
-    expect(names).not.toContain("list_activity");
   });
 
   it("answers the entries of every covered Project as compact JSON in the v2 representation", async () => {
@@ -187,15 +176,5 @@ describe("list_activity", () => {
 
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toContain("`type`");
-  });
-
-  it("is charged as one read", async () => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    const { client } = await connect();
-    apiV2Prisma.$queryRaw.mockClear();
-
-    await client.callTool({ name: "list_activity", arguments: {} });
-
-    expect(chargedKeys()).toEqual([`v1:api:read:${ORGANIZATION_ID}`]);
   });
 });

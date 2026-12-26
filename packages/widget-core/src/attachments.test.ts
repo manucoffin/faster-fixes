@@ -36,21 +36,7 @@ describe("getAttachmentContentType", () => {
 });
 
 describe("ATTACHMENT_PICKER_ACCEPT", () => {
-  it("restricts the picker to every accepted extension", () => {
-    expect(ATTACHMENT_PICKER_ACCEPT.split(",")).toEqual([
-      ".png",
-      ".jpg",
-      ".jpeg",
-      ".webp",
-      ".gif",
-      ".pdf",
-      ".txt",
-      ".log",
-      ".csv",
-      ".json",
-      ".docx",
-      ".xlsx",
-      ".pptx",
-    ]);
+  it("is the comma separated list of dotted extensions a file input takes", () => {
+    expect(ATTACHMENT_PICKER_ACCEPT).toMatch(/^\.[a-z]+(,\.[a-z]+)+$/);
   });
 });

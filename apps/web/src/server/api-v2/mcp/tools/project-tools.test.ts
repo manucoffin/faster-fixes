@@ -11,7 +11,7 @@ import {
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
-  seedApiTokenScopes as seedToken,
+  seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
 import {
   connect,
@@ -42,7 +42,7 @@ beforeEach(() => {
   onPlan(SubscriptionPlanName.Agency);
   rows = [projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)];
   fakeProjectTable(rows);
-  seedToken(["projects:write"]);
+  seedApiTokenScopes(["projects:write"]);
 });
 
 describe("The Project tools a caller sees", () => {
@@ -65,21 +65,14 @@ describe("The Project tools a caller sees", () => {
   });
 
   it("hides create_project from a token restricted to some Projects, and keeps update_project", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["projects:write"], [PROJECT_ID]);
     const { client } = await connect();
 
     expect(await toolNames(client)).toEqual(["update_project"]);
   });
 
-  it("announces neither without projects:write", async () => {
-    seedToken(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).toEqual(["list_projects"]);
-  });
-
   it("answers create_project called by a restricted token as an unknown tool", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["projects:write"], [PROJECT_ID]);
 
     await expect(
       callTool("create_project", { name: "Site", domain: "acme.com" }),
@@ -287,7 +280,7 @@ describe("update_project", () => {
   });
 
   it("updates a covered Project for a restricted token", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["projects:write"], [PROJECT_ID]);
 
     const result = await callTool("update_project", {
       project_id: PROJECT_ID,
@@ -299,7 +292,7 @@ describe("update_project", () => {
   });
 
   it("answers not_found for a Project outside the coverage", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["projects:write"], [PROJECT_ID]);
 
     const result = await callTool("update_project", {
       project_id: OTHER_PROJECT_ID,

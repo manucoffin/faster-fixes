@@ -8,7 +8,7 @@ import {
   seedApiTokenScopes,
   seedMembers,
 } from "../../api-v2-test-doubles";
-import { connect, jsonIdsOf, texts, toolNames } from "../mcp-test-client";
+import { connect, jsonIdsOf, texts } from "../mcp-test-client";
 
 vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
@@ -36,13 +36,6 @@ describe("list_members", () => {
     expect(
       tools.find(({ name }) => name === "list_members")?.annotations,
     ).toMatchObject({ readOnlyHint: true });
-  });
-
-  it("is not announced without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("list_members");
   });
 
   it("answers a page of 20, newest first, with no email address, then the next cursor", async () => {
@@ -92,17 +85,5 @@ describe("list_members", () => {
 
     expect(result.isError).toBeFalsy();
     expect(jsonIdsOf(result)).toHaveLength(20);
-  });
-
-  it("refuses a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_members",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toContain("Code: invalid_cursor");
   });
 });

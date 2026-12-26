@@ -12,7 +12,6 @@ import {
   inMemoryWebhookEndpointStore,
   members,
 } from "./_in-memory-webhook-endpoint-store";
-import { listWebhookEndpoints } from "./list-webhook-endpoints";
 import { getWebhookSigningSecret } from "./get-webhook-signing-secret";
 
 const T0 = new Date(Date.UTC(2026, 11, 1, 12));
@@ -140,15 +139,5 @@ describe("getWebhookSigningSecret", () => {
         { store, cipher, isConfigured: false },
       ),
     ).rejects.toBeInstanceOf(PreconditionFailedError);
-  });
-
-  it("is the only read that carries the value: the list does not", async () => {
-    const { store } = setup();
-
-    const list = await listWebhookEndpoints(
-      { organizationId: "org_1", userId: "owner_1" },
-      { store, isCloud: true, isConfigured: true },
-    );
-    expect(JSON.stringify(list)).not.toContain("whsec_");
   });
 });

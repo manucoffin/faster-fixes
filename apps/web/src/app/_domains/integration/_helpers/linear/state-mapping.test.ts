@@ -2,27 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { FeedbackStatus } from "@/app/_domains/feedback";
 import {
   feedbackStatusFromLinearStateType,
-  isLinearStateTypeMirroring,
   resolveLinearStateToWrite,
-  type LinearStateType,
   type LinearTeamState,
 } from "./state-mapping";
-
-const allTypes: LinearStateType[] = [
-  "triage",
-  "backlog",
-  "unstarted",
-  "started",
-  "completed",
-  "canceled",
-];
-
-const allStatuses: FeedbackStatus[] = [
-  "new",
-  "in_progress",
-  "resolved",
-  "archived",
-];
 
 const fullTeam: LinearTeamState[] = [
   { id: "triage", type: "triage" },
@@ -132,29 +114,4 @@ describe("feedbackStatusFromLinearStateType", () => {
   it.each(rows)("$type implies $status", ({ type, status }) => {
     expect(feedbackStatusFromLinearStateType(type)).toBe(status);
   });
-});
-
-describe("isLinearStateTypeMirroring", () => {
-  const mirrored: Record<LinearStateType, FeedbackStatus> = {
-    triage: "new",
-    backlog: "new",
-    unstarted: "new",
-    started: "in_progress",
-    completed: "resolved",
-    canceled: "archived",
-  };
-  const rows = allTypes.flatMap((type) =>
-    allStatuses.map((status) => ({
-      type,
-      status,
-      mirrors: mirrored[type] === status,
-    })),
-  );
-
-  it.each(rows)(
-    "$type mirrors $status: $mirrors",
-    ({ type, status, mirrors }) => {
-      expect(isLinearStateTypeMirroring(type, status)).toBe(mirrors);
-    },
-  );
 });

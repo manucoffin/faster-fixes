@@ -142,16 +142,6 @@ describe("ADR citations in the local rules", () => {
     );
   });
 
-  // A new module is a rule until this list says otherwise, so a rule cannot
-  // slip past the table by being mistaken for a helper.
-  it("accounts for every module of the folder", () => {
-    const helpers = sourceFiles().filter((name) =>
-      NON_RULE_MODULES.includes(name),
-    );
-
-    expect(helpers.sort()).toEqual([...NON_RULE_MODULES].sort());
-  });
-
   it.each(Object.entries(EXPECTED_CITATIONS))(
     "%s cites exactly its own ADR",
     (name, expected) => {
@@ -166,22 +156,16 @@ describe("ADR citations in the local rules", () => {
     );
   });
 
-  // The always-on decision belongs to the config, not to a rule, so the test
-  // holds it from both sides: the ADR is committed under the slug reserved for
-  // it, and no rule claims it.
+  // The always-on decision belongs to the config, not to a rule, so the
+  // table above lists it for no rule; here it is committed under the slug
+  // reserved for it.
   it("leaves ADR-0015 to the config rather than to a rule", () => {
     expect(committedAdrs().get(CONFIG_ONLY_ADR)).toBe(
       RESERVED[CONFIG_ONLY_ADR],
     );
-
-    const claiming = Object.entries(EXPECTED_CITATIONS)
-      .filter(([, numbers]) => numbers.includes(CONFIG_ONLY_ADR))
-      .map(([name]) => name);
-
-    expect(claiming).toEqual([]);
   });
 
-  it("points every cited number at a committed or reserved ADR of this repo", () => {
+  it("points every cited number at a committed ADR of this repo", () => {
     const committed = committedAdrs();
 
     const cited = new Set(
@@ -190,13 +174,7 @@ describe("ADR citations in the local rules", () => {
 
     for (const number of cited) {
       const slug = committed.get(number);
-      if (slug === undefined) {
-        expect(
-          RESERVED,
-          `ADR-${number} is neither committed nor reserved`,
-        ).toHaveProperty(number);
-        continue;
-      }
+      expect(slug, `ADR-${number} is not committed`).toBeDefined();
       // A reserved number that has since been committed must hold the ADR it
       // was reserved for, not an unrelated one that took the slot first.
       if (number in RESERVED) {

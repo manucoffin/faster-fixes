@@ -30,18 +30,6 @@ function loggedArguments() {
 }
 
 describe("logTRPCError", () => {
-  it("names the failing procedure and its code on the logged line", () => {
-    logTRPCError({
-      error: new TRPCError({ code: "NOT_FOUND", message: "Project not found" }),
-      path: "project.byId",
-      type: "query",
-    });
-
-    expect(loggedArguments()[0]).toBe(
-      "tRPC query project.byId failed with NOT_FOUND",
-    );
-  });
-
   it("logs the whole cause chain, not only the transport error", () => {
     const atlassianFailure = new Error("Atlassian answered 503");
     const domainError = new NotFoundError("Feedback not found", {

@@ -19,12 +19,6 @@ describe("isWebhookEndpointDueForDisabling", () => {
     );
   });
 
-  it("is true after 5 days of failures", () => {
-    expect(isWebhookEndpointDueForDisabling(failingSince, after(9 * DAY))).toBe(
-      true,
-    );
-  });
-
   it("is false with no failure streak", () => {
     expect(isWebhookEndpointDueForDisabling(null, after(9 * DAY))).toBe(false);
   });

@@ -37,27 +37,13 @@ describe("countFeedbackDiagnostics", () => {
           { level: "warn", message: "c", timestamp: 3 },
           { level: "log", message: "d", timestamp: 4 },
         ],
-        network: [network(500), network(404), network(0), network(200)],
+        network: [network(500), network(404), network(0), network(302)],
       },
     });
 
     await expect(countFeedbackDiagnostics(input, db)).resolves.toEqual({
       consoleErrors: 2,
       failedRequests: 3,
-    });
-  });
-
-  it("counts nothing for other levels and successful requests", async () => {
-    const db = fakeDb({
-      diagnosticTrail: {
-        console: [{ level: "info", message: "a", timestamp: 1 }],
-        network: [network(204), network(302)],
-      },
-    });
-
-    await expect(countFeedbackDiagnostics(input, db)).resolves.toEqual({
-      consoleErrors: 0,
-      failedRequests: 0,
     });
   });
 

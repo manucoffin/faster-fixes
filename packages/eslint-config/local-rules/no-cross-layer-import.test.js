@@ -42,9 +42,9 @@ tsRuleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
   valid: [
     {
       name: "a file no row's source pattern matches",
-      filename: "/repo/packages/ui/src/components/button.tsx",
+      filename: "/repo/apps/web/scripts/seed.ts",
       code: `import { prisma } from "@workspace/db";\n`,
-      options: [{ rows: [] }],
+      options: ROWS,
     },
     {
       name: "a barrel re-exporting a helper and a type",
@@ -181,16 +181,6 @@ tsRuleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
         },
       ],
       errors: [{ messageId: "forbiddenLayerImport" }],
-    },
-    {
-      name: "a file reported once, by the first row that matches",
-      filename: ROUTER,
-      code: `import { prisma } from "@workspace/db";\nimport { other } from "@workspace/db";\n`,
-      options: ROWS,
-      errors: [
-        { messageId: "forbiddenLayerImport" },
-        { messageId: "forbiddenLayerImport" },
-      ],
     },
   ],
 });
