@@ -18,30 +18,17 @@ export const ListFeedbacksQuerySchema = z.object({
   format: z.enum(["json", "markdown"]).default("json"),
 });
 
-export type ListFeedbacksQueryInput = z.infer<typeof ListFeedbacksQuerySchema>;
-
-// `format` carries a default, so a caller may omit it.
-export type ListFeedbacksQueryValues = z.input<typeof ListFeedbacksQuerySchema>;
-
 export const GetFeedbackQuerySchema = z.object({
   format: z.enum(["json", "markdown"]).default("json"),
 });
-
-export type GetFeedbackQueryInput = z.infer<typeof GetFeedbackQuerySchema>;
 
 export const ListVideosQuerySchema = z.object({
   project: z.string().min(1),
 });
 
-export type ListVideosQueryInput = z.infer<typeof ListVideosQuerySchema>;
-
 export const UpdateFeedbackStatusSchema = z.object({
   status: V1FeedbackStatusSchema,
 });
-
-export type UpdateFeedbackStatusInput = z.infer<
-  typeof UpdateFeedbackStatusSchema
->;
 
 export const FeedbackIdSchema = z.uuid();
 
@@ -73,5 +60,3 @@ export const CreateFeedbacksSchema = z.object({
   source: z.string().trim().min(1).max(50).optional(),
   feedbacks: z.array(FeedbackItemSchema).min(1).max(100),
 });
-
-export type CreateFeedbacksInput = z.infer<typeof CreateFeedbacksSchema>;

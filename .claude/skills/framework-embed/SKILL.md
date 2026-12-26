@@ -11,7 +11,7 @@ Every framework on ADR-0016's closed list has its Embed. A framework outside it 
 
 ## 1. Package skeleton and metadata
 
-Create `packages/widget-<fw>` from the files of `packages/widget-vue`: `package.json`, `tsdown.config.ts`, `tsconfig.json`, `turbo.json`, `vitest.config.ts`, `eslint.config.js`, `.gitignore`, `LICENSE`.
+Create `packages/widget-<fw>` from the files of `packages/widget-vue`: `package.json`, `tsdown.config.ts`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.js`, `.gitignore`, `LICENSE`.
 
 - `package.json`: name `@fasterfixes/<fw>`, version `0.0.0` (the changeset takes it to 1.0.0), ESM only, `sideEffects: false`, the same `author`, `homepage`, `bugs`, `engines`, `files`, `exports`, `publishConfig`, `repository.directory` set to the new folder, keywords naming the framework and its meta-frameworks.
 - Dependencies: `@fasterfixes/widget` at `workspace:^`, nothing else at runtime. Never `@fasterfixes/core` (ADR-0013). The framework is a peer dependency, with a floor set by the oldest version that has every lifecycle hook you use (Vue needs 3.5 for `app.onUnmount`), and a dev dependency for tests.

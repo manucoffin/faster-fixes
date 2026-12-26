@@ -66,7 +66,3 @@ export async function declineTestimonialRequest(
 
   return { status: "declined" as const };
 }
-
-export type DeclineTestimonialRequestOutput = Awaited<
-  ReturnType<typeof declineTestimonialRequest>
->;

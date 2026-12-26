@@ -58,7 +58,7 @@ const cards: VsPricingCard[] = [
 // Team is the cheapest Marker.io plan with Jira, session replay and devtools,
 // so the chart compares against it rather than the cheaper Starter seats.
 const markerIoTiers = [
-  { name: team.name, seats: team.seats, monthlyPrice: team.billedYearlyAmount },
+  { seats: team.seats, monthlyPrice: team.billedYearlyAmount },
 ];
 
 export function MarkerIoPricingSection() {

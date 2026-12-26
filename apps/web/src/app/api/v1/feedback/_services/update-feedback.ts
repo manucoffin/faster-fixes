@@ -94,5 +94,3 @@ export async function updateFeedback(
     updatedAt: updated.updatedAt,
   };
 }
-
-export type UpdateFeedbackOutput = Awaited<ReturnType<typeof updateFeedback>>;

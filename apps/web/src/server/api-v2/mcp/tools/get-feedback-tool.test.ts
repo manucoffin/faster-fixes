@@ -10,13 +10,7 @@ import {
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { chargedKeys, connect, texts, toolNames } from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -83,7 +77,6 @@ async function callGetFeedback(args: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
   vi.unstubAllEnvs();
   getStorageObject.mockReset();
   getStorageObject.mockResolvedValue(PNG_BYTES);

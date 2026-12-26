@@ -16,9 +16,9 @@ export class SmtpMailer implements Mailer {
 
   public emails = {
     send: async (options: MailOptions) => {
-      if (!options.body || options.templateId) {
+      if (!options.body) {
         throw new EmailError(
-          "SMTP requires a rendered email body and does not support provider templates",
+          "SMTP requires a rendered email body",
           "MISSING_BODY",
         );
       }
@@ -30,11 +30,6 @@ export class SmtpMailer implements Mailer {
         ...(options.text && { text: options.text }),
         ...(options.replyTo && { replyTo: options.replyTo }),
         ...(options.headers && { headers: options.headers }),
-        attachments: options.attachments?.map((attachment) => ({
-          filename: attachment.name,
-          content: Buffer.from(attachment.content, "base64"),
-          contentType: attachment.type,
-        })),
       });
       if (result.rejected.length > 0 || result.accepted.length === 0) {
         throw new EmailError("SMTP server rejected the recipient", "REJECTED");

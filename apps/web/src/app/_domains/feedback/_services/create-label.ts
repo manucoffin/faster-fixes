@@ -57,5 +57,3 @@ export async function createLabel(
     throw error;
   }
 }
-
-export type CreateLabelOutput = Awaited<ReturnType<typeof createLabel>>;

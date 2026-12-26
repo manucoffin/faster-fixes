@@ -371,7 +371,3 @@ async function readDropReason(
   if (!ceiling.allowed) return "email_ceiling_reached";
   return null;
 }
-
-export type SendReviewerNotificationOutput = Awaited<
-  ReturnType<typeof sendReviewerNotification>
->;

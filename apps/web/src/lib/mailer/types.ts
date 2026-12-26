@@ -13,20 +13,11 @@ export class EmailError extends Error {
   }
 }
 
-export type EmailAttachment = {
-  name: string;
-  content: string; // Base64 encoded content
-  type?: string; // MIME type
-};
-
 export type MailOptions = {
   from: string;
   to: string;
   subject: string;
   body?: string; // Plain text, either via react-email render function or raw HTML
-  templateId?: number | string;
-  params?: Record<string, string>;
-  attachments?: EmailAttachment[];
   replyTo?: string;
   headers?: Record<string, string>;
   // Plain-text alternative of `body`. Plunk has no field for it and derives one from the HTML.
@@ -48,13 +39,6 @@ export type CreateContactOptions = {
   data?: Record<string, unknown>;
 };
 
-export type UpdateContactOptions = {
-  id?: string;
-  email?: string;
-  subscribed?: boolean;
-  data?: Record<string, unknown>;
-};
-
 export type AddContactToSegmentOptions = {
   id?: string;
   email?: string;
@@ -66,11 +50,7 @@ export type Mailer = {
     send(options: MailOptions): Promise<EmailResponse>;
   };
   contacts?: {
-    list(): Promise<Contact[]>;
     create(options: CreateContactOptions): Promise<Contact>;
-    get(id: string): Promise<Contact>;
-    update(options: UpdateContactOptions): Promise<Contact>;
-    delete(id: string): Promise<Contact>;
     addToSegment(options: AddContactToSegmentOptions): Promise<void>;
   };
 };

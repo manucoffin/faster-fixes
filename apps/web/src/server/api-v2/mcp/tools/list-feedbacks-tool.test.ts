@@ -11,13 +11,7 @@ import {
   seedApiTokenScopes,
   seedFeedbacks,
 } from "../../api-v2-test-doubles";
-import {
-  connect,
-  feedbackIdsOf,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { connect, feedbackIdsOf, texts, toolNames } from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -30,7 +24,6 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
 });
 
 describe("list_feedbacks", () => {
