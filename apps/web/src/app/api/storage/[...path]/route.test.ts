@@ -628,6 +628,25 @@ describe("GET /api/storage with an S3 provider", () => {
     expect(getSignedUrlDouble).not.toHaveBeenCalled();
   });
 
+  // Next.js decodes a catch-all segment once, so an encoded slash arrives
+  // inside one segment.
+  it.each([
+    "../feedback-screenshots/feedback_1/shot.png",
+    "%2e%2e/feedback-screenshots/feedback_1/shot.png",
+    "../../other-bucket/private.png",
+    "../?list-type=2&x=.png",
+  ])("never signs a key that leaves the public folder: %s", async (segment) => {
+    useS3();
+
+    const response = await GET(
+      storageRequest(`user-avatars/${encodeURIComponent(segment)}`),
+      { params: Promise.resolve({ path: [BUCKET, "user-avatars", segment] }) },
+    );
+
+    expect(response.status).toBe(404);
+    expect(getSignedUrlDouble).not.toHaveBeenCalled();
+  });
+
   it("never signs an avatar with an unsupported extension", async () => {
     useS3();
     const key = "user-avatars/user_1/1700000000000.svg";
