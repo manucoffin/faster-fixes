@@ -102,17 +102,11 @@ export function SubscriptionEditDialog({
         ? new Date(subscription.trialEnd)
         : undefined,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
-      // stripeCustomerId: subscription?.stripeCustomerId || "",
-      // stripeSubscriptionId: subscription?.stripeSubscriptionId || "",
     },
     mode: "onChange",
   });
 
   const onSubmit = async (data: UpdateSubscriptionInput) => {
-    if (!data.id) {
-      toast.error("Missing subscription ID");
-      return;
-    }
     await updateMutation.mutateAsync(data);
   };
 
@@ -394,47 +388,6 @@ export function SubscriptionEditDialog({
                   </FormItem>
                 )}
               />
-            </div>
-
-            {/* Stripe Fields */}
-            <div className="flex flex-col space-y-6 sm:flex-row sm:space-y-0 sm:space-x-4">
-              {/* Stripe customer ID */}
-              {/* <FormField
-                control={form.control}
-                name="stripeCustomerId"
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel>Stripe customer ID</FormLabel>
-                    <FormControl>
-                      <input
-                        className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-                        placeholder="Enter Stripe customer ID"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              /> */}
-
-              {/* Stripe subscription ID */}
-              {/* <FormField
-                control={form.control}
-                name="stripeSubscriptionId"
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel>Stripe subscription ID</FormLabel>
-                    <FormControl>
-                      <input
-                        className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-                        placeholder="Enter Stripe subscription ID"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              /> */}
             </div>
 
             <DialogFooter>

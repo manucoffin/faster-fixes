@@ -41,11 +41,6 @@ export function StopImpersonateButton() {
     }),
   );
 
-  const handleStopImpersonate = () => {
-    stopImpersonateMutation.mutate();
-  };
-
-  // Only show button if user is being impersonated
   const isImpersonated = !!session?.session.impersonatedBy;
 
   if (!isImpersonated) {
@@ -76,13 +71,11 @@ export function StopImpersonateButton() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleStopImpersonate}
+              onClick={() => stopImpersonateMutation.mutate()}
               disabled={stopImpersonateMutation.isPending}
               variant="destructive"
             >
-              {stopImpersonateMutation.isPending
-                ? "Stopping..."
-                : "Stop impersonation"}
+              Stop impersonation
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

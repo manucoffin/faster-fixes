@@ -19,15 +19,12 @@ export async function UserInformationCard({
   const username = getUserDisplayName(user);
 
   return (
-    <Card className="">
+    <Card>
       <CardHeader>
         <p className="text-sm text-muted-foreground">Informations</p>
         <CardTitle>{username}</CardTitle>
         <EmailInformation userId={userId} />
       </CardHeader>
-      {/* <CardContent className="grid grid-cols-2 items-end">
-
-      </CardContent> */}
     </Card>
   );
 }

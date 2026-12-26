@@ -1,6 +1,13 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
 import { getFeedbackDetail } from "./get-feedback-detail";
+import {
+  fakeInboxDb,
+  member,
+  pageRow,
+  project,
+  videoRow,
+} from "./_inbox-test-doubles";
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn().mockResolvedValue("https://signed.example/x"),
@@ -8,76 +15,7 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 
 type FakeDb = NonNullable<Parameters<typeof getFeedbackDetail>[1]>;
 
-const baseRow = {
-  createdAt: new Date("2026-11-01T00:00:00Z"),
-  updatedAt: new Date("2026-11-01T00:00:00Z"),
-  status: "new",
-  description: "Fix this",
-  clickX: null,
-  clickY: null,
-  selector: null,
-  browserName: null,
-  browserVersion: null,
-  os: null,
-  viewportWidth: null,
-  viewportHeight: null,
-  reviewer: { id: "reviewer_1", name: "Ada" },
-  assignee: null,
-  labels: [],
-  screenshot: null,
-  metadata: null,
-  customMetadata: null,
-  issueLink: null,
-  linearIssueLink: null,
-  jiraIssueLink: null,
-  trelloIssueLink: null,
-  rank: null,
-};
-
-const pageRow = {
-  ...baseRow,
-  id: "page_feedback",
-  pageUrl: "https://example.com/pricing",
-  videoId: null,
-  video: null,
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
-};
-
-const videoRow = {
-  ...baseRow,
-  id: "video_feedback",
-  pageUrl: null,
-  videoId: "video_1",
-  video: { title: "Launch teaser" },
-  startMs: 12_000,
-  endMs: 15_500,
-  frameX: 0.1,
-  frameY: 0.2,
-  frameWidth: 0.3,
-  frameHeight: 0.4,
-};
-
-function fakeDb(
-  row: unknown,
-  {
-    project = { organizationId: "org_1" },
-    membership = { id: "member_1" },
-  }: {
-    project?: { organizationId: string } | null;
-    membership?: { id: string } | null;
-  } = {},
-) {
-  return {
-    project: { findUnique: vi.fn().mockResolvedValue(project) },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    feedback: { findFirst: vi.fn().mockResolvedValue(row) },
-  } as unknown as FakeDb;
-}
+const fakeDb = (row: unknown) => fakeInboxDb<FakeDb>(project, member, [row]);
 
 const input = {
   projectId: "project_1",
@@ -88,13 +26,13 @@ const input = {
 describe("getFeedbackDetail", () => {
   it("reports an unknown project as not found", async () => {
     await expect(
-      getFeedbackDetail(input, fakeDb(pageRow, { project: null })),
+      getFeedbackDetail(input, fakeInboxDb<FakeDb>(null, member)),
     ).rejects.toThrow(new NotFoundError("Project not found."));
   });
 
   it("refuses a caller who is not a member of the project's organization", async () => {
     await expect(
-      getFeedbackDetail(input, fakeDb(pageRow, { membership: null })),
+      getFeedbackDetail(input, fakeInboxDb<FakeDb>(project, null)),
     ).rejects.toThrow(new ForbiddenError("Access denied."));
   });
 

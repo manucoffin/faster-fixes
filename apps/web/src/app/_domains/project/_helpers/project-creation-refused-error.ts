@@ -12,9 +12,8 @@ export class FullProjectCoverageRequiredError extends ForbiddenError {
 }
 
 /**
- * The Organization holds as many Projects as its Plan allows. It carries the
- * Plan denial the dashboard read before the check moved here, so `reason` and
- * `metadata` keep their shape.
+ * The Organization holds as many Projects as its Plan allows. `reason` and
+ * `metadata` form the Plan denial the dashboard reads.
  */
 export class ProjectsCeilingReachedError extends ForbiddenError {
   readonly reason = "RESOURCE_LIMIT_EXCEEDED" as const;

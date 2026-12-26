@@ -58,7 +58,6 @@ export function ForgotPasswordForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {/* Server Error */}
         {form.formState.errors.root && (
           <Alert variant="destructive">
             <AlertCircleIcon />
@@ -69,7 +68,6 @@ export function ForgotPasswordForm() {
           </Alert>
         )}
 
-        {/* Success Message */}
         {isSuccess && (
           <Alert variant="success">
             <CheckCircle2 />
@@ -80,7 +78,6 @@ export function ForgotPasswordForm() {
           </Alert>
         )}
 
-        {/* Email Field */}
         <FormField
           control={form.control}
           name="email"
@@ -100,7 +97,6 @@ export function ForgotPasswordForm() {
           )}
         />
 
-        {/* Submit Button */}
         <Button
           type="submit"
           className="w-full"
@@ -111,7 +107,6 @@ export function ForgotPasswordForm() {
         </Button>
       </form>
 
-      {/* Back to Login Link */}
       <div className="mt-4 text-center text-sm">
         <span className="text-muted-foreground">Remember your password? </span>
         <Link

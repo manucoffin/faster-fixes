@@ -24,7 +24,6 @@ export function DashboardSection({
 }: DashboardSectionProps) {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-      {/* Left Column - Section Info */}
       <div className="col-span-1">
         <div>
           <h2 className="text-2xl font-bold text-foreground">{title}</h2>
@@ -32,7 +31,6 @@ export function DashboardSection({
         </div>
       </div>
 
-      {/* Right Columns - Form Card */}
       <div className="col-span-2">
         <Card className={cn(cardClassName)}>
           {cardTitle && (

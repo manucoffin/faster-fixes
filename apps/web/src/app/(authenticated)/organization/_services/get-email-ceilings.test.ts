@@ -1,5 +1,6 @@
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
 import { ForbiddenError } from "@/server/errors/domain-errors";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const { getEmailCeilings } = await import("./get-email-ceilings");
 
@@ -38,15 +39,7 @@ function fakeDb({
 const INPUT = { organizationId: "org_1", userId: "user_1" };
 
 describe("getEmailCeilings", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
+  registerCloudClock(NOW);
 
   it("shows both ceilings of the Plan with what is used", async () => {
     const db = fakeDb({

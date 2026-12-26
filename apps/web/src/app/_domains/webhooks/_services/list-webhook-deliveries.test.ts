@@ -1,22 +1,19 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
 import { WEBHOOK_DELIVERY_LOG_PAGE_SIZE } from "../_helpers/webhook-limits";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
+import {
+  buildLoggedDelivery,
+  inMemoryWebhookDeliveryStore,
+} from "./_in-memory-webhook-delivery-store";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { listWebhookDeliveries } from "./list-webhook-deliveries";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 const MINUTE = 60 * 1000;
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 type Fixture = NonNullable<Parameters<typeof inMemoryWebhookDeliveryStore>[0]>;
 
@@ -26,14 +23,7 @@ function delivery(
   overrides: Partial<NonNullable<Fixture["deliveries"]>[number]> = {},
 ) {
   return {
-    id,
-    webhookEventId: `event_${id}`,
-    endpointId: "endpoint_log",
-    status: "succeeded" as const,
-    isTest: false,
-    nextAttemptAt: null,
-    stopReason: null,
-    completedAt: null,
+    ...buildLoggedDelivery(id),
     createdAt: new Date(NOW.getTime() - minutesAgo * MINUTE),
     ...overrides,
   };

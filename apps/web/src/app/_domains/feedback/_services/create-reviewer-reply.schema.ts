@@ -5,7 +5,7 @@ import { COMMENT_BODY_MAX_LENGTH } from "../_helpers/comment-visibility";
 /**
  * The Reply a Reviewer posts from the Feedback page or the Share link page:
  * a text, the ids of the Attachments they uploaded, or both. The cap of five
- * is a literal since a schema imports no helper.
+ * is a literal since the lint rule on schema imports refuses attachment-types.
  */
 export const CreateReviewerReplySchema = z
   .object({

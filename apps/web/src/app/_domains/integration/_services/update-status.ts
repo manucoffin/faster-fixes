@@ -9,7 +9,7 @@ import {
 // through this module, so no writer hand-writes the event, its `origin` or its
 // Status actor. Plain functions: the store and the event sender are injected.
 
-type Tracker = ActorOf<"tracker">["tracker"];
+export type Tracker = ActorOf<"tracker">["tracker"];
 
 /** The Actor of a Status change: a User in the inbox, an API token, or a Tracker sync. */
 export type StatusActor = ActorOf<"user" | "api" | "tracker">;
@@ -36,10 +36,6 @@ export type IssueStateByTracker = {
   trello: { listId: string; archived: boolean };
 };
 
-// The Trackers whose Issue links record a Mirrored Status and go through the
-// inbound decision (ADR-0025).
-export type MirroringTracker = Tracker;
-
 /** The Issue state a Tracker sync records on its Issue link, per Tracker. */
 export type IssueLinkUpdate = {
   [T in Tracker]: {
@@ -50,7 +46,7 @@ export type IssueLinkUpdate = {
 }[Tracker];
 
 /** What a delivery names: the Issue, scoped to what identified the delivery. */
-export type IssueReference<T extends MirroringTracker = MirroringTracker> = {
+export type IssueReference<T extends Tracker = Tracker> = {
   jira: { tracker: "jira"; issueId: string; installationId: string };
   // A signed GitHub delivery names its repository; issue numbers are unique in it.
   github: { tracker: "github"; repoFullName: string; issueNumber: number };
@@ -60,7 +56,7 @@ export type IssueReference<T extends MirroringTracker = MirroringTracker> = {
 }[T];
 
 /** An Issue link as the inbound decision reads it, with its Feedback's Status. */
-export type MirroredIssueLink<T extends MirroringTracker = MirroringTracker> = {
+export type MirroredIssueLink<T extends Tracker = Tracker> = {
   tracker: T;
   id: string;
   feedbackId: string;
@@ -72,17 +68,18 @@ export type MirroredIssueLink<T extends MirroringTracker = MirroringTracker> = {
 
 /** The Issue state a link that is not pending records, per Tracker. */
 export type IssueStateRefresh = {
-  [T in MirroringTracker]: {
+  [T in Tracker]: {
     tracker: T;
     id: string;
     issueState: IssueStateByTracker[T];
   };
-}[MirroringTracker];
+}[Tracker];
 
 /** The Issue link of one Tracker that mirrors a Feedback. */
-export type FeedbackIssueLinkReference<
-  T extends MirroringTracker = MirroringTracker,
-> = { tracker: T; feedbackId: string };
+export type FeedbackIssueLinkReference<T extends Tracker = Tracker> = {
+  tracker: T;
+  feedbackId: string;
+};
 
 /** A Feedback a guarded write wrote, with the Status it had before the write. */
 export type WrittenStatus = {

@@ -1,22 +1,11 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fakeAgentTokenDb } from "./_agent-token-test-doubles";
 import { revokeAgentToken } from "./revoke-agent-token";
 
 type FakeDb = NonNullable<Parameters<typeof revokeAgentToken>[1]>;
 
-function fakeDb(
-  membership: { id: string } | null,
-  token: { id: string } | null,
-) {
-  return {
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    agentToken: {
-      findFirst: vi.fn().mockResolvedValue(token),
-      update: vi.fn().mockResolvedValue(token),
-      delete: vi.fn(),
-    },
-  } as unknown as FakeDb;
-}
+const fakeDb = fakeAgentTokenDb<FakeDb>;
 
 const input = {
   organizationId: "org_1",

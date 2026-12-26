@@ -6,6 +6,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AttachmentNotAttachableError } from "../_helpers/attachment-refusal";
+import {
+  fakeAttachmentDb,
+  uploadedAttachment,
+} from "./_attachment-test-doubles";
 import { updateComment } from "./update-comment";
 
 const { deleteStorageObjects } = vi.hoisted(() => ({
@@ -24,47 +28,6 @@ const storedComment = {
   feedback: { project: { organizationId: "org_1" } },
 };
 
-type AttachmentRow = {
-  id: string;
-  organizationId: string;
-  assetId: string | null;
-  filename: string;
-  state: string;
-  feedbackId: string | null;
-  commentId: string | null;
-  uploaderKind: string;
-  uploaderUserId: string | null;
-  uploaderTokenId: string | null;
-};
-
-/** A ready Attachment of the org, uploaded by `user_1` unless overridden. */
-function attachment(
-  id: string,
-  overrides: Partial<AttachmentRow> = {},
-): AttachmentRow {
-  return {
-    id,
-    organizationId: "org_1",
-    assetId: `asset_${id}`,
-    filename: `${id}.pdf`,
-    state: "ready",
-    feedbackId: null,
-    commentId: null,
-    uploaderKind: "user",
-    uploaderUserId: "user_1",
-    uploaderTokenId: null,
-    ...overrides,
-  };
-}
-
-function matches(row: AttachmentRow, where: Record<string, unknown>) {
-  return Object.entries(where).every(([field, value]) =>
-    value !== null && typeof value === "object" && "in" in value
-      ? (value.in as unknown[]).includes(row[field as keyof AttachmentRow])
-      : (row[field as keyof AttachmentRow] ?? null) === value,
-  );
-}
-
 function fakeDb({
   comment = storedComment as Record<string, unknown> | null,
   membership = {
@@ -72,9 +35,9 @@ function fakeDb({
     user: { name: "Alex Martin", email: "alex@example.com" },
   } as Record<string, unknown> | null,
   token = { name: "Release bot" } as { name: string } | null,
-  attachments = [] as AttachmentRow[],
+  attachments = [] as ReturnType<typeof uploadedAttachment>[],
 } = {}) {
-  const rows = [...attachments];
+  const { rows, attachment } = fakeAttachmentDb({ attachments });
   const db = {
     comment: {
       findUnique: vi.fn().mockResolvedValue(comment),
@@ -83,31 +46,7 @@ function fakeDb({
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
     agentToken: { findUnique: vi.fn().mockResolvedValue(token) },
-    attachment: {
-      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
-        rows.filter((row) => matches(row, where)),
-      ),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: Record<string, unknown>;
-          data: Partial<AttachmentRow>;
-        }) => {
-          const hit = rows.filter((row) => matches(row, where));
-          hit.forEach((row) => Object.assign(row, data));
-          return { count: hit.length };
-        },
-      ),
-      deleteMany: vi.fn(
-        async ({ where }: { where: Record<string, unknown> }) => {
-          const hit = rows.filter((row) => matches(row, where));
-          hit.forEach((row) => rows.splice(rows.indexOf(row), 1));
-          return { count: hit.length };
-        },
-      ),
-    },
+    attachment,
     asset: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
     activityEntry: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $transaction: vi.fn(),
@@ -116,7 +55,7 @@ function fakeDb({
     async (callback: (tx: typeof db) => unknown) => callback(db),
   );
   return Object.assign(db as unknown as FakeDb, { rows }) as FakeDb & {
-    rows: AttachmentRow[];
+    rows: typeof rows;
   } & typeof db;
 }
 
@@ -150,14 +89,14 @@ describe("updateComment", () => {
 
   describe("the list of Attachments", () => {
     const onComment = (id: string) =>
-      attachment(id, { commentId: "comment_1" });
+      uploadedAttachment(id, { commentId: "comment_1" });
 
     it("keeps the ids already on it, attaches the new ones and deletes those left out", async () => {
       const db = fakeDb({
         attachments: [
           onComment("kept"),
           onComment("dropped"),
-          attachment("new"),
+          uploadedAttachment("new"),
         ],
       });
 
@@ -215,7 +154,7 @@ describe("updateComment", () => {
     });
 
     it("writes nothing to the Activity for an Attachment added", async () => {
-      const db = fakeDb({ attachments: [attachment("new")] });
+      const db = fakeDb({ attachments: [uploadedAttachment("new")] });
 
       await updateComment(
         { commentId: "comment_1", actor: input.actor, attachmentIds: ["new"] },
@@ -264,7 +203,9 @@ describe("updateComment", () => {
 
     it("refuses more than five", async () => {
       const ids = ["a", "b", "c", "d", "e", "f"];
-      const db = fakeDb({ attachments: ids.map((id) => attachment(id)) });
+      const db = fakeDb({
+        attachments: ids.map((id) => uploadedAttachment(id)),
+      });
 
       await expect(
         updateComment(
@@ -278,17 +219,17 @@ describe("updateComment", () => {
     it.each([
       [
         "uploaded by another Member",
-        attachment("new", { uploaderUserId: "user_2" }),
+        uploadedAttachment("new", { uploaderUserId: "user_2" }),
         "attachment_not_found",
       ],
       [
         "still uploading",
-        attachment("new", { state: "uploading" }),
+        uploadedAttachment("new", { state: "uploading" }),
         "attachment_not_ready",
       ],
       [
         "attached to another Comment",
-        attachment("new", { commentId: "comment_2" }),
+        uploadedAttachment("new", { commentId: "comment_2" }),
         "attachment_already_attached",
       ],
     ])(

@@ -135,11 +135,7 @@ export const createGitHubIssue = inngest.createFunction(
       },
     );
 
-    const issue = response.data as {
-      number: number;
-      html_url: string;
-      node_id: string;
-    };
+    const issue = response.data;
 
     const status = FeedbackStatusEnum.parse(feedback.status);
     const mirrored = isGitHubIssueStateMirroring("open", status);

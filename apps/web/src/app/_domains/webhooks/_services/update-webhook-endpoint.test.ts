@@ -10,8 +10,10 @@ import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-r
 import type { WebhookEventType } from "../_types/webhook-event-type";
 import type { WebhookManager } from "../_types/webhook-manager";
 import {
+  apiTokenManager,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { getWebhookEndpoint } from "./get-webhook-endpoint";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
@@ -19,13 +21,6 @@ import { updateWebhookEndpoint } from "./update-webhook-endpoint";
 import type { UpdateWebhookEndpointInput } from "./update-webhook-endpoint.schema";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const projects = [
   { id: "project_1", organizationId: "org_1", name: "Storefront" },
@@ -47,14 +42,7 @@ type PatchInput = {
   projectIds?: string[];
   disabled?: boolean;
 } & WebhookManager;
-const token = {
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId: "org_1",
-    coversEveryProject: true,
-  },
-};
+const token = apiTokenManager();
 
 const unchanged: UpdateWebhookEndpointInput = {
   endpointId: "endpoint_1",
@@ -411,12 +399,7 @@ describe("updateWebhookEndpoint", () => {
 
       await expect(
         patch({
-          apiToken: {
-            id: "token_1",
-            name: "Release bot",
-            organizationId: "org_1",
-            coversEveryProject: false,
-          },
+          ...apiTokenManager({ coversEveryProject: false }),
           description: "Dashboard",
         }),
       ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
@@ -428,12 +411,7 @@ describe("updateWebhookEndpoint", () => {
 
       await expect(
         patch({
-          apiToken: {
-            id: "token_1",
-            name: "Release bot",
-            organizationId: "org_2",
-            coversEveryProject: true,
-          },
+          ...apiTokenManager({ organizationId: "org_2" }),
           description: "Dashboard",
         }),
       ).rejects.toBeInstanceOf(NotFoundError);

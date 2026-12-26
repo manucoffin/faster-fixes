@@ -1,4 +1,4 @@
-import type { MailOptions, Mailer } from "@/lib/mailer/types";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { generateReviewerToken } from "../_helpers/reviewer-link";
@@ -49,17 +49,7 @@ function fakeWorld(overrides: Partial<FakeReviewer> | null = {}) {
     },
   } as unknown as FakeDb;
 
-  const sent: MailOptions[] = [];
-  const mail: Mailer = {
-    emails: {
-      send: async (options) => {
-        sent.push(options);
-        return { success: true, message: "sent" };
-      },
-    },
-  };
-
-  return { db, mail, sent, token };
+  return { db, ...collectingMailer(), token };
 }
 
 describe("sendReviewerInviteEmail", () => {

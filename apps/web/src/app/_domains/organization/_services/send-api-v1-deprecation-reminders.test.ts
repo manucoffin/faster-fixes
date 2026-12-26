@@ -1,4 +1,5 @@
-import type { Mailer, MailOptions } from "@/lib/mailer/types";
+import { collectingMailer } from "@/lib/mailer/mailer-test-doubles";
+import type { MailOptions } from "@/lib/mailer/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendApiV1DeprecationReminders } from "./send-api-v1-deprecation-reminders";
@@ -144,14 +145,7 @@ function fakeWorld(tokens: Token[], endpoints: Endpoint[] = []) {
     },
   } as unknown as FakeDb;
 
-  const mail: Mailer = {
-    emails: {
-      send: vi.fn(async (options: MailOptions) => {
-        world.sent.push(options);
-        return { success: true, message: "sent" };
-      }),
-    },
-  };
+  const { mail } = collectingMailer(world.sent);
 
   const run = (now: string, dates = deprecation) =>
     sendApiV1DeprecationReminders(

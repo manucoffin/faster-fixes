@@ -1,8 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
+
+import { filesIn, relative, sourceDir } from "./source-files-test-helper";
 
 // The API a developer calls from their own tools was presented as the "Agent
 // API", authenticated by an "Agent token", and both docs pages moved to new
@@ -22,8 +23,6 @@ import { describe, expect, it } from "vitest";
 // Two seams, as in `mdx-no-em-dash.test.ts`, so neither half can pass by
 // construction: `formerApiNamesIn` against planted content, `filesIn` against
 // the tree, and the tree is then run through both.
-
-const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 
 const SCANNED = [
   { directory: "content/docs", extension: ".mdx" },
@@ -46,18 +45,6 @@ function formerApiNamesIn(file: string, source: string): FormerName[] {
     .flatMap((text, index) =>
       FORMER_NAME_RE.test(text) ? [{ file, line: index + 1 }] : [],
     );
-}
-
-function filesIn(directory: string, extension: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return filesIn(entryPath, extension);
-    return entry.name.endsWith(extension) ? [entryPath] : [];
-  });
-}
-
-function relative(file: string) {
-  return path.relative(sourceDir, file).replace(/\\/g, "/");
 }
 
 describe("formerApiNamesIn", () => {

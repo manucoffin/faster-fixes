@@ -1,5 +1,7 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { narratedUsageTables } from "@/server/auth/subscription/narrated-usage-test-doubles";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { describe, expect, it, vi } from "vitest";
 import { getNarratedRecordingUsage } from "./get-narrated-recording-usage";
 
 type FakeDb = NonNullable<Parameters<typeof getNarratedRecordingUsage>[1]>;
@@ -11,10 +13,6 @@ const NOW = new Date("2026-12-01T12:00:00.000Z");
 const MONTH_STARTED_AT = new Date("2026-11-10T08:00:00.000Z");
 const MONTH_STARTS_AGAIN_AT = new Date("2026-12-10T08:00:00.000Z");
 
-type UsageQuery = {
-  where: { organizationId: string; createdAt: { gte: Date } };
-};
-
 type FeedbackQuery = { where: { project: { organizationId: string } } };
 
 function fakeDb({
@@ -25,28 +23,7 @@ function fakeDb({
 } = {}) {
   return {
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    subscription: {
-      findFirst: vi.fn().mockResolvedValue(
-        plan && {
-          plan,
-          status: "active",
-          periodStart: PERIOD_START,
-          periodEnd: null,
-          createdAt: PERIOD_START,
-        },
-      ),
-    },
-    narratedRecordingUsage: {
-      count: vi.fn(({ where }: UsageQuery) =>
-        Promise.resolve(
-          usages.filter(
-            (usage) =>
-              usage.organizationId === where.organizationId &&
-              usage.createdAt >= where.createdAt.gte,
-          ).length,
-        ),
-      ),
-    },
+    ...narratedUsageTables(PERIOD_START, plan && { plan }, usages),
     // Each entry is the Organization of a Feedback with a narrated Recording
     // that exists.
     feedback: {
@@ -71,15 +48,7 @@ function usedThisMonth(count: number, organizationId = "org_1") {
 const input = { organizationId: "org_1", userId: "user_1" };
 
 describe("getNarratedRecordingUsage", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
+  registerCloudClock(NOW);
 
   it("answers the month's numbers and the date it starts again on a paid Plan", async () => {
     const db = fakeDb({

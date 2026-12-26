@@ -22,7 +22,6 @@ export async function createAgentToken(
   }: CreateAgentTokenInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // The denial needs the loaded membership and its role, so it belongs here.
   const membership = await db.member.findFirst({
     where: {
       organizationId,

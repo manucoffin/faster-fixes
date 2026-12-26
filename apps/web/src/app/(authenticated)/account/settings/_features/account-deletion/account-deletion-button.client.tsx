@@ -55,7 +55,6 @@ export function AccountDeletionButton() {
         toast.success("Your account has been deleted successfully");
         setOpen(false);
 
-        // Sign out and redirect
         await signOut({
           fetchOptions: {
             onSuccess: () => {
@@ -78,7 +77,6 @@ export function AccountDeletionButton() {
   const handleOpenChange = (newOpen: boolean) => {
     setOpen(newOpen);
     if (!newOpen) {
-      // Reset form when dialog closes
       form.reset();
     }
   };

@@ -1,8 +1,5 @@
 import type Stripe from "stripe";
 
-// Collected net revenue, shared by the 30-day card and the monthly chart so
-// both use one definition.
-
 export const BILLING_CURRENCY = "eur";
 
 // Money in and out of a customer payment. Their `fee` is the processing fee.

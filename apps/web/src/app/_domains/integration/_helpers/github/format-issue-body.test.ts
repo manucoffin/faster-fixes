@@ -1,34 +1,29 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
 import {
+  ENDED_AT,
+  feedback,
+  fortyMessageTimeline,
+  narratedFeedback,
+  narratedTimeline,
+  narratedTrail,
+  overflowingTimeline,
+  playerUrl,
+  recording,
+  SELECTION_AT,
+  STARTED_AT,
+  steps,
+  timelineWithSentence,
+  videoFeedback,
+  withTrail,
+} from "../_issue-format-fixtures";
+import {
+  type FeedbackForIssue,
   formatIssueBody,
   formatIssueTitle,
   type IssueTimeline,
   toIssueTimeline,
 } from "./format-issue-body";
-
-const feedback: Parameters<typeof formatIssueBody>[0] = {
-  id: "fb_1",
-  description: "The save button does nothing",
-  pageUrl: "https://example.com/settings",
-  selector: "#save",
-  clickX: null,
-  clickY: null,
-  browserName: "Chrome",
-  browserVersion: "130",
-  os: "macOS",
-  viewportWidth: 1280,
-  viewportHeight: 720,
-  screenshotUrl: null,
-  reviewerName: "Ada",
-  metadata: null,
-  diagnosticTrail: {
-    console: [{ level: "error", message: "Save failed", timestamp: 0 }],
-    network: [],
-  },
-  projectId: "proj_1",
-  dashboardUrl: "https://app.example.com/inbox?feedback=fb_1",
-};
 
 const todaysOutput = [
   "> The save button does nothing",
@@ -175,28 +170,6 @@ describe("formatIssueBody", () => {
 });
 
 describe("formatIssueBody for a video Feedback", () => {
-  const videoFeedback: Parameters<typeof formatIssueBody>[0] = {
-    ...feedback,
-    description: "The logo jumps when the menu opens",
-    pageUrl: null,
-    selector: null,
-    viewportWidth: null,
-    viewportHeight: null,
-    screenshotUrl: "https://cdn.example.com/frame.jpg?X-Amz-Expires=3600",
-    reviewerName: "Curious Otter",
-    metadata: { reactComponentPath: "App > Header" },
-    customMetadata: { plan: "pro" },
-    dashboardUrl: "https://app.example.com/videos/vid_1?feedbackId=fb_1",
-    videoId: "vid_1",
-    videoTitle: "Homepage walkthrough v1",
-    startMs: 12340,
-    endMs: null,
-    frameX: 0.42,
-    frameY: 0.61,
-    frameWidth: null,
-    frameHeight: null,
-  };
-
   const videoBody = (videoLine: string) =>
     [
       "> The logo jumps when the menu opens",
@@ -268,61 +241,6 @@ describe("formatIssueBody for a video Feedback", () => {
 });
 
 describe("formatIssueBody with a Recording", () => {
-  const SELECTION_AT = 1_794_400_060_000;
-  const steps = [
-    {
-      type: "click" as const,
-      timestamp: SELECTION_AT - 12_400,
-      offsetMs: -12_400,
-      label: 'button "Save changes"',
-      selector: "form.settings > button.primary",
-      detail: null,
-    },
-    {
-      type: "selection" as const,
-      timestamp: SELECTION_AT,
-      offsetMs: 0,
-      label: 'button "Save changes"',
-      selector: "#save",
-      detail: null,
-    },
-  ];
-  const withTrail: Parameters<typeof formatIssueBody>[0] = {
-    ...feedback,
-    screenshotUrl: "https://cdn.example.com/shot.png",
-    diagnosticTrail: {
-      console: [
-        {
-          level: "error",
-          message: "Save failed",
-          timestamp: SELECTION_AT - 11_000,
-        },
-      ],
-      network: [
-        {
-          method: "POST",
-          url: "https://example.com/api/settings",
-          status: 500,
-          duration: 120,
-          timestamp: SELECTION_AT - 12_000,
-        },
-      ],
-    },
-  };
-  const playerUrl = "https://app.example.com/inbox?feedbackId=fb_1&player=true";
-  const recording = {
-    form: "automatic" as const,
-    playerUrl,
-    durationMs: 48_300,
-    startedAt: null,
-    timeline: toIssueTimeline(
-      mergeRecordingTimeline({
-        steps,
-        diagnosticTrail: withTrail.diagnosticTrail,
-      }),
-    ),
-  };
-
   it("puts the Recording line before the Screenshot and the Timeline in place of Diagnostics", () => {
     expect(formatIssueBody({ ...withTrail, recording })).toBe(
       [
@@ -393,20 +311,7 @@ describe("formatIssueBody with a Recording", () => {
   });
 
   it("leaves out plain messages before errors when the Timeline is too long", () => {
-    const message = "x".repeat(2_000);
-    const timeline = toIssueTimeline(
-      mergeRecordingTimeline({
-        steps,
-        diagnosticTrail: {
-          console: Array.from({ length: 40 }, (_, index) => ({
-            level: index % 10 === 0 ? ("error" as const) : ("log" as const),
-            message,
-            timestamp: SELECTION_AT - 40_000 + index * 1_000,
-          })),
-          network: [],
-        },
-      }),
-    );
+    const timeline = fortyMessageTimeline("x".repeat(2_000));
 
     const body = formatIssueBody({
       ...feedback,
@@ -424,27 +329,7 @@ describe("formatIssueBody with a Recording", () => {
 
   it("gives up the oldest errors last, once every plain message is out", () => {
     const message = "x".repeat(2_000);
-    const timeline = toIssueTimeline(
-      mergeRecordingTimeline({
-        steps,
-        diagnosticTrail: {
-          console: Array.from({ length: 30 }, (_, index) => ({
-            level: "warn" as const,
-            message: `${index} ${message}`,
-            timestamp: SELECTION_AT - 40_000 + index * 1_000,
-          })),
-          network: [
-            {
-              method: "GET",
-              url: "https://example.com/api/ok",
-              status: 200,
-              duration: 10,
-              timestamp: SELECTION_AT - 1_000,
-            },
-          ],
-        },
-      }),
-    );
+    const timeline = overflowingTimeline(message);
 
     const body = formatIssueBody({
       ...feedback,
@@ -513,60 +398,11 @@ describe("formatIssueBody with a Recording", () => {
 });
 
 describe("formatIssueBody with a narrated Recording", () => {
-  const STARTED_AT = 1_794_400_000_000;
-  const ENDED_AT = STARTED_AT + 108_000;
-  const steps = [
-    {
-      type: "load" as const,
-      timestamp: STARTED_AT,
-      offsetMs: STARTED_AT - ENDED_AT,
-      label: "Page load",
-      selector: null,
-      detail: null,
-    },
-    {
-      type: "click" as const,
-      timestamp: STARTED_AT + 5_000,
-      offsetMs: STARTED_AT + 5_000 - ENDED_AT,
-      label: 'button "Save changes"',
-      selector: "form.settings > button.primary",
-      detail: null,
-    },
-  ];
+  // Sent after the Recording ended, so the Timeline runs past its duration.
   const diagnosticTrail = {
-    console: [
-      {
-        level: "warn" as const,
-        message: "Deprecated prop",
-        timestamp: STARTED_AT - 2_000,
-      },
-      {
-        level: "error" as const,
-        message: "Save failed",
-        timestamp: STARTED_AT + 6_000,
-        count: 3,
-      },
-      {
-        level: "log" as const,
-        message: "rendered",
-        timestamp: STARTED_AT + 7_000,
-      },
-    ],
+    ...narratedTrail,
     network: [
-      {
-        method: "GET",
-        url: "https://example.com/api/ok",
-        status: 200,
-        duration: 10,
-        timestamp: STARTED_AT + 5_500,
-      },
-      {
-        method: "POST",
-        url: "https://example.com/api/settings",
-        status: 500,
-        duration: 120,
-        timestamp: STARTED_AT + 6_500,
-      },
+      ...narratedTrail.network,
       {
         method: "GET",
         url: "https://example.com/api/late",
@@ -576,26 +412,12 @@ describe("formatIssueBody with a narrated Recording", () => {
       },
     ],
   };
-  const playerUrl = "https://app.example.com/inbox?feedbackId=fb_1&player=true";
-  const timeline = toIssueTimeline(
-    mergeRecordingTimeline({
-      form: "narrated",
-      steps,
-      diagnosticTrail,
-      endedAt: ENDED_AT,
-    }),
-  );
-  const narrated: Parameters<typeof formatIssueBody>[0] = {
-    ...feedback,
-    description: "",
-    selector: null,
+  const narrated: FeedbackForIssue = {
+    ...narratedFeedback,
     diagnosticTrail,
     recording: {
-      form: "narrated",
-      playerUrl,
-      durationMs: 108_000,
-      startedAt: STARTED_AT,
-      timeline,
+      ...narratedFeedback.recording,
+      timeline: narratedTimeline(diagnosticTrail),
     },
   };
 
@@ -648,26 +470,12 @@ describe("formatIssueBody with a narrated Recording", () => {
   });
 
   it("lists no sentence, successful request or plain message, even when handed some", () => {
-    const withSentence = {
-      ...timeline,
-      entries: [
-        ...timeline.entries,
-        {
-          kind: "voice",
-          sentence: {
-            text: "The save button does nothing",
-            startedAt: STARTED_AT + 4_000,
-            endedAt: STARTED_AT + 6_000,
-          },
-          timestamp: STARTED_AT + 4_000,
-          offsetMs: STARTED_AT + 4_000 - ENDED_AT,
-        },
-      ],
-    } as unknown as IssueTimeline;
-
     const body = formatIssueBody({
       ...narrated,
-      recording: { ...narrated.recording!, timeline: withSentence },
+      recording: {
+        ...narrated.recording!,
+        timeline: timelineWithSentence as unknown as IssueTimeline,
+      },
     });
 
     expect(body).not.toContain("said");
@@ -691,14 +499,7 @@ describe("formatIssueBody with a narrated Recording", () => {
       diagnosticTrail: busyTrail,
       recording: {
         ...narrated.recording!,
-        timeline: toIssueTimeline(
-          mergeRecordingTimeline({
-            form: "narrated",
-            steps,
-            diagnosticTrail: busyTrail,
-            endedAt: ENDED_AT,
-          }),
-        ),
+        timeline: narratedTimeline(busyTrail),
       },
     });
 

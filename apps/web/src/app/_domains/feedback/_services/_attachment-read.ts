@@ -1,3 +1,5 @@
+import type { Prisma } from "@workspace/db/types";
+
 import { getAttachmentObjectKey } from "@/server/storage/attachment-files";
 import { getStorageObjectUrl } from "@/server/storage/objects";
 
@@ -55,19 +57,9 @@ export const attachmentReadSelect = {
   updatedAt: true,
 } as const;
 
-type AttachmentRow = {
-  id: string;
-  organizationId: string;
-  filename: string;
-  contentType: string;
-  size: number;
-  state: string;
-  feedbackId: string | null;
-  commentId: string | null;
-  comment: { feedbackId: string } | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
+type AttachmentRow = Prisma.AttachmentGetPayload<{
+  select: typeof attachmentReadSelect;
+}>;
 
 /** An Attachment as every transport reads it. */
 export type AttachmentRead = Omit<

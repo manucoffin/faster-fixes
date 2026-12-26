@@ -2,6 +2,10 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { BadRequestError, NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BatchItemAttachmentError } from "../_helpers/attachment-refusal";
+import {
+  fakeAttachmentDb,
+  uploadedAttachment,
+} from "./_attachment-test-doubles";
 import { createFeedbackBatch } from "./create-feedback-batch";
 
 type FakeDb = NonNullable<Parameters<typeof createFeedbackBatch>[1]>;
@@ -27,28 +31,14 @@ const feedbackItem = {
   pageUrl: "https://client.test/",
 };
 
-type AttachmentRow = {
-  id: string;
-  organizationId: string;
-  state: string;
-  feedbackId: string | null;
-  commentId: string | null;
-  uploaderKind: string;
-  uploaderTokenId: string | null;
-};
-
 /** A ready, unattached Attachment the calling token uploaded. */
-function uploaded(id: string): AttachmentRow {
-  return {
-    id,
+const uploaded = (id: string) =>
+  uploadedAttachment(id, {
     organizationId: ORGANIZATION_ID,
-    state: "ready",
-    feedbackId: null,
-    commentId: null,
     uploaderKind: "api",
+    uploaderUserId: null,
     uploaderTokenId: "token_1",
-  };
-}
+  });
 
 /**
  * A database with room left under the plan: no subscription row (Free plan),
@@ -56,15 +46,14 @@ function uploaded(id: string): AttachmentRow {
  * runs its callback on the same client.
  */
 function fakeDb(
-  overrides: { feedbackCount?: number[]; attachments?: AttachmentRow[] } = {},
+  overrides: {
+    feedbackCount?: number[];
+    attachments?: ReturnType<typeof uploaded>[];
+  } = {},
 ) {
-  const attachments = overrides.attachments ?? [];
-  const matches = (row: AttachmentRow, where: Record<string, unknown>) =>
-    Object.entries(where).every(([field, value]) =>
-      value !== null && typeof value === "object" && "in" in value
-        ? (value.in as unknown[]).includes(row[field as keyof AttachmentRow])
-        : row[field as keyof AttachmentRow] === value,
-    );
+  const { rows: attachments, attachment } = fakeAttachmentDb({
+    attachments: overrides.attachments,
+  });
   const counts = overrides.feedbackCount ?? [0, 0];
   const count = vi.fn();
   counts.forEach((value) => count.mockResolvedValueOnce(value));
@@ -76,24 +65,7 @@ function fakeDb(
       count,
       create: vi.fn().mockResolvedValue(createdRow),
     },
-    attachment: {
-      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
-        attachments.filter((row) => matches(row, where)),
-      ),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: Record<string, unknown>;
-          data: Partial<AttachmentRow>;
-        }) => {
-          const rows = attachments.filter((row) => matches(row, where));
-          rows.forEach((row) => Object.assign(row, data));
-          return { count: rows.length };
-        },
-      ),
-    },
+    attachment,
     reviewer: {
       findFirst: vi.fn().mockResolvedValue({
         id: REVIEWER_ID,
@@ -123,21 +95,20 @@ afterEach(() => {
 
 const API_TOKEN = { id: "token_1", name: "Migration script" };
 
+const input = {
+  projectId: "project_1",
+  organizationId: ORGANIZATION_ID,
+  apiToken: API_TOKEN,
+  projectIds: COVERED_PROJECT_IDS,
+  items: [feedbackItem],
+};
+
 describe("createFeedbackBatch", () => {
   it("reports a Project outside the token's coverage as not found", async () => {
     const { db } = fakeDb();
 
     await expect(
-      createFeedbackBatch(
-        {
-          projectId: "someone-elses",
-          organizationId: ORGANIZATION_ID,
-          apiToken: API_TOKEN,
-          projectIds: COVERED_PROJECT_IDS,
-          items: [feedbackItem],
-        },
-        db,
-      ),
+      createFeedbackBatch({ ...input, projectId: "someone-elses" }, db),
     ).rejects.toThrow(new NotFoundError("Project not found"));
     expect(db.$transaction).not.toHaveBeenCalled();
   });
@@ -145,16 +116,7 @@ describe("createFeedbackBatch", () => {
   it("returns the plan limit counters instead of importing a batch that would cross it", async () => {
     const { db } = fakeDb({ feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT] });
 
-    const result = await createFeedbackBatch(
-      {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
-        items: [feedbackItem],
-      },
-      db,
-    );
+    const result = await createFeedbackBatch(input, db);
 
     expect(result).toEqual({
       limitExceeded: true,
@@ -169,13 +131,7 @@ describe("createFeedbackBatch", () => {
     const { db } = fakeDb({ feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT - 1] });
 
     const result = await createFeedbackBatch(
-      {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
-        items: [feedbackItem, feedbackItem],
-      },
+      { ...input, items: [feedbackItem, feedbackItem] },
       db,
     );
 
@@ -192,14 +148,7 @@ describe("createFeedbackBatch", () => {
     const { db } = fakeDb();
 
     const result = await createFeedbackBatch(
-      {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
-        source: "bugherd",
-        items: [feedbackItem],
-      },
+      { ...input, source: "bugherd" },
       db,
     );
 
@@ -242,10 +191,7 @@ describe("createFeedbackBatch", () => {
 
     await createFeedbackBatch(
       {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
+        ...input,
         items: [{ ...feedbackItem, createdAt: "2025-03-04T05:06:07.000Z" }],
       },
       db,
@@ -277,10 +223,7 @@ describe("createFeedbackBatch", () => {
 
     await createFeedbackBatch(
       {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
+        ...input,
         items: [
           {
             ...feedbackItem,
@@ -322,16 +265,7 @@ describe("createFeedbackBatch", () => {
       feedbackCount: [FREE_PLAN_FEEDBACK_LIMIT - 1, FREE_PLAN_FEEDBACK_LIMIT],
     });
 
-    const result = await createFeedbackBatch(
-      {
-        projectId: "project_1",
-        organizationId: ORGANIZATION_ID,
-        apiToken: API_TOKEN,
-        projectIds: COVERED_PROJECT_IDS,
-        items: [feedbackItem],
-      },
-      db,
-    );
+    const result = await createFeedbackBatch(input, db);
 
     expect(result).toMatchObject({ limitExceeded: false, atLimit: true });
   });
@@ -344,10 +278,7 @@ describe("createFeedbackBatch", () => {
 
       await createFeedbackBatch(
         {
-          projectId: "project_1",
-          organizationId: ORGANIZATION_ID,
-          apiToken: API_TOKEN,
-          projectIds: COVERED_PROJECT_IDS,
+          ...input,
           items: [
             {
               ...feedbackItem,
@@ -370,10 +301,7 @@ describe("createFeedbackBatch", () => {
 
       const result = createFeedbackBatch(
         {
-          projectId: "project_1",
-          organizationId: ORGANIZATION_ID,
-          apiToken: API_TOKEN,
-          projectIds: COVERED_PROJECT_IDS,
+          ...input,
           items: [
             { ...feedbackItem, attachmentIds: ["attachment_1"] },
             feedbackItem,
@@ -402,10 +330,7 @@ describe("createFeedbackBatch", () => {
       await expect(
         createFeedbackBatch(
           {
-            projectId: "project_1",
-            organizationId: ORGANIZATION_ID,
-            apiToken: API_TOKEN,
-            projectIds: COVERED_PROJECT_IDS,
+            ...input,
             items: [
               feedbackItem,
               { ...feedbackItem, attachmentIds: ["attachment_1"] },
@@ -426,13 +351,7 @@ describe("createFeedbackBatch", () => {
 
       await expect(
         createFeedbackBatch(
-          {
-            projectId: "project_1",
-            organizationId: ORGANIZATION_ID,
-            apiToken: API_TOKEN,
-            projectIds: COVERED_PROJECT_IDS,
-            items: [{ ...feedbackItem, description: " " }],
-          },
+          { ...input, items: [{ ...feedbackItem, description: " " }] },
           db,
         ),
       ).rejects.toBeInstanceOf(BadRequestError);

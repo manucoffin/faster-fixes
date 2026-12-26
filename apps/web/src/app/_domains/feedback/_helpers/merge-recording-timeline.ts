@@ -102,12 +102,10 @@ function mergeNarratedTimeline({
   diagnosticTrail,
   endedAt,
   sentences = [],
-}: {
-  steps: readonly RecordingStep[];
-  diagnosticTrail: DiagnosticTrail | null | undefined;
-  endedAt: number;
-  sentences?: readonly TranscriptSentence[];
-}): RecordingTimeline {
+}: Extract<
+  MergeRecordingTimelineInput,
+  { form: "narrated" }
+>): RecordingTimeline {
   // Concatenated steps first, so a stable sort tie puts the action before its
   // effect.
   const entries: RecordingTimelineEntry[] = [

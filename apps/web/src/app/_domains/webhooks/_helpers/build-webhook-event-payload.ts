@@ -109,5 +109,4 @@ export function buildWebhookEventPayload({
   };
 }
 
-/** @public Read by the size fallback and publication of #670 and #671. */
 export type WebhookEventPayload = ReturnType<typeof buildWebhookEventPayload>;

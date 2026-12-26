@@ -62,7 +62,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {/* Server Error */}
         {form.formState.errors.root && (
           <Alert variant="destructive">
             <AlertCircleIcon />
@@ -73,7 +72,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           </Alert>
         )}
 
-        {/* Password Field */}
         <FormField
           control={form.control}
           name="password"
@@ -92,7 +90,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           )}
         />
 
-        {/* Confirm Password Field */}
         <FormField
           control={form.control}
           name="confirmPassword"
@@ -111,7 +108,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           )}
         />
 
-        {/* Submit Button */}
         <Button
           type="submit"
           className="w-full"

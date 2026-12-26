@@ -42,11 +42,9 @@ export function readTranscriptSentences(value: unknown): TranscriptSentence[] {
 type FileSentence = { text: string; startMs: number; endMs: number };
 
 /** A stored transcript sentence, its instants in epoch milliseconds on the Recording's wall clock. */
-export type TranscriptSentence = {
-  text: string;
-  startedAt: number;
-  endedAt: number;
-};
+export type TranscriptSentence = z.infer<
+  typeof TranscriptSentencesSchema
+>[number];
 
 // The last part starting at or before the instant, the first part before it.
 function findPart(

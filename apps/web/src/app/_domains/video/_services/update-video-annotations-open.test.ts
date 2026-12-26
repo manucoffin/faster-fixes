@@ -1,50 +1,12 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fakeVideoDb, type FakeVideoDbOptions } from "./_video-test-doubles";
 import { updateVideoAnnotationsOpen } from "./update-video-annotations-open";
 
 type FakeDb = NonNullable<Parameters<typeof updateVideoAnnotationsOpen>[1]>;
 
-type VideoRow = {
-  id: string;
-  annotationsOpen: boolean;
-  project: { organizationId: string };
-};
-
-function fakeDb({
-  videos = [
-    {
-      id: "video_1",
-      annotationsOpen: true,
-      project: { organizationId: "org_1" },
-    },
-  ],
-  membership = { id: "member_1" },
-}: { videos?: VideoRow[]; membership?: { id: string } | null } = {}) {
-  const state = { videos: videos.map((video) => ({ ...video })) };
-  const db = {
-    video: {
-      findUnique: vi.fn(({ where }: { where: { id: string } }) =>
-        Promise.resolve(state.videos.find((v) => v.id === where.id) ?? null),
-      ),
-      update: vi.fn(
-        ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: { annotationsOpen: boolean };
-        }) => {
-          const video = state.videos.find((v) => v.id === where.id)!;
-          video.annotationsOpen = data.annotationsOpen;
-          return Promise.resolve({
-            id: video.id,
-            annotationsOpen: video.annotationsOpen,
-          });
-        },
-      ),
-    },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-  };
+function fakeDb(options?: FakeVideoDbOptions) {
+  const { db, state } = fakeVideoDb({ annotationsOpen: true }, options);
   return { db: db as unknown as FakeDb, state };
 }
 
@@ -82,7 +44,7 @@ describe("updateVideoAnnotationsOpen", () => {
   });
 
   it("answers not found for an unknown Video", async () => {
-    const { db } = fakeDb({ videos: [] });
+    const { db } = fakeDb({ hasVideo: false });
 
     await expect(
       updateVideoAnnotationsOpen(

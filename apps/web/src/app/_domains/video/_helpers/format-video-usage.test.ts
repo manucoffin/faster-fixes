@@ -1,31 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { free, GB, MB, pro } from "./_video-usage-fixtures";
 import {
   formatVideoQuotaDenial,
   formatVideoUsageLine,
   isVideoUsageAtLimit,
-  type VideoUsage,
 } from "./format-video-usage";
-
-const MB = 1_000_000;
-const GB = 1_000_000_000;
-
-const free: VideoUsage = {
-  plan: "free",
-  videoCount: 0,
-  videoLimit: 1,
-  usedBytes: 0,
-  budgetBytes: 500 * MB,
-  fileSizeCapBytes: 500 * MB,
-};
-
-const pro: VideoUsage = {
-  plan: "pro",
-  videoCount: 6,
-  videoLimit: null,
-  usedBytes: 4_230_000_000,
-  budgetBytes: 20 * GB,
-  fileSizeCapBytes: 2 * GB,
-};
 
 describe("formatVideoUsageLine", () => {
   it("names the count and the bytes on Free", () => {

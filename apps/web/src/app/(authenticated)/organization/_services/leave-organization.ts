@@ -14,8 +14,6 @@ export async function leaveOrganization(
     },
   });
 
-  // Both denials need the loaded membership, so they belong here rather than
-  // at the transport edge.
   if (!membership) {
     throw new NotFoundError("You are not a member of this organization.");
   }

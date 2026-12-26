@@ -25,17 +25,10 @@ import type { GetFeedbackConversationInput } from "./get-feedback-conversation.s
 const INBOX_ATTACHMENT_URL_EXPIRES_IN = 3600;
 
 /**
- * The conversation of a Feedback as a Member reads it: its Comments, both
- * visibilities, and its Activity entries, each oldest first, with what the
- * detail needs to draw the creation of a Feedback recorded before the
- * Activity existed, and what the reading Member may do to each Comment. A User
- * is named by their current name while they are a Member of the Organization,
- * and by the copy kept at writing once they left or are gone. It also says
- * whether a Reply posted now emails the Reviewer, and on each Reply of the
- * team whether its Reviewer notification left. The Feedback and each Comment
- * carry their `ready` Attachments, each with a signed read forcing a download.
- * A Member's Comment and Activity entry name the MCP client they acted
- * through, `null` for a change made in the dashboard.
+ * The conversation of a Feedback as the inbox shows it to a Member, Internal
+ * notes included, with what that Member may do to each Comment. A User is
+ * named by their current name while they are a Member of the Organization, and
+ * by the copy kept at writing once they left or are gone.
  */
 export async function getFeedbackConversation(
   { feedbackId, userId }: GetFeedbackConversationInput & { userId: string },

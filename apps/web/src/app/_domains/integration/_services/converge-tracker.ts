@@ -3,12 +3,12 @@ import type {
   IssueLinkUpdate,
   IssueStateByTracker,
   MirroredIssueLink,
-  MirroringTracker,
+  Tracker,
   StatusConvergence,
 } from "./update-status";
 
 /** What a Tracker answers when asked to mirror a Status. */
-export type TrackerWrite<T extends MirroringTracker = MirroringTracker> =
+export type TrackerWrite<T extends Tracker = Tracker> =
   /** It wrote the Issue, now in this state. */
   | { state: IssueStateByTracker[T] }
   /** The Issue state already mirrors the Status. */
@@ -19,7 +19,7 @@ export type TrackerWrite<T extends MirroringTracker = MirroringTracker> =
   | "missing";
 
 /** The per-Tracker half of the outbound decision: its write. */
-export type TrackerWriter<T extends MirroringTracker = MirroringTracker> = {
+export type TrackerWriter<T extends Tracker = Tracker> = {
   tracker: T;
   writeStatus(
     link: MirroredIssueLink<T>,
@@ -30,14 +30,14 @@ export type TrackerWriter<T extends MirroringTracker = MirroringTracker> = {
 type ConvergeTrackerInput = {
   feedbackId: string;
   /** The Tracker that drove the change, which already shows it. */
-  origin?: MirroringTracker;
+  origin?: Tracker;
 };
 
 /**
  * Converge a Tracker (ADR-0025): pushes the Feedback's current Status to its
  * Issue on one Tracker and records the convergence.
  */
-export async function convergeTracker<T extends MirroringTracker>(
+export async function convergeTracker<T extends Tracker>(
   { feedbackId, origin }: ConvergeTrackerInput,
   writer: TrackerWriter<T>,
   { store }: StatusConvergence,

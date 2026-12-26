@@ -11,16 +11,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { disableWebhookEndpoint } from "./disable-webhook-endpoint";
 import { enableWebhookEndpoint } from "./enable-webhook-endpoint";
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const DISABLED_AT = new Date(Date.UTC(2026, 11, 3));
 const FAILING_SINCE = new Date(Date.UTC(2026, 10, 28));

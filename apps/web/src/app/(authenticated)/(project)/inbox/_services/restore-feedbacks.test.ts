@@ -1,26 +1,12 @@
 import { inMemoryStatusConvergence } from "@/app/_domains/integration/_services/_in-memory-status-convergence";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fakeInboxDb, member, project } from "./_inbox-test-doubles";
 import { restoreFeedbacks } from "./restore-feedbacks";
 
 type FakeDb = NonNullable<Parameters<typeof restoreFeedbacks>[1]>;
 
-function fakeDb(
-  project: { organizationId: string } | null,
-  membership: { id: string } | null,
-  targets: Array<{ id: string }> = [],
-) {
-  return {
-    project: { findUnique: vi.fn().mockResolvedValue(project) },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    feedback: {
-      findMany: vi.fn().mockResolvedValue(targets),
-    },
-  } as unknown as FakeDb;
-}
-
-const project = { organizationId: "org_1" };
-const member = { id: "member_1" };
+const fakeDb = fakeInboxDb<FakeDb>;
 
 const input = {
   projectId: "project_1",

@@ -1,6 +1,8 @@
 import { BadRequestError, ForbiddenError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeAttachmentDb } from "./_attachment-test-doubles";
+
 const getStorageObjectUploadUrl = vi.fn(({ key }: { key: string }) =>
   Promise.resolve(`https://bucket.test/${key}?signed`),
 );
@@ -17,9 +19,7 @@ function fakeDb({
   } as Record<string, unknown> | null,
   storedBytes = 0,
 } = {}) {
-  const rows: Record<string, unknown>[] = [];
-  const db = {
-    rows,
+  return Object.assign(fakeAttachmentDb<FakeDb>({ storedBytes }), {
     feedback: {
       findUnique: vi.fn().mockResolvedValue({
         reviewerId: "reviewer_1",
@@ -27,31 +27,7 @@ function fakeDb({
       }),
     },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    attachment: {
-      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
-        const row = {
-          id: `attachment_${rows.length + 1}`,
-          feedbackId: null,
-          commentId: null,
-          comment: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          ...data,
-        };
-        rows.push(row);
-        return Promise.resolve(row);
-      }),
-      groupBy: vi
-        .fn()
-        .mockResolvedValue([{ state: "ready", _sum: { size: storedBytes } }]),
-    },
-    subscription: { findFirst: vi.fn().mockResolvedValue(null) },
-    $queryRaw: vi.fn().mockResolvedValue([]),
-  };
-  Object.assign(db, {
-    $transaction: (run: (tx: typeof db) => unknown) => run(db),
   });
-  return db as unknown as FakeDb & { rows: Record<string, unknown>[] };
 }
 
 const declared = {

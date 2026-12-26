@@ -7,6 +7,19 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ACCESS_TOKEN,
+  atlassianAnswers,
+  EXPIRED,
+  FRESH,
+  installationFindUnique,
+  installationPrismaDouble,
+  installationSeeder,
+  installationUpdate,
+  ORGANIZATION_ID,
+  queryRaw,
+  REFRESH_TOKEN,
+} from "../_token-access-test-doubles";
 
 // Read at module load by the Trello cipher and per call by the token endpoint,
 // so they are stubbed before `token-access` is imported below.
@@ -14,28 +27,7 @@ vi.stubEnv("TRELLO_TOKEN_ENCRYPTION_KEY", "b".repeat(64));
 vi.stubEnv("TRELLO_CLIENT_ID", "trello-client-id");
 vi.stubEnv("TRELLO_CLIENT_SECRET", "trello-client-secret");
 
-const installationUpdate = vi.fn();
-const installationFindUnique = vi.fn();
-const queryRaw = vi.fn();
-
-type PrismaDouble = {
-  trelloInstallation: {
-    findUnique: typeof installationFindUnique;
-    update: typeof installationUpdate;
-  };
-  $queryRaw: typeof queryRaw;
-  $transaction: <T>(run: (tx: PrismaDouble) => Promise<T>) => Promise<T>;
-};
-
-const prismaDouble: PrismaDouble = {
-  trelloInstallation: {
-    findUnique: installationFindUnique,
-    update: installationUpdate,
-  },
-  $queryRaw: queryRaw,
-  $transaction: (run) => run(prismaDouble),
-};
-
+const prismaDouble = installationPrismaDouble("trelloInstallation");
 const inngestSend = vi.fn();
 
 vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
@@ -48,49 +40,13 @@ const { TrelloRequestError } = await import("./trello-request-error");
 const { getValidTrelloAccessToken, withTrelloAccessToken } =
   await import("./token-access");
 
-const ORGANIZATION_ID = "organization_1";
 const INSTALLATION_ID = "trello_installation_1";
-const ACCESS_TOKEN = "access-token-in-store";
-const REFRESH_TOKEN = "refresh-token-in-store";
-
-const FRESH = new Date(Date.now() + 10 * 60_000);
-const EXPIRED = new Date(Date.now() - 60_000);
-
 const REVOKED_EVENT = {
   name: "trello/oauth.revoked",
   data: { installationId: INSTALLATION_ID },
 };
 
-/** The row `findUnique` reads on the fast path, and the one the lock returns. */
-function seedInstallation(
-  tokenExpiresAt: Date | null,
-  refreshToken: string | null = REFRESH_TOKEN,
-) {
-  installationFindUnique.mockResolvedValue({
-    accessToken: encryptToken(ACCESS_TOKEN),
-    tokenExpiresAt,
-  });
-  queryRaw.mockResolvedValue([
-    {
-      id: INSTALLATION_ID,
-      accessToken: encryptToken(ACCESS_TOKEN),
-      refreshToken: refreshToken ? encryptToken(refreshToken) : null,
-      tokenExpiresAt,
-    },
-  ]);
-}
-
-function atlassianAnswers(status: number, body = "") {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({
-      ok: status >= 200 && status < 300,
-      status,
-      text: async () => body,
-      json: async (): Promise<unknown> => JSON.parse(body),
-    }),
-  );
-}
+const seedInstallation = installationSeeder(INSTALLATION_ID, encryptToken);
 
 const ROTATED_TOKENS = JSON.stringify({
   access_token: "next-access-token",
