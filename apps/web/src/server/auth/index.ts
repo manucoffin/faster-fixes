@@ -10,6 +10,7 @@ import { after } from "next/server";
 import { databaseHooks } from "./config/database-hooks";
 import { emailAndPassword } from "./config/email-and-password";
 import { emailVerification } from "./config/email-verification";
+import { readSocialProviders } from "./config/social-providers";
 import { readMcpSignInFromEnv } from "./mcp-sign-in";
 import { customSessionPlugin } from "./plugins/custom-session";
 import {
@@ -39,6 +40,10 @@ export const auth = betterAuth({
   disabledPaths: mcpSignIn ? MCP_AUTHORIZATION_SERVER_DISABLED_PATHS : [],
   emailAndPassword,
   emailVerification,
+  socialProviders: readSocialProviders(process.env),
+  account: {
+    encryptOAuthTokens: true,
+  },
   databaseHooks,
   rateLimit: {
     enabled: true,

@@ -1,6 +1,8 @@
 import { updateDeletedUserNameCopies } from "@/app/_domains/feedback/_services/update-deleted-user-name-copies";
 import { findSignInOrganization } from "@/app/_domains/organization/_services/find-sign-in-organization";
 import { getUniqueOrganizationSlug } from "@/app/_domains/organization/_services/get-unique-organization-slug";
+import { inngest } from "@/server/inngest";
+import { buildEvent, userEmailVerifiedEvent } from "@/server/inngest/events";
 import { prisma } from "@workspace/db";
 import type { BetterAuthOptions } from "better-auth";
 
@@ -35,6 +37,19 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
             },
           },
         });
+
+        // A provider that vouches for the address creates the User verified, so
+        // `afterEmailVerification` never runs for it.
+        if (user.emailVerified) {
+          try {
+            await inngest.send(
+              buildEvent(userEmailVerifiedEvent, { userId: user.id }),
+            );
+          } catch (error) {
+            // The welcome email must not fail the sign-in.
+            console.error("Error sending the email verified event:", error);
+          }
+        }
       },
     },
     update: {

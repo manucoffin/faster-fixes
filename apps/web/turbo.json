@@ -15,6 +15,8 @@
 
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
+        "GITHUB_SIGN_IN_CLIENT_ID",
+        "GITHUB_SIGN_IN_CLIENT_SECRET",
         "BASE_URL",
         "NEXT_RUNTIME",
 
