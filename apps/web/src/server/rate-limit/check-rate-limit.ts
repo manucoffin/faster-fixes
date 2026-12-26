@@ -53,6 +53,20 @@ const RATE_LIMITS = {
   // only a fallback overridden per request via `overrideMax`.
   "invite-email": { max: 20, windowMs: 86_400_000 },
   trpc: { max: 300, windowMs: 60_000 },
+  // The tRPC procedures that call Better Auth on the server, which its own
+  // limiter never sees. Counted per caller address, with the ceilings its
+  // `rateLimit` option gives the same operations over `/api/auth`.
+  "auth:sign-in": { max: 5, windowMs: 60_000 },
+  "auth:sign-up": { max: 3, windowMs: 60_000 },
+  // Asking for a password reset or a verification email.
+  "auth:email": { max: 3, windowMs: 60_000 },
+  "auth:reset-password": { max: 5, windowMs: 60_000 },
+  // Sign-ins to one email address from every address together, so spreading
+  // guesses over many addresses does not multiply them.
+  "auth:sign-in:email": { max: 10, windowMs: 900_000 },
+  // Per User: the procedures a signed-in User confirms their current password
+  // in, so a stolen session cannot guess it at the pace of `trpc`.
+  "auth:current-password": { max: 3, windowMs: 60_000 },
   // Public Testimonial request procedures, keyed by the request token. A User
   // needs a handful of calls; the ceiling only stops a leaked token being
   // hammered.

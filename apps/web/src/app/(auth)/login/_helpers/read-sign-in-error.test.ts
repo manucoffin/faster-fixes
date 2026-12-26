@@ -17,6 +17,14 @@ describe("A refused sign-in reads the same on both paths", () => {
       { code: "BAD_REQUEST", message: "Invalid email or password" },
     ],
     [
+      "too many attempts",
+      { status: 429 },
+      {
+        code: "TOO_MANY_REQUESTS",
+        message: "Too many attempts. Try again in 1 minute.",
+      },
+    ],
+    [
       "a failure",
       { code: "INTERNAL_SERVER_ERROR" },
       { code: "INTERNAL_SERVER_ERROR", message: "" },

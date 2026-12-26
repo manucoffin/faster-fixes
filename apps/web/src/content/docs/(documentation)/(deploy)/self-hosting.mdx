@@ -72,14 +72,14 @@ The Inngest dashboard listens on `127.0.0.1:8288` and has no authentication. Ope
 
 ### The client's address
 
-The limits of [Open origins](/docs/concepts/open-origins) count each visitor by their IP address, read from the first entry of `X-Forwarded-For`, else from `X-Real-IP`. The proxy must set that header itself, from the address it received the connection from, rather than append to what the client sent: a client can send any `X-Forwarded-For`, and an appended value leaves theirs first, so the limits per address could be bypassed. On nginx:
+The limits of [Open origins](/docs/concepts/open-origins) and of the sign-in, sign-up and password reset forms count each caller by their IP address, read from the first entry of `X-Forwarded-For`, else from `X-Real-IP`. The proxy must set that header itself, from the address it received the connection from, rather than append to what the client sent: a client can send any `X-Forwarded-For`, and an appended value leaves theirs first, so the limits per address could be bypassed. On nginx:
 
 ```nginx
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Real-IP $remote_addr;
 ```
 
-Not `$proxy_add_x_forwarded_for`, which appends. Caddy replaces the header by default, unless `trusted_proxies` names where the client comes from. Without either header, the limits per address are skipped and only those per Project apply. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
+Not `$proxy_add_x_forwarded_for`, which appends. Caddy replaces the header by default, unless `trusted_proxies` names where the client comes from. Without either header, the limits per address of an Open origin are skipped and only those per Project apply, and every caller of the sign-in, sign-up and password reset forms shares one counter. See [Rate limits](/docs/api-reference/rate-limits#open-origins).
 
 ### Data volumes
 

@@ -13,7 +13,10 @@ import {
 type SignInError = ReturnType<typeof readSignInError>;
 
 class BrowserSignInError extends Error {
-  constructor(readonly code: string | undefined) {
+  constructor(
+    readonly code: string | undefined,
+    readonly status: number,
+  ) {
     super("Sign in refused");
   }
 }
@@ -58,13 +61,15 @@ export function useSignIn({
   const browserMutation = useMutation({
     mutationFn: async (input: SignInUserInput) => {
       const { error } = await signIn.email(input);
-      if (error) throw new BrowserSignInError(error.code);
+      if (error) throw new BrowserSignInError(error.code, error.status);
     },
     onError: (error) => {
       onError(
-        readSignInError({
-          code: error instanceof BrowserSignInError ? error.code : undefined,
-        }),
+        readSignInError(
+          error instanceof BrowserSignInError
+            ? { code: error.code, status: error.status }
+            : {},
+        ),
       );
     },
   });

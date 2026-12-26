@@ -45,6 +45,8 @@ export const auth = betterAuth({
     encryptOAuthTokens: true,
   },
   databaseHooks,
+  // Counts requests to `/api/auth` only. A server-side `auth.api.*` call skips
+  // it, so the tRPC procedures making one carry `limitAuthAttempt`.
   rateLimit: {
     enabled: true,
     storage: "database",

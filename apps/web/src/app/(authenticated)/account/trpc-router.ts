@@ -1,3 +1,4 @@
+import { limitCurrentPasswordAttempt } from "@/server/trpc/middlewares/limit-auth-attempt";
 import { protectedProcedure, router } from "@/server/trpc/trpc";
 import { headers } from "next/headers";
 import { deleteAccount } from "./settings/_services/delete-account";
@@ -14,6 +15,7 @@ import { UpdateProfileSchema } from "./settings/_services/update-profile.schema"
 export const accountRouter = router({
   delete: protectedProcedure
     .input(DeleteAccountSchema)
+    .use(limitCurrentPasswordAttempt)
     .mutation(async ({ ctx, input }) =>
       deleteAccount({
         userId: ctx.session.user.id,
@@ -49,6 +51,7 @@ export const accountRouter = router({
     ),
     update: protectedProcedure
       .input(UpdatePasswordSchema)
+      .use(limitCurrentPasswordAttempt)
       .mutation(async ({ input }) =>
         updatePassword({
           currentPassword: input.currentPassword,
