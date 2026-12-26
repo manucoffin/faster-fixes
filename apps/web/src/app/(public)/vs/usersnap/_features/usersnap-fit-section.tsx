@@ -1,9 +1,6 @@
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
-import Link from "next/link";
-import { SectionBody } from "../../../features/_components/section-body";
-import { VsFitList } from "../../_features/vs-fit-list";
-import { VsSection } from "../../_features/vs-section";
+import { VsFitSection } from "../../_features/vs-fit-section";
 
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 const { growth, professional } = COMPETITOR_PRICES.usersnap.plans;
@@ -26,32 +23,13 @@ const fasterFixesFitPoints = [
 
 export function UsersnapFitSection() {
   return (
-    <VsSection
-      eyebrow="Fit"
-      title="Usersnap or FasterFixes: which one to pick"
+    <VsFitSection
+      competitorName="Usersnap"
       intro="Usersnap suits product teams that collect end-user feedback through surveys, a public roadmap and AI analysis. FasterFixes suits developer teams that fix client sites themselves and want each report to arrive ready to act on."
-    >
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick Usersnap if
-          </h3>
-          <VsFitList points={usersnapFitPoints} className="mt-6" />
-        </div>
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick FasterFixes if
-          </h3>
-          <VsFitList points={fasterFixesFitPoints} className="mt-6" />
-        </div>
-      </div>
-      <SectionBody className="mt-12 max-w-2xl">
-        <p>
-          If neither fits, our{" "}
-          <Link href="/alternatives/usersnap">Usersnap alternatives</Link> page
-          compares nine tools on price, free plan and self-hosting.
-        </p>
-      </SectionBody>
-    </VsSection>
+      competitorPoints={usersnapFitPoints}
+      fasterFixesPoints={fasterFixesFitPoints}
+      alternativesHref="/alternatives/usersnap"
+      alternativesPage="compares nine tools on price, free plan and self-hosting."
+    />
   );
 }

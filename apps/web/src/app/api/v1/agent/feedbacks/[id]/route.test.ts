@@ -13,6 +13,7 @@ import {
   agentRequest,
   agentTokenRow,
   expiredAgentTokenRow,
+  feedbackRow as pageFeedbackRow,
   restrictedAgentTokenRow,
   getSignedAssetUrlDouble,
   PROJECT_ID,
@@ -61,26 +62,12 @@ const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
 const FEEDBACK_URL = `https://app.test/api/v1/agent/feedbacks/${FEEDBACK_ID}`;
 
 const feedbackRow = {
+  ...pageFeedbackRow,
   id: FEEDBACK_ID,
-  status: "new",
   description: "The save button does nothing",
-  videoId: null,
   pageUrl: "https://client.test/settings",
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
   selector: "#save",
-  clickX: 12,
-  clickY: 34,
-  viewportWidth: 1280,
-  viewportHeight: 800,
-  browserName: "Chrome",
   browserVersion: "142",
-  os: "macOS",
-  screenshot: { key: "shot.png", provider: "s3", bucket: "assets" },
   metadata: { elementDescription: 'button "Save"' },
   diagnosticTrail: {
     console: [{ level: "error", message: "Save failed", timestamp: 1 }],
@@ -95,25 +82,8 @@ const feedbackRow = {
     ],
   },
   customMetadata: null,
-  reviewer: { name: "Dana" },
-  // Assigned: the v1 answer carries no triage field.
-  assigneeId: "member_2",
-  assignee: {
-    id: "member_2",
-    user: { name: "Alex Martin", email: "alex@example.test" },
-  },
-  // Urgent: the v1 answer carries no Priority either.
-  priority: 4,
-  // Nor a due date.
-  dueDate: new Date("2026-12-11T00:00:00.000Z"),
-  // Nor its Labels.
-  labels: [{ label: { id: "label_1", name: "Bug" } }],
   video: null,
   recording: null,
-  recordingDurationMs: null,
-  recordingFormatVersion: null,
-  recordingSteps: null,
-  recordingStepsVersion: null,
   attachments: [],
   createdAt: new Date("2026-11-04T09:12:33.000Z"),
 };

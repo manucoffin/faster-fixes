@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { initScriptEmbed } from "./labelled-embeds";
 import { RECORDER_FILE_PATTERN, widgetVersion } from "./recorder-file";
 import { seedReviewerToken } from "./reviewer-token";
 import {
@@ -9,6 +10,7 @@ import {
   WIDGET_API_ORIGIN,
   WIDGET_PROJECT_ID,
 } from "./widget-api-stub";
+import { createFeedback } from "./widget-feedback";
 
 const SCRIPT_EMBED_PATH = "/e2e/script-embed";
 const REACT_EMBED_PATH = "/login";
@@ -16,16 +18,6 @@ const REACT_EMBED_PATH = "/login";
 // The default block class of rrweb's recorder, present in its code whatever
 // the minifier does to the rest.
 const RECORDER_CODE_MARKER = "rr-block";
-
-async function createFeedback(page: Page, comment: string) {
-  await page.getByRole("button", { name: "Start feedback" }).click();
-  await page.locator("h1").click();
-  await page.getByPlaceholder("Describe the issue...").fill(comment);
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(
-    page.getByRole("button", { name: `Feedback: ${comment}` }),
-  ).toBeVisible();
-}
 
 // Every chunk the app's bundler serves the page, with its body.
 function collectAppChunks(page: Page) {
@@ -97,16 +89,7 @@ test.describe("recorder file (script embed)", () => {
     await seedReviewerToken(page);
 
     await page.goto(`${SCRIPT_EMBED_PATH}?manual`);
-    await page.evaluate(
-      ([projectId, apiOrigin]) => {
-        window.FasterFixes?.init({
-          projectId,
-          apiOrigin,
-          captureRecording: false,
-        });
-      },
-      [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN] as const,
-    );
+    await initScriptEmbed(page, { captureRecording: false });
     await expect(
       page.getByRole("button", { name: "Start feedback" }),
     ).toBeVisible();

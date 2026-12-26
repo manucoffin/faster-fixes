@@ -1,3 +1,4 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import {
   Card,
   CardAction,
@@ -70,18 +71,13 @@ export function IntegrationsSection() {
   return (
     <section className="w-full border-t py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Integrations
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Connects to the tools your team already uses
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            Feedback flows into your project management workflow, no manual
-            triage, no copy-pasting.
-          </p>
-        </div>
+        <SectionIntro
+          eyebrow="Integrations"
+          title="Connects to the tools your team already uses"
+        >
+          Feedback flows into your project management workflow, no manual
+          triage, no copy-pasting.
+        </SectionIntro>
 
         <ul className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {integrations.map((item) => (

@@ -4,6 +4,7 @@ import {
   API_TOKEN_ID,
   apiTokenRow,
   apiV2Prisma,
+  chargedKeys,
   feedbackRow,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
@@ -12,19 +13,18 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
+import { fakeStoredFeedback } from "../../feedback-test-doubles";
 import {
-  chargedKeys,
   connect,
   MEMBER_USER_ID,
   memberCaller,
+  SAM,
+  seedMember,
   texts,
   toolNames,
 } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -47,22 +47,6 @@ type Stored = ReturnType<typeof feedbackRow>;
 /** The one Feedback the fake database holds; the guarded writes change it. */
 let stored: Stored;
 
-type Where = {
-  id: string | { in: string[] };
-  projectId?: { in: string[] };
-  status?: { in: string[] };
-};
-
-/** Filtered the way Postgres would: id, covered Projects, guarded Status. */
-function matchesStored(where: Where) {
-  const ids = typeof where.id === "string" ? [where.id] : where.id.in;
-  return (
-    ids.includes(stored.id) &&
-    (!where.projectId || where.projectId.in.includes(stored.projectId)) &&
-    (!where.status || where.status.in.includes(stored.status))
-  );
-}
-
 async function callTool(name: string, args: Record<string, unknown>) {
   const { client } = await connect();
   return client.callTool({
@@ -75,42 +59,10 @@ beforeEach(() => {
   resetApiV2Doubles();
   vi.unstubAllEnvs();
   stored = feedbackRow(FEEDBACK_ID);
-
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({ where }: { where: Where }) =>
-      matchesStored(where) ? { ...stored } : null,
-  );
-  apiV2Prisma.feedback.findMany.mockImplementation(
-    async ({ where }: { where: Where }) =>
-      matchesStored(where) ? [{ id: stored.id, status: stored.status }] : [],
-  );
-  apiV2Prisma.feedback.updateManyAndReturn.mockImplementation(
-    async ({ where, data }: { where: Where; data: { status: string } }) => {
-      if (!matchesStored(where)) return [];
-      stored = { ...stored, ...data };
-      return [{ id: stored.id, reviewerId: stored.reviewerId }];
-    },
-  );
-  apiV2Prisma.feedback.findUniqueOrThrow.mockImplementation(async () => ({
-    id: stored.id,
-    status: stored.status,
-    updatedAt: stored.updatedAt,
-  }));
-  // Awaiting reply's own writes: "No reply needed" ends it.
-  apiV2Prisma.feedback.updateMany.mockImplementation(
-    async ({
-      where,
-      data,
-    }: {
-      where: { id: string; awaitingReplySince?: { not: null } };
-      data: Partial<Stored>;
-    }) => {
-      if (where.id !== stored.id) return { count: 0 };
-      if (where.awaitingReplySince && stored.awaitingReplySince === null) {
-        return { count: 0 };
-      }
-      stored = { ...stored, ...data };
-      return { count: 1 };
+  fakeStoredFeedback(
+    () => stored,
+    (row) => {
+      stored = row;
     },
   );
   inngestSend.mockResolvedValue(undefined);
@@ -481,7 +433,6 @@ describe("update_feedback_status", () => {
 });
 
 describe("update_feedback with a Member as caller", () => {
-  const SAM = { name: "Sam Lee", email: "sam@example.test" };
   const caller = memberCaller({
     scopes: ["feedbacks:read", "feedbacks:write"],
   });
@@ -494,22 +445,6 @@ describe("update_feedback with a Member as caller", () => {
     });
   }
 
-  /** Sam is a Member of the Organization while `isMember` holds. */
-  function seedMembership(isMember: boolean) {
-    apiV2Prisma.member.findFirst.mockImplementation(
-      async ({
-        where,
-      }: {
-        where: { userId?: string; organizationId: string };
-      }) =>
-        isMember &&
-        where.userId === MEMBER_USER_ID &&
-        where.organizationId === ORGANIZATION_ID
-          ? { id: "member_sam", role: "member", user: SAM }
-          : null,
-    );
-  }
-
   beforeEach(() => {
     stored = {
       ...feedbackRow(FEEDBACK_ID),
@@ -520,7 +455,7 @@ describe("update_feedback with a Member as caller", () => {
       },
     } as Stored;
     apiV2Prisma.user.findUnique.mockResolvedValue({ name: SAM.name });
-    seedMembership(true);
+    seedMember();
   });
 
   it("attributes a Status change to the Member in the Activity", async () => {
@@ -566,7 +501,7 @@ describe("update_feedback with a Member as caller", () => {
   });
 
   it("refuses a Member who has left the Organization, and changes nothing", async () => {
-    seedMembership(false);
+    apiV2Prisma.member.findFirst.mockResolvedValue(null);
 
     const result = await callAsMember({ status: "resolved" });
 

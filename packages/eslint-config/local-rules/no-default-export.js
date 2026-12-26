@@ -3,7 +3,6 @@ import { filenameOf } from "./imports.js";
 /** The exported name, whether it is written bare, aliased or quoted. */
 function exportedNameOf(specifier) {
   const exported = specifier.exported;
-  if (!exported) return null;
   return exported.type === "Identifier" ? exported.name : exported.value;
 }
 

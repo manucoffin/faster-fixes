@@ -58,8 +58,7 @@ export function DeleteOrganizationSection() {
         <AlertDescription>{getErrorMessage(error)}</AlertDescription>
       </Alert>
     ),
-    // The read waits for the active Organization, so it is idle rather than
-    // loading until that session query resolves.
+    // Never shown: it narrows `data` to non-null in Success.
     Empty: <DeleteOrganizationSkeleton />,
     Success: ({ data }) => <DeleteOrganizationCard organization={data} />,
   });

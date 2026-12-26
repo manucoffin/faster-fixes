@@ -12,6 +12,14 @@ import type {
   StatusActor,
   StatusConvergence,
 } from "./update-status";
+import type {
+  ObservedIssue,
+  TrackerAdapter,
+} from "./apply-observed-issue-state";
+import {
+  feedbackStatusFromJiraStatusCategory,
+  isJiraStatusCategoryMirroring,
+} from "../_helpers/jira/transition-mapping";
 import { toStatusChangedEntries } from "../_helpers/to-status-changed-entries";
 
 /** A stored Issue link: its Feedback's Status is read from the Feedback. */
@@ -179,5 +187,46 @@ export function inMemoryStatusConvergence(
     detachedLinks,
     resolutionNotices,
     notificationRequests,
+  };
+}
+
+export const jiraReference = {
+  tracker: "jira",
+  issueId: "10001",
+  installationId: "installation_1",
+} as const;
+
+/** One Feedback, `feedback_1`, with one Jira Issue link, `link_1`. */
+export function seedJiraConvergence({
+  status,
+  mirroredStatus = status,
+  issueStatusCategory,
+}: {
+  status: FeedbackStatus;
+  mirroredStatus?: FeedbackStatus | null;
+  issueStatusCategory: string;
+}) {
+  const link: InMemoryIssueLink = {
+    tracker: "jira",
+    id: "link_1",
+    feedbackId: "feedback_1",
+    mirroredStatus,
+    issueState: { issueStatusCategory },
+    reference: jiraReference,
+  };
+  return inMemoryStatusConvergence({ feedback_1: status }, [link]);
+}
+
+/** A Tracker with Jira's two-state mapping and a scripted re-read. */
+export function fakeJiraAdapter(
+  observed: ObservedIssue<"jira">,
+): TrackerAdapter<"jira"> {
+  return {
+    tracker: "jira",
+    readIssue: () => Promise.resolve(observed),
+    isMirroring: (state, status) =>
+      isJiraStatusCategoryMirroring(state.issueStatusCategory, status),
+    getImpliedStatus: (state) =>
+      feedbackStatusFromJiraStatusCategory(state.issueStatusCategory),
   };
 }

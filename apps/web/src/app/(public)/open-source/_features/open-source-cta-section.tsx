@@ -1,9 +1,4 @@
-import { GITHUB_REPO_URL } from "@/app/_constants/app";
-import { signupUrl } from "@/app/_constants/routes";
-import { Button } from "@workspace/ui/components/button";
-import { GithubIcon } from "@workspace/ui/components/icons/github-icon";
-import { ArrowRightIcon } from "lucide-react";
-import Link from "next/link";
+import { VsActions } from "../../vs/_features/vs-actions";
 
 export function OpenSourceCtaSection() {
   return (
@@ -17,24 +12,11 @@ export function OpenSourceCtaSection() {
             Use the hosted version or self-host. Same product, same source.
           </p>
 
-          <div className="mt-8 flex flex-col gap-4 sm:flex-row">
-            <Button asChild size="lg">
-              <Link href={signupUrl}>
-                Start free
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <GithubIcon className="size-5" />
-                View on GitHub
-              </a>
-            </Button>
-          </div>
+          <VsActions
+            signupLabel="Start free"
+            githubLabel="View on GitHub"
+            className="mt-8"
+          />
         </div>
       </div>
     </section>

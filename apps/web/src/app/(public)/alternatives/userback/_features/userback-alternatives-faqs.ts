@@ -1,7 +1,7 @@
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { VsFaqItem } from "../../../vs/_features/vs-faq-section";
@@ -18,9 +18,6 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const { starter: usersnapStarter, growth: usersnapGrowth } =
   COMPETITOR_PRICES.usersnap.plans;
 const markerIoTeam = COMPETITOR_PRICES.markerIo.plans.team;
-
-const yearly = (plan: { billedYearlyAmount: number }) =>
-  formatAmount(plan.billedYearlyAmount, "USD");
 
 // The /vs/userback FAQ answers the head-to-head questions: the two FAQs share
 // no question.
@@ -42,7 +39,7 @@ export const userbackAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How much does Userback cost in 2027?",
-    answer: `Userback has a free plan for 2 seats and 2 sites. ${userbackTeam.name} is ${formatPrice(userbackTeam)} a month for ${userbackTeam.seats} seats, or ${yearly(userbackTeam)} billed yearly. ${userbackBusiness.name} is ${formatPrice(userbackBusiness)} a month for ${userbackBusiness.seats} seats, or ${yearly(userbackBusiness)} billed yearly, and is the first plan with console logs, network requests and session replay. ${userbackBusinessPlus.name} is ${formatPrice(userbackBusinessPlus)} a month for ${userbackBusinessPlus.seats} seats, or ${yearly(userbackBusinessPlus)} billed yearly. Extra seats cost ${formatPrice(userbackExtraSeat)} a month, or ${formatPrice(userbackExtraSeatBilledYearly)} billed yearly. Prices were checked on Userback's pricing page in ${USERBACK_ALTERNATIVES_CHECKED_ON}.`,
+    answer: `Userback has a free plan for 2 seats and 2 sites. ${userbackTeam.name} is ${formatPrice(userbackTeam)} a month for ${userbackTeam.seats} seats, or ${formatBilledYearly(userbackTeam)} billed yearly. ${userbackBusiness.name} is ${formatPrice(userbackBusiness)} a month for ${userbackBusiness.seats} seats, or ${formatBilledYearly(userbackBusiness)} billed yearly, and is the first plan with console logs, network requests and session replay. ${userbackBusinessPlus.name} is ${formatPrice(userbackBusinessPlus)} a month for ${userbackBusinessPlus.seats} seats, or ${formatBilledYearly(userbackBusinessPlus)} billed yearly. Extra seats cost ${formatPrice(userbackExtraSeat)} a month, or ${formatPrice(userbackExtraSeatBilledYearly)} billed yearly. Prices were checked on Userback's pricing page in ${USERBACK_ALTERNATIVES_CHECKED_ON}.`,
   },
   {
     question: "Which Userback alternative works with Jira or Linear?",

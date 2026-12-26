@@ -65,8 +65,7 @@ function returnTypeTargetOf(node) {
     node.typeName?.type === "Identifier" &&
     node.typeName.name === "ReturnType"
   ) {
-    const typeArgs = node.typeArguments || node.typeParameters;
-    const first = typeArgs?.params?.[0];
+    const first = node.typeArguments?.params?.[0];
     if (
       first?.type === "TSTypeQuery" &&
       first.exprName?.type === "Identifier"

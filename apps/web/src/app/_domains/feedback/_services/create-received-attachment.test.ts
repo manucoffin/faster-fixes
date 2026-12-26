@@ -1,6 +1,8 @@
 import { BadRequestError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeAttachmentDb } from "./_attachment-test-doubles";
+
 // The storage double: the files stored, by key.
 const storedFiles = new Map<string, Buffer>();
 const putStorageObject = vi.fn(
@@ -27,59 +29,10 @@ const { createReceivedAttachment } =
 
 type FakeDb = NonNullable<Parameters<typeof createReceivedAttachment>[1]>;
 
-const NOW = new Date("2026-12-15T10:00:00.000Z");
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
 const REVIEWER = { kind: "reviewer", reviewerId: "reviewer_1" } as const;
 
-// Applies the writes in memory, so a case asserts the rows it ends up holding.
-function fakeDb() {
-  const rows = new Map<string, Record<string, unknown>>();
-  const assets: Record<string, unknown>[] = [];
-  const db = {
-    rows,
-    assets,
-    attachment: {
-      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
-        const row = {
-          id: `attachment_${rows.size + 1}`,
-          feedbackId: null,
-          commentId: null,
-          comment: null,
-          createdAt: NOW,
-          updatedAt: NOW,
-          ...data,
-        };
-        rows.set(row.id, row);
-        return Promise.resolve(row);
-      }),
-      update: vi.fn(
-        ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: { state: string; asset: { create: Record<string, unknown> } };
-        }) => {
-          const row = rows.get(where.id)!;
-          assets.push(data.asset.create);
-          row.state = data.state;
-          return Promise.resolve(row);
-        },
-      ),
-      delete: vi.fn(({ where }: { where: { id: string } }) => {
-        rows.delete(where.id);
-        return Promise.resolve();
-      }),
-      groupBy: vi.fn().mockResolvedValue([]),
-    },
-    subscription: { findFirst: vi.fn().mockResolvedValue(null) },
-    $queryRaw: vi.fn().mockResolvedValue([]),
-  };
-  Object.assign(db, {
-    $transaction: (run: (tx: typeof db) => unknown) => run(db),
-  });
-  return db as unknown as FakeDb & typeof db;
-}
+const fakeDb = fakeAttachmentDb<FakeDb>;
 
 const received = {
   organizationId: "org_1",
@@ -122,7 +75,7 @@ describe("createReceivedAttachment", () => {
       }),
     });
     expect(storedFiles.get("attachments/org_1/attachment_1/file")).toEqual(PNG);
-    expect(db.rows.get("attachment_1")).toEqual(
+    expect(db.rows[0]).toEqual(
       expect.objectContaining({
         state: "ready",
         uploaderKind: "reviewer",
@@ -154,21 +107,18 @@ describe("createReceivedAttachment", () => {
     await expect(
       createReceivedAttachment({ ...received, ...override }, db),
     ).rejects.toBeInstanceOf(BadRequestError);
-    expect(db.rows.size).toBe(0);
+    expect(db.rows).toEqual([]);
     expect(storedFiles.size).toBe(0);
   });
 
   it("stores nothing when Attachment storage has no room", async () => {
     vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    const db = fakeDb();
-    vi.mocked(db.attachment.groupBy).mockResolvedValue([
-      { state: "ready", _sum: { size: 100_000_000 } },
-    ] as never);
+    const db = fakeDb({ storedBytes: 100_000_000 });
 
     const created = await createReceivedAttachment(received, db);
 
     expect(created).toEqual({ storageFull: true });
-    expect(db.rows.size).toBe(0);
+    expect(db.rows).toEqual([]);
     expect(storedFiles.size).toBe(0);
   });
 
@@ -179,6 +129,6 @@ describe("createReceivedAttachment", () => {
     await expect(createReceivedAttachment(received, db)).rejects.toThrow(
       "storage down",
     );
-    expect(db.rows.size).toBe(0);
+    expect(db.rows).toEqual([]);
   });
 });

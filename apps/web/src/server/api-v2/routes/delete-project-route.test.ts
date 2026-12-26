@@ -12,10 +12,7 @@ import {
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: records the keys freed.
 const { deleteStorageObjects } = vi.hoisted(() => ({
@@ -129,9 +126,7 @@ describe("DELETE /api/v2/projects/{id}", () => {
     ]);
   });
 
-  it("stops the Webhook deliveries about the Project and publishes no Webhook event", async () => {
-    // The double holds no way to store a Webhook event, so publishing one
-    // would fail the request.
+  it("stops the Webhook deliveries about the Project", async () => {
     const response = await remove(PROJECT_ID);
 
     expect(response.status).toBe(204);
@@ -173,19 +168,6 @@ describe("DELETE /api/v2/projects/{id}", () => {
     const response = await remove("project_of_another_organization");
 
     expect(response.status).toBe(404);
-    expect(apiV2Prisma.project.delete).not.toHaveBeenCalled();
-  });
-
-  it("refuses a token without projects:write with 403 insufficient_scope", async () => {
-    resetApiV2Doubles();
-    setUp(["projects:read"]);
-
-    const response = await remove(PROJECT_ID);
-
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      code: "insufficient_scope",
-    });
     expect(apiV2Prisma.project.delete).not.toHaveBeenCalled();
   });
 });

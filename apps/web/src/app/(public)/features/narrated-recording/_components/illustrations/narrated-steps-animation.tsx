@@ -1,4 +1,7 @@
-import { TerminalFrame } from "@/app/(public)/(home)/_features/how-it-works/flow-animations";
+import {
+  SiteNavigation,
+  TerminalFrame,
+} from "@/app/(public)/(home)/_features/how-it-works/flow-animations";
 import {
   CheckIcon,
   EyeIcon,
@@ -199,7 +202,7 @@ function windowed(
   return `@keyframes ${name} {
   0%, ${from}% { ${hidden} }
   ${from + FADE}%, ${to}% { ${shown} }
-  ${Math.min(to + FADE, 100)}%, 100% { ${hidden} }
+  ${to + FADE}%, 100% { ${hidden} }
 }
 .${name} { opacity: 0; animation: ${name} ${CYCLE}s ease-out infinite; }`;
 }
@@ -562,16 +565,6 @@ function Ripples({ prefix, path }: RipplesProps) {
         style={{ left, top }}
       />
     ));
-}
-
-function SiteNavigation() {
-  return (
-    <div className="absolute inset-x-0 top-0 flex h-[11%] items-center gap-[4%] border-b border-zinc-800 px-[6%]">
-      <span className="h-[30%] w-[12%] rounded-[2px] bg-zinc-700" />
-      <span className="ml-auto h-[22%] w-[9%] rounded-[2px] bg-zinc-800" />
-      <span className="h-[22%] w-[9%] rounded-[2px] bg-zinc-800" />
-    </div>
-  );
 }
 
 const PLAN_CARDS = [

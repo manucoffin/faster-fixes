@@ -100,7 +100,7 @@ export function SubscriptionCard({ userId }: SubscriptionCardProps) {
               <div>
                 <p className="text-sm text-muted-foreground">Until</p>
                 <p className="font-medium">
-                  {format(new Date(subscription.periodEnd), "PPP")}
+                  {format(subscription.periodEnd, "PPP")}
                 </p>
               </div>
             )}

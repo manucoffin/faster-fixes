@@ -9,7 +9,3 @@ export const SendWebhookTestEventSchema = z.object({
    */
   type: WebhookEventTypeEnum,
 });
-
-export type SendWebhookTestEventInput = z.infer<
-  typeof SendWebhookTestEventSchema
->;

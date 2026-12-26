@@ -7,25 +7,15 @@ type FakeDb = NonNullable<Parameters<typeof endMcpConnection>[1]>;
 const CLAUDE_CODE = "https://claude.ai/oauth/claude-code-client-metadata";
 
 /** Alex is a `member` of Acme, Sam its `owner` or `admin`. */
-function fakeDb({
-  role = "owner",
-  consents = [
+function fakeDb({ role = "owner" } = {}) {
+  const consents = [
     {
       id: "consent_alex",
       userId: "alex",
       clientId: CLAUDE_CODE,
       referenceId: "acme",
     },
-  ],
-}: {
-  role?: string;
-  consents?: {
-    id: string;
-    userId: string;
-    clientId: string;
-    referenceId: string;
-  }[];
-} = {}) {
+  ];
   const members = [
     { userId: "alex", organizationId: "acme", role: "member" },
     { userId: "sam", organizationId: "acme", role },
@@ -103,17 +93,7 @@ describe("endMcpConnection", () => {
 
   it("refuses a member ending another Member's connection", async () => {
     const store = fakeStore();
-    const db = fakeDb({
-      role: "member",
-      consents: [
-        {
-          id: "consent_alex",
-          userId: "alex",
-          clientId: CLAUDE_CODE,
-          referenceId: "acme",
-        },
-      ],
-    });
+    const db = fakeDb({ role: "member" });
 
     await expect(end("sam", db, store)).rejects.toThrow(
       new ForbiddenError("Access denied."),

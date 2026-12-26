@@ -5,13 +5,17 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  LICENSE_ROWS,
+  VIDEO_REVIEW_ROW,
+} from "../../_features/vs-comparison-rows";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import {
   NARRATED_RECORDING_NOTE,
@@ -42,14 +46,7 @@ const keyDifferences: VsPoint[] = [
 ];
 
 const rows: VsComparisonRow[] = [
-  {
-    label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary"],
-  },
-  {
-    label: "Public source code",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
+  ...LICENSE_ROWS,
   {
     label: "Self-hostable",
     cells: [{ type: "yes" }, { type: "no" }],
@@ -65,7 +62,7 @@ const rows: VsComparisonRow[] = [
     label: "Cost for a 5-person team",
     cells: [
       `$0 self-host · $${proPrice}/mo hosted Pro`,
-      `${formatPublishedPrice(standard, "/mo")} Standard (${formatAmount(standard.billedYearlyAmount, standard.currency)}/mo annual)`,
+      `${formatPublishedPrice(standard, "/mo")} Standard (${formatBilledYearly(standard)}/mo annual)`,
     ],
   },
   {
@@ -122,13 +119,7 @@ const rows: VsComparisonRow[] = [
       },
     ],
   },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
-    ],
-  },
+  VIDEO_REVIEW_ROW,
   {
     label: "Session replay",
     cells: [

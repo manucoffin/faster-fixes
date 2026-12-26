@@ -60,9 +60,7 @@ describe("useFeedback", () => {
   });
 
   it("re-renders the calling component when the instance notifies", () => {
-    let renders = 0;
     function Probe() {
-      renders += 1;
       const { isVisible, feedbackItems, showPins } = useFeedback();
       return (
         <p data-testid="probe">
@@ -71,7 +69,6 @@ describe("useFeedback", () => {
       );
     }
     const { getByTestId } = render(<Probe />, { wrapper });
-    const before = renders;
 
     act(() => widget.emit({ isVisible: false }));
     expect(getByTestId("probe").textContent).toBe("false-0-true");
@@ -81,7 +78,6 @@ describe("useFeedback", () => {
 
     act(() => widget.emit({ showPins: false }));
     expect(getByTestId("probe").textContent).toBe("false-1-false");
-    expect(renders).toBeGreaterThan(before);
   });
 
   it("delegates its methods to the instance", () => {

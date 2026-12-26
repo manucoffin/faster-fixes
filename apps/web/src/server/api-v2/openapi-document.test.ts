@@ -3,10 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiV2Request, resetApiV2Doubles } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 const { auditOpenApiDocument } = await import("./audit-openapi-document");

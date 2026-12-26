@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { prisma } from "@workspace/db";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { readAudioFixture } from "../_helpers/audio-segments-test-doubles";
 import { remuxAudioSegments } from "../_helpers/remux-audio-segments";
 import {
   createJoinedAudio,
@@ -12,25 +10,8 @@ import {
   type JoinedAudioStorage,
 } from "./create-joined-audio";
 
-const FIXTURES = path.join(
-  import.meta.dirname,
-  "../_helpers/remux-audio-segments.fixtures",
-);
 const FEEDBACK_ID = "feedback_narrated_1";
 const PROJECT_ID = "project_1";
-
-type FixtureManifest = { segments: { file: string; startedAt: number }[] };
-
-function readFixture(name: string) {
-  const directory = path.join(FIXTURES, name);
-  const manifest = JSON.parse(
-    readFileSync(path.join(directory, "segments.json"), "utf8"),
-  ) as FixtureManifest;
-  return manifest.segments.map((segment) => ({
-    bytes: readFileSync(path.join(directory, segment.file)),
-    startedAt: segment.startedAt,
-  }));
-}
 
 type FeedbackRow = {
   projectId: string;
@@ -214,10 +195,10 @@ function setUp(
 ) {
   const database = createFakeDatabase();
   const { storage, objects } = createStorageDouble();
-  const segments = readFixture(fixture).slice(0, segmentCount);
+  const segments = readAudioFixture(fixture).segments.slice(0, segmentCount);
   const stored = segments.map((segment, index) => {
     const key = `feedback-audio/${PROJECT_ID}/segment-${index + 1}`;
-    objects.set(key, segment.bytes);
+    objects.set(key, Buffer.from(segment.bytes));
     return { key, startedAt: segment.startedAt };
   });
   database.addNarratedFeedback(stored);

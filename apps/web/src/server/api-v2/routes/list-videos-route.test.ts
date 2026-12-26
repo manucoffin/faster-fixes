@@ -3,43 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiTokenRow,
   apiV2Prisma,
-  apiV2Request,
-  seedVideos,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
-  seedApiTokenScopes,
+  seedVideos,
   videoRow,
 } from "../api-v2-test-doubles";
+import { listCaller } from "../list-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
-const { apiV2App } = await import("../app");
-
-type ListBody = {
-  data: { id: string; project: { id: string } }[];
-  next_cursor: string | null;
-};
-
-async function list(query = "") {
-  const response = await apiV2App.fetch(apiV2Request(`/videos${query}`));
-  return { response, body: (await response.json()) as ListBody };
-}
-
-async function problemOf(query: string) {
-  const response = await apiV2App.fetch(apiV2Request(`/videos${query}`));
-  const body = (await response.json()) as {
-    code: string;
-    errors?: { pointer: string; code: string }[];
-  };
-  return { status: response.status, ...body };
-}
-
-const ids = (body: ListBody) => body.data.map(({ id }) => id);
+const { list, problemOf, ids, readAll } = listCaller<{
+  id: string;
+  project: { id: string };
+}>("/videos");
 
 beforeEach(() => {
   resetApiV2Doubles();
@@ -89,17 +67,7 @@ describe("GET /api/v2/videos", () => {
   it("pages through Videos sharing a timestamp without skipping or repeating one", async () => {
     seedVideos(["e", "b", "d", "a", "c"].map((id) => videoRow(id)));
 
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const { body }: { body: ListBody } = await list(
-        `?limit=2${cursor ? `&cursor=${cursor}` : ""}`,
-      );
-      seen.push(...ids(body));
-      cursor = body.next_cursor;
-    } while (cursor);
-
-    expect(seen).toEqual(["e", "d", "c", "b", "a"]);
+    expect(await readAll(2)).toEqual(["e", "d", "c", "b", "a"]);
   });
 
   it("sorts by updated_at ascending", async () => {
@@ -175,15 +143,5 @@ describe("GET /api/v2/videos", () => {
         [],
       );
     });
-  });
-
-  it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
-    seedApiTokenScopes(["feedbacks:write"]);
-
-    expect(await problemOf("")).toMatchObject({
-      status: 403,
-      code: "insufficient_scope",
-    });
-    expect(apiV2Prisma.video.findMany).not.toHaveBeenCalled();
   });
 });

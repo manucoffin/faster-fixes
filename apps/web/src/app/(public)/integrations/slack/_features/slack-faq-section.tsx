@@ -1,33 +1,13 @@
-import type { FaqItem } from "@/app/_components/seo/faq-schema";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@workspace/ui/components/accordion";
-import type { Route } from "next";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import type { LinkedFaqItem } from "../../_components/linked-answer";
+import { LinkedAnswer } from "../../_components/linked-answer";
 
-type RichFaqItem = FaqItem & { content?: ReactNode };
-
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return (
-    <Link
-      href={href}
-      className="text-foreground underline underline-offset-4 hover:no-underline"
-    >
-      {children}
-    </Link>
-  );
-}
-
-export const slackFaqs: RichFaqItem[] = [
+export const slackFaqs: LinkedFaqItem[] = [
   {
     question:
       "Does Faster Fixes post a new Slack message for every status update?",
@@ -48,33 +28,18 @@ export const slackFaqs: RichFaqItem[] = [
     question: "Does the Slack integration create tasks or issues?",
     answer:
       "No. Slack is a one-way notification channel: it announces feedback and updates the status badge. For two-way issue tracking, use the GitHub, Linear or Jira integrations, which create issues and sync status both ways, or mirror feedback to Trello as cards.",
-    content: (
-      <p className="text-lg text-muted-foreground md:text-xl">
-        No. Slack is a one-way notification channel: it announces feedback and
-        updates the status badge. For two-way issue tracking, use the{" "}
-        <DocLink href={"/docs/integrations/github" as Route}>GitHub</DocLink>,{" "}
-        <DocLink href={"/docs/integrations/linear" as Route}>Linear</DocLink> or{" "}
-        <DocLink href={"/docs/integrations/jira" as Route}>Jira</DocLink>{" "}
-        integrations, which create issues and sync status both ways, or{" "}
-        <DocLink href={"/integrations/trello" as Route}>
-          mirror feedback to Trello
-        </DocLink>{" "}
-        as cards.
-      </p>
-    ),
+    links: [
+      { text: "GitHub", href: "/docs/integrations/github" },
+      { text: "Linear", href: "/docs/integrations/linear" },
+      { text: "Jira", href: "/docs/integrations/jira" },
+      { text: "mirror feedback to Trello", href: "/integrations/trello" },
+    ],
   },
   {
     question: "What happens when an AI agent resolves feedback?",
     answer:
       "The Slack message updates to a 🤖 Resolved by agent badge, so the team can tell automated resolutions from ones a person closed. This happens when a coding agent resolves feedback through the Faster Fixes MCP server.",
-    content: (
-      <p className="text-lg text-muted-foreground md:text-xl">
-        The Slack message updates to a 🤖 Resolved by agent badge, so the team
-        can tell automated resolutions from ones a person closed. This happens
-        when a coding agent resolves feedback through the Faster Fixes{" "}
-        <DocLink href={"/docs/mcp/setup" as Route}>MCP server</DocLink>.
-      </p>
-    ),
+    links: [{ text: "MCP server", href: "/docs/mcp/setup" }],
   },
   {
     question: "Do my clients need a Slack account?",
@@ -101,11 +66,9 @@ export function SlackFaqSection() {
                   {faq.question}
                 </AccordionTrigger>
                 <AccordionContent>
-                  {faq.content ?? (
-                    <p className="text-lg text-muted-foreground md:text-xl">
-                      {faq.answer}
-                    </p>
-                  )}
+                  <p className="text-lg text-muted-foreground md:text-xl">
+                    <LinkedAnswer faq={faq} />
+                  </p>
                 </AccordionContent>
               </AccordionItem>
             ))}

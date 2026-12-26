@@ -38,7 +38,7 @@ function ComparisonIcon({ type }: ComparisonIconProps) {
   );
 }
 
-function ComparisonCell({ cell }: ComparisonCellProps) {
+export function ComparisonCell({ cell }: ComparisonCellProps) {
   if (typeof cell === "string") {
     return <span className="text-sm text-muted-foreground">{cell}</span>;
   }

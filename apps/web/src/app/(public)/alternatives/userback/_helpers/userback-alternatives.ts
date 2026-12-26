@@ -5,9 +5,10 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES as PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
+  formatBilledYearly,
   formatPrice,
-  formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
+import { VENDOR_FACTS } from "../../_helpers/vendor-facts";
 import type {
   AlternativePick,
   AlternativeTool,
@@ -32,15 +33,10 @@ export const userbackExtraSeatBilledYearly =
 
 export const userbackAlternatives: AlternativeTool[] = [
   {
-    id: "fasterfixes",
-    name: "FasterFixes",
+    ...VENDOR_FACTS.fasterfixes,
     tag: "Best for developer teams",
     bestFor:
       "Agencies and product teams who ship client feedback through GitHub, Linear, Jira or an AI coding agent.",
-    startingPrice: `$0 self-hosted, $${proPrice}/mo Pro`,
-    freePlan: { type: "yes", note: "Hosted and self-hosted" },
-    trial: "Not needed: free plan",
-    selfHosted: true,
     edge: "Developer context on every plan, flat pricing and self-hosting",
     summary: `An in-page widget your clients use on the live site, with no account and no extension. Each report carries a screenshot, the CSS selector, the React component tree, console logs, network requests and the minute of session replay before it, on every plan. The hosted Pro plan is $${proPrice} a month for up to ${proSeats} members, Agency is $${agencyPrice} for unlimited members, and the AGPL-3.0 code runs on your own server for free.`,
     pros: [
@@ -62,20 +58,14 @@ export const userbackAlternatives: AlternativeTool[] = [
       href: "/vs/userback",
       label: "FasterFixes vs Userback, in detail",
     },
-    highlight: true,
   },
   {
-    id: "marker-io",
-    name: "Marker.io",
+    ...VENDOR_FACTS.markerIo,
     tag: "Best for Jira-heavy teams",
     bestFor:
       "QA and product teams who need deep two-way sync with Jira and other trackers.",
-    startingPrice: `${formatPrice(markerIo.plans.starter)}/mo, ${markerIo.plans.starter.seats} seats`,
-    freePlan: { type: "no" },
-    trial: "15 days, no card",
-    selfHosted: false,
     edge: "Native two-way tracker sync and unlimited reporters",
-    summary: `A widget and browser extension that turns client reports into tracker issues with technical metadata. Starter is ${formatPrice(markerIo.plans.starter)} a month (${formatPrice({ amount: markerIo.plans.starter.billedYearlyAmount, currency: "USD" })} billed yearly) for ${markerIo.plans.starter.seats} seats; Jira needs the ${formatPrice(markerIo.plans.team)} Team plan.`,
+    summary: `A widget and browser extension that turns client reports into tracker issues with technical metadata. Starter is ${formatPrice(markerIo.plans.starter)} a month (${formatBilledYearly(markerIo.plans.starter)} billed yearly) for ${markerIo.plans.starter.seats} seats; Jira needs the ${formatPrice(markerIo.plans.team)} Team plan.`,
     pros: [
       "Mature two-way sync with Jira, Linear, GitHub, Asana and more",
       "Unlimited reporters on every plan",
@@ -89,18 +79,12 @@ export const userbackAlternatives: AlternativeTool[] = [
     competitorStillWins:
       "you want a free plan, or surveys and feature requests next to bug reports.",
     verdict: "The most complete tracker integration, at a premium.",
-    vsLink: { href: "/vs/marker-io", label: "FasterFixes vs Marker.io" },
   },
   {
-    id: "usersnap",
-    name: "Usersnap",
+    ...VENDOR_FACTS.usersnap,
     tag: "Closest to Userback",
     bestFor:
       "Product teams who run bug reports, surveys and feature boards across several projects.",
-    startingPrice: `${formatPublishedPrice(usersnap.plans.starter, "/mo")}, ${usersnap.plans.starter.seats} seats`,
-    freePlan: { type: "no" },
-    trial: "Free trial",
-    selfHosted: false,
     edge: "Unlimited seats from the Growth plan",
     summary: `Bug reports, NPS surveys and feature boards in one platform, like Userback. Starter is ${formatPrice(usersnap.plans.starter)} a month for ${usersnap.plans.starter.seats} seats and ${usersnap.plans.starter.projects} projects; from Growth at ${formatPrice(usersnap.plans.growth)} a month, seats are unlimited and plans are sized by projects.`,
     pros: [
@@ -117,18 +101,12 @@ export const userbackAlternatives: AlternativeTool[] = [
       "you want a permanent free plan, or a lower price for a team of five.",
     verdict:
       "The closest match to Userback's scope, priced by project instead of by seat.",
-    vsLink: { href: "/vs/usersnap", label: "FasterFixes vs Usersnap" },
   },
   {
-    id: "bugherd",
-    name: "BugHerd",
+    ...VENDOR_FACTS.bugherd,
     tag: "Best for agencies on a Kanban board",
     bestFor:
       "Agencies who want client feedback on a built-in task board rather than in a tracker.",
-    startingPrice: `${formatPrice(bugherd.plans.standard)}/mo, ${bugherd.plans.standard.seats} members`,
-    freePlan: { type: "no" },
-    trial: "7 days, no card",
-    selfHosted: false,
     edge: "Built-in Kanban board and unlimited guests",
     summary: `Clients pin comments on the live site and each one lands as a card on BugHerd's own board. Standard is ${formatPrice(bugherd.plans.standard)} a month for ${bugherd.plans.standard.seats} members, and guests are unlimited on every plan.`,
     pros: [
@@ -145,18 +123,12 @@ export const userbackAlternatives: AlternativeTool[] = [
       "you collect feedback from the users of a product, not only from clients.",
     verdict:
       "A solid client-feedback board, but tracker sync sits on the top tier.",
-    vsLink: { href: "/vs/bugherd", label: "FasterFixes vs BugHerd" },
   },
   {
-    id: "gleap",
-    name: "Gleap",
+    ...VENDOR_FACTS.gleap,
     tag: "Best for in-app support",
     bestFor:
       "SaaS teams who want live chat, a help center and bug reports in one widget.",
-    startingPrice: `${formatPrice(gleap.plans.hobby)}/mo, ${gleap.plans.hobby.seats} seat`,
-    freePlan: { type: "no" },
-    trial: "7 days, card required",
-    selfHosted: false,
     edge: "An AI support agent and live chat next to bug reports",
     summary: `Gleap now sells AI customer support: live chat, a help center and an AI agent, with bug reporting alongside. Hobby is ${formatPrice(gleap.plans.hobby)} a month for ${gleap.plans.hobby.seats} seat and ${gleap.plans.hobby.projects} project, without integrations; Team, which adds the help center and every integration, is ${formatPrice(gleap.plans.team)} for unlimited seats.`,
     pros: [
@@ -172,17 +144,11 @@ export const userbackAlternatives: AlternativeTool[] = [
     competitorStillWins:
       "you want a feedback tool with a free plan rather than a support desk.",
     verdict: "A support desk that captures bugs, more than a feedback tool.",
-    vsLink: { href: "/vs/gleap", label: "FasterFixes vs Gleap" },
   },
   {
-    id: "ruttl",
-    name: "Ruttl",
+    ...VENDOR_FACTS.ruttl,
     tag: "Best budget pick",
     bestFor: "Small teams on a budget who review websites and PDFs.",
-    startingPrice: `Free, then ${formatPrice(ruttl.plans.pro)}/user/mo`,
-    freePlan: { type: "yes", note: "1 project, 5 pages" },
-    trial: "Free plan instead",
-    selfHosted: false,
     edge: "Low per-user price, with PDF review",
     summary: `Website and PDF commenting, with live CSS edits on the page. Pro is ${formatPrice(ruttl.plans.pro)} per user a month with unlimited projects.`,
     pros: [
@@ -199,18 +165,12 @@ export const userbackAlternatives: AlternativeTool[] = [
       "you need session replay, console logs or surveys alongside the comments.",
     verdict:
       "Good value for design reviews, light once the bug is in the code.",
-    vsLink: { href: "/vs/ruttl", label: "FasterFixes vs Ruttl" },
   },
   {
-    id: "feedbucket",
-    name: "Feedbucket",
+    ...VENDOR_FACTS.feedbucket,
     tag: "Best integration breadth",
     bestFor:
       "Agencies who want client feedback in whichever tool each project uses.",
-    startingPrice: `${formatPrice(feedbucket.plans.pro)}/mo, ${feedbucket.plans.pro.seats} members`,
-    freePlan: { type: "no" },
-    trial: "14 days, no card",
-    selfHosted: false,
     edge: "Every integration on every plan",
     summary: `A website widget with unlimited projects and client reporters. Pro is ${formatPrice(feedbucket.plans.pro)} a month for ${feedbucket.plans.pro.seats} members, and every integration, from Jira and Linear to Basecamp, is on every plan.`,
     pros: [

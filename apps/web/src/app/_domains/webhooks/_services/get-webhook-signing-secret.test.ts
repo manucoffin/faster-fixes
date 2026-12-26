@@ -6,41 +6,19 @@ import {
 import { describe, expect, it } from "vitest";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
+  cipher,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
 import { getWebhookSigningSecret } from "./get-webhook-signing-secret";
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const T0 = new Date(Date.UTC(2026, 11, 1, 12));
 const IN_OVERLAP = new Date(Date.UTC(2026, 11, 2, 0));
 const DURING_OVERLAP = new Date(Date.UTC(2026, 11, 1, 18));
 const AFTER_OVERLAP = new Date(Date.UTC(2026, 11, 2, 1));
-
-const token = (
-  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
-) => ({
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId: "org_1",
-    coversEveryProject: true,
-    ...overrides,
-  },
-});
-
-// Reversible and visibly not the plain value, so a test can tell both apart.
-const cipher = {
-  encrypt: (plain: string) => `encrypted:${plain}`,
-  decrypt: (payload: string) => payload.replace(/^encrypted:/, ""),
-};
 
 function setup() {
   return inMemoryWebhookEndpointStore({

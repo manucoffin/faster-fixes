@@ -4,10 +4,9 @@ import {
   withoutUrlParams,
 } from "@fasterfixes/core";
 
-// Same key as the React Embed, so a pending item survives a switch between Embeds.
-export const PENDING_FEEDBACK_KEY = "ff_pending_feedback";
+const PENDING_FEEDBACK_KEY = "ff_pending_feedback";
 
-// Matches the React Embed: history API routers do not all emit popstate on push.
+// History API routers do not all emit popstate on push.
 const LOCATION_POLL_MS = 500;
 
 type PendingStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

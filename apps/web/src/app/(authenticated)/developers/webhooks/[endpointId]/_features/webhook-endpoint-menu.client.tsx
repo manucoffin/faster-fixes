@@ -17,11 +17,10 @@ type WebhookEndpointMenuProps = {
   endpointId: string;
   url: string;
   isDisabled: boolean;
-  /** False on a Plan without webhooks, which allows deletion only. */
+  /** False without webhooks in the Plan, or when a disabled endpoint cannot be enabled. */
   canToggle: boolean;
 };
 
-/** The header menu: disable or enable, and delete. */
 export function WebhookEndpointMenu({
   endpointId,
   url,

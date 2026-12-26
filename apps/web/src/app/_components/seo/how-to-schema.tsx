@@ -1,4 +1,5 @@
 import type { HowTo, WithContext } from "schema-dts";
+import { JsonLd } from "./json-ld";
 
 type HowToStepInput = {
   name: string;
@@ -6,25 +7,18 @@ type HowToStepInput = {
   url?: string;
 };
 
-type HowToSchemaProps = {
+export type HowToSchemaProps = {
   name: string;
   description?: string;
   steps: HowToStepInput[];
-  totalTime?: string;
 };
 
-export function HowToSchema({
-  name,
-  description,
-  steps,
-  totalTime,
-}: HowToSchemaProps) {
+export function HowToSchema({ name, description, steps }: HowToSchemaProps) {
   const jsonLd: WithContext<HowTo> = {
     "@context": "https://schema.org",
     "@type": "HowTo",
     name,
     ...(description && { description }),
-    ...(totalTime && { totalTime }),
     step: steps.map((step, index) => ({
       "@type": "HowToStep",
       position: index + 1,
@@ -34,10 +28,5 @@ export function HowToSchema({
     })),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

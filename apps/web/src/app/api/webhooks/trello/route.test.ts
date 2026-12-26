@@ -1,7 +1,6 @@
 /**
- * Contract tests: they pin what Trello observes (status, JSON body) on every
- * row of the webhook failure policy, like the Jira and Linear route tests. They
- * assert on responses only, never on how the handler reaches them.
+ * Contract tests: what Trello observes (status, JSON body) on every row of the
+ * webhook failure policy, like the Jira and Linear route tests.
  *
  * A test here that has to change is a broken contract, not a test to update: a
  * 410 makes Trello delete the webhook, and any other refusal starts retries.

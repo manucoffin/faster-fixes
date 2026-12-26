@@ -78,7 +78,6 @@ export async function listUsers({
   sortBy,
   sortOrder,
 }: ListUsersInput) {
-  // Build where clause
   const where: Prisma.UserWhereInput = {
     ...(search && {
       OR: [
@@ -154,7 +153,6 @@ export async function listUsers({
     };
   }
 
-  // Build orderBy clause
   const orderBy =
     sortBy && sortOrder ? { [sortBy]: sortOrder } : { name: "asc" as const };
 

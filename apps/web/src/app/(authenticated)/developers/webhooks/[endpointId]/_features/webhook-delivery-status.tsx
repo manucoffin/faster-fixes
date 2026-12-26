@@ -15,7 +15,6 @@ type WebhookDeliveryStatusLabelProps = {
   status: WebhookDeliveryStatus;
 };
 
-/** A Delivery's status as a dot and its word. */
 export function WebhookDeliveryStatusLabel({
   status,
 }: WebhookDeliveryStatusLabelProps) {

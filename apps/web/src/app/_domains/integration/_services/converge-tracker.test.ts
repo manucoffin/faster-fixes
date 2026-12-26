@@ -7,7 +7,6 @@ import {
   type GitHubStateToWrite,
 } from "../_helpers/github/status-mapping";
 import {
-  feedbackStatusFromJiraStatusCategory,
   isJiraStatusCategoryMirroring,
   resolveJiraStateToWrite,
 } from "../_helpers/jira/transition-mapping";
@@ -25,7 +24,12 @@ import {
   type TrelloCardWrites,
   type TrelloListMapping,
 } from "../_helpers/trello/status-mapping";
-import { inMemoryStatusConvergence } from "./_in-memory-status-convergence";
+import {
+  fakeJiraAdapter,
+  inMemoryStatusConvergence,
+  jiraReference as reference,
+  seedJiraConvergence as seed,
+} from "./_in-memory-status-convergence";
 import { applyObservedIssueState } from "./apply-observed-issue-state";
 import {
   convergeTracker,
@@ -33,12 +37,6 @@ import {
   type TrackerWriter,
 } from "./converge-tracker";
 import { updateStatus } from "./update-status";
-
-const reference = {
-  tracker: "jira",
-  issueId: "10001",
-  installationId: "installation_1",
-} as const;
 
 /**
  * A Tracker with Jira's two-state mapping that records its writes. `answer`
@@ -62,27 +60,6 @@ function fakeJiraWriter(answer?: "cannot_write" | "missing") {
     },
   };
   return { writer, writes };
-}
-
-function seed({
-  status,
-  mirroredStatus = status,
-  issueStatusCategory,
-}: {
-  status: FeedbackStatus;
-  mirroredStatus?: FeedbackStatus | null;
-  issueStatusCategory: string;
-}) {
-  return inMemoryStatusConvergence({ feedback_1: status }, [
-    {
-      tracker: "jira",
-      id: "link_1",
-      feedbackId: "feedback_1",
-      mirroredStatus,
-      issueState: { issueStatusCategory },
-      reference,
-    },
-  ]);
 }
 
 describe("convergeTracker", () => {
@@ -198,7 +175,7 @@ describe("convergeTracker", () => {
     // Pending, so Jira cannot move the Feedback back.
     await applyObservedIssueState(
       { reference },
-      jiraReader("new"),
+      fakeJiraAdapter({ state: { issueStatusCategory: "new" } }),
       convergence,
     );
     expect(convergence.statuses.get("feedback_1")).toBe("resolved");
@@ -257,7 +234,7 @@ describe("convergeTracker", () => {
     // The echo of that write leaves the Feedback Archived.
     await applyObservedIssueState(
       { reference },
-      jiraReader("done"),
+      fakeJiraAdapter({ state: { issueStatusCategory: "done" } }),
       convergence,
     );
     expect(convergence.statuses.get("feedback_1")).toBe("archived");
@@ -287,19 +264,6 @@ describe("convergeTracker", () => {
     expect(writes).toEqual(["resolved"]);
   });
 });
-
-function jiraReader(issueStatusCategory: string) {
-  return {
-    tracker: "jira",
-    readIssue: () => Promise.resolve({ state: { issueStatusCategory } }),
-    isMirroring: (
-      state: { issueStatusCategory: string },
-      status: FeedbackStatus,
-    ) => isJiraStatusCategoryMirroring(state.issueStatusCategory, status),
-    getImpliedStatus: (state: { issueStatusCategory: string }) =>
-      feedbackStatusFromJiraStatusCategory(state.issueStatusCategory),
-  } as const;
-}
 
 /** A Tracker with GitHub's open or closed mapping that records its writes. */
 function fakeGitHubWriter(answer?: "missing") {

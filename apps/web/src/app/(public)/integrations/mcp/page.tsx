@@ -7,7 +7,7 @@ import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/softwa
 import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
-import { McpBreadcrumb } from "./_features/mcp-breadcrumb";
+import { IntegrationBreadcrumb } from "../_components/integration-breadcrumb";
 import { McpCtaSection } from "./_features/mcp-cta-section";
 import { McpFaqSection, mcpFaqs } from "./_features/mcp-faq-section";
 import { McpHero } from "./_features/mcp-hero";
@@ -21,9 +21,8 @@ import { McpSecuritySection } from "./_features/mcp-security-section";
 import { McpToolsSection } from "./_features/mcp-tools-section";
 
 const pageUrl = `${APP_URL}/integrations/mcp`;
-// CTR here collapsed from 6.1% to 0.75% at roughly the same position. The old
-// description ran 165 chars (truncated in the SERP) and described what the
-// server is; this one names the tool call and the payload the agent receives.
+// Names the tool call and its payload rather than what the server is, and stays
+// short enough not to be truncated in search results.
 const title = `MCP server: fix client feedback in Claude Code - ${SITE_NAME}`;
 const description =
   "Your agent calls list_feedbacks and gets the screenshot, DOM selector, React tree, console logs and network requests, then fixes it from the terminal.";
@@ -61,7 +60,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div>
-      <McpBreadcrumb />
+      <div className="mx-auto px-4 pt-4">
+        <IntegrationBreadcrumb label="MCP server" />
+      </div>
       <McpHero />
       <McpReproSection />
       <McpToolsSection />

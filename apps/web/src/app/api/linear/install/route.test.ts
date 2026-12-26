@@ -1,13 +1,7 @@
 /**
- * Characterization tests: they pin what a User starting the Linear connection
- * observes today (status, redirect target, error query parameter, state
- * cookie), so moving the Organization and Member work behind services can be
- * proven behaviour-preserving. They assert on responses only, never on how the
- * handler reaches them.
- *
- * A test here that has to change is a broken contract: the install URL and the
- * authorize parameters are what the OAuth app registered at Linear expects, and
- * the state cookie is the CSRF defence the callback reads back.
+ * Contract tests: the install URL and the authorize parameters are what the
+ * OAuth app registered at Linear expects, and the state cookie is the CSRF
+ * defence the callback reads back.
  */
 
 import { NextRequest } from "next/server";

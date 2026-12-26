@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 
-import { WIDGET_API_ORIGIN, WIDGET_PROJECT_ID } from "./widget-api-stub";
+import {
+  stubSession,
+  WIDGET_API_ORIGIN,
+  WIDGET_PROJECT_ID,
+} from "./widget-api-stub";
 import {
   ANGULAR_EXAMPLE_ORIGIN,
   SVELTE_EXAMPLE_ORIGIN,
@@ -35,15 +39,20 @@ async function reloadPage(page: Page) {
 }
 
 // The page waits for a manual `init`, so the options are passed at each load.
-function initScriptEmbed(page: Page) {
+export function initScriptEmbed(page: Page, options: object = {}) {
   return page.evaluate(
-    ([projectId, apiOrigin]) => {
+    ([projectId, apiOrigin, options]) => {
       const { __ffE2eOptions } = window as unknown as {
-        __ffE2eOptions: object;
+        __ffE2eOptions?: object;
       };
-      window.FasterFixes?.init({ projectId, apiOrigin, ...__ffE2eOptions });
+      window.FasterFixes?.init({
+        projectId,
+        apiOrigin,
+        ...options,
+        ...__ffE2eOptions,
+      });
     },
-    [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN] as const,
+    [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN, options] as const,
   );
 }
 
@@ -62,22 +71,14 @@ export const SCRIPT_EMBED: LabelledEmbed = {
 export const REACT_EMBED: LabelledEmbed = {
   name: "React Embed",
   async open(page) {
-    // The app's auth client asks for a session on load.
-    await page.route("**/api/auth/get-session", (route) =>
-      route.fulfill({ contentType: "application/json", body: "null" }),
-    );
+    await stubSession(page);
     // The root layout's provider, as the dev server bundles it into a chunk.
-    await page.route("**/_next/static/chunks/**/*.js", async (route) => {
-      const response = await route.fetch();
-      const source = await response.text();
-      await route.fulfill({
-        response,
-        body: source.replace(
-          /customMetadata: readCustomMetadata/g,
-          "customMetadata: readCustomMetadata, ...window.__ffE2eOptions",
-        ),
-      });
-    });
+    await patchSource(
+      page,
+      "**/_next/static/chunks/**/*.js",
+      "customMetadata: readCustomMetadata",
+      "customMetadata: readCustomMetadata, ...window.__ffE2eOptions",
+    );
     await page.goto("/login");
   },
   reload: reloadPage,

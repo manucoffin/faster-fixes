@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { schemaMustBePureZodRule } from "./schema-must-be-pure-zod.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// `importKind` on an import declaration only exists under the TS parser.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // The shape the shared config wires: a named exception, written once here so
 // the accepted and the rejected case are read against the same list.
@@ -24,7 +9,7 @@ const NAMED_EXCEPTION = [
 
 const SCHEMA = "/repo/apps/web/src/app/_services/invoice.schema.ts";
 
-ruleTester.run("schema-must-be-pure-zod", schemaMustBePureZodRule, {
+tsRuleTester.run("schema-must-be-pure-zod", schemaMustBePureZodRule, {
   valid: [
     {
       name: "a schema importing zod",
@@ -145,8 +130,6 @@ ruleTester.run("schema-must-be-pure-zod", schemaMustBePureZodRule, {
       errors: [{ messageId: "importNotAllowed" }],
     },
     {
-      // The denylist accepted every specifier it had not been taught: a pure
-      // helper, an npm package and a React hook all passed.
       name: "a schema importing an unrelated package",
       filename: SCHEMA,
       code: `import { format } from "date-fns";\n`,

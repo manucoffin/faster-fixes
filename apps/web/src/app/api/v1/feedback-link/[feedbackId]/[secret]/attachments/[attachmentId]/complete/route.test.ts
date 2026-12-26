@@ -7,10 +7,16 @@
 
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FEEDBACK_ID,
+  REVIEWER_ID,
+  storedFeedback,
+  validSecret,
+} from "../../../../../_helpers/feedback-link-test-doubles";
 
-type Row = Record<string, unknown> & { id: string };
+type AttachmentRow = Record<string, unknown> & { id: string };
 
-const attachments = new Map<string, Row>();
+const attachments = new Map<string, AttachmentRow>();
 const storedFiles = new Map<string, Buffer>();
 
 const prismaDouble = {
@@ -23,11 +29,13 @@ const prismaDouble = {
         ) ?? null,
       ),
     ),
-    update: vi.fn(({ where, data }: { where: { id: string }; data: Row }) => {
-      const row = attachments.get(where.id)!;
-      Object.assign(row, { state: data.state });
-      return Promise.resolve(row);
-    }),
+    update: vi.fn(
+      ({ where, data }: { where: { id: string }; data: AttachmentRow }) => {
+        const row = attachments.get(where.id)!;
+        Object.assign(row, { state: data.state });
+        return Promise.resolve(row);
+      },
+    ),
     delete: vi.fn(({ where }: { where: { id: string } }) => {
       attachments.delete(where.id);
       return Promise.resolve({});
@@ -49,43 +57,13 @@ vi.mock("@/server/storage/objects", () => ({
 }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
 
-const FEEDBACK_ID = "feedback_1";
-const REVIEWER_ID = "reviewer_1";
-const LINK_GENERATION = "generation_1";
 const KEY = "attachments/organization_1/attachment_1/file";
 const PDF = Buffer.from("%PDF-1.7\n");
 
-const linkedFeedback = {
-  id: FEEDBACK_ID,
-  videoId: null,
-  origin: "widget",
-  status: "in_progress",
-  description: "The button is hidden on mobile.",
-  pageUrl: null,
-  screenshot: null,
-  attachments: [],
-  comments: [],
-  reviewer: {
-    id: REVIEWER_ID,
-    isActive: true,
-    linkGeneration: LINK_GENERATION,
-    email: null,
-    pendingEmail: null,
-    emailConfirmedAt: null,
-    stoppedEmailFingerprints: [],
-  },
-  project: {
-    domain: "client.example",
-    notifyReviewerOnReply: true,
-    notifyReviewerOnResolved: false,
-    organization: { name: "Acme Studio" },
-  },
-};
+const linkedFeedback = storedFeedback();
 
-function uploading(overrides: Partial<Row> = {}): Row {
+function uploading(overrides: Partial<AttachmentRow> = {}): AttachmentRow {
   return {
     id: "attachment_1",
     organizationId: "organization_1",
@@ -104,14 +82,7 @@ function uploading(overrides: Partial<Row> = {}): Row {
   };
 }
 
-function complete(
-  attachmentId = "attachment_1",
-  secret = signFeedbackLink({
-    feedbackId: FEEDBACK_ID,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-  }),
-) {
+function complete(attachmentId = "attachment_1", secret = validSecret()) {
   return POST(
     new NextRequest(
       `https://app.test/api/v1/feedback-link/${FEEDBACK_ID}/${secret}/attachments/${attachmentId}/complete`,
@@ -139,10 +110,7 @@ beforeEach(() => {
     async ({ where, select }: { where: { id: string }; select: object }) =>
       where.id === FEEDBACK_ID
         ? Object.fromEntries(
-            Object.keys(select).map((key) => [
-              key,
-              linkedFeedback[key as keyof typeof linkedFeedback],
-            ]),
+            Object.keys(select).map((key) => [key, linkedFeedback[key]]),
           )
         : null,
   );

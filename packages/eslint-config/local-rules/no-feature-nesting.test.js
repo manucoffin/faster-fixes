@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noFeatureNestingRule } from "./no-feature-nesting.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 ruleTester.run("no-feature-nesting", noFeatureNestingRule, {
   valid: [

@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { requireInngestFunctionPlacementRule } from "./require-inngest-function-placement.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const DOMAIN = "/repo/apps/web/src/app/_domains/integration";
 

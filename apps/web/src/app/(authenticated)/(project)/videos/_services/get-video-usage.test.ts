@@ -1,3 +1,4 @@
+import { fakeVideoUsage } from "@/app/_domains/video/_services/_video-usage-test-doubles";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getVideoUsage } from "./get-video-usage";
@@ -9,19 +10,12 @@ const GB = 1_000_000_000;
 
 type VideoRow = { organizationId: string; size: bigint };
 
-type VideoQuery = { where: { project: { organizationId: string } } };
-
 function fakeDb({
   plan = null as "pro" | "agency" | null,
   videos = [] as VideoRow[],
   project = { organizationId: "org_1" } as { organizationId: string } | null,
   membership = { id: "member_1" } as { id: string } | null,
 } = {}) {
-  const inOrganization = ({ where }: VideoQuery) =>
-    videos.filter(
-      (video) => video.organizationId === where.project.organizationId,
-    );
-
   return {
     project: { findUnique: vi.fn().mockResolvedValue(project) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
@@ -30,21 +24,7 @@ function fakeDb({
         .fn()
         .mockResolvedValue(plan ? { plan, status: "active" } : null),
     },
-    video: {
-      count: vi.fn((query: VideoQuery) =>
-        Promise.resolve(inOrganization(query).length),
-      ),
-      aggregate: vi.fn((query: VideoQuery) => {
-        const rows = inOrganization(query);
-        return Promise.resolve({
-          _sum: {
-            size: rows.length
-              ? rows.reduce((sum, video) => sum + video.size, 0n)
-              : null,
-          },
-        });
-      }),
-    },
+    video: fakeVideoUsage(() => videos),
   } as unknown as FakeDb;
 }
 

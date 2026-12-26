@@ -17,10 +17,17 @@ import { buildWebhookEventPayloadVersion2 } from "../_helpers/build-webhook-even
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import type { WebhookEventType } from "../_types/webhook-event-type";
 import type { WebhookManager } from "../_types/webhook-manager";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
+  inMemoryWebhookDeliveryStore,
+  serverError,
+  success,
+  timeout,
+} from "./_in-memory-webhook-delivery-store";
+import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import type { WebhookEndpointEmail } from "./request-webhook-endpoint-email";
 import type {
@@ -35,34 +42,6 @@ const SECRET = generateSigningSecret();
 const TEST_ID = "evt_test_0123456789abcdef0123456789abcdef";
 const BASE_URL = "https://app.example.test";
 
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
-
-const success: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: true,
-  statusCode: 204,
-  durationMs: 120,
-  responseExcerpt: "ok",
-};
-const serverError: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: false,
-  statusCode: 500,
-  durationMs: 80,
-  responseExcerpt: "boom",
-};
-const timeout: SendWebhookAttemptOutput = {
-  kind: "failure",
-  isSuccess: false,
-  reason: "timeout",
-  durationMs: 10_000,
-};
-
 function setup({
   disabledAt = null,
   failingSince = null,
@@ -71,7 +50,10 @@ function setup({
   answer = success,
   payloadVersion = 1,
   eventTypes = ["feedback.created"],
+  generatesId = false,
 }: {
+  /** Leaves the id to the service instead of `TEST_ID`. */
+  generatesId?: boolean;
   eventTypes?: string[];
   disabledAt?: Date | null;
   failingSince?: Date | null;
@@ -134,7 +116,7 @@ function setup({
         now: () => NOW,
         hasWebhooksFeature: () => Promise.resolve(hasWebhooksFeature),
         isConfigured,
-        generateId: () => TEST_ID,
+        ...(generatesId ? {} : { generateId: () => TEST_ID }),
         baseUrl: BASE_URL,
         attempt: {
           store: deliveries.store,
@@ -241,30 +223,9 @@ describe("sendWebhookTestEvent", () => {
   });
 
   it("generates an evt_test_ id by default", async () => {
-    const t = setup();
-    const { store: endpointStore } = inMemoryWebhookEndpointStore({
-      members,
-      endpoints: [buildStoredWebhookEndpoint({ id: "endpoint_1" })],
-    });
+    const t = setup({ generatesId: true });
 
-    await sendWebhookTestEvent(
-      { endpointId: "endpoint_1", type: "feedback.created", userId: "owner_1" },
-      {
-        endpointStore,
-        testEventStore: t.testEventStore,
-        hasWebhooksFeature: () => Promise.resolve(true),
-        isConfigured: true,
-        baseUrl: BASE_URL,
-        attempt: {
-          store: t.store,
-          send: t.send,
-          readSigningSecret: (encrypted) =>
-            encrypted.replace(/^encrypted:/, ""),
-          policy: { isCloud: true, allowedRanges: [] },
-          requestEmail: t.requestEmail,
-        },
-      },
-    );
+    await t.run();
 
     expect(t.events[0]?.publicId).toMatch(/^evt_test_[0-9a-f]{32}$/);
   });
@@ -410,15 +371,6 @@ describe("sendWebhookTestEvent", () => {
   });
 
   describe("for an API token", () => {
-    const token = (organizationId = "org_1", coversEveryProject = true) => ({
-      apiToken: {
-        id: "token_1",
-        name: "Release bot",
-        organizationId,
-        coversEveryProject,
-      },
-    });
-
     it("sends a test event of a type the endpoint is registered for", async () => {
       const t = setup({
         payloadVersion: 2,
@@ -474,18 +426,18 @@ describe("sendWebhookTestEvent", () => {
     it("refuses a token restricted to some Projects and stores nothing", async () => {
       const t = setup();
 
-      await expect(t.run({ manager: token("org_1", false) })).rejects.toThrow(
-        WebhooksCoverageRequiredError,
-      );
+      await expect(
+        t.run({ manager: token({ coversEveryProject: false }) }),
+      ).rejects.toThrow(WebhooksCoverageRequiredError);
       expectNothingStored(t);
     });
 
     it("answers a token of another Organization as not found", async () => {
       const t = setup();
 
-      await expect(t.run({ manager: token("org_2") })).rejects.toThrow(
-        new NotFoundError("Endpoint not found."),
-      );
+      await expect(
+        t.run({ manager: token({ organizationId: "org_2" }) }),
+      ).rejects.toThrow(new NotFoundError("Endpoint not found."));
       expectNothingStored(t);
     });
 

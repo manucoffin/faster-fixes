@@ -3,55 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cancelReviewerEmailConfirmation } from "./cancel-reviewer-email-confirmation";
 import { confirmReviewerEmail } from "./confirm-reviewer-email";
+import { fakeReviewerDb, storedReviewer } from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof cancelReviewerEmailConfirmation>[1]>["db"]
 >;
-
-type StoredReviewer = {
-  id: string;
-  email: string | null;
-  pendingEmail: string | null;
-  pendingEmailRequestedAt: Date | null;
-  emailConfirmedAt: Date | null;
-  stoppedEmailFingerprints: string[];
-};
 
 const NOW = new Date("2026-12-18T10:00:00Z");
 const CONFIRMED_AT = new Date("2026-12-01T10:00:00Z");
 
 // A Reviewer in the Changed state: a confirmed address, another awaiting.
 function fakeWorld() {
-  const row: StoredReviewer = {
-    id: "reviewer_1",
+  const row = storedReviewer({
     email: "marie@example.com",
     pendingEmail: "marie.pro@example.com",
     pendingEmailRequestedAt: new Date(NOW.getTime() - 3_600_000),
     emailConfirmedAt: CONFIRMED_AT,
-    stoppedEmailFingerprints: [],
-  };
-  const apply = ({
-    where,
-    data,
-  }: {
-    where: { id: string };
-    data: Partial<StoredReviewer>;
-  }) => {
-    if (where.id === row.id) Object.assign(row, data);
-  };
-  const db = {
-    reviewer: {
-      findUnique: vi.fn(() => Promise.resolve({ ...row })),
-      update: vi.fn((args: Parameters<typeof apply>[0]) => {
-        apply(args);
-        return Promise.resolve(row);
-      }),
-      updateMany: vi.fn((args: Parameters<typeof apply>[0]) => {
-        apply(args);
-        return Promise.resolve({ count: 1 });
-      }),
-    },
-  } as unknown as FakeDb;
+  });
+  const db = fakeReviewerDb<FakeDb>(row);
   const link = new URL(
     withEmailConfirmation("https://app.test/p", {
       reviewerId: "reviewer_1",

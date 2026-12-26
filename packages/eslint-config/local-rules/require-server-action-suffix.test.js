@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { requireServerActionSuffixRule } from "./require-server-action-suffix.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 ruleTester.run("require-server-action-suffix", requireServerActionSuffixRule, {
   valid: [

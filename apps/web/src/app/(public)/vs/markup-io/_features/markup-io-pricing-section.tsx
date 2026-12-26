@@ -10,10 +10,9 @@ import {
 } from "../../../_helpers/format-competitor-price";
 import { SectionBody } from "../../../features/_components/section-body";
 import { SeatPricingChart } from "../../_components/illustrations/seat-pricing-chart";
-import { VsActions } from "../../_features/vs-actions";
 import {
   type VsPricingCard,
-  VsPricingCards,
+  VsPricingSummary,
 } from "../../_features/vs-pricing-cards";
 import { VsSection } from "../../_features/vs-section";
 import {
@@ -89,20 +88,7 @@ export function MarkupIoPricingSection() {
         </div>
       </div>
 
-      <div className="mt-12 md:mt-16">
-        <VsPricingCards cards={cards} />
-      </div>
-
-      <div className="mt-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <VsActions
-          signupLabel="Start hosted, free"
-          githubLabel="Self-host from GitHub"
-        />
-        <p className="text-sm text-muted-foreground">
-          Prices reflect each vendor&apos;s public pricing page at time of
-          writing.
-        </p>
-      </div>
+      <VsPricingSummary cards={cards} />
     </VsSection>
   );
 }

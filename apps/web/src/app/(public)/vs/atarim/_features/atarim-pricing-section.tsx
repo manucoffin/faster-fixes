@@ -5,7 +5,7 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import { VsActions } from "../../_features/vs-actions";
@@ -22,7 +22,7 @@ const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const { pro } = COMPETITOR_PRICES.atarim.plans;
 const atarimProMonthly = formatPrice(pro);
-const atarimProYearly = formatAmount(pro.billedYearlyAmount, pro.currency);
+const atarimProYearly = formatBilledYearly(pro);
 
 const fasterFixesPro = `Pro · $${proPrice}/mo`;
 const fasterFixesAgency = `Agency · $${agencyPrice}/mo`;

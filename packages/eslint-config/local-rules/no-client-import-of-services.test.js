@@ -1,22 +1,7 @@
-import tsParser from "@typescript-eslint/parser";
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noClientImportOfServicesRule } from "./no-client-import-of-services.js";
+import { tsRuleTester } from "./rule-testers.js";
 
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// The TypeScript parser is needed because the rule exempts `import type`.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tsParser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
-
-ruleTester.run("no-client-import-of-services", noClientImportOfServicesRule, {
+tsRuleTester.run("no-client-import-of-services", noClientImportOfServicesRule, {
   valid: [
     {
       name: "a client module re-exporting a service type",

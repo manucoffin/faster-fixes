@@ -47,8 +47,6 @@ export default async function AdminUserDetailsPage({ params }: PageParams) {
             <AccountCard userId={id} />
           </Suspense>
         </div>
-
-        <div className="col-span-1 lg:col-span-2"></div>
       </div>
     </DashboardPageContent>
   );

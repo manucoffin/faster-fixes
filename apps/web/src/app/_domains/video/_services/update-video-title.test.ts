@@ -3,49 +3,14 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fakeVideoDb, type FakeVideoDbOptions } from "./_video-test-doubles";
 import { updateVideoTitle } from "./update-video-title";
 
 type FakeDb = NonNullable<Parameters<typeof updateVideoTitle>[1]>;
 
-type VideoRow = {
-  id: string;
-  title: string;
-  project: { organizationId: string };
-};
-
-function fakeDb({
-  videos = [
-    {
-      id: "video_1",
-      title: "Launch cut",
-      project: { organizationId: "org_1" },
-    },
-  ],
-  membership = { id: "member_1" },
-}: { videos?: VideoRow[]; membership?: { id: string } | null } = {}) {
-  const state = { videos: videos.map((video) => ({ ...video })) };
-  const db = {
-    video: {
-      findUnique: vi.fn(({ where }: { where: { id: string } }) =>
-        Promise.resolve(state.videos.find((v) => v.id === where.id) ?? null),
-      ),
-      update: vi.fn(
-        ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: { title: string };
-        }) => {
-          const video = state.videos.find((v) => v.id === where.id)!;
-          video.title = data.title;
-          return Promise.resolve({ id: video.id, title: video.title });
-        },
-      ),
-    },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-  };
+function fakeDb(options?: FakeVideoDbOptions) {
+  const { db, state } = fakeVideoDb({ title: "Launch cut" }, options);
   return { db: db as unknown as FakeDb, state };
 }
 
@@ -102,7 +67,7 @@ describe("updateVideoTitle", () => {
   });
 
   it("answers not found for an unknown Video", async () => {
-    const { db } = fakeDb({ videos: [] });
+    const { db } = fakeDb({ hasVideo: false });
 
     await expect(
       updateVideoTitle(

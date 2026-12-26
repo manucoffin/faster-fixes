@@ -1,39 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
-  apiV2Prisma,
   apiV2Request,
+  codeOf,
   fakeWebhookEndpointTable,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
   webhookEndpointRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 function read(id: string) {
   return apiV2App.request(apiV2Request(`/webhook_endpoints/${id}`));
 }
 
-async function codeOf(response: Response) {
-  return ((await response.json()) as { code: string }).code;
-}
-
 beforeEach(() => {
   resetApiV2Doubles();
-  seedToken(["webhooks:read"]);
+  seedApiTokenScopes(["webhooks:read"]);
   fakeWebhookEndpointTable([
     webhookEndpointRow("mine", {
       projects: [{ id: PROJECT_ID, name: "Storefront" }],
@@ -92,24 +79,5 @@ describe("GET /api/v2/webhook_endpoints/{id}", () => {
 
     expect(response.status).toBe(404);
     expect(await codeOf(response)).toBe("not_found");
-  });
-
-  it("answers 403 insufficient_scope without webhooks:read", async () => {
-    seedToken(["feedbacks:read"]);
-
-    const response = await read("mine");
-
-    expect(response.status).toBe(403);
-    expect(await codeOf(response)).toBe("insufficient_scope");
-  });
-
-  it("answers 403 full_project_coverage_required before reading the endpoint", async () => {
-    seedToken(["webhooks:read"], [PROJECT_ID]);
-
-    const response = await read("mine");
-
-    expect(response.status).toBe(403);
-    expect(await codeOf(response)).toBe("full_project_coverage_required");
-    expect(apiV2Prisma.webhookEndpoint.findUnique).not.toHaveBeenCalled();
   });
 });

@@ -33,7 +33,6 @@ export const stripePlugin = isCloud()
             },
           });
 
-          // Set the organization's billing email to the owner's email
           return {
             email: owner?.user.email,
           };
@@ -46,7 +45,6 @@ export const stripePlugin = isCloud()
           subscription,
           stripeSubscription,
         }) => {
-          // Handle new subscriptions: ensure organizationId and stripeCustomerId are set
           await prisma.subscription.update({
             where: {
               id: subscription.id,

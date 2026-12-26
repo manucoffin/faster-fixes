@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { requireUseClientSuffixRule } from "./require-use-client-suffix.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // The shape the shared config passes: one pattern anchored on the whole
 // basename, so it exempts the Next.js special files and nothing that merely
@@ -25,7 +10,7 @@ const nextSpecialFileOptions = [
   },
 ];
 
-ruleTester.run("require-use-client-suffix", requireUseClientSuffixRule, {
+tsRuleTester.run("require-use-client-suffix", requireUseClientSuffixRule, {
   valid: [
     {
       name: "a .client.tsx file carrying the directive",

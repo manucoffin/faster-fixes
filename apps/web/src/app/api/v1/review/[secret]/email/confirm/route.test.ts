@@ -19,6 +19,7 @@ import {
   reviewRequest,
   reviewRouteParams,
   reviewUrl,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -53,10 +54,6 @@ function confirmationOf(reviewerId: string, pendingEmail = ADDRESS) {
   };
 }
 
-function storedReviewer(id = REVIEWER_ID) {
-  return reviewApiTables.reviewers.find((row) => row.id === id);
-}
-
 const deadLink = {
   error: "This confirmation link no longer works. Enter your address again.",
   code: "confirmation_link_dead",
@@ -64,7 +61,6 @@ const deadLink = {
 
 describe("POST /api/v1/review/:secret/email/confirm", () => {
   beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
     resetReviewApiDoubles();
     reviewApiTables.reviewers = [
       reviewerRow({

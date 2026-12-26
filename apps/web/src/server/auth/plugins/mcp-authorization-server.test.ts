@@ -64,14 +64,9 @@ describe("A client registers by its Client ID Metadata Document", () => {
     const server = createScriptedMcpServer({ clientDocuments: {} });
     const cookie = await signUp(server);
 
-    const response = await server.fetch(authorizationRequestUrl(), {
-      headers: { cookie },
-      redirect: "manual",
-    });
+    const location = await authorize(server, cookie);
 
-    expect(
-      new URL(response.headers.get("Location") ?? "/", TEST_BASE_URL).pathname,
-    ).not.toBe("/mcp/consent");
+    expect(location.pathname).not.toBe("/mcp/consent");
     expect(server.db.oauthClient).toEqual([]);
   });
 
@@ -151,22 +146,7 @@ describe("A Member of one Organization consents", () => {
     const loginPage = await authorize(server, cookie, { prompt: "login" });
     expect(loginPage.pathname).toBe("/login");
 
-    const signIn = await server.fetch(
-      `${TEST_BASE_URL}/api/auth/sign-in/email`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: TEST_BASE_URL,
-          cookie,
-        },
-        body: JSON.stringify({
-          email: "alex@acme.test",
-          password: "a-long-password",
-          oauth_query: loginPage.search.slice(1),
-        }),
-      },
-    );
+    const signIn = await signInDuringFlow(server, loginPage, cookie);
     const { url } = (await signIn.json()) as { url: string };
     expect(new URL(url, TEST_BASE_URL).pathname).toBe("/mcp/consent");
   });
@@ -353,19 +333,13 @@ describe("A Member of several Organizations picks the one the client works in", 
       second.consentPage,
       { accept: true },
     );
-    const firstTokens = (await (
-      await exchangeCode(
-        server,
-        ((await firstAnswer.json()) as { url: string }).url,
-      )
-    ).json()) as { access_token: string };
-    const secondTokens = (await (
-      await exchangeCode(
-        server,
-        ((await secondAnswer.json()) as { url: string }).url,
-        secondVerifier,
-      )
-    ).json()) as { access_token: string };
+    const tokensOf = async (answer: Response, verifier?: string) => {
+      const { url } = (await answer.json()) as { url: string };
+      const tokens = await exchangeCode(server, url, verifier);
+      return (await tokens.json()) as { access_token: string };
+    };
+    const firstTokens = await tokensOf(firstAnswer);
+    const secondTokens = await tokensOf(secondAnswer, secondVerifier);
 
     expect(readJwtClaims(firstTokens.access_token).organization_id).toBe(acme);
     expect(readJwtClaims(secondTokens.access_token).organization_id).toBe(
@@ -600,10 +574,7 @@ describe("A signed-out Member signs in during a flow", () => {
 
     const signIn = await signInDuringFlow(server, loginPage);
     expect(signIn.status).toBe(200);
-    const cookie = signIn.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
+    const cookie = updateCookies("", signIn);
     const { redirect, url } = (await signIn.json()) as {
       redirect: boolean;
       url: string;

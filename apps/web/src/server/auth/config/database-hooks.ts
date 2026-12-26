@@ -8,7 +8,6 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
   user: {
     create: {
       after: async (user) => {
-        // Create marketing preferences record
         await prisma.marketingPreferences.create({
           data: {
             userId: user.id,
@@ -17,7 +16,6 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
           },
         });
 
-        // Generate a unique slug for the default organization
         const organizationSlug =
           await getUniqueOrganizationSlug("My organization");
 
@@ -61,8 +59,6 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
             userId: session.userId,
           });
 
-          // Return the modified session with activeOrganizationId set
-          // This directly modifies the session before database persistence
           return {
             data: {
               ...session,
@@ -75,7 +71,6 @@ export const databaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> = {
             error,
           );
 
-          // Return session without active organization on error
           return {
             data: {
               ...session,

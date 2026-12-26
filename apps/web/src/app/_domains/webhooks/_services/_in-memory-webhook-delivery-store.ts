@@ -8,6 +8,7 @@ import type {
   NewWebhookAttempt,
   WebhookDeliveryStore,
 } from "./_webhook-delivery-store";
+import type { SendWebhookAttemptOutput } from "./send-webhook-attempt";
 
 type StoredEndpoint = {
   id: string;
@@ -354,4 +355,53 @@ export function inMemoryWebhookDeliveryStore({
   };
 
   return { store, logStore, testEventStore, ...state };
+}
+
+export const success: SendWebhookAttemptOutput = {
+  kind: "response",
+  isSuccess: true,
+  statusCode: 204,
+  durationMs: 120,
+  responseExcerpt: "ok",
+};
+export const serverError: SendWebhookAttemptOutput = {
+  kind: "response",
+  isSuccess: false,
+  statusCode: 500,
+  durationMs: 80,
+  responseExcerpt: "boom",
+};
+export const timeout: SendWebhookAttemptOutput = {
+  kind: "failure",
+  isSuccess: false,
+  reason: "timeout",
+  durationMs: 10_000,
+};
+
+/** The Attempt number `index` of `delivery_1`, one an hour up to 2026-12-04 12:00 UTC. */
+export function automaticAttempt(index: number) {
+  return {
+    deliveryId: "delivery_1",
+    attemptedAt: new Date(Date.UTC(2026, 11, 4, 2 + index)),
+    durationMs: 50,
+    responseStatus: 500,
+    failureReason: null,
+    responseBody: null,
+    requestHeaders: {},
+    isManual: false,
+  };
+}
+
+/** A succeeded Delivery to `endpoint_log`, about the event `event_<id>`. */
+export function buildLoggedDelivery(id: string) {
+  return {
+    id,
+    webhookEventId: `event_${id}`,
+    endpointId: "endpoint_log",
+    status: "succeeded" as const,
+    isTest: false,
+    nextAttemptAt: null,
+    stopReason: null,
+    completedAt: null,
+  };
 }

@@ -5,7 +5,6 @@ type StatusIndicatorsProps = {
 };
 
 export function StatusIndicators({ cancelAtPeriodEnd }: StatusIndicatorsProps) {
-  // If not a trial, show cancel or renewal status
   const isBeingCanceled = cancelAtPeriodEnd ?? false;
 
   return (

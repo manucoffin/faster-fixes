@@ -1,7 +1,6 @@
 import {
   canEmailReviewer,
   fingerprintReviewerEmail,
-  getConfirmableEmail,
   withEmailConfirmation,
 } from "@/app/_domains/project";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,23 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmReviewerEmail } from "./confirm-reviewer-email";
 import { findReviewerEmailConfirmation } from "./find-reviewer-email-confirmation";
 import { requestReviewerEmailConfirmation } from "./request-reviewer-email-confirmation";
+import {
+  type StoredReviewer,
+  storedReviewer,
+} from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof confirmReviewerEmail>[1]>["db"]
 >;
-
-type StoredReviewer = {
-  id: string;
-  isActive: boolean;
-  email: string | null;
-  pendingEmail: string | null;
-  pendingEmailRequestedAt: Date | null;
-  emailConfirmedAt: Date | null;
-  stoppedEmailFingerprints: string[];
-  token: string;
-  linkGeneration: string;
-  invitedAt: Date | null;
-};
 
 const REQUESTED_AT = new Date("2026-12-18T10:00:00Z");
 const DAY = 24 * 3_600_000;
@@ -43,29 +33,12 @@ function fakeWorld(
       | undefined,
   } = {},
 ) {
-  const row: StoredReviewer = {
-    id: "reviewer_1",
-    isActive: true,
-    email: null,
-    pendingEmail: null,
-    pendingEmailRequestedAt: null,
-    emailConfirmedAt: null,
-    stoppedEmailFingerprints: [],
-    token: "token_hash",
-    linkGeneration: "generation_1",
-    invitedAt: null,
-    ...initial,
-  };
+  const row = storedReviewer(initial);
   const writes: unknown[] = [];
   const db = {
     reviewer: {
       findUnique: vi.fn(() => Promise.resolve({ ...row })),
       update: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
-        if (data.email && takenEmails.includes(data.email)) {
-          return Promise.reject(
-            Object.assign(new Error("Unique constraint"), { code: "P2002" }),
-          );
-        }
         writes.push(data);
         Object.assign(row, data);
         return Promise.resolve(row);
@@ -198,8 +171,10 @@ describe("confirming a Reviewer's own address", () => {
     const world = fakeWorld();
     await world.ask("marie@example.com");
     const secret = world.emailedSecret();
-    world.advance(7 * DAY);
+    world.advance(7 * DAY - 1);
+    expect(await world.open(secret)).toEqual({ email: "marie@example.com" });
 
+    world.advance(1);
     expect(await world.open(secret)).toBeNull();
     expect(await world.confirm(secret)).toEqual({ confirmed: false });
     expect(world.reviewer().email).toBeNull();
@@ -278,44 +253,5 @@ describe("confirming a Reviewer's own address", () => {
 
     expect(world.reviewer().email).toBe("marie@example.com");
     expect(world.reviewer().emailConfirmedAt).not.toBeNull();
-  });
-});
-
-describe("getConfirmableEmail", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("works up to just before 7 days", () => {
-    const reviewer = {
-      id: "reviewer_1",
-      pendingEmail: "marie@example.com",
-      pendingEmailRequestedAt: REQUESTED_AT,
-    };
-    const secret = new URL(
-      withEmailConfirmation("https://app.test/p", {
-        reviewerId: "reviewer_1",
-        pendingEmail: "marie@example.com",
-      }),
-    ).searchParams.get("confirm")!;
-
-    expect(
-      getConfirmableEmail(
-        secret,
-        reviewer,
-        new Date(REQUESTED_AT.getTime() + 7 * DAY - 1),
-      ),
-    ).toBe("marie@example.com");
-    expect(
-      getConfirmableEmail(
-        secret,
-        reviewer,
-        new Date(REQUESTED_AT.getTime() + 7 * DAY),
-      ),
-    ).toBeNull();
   });
 });

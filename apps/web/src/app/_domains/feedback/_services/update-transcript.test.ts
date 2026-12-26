@@ -6,6 +6,7 @@ import type {
   TranscriptionResult,
 } from "@/server/transcription/transcriber";
 
+import { fakeTranscriptTable } from "./_transcript-test-doubles";
 import {
   TRANSCRIPTION_ATTEMPTS,
   TRANSCRIPTION_RETRY_DELAYS,
@@ -35,7 +36,8 @@ type TranscriptRow = {
 
 function createFakeDatabase() {
   const feedback = new Map<string, FeedbackRow>();
-  const transcripts = new Map<string, TranscriptRow>();
+  const { transcripts, feedbackTranscript } =
+    fakeTranscriptTable<TranscriptRow>();
 
   const client = {
     feedback: {
@@ -53,20 +55,7 @@ function createFakeDatabase() {
         };
       },
     },
-    feedbackTranscript: {
-      updateMany: async ({
-        where,
-        data,
-      }: {
-        where: { feedbackId: string; state: string };
-        data: Partial<TranscriptRow>;
-      }) => {
-        const row = transcripts.get(where.feedbackId);
-        if (!row || row.state !== where.state) return { count: 0 };
-        Object.assign(row, data);
-        return { count: 1 };
-      },
-    },
+    feedbackTranscript,
   };
 
   return {

@@ -1,3 +1,4 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import { Button } from "@workspace/ui/components/button";
 import type { Route } from "next";
 import Link from "next/link";
@@ -50,16 +51,16 @@ export function HowItWorksSection() {
     <section id="how-it-works" className="w-full bg-muted/50 py-16 md:py-24">
       <style dangerouslySetInnerHTML={{ __html: flowAnimationStyles }} />
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            How it works
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Client clicks. <br className="hidden sm:block" />
-            Coding agent fixes. <br className="hidden sm:block" />
-            You review.
-          </h2>
-        </div>
+        <SectionIntro
+          eyebrow="How it works"
+          title={
+            <>
+              Client clicks. <br className="hidden sm:block" />
+              Coding agent fixes. <br className="hidden sm:block" />
+              You review.
+            </>
+          }
+        />
 
         <div className="mt-16 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8">
           {steps.map((step, i) => (

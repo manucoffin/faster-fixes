@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeReviewerTable,
@@ -10,14 +9,11 @@ import {
   projectRow,
   resetApiV2Doubles,
   reviewerRow,
-  seedApiToken,
+  seedApiTokenScopes,
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: records the keys freed.
 const { deleteStorageObjects } = vi.hoisted(() => ({
@@ -28,11 +24,6 @@ vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
 const { apiV2App } = await import("../app");
 
 const BOTH_SCOPES = ["reviewers:write", "feedbacks:write"];
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 function remove(id: string) {
   return apiV2App.request(
@@ -53,7 +44,7 @@ beforeEach(() => {
     reviewerRow("reviewer_other", { projectId: OTHER_PROJECT_ID }),
     reviewerRow("reviewer_elsewhere", { projectId: "project_of_another_org" }),
   ]);
-  seedToken(BOTH_SCOPES);
+  seedApiTokenScopes(BOTH_SCOPES);
 });
 
 describe("DELETE /api/v2/reviewers/{id}", () => {
@@ -76,7 +67,7 @@ describe("DELETE /api/v2/reviewers/{id}", () => {
   it.each([[["reviewers:write"]], [["feedbacks:write"]]])(
     "answers 403 insufficient_scope naming both scopes with only %j, and deletes nothing",
     async (scopes) => {
-      seedToken(scopes);
+      seedApiTokenScopes(scopes);
 
       const response = await remove("reviewer_dana");
       const body = (await response.json()) as {
@@ -127,7 +118,7 @@ describe("DELETE /api/v2/reviewers/{id}", () => {
     ]);
   });
 
-  it("stops the Webhook deliveries about the deleted Feedback and publishes no Webhook event", async () => {
+  it("stops the Webhook deliveries about the deleted Feedback", async () => {
     apiV2Prisma.feedback.findMany.mockResolvedValue([
       {
         id: "feedback_1",
@@ -138,8 +129,6 @@ describe("DELETE /api/v2/reviewers/{id}", () => {
       },
     ]);
 
-    // The double holds no way to store a Webhook event, so publishing one
-    // would fail the request.
     const response = await remove("reviewer_dana");
 
     expect(response.status).toBe(204);
@@ -152,7 +141,7 @@ describe("DELETE /api/v2/reviewers/{id}", () => {
   });
 
   it("answers 404 for a Reviewer outside the token's Project coverage, and deletes nothing", async () => {
-    seedToken(BOTH_SCOPES, [PROJECT_ID]);
+    seedApiTokenScopes(BOTH_SCOPES, [PROJECT_ID]);
 
     const response = await remove("reviewer_other");
 

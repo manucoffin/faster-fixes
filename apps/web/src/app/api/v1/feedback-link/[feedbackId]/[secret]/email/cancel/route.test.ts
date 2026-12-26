@@ -6,12 +6,22 @@
  * throw.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  chargedKeys,
+  FEEDBACK_ID,
+  LINK_GENERATION,
+  resetFeedbackLinkDoubles,
+  storedReviewer,
+  type Row,
+  validSecret,
+} from "../../../../_helpers/feedback-link-test-doubles";
 
 const prismaDouble = {
   feedback: { findUnique: vi.fn() },
-  reviewer: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  reviewer: { updateMany: vi.fn() },
   $queryRaw: vi.fn(),
 };
 
@@ -21,47 +31,13 @@ vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
 vi.mock("@/server/inngest", () => ({ inngest: inngestDouble }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
 
-const REVIEWER_ID = "reviewer_1";
-const FEEDBACK_ID = "feedback_1";
-const LINK_GENERATION = "generation_1";
 const REQUESTED_AT = new Date(Date.now() - 3_600_000);
 const CONFIRMED_AT = new Date("2026-12-01T10:00:00Z");
 
-type Row = Record<string, unknown>;
-
 let reviewer: Row;
 
-function storedFeedback(id: string): Row {
-  return {
-    id,
-    videoId: null,
-    origin: "widget",
-    status: "new",
-    description: "The button is hidden on mobile.",
-    pageUrl: "https://client.example/pricing",
-    screenshot: null,
-    attachments: [],
-    reviewer,
-    project: {
-      domain: "client.example",
-      notifyReviewerOnReply: true,
-      notifyReviewerOnResolved: false,
-      organization: { name: "Acme Studio" },
-    },
-    comments: [],
-  };
-}
-
-function act(
-  secret = signFeedbackLink({
-    feedbackId: FEEDBACK_ID,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-  }),
-) {
+function act(secret = validSecret()) {
   return POST(
     new NextRequest(
       `https://app.test/api/v1/feedback-link/${FEEDBACK_ID}/${secret}/email/cancel`,
@@ -71,53 +47,16 @@ function act(
   );
 }
 
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
-}
-
-/** The limiter rows the route charged, by key. */
-function chargedKeys() {
-  return prismaDouble.$queryRaw.mock.calls.map(
-    (call: unknown[]) => call[2] as string,
-  );
-}
-
 beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
   // The Changed state: a confirmed address, and another one awaiting.
-  reviewer = {
-    id: REVIEWER_ID,
-    isActive: true,
-    linkGeneration: LINK_GENERATION,
-    token: "token_hash",
-    invitedAt: null,
+  reviewer = storedReviewer({
     email: "jane@client.example",
     pendingEmail: "jane.pro@client.example",
     pendingEmailRequestedAt: REQUESTED_AT,
     emailConfirmedAt: CONFIRMED_AT,
-    stoppedEmailFingerprints: [],
-  };
-  prismaDouble.feedback.findUnique.mockImplementation(
-    async ({ where, select }: { where: Row; select: Row }) => {
-      const row = storedFeedback(where.id as string);
-      return Object.fromEntries(
-        Object.keys(select).map((key) => [key, row[key]]),
-      );
-    },
-  );
-  prismaDouble.reviewer.findUnique.mockImplementation(async () => ({
-    ...reviewer,
-  }));
-  prismaDouble.reviewer.update.mockImplementation(
-    async ({ data }: { data: Row }) => Object.assign(reviewer, data),
-  );
-  prismaDouble.reviewer.updateMany.mockImplementation(
-    async ({ data }: { data: Row }) => {
-      Object.assign(reviewer, data);
-      return { count: 1 };
-    },
-  );
-  prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
+  });
+  resetFeedbackLinkDoubles(prismaDouble, reviewer);
   inngestDouble.send.mockResolvedValue({ ids: ["event_1"] });
 });
 
@@ -146,7 +85,9 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/cancel", () => {
   it("is charged to the page's write counter", async () => {
     await act();
 
-    expect(chargedKeys()).toEqual([`v1:feedback-page:submit:${FEEDBACK_ID}`]);
+    expect(chargedKeys(prismaDouble.$queryRaw)).toEqual([
+      `v1:feedback-page:submit:${FEEDBACK_ID}`,
+    ]);
   });
 
   it("refuses beyond the page's write counter and changes nothing", async () => {

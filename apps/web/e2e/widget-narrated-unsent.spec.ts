@@ -1,40 +1,20 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { expectFocusOnPage } from "./narrated-recording";
+import {
+  holdsNarratedRecording,
+  readNarratedStoreNote,
+} from "./narrated-store-note";
 import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { ENABLED_CONFIG, stubWidgetApi } from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
 
 // A Recording stopped and left unsent is offered again at the next load. Each
 // load is a real navigation between pages of one origin.
 
 const SCREENSHOT_PATH = /^\/api\/v1\/feedback\/[^/]+\/screenshot$/;
-
-// Whether the origin's store still holds a Recording. Never creates the
-// database: a test that opened it first would leave the Widget's upgrade undone.
-function holdsNarratedRecording(page: Page) {
-  return page.evaluate(async () => {
-    const name = "fasterfixes-narrated-recording";
-    const databases = await indexedDB.databases();
-    if (!databases.some((database) => database.name === name)) return false;
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const row = await new Promise<unknown>((resolve, reject) => {
-      const request = database
-        .transaction("recording", "readonly")
-        .objectStore("recording")
-        .get("current");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    database.close();
-    return row !== undefined;
-  });
-}
 
 // Stops a Recording of about two seconds and leaves its note on the card.
 async function stopWithNote(page: Page, note: string) {
@@ -49,40 +29,30 @@ async function stopWithNote(page: Page, note: string) {
   const card = page.getByRole("dialog", { name: "Recording ready" });
   await card.getByRole("textbox").fill(note);
   // Written as typed: wait until the store has it before the page goes away.
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const database = await new Promise<IDBDatabase>((resolve, reject) => {
-          const request = indexedDB.open("fasterfixes-narrated-recording");
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        const row = await new Promise<{ note?: string } | undefined>(
-          (resolve, reject) => {
-            const request = database
-              .transaction("recording", "readonly")
-              .objectStore("recording")
-              .get("current");
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-          },
-        );
-        database.close();
-        return row?.note ?? null;
-      }),
-    )
-    .toBe(note);
+  await expect.poll(() => readNarratedStoreNote(page)).toBe(note);
 }
 
-test.describe("an unsent narrated Recording at the next load", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    // Firefox grants the fake microphone through its preferences.
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
+const FAILED_TITLE = "The recording could not be sent";
 
+async function expectPlanRefusedCard(page: Page) {
+  const refused = page.getByRole("dialog", { name: FAILED_TITLE });
+  await expect(
+    refused.getByText("This site can no longer receive recordings."),
+  ).toBeVisible();
+  await expect(refused.getByRole("button")).toHaveCount(1);
+  await expect(refused.getByRole("button", { name: "Discard" })).toBeVisible();
+  await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+}
+
+test.beforeEach(async ({ page, context, browserName }) => {
+  // Firefox grants the fake microphone through its preferences.
+  if (browserName === "chromium") {
+    await context.grantPermissions(["microphone"]);
+  }
+  await seedReviewerToken(page);
+});
+
+test.describe("an unsent narrated Recording at the next load", () => {
   test("is offered on another page with its duration and note, and sent with no Screenshot", async ({
     page,
   }) => {
@@ -101,9 +71,7 @@ test.describe("an unsent narrated Recording at the next load", () => {
       card.getByRole("button", { name: "Record again" }),
     ).toHaveCount(0);
     // Opened by itself: the page keeps the focus.
-    expect(
-      await page.evaluate(() => document.activeElement === document.body),
-    ).toBe(true);
+    await expectFocusOnPage(page);
     expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
 
     await card.getByRole("button", { name: "Send" }).click();
@@ -164,13 +132,6 @@ const UNSENT_TITLE = "A recording was not sent";
 const WAITING_MARKER = "fasterfixes-narrated-recording-waiting";
 
 test.describe("an unsent narrated Recording, settled or kept", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
-
   test("is sent with the page's details and metadata, and the stored page, note and Trail", async ({
     page,
   }) => {
@@ -244,17 +205,7 @@ test.describe("an unsent narrated Recording, settled or kept", () => {
       .getByRole("dialog", { name: UNSENT_TITLE })
       .getByRole("button", { name: "Send" })
       .click();
-    const refused = page.getByRole("dialog", {
-      name: "The recording could not be sent",
-    });
-    await expect(
-      refused.getByText("This site can no longer receive recordings."),
-    ).toBeVisible();
-    await expect(refused.getByRole("button")).toHaveCount(1);
-    await expect(
-      refused.getByRole("button", { name: "Discard" }),
-    ).toBeVisible();
-    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+    await expectPlanRefusedCard(page);
   });
 
   test("closed with Close or Escape, is kept and offered again at the next load", async ({
@@ -334,12 +285,7 @@ test.describe("an unsent narrated Recording, settled or kept", () => {
     await page.goto("/e2e/script-embed");
     await stopWithNote(page, "Still mine.");
 
-    api.answerConfig({
-      enabled: true,
-      branding: false,
-      narratedRecordingOffered: false,
-      narratedRecordingMaxDurationSeconds: 300,
-    });
+    api.answerConfig({ ...ENABLED_CONFIG, narratedRecordingOffered: false });
     await page.reload();
     await expect(
       page.getByRole("dialog", { name: UNSENT_TITLE }),
@@ -400,13 +346,6 @@ test.describe("an unsent narrated Recording, settled or kept", () => {
 });
 
 test.describe("the recorder file at mount with captureRecording off", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
-
   test("is not fetched on a clean origin, and fetched when a Recording waits", async ({
     page,
   }) => {
@@ -430,16 +369,8 @@ test.describe("the recorder file at mount with captureRecording off", () => {
 
 const SEND_RESUMED_TITLE = "Recording ready";
 const SENT_TITLE = "Recording sent.";
-const FAILED_TITLE = "The recording could not be sent";
 
 test.describe("a narrated Recording whose upload was cut by a page load", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
-
   // Presses "Send" with the upload held, and waits until it has left.
   async function sendHeld(page: Page, api: WidgetApiStub, note: string) {
     await stopWithNote(page, note);
@@ -481,9 +412,7 @@ test.describe("a narrated Recording whose upload was cut by a page load", () => 
     expect(api.narratedRecordings()[1]?.data.comment).toBe(
       "Cut by the reload.",
     );
-    expect(
-      await page.evaluate(() => document.activeElement === document.body),
-    ).toBe(true);
+    await expectFocusOnPage(page);
     // Announced as a status, since the focus stays on the page.
     await expect(
       page.getByRole("status").filter({ hasText: SEND_RESUMED_TITLE }),
@@ -534,9 +463,7 @@ test.describe("a narrated Recording whose upload was cut by a page load", () => 
     const failed = page.getByRole("dialog", { name: FAILED_TITLE });
     await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
     await expect(failed.getByRole("button", { name: "Discard" })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.activeElement === document.body),
-    ).toBe(true);
+    await expectFocusOnPage(page);
     await page.waitForLoadState("networkidle");
     expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(2);
     expect(await holdsNarratedRecording(page)).toBe(true);
@@ -561,14 +488,6 @@ test.describe("a narrated Recording whose upload was cut by a page load", () => 
 
     api.answerNarratedRecording("plan-refused");
     await page.reload();
-    const refused = page.getByRole("dialog", { name: FAILED_TITLE });
-    await expect(
-      refused.getByText("This site can no longer receive recordings."),
-    ).toBeVisible();
-    await expect(refused.getByRole("button")).toHaveCount(1);
-    await expect(
-      refused.getByRole("button", { name: "Discard" }),
-    ).toBeVisible();
-    await expect.poll(() => holdsNarratedRecording(page)).toBe(false);
+    await expectPlanRefusedCard(page);
   });
 });

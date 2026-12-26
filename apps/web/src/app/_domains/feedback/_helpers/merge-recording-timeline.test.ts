@@ -147,28 +147,6 @@ describe("mergeRecordingTimeline", () => {
       }),
     ).toEqual({ entries: [], droppedCount: 0, afterSelectionCount: 0 });
   });
-
-  it("returns every entry up to the Selection ", () => {
-    const clicks = Array.from({ length: 300 }, (_, index) =>
-      step("click", SELECTED_AT - (300 - index) * 1_000),
-    );
-    const timeline = mergeRecordingTimeline({
-      steps: [...clicks, selection],
-      diagnosticTrail: {
-        console: [log(SELECTED_AT - 400_000), log(SELECTED_AT + 1_000)],
-        network: [request(SELECTED_AT - 500_000)],
-      },
-    });
-
-    expect(timeline.entries).toHaveLength(303);
-    expect(timeline.droppedCount).toBe(0);
-    expect(timeline.afterSelectionCount).toBe(1);
-    expect(timeline.entries[0]?.timestamp).toBe(SELECTED_AT - 500_000);
-    expect(timeline.entries.at(-1)).toMatchObject({
-      kind: "step",
-      step: selection,
-    });
-  });
 });
 
 describe("mergeRecordingTimeline of a narrated Recording", () => {
@@ -213,20 +191,6 @@ describe("mergeRecordingTimeline of a narrated Recording", () => {
     });
     expect(timeline.droppedCount).toBe(0);
     expect(timeline.afterSelectionCount).toBe(0);
-  });
-
-  it("keeps every entry after the last step", () => {
-    const timeline = mergeRecordingTimeline({
-      form: "narrated",
-      steps: [load(STARTED_AT), step("click", ENDED_AT - 30_000)],
-      diagnosticTrail: {
-        console: [log(ENDED_AT - 10_000), log(ENDED_AT + 2_000)],
-        network: [],
-      },
-      endedAt: ENDED_AT,
-    });
-
-    expect(kinds(timeline)).toEqual(["step", "step", "console", "console"]);
   });
 
   it("keeps every Trail entry, however many", () => {

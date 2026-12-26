@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import {
   ALL_FORMATS,
   BufferSource,
@@ -11,35 +8,11 @@ import {
 } from "mediabunny";
 import { describe, expect, it } from "vitest";
 
+import { readAudioFixture } from "./audio-segments-test-doubles";
 import {
   remuxAudioSegments,
   UnreadableAudioError,
-  type AudioSegmentFile,
 } from "./remux-audio-segments";
-
-// Recorded by hand for #566: two segments per browser, one full page load
-// between them.
-const FIXTURES = path.join(
-  import.meta.dirname,
-  "remux-audio-segments.fixtures",
-);
-
-type FixtureManifest = {
-  segments: { file: string; startedAt: number }[];
-  remuxedSeconds: number;
-};
-
-function readFixture(name: string) {
-  const directory = path.join(FIXTURES, name);
-  const manifest = JSON.parse(
-    readFileSync(path.join(directory, "segments.json"), "utf8"),
-  ) as FixtureManifest;
-  const segments: AudioSegmentFile[] = manifest.segments.map((segment) => ({
-    bytes: new Uint8Array(readFileSync(path.join(directory, segment.file))),
-    startedAt: segment.startedAt,
-  }));
-  return { manifest, segments };
-}
 
 // The duration of one file on its own, as the library reads it back.
 async function readDurationMs(bytes: Uint8Array) {
@@ -107,7 +80,7 @@ describe("remuxAudioSegments", () => {
     "$fixture",
     ({ fixture, format, codec, contentType }) => {
       it("gives one file in the expected container and codec, read back by the library", async () => {
-        const { segments } = readFixture(fixture);
+        const { segments } = readAudioFixture(fixture);
 
         const remuxed = await remuxAudioSegments(segments);
         const read = await readBack(remuxed.bytes);
@@ -118,7 +91,7 @@ describe("remuxAudioSegments", () => {
       });
 
       it("carries a duration equal to the sum of its parts", async () => {
-        const { manifest, segments } = readFixture(fixture);
+        const { manifest, segments } = readAudioFixture(fixture);
         const partsMs = await Promise.all(
           segments.map((segment) => readDurationMs(segment.bytes)),
         );
@@ -141,7 +114,7 @@ describe("remuxAudioSegments", () => {
       });
 
       it("maps each part to its offset in the file and its start on the Recording's clock", async () => {
-        const { segments } = readFixture(fixture);
+        const { segments } = readAudioFixture(fixture);
         const firstMs = await readDurationMs(segments[0]!.bytes);
 
         const { audioMap, durationMs } = await remuxAudioSegments(segments);
@@ -167,7 +140,7 @@ describe("remuxAudioSegments", () => {
       });
 
       it("keeps the packet timestamps strictly increasing across the seam", async () => {
-        const { segments } = readFixture(fixture);
+        const { segments } = readAudioFixture(fixture);
 
         const remuxed = await remuxAudioSegments(segments);
         const { timestamps } = await readBack(remuxed.bytes);
@@ -178,7 +151,7 @@ describe("remuxAudioSegments", () => {
       });
 
       it("sets the duration of a single segment", async () => {
-        const { segments } = readFixture(fixture);
+        const { segments } = readAudioFixture(fixture);
         const expectedMs = await readDurationMs(segments[0]!.bytes);
 
         const remuxed = await remuxAudioSegments([segments[0]!]);
@@ -202,7 +175,7 @@ describe("remuxAudioSegments", () => {
   );
 
   it("refuses a truncated file with the unreadable failure", async () => {
-    const { segments } = readFixture("safari-mp4");
+    const { segments } = readAudioFixture("safari-mp4");
     const truncated = {
       ...segments[0]!,
       bytes: segments[0]!.bytes.slice(0, 200),
@@ -222,8 +195,8 @@ describe("remuxAudioSegments", () => {
   });
 
   it("refuses segments whose codec changes with the unreadable failure", async () => {
-    const opus = readFixture("chromium-webm").segments[0]!;
-    const aac = readFixture("safari-mp4").segments[1]!;
+    const opus = readAudioFixture("chromium-webm").segments[0]!;
+    const aac = readAudioFixture("safari-mp4").segments[1]!;
 
     await expect(remuxAudioSegments([opus, aac])).rejects.toBeInstanceOf(
       UnreadableAudioError,

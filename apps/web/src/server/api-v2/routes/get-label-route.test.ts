@@ -1,27 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Request,
   fakeLabelTable,
   labelRow,
   labelRows,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
@@ -55,7 +46,7 @@ describe("GET /api/v2/labels/{id}", () => {
   });
 
   it("reads it for a token restricted to some Projects", async () => {
-    seedToken(["feedbacks:read"], [PROJECT_ID]);
+    seedApiTokenScopes(["feedbacks:read"], [PROJECT_ID]);
 
     expect((await get("label_bug")).status).toBe(200);
   });
@@ -72,7 +63,7 @@ describe("GET /api/v2/labels/{id}", () => {
   });
 
   it("answers 403 insufficient_scope without feedbacks:read", async () => {
-    seedToken(["projects:read"]);
+    seedApiTokenScopes(["projects:read"]);
 
     const response = await get("label_bug");
 

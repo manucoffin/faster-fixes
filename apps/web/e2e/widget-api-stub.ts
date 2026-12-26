@@ -12,6 +12,7 @@ import { routeOfferedFiles } from "./offered-files";
 import { routeRecorderFile } from "./recorder-file";
 import {
   NARRATED_RECORDING_PATH,
+  RECORDING_PATH,
   readUploadedAttachment,
   readUploadedNarratedRecording,
 } from "./recording-upload";
@@ -26,7 +27,7 @@ export const VISITOR_PATH = "/api/v1/widget/visitor";
 const REPLIES_PATH = /^\/api\/v1\/feedback\/([^/]+)\/replies$/;
 
 // Answered like the real route: the narrated Recording offered, five minutes at most.
-const ENABLED_CONFIG: WidgetConfig = {
+export const ENABLED_CONFIG: WidgetConfig = {
   enabled: true,
   branding: false,
   narratedRecordingOffered: true,
@@ -111,13 +112,20 @@ function corsHeaders(request: Request): Record<string, string> {
   };
 }
 
-function json(route: Route, status: number, body: unknown) {
+export function json(route: Route, status: number, body: unknown) {
   return route.fulfill({
     status,
     headers: corsHeaders(route.request()),
     contentType: "application/json",
     body: JSON.stringify(body),
   });
+}
+
+/** Answers the session request the app's auth client sends on load. */
+export function stubSession(page: Page) {
+  return page.route("**/api/auth/get-session", (route) =>
+    route.fulfill({ contentType: "application/json", body: "null" }),
+  );
 }
 
 // The create request is multipart with the payload JSON in a `data` field.
@@ -262,10 +270,7 @@ export async function stubWidgetApi(
       });
     }
 
-    if (
-      /^\/api\/v1\/feedback\/[^/]+\/recording$/.test(pathname) &&
-      method === "PUT"
-    ) {
+    if (RECORDING_PATH.test(pathname) && method === "PUT") {
       if (recording === "refused") {
         return json(route, 409, { error: "Recording already attached" });
       }

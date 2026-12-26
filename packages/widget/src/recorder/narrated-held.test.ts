@@ -4,23 +4,16 @@ import { describe, expect, it } from "vitest";
 import { readHeldNarrated } from "./narrated-held.js";
 import { openNarratedStore } from "./narrated-store.js";
 import type { NarratedStore } from "./narrated-store.js";
+import { memoryStorage } from "./storage-test-doubles.js";
 
 const STARTED_AT = 1_800_000_000_000;
 
-// The tab's own storage, as it survives a page load.
-function tabStorage(): Storage {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => items.delete(key),
-    setItem: (key, value) => items.set(key, value),
-  };
-}
+const recordingOne = {
+  recordingId: "recording-1",
+  pageUrl: "https://customer.example/checkout",
+  startedAt: STARTED_AT,
+  maxDurationSeconds: 300,
+};
 
 // The browser's Web Locks for one origin, shared by its pages, each with a
 // `LockManager` of its own. A page that goes away frees what it held, as the
@@ -116,12 +109,7 @@ async function leftByAnEarlierPage(
 ) {
   const indexedDB = new IDBFactory();
   const writer = await open(indexedDB, sessionStorage);
-  await writer.begin({
-    recordingId: "recording-1",
-    pageUrl: "https://customer.example/checkout",
-    startedAt: STARTED_AT,
-    maxDurationSeconds: 300,
-  });
+  await writer.begin(recordingOne);
   await writer.appendEvents([{ type: 2, timestamp: STARTED_AT + 1 }]);
   await write(writer);
   writer.close();
@@ -224,7 +212,7 @@ describe("readHeldNarrated", () => {
           durationMs: 18_000,
           bytes: new Uint8Array([1, 2, 3]),
         });
-      }, tabStorage());
+      }, memoryStorage());
     }
 
     it("stops at the last instant captured once the maximum has passed", async () => {
@@ -257,14 +245,9 @@ describe("readHeldNarrated", () => {
 
     it("is offered as stopped by itself again at a later load", async () => {
       const indexedDB = new IDBFactory();
-      const sessionStorage = tabStorage();
+      const sessionStorage = memoryStorage();
       const writer = await open(indexedDB, sessionStorage);
-      await writer.begin({
-        recordingId: "recording-1",
-        pageUrl: "https://customer.example/checkout",
-        startedAt: STARTED_AT,
-        maxDurationSeconds: 300,
-      });
+      await writer.begin(recordingOne);
       await writer.appendEvents([{ type: 2, timestamp: STARTED_AT + 1 }]);
       writer.close();
       await readHeldNarrated(await open(indexedDB, sessionStorage), now, true);
@@ -289,18 +272,11 @@ describe("readHeldNarrated", () => {
 });
 
 describe("readHeldNarrated in another tab", () => {
-  const recordingOne = {
-    recordingId: "recording-1",
-    pageUrl: "https://customer.example/checkout",
-    startedAt: STARTED_AT,
-    maxDurationSeconds: 300,
-  };
-
   // A page that begins a Recording and keeps living, in a tab of its own.
   async function recordingPage(
     indexedDB: IDBFactory,
     origin: ReturnType<typeof originLocks>,
-    sessionStorage: Storage = tabStorage(),
+    sessionStorage: Storage = memoryStorage(),
   ) {
     const page = origin.forPage();
     const writer = await open(indexedDB, sessionStorage, page.locks);
@@ -341,7 +317,7 @@ describe("readHeldNarrated in another tab", () => {
   it("resumes in the tab that was recording once its previous page lets go", async () => {
     const indexedDB = new IDBFactory();
     const origin = originLocks();
-    const sessionStorage = tabStorage();
+    const sessionStorage = memoryStorage();
     const previous = await recordingPage(indexedDB, origin, sessionStorage);
     // The previous page unloads a moment after the next one asks.
     setTimeout(() => previous.gone(), 50);
@@ -402,7 +378,6 @@ describe("readHeldNarrated in another tab", () => {
   });
 
   it("lets another tab take a Recording it does not act on", async () => {
-    const indexedDB = new IDBFactory();
     const origin = originLocks();
     const unreadable = await open(
       new IDBFactory(),
@@ -414,6 +389,5 @@ describe("readHeldNarrated in another tab", () => {
     await readHeldNarrated(unreadable, now, false);
 
     expect(origin.isHeld()).toBe(false);
-    void indexedDB;
   });
 });

@@ -104,12 +104,9 @@ function describeTokens(utility, tokens) {
 }
 
 /**
- * Every string literal and template chunk is tokenised on whitespace, not only
- * the ones reachable from a `className` attribute or a class helper call: a
- * ternary branch, a constant map of status classes and a `cva` variant value
- * are class strings the attribute-shaped scan never saw. A palette class is
- * specific enough that a string which is not a class string does not match one
- * by accident.
+ * Every string literal and template chunk is scanned: a ternary branch, a map
+ * of status classes and a `cva` variant hold class strings too. A palette class
+ * is specific enough that other strings do not match one by accident.
  */
 export const noRawTailwindColorsRule = {
   meta: {

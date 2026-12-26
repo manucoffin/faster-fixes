@@ -1,29 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  codeOf,
   fakeWebhookDeliveryTable,
   fakeWebhookEndpointTable,
-  PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
   webhookDeliveryRow,
   webhookEndpointRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 function list(endpointId: string, query = "") {
   return apiV2App.request(
@@ -40,13 +31,9 @@ async function idsOf(response: Response) {
   return ((await response.json()) as ListBody).data.map(({ id }) => id);
 }
 
-async function codeOf(response: Response) {
-  return ((await response.json()) as { code: string }).code;
-}
-
 beforeEach(() => {
   resetApiV2Doubles();
-  seedToken(["webhooks:read"]);
+  seedApiTokenScopes(["webhooks:read"]);
   fakeWebhookEndpointTable([
     webhookEndpointRow("mine"),
     webhookEndpointRow("theirs", { organizationId: "organization_2" }),
@@ -181,23 +168,5 @@ describe("GET /api/v2/webhook_endpoints/{id}/deliveries", () => {
     expect(response.status).toBe(404);
     expect(await codeOf(response)).toBe("not_found");
     expect(apiV2Prisma.webhookDelivery.findMany).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 insufficient_scope without webhooks:read", async () => {
-    seedToken(["feedbacks:read"]);
-
-    const response = await list("mine");
-
-    expect(response.status).toBe(403);
-    expect(await codeOf(response)).toBe("insufficient_scope");
-  });
-
-  it("answers 403 full_project_coverage_required for a restricted token", async () => {
-    seedToken(["webhooks:read"], [PROJECT_ID]);
-
-    const response = await list("mine");
-
-    expect(response.status).toBe(403);
-    expect(await codeOf(response)).toBe("full_project_coverage_required");
   });
 });

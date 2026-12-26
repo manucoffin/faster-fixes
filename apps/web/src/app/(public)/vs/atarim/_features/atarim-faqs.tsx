@@ -5,12 +5,10 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
-import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { VsFaqAnswer, type VsFaqItem } from "../../_features/vs-faq-section";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
@@ -19,16 +17,7 @@ const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const { pro } = COMPETITOR_PRICES.atarim.plans;
 const atarimProMonthly = formatPrice(pro);
-const atarimProYearly = formatAmount(pro.billedYearlyAmount, pro.currency);
-
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return <Link href={href}>{children}</Link>;
-}
+const atarimProYearly = formatBilledYearly(pro);
 
 const freeAnswer = `Yes. The free plan covers ${freePlan.projects} project, ${freePlan.feedbacks} Feedback items and ${freePlan.seats} member, and self-hosting costs $0.`;
 const selfHostAnswer =
@@ -51,7 +40,7 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: freeAnswer,
     content: (
       <VsFaqAnswer>
-        {freeAnswer} See <DocLink href={"/pricing" as Route}>pricing</DocLink>.
+        {freeAnswer} See <Link href="/pricing">pricing</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -61,10 +50,7 @@ export const atarimFaqs: VsFaqItem[] = [
     content: (
       <VsFaqAnswer>
         {selfHostAnswer} See the{" "}
-        <DocLink href={"/docs/self-hosting" as Route}>
-          self-hosting guide
-        </DocLink>
-        .
+        <Link href="/docs/self-hosting">self-hosting guide</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -74,9 +60,7 @@ export const atarimFaqs: VsFaqItem[] = [
     content: (
       <VsFaqAnswer>
         {wordpressAnswer} See the{" "}
-        <DocLink href={"/docs/widget/install/script-embed" as Route}>
-          script embed guide
-        </DocLink>
+        <Link href="/docs/widget/install/script-embed">script embed guide</Link>
         .
       </VsFaqAnswer>
     ),
@@ -86,8 +70,7 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: mcpAnswer,
     content: (
       <VsFaqAnswer>
-        {mcpAnswer} See{" "}
-        <DocLink href={"/docs/mcp/setup" as Route}>MCP setup</DocLink>.
+        {mcpAnswer} See <Link href="/docs/mcp/setup">MCP setup</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -96,19 +79,12 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: stacksAnswer,
     content: (
       <VsFaqAnswer>
-        Yes. Packages cover{" "}
-        <DocLink href={"/docs/widget/install/react" as Route}>React</DocLink>,{" "}
-        <DocLink href={"/docs/widget/install/vue" as Route}>Vue</DocLink>,{" "}
-        <DocLink href={"/docs/widget/install/angular" as Route}>
-          Angular
-        </DocLink>{" "}
-        and{" "}
-        <DocLink href={"/docs/widget/install/svelte" as Route}>Svelte</DocLink>,
-        and the{" "}
-        <DocLink href={"/docs/widget/install/script-embed" as Route}>
-          script tag
-        </DocLink>{" "}
-        covers everything else.
+        Yes. Packages cover <Link href="/docs/widget/install/react">React</Link>
+        , <Link href="/docs/widget/install/vue">Vue</Link>,{" "}
+        <Link href="/docs/widget/install/angular">Angular</Link> and{" "}
+        <Link href="/docs/widget/install/svelte">Svelte</Link>, and the{" "}
+        <Link href="/docs/widget/install/script-embed">script tag</Link> covers
+        everything else.
       </VsFaqAnswer>
     ),
   },
@@ -117,15 +93,12 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: trackersAnswer,
     content: (
       <VsFaqAnswer>
-        <DocLink href={"/integrations/github" as Route}>GitHub</DocLink>,{" "}
-        <DocLink href={"/integrations/linear" as Route}>Linear</DocLink>,{" "}
-        <DocLink href={"/integrations/jira" as Route}>Jira</DocLink> and{" "}
-        <DocLink href={"/integrations/trello" as Route}>Trello</DocLink>,
-        two-way, plus{" "}
-        <DocLink href={"/integrations/slack" as Route}>
-          Slack notifications
-        </DocLink>
-        . Atarim lists more, including Asana, ClickUp, Basecamp and Monday.com.
+        <Link href="/integrations/github">GitHub</Link>,{" "}
+        <Link href="/integrations/linear">Linear</Link>,{" "}
+        <Link href="/integrations/jira">Jira</Link> and{" "}
+        <Link href="/integrations/trello">Trello</Link>, two-way, plus{" "}
+        <Link href="/integrations/slack">Slack notifications</Link>. Atarim
+        lists more, including Asana, ClickUp, Basecamp and Monday.com.
       </VsFaqAnswer>
     ),
   },
@@ -134,7 +107,7 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: seatsAnswer,
     content: (
       <VsFaqAnswer>
-        {seatsAnswer} See <DocLink href={"/pricing" as Route}>pricing</DocLink>.
+        {seatsAnswer} See <Link href="/pricing">pricing</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -143,8 +116,7 @@ export const atarimFaqs: VsFaqItem[] = [
     answer: openSourceAnswer,
     content: (
       <VsFaqAnswer>
-        {openSourceAnswer} See{" "}
-        <DocLink href={"/open-source" as Route}>open source</DocLink>.
+        {openSourceAnswer} See <Link href="/open-source">open source</Link>.
       </VsFaqAnswer>
     ),
   },

@@ -10,8 +10,6 @@ export async function deleteAgentToken(
   }: DeleteAgentTokenInput & { userId: string },
   db: typeof prisma = prisma,
 ) {
-  // Both branches need loaded rows (the caller's membership, then the token
-  // scoped to the Organization), so they belong here.
   const membership = await db.member.findFirst({
     where: {
       organizationId,

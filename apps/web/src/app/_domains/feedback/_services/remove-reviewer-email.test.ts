@@ -8,51 +8,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReviewerEmailCard } from "../_helpers/reviewer-email-card";
 import { confirmReviewerEmail } from "./confirm-reviewer-email";
 import { removeReviewerEmail } from "./remove-reviewer-email";
+import {
+  fakeReviewerDb,
+  type StoredReviewer,
+  storedReviewer,
+} from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof removeReviewerEmail>[1]>["db"]
 >;
 
-type StoredReviewer = {
-  id: string;
-  isActive: boolean;
-  email: string | null;
-  pendingEmail: string | null;
-  pendingEmailRequestedAt: Date | null;
-  emailConfirmedAt: Date | null;
-  stoppedEmailFingerprints: string[];
-};
-
 const NOW = new Date("2026-12-18T10:00:00Z");
 const CONFIRMED_AT = new Date("2026-12-01T10:00:00Z");
 
 function fakeWorld(initial: Partial<StoredReviewer> = {}) {
-  const row: StoredReviewer = {
-    id: "reviewer_1",
-    isActive: true,
+  const row = storedReviewer({
     email: "marie@example.com",
-    pendingEmail: null,
-    pendingEmailRequestedAt: null,
     emailConfirmedAt: CONFIRMED_AT,
-    stoppedEmailFingerprints: [],
     ...initial,
-  };
-  const apply = ({ data }: { data: Partial<StoredReviewer> }) => {
-    Object.assign(row, data);
-  };
-  const db = {
-    reviewer: {
-      findUnique: vi.fn(() => Promise.resolve({ ...row })),
-      update: vi.fn((args: Parameters<typeof apply>[0]) => {
-        apply(args);
-        return Promise.resolve(row);
-      }),
-      updateMany: vi.fn((args: Parameters<typeof apply>[0]) => {
-        apply(args);
-        return Promise.resolve({ count: 1 });
-      }),
-    },
-  } as unknown as FakeDb;
+  });
+  const db = fakeReviewerDb<FakeDb>(row);
 
   return {
     reviewer: () => row,

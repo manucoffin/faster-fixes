@@ -1,24 +1,9 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { requireNamedPropsTypeRule } from "./require-named-props-type.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parser: tseslint.parser,
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const FILENAME = "/repo/apps/web/src/app/_domains/project/_components/card.tsx";
 
-ruleTester.run("require-named-props-type", requireNamedPropsTypeRule, {
+tsRuleTester.run("require-named-props-type", requireNamedPropsTypeRule, {
   valid: [
     {
       name: "a named props type destructured as the first parameter",

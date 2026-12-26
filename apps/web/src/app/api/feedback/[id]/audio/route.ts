@@ -14,7 +14,6 @@ import { getJoinedAudioFile } from "./_services/get-joined-audio-file";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-// GET /api/feedback/:id/audio — the joined audio file, for a Member
 export async function GET(req: Request, { params }: RouteParams) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) {

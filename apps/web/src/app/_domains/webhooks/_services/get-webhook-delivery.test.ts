@@ -5,19 +5,13 @@ import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-stor
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { getWebhookDelivery } from "./get-webhook-delivery";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 const MINUTE = 60 * 1000;
 const PAYLOAD = { id: "evt_d1", type: "feedback.created" };
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 type Fixture = NonNullable<Parameters<typeof inMemoryWebhookDeliveryStore>[0]>;
 type FixtureDelivery = NonNullable<Fixture["deliveries"]>[number];

@@ -6,6 +6,7 @@ import {
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeVideoUsage } from "./_video-usage-test-doubles";
 
 const storedObjects = new Map<string, number>();
 const headStorageObject = vi.fn(({ key }: { key: string }) => {
@@ -61,8 +62,6 @@ function videoRow(overrides: Partial<VideoRow> = {}): VideoRow {
   };
 }
 
-type VideoWhere = { project: { organizationId: string }; id?: { not: string } };
-
 // Applies the writes in memory, so a case asserts the rows it ends up holding.
 function fakeDb({
   videos = [videoRow()],
@@ -72,12 +71,6 @@ function fakeDb({
   membership?: { id: string } | null;
 } = {}) {
   const rows = new Map(videos.map((video) => [video.id, { ...video }]));
-  const inOrganization = (where: VideoWhere) =>
-    [...rows.values()].filter(
-      (video) =>
-        video.organizationId === where.project.organizationId &&
-        video.id !== where.id?.not,
-    );
 
   const db = {
     rows,
@@ -93,19 +86,7 @@ function fakeDb({
           },
         );
       }),
-      count: vi.fn(({ where }: { where: VideoWhere }) =>
-        Promise.resolve(inOrganization(where).length),
-      ),
-      aggregate: vi.fn(({ where }: { where: VideoWhere }) => {
-        const matching = inOrganization(where);
-        return Promise.resolve({
-          _sum: {
-            size: matching.length
-              ? matching.reduce((sum, video) => sum + video.size, 0n)
-              : null,
-          },
-        });
-      }),
+      ...fakeVideoUsage(() => [...rows.values()]),
       update: vi.fn(
         ({
           where,

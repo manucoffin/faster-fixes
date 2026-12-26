@@ -6,10 +6,6 @@ import {
   type GitHubIssueState,
 } from "../_helpers/github/status-mapping";
 import {
-  feedbackStatusFromJiraStatusCategory,
-  isJiraStatusCategoryMirroring,
-} from "../_helpers/jira/transition-mapping";
-import {
   feedbackStatusFromLinearStateType,
   isLinearStateTypeMirroring,
   type LinearStateType,
@@ -21,54 +17,17 @@ import {
   type TrelloListMapping,
 } from "../_helpers/trello/status-mapping";
 import {
+  fakeJiraAdapter,
   inMemoryStatusConvergence,
   type InMemoryIssueLink,
+  jiraReference as reference,
+  seedJiraConvergence as seed,
 } from "./_in-memory-status-convergence";
 import {
   applyObservedIssueState,
   type ObservedIssue,
   type TrackerAdapter,
 } from "./apply-observed-issue-state";
-
-const reference = {
-  tracker: "jira",
-  issueId: "10001",
-  installationId: "installation_1",
-} as const;
-
-/** A Tracker with Jira's two-state mapping and a scripted re-read. */
-function fakeJiraAdapter(
-  observed: ObservedIssue<"jira">,
-): TrackerAdapter<"jira"> {
-  return {
-    tracker: "jira",
-    readIssue: () => Promise.resolve(observed),
-    isMirroring: (state, status) =>
-      isJiraStatusCategoryMirroring(state.issueStatusCategory, status),
-    getImpliedStatus: (state) =>
-      feedbackStatusFromJiraStatusCategory(state.issueStatusCategory),
-  };
-}
-
-function seed({
-  status,
-  mirroredStatus = status,
-  issueStatusCategory,
-}: {
-  status: FeedbackStatus;
-  mirroredStatus?: FeedbackStatus | null;
-  issueStatusCategory: string;
-}) {
-  const link: InMemoryIssueLink = {
-    tracker: "jira",
-    id: "link_1",
-    feedbackId: "feedback_1",
-    mirroredStatus,
-    issueState: { issueStatusCategory },
-    reference,
-  };
-  return inMemoryStatusConvergence({ feedback_1: status }, [link]);
-}
 
 function found(issueStatusCategory: string): ObservedIssue<"jira"> {
   return { state: { issueStatusCategory } };

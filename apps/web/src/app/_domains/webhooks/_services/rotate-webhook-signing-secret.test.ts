@@ -7,30 +7,20 @@ import { describe, expect, it } from "vitest";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { SIGNING_SECRET_PREFIX } from "../_helpers/webhook-limits";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
+  cipher,
   inMemoryWebhookEndpointStore,
+  members,
   type StoredSigningSecret,
 } from "./_in-memory-webhook-endpoint-store";
 import { getWebhookEndpoint } from "./get-webhook-endpoint";
 import { getWebhookSigningSecret } from "./get-webhook-signing-secret";
 import { rotateWebhookSigningSecret } from "./rotate-webhook-signing-secret";
 
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
-
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date(Date.UTC(2026, 11, 1, 12));
 const at = (hours: number) => new Date(T0.getTime() + hours * HOUR);
-
-// Reversible and visibly not the plain value, so a test can tell both apart.
-const cipher = {
-  encrypt: (plain: string) => `encrypted:${plain}`,
-  decrypt: (payload: string) => payload.replace(/^encrypted:/, ""),
-};
 
 function setup(
   signingSecrets: StoredSigningSecret[] = [
@@ -55,18 +45,6 @@ const allowed = (hours: number) => ({
   hasWebhooksFeature: () => Promise.resolve(true),
   cipher,
   isConfigured: true,
-});
-
-const token = (
-  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
-) => ({
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId: "org_1",
-    coversEveryProject: true,
-    ...overrides,
-  },
 });
 
 describe("rotateWebhookSigningSecret", () => {

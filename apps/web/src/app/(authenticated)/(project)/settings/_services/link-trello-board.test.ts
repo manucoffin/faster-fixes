@@ -5,6 +5,7 @@ import {
   NotFoundError,
 } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeTrelloLinkDb } from "./_trello-link-test-doubles";
 
 const registerTrelloBoardWebhook = vi.fn();
 
@@ -17,42 +18,7 @@ const { linkTrelloBoard } = await import("./link-trello-board");
 
 type FakeDb = NonNullable<Parameters<typeof linkTrelloBoard>[1]>;
 
-type FakeDbState = {
-  project?: { organizationId: string } | null;
-  membership?: { id: string } | null;
-  installation?: { id: string; healthState: string } | null;
-  subscription?: { plan: string; status: string } | null;
-  existingLink?: { id: string } | null;
-  create?: ReturnType<typeof vi.fn>;
-  update?: ReturnType<typeof vi.fn>;
-  deleteLink?: ReturnType<typeof vi.fn>;
-};
-
-function fakeDb({
-  project = { organizationId: "org_1" },
-  membership = { id: "member_1" },
-  installation = { id: "installation_1", healthState: "connected" },
-  subscription = { plan: "pro", status: "active" },
-  existingLink = null,
-  create = vi.fn().mockResolvedValue({ id: "link_1" }),
-  update = vi.fn().mockResolvedValue({ id: "link_1" }),
-  deleteLink = vi.fn().mockResolvedValue({ id: "link_1" }),
-}: FakeDbState = {}) {
-  return {
-    project: { findUnique: vi.fn().mockResolvedValue(project) },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    trelloInstallation: {
-      findUnique: vi.fn().mockResolvedValue(installation),
-    },
-    subscription: { findFirst: vi.fn().mockResolvedValue(subscription) },
-    projectTrelloLink: {
-      findUnique: vi.fn().mockResolvedValue(existingLink),
-      create,
-      update,
-      delete: deleteLink,
-    },
-  } as unknown as FakeDb;
-}
+const fakeDb = fakeTrelloLinkDb<FakeDb>;
 
 const input = {
   projectId: "project_1",
@@ -184,10 +150,7 @@ describe("linkTrelloBoard", () => {
     const create = vi.fn();
 
     await expect(
-      linkTrelloBoard(
-        input,
-        fakeDb({ existingLink: { id: "link_0" }, create }),
-      ),
+      linkTrelloBoard(input, fakeDb({ link: { id: "link_0" }, create })),
     ).rejects.toThrow(
       new ConflictError(
         "This project is already linked to a Trello board. Unlink it to choose another board.",

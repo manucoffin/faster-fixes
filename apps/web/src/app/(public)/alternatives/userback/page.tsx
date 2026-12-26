@@ -5,7 +5,7 @@ import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import {
   EXCHANGE_RATE_NOTE,
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
@@ -48,7 +48,7 @@ const reasonsToLeave = [
   },
   {
     title: "Developer context starts on Business",
-    body: `Console logs, network requests and session replay start on ${userbackBusiness.name} at ${formatPrice(userbackBusiness)} a month, or ${formatAmount(userbackBusiness.billedYearlyAmount, "USD")} billed yearly. On ${userbackTeam.name}, developers reproduce the bug before they can fix it.`,
+    body: `Console logs, network requests and session replay start on ${userbackBusiness.name} at ${formatPrice(userbackBusiness)} a month, or ${formatBilledYearly(userbackBusiness)} billed yearly. On ${userbackTeam.name}, developers reproduce the bug before they can fix it.`,
   },
   {
     title: "The free plan hides feedback after 7 days",

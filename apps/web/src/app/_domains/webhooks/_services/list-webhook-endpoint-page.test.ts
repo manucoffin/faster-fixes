@@ -1,8 +1,10 @@
 import { ForbiddenError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import type {
   StoredWebhookEndpoint,
@@ -10,34 +12,17 @@ import type {
 } from "./_webhook-endpoint-store";
 import { listWebhookEndpointPage } from "./list-webhook-endpoint-page";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
+import type { WebhookManager } from "../_types/webhook-manager";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const NEWEST_FIRST: WebhookEndpointPageSort = {
   field: "createdAt",
   direction: "desc",
 };
 
-type Manager =
-  | { userId: string }
-  | {
-      apiToken: {
-        id: string;
-        name: string;
-        organizationId: string;
-        coversEveryProject: boolean;
-      };
-    };
-
 function page(
-  manager: Manager,
+  manager: WebhookManager,
   endpoints: StoredWebhookEndpoint[] = [],
   {
     sort = NEWEST_FIRST,
@@ -58,15 +43,6 @@ function page(
   );
 }
 
-const token = (organizationId = "org_1", coversEveryProject = true) => ({
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId,
-    coversEveryProject,
-  },
-});
-
 describe("listWebhookEndpointPage", () => {
   it.each([
     ["an owner", { userId: "owner_1" }],
@@ -79,7 +55,7 @@ describe("listWebhookEndpointPage", () => {
   it.each([
     ["a member", { userId: "member_1" }],
     ["an owner of another Organization", { userId: "owner_2" }],
-    ["a token of another Organization", token("org_2")],
+    ["a token of another Organization", token({ organizationId: "org_2" })],
   ])("refuses %s", async (_, manager) => {
     await expect(page(manager)).rejects.toThrow(
       new ForbiddenError("Access denied."),
@@ -87,9 +63,9 @@ describe("listWebhookEndpointPage", () => {
   });
 
   it("refuses a token restricted to some Projects", async () => {
-    await expect(page(token("org_1", false))).rejects.toBeInstanceOf(
-      WebhooksCoverageRequiredError,
-    );
+    await expect(
+      page(token({ coversEveryProject: false })),
+    ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
   });
 
   it("lists the Organization's endpoints only, Disabled ones included", async () => {

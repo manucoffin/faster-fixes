@@ -12,6 +12,7 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import { SELF_HOSTED_ROW } from "../../_features/vs-comparison-rows";
 import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
@@ -48,13 +49,7 @@ const rows: VsComparisonRow[] = [
     label: "License",
     cells: ["Open source · AGPL-3.0 app, MIT widget", "Proprietary"],
   },
-  {
-    label: "Self-hostable",
-    cells: [
-      { type: "yes", note: "Next.js, Postgres, Inngest, R2/S3" },
-      { type: "no", note: "Cloud-only" },
-    ],
-  },
+  SELF_HOSTED_ROW,
   {
     label: "Pricing model",
     cells: [

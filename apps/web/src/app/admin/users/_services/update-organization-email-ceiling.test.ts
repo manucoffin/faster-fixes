@@ -2,7 +2,8 @@ import {
   NotFoundError,
   PreconditionFailedError,
 } from "@/server/errors/domain-errors";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { describe, expect, it, vi } from "vitest";
 import { getEmailCeiling } from "@/server/auth/subscription";
 import { updateOrganizationEmailCeiling } from "./update-organization-email-ceiling";
 
@@ -48,15 +49,7 @@ function fakeWorld({
 }
 
 describe("updateOrganizationEmailCeiling", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
+  registerCloudClock(NOW);
 
   it("replaces the Plan's level at once, upward", async () => {
     const { db } = fakeWorld({ emailsSent: 100 });

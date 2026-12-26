@@ -1,6 +1,5 @@
 import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
@@ -32,11 +31,9 @@ export function NarratedRecordingTranscript() {
                 <p>
                   When the client wrote no note, the first sentence becomes the
                   title of the report. That sentence is all a{" "}
-                  <Link href={"/integrations/github" as Route}>
-                    GitHub issue
-                  </Link>{" "}
-                  or a Slack message receives: the audio and the full transcript
-                  stay in Faster Fixes.
+                  <Link href="/integrations/github">GitHub issue</Link> or a
+                  Slack message receives: the audio and the full transcript stay
+                  in Faster Fixes.
                 </p>
               </SectionBody>
             </div>
@@ -63,7 +60,7 @@ export function NarratedRecordingTranscript() {
               </SectionBody>
 
               <Button asChild className="mt-8">
-                <Link href={"/integrations/mcp" as Route}>
+                <Link href="/integrations/mcp">
                   Set up the MCP server
                   <ArrowRightIcon />
                 </Link>

@@ -2,6 +2,7 @@ import { SITE_META_DESCRIPTION, SITE_NAME } from "@/app/_constants/seo";
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { getAppUrl } from "@/utils/url/get-app-url";
 import type { SoftwareApplication, WithContext } from "schema-dts";
+import { JsonLd } from "@/app/_components/seo/json-ld";
 
 export function SoftwareApplicationSchema() {
   const appUrl = getAppUrl();
@@ -18,28 +19,16 @@ export function SoftwareApplicationSchema() {
     operatingSystem: "Web",
     inLanguage: "en-US",
     offers: [
-      {
-        "@type": "Offer",
-        name: SubscriptionPlanName.Free,
-        price: PLAN_PRICES[SubscriptionPlanName.Free],
-        priceCurrency: "USD",
-        url: `${appUrl}/pricing`,
-      },
-      {
-        "@type": "Offer",
-        name: SubscriptionPlanName.Pro,
-        price: PLAN_PRICES[SubscriptionPlanName.Pro],
-        priceCurrency: "USD",
-        url: `${appUrl}/pricing`,
-      },
-      {
-        "@type": "Offer",
-        name: SubscriptionPlanName.Agency,
-        price: PLAN_PRICES[SubscriptionPlanName.Agency],
-        priceCurrency: "USD",
-        url: `${appUrl}/pricing`,
-      },
-    ],
+      SubscriptionPlanName.Free,
+      SubscriptionPlanName.Pro,
+      SubscriptionPlanName.Agency,
+    ].map((name) => ({
+      "@type": "Offer",
+      name,
+      price: PLAN_PRICES[name],
+      priceCurrency: "USD",
+      url: `${appUrl}/pricing`,
+    })),
     publisher: {
       "@id": `${appUrl}#organization`,
     },
@@ -54,10 +43,5 @@ export function SoftwareApplicationSchema() {
     ],
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

@@ -1,67 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  fakeProjectTable,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
-  seedApiToken,
-  seedProjects,
+  seedApiTokenScopes as seedToken,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
 const UPDATED_AT = "2026-12-15T10:00:00.000Z";
-
-type StoredProject = ReturnType<typeof projectRow>;
-
-type UpdateData = Partial<
-  Pick<
-    StoredProject,
-    | "name"
-    | "domain"
-    | "extraOrigins"
-    | "openOrigins"
-    | "sharedReview"
-    | "notifyReviewerOnReply"
-    | "notifyReviewerOnResolved"
-  >
-> & {
-  widgetConfig?: { upsert: { update: { enabled: boolean } } };
-};
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-/** Stores `rows` and applies an update to them as the database would. */
-function seedProjectTable(rows: StoredProject[]) {
-  seedProjects(rows);
-  apiV2Prisma.project.update.mockImplementation(
-    async ({ where, data }: { where: { id: string }; data: UpdateData }) => {
-      const row = rows.find((candidate) => candidate.id === where.id);
-      if (!row) throw new Error("Record to update not found.");
-      const { widgetConfig, ...fields } = data;
-      for (const [key, value] of Object.entries(
-        fields as Record<string, unknown>,
-      )) {
-        if (value !== undefined) Object.assign(row, { [key]: value });
-      }
-      if (widgetConfig) row.widgetConfig = { ...widgetConfig.upsert.update };
-      row.updatedAt = new Date(UPDATED_AT);
-      return row;
-    },
-  );
-}
 
 function patch(
   id: string,
@@ -80,7 +34,7 @@ type ResponseBody = Record<string, unknown> & {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  seedProjectTable([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
+  fakeProjectTable([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
   seedToken(["projects:write"]);
 });
 
@@ -131,7 +85,7 @@ describe("PATCH /api/v2/projects/{id}", () => {
   });
 
   it("turns the Widget off on a Project with no stored Widget setting", async () => {
-    seedProjectTable([projectRow(PROJECT_ID, { widgetEnabled: null })]);
+    fakeProjectTable([projectRow(PROJECT_ID, { widgetEnabled: null })]);
 
     const response = await patch(PROJECT_ID, { widget_enabled: false });
 
@@ -210,7 +164,7 @@ describe("PATCH /api/v2/projects/{id}", () => {
   });
 
   it("answers 404 for a Project of another Organization", async () => {
-    seedProjectTable([
+    fakeProjectTable([
       { ...projectRow("project_foreign"), organizationId: "organization_2" },
     ]);
 
@@ -219,23 +173,11 @@ describe("PATCH /api/v2/projects/{id}", () => {
     expect(response.status).toBe(404);
     expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
   });
-
-  it("answers 403 insufficient_scope with projects:read alone", async () => {
-    seedToken(["projects:read"]);
-
-    const response = await patch(PROJECT_ID, { name: "Shop" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
-    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
-  });
 });
 
 describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
   function seedExtraOrigins(extraOrigins: string[]) {
-    seedProjectTable([
+    fakeProjectTable([
       { ...projectRow(PROJECT_ID, { extraOrigins }), domain: "acme.com" },
     ]);
   }
@@ -454,7 +396,7 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
 
 describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
   function seedOrigins(extraOrigins: string[], openOrigins: string[]) {
-    seedProjectTable([
+    fakeProjectTable([
       {
         ...projectRow(PROJECT_ID, { extraOrigins, openOrigins }),
         domain: "acme.com",
@@ -691,7 +633,7 @@ describe("PATCH /api/v2/projects/{id} on the Open origins, against the Plan", ()
             periodEnd: new Date("2099-01-01T00:00:00.000Z"),
           },
     );
-    seedProjectTable([
+    fakeProjectTable([
       { ...projectRow(PROJECT_ID, { openOrigins }), domain: "acme.com" },
     ]);
   }

@@ -19,6 +19,7 @@ import {
   reviewRouteParams,
   reviewUrl,
   SHARE_LINK_SECRET,
+  storedReviewer,
 } from "../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -54,10 +55,6 @@ function askForLink(
     }),
     reviewRouteParams({}, secret),
   );
-}
-
-function storedReviewer() {
-  return reviewApiTables.reviewers.find((row) => row.id === REVIEWER_ID);
 }
 
 describe("POST /api/v1/review/:secret/email", () => {

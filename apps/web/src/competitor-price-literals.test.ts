@@ -1,8 +1,9 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
+
+import { filesIn, relative, sourceDir } from "./source-files-test-helper";
 
 // Competitor prices copied by hand into the marketing pages drifted apart:
 // one page said Usersnap Growth was $159, another €129. The pages now read
@@ -10,7 +11,6 @@ import { describe, expect, it } from "vitest";
 // written as a literal in a public page is the bug. MDX cannot import a
 // constant, so the blog keeps its literals and is not scanned.
 
-const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const publicRoutesDir = path.join(sourceDir, "app/(public)");
 const registryFile = "app/(public)/_helpers/competitor-prices.ts";
 // The registry and its formatters, whose docs show sample amounts, and the
@@ -61,20 +61,6 @@ function priceLiteralsIn(file: string, source: string): PriceLiteral[] {
     }));
 }
 
-function filesIn(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return filesIn(entryPath);
-    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
-      ? [entryPath]
-      : [];
-  });
-}
-
-function relative(file: string) {
-  return path.relative(sourceDir, file).replace(/\\/g, "/");
-}
-
 describe("priceLiteralsIn", () => {
   it("names a dollar or euro amount written as a literal", () => {
     const found = priceLiteralsIn(
@@ -106,7 +92,9 @@ describe("priceLiteralsIn", () => {
 });
 
 describe("the public pages", () => {
-  const files = filesIn(publicRoutesDir);
+  const files = filesIn(publicRoutesDir, ".ts", ".tsx").filter(
+    (file) => !/\.test\.tsx?$/.test(file),
+  );
 
   // Without this, a scan that walked nothing would satisfy the assertion below.
   it("finds the comparison pages and the registry", () => {

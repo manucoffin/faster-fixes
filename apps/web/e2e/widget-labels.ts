@@ -115,7 +115,6 @@ export const FUNCTION_LABEL_PREFIXES: Record<FunctionLabelKey, string> = {
   replyTime: "Écrit : ",
   openAttachmentImage: "Ouvrir : ",
 };
-const prefix = FUNCTION_LABEL_PREFIXES;
 
 /**
  * Sets `window.__ffE2eOptions` to `{ labels }` with every override above, before
@@ -225,7 +224,7 @@ export async function expectLabelsEverywhere(page: Page) {
     .getByRole("button", { name: LABEL_OVERRIDES.submitButton })
     .click();
   const pin = page.getByRole("button", {
-    name: `${prefix.pinAriaLabel}Titre mal aligné`,
+    name: `${FUNCTION_LABEL_PREFIXES.pinAriaLabel}Titre mal aligné`,
   });
   await expect(pin).toBeVisible();
   await expectNoDefaultLabel(page);

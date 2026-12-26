@@ -79,17 +79,17 @@ const PRO: SubscriptionRow = {
   createdAt: new Date("2026-06-03T08:00:00.000Z"),
 };
 
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
 describe("getEmailCeiling", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
-
   it("counts the free Plan's emails of the calendar month against 100", async () => {
     const { db } = fakeWorld({
       units: [
@@ -221,16 +221,6 @@ describe("getEmailCeiling", () => {
 });
 
 describe("recordEmailCeilingUnit", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
-
   it("raises the use of the current period and of no other", async () => {
     const { db } = fakeWorld({ subscription: PRO });
 

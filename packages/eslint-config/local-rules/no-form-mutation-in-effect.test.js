@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noFormMutationInEffectRule } from "./no-form-mutation-in-effect.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const FEATURE =
   "/repo/apps/web/src/app/_domains/project/_features/edit-project-form.client.tsx";
@@ -28,7 +13,7 @@ ${body}
 }
 `;
 
-ruleTester.run("no-form-mutation-in-effect", noFormMutationInEffectRule, {
+tsRuleTester.run("no-form-mutation-in-effect", noFormMutationInEffectRule, {
   valid: [
     {
       name: "the form following its source through `values`",

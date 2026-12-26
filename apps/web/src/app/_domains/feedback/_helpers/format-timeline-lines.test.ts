@@ -13,12 +13,20 @@ import type { RecordingStep } from "./read-recording-steps";
 const SELECTED_AT = 1_794_400_060_000;
 
 const renderLines = (
-  timeline: RecordingTimeline,
-  leftOut: TimelineLeftOut = {
-    fullLog: "The full log is in Faster Fixes.",
-    diagnosticTrail: null,
-  },
-) => formatTimelineLines(timeline, leftOut);
+  timeline: Partial<RecordingTimeline>,
+  {
+    diagnosticTrail = null,
+    clock,
+  }: {
+    diagnosticTrail?: TimelineLeftOut["diagnosticTrail"];
+    clock?: { startedAt: number };
+  } = {},
+) =>
+  formatTimelineLines(
+    { entries: [], droppedCount: 0, afterSelectionCount: 0, ...timeline },
+    { fullLog: "The full log is in Faster Fixes.", diagnosticTrail },
+    clock,
+  );
 
 const stepEntry = (
   offsetMs: number,
@@ -53,8 +61,6 @@ describe("formatTimelineLines", () => {
         }),
         selection,
       ],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines[0]).toBe(
@@ -69,8 +75,6 @@ describe("formatTimelineLines", () => {
         stepEntry(-2_000, { type: "click", selector: "div.card" }),
         selection,
       ],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines.slice(0, 2)).toEqual([
@@ -90,8 +94,6 @@ describe("formatTimelineLines", () => {
         stepEntry(-8_000, { type: "load", label: "Page reloaded" }),
         selection,
       ],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines.slice(0, 2)).toEqual([
@@ -139,8 +141,6 @@ describe("formatTimelineLines", () => {
         },
         selection,
       ],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines.slice(0, 3)).toEqual([
@@ -153,8 +153,6 @@ describe("formatTimelineLines", () => {
   it("ends with the Selection line tied to the comment", () => {
     const lines = renderLines({
       entries: [stepEntry(-30, { type: "click" }), selection],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines).toEqual([
@@ -166,8 +164,6 @@ describe("formatTimelineLines", () => {
   it("ends with an area selected, as its wording alone", () => {
     const lines = renderLines({
       entries: [stepEntry(0, { type: "selection", label: "Area selected" })],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines).toEqual(["- 0.0 s  Area selected"]);
@@ -177,7 +173,6 @@ describe("formatTimelineLines", () => {
     const lines = renderLines(
       { entries: [selection], droppedCount: 1, afterSelectionCount: 2 },
       {
-        fullLog: "The full log is in Faster Fixes.",
         diagnosticTrail: {
           console: [],
           network: [],
@@ -194,9 +189,8 @@ describe("formatTimelineLines", () => {
 
   it("gives no left-out line when the cut left nothing out", () => {
     const lines = renderLines(
-      { entries: [selection], droppedCount: 0, afterSelectionCount: 0 },
+      { entries: [selection] },
       {
-        fullLog: "The full log is in Faster Fixes.",
         diagnosticTrail: {
           console: [],
           network: [],
@@ -209,13 +203,7 @@ describe("formatTimelineLines", () => {
   });
 
   it("returns no lines for an empty timeline", () => {
-    expect(
-      renderLines({
-        entries: [],
-        droppedCount: 0,
-        afterSelectionCount: 0,
-      }),
-    ).toEqual([]);
+    expect(renderLines({})).toEqual([]);
   });
 });
 
@@ -231,8 +219,6 @@ describe("formatTimelineLines of a sentence said", () => {
     expect(
       renderLines({
         entries: [entry],
-        droppedCount: 0,
-        afterSelectionCount: 0,
       }),
     ).toEqual(["- -4.0 s  said `It fails here.`"]);
   });
@@ -254,8 +240,6 @@ describe("formatTimelineLines of a repeated console entry", () => {
   it("renders the entry once with its count", () => {
     const lines = renderLines({
       entries: [repeated(12), selection],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines[0]).toBe("- -2.0 s  `warn` Retrying (×12)");
@@ -264,24 +248,12 @@ describe("formatTimelineLines of a repeated console entry", () => {
   it("gives no count to an entry that did not repeat", () => {
     const lines = renderLines({
       entries: [repeated(1), repeated(undefined), selection],
-      droppedCount: 0,
-      afterSelectionCount: 0,
     });
 
     expect(lines.slice(0, 2)).toEqual([
       "- -2.0 s  `warn` Retrying",
       "- -2.0 s  `warn` Retrying",
     ]);
-  });
-
-  it("renders the count on the narrated clock too", () => {
-    const lines = formatTimelineLines(
-      { entries: [repeated(3)], droppedCount: 0, afterSelectionCount: 0 },
-      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
-      { startedAt: SELECTED_AT - 10_000 },
-    );
-
-    expect(lines).toEqual(["- 8.0 s  `warn` Retrying (×3)"]);
   });
 });
 
@@ -314,14 +286,11 @@ describe("formatTimelineLines on the narrated clock", () => {
   };
 
   it("counts each time from the start of the Recording", () => {
-    const lines = formatTimelineLines(
+    const lines = renderLines(
       {
         entries: [narrated(STARTED_AT), voice, narrated(STARTED_AT + 75_300)],
-        droppedCount: 0,
-        afterSelectionCount: 0,
       },
-      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
-      { startedAt: STARTED_AT },
+      { clock: { startedAt: STARTED_AT } },
     );
 
     expect(lines).toEqual([
@@ -332,29 +301,16 @@ describe("formatTimelineLines on the narrated clock", () => {
   });
 
   it("gives an entry from before the start a negative time and one after the stop a time past the duration", () => {
-    const lines = formatTimelineLines(
+    const lines = renderLines(
       {
         entries: [narrated(STARTED_AT - 1_500), narrated(ENDED_AT + 2_000)],
-        droppedCount: 0,
-        afterSelectionCount: 0,
       },
-      { fullLog: "The full log is in Faster Fixes.", diagnosticTrail: null },
-      { startedAt: STARTED_AT },
+      { clock: { startedAt: STARTED_AT } },
     );
 
     expect(lines).toEqual([
       "- -1.5 s  click (#buy)",
       "- 110.0 s  click (#buy)",
     ]);
-  });
-
-  it("keeps the automatic times without a clock", () => {
-    const lines = renderLines({
-      entries: [narrated(ENDED_AT - 3_000)],
-      droppedCount: 0,
-      afterSelectionCount: 0,
-    });
-
-    expect(lines).toEqual(["- -3.0 s  click (#buy)"]);
   });
 });

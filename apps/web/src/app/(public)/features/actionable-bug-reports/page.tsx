@@ -7,7 +7,7 @@ import { TestimonialsSection } from "@/app/_domains/testimonial/testimonials-sec
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { ActionableBugReportsCapturedContext } from "./_features/actionable-bug-reports-captured-context";
-import { ActionableBugReportsCta } from "./_features/actionable-bug-reports-cta";
+import { FeaturesCta } from "../_features/features-cta";
 import { ActionableBugReportsDestinations } from "./_features/actionable-bug-reports-destinations";
 import {
   ActionableBugReportsFaq,
@@ -57,7 +57,7 @@ export default function Page() {
       <ActionableBugReportsDestinations />
       <TestimonialsSection />
       <ActionableBugReportsFaq />
-      <ActionableBugReportsCta />
+      <FeaturesCta title="Start collecting complete bug reports" />
 
       <SoftwareApplicationSchema />
       <WebPageSchema

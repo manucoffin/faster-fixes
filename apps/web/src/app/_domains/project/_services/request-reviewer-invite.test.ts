@@ -1,4 +1,3 @@
-import { generateReviewerToken } from "@/app/_domains/project/_helpers/reviewer-link";
 import { fingerprintReviewerEmail } from "@/app/_domains/project/_helpers/stop-link";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +5,12 @@ import {
   requestReviewerInvite,
   type RequestReviewerInviteDeps,
 } from "./request-reviewer-invite";
+import {
+  type FakeReviewer,
+  fakeReviewerWorld,
+  HOUR,
+  NOW,
+} from "./_reviewer-invite-test-doubles";
 import {
   InviteEmailCeilingReachedError,
   InviteRecentlySentError,
@@ -18,147 +23,15 @@ import { ReviewerLinkUnavailableError } from "../_helpers/reviewer-link-unavaila
 
 type FakeDb = NonNullable<RequestReviewerInviteDeps["db"]>;
 
-type FakeReviewer = {
-  projectId: string;
-  createdVia: string;
-  isActive: boolean;
-  email: string | null;
-  stoppedEmailFingerprints: string[];
-  tokenEncrypted: string | null;
-  linkGeneration: string;
-  invitedAt: Date | null;
-  invitedLinkGeneration: string | null;
-};
-
-const NOW = new Date("2026-12-15T12:00:00.000Z");
-const HOUR = 60 * 60 * 1000;
-
 const user = { actor: { kind: "user" as const, userId: "user_1" } };
 const apiToken = {
   actor: { kind: "api" as const, apiTokenId: "token_1" },
   projectIds: ["project_1"],
 };
 
-/**
- * One Reviewer, its Project and the ceilings, with every effect the request
- * can have collected: the stored invite, the units counted and the emails
- * handed to the background function.
- */
-function fakeWorld({
-  reviewer: overrides = {},
-  membership = { id: "member_1" },
-  emailCeilingReached = false,
-  inviteCeilingReached = false,
-}: {
-  reviewer?: Partial<FakeReviewer> | null;
-  membership?: { id: string } | null;
-  emailCeilingReached?: boolean;
-  inviteCeilingReached?: boolean;
-} = {}) {
-  const reviewer: FakeReviewer | null =
-    overrides === null
-      ? null
-      : {
-          projectId: "project_1",
-          createdVia: "member",
-          isActive: true,
-          email: "marie@example.com",
-          stoppedEmailFingerprints: [],
-          tokenEncrypted: generateReviewerToken().encrypted,
-          linkGeneration: "gen_1",
-          invitedAt: null,
-          invitedLinkGeneration: null,
-          ...overrides,
-        };
-
-  const units: string[] = [];
-  const announcements: string[] = [];
-  const inviteCharges: string[] = [];
-  const events: { reviewerId: string; invitedByUserId?: string }[] = [];
-
-  const db = {
-    project: {
-      findUnique: vi.fn().mockResolvedValue({
-        id: "project_1",
-        organizationId: "org_1",
-        domain: "example.com",
-      }),
-    },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    reviewer: {
-      findUnique: vi.fn(async () => (reviewer ? { ...reviewer } : null)),
-      // Applies the claim's condition, or the release's, as the database would.
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { invitedAt?: unknown; invitedLinkGeneration?: unknown };
-          data: {
-            invitedAt: Date | null;
-            invitedLinkGeneration: string | null;
-          };
-        }) => {
-          if (!reviewer) return { count: 0 };
-          if (where.invitedAt instanceof Date) {
-            const held =
-              reviewer.invitedAt?.getTime() === where.invitedAt.getTime() &&
-              reviewer.invitedLinkGeneration === where.invitedLinkGeneration;
-            if (!held) return { count: 0 };
-            Object.assign(reviewer, data);
-            return { count: 1 };
-          }
-          const cutoff = NOW.getTime() - 24 * HOUR;
-          const free =
-            reviewer.invitedAt === null ||
-            reviewer.invitedAt.getTime() <= cutoff ||
-            reviewer.invitedLinkGeneration !== reviewer.linkGeneration;
-          if (!free) return { count: 0 };
-          Object.assign(reviewer, data);
-          return { count: 1 };
-        },
-      ),
-    },
-  } as unknown as FakeDb;
-
-  const deps: RequestReviewerInviteDeps = {
-    db,
-    now: () => NOW,
-    readEmailCeiling: async () => ({
-      allowed: !emailCeilingReached,
-      resetsAt: new Date("2027-01-01T00:00:00.000Z"),
-    }),
-    chargeInviteCeiling: async (organizationId) => {
-      if (inviteCeilingReached) {
-        return {
-          allowed: false,
-          limit: 20,
-          remaining: 0,
-          resetAt: NOW.getTime() + 5 * HOUR,
-          retryAfterSeconds: 5 * 3600,
-        };
-      }
-      inviteCharges.push(organizationId);
-      return {
-        allowed: true,
-        limit: 20,
-        remaining: 19,
-        resetAt: NOW.getTime() + 24 * HOUR,
-        retryAfterSeconds: 0,
-      };
-    },
-    recordUnit: async (organizationId) => {
-      units.push(organizationId);
-    },
-    announceCeilingReached: async (organizationId) => {
-      announcements.push(organizationId);
-    },
-    sendEvent: async (data) => {
-      events.push(data);
-    },
-  };
-
-  return { reviewer, db, deps, units, inviteCharges, events, announcements };
+function fakeWorld(options?: Parameters<typeof fakeReviewerWorld>[0]) {
+  const { inviteDeps, ...world } = fakeReviewerWorld<FakeDb>(options);
+  return { ...world, deps: { ...inviteDeps, db: world.db } };
 }
 
 const input = { reviewerId: "reviewer_1", ...user };

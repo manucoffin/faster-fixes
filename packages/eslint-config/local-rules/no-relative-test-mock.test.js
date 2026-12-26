@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noRelativeTestMockRule } from "./no-relative-test-mock.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const SERVICE_TEST =
   "/repo/apps/web/src/app/_domains/organization/_services/create-organization.test.ts";

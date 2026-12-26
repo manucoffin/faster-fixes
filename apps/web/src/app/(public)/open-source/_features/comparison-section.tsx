@@ -4,13 +4,15 @@ import {
   formatPrice,
   formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
-import { CheckIcon, XIcon } from "lucide-react";
+import {
+  ComparisonCell,
+  type VsComparisonCell,
+} from "../../vs/_features/vs-comparison-table";
+import { SectionIntro } from "../../_components/section-intro";
 
 const { bugherd, markerIo, usersnap } = COMPETITOR_PRICES;
 
-type Cell = string | { type: "yes" | "no"; note?: string };
-
-const rows: { label: string; cells: [Cell, Cell, Cell, Cell] }[] = [
+const rows: { label: string; cells: VsComparisonCell[] }[] = [
   {
     label: "License",
     cells: [
@@ -59,40 +61,14 @@ const rows: { label: string; cells: [Cell, Cell, Cell, Cell] }[] = [
 
 const headers = ["FasterFixes", "BugHerd", "Marker.io", "Usersnap"] as const;
 
-function renderCell(cell: Cell) {
-  if (typeof cell === "string") {
-    return <span className="text-sm text-muted-foreground">{cell}</span>;
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      {cell.type === "yes" ? (
-        <CheckIcon className="size-5 text-success" aria-label="Yes" />
-      ) : (
-        <XIcon className="size-5 text-destructive" aria-label="No" />
-      )}
-      {cell.note && (
-        <span className="text-xs text-muted-foreground">{cell.note}</span>
-      )}
-    </div>
-  );
-}
-
 export function ComparisonSection() {
   return (
     <section className="w-full border-y bg-muted/30 py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Compare
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            How FasterFixes compares
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            FasterFixes vs. the closed-source incumbents in the client-feedback
-            space.
-          </p>
-        </div>
+        <SectionIntro eyebrow="Compare" title="How FasterFixes compares">
+          FasterFixes vs. the closed-source incumbents in the client-feedback
+          space.
+        </SectionIntro>
 
         <div className="mx-auto mt-12 max-w-5xl overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse">
@@ -125,7 +101,7 @@ export function ComparisonSection() {
                   </th>
                   {row.cells.map((cell, i) => (
                     <td key={i} className="p-4 align-top">
-                      {renderCell(cell)}
+                      <ComparisonCell cell={cell} />
                     </td>
                   ))}
                 </tr>

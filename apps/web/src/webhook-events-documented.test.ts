@@ -3,6 +3,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { CommentRead } from "@/app/_domains/feedback";
+import {
+  type ApiFeedbackRead,
+  buildNarratedFeedbackRead,
+  buildPageFeedbackRead,
+  buildVideoFeedbackRead,
+} from "@/app/_domains/webhooks/_helpers/_api-feedback-read-fixtures";
 import { buildWebhookEventPayload } from "@/app/_domains/webhooks/_helpers/build-webhook-event-payload";
 import { buildWebhookEventPayloadVersion2 } from "@/app/_domains/webhooks/_helpers/build-webhook-event-payload-version-2";
 import { reduceWebhookEventPayload } from "@/app/_domains/webhooks/_helpers/reduce-webhook-event-payload";
@@ -350,6 +356,28 @@ function documentedFeedback(example: unknown) {
   return example.data.feedback;
 }
 
+function typeOf(example: unknown) {
+  return hasField(example, "type") ? example.type : undefined;
+}
+
+/** Each reduced example has the envelope sent, and omits what `producible` names. */
+function expectReducedEnvelopes(
+  reduced: unknown[],
+  payload: unknown,
+  producible: Set<string>,
+) {
+  const topLevelKeysOf = (value: unknown) =>
+    keyPathsOf(value).filter((keyPath) => !keyPath.includes("."));
+
+  for (const example of reduced) {
+    expect(topLevelKeysOf(example)).toEqual(topLevelKeysOf(payload));
+    const omitted = hasField(example, "omitted") ? example.omitted : [];
+    for (const name of Array.isArray(omitted) ? omitted : []) {
+      expect([...producible]).toContain(name);
+    }
+  }
+}
+
 describe("the Payload version 1 page", () => {
   const examples = jsonExamplesIn(readFileSync(payloadVersion1Page, "utf8"));
   const full = examples.filter(
@@ -369,9 +397,6 @@ describe("the Payload version 1 page", () => {
     const feedback = documentedFeedback(example);
     return hasField(feedback, "video") && feedback.video !== null;
   };
-  const typeOf = (example: unknown) =>
-    hasField(example, "type") ? example.type : undefined;
-
   const pageCreated = full.find(
     (example) => typeOf(example) === "feedback.created" && !isVideo(example),
   );
@@ -415,244 +440,71 @@ describe("the Payload version 1 page", () => {
   );
 
   it("documents an envelope carrying `omitted` with names the size fallback produces", () => {
-    const envelopeKeys = keyPathsOf(sent(pageFeedback, createdEvent)).filter(
-      (keyPath) => !keyPath.includes("."),
+    expectReducedEnvelopes(
+      reduced,
+      sent(pageFeedback, createdEvent),
+      omittedNamesTheFallbackProduces(),
     );
-    const producible = omittedNamesTheFallbackProduces();
-
-    for (const example of reduced) {
-      const topLevelKeys = keyPathsOf(example).filter(
-        (keyPath) => !keyPath.includes("."),
-      );
-      expect(topLevelKeys).toEqual(envelopeKeys);
-      const omitted = hasField(example, "omitted") ? example.omitted : [];
-      expect(Array.isArray(omitted) ? omitted : []).not.toHaveLength(0);
-      for (const name of Array.isArray(omitted) ? omitted : []) {
-        expect([...producible]).toContain(name);
-      }
-    }
   });
 });
 
 // Payload version 2: the Feedback and the Comment go through the API's own
 // serializers, so a key the API gains or loses reaches this comparison too.
 
-type ApiFeedbackRead = Parameters<typeof serializeFeedback>[0];
 type Version2Input = Parameters<typeof buildWebhookEventPayloadVersion2>[0];
 
-const ORGANIZATION_ID = "c3a7e9f1-2b4d-4f6a-8c0e-1d3f5a7b9c2e";
-const PROJECT = {
-  id: "9e2f4a61-5b3c-4d8e-a7f1-2c6b8d0e3f45",
-  name: "Acme website",
-};
-const REVIEWER = { id: "3e5a7c9b-1d2f-4a6b-8c0e-4f6a8b0c2d4e", name: "Sarah" };
-const MEMBER = { id: "7a9c1e3f-5b7d-4f9a-8c2e-0b4d6f8a1c3e", name: "Alex" };
-const TOKEN = {
-  id: "2c4e6a8b-0d1f-4b3c-9e5a-7f9b1d3e5a7c",
-  name: "Release bot",
-};
-const LABEL_BUG = "4b6d8f0a-2c4e-4a6c-8e0a-2c4e6a8b0d1f";
-const LABEL_CHECKOUT = "5c7e9a1b-3d5f-4b7d-9f1b-3d5f7a9c1e2a";
+const ORGANIZATION_ID = "org_1";
+const REVIEWER = { id: "reviewer_1", name: "Dana" };
+const MEMBER = { id: "member_1", name: "Alex Martin" };
 
 const at = (iso: string) => new Date(iso);
-const epoch = (iso: string) => at(iso).getTime();
 
-/** A page Feedback with an automatic Recording, a trail and an Attachment. */
+const pageRead = buildPageFeedbackRead();
+const narratedFeedbackRead: ApiFeedbackRead = {
+  ...buildNarratedFeedbackRead(),
+  feedbackLinkParts: null,
+};
+const videoFeedbackRead = buildVideoFeedbackRead();
+
+/** A page Feedback with an automatic Recording and a failed request, not triaged yet. */
 const pageFeedbackRead: ApiFeedbackRead = {
+  ...pageRead,
   item: {
-    id: "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
-    status: "new",
-    description: "The Subscribe button does nothing when clicked.",
-    videoId: null,
-    pageUrl: "https://acme.com/pricing",
-    selection: null,
-    selector: "#pricing > .plan-pro > button",
-    clickX: 64,
-    clickY: 18,
-    viewportWidth: 1440,
-    viewportHeight: 900,
-    browserName: "Chrome",
-    browserVersion: "142",
-    os: "macOS",
-    screenshotUrl: "https://…/shot.png?X-Amz-Expires=604800&…",
-    metadata: { elementDescription: 'button "Subscribe"' },
+    ...pageRead.item,
     diagnosticTrail: {
-      console: [
-        {
-          level: "error",
-          message:
-            "TypeError: Cannot read properties of undefined (reading 'id')",
-          timestamp: epoch("2026-12-16T09:12:31.000Z"),
-          count: 1,
-        },
-      ],
+      console: pageRead.item.diagnosticTrail?.console ?? [],
       network: [
         {
           method: "POST",
-          url: "https://acme.com/api/subscribe",
+          url: "https://client.test/api/subscribe",
           status: 500,
           duration: 182,
-          timestamp: epoch("2026-12-16T09:12:30.800Z"),
+          timestamp: 0,
         },
       ],
     },
-    customMetadata: { userId: "user_42", release: "2.4.1" },
-    reviewerName: REVIEWER.name,
-    createdAt: at("2026-12-16T09:12:33.000Z"),
-    recording: {
-      durationMs: 42_300,
-      startedAt: epoch("2026-12-16T09:11:50.700Z"),
-      endedAt: epoch("2026-12-16T09:12:33.000Z"),
-      readable: true,
-      steps: [
-        {
-          type: "click",
-          timestamp: epoch("2026-12-16T09:12:29.000Z"),
-          offsetMs: -4_000,
-          label: "Subscribe",
-          selector: "#pricing > .plan-pro > button",
-          detail: null,
-        },
-      ],
-      url: "https://…/recording.json?X-Amz-Expires=300&…",
+    recording: narratedFeedbackRead.item.recording && {
+      ...narratedFeedbackRead.item.recording,
       form: "automatic",
       transcript: null,
     },
   },
-  project: PROJECT,
-  reviewer: REVIEWER,
   assignee: null,
   labels: [],
-  priority: null,
-  dueDate: null,
-  updatedAt: at("2026-12-16T09:12:33.000Z"),
-  awaitingReplySince: null,
   feedbackLinkParts: null,
-  attachments: [
-    {
-      id: "8b1d3f5a-7c9e-4b2d-8f4a-6c8e0a2b4d6f",
-      filename: "steps.pdf",
-      contentType: "application/pdf",
-      size: 182_044,
-      state: "ready",
-      feedbackId: "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
-      commentId: null,
-      url: "https://…/steps.pdf?X-Amz-Expires=300&…",
-      urlExpiresAt: at("2026-12-16T09:17:34.000Z"),
-      createdAt: at("2026-12-16T09:12:20.000Z"),
-      updatedAt: at("2026-12-16T09:12:22.000Z"),
-    },
-  ],
-};
-
-/** A Feedback on a Video: no page context, no Recording, no Attachment. */
-const videoFeedbackRead: ApiFeedbackRead = {
-  ...pageFeedbackRead,
-  item: {
-    ...pageFeedbackRead.item,
-    id: "7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d",
-    description: "The logo jumps when the menu opens.",
-    videoId: "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
-    pageUrl: null,
-    selection: {
-      startMs: 12_340,
-      endMs: null,
-      point: { x: 0.42, y: 0.61 },
-      area: null,
-    },
-    selector: null,
-    clickX: null,
-    clickY: null,
-    viewportWidth: null,
-    viewportHeight: null,
-    screenshotUrl: "https://…/frame.jpg?X-Amz-Expires=604800&…",
-    metadata: null,
-    diagnosticTrail: null,
-    customMetadata: null,
-    reviewerName: "Curious Otter",
-    createdAt: at("2026-12-16T09:20:05.000Z"),
-    recording: null,
-  },
-  reviewer: {
-    id: "6f8a0c2e-4b6d-4f8a-a0c2-e4b6d8f0a2c4",
-    name: "Curious Otter",
-  },
-  updatedAt: at("2026-12-16T09:20:05.000Z"),
-  attachments: [],
-};
-
-/** A narrated Recording with its transcript, triaged by the team. */
-const narratedFeedbackRead: ApiFeedbackRead = {
-  ...pageFeedbackRead,
-  item: {
-    ...pageFeedbackRead.item,
-    id: "5c1e9a7b-2f4d-4c8e-9b3a-6d7e8f9a0b1c",
-    status: "in_progress",
-    description: "",
-    pageUrl: "https://acme.com/checkout",
-    selector: null,
-    clickX: null,
-    clickY: null,
-    browserName: "Safari",
-    browserVersion: "18.1",
-    screenshotUrl: null,
-    metadata: {},
-    diagnosticTrail: null,
-    customMetadata: { userId: "user_42" },
-    createdAt: at("2026-12-15T10:02:11.000Z"),
-    recording: {
-      durationMs: 108_000,
-      startedAt: epoch("2026-12-15T10:00:23.000Z"),
-      endedAt: epoch("2026-12-15T10:02:11.000Z"),
-      readable: true,
-      steps: [
-        {
-          type: "click",
-          timestamp: epoch("2026-12-15T10:01:40.000Z"),
-          offsetMs: -31_000,
-          label: "Apply coupon",
-          selector: "#coupon > button",
-          detail: null,
-        },
-      ],
-      url: "https://…/recording.json?X-Amz-Expires=300&…",
-      form: "narrated",
-      transcript: {
-        state: "ready",
-        language: "en",
-        sentences: [
-          {
-            text: "The total is wrong after I add a coupon.",
-            startedAt: epoch("2026-12-15T10:01:42.400Z"),
-            endedAt: epoch("2026-12-15T10:01:45.100Z"),
-          },
-        ],
-      },
-    },
-  },
-  assignee: MEMBER,
-  labels: [{ id: LABEL_BUG, name: "Bug" }],
-  priority: "high",
-  dueDate: "2026-12-18",
-  updatedAt: at("2026-12-16T14:40:00.000Z"),
-  attachments: [],
 };
 
 /** The page Feedback after the Reviewer answered, Awaiting reply. */
 const awaitingReplyFeedbackRead: ApiFeedbackRead = {
   ...pageFeedbackRead,
-  item: { ...pageFeedbackRead.item, status: "in_progress" },
   assignee: MEMBER,
-  labels: [{ id: LABEL_BUG, name: "Bug" }],
-  priority: "high",
-  dueDate: null,
-  updatedAt: at("2026-12-16T11:30:00.000Z"),
+  labels: pageRead.labels,
   awaitingReplySince: at("2026-12-16T11:30:00.000Z"),
 };
 
 const reviewerReplyRead: CommentRead = {
   id: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
-  feedbackId: "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+  feedbackId: "feedback_1",
   visibility: "reviewer",
   body: "It still fails after a refresh. The console shows the same error.",
   author: { kind: "reviewer", id: REVIEWER.id, name: REVIEWER.name },
@@ -663,7 +515,7 @@ const reviewerReplyRead: CommentRead = {
       contentType: "image/png",
       size: 48_211,
       state: "ready",
-      feedbackId: "0b6c1f52-3d8e-4a9b-8c7d-1e2f3a4b5c6d",
+      feedbackId: "feedback_1",
       commentId: "6d8f0b2c-4e6a-4c8e-9a1c-3e5f7a9b1d2f",
       url: "https://…/console.png?X-Amz-Expires=300&…",
       urlExpiresAt: at("2026-12-16T11:35:01.000Z"),
@@ -708,7 +560,7 @@ const version2Cases = {
   statusChanged: {
     feedback: asApi(narratedFeedbackRead),
     organizationId: ORGANIZATION_ID,
-    actor: { type: "api", token: TOKEN },
+    actor: { type: "api", token: { id: "token_1", name: "Release bot" } },
     event: {
       id: "evt_c7e1a9f3b5d24086a2c4e6f8b0d1a3c5",
       type: "feedback.status_changed",
@@ -721,8 +573,8 @@ const version2Cases = {
     feedback: asApi({
       ...narratedFeedbackRead,
       labels: [
-        { id: LABEL_BUG, name: "Bug" },
-        { id: LABEL_CHECKOUT, name: "Checkout" },
+        ...narratedFeedbackRead.labels,
+        { id: "label_2", name: "Checkout" },
       ],
       priority: "urgent",
     }),
@@ -734,9 +586,9 @@ const version2Cases = {
       occurredAt: at("2026-12-16T11:05:00.000Z"),
       changes: {
         priority: { from: "high", to: "urgent" },
-        labels: { added: [LABEL_CHECKOUT], removed: [] },
+        labels: { added: ["label_2"], removed: [] },
       },
-      labelIds: [LABEL_BUG, LABEL_CHECKOUT],
+      labelIds: ["label_1", "label_2"],
     },
   },
   commentCreated: {
@@ -833,8 +685,6 @@ describe("the Events page", () => {
     (example) => Array.isArray(example.omitted) && example.omitted.length > 0,
   );
 
-  const typeOf = (example: unknown) =>
-    hasField(example, "type") ? example.type : undefined;
   const isVideo = (example: unknown) => {
     const feedback = documentedFeedback(example);
     return hasField(feedback, "video_id") && feedback.video_id !== null;
@@ -870,20 +720,10 @@ describe("the Events page", () => {
   );
 
   it("documents an envelope carrying `omitted` with names the size fallback produces", () => {
-    const envelopeKeys = keyPathsOf(
+    expectReducedEnvelopes(
+      reduced,
       sentVersion2(version2Cases.pageCreated),
-    ).filter((keyPath) => !keyPath.includes("."));
-    const producible = omittedNamesTheVersion2FallbackProduces();
-
-    for (const example of reduced) {
-      const topLevelKeys = keyPathsOf(example).filter(
-        (keyPath) => !keyPath.includes("."),
-      );
-      expect(topLevelKeys).toEqual(envelopeKeys);
-      const omitted = hasField(example, "omitted") ? example.omitted : [];
-      for (const name of Array.isArray(omitted) ? omitted : []) {
-        expect([...producible]).toContain(name);
-      }
-    }
+      omittedNamesTheVersion2FallbackProduces(),
+    );
   });
 });

@@ -6,19 +6,7 @@ import {
   hasLinkedFeedback,
   takeLinkedFeedback,
 } from "./linked-feedback.js";
-
-function fakeWindow(href: string) {
-  const location = { href };
-  const history = {
-    state: { router: "home" } as unknown,
-    replaceState(state: unknown, _unused: string, url: string) {
-      history.state = state;
-      location.href = url;
-    },
-  };
-  vi.stubGlobal("window", { location, history });
-  return { location, history };
-}
+import { fakeWindow } from "./window-test-doubles.js";
 
 describe("linked Feedback", () => {
   afterEach(() => {

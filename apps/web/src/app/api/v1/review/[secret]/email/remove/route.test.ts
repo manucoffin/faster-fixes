@@ -7,12 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
   resetReviewApiDoubles,
-  REVIEWER_ID,
   reviewApiTables,
   reviewerRow,
-  reviewRequest,
   reviewRouteParams,
-  reviewUrl,
+  emailCardRequest,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -23,18 +22,8 @@ vi.mock("@workspace/db", async () => {
 
 const { POST } = await import("./route");
 
-function act(action: string, reviewerSecret?: string | null) {
-  return POST(
-    reviewRequest(reviewUrl(`/email/${action}`), {
-      method: "POST",
-      reviewerSecret,
-    }),
-    reviewRouteParams(),
-  );
-}
-
-function storedReviewer() {
-  return reviewApiTables.reviewers.find((row) => row.id === REVIEWER_ID);
+function act(reviewerSecret?: string | null) {
+  return POST(emailCardRequest("remove", reviewerSecret), reviewRouteParams());
 }
 
 describe("POST /api/v1/review/:secret/email/remove", () => {
@@ -56,7 +45,7 @@ describe("POST /api/v1/review/:secret/email/remove", () => {
   });
 
   it("erases the address and the one awaiting, and keeps the stopped fingerprints", async () => {
-    const response = await act("remove");
+    const response = await act();
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -72,7 +61,7 @@ describe("POST /api/v1/review/:secret/email/remove", () => {
   });
 
   it("refuses a browser that is not the Reviewer", async () => {
-    const response = await act("remove", null);
+    const response = await act(null);
 
     expect(response.status).toBe(401);
     expect(storedReviewer()?.email).toBe("jane@client.example");
@@ -81,7 +70,7 @@ describe("POST /api/v1/review/:secret/email/remove", () => {
   it("is charged to the page's write counter", async () => {
     blockRateLimit();
 
-    const response = await act("remove");
+    const response = await act();
 
     expect(response.status).toBe(429);
     expect(storedReviewer()?.email).toBe("jane@client.example");

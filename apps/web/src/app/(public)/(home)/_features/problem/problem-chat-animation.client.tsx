@@ -12,7 +12,7 @@ import {
   Smile,
   Video,
 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   CHAT_CLIENT_NAME,
@@ -52,28 +52,12 @@ function useScrollProgress(ref: React.RefObject<HTMLDivElement | null>) {
   return isDesktop ? progress : 1;
 }
 
-function subscribeToNothing() {
-  return () => {};
-}
-
-// False on the server and during hydration, true afterwards: until then every message stays visible.
-function useIsHydrated() {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-}
-
 function useChatTimeline(ref: React.RefObject<HTMLDivElement | null>) {
   const progress = useScrollProgress(ref);
-  const mounted = useIsHydrated();
 
   // messages fill across 0–85 % of scroll, last 15 % is breathing room
   const raw = Math.min(progress / 0.85, 1) * (chatMessages.length + 0.5);
-  const visibleCount = mounted
-    ? Math.min(chatMessages.length, Math.floor(raw))
-    : chatMessages.length;
+  const visibleCount = Math.min(chatMessages.length, Math.floor(raw));
   const next = chatMessages[visibleCount];
   // Past a third of the way to the next message, its sender starts typing.
   const typing = next && raw - visibleCount > 0.35 ? next.from : null;

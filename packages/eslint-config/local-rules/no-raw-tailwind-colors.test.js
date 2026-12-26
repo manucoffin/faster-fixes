@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noRawTailwindColorsRule } from "./no-raw-tailwind-colors.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // The options the shared config passes to the rule. The hue-to-token table is
 // the rule's own, so the config never passes one.
@@ -29,7 +14,7 @@ const configuredOptions = [
   },
 ];
 
-ruleTester.run("no-raw-tailwind-colors", noRawTailwindColorsRule, {
+tsRuleTester.run("no-raw-tailwind-colors", noRawTailwindColorsRule, {
   valid: [
     {
       name: "semantic token classes",

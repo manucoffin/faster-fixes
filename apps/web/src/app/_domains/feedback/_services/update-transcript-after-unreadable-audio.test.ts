@@ -1,6 +1,7 @@
 import type { prisma } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
+import { fakeTranscriptTable } from "./_transcript-test-doubles";
 import { updateTranscriptAfterUnreadableAudio } from "./update-transcript-after-unreadable-audio";
 
 const FEEDBACK_ID = "feedback_narrated_1";
@@ -9,25 +10,13 @@ const NOW = new Date("2026-12-01T12:00:00Z");
 type TranscriptRow = { state: string; settledAt: Date | null };
 
 function createFakeDatabase(transcript: TranscriptRow | null) {
-  const transcripts = new Map<string, TranscriptRow>();
+  const { transcripts, feedbackTranscript } =
+    fakeTranscriptTable<TranscriptRow>();
   if (transcript) transcripts.set(FEEDBACK_ID, transcript);
-  const client = {
-    feedbackTranscript: {
-      updateMany: async ({
-        where,
-        data,
-      }: {
-        where: { feedbackId: string; state: string };
-        data: Partial<TranscriptRow>;
-      }) => {
-        const row = transcripts.get(where.feedbackId);
-        if (!row || row.state !== where.state) return { count: 0 };
-        Object.assign(row, data);
-        return { count: 1 };
-      },
-    },
+  return {
+    db: { feedbackTranscript } as unknown as typeof prisma,
+    transcripts,
   };
-  return { db: client as unknown as typeof prisma, transcripts };
 }
 
 describe("updateTranscriptAfterUnreadableAudio", () => {

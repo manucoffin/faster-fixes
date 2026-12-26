@@ -6,8 +6,19 @@
  * Webhook table and no event client: using one would throw.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  chargedKeys,
+  FEEDBACK_ID,
+  LINK_GENERATION,
+  resetFeedbackLinkDoubles,
+  REVIEWER_ID,
+  storedReviewer,
+  type Row,
+  validSecret,
+} from "../../../../_helpers/feedback-link-test-doubles";
 
 const prismaDouble = {
   feedback: { findUnique: vi.fn() },
@@ -18,47 +29,10 @@ const prismaDouble = {
 vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
 const { fingerprintReviewerEmail, withEmailConfirmation } =
   await import("@/app/_domains/project");
 
-const REVIEWER_ID = "reviewer_1";
-const FEEDBACK_ID = "feedback_1";
-const LINK_GENERATION = "generation_1";
-
-type Row = Record<string, unknown>;
-
 let reviewer: Row;
-
-function storedFeedback(id: string): Row {
-  return {
-    id,
-    videoId: null,
-    origin: "widget",
-    status: "new",
-    description: "The button is hidden on mobile.",
-    pageUrl: "https://client.example/pricing",
-    screenshot: null,
-    attachments: [],
-    reviewer,
-    project: {
-      domain: "client.example",
-      notifyReviewerOnReply: true,
-      notifyReviewerOnResolved: false,
-      organization: { name: "Acme Studio" },
-    },
-    comments: [],
-  };
-}
-
-function feedbackSecret() {
-  return signFeedbackLink({
-    feedbackId: FEEDBACK_ID,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-  });
-}
 
 /** The confirmation secret an email for `pendingEmail` carries. */
 function emailedSecret(pendingEmail = "jane@client.example") {
@@ -70,7 +44,7 @@ function emailedSecret(pendingEmail = "jane@client.example") {
   ).searchParams.get("confirm")!;
 }
 
-function confirm(body: unknown, secret = feedbackSecret()) {
+function confirm(body: unknown, secret = validSecret()) {
   return POST(
     new NextRequest(
       `https://app.test/api/v1/feedback-link/${FEEDBACK_ID}/${secret}/email/confirm`,
@@ -84,10 +58,6 @@ function confirm(body: unknown, secret = feedbackSecret()) {
   );
 }
 
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
-}
-
 const deadConfirmation = {
   error: "This confirmation link no longer works. Enter your address again.",
   code: "confirmation_link_dead",
@@ -95,29 +65,11 @@ const deadConfirmation = {
 
 beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  reviewer = {
-    id: REVIEWER_ID,
-    isActive: true,
-    linkGeneration: LINK_GENERATION,
-    token: "token_hash",
-    invitedAt: null,
-    email: null,
+  reviewer = storedReviewer({
     pendingEmail: "jane@client.example",
     pendingEmailRequestedAt: new Date(Date.now() - 3_600_000),
-    emailConfirmedAt: null,
-    stoppedEmailFingerprints: [],
-  };
-  prismaDouble.feedback.findUnique.mockImplementation(
-    async ({ where, select }: { where: Row; select: Row }) => {
-      const row = storedFeedback(where.id as string);
-      return Object.fromEntries(
-        Object.keys(select).map((key) => [key, row[key]]),
-      );
-    },
-  );
-  prismaDouble.reviewer.findUnique.mockImplementation(async () => ({
-    ...reviewer,
-  }));
+  });
+  resetFeedbackLinkDoubles(prismaDouble, reviewer);
   prismaDouble.reviewer.updateMany.mockImplementation(
     async ({ where, data }: { where: Row; data: Row }) => {
       if (where.pendingEmail !== reviewer.pendingEmail) return { count: 0 };
@@ -125,7 +77,6 @@ beforeEach(() => {
       return { count: 1 };
     },
   );
-  prismaDouble.$queryRaw.mockResolvedValue(rateLimitRow(1));
 });
 
 afterEach(() => {
@@ -164,11 +115,9 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/confirm", () => {
   it("is charged to the page's write counter", async () => {
     await confirm({ confirmation: emailedSecret() });
 
-    expect(
-      prismaDouble.$queryRaw.mock.calls.map(
-        (call: unknown[]) => call[2] as string,
-      ),
-    ).toEqual([`v1:feedback-page:submit:${FEEDBACK_ID}`]);
+    expect(chargedKeys(prismaDouble.$queryRaw)).toEqual([
+      `v1:feedback-page:submit:${FEEDBACK_ID}`,
+    ]);
   });
 
   it.each([

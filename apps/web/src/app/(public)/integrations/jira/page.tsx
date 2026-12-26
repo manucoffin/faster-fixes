@@ -4,7 +4,7 @@ import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/softwa
 import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
-import { JiraBreadcrumb } from "./_features/jira-breadcrumb";
+import { IntegrationBreadcrumb } from "../_components/integration-breadcrumb";
 import { JiraCapabilitiesSection } from "./_features/jira-capabilities-section";
 import { JiraCtaSection } from "./_features/jira-cta-section";
 import { JiraHero } from "./_features/jira-hero";
@@ -51,7 +51,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div>
-      <JiraBreadcrumb />
+      <div className="mx-auto px-4 pt-4">
+        <IntegrationBreadcrumb label="Jira" />
+      </div>
       <JiraHero />
       <JiraCapabilitiesSection />
       <JiraHowItWorksSection />

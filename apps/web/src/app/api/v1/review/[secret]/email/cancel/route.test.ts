@@ -7,12 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blockRateLimit,
   resetReviewApiDoubles,
-  REVIEWER_ID,
   reviewApiTables,
   reviewerRow,
-  reviewRequest,
   reviewRouteParams,
-  reviewUrl,
+  emailCardRequest,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -23,18 +22,8 @@ vi.mock("@workspace/db", async () => {
 
 const { POST } = await import("./route");
 
-function act(action: string, reviewerSecret?: string | null) {
-  return POST(
-    reviewRequest(reviewUrl(`/email/${action}`), {
-      method: "POST",
-      reviewerSecret,
-    }),
-    reviewRouteParams(),
-  );
-}
-
-function storedReviewer() {
-  return reviewApiTables.reviewers.find((row) => row.id === REVIEWER_ID);
+function act(reviewerSecret?: string | null) {
+  return POST(emailCardRequest("cancel", reviewerSecret), reviewRouteParams());
 }
 
 const CONFIRMED_AT = new Date("2026-11-01T00:00:00.000Z");
@@ -57,7 +46,7 @@ describe("POST /api/v1/review/:secret/email/cancel", () => {
   });
 
   it("drops the address awaiting and keeps the confirmed one", async () => {
-    const response = await act("cancel");
+    const response = await act();
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -72,7 +61,7 @@ describe("POST /api/v1/review/:secret/email/cancel", () => {
   });
 
   it("refuses a browser that is not the Reviewer", async () => {
-    const response = await act("cancel", null);
+    const response = await act(null);
 
     expect(response.status).toBe(401);
     expect(storedReviewer()?.pendingEmail).toBe("jane@new.example");
@@ -81,7 +70,7 @@ describe("POST /api/v1/review/:secret/email/cancel", () => {
   it("is charged to the page's write counter", async () => {
     blockRateLimit();
 
-    const response = await act("cancel");
+    const response = await act();
 
     expect(response.status).toBe(429);
     expect(storedReviewer()?.pendingEmail).toBe("jane@new.example");

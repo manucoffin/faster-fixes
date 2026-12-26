@@ -1,52 +1,25 @@
 import { NotFoundError } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { requestReviewerEmailConfirmation } from "./request-reviewer-email-confirmation";
 import { RequestReviewerEmailConfirmationSchema } from "./request-reviewer-email-confirmation.schema";
+import {
+  fakeReviewerDb,
+  type StoredReviewer,
+  storedReviewer,
+} from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof requestReviewerEmailConfirmation>[1]>["db"]
 >;
-
-type StoredReviewer = {
-  id: string;
-  email: string | null;
-  pendingEmail: string | null;
-  pendingEmailRequestedAt: Date | null;
-  emailConfirmedAt: Date | null;
-  token: string;
-  linkGeneration: string;
-  invitedAt: Date | null;
-};
 
 const NOW = new Date("2026-12-18T10:00:00Z");
 
 // One table of Reviewers, read and written as the database would, and the
 // events the service requests.
 function fakeWorld(initial: Partial<StoredReviewer> | null = {}) {
-  const row: StoredReviewer | null =
-    initial === null
-      ? null
-      : {
-          id: "reviewer_1",
-          email: null,
-          pendingEmail: null,
-          pendingEmailRequestedAt: null,
-          emailConfirmedAt: null,
-          token: "token_hash",
-          linkGeneration: "generation_1",
-          invitedAt: null,
-          ...initial,
-        };
-  const db = {
-    reviewer: {
-      findUnique: vi.fn(() => Promise.resolve(row)),
-      update: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
-        Object.assign(row!, data);
-        return Promise.resolve(row);
-      }),
-    },
-  } as unknown as FakeDb;
+  const row = initial && storedReviewer(initial);
+  const db = fakeReviewerDb<FakeDb>(row);
   const events: unknown[] = [];
 
   return {

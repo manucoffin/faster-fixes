@@ -261,20 +261,19 @@ const layerImportRows = [
   {
     name: "a helper is pure",
     sourcePathPattern: "(^|/)_helpers/",
-    // The eight modules that build a response or a request rather than doing
+    // The seven modules that build a response or a request rather than doing
     // IO. `_helpers/` purity is about IO, and `NextResponse.json(…)` is a value
     // constructor, so each of these is a pure function that happens to name a
     // framework type. Named file by file so the exception cannot grow into a
     // pattern.
     //
-    // The five mappers are the scope-local error responses of the published
+    // The four mappers are the scope-local error responses of the published
     // APIs: the widget, agent, review and Feedback page contracts are bodies that clients
     // already parse, so they are written once per scope rather than per route
     // (ADR-0012). The three test-double modules build a `NextRequest` fixture
     // and nothing under `src/` imports them at runtime.
     exemptPathPatterns: [
       "/src/app/api/v1/agent/_helpers/agent-error\\.ts$",
-      "/src/app/api/v1/agent/_helpers/is-auth-failure\\.ts$",
       "/src/app/api/v1/agent/_helpers/agent-api-test-doubles\\.ts$",
       "/src/app/api/v1/feedback/_helpers/widget-error-response\\.ts$",
       "/src/app/api/v1/feedback/_helpers/widget-api-test-doubles\\.ts$",
@@ -635,8 +634,7 @@ export const nextJsConfig = withBinarySeverity([
     files: ["**/src/**/*.{ts,tsx}"],
     rules: {
       "local/require-use-client-suffix": ["error", useClientSuffixOptions],
-      // The whole source tree, not the domains folder it used to be scoped to:
-      // "never use default exports" is a repo-wide convention, so a component
+      // "Never use default exports" is a repo-wide convention, so a component
       // outside a domain is held to it too.
       "local/no-default-export": ["error", noDefaultExportOptions],
       // The layer import table (ADR-0010, ADR-0011, ADR-0012, ADR-0013): one

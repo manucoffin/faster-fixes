@@ -1,14 +1,10 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
-type SetupStep = { label: string; body: string };
-
-const linkClassName =
-  "text-foreground underline underline-offset-4 hover:no-underline";
-
-export const mcpSetupSteps: SetupStep[] = [
+export const mcpSetupSteps = [
   {
     label: "Add the server's URL",
     body: "Add the server's URL to Claude Code, a Claude app or VS Code, and install nothing. A project is optional: without one, the agent covers every project of your organization.",
@@ -30,14 +26,10 @@ export function McpHowItWorksSection() {
   return (
     <section className="w-full py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            How it works
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Add it to your agent in one command
-          </h2>
-        </div>
+        <SectionIntro
+          eyebrow="How it works"
+          title="Add it to your agent in one command"
+        />
 
         <ol className="mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-3">
           {mcpSetupSteps.map((step, i) => (
@@ -71,7 +63,7 @@ export function McpHowItWorksSection() {
             Windsurf,{" "}
             <Link
               href={"/docs/mcp/setup#connect-with-an-api-token" as Route}
-              className={linkClassName}
+              className="text-foreground underline underline-offset-4 hover:no-underline"
             >
               connect with an API token
             </Link>

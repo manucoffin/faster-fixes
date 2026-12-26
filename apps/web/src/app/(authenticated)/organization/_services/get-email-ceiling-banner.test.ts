@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { describe, expect, it, vi } from "vitest";
 import { getEmailCeilingBanner } from "./get-email-ceiling-banner";
 
 type FakeDb = NonNullable<Parameters<typeof getEmailCeilingBanner>[1]>;
@@ -29,15 +30,7 @@ function fakeDb({
 const INPUT = { organizationId: "org_1", userId: "user_1" };
 
 describe("getEmailCeilingBanner", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
+  registerCloudClock(NOW);
 
   it.each(["owner", "admin"])(
     "shows the banner with the reset date to an %s once the ceiling is reached",

@@ -82,7 +82,6 @@ export function BillingDetailsCard({
         );
       }
 
-      // Calculate price in euros (Stripe stores in cents)
       const priceValue = (price.unit_amount ?? 0) / 100;
       const priceHT = priceValue.toFixed(2);
       const priceTTC = (priceValue * 1.2).toFixed(2);

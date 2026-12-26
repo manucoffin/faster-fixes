@@ -7,12 +7,11 @@ import { fingerprintReviewerEmail } from "@/app/_domains/project";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   resetReviewApiDoubles,
-  REVIEWER_ID,
   reviewApiTables,
   reviewerRow,
-  reviewRequest,
   reviewRouteParams,
-  reviewUrl,
+  emailCardRequest,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -23,23 +22,12 @@ vi.mock("@workspace/db", async () => {
 
 const { POST } = await import("./route");
 
-function act(action: string, reviewerSecret?: string | null) {
-  return POST(
-    reviewRequest(reviewUrl(`/email/${action}`), {
-      method: "POST",
-      reviewerSecret,
-    }),
-    reviewRouteParams(),
-  );
-}
-
-function storedReviewer() {
-  return reviewApiTables.reviewers.find((row) => row.id === REVIEWER_ID);
+function act(reviewerSecret?: string | null) {
+  return POST(emailCardRequest("resume", reviewerSecret), reviewRouteParams());
 }
 
 describe("POST /api/v1/review/:secret/email/resume", () => {
   beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
     resetReviewApiDoubles();
     reviewApiTables.reviewers = [
       reviewerRow({
@@ -58,7 +46,7 @@ describe("POST /api/v1/review/:secret/email/resume", () => {
   });
 
   it("erases the stop of the Reviewer's address only", async () => {
-    const response = await act("resume");
+    const response = await act();
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -73,7 +61,7 @@ describe("POST /api/v1/review/:secret/email/resume", () => {
   });
 
   it("refuses a browser that is not the Reviewer", async () => {
-    const response = await act("resume", null);
+    const response = await act(null);
 
     expect(response.status).toBe(401);
     expect(storedReviewer()?.stoppedEmailFingerprints).toHaveLength(2);

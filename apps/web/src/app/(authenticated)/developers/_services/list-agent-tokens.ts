@@ -10,9 +10,7 @@ export async function listAgentTokens(
   db: typeof prisma = prisma,
   now: Date = new Date(),
 ) {
-  // The denial needs the loaded membership, so it belongs here rather than at
-  // the transport edge. Any member may read the tokens; only owners and admins
-  // may write them.
+  // Any member may read the tokens; only owners and admins may write them.
   const membership = await db.member.findFirst({
     where: {
       organizationId,

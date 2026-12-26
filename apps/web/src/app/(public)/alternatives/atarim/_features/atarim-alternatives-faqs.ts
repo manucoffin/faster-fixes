@@ -5,7 +5,7 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { VsFaqItem } from "../../../vs/_features/vs-faq-section";
@@ -20,11 +20,6 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const { standard: bugherdStandard } = COMPETITOR_PRICES.bugherd.plans;
 const { starter: markerIoStarter } = COMPETITOR_PRICES.markerIo.plans;
 const { pro: feedbucketPro } = COMPETITOR_PRICES.feedbucket.plans;
-
-const atarimProYearly = formatAmount(
-  atarimPro.billedYearlyAmount,
-  atarimPro.currency,
-);
 
 // The /vs/atarim FAQ answers the head-to-head questions: the two FAQs share
 // no question.
@@ -45,7 +40,7 @@ export const atarimAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How much does Atarim cost in 2027?",
-    answer: `Atarim has a free plan for 1 project with 200 AI credits, granted once. ${atarimPro.name} is ${formatPrice(atarimPro)} a month, or ${atarimProYearly} a month billed yearly, for up to ${atarimPro.seats} seats and ${atarimPro.projects.toLocaleString("en-US")} projects, with 5,000 AI credits a month. Extra credits cost ${formatPrice(atarimAiCredits)} per 1,000, and Enterprise is priced on request. Prices were checked on Atarim's pricing page in ${ATARIM_ALTERNATIVES_CHECKED_ON}.`,
+    answer: `Atarim has a free plan for 1 project with 200 AI credits, granted once. ${atarimPro.name} is ${formatPrice(atarimPro)} a month, or ${formatBilledYearly(atarimPro)} a month billed yearly, for up to ${atarimPro.seats} seats and ${atarimPro.projects.toLocaleString("en-US")} projects, with 5,000 AI credits a month. Extra credits cost ${formatPrice(atarimAiCredits)} per 1,000, and Enterprise is priced on request. Prices were checked on Atarim's pricing page in ${ATARIM_ALTERNATIVES_CHECKED_ON}.`,
   },
   {
     question: "Which Atarim alternative is cheapest for a small agency?",

@@ -5,14 +5,11 @@ import {
 } from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
 import { SITE_NAME } from "@/app/_constants/seo";
-import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
-import { FaqSchema } from "@/app/_components/seo/faq-schema";
-import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
-import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
+import { VsPageSchemas } from "../_features/vs-page-schemas";
 import { MarkupIoCapabilitiesSection } from "./_features/markup-io-capabilities-section";
 import { MarkupIoComparisonSection } from "./_features/markup-io-comparison-section";
 import { MarkupIoCtaSection } from "./_features/markup-io-cta-section";
@@ -72,23 +69,16 @@ export default function Page() {
       <MarkupIoCtaSection />
       <VsCrossLinks currentSlug="markup-io" />
 
-      <SoftwareApplicationSchema />
-
-      <WebPageSchema
+      <VsPageSchemas
+        competitorName="Markup.io"
+        breadcrumbLabel={`Markup.io vs ${SITE_NAME}`}
         title={title}
         description={description}
         url={pageUrl}
         datePublished={datePublished}
         dateModified={dateModified}
-        aboutId={`${APP_URL}#software`}
+        faqs={markupIoFaqs}
       />
-      <BreadcrumbSchema
-        items={[
-          { name: "Home", url: APP_URL },
-          { name: `Markup.io vs ${SITE_NAME}`, url: pageUrl },
-        ]}
-      />
-      <FaqSchema faqs={markupIoFaqs} />
     </div>
   );
 }

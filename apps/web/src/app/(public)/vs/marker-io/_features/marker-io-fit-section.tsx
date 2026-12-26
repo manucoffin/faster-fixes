@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { SectionBody } from "../../../features/_components/section-body";
-import { VsFitList } from "../../_features/vs-fit-list";
-import { VsSection } from "../../_features/vs-section";
+import { VsFitSection } from "../../_features/vs-fit-section";
 
 const markerIoFitPoints = [
   "Reviewers need a Chrome, Firefox or Safari extension to comment on sites you cannot add a script to.",
@@ -21,32 +18,13 @@ const fasterFixesFitPoints = [
 
 export function MarkerIoFitSection() {
   return (
-    <VsSection
-      eyebrow="Fit"
-      title="Marker.io or FasterFixes: which one to pick"
+    <VsFitSection
+      competitorName="Marker.io"
       intro="Marker.io suits QA and project teams that collect feedback across live sites, designs and documents. FasterFixes suits developer teams that ship and fix client sites themselves."
-    >
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick Marker.io if
-          </h3>
-          <VsFitList points={markerIoFitPoints} className="mt-6" />
-        </div>
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick FasterFixes if
-          </h3>
-          <VsFitList points={fasterFixesFitPoints} className="mt-6" />
-        </div>
-      </div>
-      <SectionBody className="mt-12 max-w-2xl">
-        <p>
-          If neither fits, our{" "}
-          <Link href="/alternatives/marker-io">Marker.io alternatives</Link>{" "}
-          page compares nine tools on price, free plan and self-hosting.
-        </p>
-      </SectionBody>
-    </VsSection>
+      competitorPoints={markerIoFitPoints}
+      fasterFixesPoints={fasterFixesFitPoints}
+      alternativesHref="/alternatives/marker-io"
+      alternativesPage="compares nine tools on price, free plan and self-hosting."
+    />
   );
 }

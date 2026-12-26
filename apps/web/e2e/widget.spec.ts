@@ -1,4 +1,4 @@
-import type { AreaSelectionGeometry, FeedbackItem } from "@fasterfixes/core";
+import type { AreaSelectionGeometry } from "@fasterfixes/core";
 import { expect, test } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
@@ -13,31 +13,9 @@ import {
   STORAGE_KEY_TOKEN,
   URL_PARAM_TOKEN,
 } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { json, stubSession, stubWidgetApi } from "./widget-api-stub";
+import { stubbedItem } from "./widget-feedback";
 import { WIDGET_FIXTURES } from "./widget-fixtures";
-
-function stubbedItem(
-  pageUrl: string,
-  overrides: Partial<FeedbackItem> = {},
-): FeedbackItem {
-  return {
-    id: "fb_stubbed",
-    status: "new",
-    comment: "The heading is misaligned",
-    pageUrl,
-    clickX: 10,
-    clickY: 10,
-    selector: "h1",
-    screenshotUrl: null,
-    reviewer: { id: "e2e-reviewer", name: "E2E Reviewer" },
-    createdAt: new Date().toISOString(),
-    metadata: {
-      pinAnchor: { x: 0.5, y: 0.5 },
-      pinPlacement: { mode: "document", targetKind: "normal" },
-    },
-    ...overrides,
-  };
-}
 
 // The pin sits on or just right of its anchor, vertically centred on it.
 async function expectPinAt(pin: Locator, target: Locator, anchorX: number) {
@@ -60,9 +38,7 @@ for (const fixture of WIDGET_FIXTURES) {
     // The app's auth client asks for a session on load; answering it here keeps
     // the dev server from reaching for a database the suite does not have.
     test.beforeEach(async ({ page }) => {
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
+      await stubSession(page);
     });
 
     test("stays hidden and silent without a Reviewer token", async ({
@@ -1004,15 +980,7 @@ for (const fixture of WIDGET_FIXTURES) {
       // Registered after the stub, so it answers first.
       await page.route("**/api/v1/feedback/fb_stubbed", (route) => {
         if (route.request().method() !== "PUT") return route.fallback();
-        return route.fulfill({
-          status: 500,
-          headers: {
-            "Access-Control-Allow-Origin":
-              route.request().headers()["origin"] ?? "*",
-          },
-          contentType: "application/json",
-          body: JSON.stringify({ error: "Storage unavailable" }),
-        });
+        return json(route, 500, { error: "Storage unavailable" });
       });
       await page.goto(fixture.path);
 
@@ -1037,15 +1005,7 @@ for (const fixture of WIDGET_FIXTURES) {
           return route.fallback();
         }
         failNext = false;
-        return route.fulfill({
-          status: 500,
-          headers: {
-            "Access-Control-Allow-Origin":
-              route.request().headers()["origin"] ?? "*",
-          },
-          contentType: "application/json",
-          body: JSON.stringify({ error: "Storage unavailable" }),
-        });
+        return json(route, 500, { error: "Storage unavailable" });
       });
       await page.goto(fixture.path);
 

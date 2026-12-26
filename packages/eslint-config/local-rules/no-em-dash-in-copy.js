@@ -1,26 +1,13 @@
-// The house style has one non-negotiable about punctuation: no em dash in
-// user-facing text. A comma, a colon or a period says the same thing and is
-// what the serious developer tools this product reads like actually use, so a
-// stray em dash marks the copy as machine-written.
+// The house style has no em dash in user-facing text. A comment is exempt: it
+// reaches nobody but the next developer.
 //
-// Three node kinds can hold text that reaches a reader: a string literal (a
-// label, a title, a toast, a JSX attribute), JSX text between tags, and the
-// static chunks of a template literal. A comment reaches nobody but the next
-// developer, so it is not checked: the rule never visits one, and an em dash
-// there is left alone on purpose.
+// Internal strings are checked on purpose: a string literal is copy until
+// proven otherwise, and an internal one has no use for the character either.
 //
-// The rule does not sort user-facing strings from internal ones. A string
-// literal an agent writes is copy until proven otherwise, and an internal
-// string has no use for the character either, so the cheap test is also the
-// correct one.
+// ESLint cannot parse MDX: `src/mdx-no-em-dash.test.ts` covers those files.
 //
-// MDX is out of reach, because ESLint cannot parse it. `src/mdx-no-em-dash.test.ts`
-// reads those files directly and fails on the same character.
-//
-// The pattern is built from the character's code point rather than written
-// out, so that the file banning the character is not also the one file of the
-// package carrying it. `src/mdx-no-em-dash.test.ts` builds its own the same
-// way, and for the same reason.
+// The pattern is built from a code point so that this file does not carry the
+// character it bans.
 
 const EM_DASH_RE = new RegExp(String.fromCodePoint(0x2014));
 

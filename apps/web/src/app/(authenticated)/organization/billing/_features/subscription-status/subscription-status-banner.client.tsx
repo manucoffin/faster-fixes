@@ -45,12 +45,6 @@ export const SubscriptionStatusBanner = () => {
                 </p>
               </div>
 
-              {/* {subscription.stripeSubscriptionId && (
-                <RestoreSubscriptionButton
-                  subscriptionId={subscription.stripeSubscriptionId}
-                  variant="outline"
-                />
-              )} */}
               <ManageSubscriptionButton variant="outline" />
             </div>
           </div>

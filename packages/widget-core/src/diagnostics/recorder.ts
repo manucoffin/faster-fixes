@@ -51,9 +51,9 @@ export type DiagnosticsRecorderOptions = {
 /**
  * Framework-agnostic recorder that patches `console`, `fetch` and
  * `XMLHttpRequest` to keep a bounded, in-memory tail of console and network
- * activity. The React layer owns its lifecycle (start on mount, stop on
- * unmount). Recording failures are always swallowed — instrumentation must
- * never break the host page.
+ * activity. The Widget owns its lifecycle (start on mount, stop on destroy).
+ * Recording failures are always swallowed — instrumentation must never break
+ * the host page.
  */
 export function createDiagnosticsRecorder(
   options: DiagnosticsRecorderOptions,

@@ -1,14 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-import { VISITOR_PATH, WIDGET_API_ORIGIN } from "./widget-api-stub";
+import {
+  stubSession,
+  VISITOR_PATH,
+  WIDGET_API_ORIGIN,
+} from "./widget-api-stub";
 
 // The homepage demo runs the Widget against session storage: no Reviewer token,
 // no widget HTTP API.
 test.describe("homepage demo", () => {
   test.beforeEach(async ({ page }) => {
-    await page.route("**/api/auth/get-session", (route) =>
-      route.fulfill({ contentType: "application/json", body: "null" }),
-    );
+    await stubSession(page);
   });
 
   test("stores submitted Feedback locally and shows its pin", async ({

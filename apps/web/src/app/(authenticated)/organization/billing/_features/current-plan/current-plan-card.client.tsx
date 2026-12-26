@@ -50,7 +50,6 @@ export function CurrentPlanCard() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            {/* Left: Features skeleton */}
             <div className="space-y-3">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="flex items-start gap-3">
@@ -59,7 +58,6 @@ export function CurrentPlanCard() {
                 </div>
               ))}
             </div>
-            {/* Right: Pricing skeleton */}
             <div className="rounded-lg border p-4">
               <div className="space-y-3">
                 <div className="flex justify-between">
@@ -144,20 +142,17 @@ export function CurrentPlanCard() {
             <Separator className="mb-8" />
 
             <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-              {/* Left: Plan Features */}
               <div className="flex flex-col gap-6">
                 {subscription.plan in PLAN_FEATURES && (
                   <div className="space-y-3">
                     {PLAN_FEATURES[
                       subscription.plan as keyof typeof PLAN_FEATURES
-                    ]
-                      .filter((feature) => feature.id !== "kylo_features")
-                      .map((feature, index) => (
-                        <div key={index} className="flex items-start gap-3">
-                          <Check className="mt-0.5 size-4 shrink-0 text-success" />
-                          <p className="text-sm">{feature.label}</p>
-                        </div>
-                      ))}
+                    ].map((feature, index) => (
+                      <div key={index} className="flex items-start gap-3">
+                        <Check className="mt-0.5 size-4 shrink-0 text-success" />
+                        <p className="text-sm">{feature.label}</p>
+                      </div>
+                    ))}
                   </div>
                 )}
 
@@ -166,7 +161,6 @@ export function CurrentPlanCard() {
                 <UpgradeSubscriptionDialog />
               </div>
 
-              {/* Right: Billing Summary */}
               <BillingDetailsCard
                 planName={subscription.plan}
                 stripeSubscriptionId={subscription.stripeSubscriptionId}
@@ -179,13 +173,6 @@ export function CurrentPlanCard() {
             {subscription.status === SubscriptionStatus.Active ||
             subscription.status === SubscriptionStatus.Trialing ? (
               <div className="flex gap-2 pt-4">
-                {/* {!subscription.cancelAtPeriodEnd &&
-                  subscription.stripeSubscriptionId && (
-                    <CancelSubscriptionButton
-                      subscriptionId={subscription.stripeSubscriptionId}
-                    />
-                  )} */}
-
                 <ManageSubscriptionButton />
               </div>
             ) : null}

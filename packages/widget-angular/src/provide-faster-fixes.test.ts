@@ -53,7 +53,6 @@ describe("provideFasterFixes", () => {
     bootstrap([options]);
 
     expect(initMock).toHaveBeenCalledTimes(1);
-    expect(initMock).toHaveBeenCalledWith(options);
     expect(initMock.mock.calls[0]?.[0]).toBe(options);
   });
 

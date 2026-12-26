@@ -11,7 +11,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@workspace/ui/components/accordion";
-import type { Route } from "next";
 import Link from "next/link";
 import type * as React from "react";
 
@@ -69,7 +68,7 @@ export const pricingFaqs: RichFaqItem[] = [
         The MCP server and the REST API work on all plans, including Free. The
         GitHub, Linear, Jira and{" "}
         <Link
-          href={"/integrations/trello" as Route}
+          href="/integrations/trello"
           className="text-foreground underline underline-offset-4"
         >
           Trello
@@ -77,7 +76,7 @@ export const pricingFaqs: RichFaqItem[] = [
         integrations, which automatically create issues or cards from feedback,
         and{" "}
         <Link
-          href={"/docs/webhooks/overview" as Route}
+          href="/docs/webhooks/overview"
           className="text-foreground underline underline-offset-4"
         >
           webhooks

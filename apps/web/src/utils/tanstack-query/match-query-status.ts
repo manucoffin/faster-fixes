@@ -1,7 +1,7 @@
 import { type UseQueryResult } from "@tanstack/react-query";
 import type { JSX } from "react";
 
-type QueryLike<TData> = {
+export type QueryLike<TData> = {
   isLoading: boolean;
   isPending?: boolean;
   isError: boolean;

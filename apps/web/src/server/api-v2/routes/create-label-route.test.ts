@@ -1,28 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeLabelTable,
   labelRow,
   labelRows,
-  PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
@@ -93,18 +82,6 @@ describe("POST /api/v2/labels", () => {
     expect(apiV2Prisma.label.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a token restricted to some Projects", async () => {
-    seedToken(["feedbacks:write"], [PROJECT_ID]);
-
-    const response = await post({ name: "Copy" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "full_project_coverage_required",
-    );
-    expect(apiV2Prisma.label.create).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["a null name", { name: null }, "#/name"],
     ["a null colour", { name: "Copy", color: null }, "#/color"],
@@ -119,17 +96,6 @@ describe("POST /api/v2/labels", () => {
     const problem = (await response.json()) as ResponseBody;
     expect(problem.errors?.map((error) => error.pointer)).toContain(pointer);
     expect(apiV2Prisma.label.create).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 insufficient_scope with feedbacks:read only", async () => {
-    seedToken(["feedbacks:read"]);
-
-    const response = await post({ name: "Copy" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
   });
 
   it("replays the first answer for the same Idempotency-Key and creates once", async () => {

@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noClientDomainErrorInstanceofRule } from "./no-client-domain-error-instanceof.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const CLIENT_FILE =
   "/repo/apps/web/src/app/_domains/feedback/_features/inbox/inbox.client.tsx";

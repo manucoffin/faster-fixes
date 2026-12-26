@@ -10,10 +10,11 @@ import {
   formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import { SeatPricingChart } from "../../_components/illustrations/seat-pricing-chart";
-import { VsActions } from "../../_features/vs-actions";
 import {
+  HOSTED_PRICING_CARD,
+  SELF_HOSTED_PRICING_CARD,
   type VsPricingCard,
-  VsPricingCards,
+  VsPricingSummary,
 } from "../../_features/vs-pricing-cards";
 import { VsSection } from "../../_features/vs-section";
 import { SectionBody } from "../../../features/_components/section-body";
@@ -27,21 +28,8 @@ const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const cards: VsPricingCard[] = [
-  {
-    vendor: "FasterFixes · Self-hosted",
-    plan: "Open source under AGPL-3.0",
-    price: "$0",
-    suffix: "/ month, forever",
-    note: "Clone the repo, deploy on infrastructure you already pay for, and you owe us nothing. Same product as the hosted version.",
-    highlight: true,
-  },
-  {
-    vendor: "FasterFixes · Hosted",
-    plan: `Pro plan, up to ${proPlan.seats} members`,
-    price: `$${proPrice}`,
-    suffix: "/ month",
-    note: `Flat rate. Agency tier unlocks unlimited members at $${agencyPrice}/month. No per-seat charges as your team grows.`,
-  },
+  SELF_HOSTED_PRICING_CARD,
+  HOSTED_PRICING_CARD,
   {
     vendor: "BugHerd · Standard",
     plan: `${standard.seats} members included`,
@@ -94,20 +82,7 @@ export function BugherdPricingSection() {
         </div>
       </div>
 
-      <div className="mt-12 md:mt-16">
-        <VsPricingCards cards={cards} />
-      </div>
-
-      <div className="mt-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <VsActions
-          signupLabel="Start hosted, free"
-          githubLabel="Self-host from GitHub"
-        />
-        <p className="text-sm text-muted-foreground">
-          Prices reflect each vendor&apos;s public pricing page at time of
-          writing.
-        </p>
-      </div>
+      <VsPricingSummary cards={cards} />
     </VsSection>
   );
 }

@@ -1,4 +1,4 @@
-import type { Route } from "next";
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import Link from "next/link";
 
 const pillars = [
@@ -8,7 +8,7 @@ const pillars = [
       <>
         The dashboard, the{" "}
         <Link
-          href={"/features/website-annotation" as Route}
+          href="/features/website-annotation"
           className="text-foreground underline underline-offset-4 hover:no-underline"
         >
           website annotation widget
@@ -33,14 +33,10 @@ export function WhyOpenSourceSection() {
   return (
     <section className="w-full py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Why open source
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Built to be inspected, forked, and self-hosted
-          </h2>
-        </div>
+        <SectionIntro
+          eyebrow="Why open source"
+          title="Built to be inspected, forked, and self-hosted"
+        />
 
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
           {pillars.map((pillar) => (

@@ -1,27 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { checkVideoUploadQuota } from "./check-video-upload-quota";
 import type { VideoUsage } from "./format-video-usage";
+import { free, GB, MB, pro as paidUsage } from "./_video-usage-fixtures";
 
-const MB = 1_000_000;
-const GB = 1_000_000_000;
-
-const free: VideoUsage = {
-  plan: "free",
-  videoCount: 0,
-  videoLimit: 1,
-  usedBytes: 0,
-  budgetBytes: 500 * MB,
-  fileSizeCapBytes: 500 * MB,
-};
-
-const pro: VideoUsage = {
-  plan: "pro",
-  videoCount: 6,
-  videoLimit: null,
-  usedBytes: 19_600 * MB,
-  budgetBytes: 20 * GB,
-  fileSizeCapBytes: 2 * GB,
-};
+const pro: VideoUsage = { ...paidUsage, usedBytes: 19_600 * MB };
 
 describe("checkVideoUploadQuota", () => {
   it("allows a file within every limit", () => {

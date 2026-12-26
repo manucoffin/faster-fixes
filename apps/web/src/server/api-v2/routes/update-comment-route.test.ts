@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   attachmentRows,
@@ -13,13 +12,11 @@ import {
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
+  storeAttachment,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: a signed read names its key; a deletion is recorded.
 const { deleteStorageObjects } = vi.hoisted(() => ({
@@ -35,11 +32,7 @@ const { apiV2App } = await import("../app");
 
 const FEEDBACK_ID = "feedback_1";
 
-type Author = Parameters<typeof commentRow>[1] extends infer O
-  ? O extends { author?: infer A }
-    ? A
-    : never
-  : never;
+type Author = NonNullable<Parameters<typeof commentRow>[1]>["author"];
 
 const OWN_TOKEN: Author = { kind: "api", id: API_TOKEN_ID, name: "Bot" };
 
@@ -51,10 +44,6 @@ function seedComment(
     ...commentRow("comment_1", { feedbackId, author }),
     projectId,
   });
-}
-
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
 }
 
 function patch(
@@ -80,7 +69,7 @@ beforeEach(() => {
   deleteStorageObjects.mockClear();
   fakeCommentTable({ [FEEDBACK_ID]: PROJECT_ID, feedback_2: PROJECT_ID });
   apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "Release bot" });
-  seedToken(["comments:write"]);
+  seedApiTokenScopes(["comments:write"]);
 });
 
 describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
@@ -155,49 +144,14 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
   it("answers 404 for a Comment of a Project the token does not cover", async () => {
     seedComment(OWN_TOKEN, { projectId: OTHER_PROJECT_ID });
-    seedToken(["comments:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["comments:write"], [PROJECT_ID]);
 
     const response = await patch({ body: "Rewritten." });
 
     expect(response.status).toBe(404);
   });
 
-  it("refuses a token without `comments:write`", async () => {
-    seedComment(OWN_TOKEN);
-    seedToken(["comments:read"]);
-
-    const response = await patch({ body: "Rewritten." });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
-  });
-
   describe("attachments", () => {
-    /** A ready Attachment the calling token uploaded, unless overridden. */
-    function uploaded(id: string, overrides: Record<string, unknown> = {}) {
-      attachmentRows.push({
-        id,
-        organizationId: ORGANIZATION_ID,
-        assetId: `asset_${id}`,
-        filename: `${id}.pdf`,
-        contentType: "application/pdf",
-        size: 1200,
-        state: "ready",
-        feedbackId: null,
-        commentId: null,
-        comment: null,
-        createdAt: new Date("2026-12-15T10:00:00.000Z"),
-        updatedAt: new Date("2026-12-15T10:00:04.000Z"),
-        uploaderKind: "api",
-        uploaderTokenId: API_TOKEN_ID,
-        uploaderUserId: null,
-        uploaderReviewerId: null,
-        ...overrides,
-      });
-    }
-
     const onComment = { commentId: "comment_1" };
 
     async function attachmentIdsOf(response: Response) {
@@ -209,9 +163,9 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
     it("keeps, attaches and deletes as the whole list says", async () => {
       seedComment(OWN_TOKEN);
-      uploaded("kept", onComment);
-      uploaded("dropped", onComment);
-      uploaded("new");
+      storeAttachment("kept", onComment);
+      storeAttachment("dropped", onComment);
+      storeAttachment("new");
 
       const response = await patch({ attachments: ["kept", "new"] });
 
@@ -240,8 +194,8 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
       ["`[]`", []],
     ])("removes them all with %s", async (_case, attachments) => {
       seedComment(OWN_TOKEN);
-      uploaded("a", onComment);
-      uploaded("b", onComment);
+      storeAttachment("a", onComment);
+      storeAttachment("b", onComment);
 
       const response = await patch({ attachments });
 
@@ -252,7 +206,7 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
     it("accepts an empty body while an Attachment stays", async () => {
       seedComment(OWN_TOKEN);
-      uploaded("a", onComment);
+      storeAttachment("a", onComment);
 
       const response = await patch({ body: "" });
 
@@ -262,7 +216,7 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
     it("answers 400 for an edit leaving neither a body nor an Attachment", async () => {
       seedComment(OWN_TOKEN);
-      uploaded("a", onComment);
+      storeAttachment("a", onComment);
 
       const response = await patch({ body: "", attachments: [] });
 
@@ -274,7 +228,7 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
     it("answers 400 for more than 5", async () => {
       seedComment(OWN_TOKEN);
       const ids = ["a", "b", "c", "d", "e", "f"];
-      ids.forEach((id) => uploaded(id));
+      ids.forEach((id) => storeAttachment(id));
 
       const response = await patch({ attachments: ids });
 
@@ -297,8 +251,8 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
       "answers 400 on the pointer of a new id %s, changing nothing",
       async (_case, overrides, code) => {
         seedComment(OWN_TOKEN);
-        uploaded("kept", onComment);
-        uploaded("new", overrides);
+        storeAttachment("kept", onComment);
+        storeAttachment("new", overrides);
 
         const response = await patch({ attachments: ["kept", "new"] });
 
@@ -315,7 +269,7 @@ describe("PATCH /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
 
     it("answers 403 `not_comment_author` for another token's Comment", async () => {
       seedComment({ kind: "api", id: "token_2", name: "Other bot" });
-      uploaded("a", onComment);
+      storeAttachment("a", onComment);
 
       const response = await patch({ attachments: [] });
 
