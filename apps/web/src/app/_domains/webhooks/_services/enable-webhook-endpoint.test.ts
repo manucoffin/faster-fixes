@@ -124,19 +124,6 @@ describe("enableWebhookEndpoint", () => {
     ).resolves.toMatchObject({ disabledAt: DISABLED_AT });
   });
 
-  it("lets an owner enable a version 1 endpoint once v1 is back on", async () => {
-    const { store } = setup();
-
-    await enableWebhookEndpoint(
-      { endpointId: "endpoint_by_faster_fixes", userId: "owner_1" },
-      { store, ...allowed, isApiV1Enabled: true },
-    );
-
-    await expect(
-      store.findEndpoint("endpoint_by_faster_fixes"),
-    ).resolves.toMatchObject(ACTIVE);
-  });
-
   it("refuses an endpoint that is not Disabled", async () => {
     const { store } = setup();
 

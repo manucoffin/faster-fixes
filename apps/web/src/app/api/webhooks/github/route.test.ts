@@ -190,58 +190,30 @@ describe("POST /api/webhooks/github", () => {
     expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 
-  it("mirrors a closed issue to the status sync job", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: issuesPayload("closed") }),
-    );
+  it.each([
+    ["closed", "closed"],
+    ["reopened", "open"],
+    ["deleted", "open"],
+  ])(
+    "mirrors a %s issue to the status sync job",
+    async (action, issueState) => {
+      const response = await POST(
+        webhookRequest({ rawBody: issuesPayload(action) }),
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "github/webhook.issues",
-      data: {
-        action: "closed",
-        issueNumber: 7,
-        issueState: "closed",
-        repoFullName: "acme/site",
-      },
-    });
-  });
-
-  it("mirrors a reopened issue to the status sync job", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: issuesPayload("reopened") }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "github/webhook.issues",
-      data: {
-        action: "reopened",
-        issueNumber: 7,
-        issueState: "open",
-        repoFullName: "acme/site",
-      },
-    });
-  });
-
-  it("mirrors a deleted issue to the status sync job", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: issuesPayload("deleted") }),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "github/webhook.issues",
-      data: {
-        action: "deleted",
-        issueNumber: 7,
-        issueState: "open",
-        repoFullName: "acme/site",
-      },
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ ok: true });
+      expect(inngestSendDouble).toHaveBeenCalledWith({
+        name: "github/webhook.issues",
+        data: {
+          action,
+          issueNumber: 7,
+          issueState,
+          repoFullName: "acme/site",
+        },
+      });
+    },
+  );
 
   it("ignores an issue action other than closed, reopened or deleted", async () => {
     const response = await POST(

@@ -240,12 +240,14 @@ describe("authentication", () => {
     expect(body).toMatchObject(unauthorized);
   });
 
-  it("answers 401 for a revoked token, which the lookup no longer finds", async () => {
-    apiV2Prisma.agentToken.findFirst.mockResolvedValue(null);
+  it("looks up only a token that is active and not revoked", async () => {
+    await send(apiV2Request("/notes/abc"));
 
-    const { response } = await send(apiV2Request("/notes/abc"));
-
-    expect(response.status).toBe(401);
+    expect(apiV2Prisma.agentToken.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ isActive: true, revokedAt: null }),
+      }),
+    );
   });
 
   it("answers 401 for an expired token, and records no use", async () => {

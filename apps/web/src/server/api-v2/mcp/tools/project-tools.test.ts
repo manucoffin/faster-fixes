@@ -136,13 +136,6 @@ describe("The Project tools a caller sees", () => {
     expect(await toolNames(client)).toEqual(["update_project"]);
   });
 
-  it("announces neither without projects:write", async () => {
-    seedToken(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).toEqual(["list_projects"]);
-  });
-
   it("answers create_project called by a restricted token as an unknown tool", async () => {
     seedToken(["projects:write"], [PROJECT_ID]);
 

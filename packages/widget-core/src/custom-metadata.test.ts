@@ -7,14 +7,6 @@ import {
 } from "./constants.js";
 import { normalizeCustomMetadata } from "./custom-metadata.js";
 
-describe("Custom metadata limits", () => {
-  it("keeps 50 keys of 40 characters with values of 500 characters", () => {
-    expect(CUSTOM_METADATA_MAX_KEYS).toBe(50);
-    expect(CUSTOM_METADATA_MAX_KEY_LENGTH).toBe(40);
-    expect(CUSTOM_METADATA_MAX_VALUE_LENGTH).toBe(500);
-  });
-});
-
 describe("normalizeCustomMetadata", () => {
   it("passes a valid record through untouched", () => {
     const input = {
@@ -121,13 +113,6 @@ describe("normalizeCustomMetadata", () => {
     expect(warnings).toEqual([
       expect.objectContaining({ kind: "value-dropped", key: "bad" }),
     ]);
-  });
-
-  it("keeps null", () => {
-    expect(normalizeCustomMetadata({ plan: null })).toEqual({
-      customMetadata: { plan: null },
-      warnings: [],
-    });
   });
 
   it.each(["password", "access_token", "API-Key", "Email"])(

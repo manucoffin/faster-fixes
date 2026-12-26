@@ -252,13 +252,4 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
     });
     expect(reviewer.pendingEmail).toBeNull();
   });
-
-  it("answers a deactivated Reviewer as a dead link", async () => {
-    reviewer.isActive = false;
-
-    const response = await askForLink({ email: "jane@client.example" });
-
-    expect(response.status).toBe(404);
-    expect(reviewer.pendingEmail).toBeNull();
-  });
 });

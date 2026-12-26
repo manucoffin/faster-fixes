@@ -36,7 +36,7 @@ const WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION: Partial<
 export const NEW_WEBHOOK_ENDPOINT_PAYLOAD_VERSION = 2;
 
 /** The types an endpoint of that Payload version may choose, in order. */
-export function getPayloadVersionEventTypes(
+function getPayloadVersionEventTypes(
   payloadVersion: number,
 ): readonly WebhookEventType[] {
   return WEBHOOK_EVENT_TYPES_BY_PAYLOAD_VERSION[payloadVersion] ?? [];

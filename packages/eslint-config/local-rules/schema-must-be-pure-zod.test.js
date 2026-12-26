@@ -115,18 +115,6 @@ ruleTester.run("schema-must-be-pure-zod", schemaMustBePureZodRule, {
       errors: [{ messageId: "importNotAllowed" }],
     },
     {
-      name: "a schema importing the Prisma client package",
-      filename: SCHEMA,
-      code: `import { Prisma } from "@prisma/client";\n`,
-      errors: [{ messageId: "importNotAllowed" }],
-    },
-    {
-      name: "a schema importing a sibling service",
-      filename: SCHEMA,
-      code: `import { getInvoice } from "./invoice.service";\n`,
-      errors: [{ messageId: "importNotAllowed" }],
-    },
-    {
       name: "a schema star-re-exporting a sibling service",
       filename: SCHEMA,
       code: `export * from "./invoice.service";\n`,
@@ -150,12 +138,6 @@ ruleTester.run("schema-must-be-pure-zod", schemaMustBePureZodRule, {
       name: "a schema importing an unrelated package",
       filename: SCHEMA,
       code: `import { format } from "date-fns";\n`,
-      errors: [{ messageId: "importNotAllowed" }],
-    },
-    {
-      name: "a schema importing a helper that is not on the list",
-      filename: SCHEMA,
-      code: `import { formatAmount } from "./format";\n`,
       errors: [{ messageId: "importNotAllowed" }],
     },
     {

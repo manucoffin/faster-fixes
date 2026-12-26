@@ -7,7 +7,6 @@ import {
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { describe, expect, it, vi } from "vitest";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
-import type { WebhookEventType } from "../_types/webhook-event-type";
 import type { WebhookManager } from "../_types/webhook-manager";
 import {
   buildStoredWebhookEndpoint,
@@ -15,7 +14,10 @@ import {
 } from "./_in-memory-webhook-endpoint-store";
 import { getWebhookEndpoint } from "./get-webhook-endpoint";
 import { listWebhookEndpoints } from "./list-webhook-endpoints";
-import { updateWebhookEndpoint } from "./update-webhook-endpoint";
+import {
+  updateWebhookEndpoint,
+  type UpdateWebhookEndpointPatch,
+} from "./update-webhook-endpoint";
 import type { UpdateWebhookEndpointInput } from "./update-webhook-endpoint.schema";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { WebhookEndpointUrlRefusedError } from "../_helpers/webhook-endpoint-url-refused-error";
@@ -39,14 +41,8 @@ const FAILING_SINCE = new Date(Date.UTC(2026, 10, 28));
 const NOW = new Date(Date.UTC(2026, 11, 16));
 
 /** What an API caller sends: only the fields that change. */
-type PatchInput = {
-  url?: string;
-  description?: string | null;
-  eventTypes?: WebhookEventType[];
-  coversAllProjects?: boolean;
-  projectIds?: string[];
-  disabled?: boolean;
-} & WebhookManager;
+type PatchInput = Omit<UpdateWebhookEndpointPatch, "endpointId"> &
+  WebhookManager;
 const token = {
   apiToken: {
     id: "token_1",
@@ -200,31 +196,18 @@ describe("updateWebhookEndpoint", () => {
     expect(getUrlRefusal).toHaveBeenCalledWith("https://hooks.example.com/new");
   });
 
-  it.each([
-    ["invalid", "Enter a valid URL."],
-    ["httpsRequired", "Use an HTTPS URL."],
-    [
-      "credentials",
-      "Remove the username and password from the URL. Requests are signed instead.",
-    ],
-    [
-      "privateAddress",
-      "This URL points to a private or reserved address. Use a publicly reachable URL.",
-    ],
-  ] as const)(
-    "refuses a changed URL for %s with the registration sentence",
-    async (refusal, message) => {
-      const { update, endpoints } = setup({ refusal });
+  it("refuses a changed URL with the registration sentence, writing nothing", async () => {
+    const { update, endpoints } = setup({ refusal: "httpsRequired" });
 
-      const result = update({ url: "https://changed.example.com" });
+    const result = update({ url: "http://changed.example.com" });
 
-      await expect(result).rejects.toBeInstanceOf(
-        WebhookEndpointUrlRefusedError,
-      );
-      await expect(result).rejects.toMatchObject({ reason: refusal, message });
-      expect(endpoints[0]?.url).toBe(URL);
-    },
-  );
+    await expect(result).rejects.toBeInstanceOf(WebhookEndpointUrlRefusedError);
+    await expect(result).rejects.toMatchObject({
+      reason: "httpsRequired",
+      message: "Use an HTTPS URL.",
+    });
+    expect(endpoints[0]?.url).toBe(URL);
+  });
 
   it("names WEBHOOK_ALLOWED_IP_RANGES in a private address refusal on a self-hosted instance", async () => {
     const { update } = setup({ refusal: "privateAddress", isCloud: false });
@@ -283,8 +266,7 @@ describe("updateWebhookEndpoint", () => {
     await expect(
       update({
         url: "https://hooks.example.com/new",
-        // A type of version 2 only, as a later catalogue will hold.
-        eventTypes: ["feedback.created", "comment.created" as WebhookEventType],
+        eventTypes: ["feedback.created", "comment.created"],
       }),
     ).rejects.toThrow(
       new WebhookEventTypeRefusedError(
@@ -446,14 +428,6 @@ describe("updateWebhookEndpoint", () => {
         patch({ ...token, description: "Dashboard" }),
       ).rejects.toBeInstanceOf(WebhooksFeatureUnavailableError);
       expect(endpoints[0]?.description).toBe("Support desk");
-    });
-
-    it("refuses a type outside the catalogue of a version 1 endpoint", async () => {
-      const { patch } = setup();
-
-      await expect(
-        patch({ ...token, eventTypes: ["feedback.updated"] }),
-      ).rejects.toBeInstanceOf(WebhookEventTypeRefusedError);
     });
   });
 

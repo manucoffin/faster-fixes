@@ -86,15 +86,17 @@ describe("PATCH /api/v2/labels/{id}", () => {
     ["a null name", { name: null }, "#/name"],
     ["a null colour", { color: null }, "#/color"],
     ["an unknown colour", { color: "beige" }, "#/color"],
-    ["a read-only field", { created_at: "2026-01-01T00:00:00.000Z" }, "#"],
+    [
+      "a read-only field",
+      { created_at: "2026-01-01T00:00:00.000Z" },
+      "#/created_at",
+    ],
   ])("answers 400 for %s", async (_, body, pointer) => {
     const response = await patch("label_bug", body);
 
     expect(response.status).toBe(400);
     const problem = (await response.json()) as ResponseBody;
-    expect(
-      problem.errors?.some((error) => error.pointer.startsWith(pointer)),
-    ).toBe(true);
+    expect(problem.errors?.map((error) => error.pointer)).toEqual([pointer]);
     expect(apiV2Prisma.label.update).not.toHaveBeenCalled();
   });
 

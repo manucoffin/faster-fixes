@@ -149,15 +149,15 @@ function automaticAttempt(index: number) {
   };
 }
 
-describe("runWebhookAttempt, automatic mode", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
+describe("runWebhookAttempt, automatic mode", () => {
   it("marks the Delivery succeeded on a success, records the Attempt and asks for no retry", async () => {
     const t = setup();
 
@@ -532,14 +532,6 @@ describe("runWebhookAttempt, endpoint health", () => {
       automaticAttempt(i + 1),
     );
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("starts the streak at the first failure and keeps it at the next ones", async () => {
     const t = setup();
     t.willAnswer(serverError, serverError);
@@ -747,20 +739,6 @@ describe("runWebhookAttempt, endpoint health", () => {
     expect(t.delivery()).toMatchObject({ status: "failed", stopReason: null });
   });
 
-  it("can disable at the first failure of a streak older than 5 days", async () => {
-    const t = setup({
-      endpoint: { failingSince: new Date(NOW.getTime() - 10 * DAY) },
-    });
-    t.willAnswer(timeout);
-
-    await t.run();
-
-    expect(t.endpoints[0]?.disabledAt).toEqual(NOW);
-    expect(t.requestEmail.mock.calls).toEqual([
-      ["endpointDisabled", "endpoint_1"],
-    ]);
-  });
-
   it.each([
     [
       "a Disabled endpoint",
@@ -793,14 +771,6 @@ describe("runWebhookAttempt, endpoint health", () => {
 
 describe("runWebhookAttempt, manual mode", () => {
   const DAY = 24 * HOUR;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   it("sends one Attempt flagged manual, with the same webhook-id and body", async () => {
     const t = setup({
@@ -1005,14 +975,6 @@ describe("runWebhookAttempt, test mode", () => {
     delivery: { isTest: true },
     event: { publicId: "evt_test_abc", feedbackId: null, projectId: null },
   };
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   it("sends one Attempt on a Disabled endpoint and returns its response code and duration", async () => {
     const t = setup({

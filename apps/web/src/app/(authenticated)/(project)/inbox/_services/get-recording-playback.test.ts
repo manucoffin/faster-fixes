@@ -196,6 +196,7 @@ describe("getRecordingPlayback", () => {
       new ForbiddenError("Access denied."),
     );
     expect(getStorageObjectDouble).not.toHaveBeenCalled();
+    expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
   it("reports a Feedback that does not exist as not found", async () => {
@@ -543,31 +544,6 @@ describe("getRecordingPlayback of a narrated Recording", () => {
     expect(consoleEntries).toHaveLength(1);
     expect(consoleEntries[0]).toMatchObject({ entry: { count: 12 } });
   });
-
-  it("refuses a non-Member before anything is read", async () => {
-    const { db } = fakeDb({ row: narratedRow(), membership: null });
-
-    await expect(getRecordingPlayback(input, db)).rejects.toThrow(
-      new ForbiddenError("Access denied."),
-    );
-    expect(getStorageObjectDouble).not.toHaveBeenCalled();
-    expect(db.feedback.update).not.toHaveBeenCalled();
-  });
-
-  it("reports a removed narrated Recording as not found", async () => {
-    const { db } = fakeDb({
-      row: narratedRow({
-        recording: null,
-        recordingDurationMs: null,
-        recordingFormatVersion: null,
-      }),
-    });
-
-    await expect(getRecordingPlayback(input, db)).rejects.toThrow(
-      new NotFoundError("Recording not found."),
-    );
-    expect(getStorageObjectDouble).not.toHaveBeenCalled();
-  });
 });
 
 describe("getRecordingPlayback of an automatic Recording", () => {
@@ -593,8 +569,17 @@ describe("getRecordingPlayback of an automatic Recording", () => {
     expect(playback.voice).toBeNull();
   });
 
-  it("has no transcript", async () => {
-    const { db } = fakeDb();
+  it("has no transcript, even with a ready one stored", async () => {
+    const { db } = fakeDb({
+      row: feedbackRow({
+        transcript: {
+          state: "ready",
+          sentences: [
+            { text: "The cart is empty.", startedAt, endedAt: startedAt + 500 },
+          ],
+        },
+      }),
+    });
 
     const playback = await getRecordingPlayback(input, db, true);
 

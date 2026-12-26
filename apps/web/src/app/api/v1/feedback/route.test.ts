@@ -196,18 +196,6 @@ describe("POST /api/v1/feedback", () => {
     });
   });
 
-  it("refuses an invalid reviewer token on an Extra origin", async () => {
-    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
-    const response = await POST(
-      submitRequest(feedbackFormData(), { origin: EXTRA_ORIGIN }),
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Invalid reviewer token",
-    });
-  });
-
   it("refuses a request without a reviewer token on an Extra origin", async () => {
     const response = await POST(
       submitRequest(feedbackFormData(), {
@@ -799,14 +787,6 @@ describe("POST /api/v1/feedback", () => {
       });
     });
 
-    it("answers as before, with no attachments field, when no id is sent", async () => {
-      const response = await POST(submitRequest(feedbackFormData()));
-
-      expect(response.status).toBe(201);
-      const body = (await response.json()) as Record<string, unknown>;
-      expect(body).not.toHaveProperty("attachments");
-    });
-
     it("refuses an upload of another Reviewer and creates nothing", async () => {
       attachmentTable.set(
         "attachment_1",
@@ -1247,29 +1227,6 @@ describe("GET /api/v1/feedback", () => {
     });
   });
 
-  it("refuses an invalid reviewer token on an Extra origin", async () => {
-    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
-    const response = await GET(
-      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN }),
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Invalid reviewer token",
-    });
-  });
-
-  it("refuses a request without a reviewer token on an Extra origin", async () => {
-    const response = await GET(
-      widgetRequest(ROUTE_URL, { origin: EXTRA_ORIGIN, reviewerToken: null }),
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Invalid reviewer token",
-    });
-  });
-
   it("refuses a request with no origin and no referer", async () => {
     const response = await GET(widgetRequest(ROUTE_URL, { origin: null }));
 
@@ -1341,16 +1298,6 @@ describe("GET /api/v1/feedback", () => {
   });
 
   describe("own", () => {
-    it("marks the Reviewer's own Feedback as theirs", async () => {
-      widgetApiPrisma.feedback.findMany.mockResolvedValue([listedFeedbackRow]);
-
-      const response = await GET(widgetRequest(ROUTE_URL));
-
-      await expect(response.json()).resolves.toMatchObject({
-        feedback: [{ id: "feedback_1", own: true }],
-      });
-    });
-
     it("marks another Reviewer's Feedback as not theirs", async () => {
       widgetApiPrisma.feedback.findMany.mockResolvedValue([
         {

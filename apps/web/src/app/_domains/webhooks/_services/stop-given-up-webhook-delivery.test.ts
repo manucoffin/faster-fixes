@@ -54,33 +54,4 @@ describe("stopGivenUpWebhookDelivery", () => {
       });
     },
   );
-
-  it.each(["succeeded", "failed"] as const)(
-    "leaves a %s Delivery as it is",
-    async (status) => {
-      const fixture = setup(status);
-
-      await stopGivenUpWebhookDelivery(
-        { deliveryId: "delivery_1" },
-        { store: fixture.store, now: () => NOW },
-      );
-
-      expect(fixture.deliveries[0]).toMatchObject({
-        status,
-        stopReason: null,
-        completedAt: null,
-      });
-    },
-  );
-
-  it("does nothing for a Delivery that is gone", async () => {
-    const fixture = setup("pending");
-
-    await stopGivenUpWebhookDelivery(
-      { deliveryId: "delivery_unknown" },
-      { store: fixture.store, now: () => NOW },
-    );
-
-    expect(fixture.deliveries[0]?.status).toBe("pending");
-  });
 });

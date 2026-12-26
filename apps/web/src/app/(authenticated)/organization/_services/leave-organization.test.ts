@@ -37,12 +37,13 @@ describe("leaveOrganization", () => {
   });
 
   it("refuses to let the owner leave", async () => {
+    const db = fakeDb({ id: "member_1", role: "owner" });
+
     await expect(
-      leaveOrganization(
-        { organizationId: "org_1", userId: "user_1" },
-        fakeDb({ id: "member_1", role: "owner" }),
-      ),
+      leaveOrganization({ organizationId: "org_1", userId: "user_1" }, db),
     ).rejects.toThrow(ForbiddenError);
+    expect(db.oauthConsent.deleteMany).not.toHaveBeenCalled();
+    expect(db.oauthRefreshToken.deleteMany).not.toHaveBeenCalled();
   });
 
   it("removes the membership of a plain member", async () => {
@@ -65,16 +66,6 @@ describe("leaveOrganization", () => {
     expect(db.$transaction).toHaveBeenCalledOnce();
     expect(db.oauthConsent.deleteMany).toHaveBeenCalledWith({ where });
     expect(db.oauthRefreshToken.deleteMany).toHaveBeenCalledWith({ where });
-  });
-
-  it("keeps the MCP connections of an owner who may not leave", async () => {
-    const db = fakeDb({ id: "member_1", role: "owner" });
-
-    await expect(
-      leaveOrganization({ organizationId: "org_1", userId: "user_1" }, db),
-    ).rejects.toThrow(ForbiddenError);
-    expect(db.oauthConsent.deleteMany).not.toHaveBeenCalled();
-    expect(db.oauthRefreshToken.deleteMany).not.toHaveBeenCalled();
   });
 
   // The database unassigns the Member's Feedback: like the Activity, no `feedback.updated`.

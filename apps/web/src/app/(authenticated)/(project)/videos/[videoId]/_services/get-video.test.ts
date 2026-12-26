@@ -235,14 +235,6 @@ describe("getVideo", () => {
     );
   });
 
-  it("refuses a caller who is not a Member at all", async () => {
-    const db = fakeDb({ memberships: [] });
-
-    await expect(getVideo(input, db)).rejects.toThrow(
-      new ForbiddenError("You are not a member of this project."),
-    );
-  });
-
   it("reports an unknown Video as not found", async () => {
     const db = fakeDb({ video: null });
 

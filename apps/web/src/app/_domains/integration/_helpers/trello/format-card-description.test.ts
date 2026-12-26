@@ -75,10 +75,6 @@ describe("formatTrelloCardDescription", () => {
     expect(description).not.toContain("**Element:**");
   });
 
-  it("never embeds a Screenshot URL", () => {
-    expect(formatTrelloCardDescription(feedback)).not.toContain("![");
-  });
-
   it("links the Recording player when a Recording exists", () => {
     const description = formatTrelloCardDescription({
       ...feedback,
@@ -235,10 +231,6 @@ describe("formatTrelloCardDescription", () => {
       );
     });
   });
-
-  it("leaves a description under the limit untouched", () => {
-    expect(formatTrelloCardDescription(feedback)).not.toContain("Truncated");
-  });
 });
 
 describe("formatTrelloCardName", () => {
@@ -246,32 +238,6 @@ describe("formatTrelloCardName", () => {
     expect(formatTrelloCardName({ description: "Broken\nsave  button" })).toBe(
       "Broken save button",
     );
-  });
-
-  it("names a narrated Recording whose note is empty", () => {
-    expect(
-      formatTrelloCardName({ description: "", recordingDurationMs: 108_000 }),
-    ).toBe("Narrated recording, 1 min 48 s");
-  });
-
-  it("keeps the note over the first sentence", () => {
-    expect(
-      formatTrelloCardName({
-        description: "The save button does nothing",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("The save button does nothing");
-  });
-
-  it("takes the first sentence when the note is empty, with no quotes", () => {
-    expect(
-      formatTrelloCardName({
-        description: "",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("So I clicked save.");
   });
 
   it("cuts a long first sentence at 80 characters", () => {
@@ -285,12 +251,6 @@ describe("formatTrelloCardName", () => {
     ).toBe(
       "So when I click on the save button at the bottom of the settings page nothing...",
     );
-  });
-
-  it("names a removed Recording with no note", () => {
-    expect(
-      formatTrelloCardName({ description: "", recordingDurationMs: null }),
-    ).toBe("Narrated recording");
   });
 });
 

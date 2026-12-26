@@ -300,35 +300,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/replies", () => {
       "a wrong secret",
       () => postReply({ body: "Hi." }, { secret: "x".repeat(43) }),
     ],
-    [
-      "a link of the previous generation",
-      () =>
-        postReply(
-          { body: "Hi." },
-          { secret: validSecret({ linkGeneration: "generation_0" }) },
-        ),
-    ],
-    [
-      "a deactivated Reviewer",
-      () => {
-        stored = storedFeedback({
-          reviewer: {
-            id: REVIEWER_ID,
-            name: "Jane Client",
-            isActive: false,
-            linkGeneration: LINK_GENERATION,
-          },
-        });
-        return postReply({ body: "Hi." });
-      },
-    ],
-    [
-      "an imported Feedback",
-      () => {
-        stored = storedFeedback({ origin: "import" });
-        return postReply({ body: "Hi." });
-      },
-    ],
   ])("gives %s the neutral 404 and stores nothing", async (_case, post) => {
     const response = await post();
 

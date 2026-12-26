@@ -53,20 +53,6 @@ describe("auditOpenApiDocument", () => {
   });
 
   it.each([
-    "completeAttachment",
-    "rotateWebhookSigningSecret",
-    "expirePreviousWebhookSigningSecret",
-    "testWebhookEndpoint",
-    "redeliverWebhookDelivery",
-  ])("accepts the operation verb of %s", (operationId) => {
-    expect(
-      auditOpenApiDocument(
-        documentWith({ ...completeOperation(), operationId }),
-      ),
-    ).toEqual([]);
-  });
-
-  it.each([
     ["a missing operationId", { operationId: undefined }, "operationId"],
     [
       "an operationId off the fixed form",

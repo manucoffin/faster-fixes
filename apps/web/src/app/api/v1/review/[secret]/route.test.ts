@@ -322,6 +322,13 @@ describe("GET /api/v1/review/:secret", () => {
         body: "Client is on an old build.",
         authorKind: "user",
         authorUser: { name: "Alex Martin" },
+        attachments: [
+          readAttachmentRow("attachment_internal", {
+            commentId: "comment_note",
+            filename: "raw-export.csv",
+            contentType: "text/csv",
+          }),
+        ],
       }),
     ];
 
@@ -330,6 +337,8 @@ describe("GET /api/v1/review/:secret", () => {
     const text = await response.text();
     expect(text).not.toContain("comment_note");
     expect(text).not.toContain("old build");
+    expect(text).not.toContain("attachment_internal");
+    expect(text).not.toContain("raw-export.csv");
   });
 
   it("carries each Reply's Attachments, signed as a download, under every Feedback", async () => {
@@ -394,32 +403,6 @@ describe("GET /api/v1/review/:secret", () => {
     );
   });
 
-  it("never carries the Attachments of an Internal note", async () => {
-    reviewApiTables.feedbacks = [feedbackRow()];
-    reviewApiTables.comments = [
-      commentRow({
-        id: "comment_note",
-        visibility: "internal",
-        body: "Raw export for the team.",
-        authorKind: "user",
-        authorUser: { name: "Alex Martin" },
-        attachments: [
-          readAttachmentRow("attachment_internal", {
-            commentId: "comment_note",
-            filename: "raw-export.csv",
-            contentType: "text/csv",
-          }),
-        ],
-      }),
-    ];
-
-    const response = await readReview();
-
-    const text = await response.text();
-    expect(text).not.toContain("attachment_internal");
-    expect(text).not.toContain("raw-export.csv");
-  });
-
   it("signs a Reply written through an API token with the Organization's name", async () => {
     reviewApiTables.feedbacks = [feedbackRow()];
     reviewApiTables.comments = [
@@ -457,15 +440,6 @@ describe("GET /api/v1/review/:secret", () => {
 
   it("answers 404 link_not_found for an unknown secret", async () => {
     const response = await readReview({}, "not_a_known_secret");
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual(linkNotFound);
-  });
-
-  it("answers 404 link_not_found once the link was replaced", async () => {
-    reviewApiTables.videos = [videoRow({ shareTokenHash: "a_newer_hash" })];
-
-    const response = await readReview();
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual(linkNotFound);

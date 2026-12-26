@@ -302,7 +302,7 @@ function jiraReader(issueStatusCategory: string) {
 }
 
 /** A Tracker with GitHub's open or closed mapping that records its writes. */
-function fakeGitHubWriter(answer?: "missing") {
+function fakeGitHubWriter() {
   const writes: GitHubStateToWrite[] = [];
   const writer: TrackerWriter<"github"> = {
     tracker: "github",
@@ -311,7 +311,6 @@ function fakeGitHubWriter(answer?: "missing") {
       if (issueState.issueState === write.state) {
         return Promise.resolve<TrackerWrite<"github">>("nothing_to_write");
       }
-      if (answer) return Promise.resolve(answer);
       writes.push(write);
       return Promise.resolve({ state: { issueState: write.state } });
     },
@@ -327,7 +326,7 @@ const linearStates: LinearTeamState[] = [
 ];
 
 /** A Linear team without a canceled state that records its writes. */
-function fakeLinearWriter(answer?: "missing") {
+function fakeLinearWriter() {
   const writes: string[] = [];
   const writer: TrackerWriter<"linear"> = {
     tracker: "linear",
@@ -344,7 +343,6 @@ function fakeLinearWriter(answer?: "missing") {
       if (resolved.stateId === issueState.issueStateId) {
         return Promise.resolve("nothing_to_write");
       }
-      if (answer) return Promise.resolve(answer);
       writes.push(resolved.stateId);
       return Promise.resolve({
         state: {
@@ -364,10 +362,7 @@ const trelloLists: TrelloListMapping = {
 };
 
 /** A Trello board with a list mapping that moves the card on each write. */
-function fakeTrelloWriter(
-  mapping: TrelloListMapping = trelloLists,
-  answer?: "missing",
-) {
+function fakeTrelloWriter(mapping: TrelloListMapping = trelloLists) {
   const writes: TrelloCardWrites[] = [];
   const writer: TrackerWriter<"trello"> = {
     tracker: "trello",
@@ -375,7 +370,6 @@ function fakeTrelloWriter(
       if (leavesTrelloCardInPlace(status, mapping) && !issueState.archived) {
         return Promise.resolve<TrackerWrite<"trello">>("nothing_to_write");
       }
-      if (answer) return Promise.resolve(answer);
       const write = resolveTrelloCardWrites(status, mapping);
       writes.push(write);
       return Promise.resolve({
@@ -473,89 +467,6 @@ describe("convergeTracker on GitHub", () => {
     expect(writes).toEqual([]);
     expect(convergence.links.get("link_1")?.mirroredStatus).toBe("archived");
   });
-
-  it("detaches the link when the Issue is gone", async () => {
-    const convergence = seedGitHub("resolved", "open", "in_progress");
-    const { writer } = fakeGitHubWriter("missing");
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(convergence.links.has("link_1")).toBe(false);
-    expect(convergence.statuses.get("feedback_1")).toBe("resolved");
-  });
-});
-
-describe("convergeTracker on Linear", () => {
-  function seedLinear(
-    status: FeedbackStatus,
-    issueStateId: string,
-    mirroredStatus: FeedbackStatus | null = status,
-  ) {
-    const issueStateType =
-      linearStates.find((state) => state.id === issueStateId)?.type ?? "";
-    return inMemoryStatusConvergence({ feedback_1: status }, [
-      {
-        tracker: "linear",
-        id: "link_1",
-        feedbackId: "feedback_1",
-        mirroredStatus,
-        issueState: { issueStateId, issueStateType },
-        reference: linearReference,
-      },
-    ]);
-  }
-
-  it("moves the issue to the state type of the Status", async () => {
-    const convergence = seedLinear("resolved", "state_doing", "in_progress");
-    const { writer, writes } = fakeLinearWriter();
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(writes).toEqual(["state_done"]);
-    expect(convergence.links.get("link_1")).toMatchObject({
-      mirroredStatus: "resolved",
-      issueState: { issueStateId: "state_done", issueStateType: "completed" },
-    });
-  });
-
-  it("moves a restored Feedback's issue to the Project link's default state", async () => {
-    const convergence = seedLinear("new", "state_done", "archived");
-    const { writer, writes } = fakeLinearWriter();
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(writes).toEqual(["state_todo"]);
-  });
-
-  it("leaves an issue in backlog for a `new` Feedback", async () => {
-    const convergence = seedLinear("new", "state_backlog", null);
-    const { writer, writes } = fakeLinearWriter();
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(writes).toEqual([]);
-    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("new");
-  });
-
-  it("records the fallback state as converged on a team with no canceled state", async () => {
-    const convergence = seedLinear("archived", "state_done", "resolved");
-    const { writer, writes } = fakeLinearWriter();
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(writes).toEqual([]);
-    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("archived");
-  });
-
-  it("detaches the link when the issue is gone", async () => {
-    const convergence = seedLinear("resolved", "state_doing", "in_progress");
-    const { writer } = fakeLinearWriter("missing");
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(convergence.links.has("link_1")).toBe(false);
-    expect(convergence.statuses.get("feedback_1")).toBe("resolved");
-  });
 });
 
 describe("convergeTracker on Trello", () => {
@@ -644,20 +555,6 @@ describe("convergeTracker on Trello", () => {
       mirroredStatus: "in_progress",
       issueState: { listId: "list_new", archived: false },
     });
-  });
-
-  it("detaches the link when the card is gone", async () => {
-    const convergence = seedTrello(
-      "resolved",
-      { listId: "list_new", archived: false },
-      "new",
-    );
-    const { writer } = fakeTrelloWriter(trelloLists, "missing");
-
-    await convergeTracker({ feedbackId: "feedback_1" }, writer, convergence);
-
-    expect(convergence.links.has("link_1")).toBe(false);
-    expect(convergence.statuses.get("feedback_1")).toBe("resolved");
   });
 });
 

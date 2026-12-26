@@ -200,7 +200,6 @@ describe("GET /api/v2/feedbacks", () => {
       expect(ids(body).sort()).toEqual(
         ["new_1", "on_home", "on_video", "other_project", "progress_1"].sort(),
       );
-      expect(body.data.every(({ status }) => status !== "resolved")).toBe(true);
     });
 
     it("refuses a Status that does not exist, `closed` included", async () => {

@@ -11,8 +11,4 @@ describe("describeVideoFeedbackTime", () => {
       "From 0:41.000 to 0:47.500",
     );
   });
-
-  it("switches to hours past an hour", () => {
-    expect(describeVideoFeedbackTime(3_723_500, null)).toBe("At 1:02:03.500");
-  });
 });

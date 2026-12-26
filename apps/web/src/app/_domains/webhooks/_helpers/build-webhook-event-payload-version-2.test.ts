@@ -230,32 +230,6 @@ describe("buildWebhookEventPayloadVersion2", () => {
     });
   });
 
-  it.each([
-    ["a page Feedback", buildPageFeedbackRead],
-    ["a Feedback on a Video", buildVideoFeedbackRead],
-    ["a narrated Recording", buildNarratedFeedbackRead],
-  ])(
-    "holds %s equal to the API's but for the four values a payload neutralises",
-    (_case, buildRead) => {
-      const read = buildRead();
-      const api = readAsApi(read);
-      const published = build(read).data.feedback;
-
-      expect(published).toEqual({
-        ...api,
-        // Signed for seven days by the publication: the API's read of it.
-        screenshot_url: api.screenshot_url,
-        attachments: api.attachments.map((attachment) => ({
-          ...attachment,
-          url: null,
-          url_expires_at: null,
-        })),
-        recording: api.recording && { ...api.recording, url: null },
-        feedback_link: null,
-      });
-    },
-  );
-
   describe("feedback.updated", () => {
     const TOKEN = {
       type: "api" as const,
@@ -505,22 +479,5 @@ describe("buildWebhookEventPayloadVersion2", () => {
         });
       },
     );
-
-    it("holds the Comment equal to the API's but for its Attachment links", () => {
-      const comment = serializeComment(buildCommentRead());
-
-      const payload = buildCommentCreated(buildCommentRead(), REVIEWER);
-
-      expect(payload.data).toMatchObject({
-        comment: {
-          ...comment,
-          attachments: comment.attachments.map((attachment) => ({
-            ...attachment,
-            url: null,
-            url_expires_at: null,
-          })),
-        },
-      });
-    });
   });
 });

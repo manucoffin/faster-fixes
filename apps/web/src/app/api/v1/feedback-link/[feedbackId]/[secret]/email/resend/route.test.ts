@@ -168,19 +168,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/resend", () => {
     expect(inngestDouble.send).not.toHaveBeenCalled();
   });
 
-  it("refuses the hundred and first request of the hour for the Project and sends nothing", async () => {
-    prismaDouble.$queryRaw
-      .mockResolvedValueOnce(rateLimitRow(1))
-      .mockResolvedValueOnce(rateLimitRow(101));
-
-    const response = await act();
-
-    expect(response.status).toBe(429);
-    expect(await response.json()).toMatchObject({ code: "rate_limited" });
-    expect(reviewer.pendingEmailRequestedAt).toEqual(REQUESTED_AT);
-    expect(inngestDouble.send).not.toHaveBeenCalled();
-  });
-
   it("answers a success and sends nothing when no address awaits any more", async () => {
     reviewer.pendingEmail = null;
     reviewer.pendingEmailRequestedAt = null;

@@ -259,16 +259,6 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     });
   });
 
-  it("publishes every key as null rather than omitting it", async () => {
-    const response = await apiV2App.fetch(
-      apiV2Request(`/feedbacks/${FEEDBACK_ID}`),
-    );
-    const body = (await response.json()) as Record<string, unknown>;
-
-    expect(Object.values(body)).not.toContain(undefined);
-    expect(Object.keys(body).every((key) => /^[a-z_]+$/.test(key))).toBe(true);
-  });
-
   it("answers 403 insufficient_scope naming feedbacks:read to a token without it", async () => {
     seedApiTokenScopes(["feedbacks:write"]);
 
@@ -452,14 +442,16 @@ describe("GET /api/v2/feedbacks/{id}", () => {
     );
   });
 
-  it("writes no Labels line in Markdown when the Feedback has none", async () => {
+  it("writes no Labels, Priority or due date line in Markdown when the Feedback has none", async () => {
     seedFeedback(assignedRow);
 
     const response = await apiV2App.fetch(
       apiV2Request(`/feedbacks/${FEEDBACK_ID}?format=markdown`),
     );
 
-    expect(await response.text()).not.toContain("**Labels:**");
+    expect(await response.text()).not.toMatch(
+      /\*\*(Labels|Priority|Due date):\*\*/,
+    );
   });
 
   it("publishes the Priority by its word, never its stored number", async () => {

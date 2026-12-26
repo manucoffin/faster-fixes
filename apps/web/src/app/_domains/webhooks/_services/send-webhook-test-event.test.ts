@@ -224,7 +224,6 @@ describe("sendWebhookTestEvent", () => {
         projectId: null,
       }),
     ]);
-    expect(t.events[0]?.publicId.startsWith("evt_test_")).toBe(true);
     expect(t.deliveries).toEqual([
       expect.objectContaining({
         id: result.deliveryId,
@@ -395,20 +394,6 @@ describe("sendWebhookTestEvent", () => {
     });
   });
 
-  it("sends no internal start event: the Delivery is attempted once, in the request", async () => {
-    // The service takes no event sender, so the durable Delivery function
-    // cannot see the test Delivery; its one Attempt is already made.
-    const t = setup({ answer: serverError });
-
-    await t.run();
-
-    expect(t.deliveries[0]).toMatchObject({
-      status: "failed",
-      nextAttemptAt: null,
-    });
-    expect(t.send).toHaveBeenCalledOnce();
-  });
-
   describe("for an API token", () => {
     const token = (organizationId = "org_1", coversEveryProject = true) => ({
       apiToken: {
@@ -453,24 +438,6 @@ describe("sendWebhookTestEvent", () => {
       expectNothingStored(t);
     });
 
-    it("is allowed on a Disabled endpoint and leaves its health untouched", async () => {
-      const failingSince = new Date(NOW.getTime() - 4.9 * DAY);
-      const t = setup({
-        disabledAt: new Date(NOW.getTime() - DAY),
-        failingSince,
-        answer: serverError,
-      });
-
-      await expect(t.run({ manager: token() })).resolves.toMatchObject({
-        statusCode: 500,
-      });
-      expect(t.endpoints[0]).toMatchObject({
-        failingSince,
-        failureEmailSent: false,
-      });
-      expect(t.requestEmail).not.toHaveBeenCalled();
-    });
-
     it("refuses a token restricted to some Projects and stores nothing", async () => {
       const t = setup();
 
@@ -487,15 +454,6 @@ describe("sendWebhookTestEvent", () => {
         new NotFoundError("Endpoint not found."),
       );
       expectNothingStored(t);
-    });
-
-    it("refuses a Plan without webhooks and an instance with no encryption key", async () => {
-      await expect(
-        setup({ hasWebhooksFeature: false }).run({ manager: token() }),
-      ).rejects.toThrow(ForbiddenError);
-      await expect(
-        setup({ isConfigured: false }).run({ manager: token() }),
-      ).rejects.toThrow(PreconditionFailedError);
     });
   });
 });

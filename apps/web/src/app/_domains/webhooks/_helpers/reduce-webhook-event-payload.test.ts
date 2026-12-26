@@ -1,52 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildWebhookEventPayload } from "./build-webhook-event-payload";
+import { narratedFeedback } from "./_webhook-event-payload-fixtures";
 import { reduceWebhookEventPayload } from "./reduce-webhook-event-payload";
 import { WEBHOOK_EVENT_PAYLOAD_CEILING_BYTES } from "./webhook-limits";
 
 const CEILING = WEBHOOK_EVENT_PAYLOAD_CEILING_BYTES;
 // Over half the ceiling, so any two such fields together exceed it.
 const LARGE = Math.ceil(CEILING * 0.6);
-
-const narratedFeedback = {
-  id: "feedback_1",
-  status: "new",
-  description: "",
-  videoId: null,
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
-  pageUrl: "https://client.test/checkout",
-  selector: "#submit",
-  clickX: 12,
-  clickY: 34,
-  viewportWidth: 1280,
-  viewportHeight: 800,
-  browserName: "Chrome",
-  browserVersion: "120",
-  os: "macOS",
-  metadata: { source: "widget" },
-  diagnosticTrail: null,
-  customMetadata: { userId: "user_42" },
-  reviewer: { name: "Dana" },
-  createdAt: new Date("2026-01-02T03:04:05.000Z"),
-  recordingId: "recording_1",
-  recordingDurationMs: 4_000,
-  recordingFormatVersion: 1,
-  recordingSteps: null,
-  recordingStepsVersion: null,
-  recordingForm: "narrated",
-  transcript: {
-    state: "ready",
-    language: "en",
-    sentences: [{ text: "The menu flickers.", startedAt: 0, endedAt: 1_200 }],
-    firstSentence: "The menu flickers.",
-  },
-  project: { id: "project_1", name: "Client site", organizationId: "org_1" },
-  video: null,
-};
 
 type Sizes = {
   comment?: string;
@@ -168,9 +128,9 @@ describe("reduceWebhookEventPayload", () => {
     );
     expect(reduced.omitted).toStrictEqual(["feedback"]);
     expect(reduced.data.feedback).toStrictEqual({
-      id: "feedback_1",
+      id: "feedback_3",
       status: "new",
-      url: "https://app.example.com/inbox?feedbackId=feedback_1",
+      url: "https://app.example.com/inbox?feedbackId=feedback_3",
     });
     expect(reduced).toMatchObject({
       id: "evt_1",
@@ -184,13 +144,6 @@ describe("reduceWebhookEventPayload", () => {
       payloadWith({ diagnosticTrail: null, metadata: "x".repeat(CEILING) }),
     );
     expect(reduced.omitted).toStrictEqual(["metadata"]);
-  });
-
-  it("skips the transcript stage when the sentences are already empty", () => {
-    const reduced = reduceWebhookEventPayload(
-      payloadWith({ comment: "x".repeat(CEILING), sentence: null }),
-    );
-    expect(reduced.omitted).toStrictEqual(["feedback"]);
   });
 
   it("measures in UTF-8 bytes, not in characters", () => {

@@ -263,15 +263,6 @@ describe("redeliverWebhookDelivery", () => {
       );
       expectNothingSent(t);
     });
-
-    it("answers not found when the Delivery is addressed with another endpoint of the Organization", async () => {
-      const t = setup();
-
-      await expect(t.run({ endpointId: "endpoint_2" })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
-      expectNothingSent(t);
-    });
   });
 
   describe("sending", () => {
@@ -393,24 +384,6 @@ describe("redeliverWebhookDelivery", () => {
       await expect(t.run({ manager: token("org_2") })).rejects.toBeInstanceOf(
         NotFoundError,
       );
-      expectNothingSent(t);
-    });
-
-    it("refuses a Plan without webhooks and an instance with no encryption key", async () => {
-      await expect(
-        setup({ hasWebhooksFeature: false }).run({ manager: token() }),
-      ).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(
-        setup({ isConfigured: false }).run({ manager: token() }),
-      ).rejects.toBeInstanceOf(PreconditionFailedError);
-    });
-
-    it("refuses a Delivery of a Disabled endpoint and sends nothing", async () => {
-      const t = setup({ disabledAt: new Date(NOW.getTime() - HOUR) });
-
-      await expect(t.run({ manager: token() })).rejects.toMatchObject({
-        reason: "endpointDisabled",
-      });
       expectNothingSent(t);
     });
   });

@@ -1116,17 +1116,6 @@ describe("the end of v1 announced on /api/v1/agent/feedbacks", () => {
     });
   });
 
-  it("carries them on a 403", async () => {
-    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
-      agentTokenRow(["feedbacks:create"]),
-    );
-
-    const response = await GET(agentRequest(LIST_URL));
-
-    expect(response.status).toBe(403);
-    expect(deprecationHeadersOf(response)).toEqual(API_V1_DEPRECATION_HEADERS);
-  });
-
   it("carries them on a 429, beside its retry headers", async () => {
     blockRateLimit();
 

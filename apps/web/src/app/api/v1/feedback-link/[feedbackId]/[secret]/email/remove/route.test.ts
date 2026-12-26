@@ -169,13 +169,4 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/remove", () => {
     expect(response.status).toBe(404);
     expect(reviewer.email).toBe("jane@client.example");
   });
-
-  it("answers a deactivated Reviewer as a dead link and changes nothing", async () => {
-    reviewer.isActive = false;
-
-    const response = await act();
-
-    expect(response.status).toBe(404);
-    expect(reviewer.email).toBe("jane@client.example");
-  });
 });

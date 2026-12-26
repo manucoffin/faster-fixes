@@ -45,12 +45,7 @@ function fakeDb({
     },
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
-      findFirst: vi.fn().mockResolvedValue(
-        feedback && {
-          reviewerId: feedback.reviewerId,
-          project: feedback.project,
-        },
-      ),
+      findFirst: vi.fn().mockResolvedValue(feedback),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -312,12 +307,13 @@ describe("createComment", () => {
     ).resolves.toEqual({ id: "comment_1" });
   });
 
-  it("never touches Awaiting reply with an Internal note", async () => {
+  it("never touches Awaiting reply or the Status with an Internal note", async () => {
     const db = fakeDb();
 
     await createComment(input, db);
 
     expect(db.feedback.updateMany).not.toHaveBeenCalled();
+    expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
   it("keeps the body as written, `@name` included", async () => {
@@ -343,14 +339,6 @@ describe("createComment", () => {
         data: expect.objectContaining({ authorName: "a@b.co" }) as unknown,
       }),
     );
-  });
-
-  it("never changes the Feedback's Status", async () => {
-    const db = fakeDb();
-
-    await createComment(input, db);
-
-    expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -484,15 +472,6 @@ describe("createComment", () => {
           db,
         ),
       ).resolves.toEqual({ id: "comment_1" });
-    });
-
-    it("still refuses a Comment with neither a body nor an Attachment", async () => {
-      const db = fakeDb();
-
-      await expect(
-        createComment({ ...input, body: " ", attachmentIds: [] }, db),
-      ).rejects.toBeInstanceOf(BadRequestError);
-      expect(db.comment.create).not.toHaveBeenCalled();
     });
 
     it("refuses more than five Attachments", async () => {

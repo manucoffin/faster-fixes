@@ -183,35 +183,23 @@ describe("POST /api/webhooks/jira/[token]", () => {
     expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 
-  it("mirrors an issue update to the status sync job", async () => {
-    const response = await POST(...webhookRequest());
+  it.each(["jira:issue_updated", "jira:issue_deleted"])(
+    "mirrors a %s event to the status sync job",
+    async (webhookEvent) => {
+      const response = await POST(
+        ...webhookRequest({ rawBody: issuePayload(webhookEvent) }),
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "jira/webhook.issue",
-      data: {
-        installationId: INSTALLATION_ID,
-        issueId: ISSUE_ID,
-        webhookEvent: "jira:issue_updated",
-      },
-    });
-  });
-
-  it("mirrors an issue deletion to the status sync job", async () => {
-    const response = await POST(
-      ...webhookRequest({ rawBody: issuePayload("jira:issue_deleted") }),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "jira/webhook.issue",
-      data: {
-        installationId: INSTALLATION_ID,
-        issueId: ISSUE_ID,
-        webhookEvent: "jira:issue_deleted",
-      },
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ ok: true });
+      expect(inngestSendDouble).toHaveBeenCalledWith({
+        name: "jira/webhook.issue",
+        data: {
+          installationId: INSTALLATION_ID,
+          issueId: ISSUE_ID,
+          webhookEvent,
+        },
+      });
+    },
+  );
 });

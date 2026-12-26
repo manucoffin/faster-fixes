@@ -207,17 +207,6 @@ describe("GET /api/v2/activity", () => {
   });
 
   describe("names and ids once a record changes or is gone", () => {
-    it("gives a renamed Member their current name", async () => {
-      const entry = await only(activityEntryRow("entry_1"), {
-        users: [{ ...ALEX, name: "Alex Moreau" }],
-      });
-      expect(entry.actor).toEqual({
-        type: "user",
-        user: { id: "user_1", name: "Alex Moreau" },
-        client: null,
-      });
-    });
-
     it("keeps the copy and the User id of a Member who left", async () => {
       const entry = await only(activityEntryRow("entry_1"), {
         users: [{ ...ALEX, name: "Alex Moreau", memberId: null }],

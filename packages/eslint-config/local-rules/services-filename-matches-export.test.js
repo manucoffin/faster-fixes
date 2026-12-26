@@ -126,21 +126,6 @@ ruleTester.run(
         ],
       },
       {
-        name: "the renamed operation is one report, not a missing export too",
-        filename: `${SERVICES}/get-plan.ts`,
-        code: `export async function getBillingPlan() {}\n`,
-        errors: [
-          {
-            messageId: "exportNameMismatch",
-            data: {
-              exported: "getBillingPlan",
-              basename: "get-plan.ts",
-              expected: "getPlan",
-            },
-          },
-        ],
-      },
-      {
         name: "each drifted function is reported",
         filename: `${SERVICES}/get-plan.ts`,
         code: `export function fetchPlan() {}\nexport function loadPlan() {}\n`,

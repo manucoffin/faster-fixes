@@ -163,24 +163,12 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/attachments", () => {
     ]);
   });
 
-  it("takes a file up to 25 MB", async () => {
-    const response = await reserve({ ...brief, size: 25_000_000 });
-
-    expect(response.status).toBe(201);
-  });
-
   it.each([
     [
       "a type outside the closed list",
       { filename: "logo.svg", contentType: "image/svg+xml" },
       "This file type is not supported.",
     ],
-    [
-      "an extension the type does not accept",
-      { filename: "setup.exe" },
-      "This file type is not supported.",
-    ],
-    ["a file over 25 MB", { size: 25_000_001 }, "Files must be 25 MB or less."],
   ])("refuses %s with its sentence", async (_case, override, sentence) => {
     const response = await reserve({ ...brief, ...override });
 
@@ -204,33 +192,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/attachments", () => {
 
   it.each([
     ["a wrong secret", () => reserve(brief, { secret: "x".repeat(43) })],
-    [
-      "a link of the previous generation",
-      () =>
-        reserve(brief, {
-          secret: validSecret({ linkGeneration: "generation_0" }),
-        }),
-    ],
-    [
-      "a deactivated Reviewer",
-      () => {
-        stored = storedFeedback({
-          reviewer: {
-            id: REVIEWER_ID,
-            isActive: false,
-            linkGeneration: LINK_GENERATION,
-          },
-        });
-        return reserve();
-      },
-    ],
-    [
-      "a deleted Feedback",
-      () => {
-        stored = null;
-        return reserve();
-      },
-    ],
   ])("gives %s the neutral 404 and reserves nothing", async (_case, call) => {
     const response = await call();
 

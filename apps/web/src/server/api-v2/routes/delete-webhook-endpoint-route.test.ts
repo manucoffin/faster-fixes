@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
@@ -44,6 +44,10 @@ beforeEach(() => {
   fakeWebhookEndpointTable(rows);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("DELETE /api/v2/webhook_endpoints/{id}", () => {
   it("answers 204, then 404", async () => {
     const first = await remove("mine");
@@ -57,12 +61,11 @@ describe("DELETE /api/v2/webhook_endpoints/{id}", () => {
   });
 
   it("works on a Plan without webhooks and with the encryption key missing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
     vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", "");
 
     // No subscription: the free Plan, which has no webhooks.
     expect((await remove("mine")).status).toBe(204);
-
-    vi.unstubAllEnvs();
   });
 
   it("answers an endpoint of another Organization with 404 and keeps it", async () => {

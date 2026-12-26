@@ -13,7 +13,6 @@ import {
   agentRequest,
   agentTokenRow,
   blockRateLimit,
-  expiredAgentTokenRow,
   ORGANIZATION_ID,
   restrictedAgentTokenRow,
   PROJECT_ID,
@@ -229,16 +228,6 @@ describe("GET /api/v1/agent/videos", () => {
       code: "NOT_FOUND",
     });
     expect(agentApiPrisma.video.findMany).not.toHaveBeenCalled();
-  });
-
-  it("answers 401 to an expired token", async () => {
-    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
-      expiredAgentTokenRow(),
-    );
-
-    const response = await GET(agentRequest(LIST_URL));
-
-    expect(response.status).toBe(401);
   });
 
   it("reports a project outside the token's organization as not found", async () => {

@@ -366,7 +366,6 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     await page.goto("/e2e/script-embed/second");
 
     await expectStoppedCard(page);
-    expect(await liveMicrophoneTracks(page)).toBe(0);
     expect(
       await page.evaluate(
         () =>
@@ -397,7 +396,6 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     await page.waitForURL("**/e2e/script-embed/second");
 
     await expectStoppedCard(page);
-    expect(await liveMicrophoneTracks(page)).toBe(0);
 
     // Not settled: offered again, still as stopped, at the next load.
     await page.reload();
@@ -801,7 +799,6 @@ test.describe("a narrated Recording when the browser asks for the microphone aga
 
     await answerMicrophone(page, false);
     await expectStoppedCard(page);
-    expect(await liveMicrophoneTracks(page)).toBe(0);
 
     const upload = await sendWhatWasCaptured(page, api);
     expect(upload.audio).toHaveLength(1);
@@ -923,7 +920,6 @@ test.describe("a narrated Recording on a page restored from the back/forward cac
 
     await leaveAndRestoreFromCache(page);
     await expectStoppedCard(page);
-    expect(await liveMicrophoneTracks(page)).toBe(0);
 
     const upload = await sendWhatWasCaptured(page, api);
     expect(upload.audio).toHaveLength(1);

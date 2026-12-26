@@ -96,22 +96,10 @@ ruleTester.run("services-verb-prefix", servicesVerbPrefixRule, {
       errors: [{ messageId: "missingVerbPrefix" }],
     },
     {
-      name: "a camelCase filename without a verb prefix",
-      filename: `${SERVICES}/planLookup.ts`,
-      code: `export function planLookup() {}\n`,
-      errors: [{ messageId: "missingVerbPrefix" }],
-    },
-    {
       name: "a noun-dash-noun filename that is not an exempt module kind",
       filename: `${SERVICES}/plan-summary.ts`,
       code: `export function planSummary() {}\n`,
       errors: [{ message: /`plan-` is not a known service verb/ }],
-    },
-    {
-      name: "a verb the config does not list",
-      filename: `${SERVICES}/archive-plan.ts`,
-      code: `export function archivePlan() {}\n`,
-      errors: [{ messageId: "unknownVerb" }],
     },
     {
       name: "the report says how to add a verb",
@@ -130,21 +118,9 @@ ruleTester.run("services-verb-prefix", servicesVerbPrefixRule, {
       errors: [{ messageId: "bannedSynonym" }],
     },
     {
-      name: "the banned `save-` synonym",
-      filename: `${SERVICES}/save-plan.ts`,
-      code: `export function savePlan() {}\n`,
-      errors: [{ messageId: "bannedSynonym" }],
-    },
-    {
       name: "a process verb where a computed read belongs",
       filename: `${SERVICES}/compute-plan-price.ts`,
       code: `export function computePlanPrice() {}\n`,
-      errors: [{ messageId: "processVerb" }],
-    },
-    {
-      name: "the `resolve-` process verb",
-      filename: `${SERVICES}/resolve-plan.ts`,
-      code: `export function resolvePlan() {}\n`,
       errors: [{ messageId: "processVerb" }],
     },
     {

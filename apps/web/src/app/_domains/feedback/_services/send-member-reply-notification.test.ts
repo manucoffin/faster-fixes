@@ -442,20 +442,6 @@ describe("sendMemberReplyNotification", () => {
     expect(world.sent.map((email) => email.to)).toEqual(["user_lea@acme.test"]);
   });
 
-  it("reads the switch as the window closes, so a Member who turned it off during the window receives nothing", async () => {
-    const world = fakeWorld();
-    // The Reply was posted while the switch was on; Paul turns it off before
-    // the window closes.
-    const paul = world.members.find((row) => row.id === "member_paul");
-    if (paul) paul.emailOnReviewerReply = false;
-
-    await expect(world.closeWindow()).resolves.toEqual({
-      sent: false,
-      reason: "no_recipient",
-    });
-    expect(world.sent).toEqual([]);
-  });
-
   it("follows the switch of the Organization of the Feedback, not another one", async () => {
     const world = fakeWorld({
       members: [

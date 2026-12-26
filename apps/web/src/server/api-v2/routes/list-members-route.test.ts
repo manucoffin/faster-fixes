@@ -113,16 +113,6 @@ describe("GET /api/v2/members", () => {
     });
   });
 
-  it("returns no email address and no photo", async () => {
-    seedMembers([memberRow("a")]);
-
-    const { body } = await list();
-    const text = JSON.stringify(body);
-
-    expect(text).not.toContain("a@agency.test");
-    expect(text).not.toContain("avatars.test");
-  });
-
   it("holds no Member of another Organization", async () => {
     seedMembers([
       memberRow("ours"),

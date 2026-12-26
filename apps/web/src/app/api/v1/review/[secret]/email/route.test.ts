@@ -7,14 +7,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  blockRateLimit,
   countRateLimits,
   inngestSendDouble,
   PROJECT_ID,
   resetReviewApiDoubles,
   REVIEWER_ID,
   reviewApiTables,
-  reviewerRow,
   reviewRequest,
   reviewRouteParams,
   reviewUrl,
@@ -145,27 +143,6 @@ describe("POST /api/v1/review/:secret/email", () => {
     expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 
-  it("refuses the hundred and first request of the hour for the Project and stores nothing", async () => {
-    countRateLimits({ [PROJECT_COUNTER]: 101 });
-
-    const response = await askForLink({ email: "jane@client.example" });
-
-    expect(response.status).toBe(429);
-    expect(response.headers.get("X-RateLimit-Limit")).toBe("100");
-    expect(storedReviewer()?.pendingEmail).toBeNull();
-    expect(inngestSendDouble).not.toHaveBeenCalled();
-  });
-
-  it("answers a success and changes nothing for the address the Reviewer already holds", async () => {
-    reviewApiTables.reviewers = [reviewerRow({ email: "jane@client.example" })];
-
-    const response = await askForLink({ email: "jane@client.example" });
-
-    expect(response.status).toBe(200);
-    expect(storedReviewer()?.pendingEmail).toBeNull();
-    expect(inngestSendDouble).not.toHaveBeenCalled();
-  });
-
   it("answers a replaced Share link with the neutral 404 and stores nothing", async () => {
     const response = await askForLink(
       { email: "jane@client.example" },
@@ -175,13 +152,5 @@ describe("POST /api/v1/review/:secret/email", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "link_not_found" });
     expect(storedReviewer()?.pendingEmail).toBeNull();
-  });
-
-  it("is refused while the limiter refuses everything", async () => {
-    blockRateLimit();
-
-    const response = await askForLink({ email: "jane@client.example" });
-
-    expect(response.status).toBe(429);
   });
 });

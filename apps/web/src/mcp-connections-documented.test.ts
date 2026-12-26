@@ -10,8 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 // to another group, would leave them wrong. This test reads both pages.
 //
 // Two seams, as in `mcp-tools-documented.test.ts`, so neither half can pass by
-// construction: each reader is checked against a planted page, and the real
-// pages are checked to yield something before they are compared.
+// construction: each reader is checked against a planted page, and every group
+// and tool of the catalogue is looked up in the real pages.
 
 vi.mock("@workspace/db", () => ({ prisma: {} }));
 
@@ -136,10 +136,6 @@ describe("the MCP connections page", () => {
 
 describe("the MCP Tools page", () => {
   const groups = groupLabelByTool(toolsPage);
-
-  it("names a permission group under its tool headings", () => {
-    expect(groups.size).toBeGreaterThan(0);
-  });
 
   it.each(MCP_CATALOGUE.map((tool) => [tool.name, tool] as const))(
     "gives %s the permission group it belongs to",

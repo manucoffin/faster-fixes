@@ -27,21 +27,6 @@ ruleTester.run("no-relative-test-mock", noRelativeTestMockRule, {
       code: `vi.mock("@/server/auth/subscription", () => ({}));\n`,
     },
     {
-      name: "the lib folder",
-      filename: SERVICE_TEST,
-      code: `vi.mock("@/lib/mailer/client", () => ({}));\n`,
-    },
-    {
-      name: "an external package",
-      filename: ROUTE_TEST,
-      code: `vi.mock("@better-upload/server/helpers", () => ({}));\n`,
-    },
-    {
-      name: "another domain's barrel",
-      filename: SERVICE_TEST,
-      code: `vi.mock("@/app/_domains/subscription", () => ({}));\n`,
-    },
-    {
       name: "a relative import, which is the module under test rather than a double of it",
       filename: SERVICE_TEST,
       code: `const { createOrganization } = await import("./create-organization");\n`,

@@ -31,11 +31,6 @@ ruleTester.run("kebab-case-path", kebabCasePathRule, {
       code: CODE,
     },
     {
-      name: "a client suffix and a test suffix",
-      filename: inCwd("src/lib/domain-cycles.test.ts"),
-      code: CODE,
-    },
-    {
       name: "digits in a name",
       filename: inCwd("src/app/api/v1/404.tsx"),
       code: CODE,

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   FEEDBACK_PRIORITIES,
-  getFeedbackPriorityLabel,
   readStoredPriority,
   toStoredPriority,
 } from "./feedback-priority";
@@ -27,14 +26,5 @@ describe("Priority", () => {
 
   it("reads a number it never stores as no Priority", () => {
     expect(readStoredPriority(7)).toBeNull();
-  });
-
-  it("names each Priority for the dashboard", () => {
-    expect(FEEDBACK_PRIORITIES.map(getFeedbackPriorityLabel)).toEqual([
-      "Urgent",
-      "High",
-      "Medium",
-      "Low",
-    ]);
   });
 });

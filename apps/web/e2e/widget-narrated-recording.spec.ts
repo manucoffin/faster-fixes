@@ -16,8 +16,6 @@ const INSECURE_ORIGIN = "http://insecure.e2e.test";
 
 const PHONE_USER_AGENT =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-const IPAD_USER_AGENT =
-  "Mozilla/5.0 (iPad; CPU OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1";
 
 // Counts microphone requests, so a scenario can assert the browser never prompted.
 function countMicrophoneRequests(page: Page) {
@@ -224,19 +222,14 @@ test.describe("narrated Recording control, absent", () => {
     await expectNoControl(page);
   });
 
-  for (const device of [
-    { name: "on a phone", userAgent: PHONE_USER_AGENT },
-    { name: "on an iPad", userAgent: IPAD_USER_AGENT },
-  ]) {
-    test.describe(device.name, () => {
-      test.use({ userAgent: device.userAgent });
+  test.describe("on a phone", () => {
+    test.use({ userAgent: PHONE_USER_AGENT });
 
-      test("with no message", async ({ page }) => {
-        await stubWidgetApi(page);
-        await page.goto(SCRIPT_EMBED_PATH);
+    test("with no message", async ({ page }) => {
+      await stubWidgetApi(page);
+      await page.goto(SCRIPT_EMBED_PATH);
 
-        await expectNoControl(page);
-      });
+      await expectNoControl(page);
     });
-  }
+  });
 });

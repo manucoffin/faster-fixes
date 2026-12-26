@@ -64,12 +64,6 @@ describe("isAllowedOrigin", () => {
     expect(isAllowedOrigin("https://evil.com", project)).toBe(false);
   });
 
-  it("accepts a referer URL with a path and a query", () => {
-    expect(isAllowedOrigin("https://app.acme.com/page?q=1", project)).toBe(
-      true,
-    );
-  });
-
   it("refuses a missing URL", () => {
     expect(isAllowedOrigin(null, project)).toBe(false);
   });

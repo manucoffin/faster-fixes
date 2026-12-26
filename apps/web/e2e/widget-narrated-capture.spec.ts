@@ -893,24 +893,6 @@ for (const embed of EMBEDS) {
       expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
     });
 
-    test("falls back from the pill's question by itself, still recording", async ({
-      page,
-    }) => {
-      await stubWidgetApi(page);
-      await page.goto(embed.path);
-
-      const pill = await startRecording(page);
-      await pill.getByRole("button", { name: "Discard recording" }).click();
-      await expect(
-        pill.getByRole("button", { name: "Discard?" }),
-      ).toBeVisible();
-      await expect(
-        pill.getByRole("button", { name: "Discard recording" }),
-      ).toBeVisible({ timeout: 5_000 });
-      await expect(pill).toBeVisible();
-      expect(await microphoneTrackStates(page)).toEqual(["live"]);
-    });
-
     test("records again from the card before the start, sending only the new take", async ({
       page,
     }) => {

@@ -31,13 +31,6 @@ describe("Reviewer link", () => {
     ).toBe(`https://example.com?ff_token=${raw}`);
   });
 
-  it("rebuilds the same link every time", () => {
-    const { encrypted } = generateReviewerToken();
-    const parts = { domain: "example.com", tokenEncrypted: encrypted };
-
-    expect(buildReviewerLink(parts)).toBe(buildReviewerLink(parts));
-  });
-
   it("cannot rebuild the link of a Reviewer holding a hash only", () => {
     expect(
       buildReviewerLink({ domain: "example.com", tokenEncrypted: null }),

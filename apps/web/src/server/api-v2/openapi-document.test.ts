@@ -52,22 +52,6 @@ describe("GET /api/v2/openapi.json", () => {
     expect(validator.version).toBe("3.1");
   });
 
-  it("declares bearer authentication once", async () => {
-    const { document } = await servedDocument();
-
-    expect(document.components.securitySchemes).toEqual({
-      bearerAuth: expect.objectContaining({ type: "http", scheme: "bearer" }),
-    });
-  });
-
-  it("names the Token and Problem schemas", async () => {
-    const { document } = await servedDocument();
-
-    expect(Object.keys(document.components.schemas)).toEqual(
-      expect.arrayContaining(["Token", "Problem"]),
-    );
-  });
-
   it("lists getToken as callable by any token", async () => {
     const { document } = await servedDocument();
 

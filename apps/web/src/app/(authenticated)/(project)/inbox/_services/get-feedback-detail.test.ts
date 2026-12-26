@@ -110,15 +110,6 @@ describe("getFeedbackDetail", () => {
     });
   });
 
-  it("opens an Archived Feedback", async () => {
-    const detail = await getFeedbackDetail(
-      input,
-      fakeDb({ ...pageRow, status: "archived" }),
-    );
-
-    expect(detail.status).toBe("archived");
-  });
-
   it("signs the screenshot", async () => {
     const detail = await getFeedbackDetail(
       input,

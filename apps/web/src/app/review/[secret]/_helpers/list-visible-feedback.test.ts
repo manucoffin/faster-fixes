@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isHiddenByDefault,
-  listVisibleFeedback,
-} from "./list-visible-feedback";
+import { listVisibleFeedback } from "./list-visible-feedback";
 
 function item(
   id: string,
@@ -72,16 +69,5 @@ describe("listVisibleFeedback", () => {
     listVisibleFeedback(items, false);
 
     expect(items.map((feedback) => feedback.id)).toEqual(["late", "early"]);
-  });
-});
-
-describe("isHiddenByDefault", () => {
-  it.each([
-    ["new", false],
-    ["in_progress", false],
-    ["resolved", true],
-    ["archived", true],
-  ] as const)("%s is hidden by default: %s", (status, hidden) => {
-    expect(isHiddenByDefault(status)).toBe(hidden);
   });
 });

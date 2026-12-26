@@ -183,17 +183,10 @@ describe("createWebhookEndpoint", () => {
         { id: "project_2", name: "Admin" },
         { id: "project_1", name: "Storefront" },
       ],
+      payloadVersion: 2,
       disabledAt: null,
       createdAt: NOW,
     });
-  });
-
-  it("stores the endpoint in Payload version 2", async () => {
-    const { create, endpoints } = setup();
-
-    await create();
-
-    expect(endpoints[0]?.payloadVersion).toBe(2);
   });
 
   it("refuses a type outside the catalogue of version 2, storing nothing", async () => {
@@ -369,17 +362,6 @@ describe("createWebhookEndpoint", () => {
       expect(error).toMatchObject({ index: 2, message: "Project not found." });
     });
 
-    it("refuses a Project that does not exist", async () => {
-      const { create } = setup();
-
-      await expect(
-        create("owner_1", {
-          coversAllProjects: false,
-          projectIds: ["project_gone"],
-        }),
-      ).rejects.toThrow(NotFoundError);
-    });
-
     it("stores a Project chosen twice once", async () => {
       const { create, endpoints } = setup();
 
@@ -405,29 +387,19 @@ describe("createWebhookEndpoint", () => {
       );
     });
 
-    it.each([
-      ["invalid", "Enter a valid URL."],
-      ["httpsRequired", "Use an HTTPS URL."],
-      [
-        "credentials",
-        "Remove the username and password from the URL. Requests are signed instead.",
-      ],
-      [
-        "privateAddress",
-        "This URL points to a private or reserved address. Use a publicly reachable URL.",
-      ],
-    ] as const)(
-      "refuses a %s URL with its typed reason and sentence",
-      async (reason, message) => {
-        const { create, endpoints } = setup({ refusal: reason });
+    it("refuses a URL with its typed reason and sentence, storing nothing", async () => {
+      const { create, endpoints } = setup({ refusal: "httpsRequired" });
 
-        const error = await create().catch((caught: unknown) => caught);
+      const error = await create().catch((caught: unknown) => caught);
 
-        expect(error).toBeInstanceOf(WebhookEndpointUrlRefusedError);
-        expect(error).toMatchObject({ reason, message, code: "BAD_REQUEST" });
-        expect(endpoints).toHaveLength(0);
-      },
-    );
+      expect(error).toBeInstanceOf(WebhookEndpointUrlRefusedError);
+      expect(error).toMatchObject({
+        reason: "httpsRequired",
+        message: "Use an HTTPS URL.",
+        code: "BAD_REQUEST",
+      });
+      expect(endpoints).toHaveLength(0);
+    });
 
     it("names WEBHOOK_ALLOWED_IP_RANGES for a private address on self-hosted", async () => {
       const { create } = setup({ refusal: "privateAddress", isCloud: false });

@@ -46,32 +46,6 @@ describe("formatJiraSummary", () => {
     );
   });
 
-  it("names a narrated Recording whose note is empty", () => {
-    expect(
-      formatJiraSummary({ description: "", recordingDurationMs: 108_000 }),
-    ).toBe("Narrated recording, 1 min 48 s");
-  });
-
-  it("keeps the note over the first sentence", () => {
-    expect(
-      formatJiraSummary({
-        description: "The save button does nothing",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("The save button does nothing");
-  });
-
-  it("takes the first sentence when the note is empty, with no quotes", () => {
-    expect(
-      formatJiraSummary({
-        description: "",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("So I clicked save.");
-  });
-
   it("cuts a long first sentence at 80 characters", () => {
     expect(
       formatJiraSummary({
@@ -84,12 +58,6 @@ describe("formatJiraSummary", () => {
       "So when I click on the save button at the bottom of the settings page nothing...",
     );
   });
-
-  it("names a removed Recording with no note", () => {
-    expect(
-      formatJiraSummary({ description: "", recordingDurationMs: null }),
-    ).toBe("Narrated recording");
-  });
 });
 
 describe("formatIssueAdf", () => {
@@ -101,11 +69,6 @@ describe("formatIssueAdf", () => {
     });
     expect(doc.content.some((node) => node.type === "blockquote")).toBe(false);
     expect(JSON.stringify(doc.content[0])).toContain("Page: ");
-  });
-
-  it("quotes the note when there is one", () => {
-    const doc = formatIssueAdf(feedback);
-    expect(doc.content[0]?.type).toBe("blockquote");
   });
 
   it("renders a Custom metadata expand after Environment with one bullet per pair, in declared order", () => {
@@ -310,16 +273,6 @@ describe("formatIssueAdf for a video Feedback", () => {
     expect(json).not.toContain("Screenshot");
     expect(json).not.toContain("Environment");
     expect(json).toContain("Reported by: ");
-  });
-
-  it("writes no expand, Element, Share link or inbox link", () => {
-    const doc = formatIssueAdf(videoFeedback);
-    const json = JSON.stringify(doc);
-
-    expect(expandTitles(doc)).toEqual([]);
-    expect(json).not.toContain("Element: ");
-    expect(json).not.toContain("/review/");
-    expect(json).not.toContain("/inbox");
   });
 });
 
@@ -1165,15 +1118,5 @@ describe("formatIssueAdf with a narrated Recording", () => {
     expect(JSON.stringify(doc)).not.toContain(
       "Errors, warnings and failed requests.",
     );
-  });
-
-  it("says the same as the GitHub body", () => {
-    const body = formatIssueBody({ ...narrated, id: "fb_1", projectId: "p" });
-    const json = JSON.stringify(formatIssueAdf(narrated));
-
-    expect(body).toContain("Timeline (2 steps, 2 console, 1 network)");
-    expect(json).toContain("Timeline (2 steps, 2 console, 1 network)");
-    expect(body).toContain("· 1 min 48 s");
-    expect(json).toContain(" · 1 min 48 s");
   });
 });

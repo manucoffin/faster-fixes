@@ -33,10 +33,13 @@ function fakeWorld(initial: StoredReviewer[]) {
           data: { stoppedEmailFingerprints: { push: string } };
         }) => {
           const row = rows.get(where.id)!;
-          row.stoppedEmailFingerprints = [
-            ...row.stoppedEmailFingerprints,
-            data.stoppedEmailFingerprints.push,
-          ];
+          const { stoppedEmailFingerprints, ...fields } = data;
+          Object.assign(row, fields, {
+            stoppedEmailFingerprints: [
+              ...row.stoppedEmailFingerprints,
+              stoppedEmailFingerprints.push,
+            ],
+          });
           return Promise.resolve(row);
         },
       ),

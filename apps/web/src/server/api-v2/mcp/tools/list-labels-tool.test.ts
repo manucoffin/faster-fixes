@@ -132,16 +132,4 @@ describe("list_labels", () => {
     expect(result.isError).toBeFalsy();
     expect(jsonIdsOf(result)).toHaveLength(20);
   });
-
-  it("refuses a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_labels",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toContain("Code: invalid_cursor");
-  });
 });

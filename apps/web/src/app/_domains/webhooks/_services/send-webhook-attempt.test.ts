@@ -83,7 +83,6 @@ describe("sendWebhookAttempt", () => {
       isSuccess: true,
       statusCode: 204,
     });
-    expect(outcome.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it("fails on a non-2xx with its code", async () => {
@@ -148,8 +147,6 @@ describe("sendWebhookAttempt", () => {
   it("reports a closed port as a connection failure", async () => {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    server = http.createServer();
-    server.listen(0, "127.0.0.1");
 
     const outcome = await send(`http://127.0.0.1:${port}/hook`);
 
