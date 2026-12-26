@@ -4,6 +4,7 @@ import { deleteAccount } from "./settings/_services/delete-account";
 import { DeleteAccountSchema } from "./settings/_services/delete-account.schema";
 import { getCurrentEmail } from "./settings/_services/get-current-email";
 import { getProfile } from "./settings/_services/get-profile";
+import { hasPassword } from "./settings/_services/has-password";
 import { updateAvatar } from "./settings/_services/update-avatar";
 import { updatePassword } from "./settings/_services/update-password";
 import { UpdatePasswordSchema } from "./settings/_services/update-password.schema";
@@ -43,6 +44,9 @@ export const accountRouter = router({
     ),
   }),
   password: router({
+    isSet: protectedProcedure.query(({ ctx }) =>
+      hasPassword({ userId: ctx.session.user.id }),
+    ),
     update: protectedProcedure
       .input(UpdatePasswordSchema)
       .mutation(async ({ input }) =>

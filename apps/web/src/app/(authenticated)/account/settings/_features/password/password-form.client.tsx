@@ -1,8 +1,10 @@
 "use client";
 
 import { useTRPC } from "@/lib/trpc/trpc-client";
+import { getErrorMessage } from "@/utils/error/get-error-message";
+import { matchQueryStatus } from "@/utils/tanstack-query/match-query-status";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Alert,
   AlertDescription,
@@ -19,13 +21,43 @@ import {
   FormMessage,
 } from "@workspace/ui/components/form";
 import { PasswordInput } from "@workspace/ui/components/password-input";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { AlertCircleIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { UpdatePasswordInput } from "@/app/(authenticated)/account/settings/_services/update-password.schema";
 import { UpdatePasswordSchema } from "@/app/(authenticated)/account/settings/_services/update-password.schema";
+import { SetPasswordPrompt } from "./set-password-prompt.client";
 
 export function PasswordForm() {
+  const trpc = useTRPC();
+
+  const isPasswordSetQuery = useQuery(
+    trpc.authenticated.account.password.isSet.queryOptions(),
+  );
+
+  return matchQueryStatus(isPasswordSetQuery, {
+    Loading: (
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-9 w-36 self-end" />
+      </div>
+    ),
+    Errored: (error) => (
+      <Alert variant="destructive">
+        <AlertCircleIcon />
+        <AlertTitle>Failed to load your password settings</AlertTitle>
+        <AlertDescription>{getErrorMessage(error)}</AlertDescription>
+      </Alert>
+    ),
+    Success: ({ data }) =>
+      data === false ? <SetPasswordPrompt /> : <PasswordFields />,
+  });
+}
+
+function PasswordFields() {
   const trpc = useTRPC();
 
   const form = useForm<UpdatePasswordInput>({
