@@ -39,7 +39,3 @@ export async function createFeedbackScreenshot({
 
   return asset.id;
 }
-
-export type CreateFeedbackScreenshotOutput = Awaited<
-  ReturnType<typeof createFeedbackScreenshot>
->;

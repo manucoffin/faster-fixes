@@ -82,7 +82,3 @@ export async function updateVideoFeedbackDescription(
     screenshot ? await getSignedAssetUrl(screenshot) : null,
   );
 }
-
-export type UpdateVideoFeedbackDescriptionOutput = Awaited<
-  ReturnType<typeof updateVideoFeedbackDescription>
->;

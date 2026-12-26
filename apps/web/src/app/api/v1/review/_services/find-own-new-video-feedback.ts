@@ -19,7 +19,7 @@ export async function findOwnNewVideoFeedback({
 }: FindOwnNewVideoFeedbackInput) {
   return prisma.feedback.findFirst({
     where: { id: feedbackId, videoId, reviewerId, status: "new" },
-    select: { id: true, screenshotId: true },
+    select: { id: true },
   });
 }
 

@@ -90,7 +90,3 @@ export async function sendTestimonialRequestEmail(
 
   return { sent: true, organizationId: organization.id } as const;
 }
-
-export type SendTestimonialRequestEmailOutput = Awaited<
-  ReturnType<typeof sendTestimonialRequestEmail>
->;

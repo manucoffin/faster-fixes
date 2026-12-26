@@ -12,7 +12,3 @@ export const CreateOpenOriginReviewerSchema = z.object({
         .max(50, "The name must be 50 characters or fewer."),
     ),
 });
-
-export type CreateOpenOriginReviewerInput = z.infer<
-  typeof CreateOpenOriginReviewerSchema
->;

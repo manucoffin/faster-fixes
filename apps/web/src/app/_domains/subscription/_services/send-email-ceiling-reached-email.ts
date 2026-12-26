@@ -103,7 +103,3 @@ function formatDay(date: Date) {
     timeZone: "UTC",
   });
 }
-
-export type SendEmailCeilingReachedEmailOutput = Awaited<
-  ReturnType<typeof sendEmailCeilingReachedEmail>
->;

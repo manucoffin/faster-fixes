@@ -195,7 +195,3 @@ function withoutAreaSelection({
     ? (rest as Prisma.InputJsonObject)
     : undefined;
 }
-
-export type CreateApiFeedbackOutput = Awaited<
-  ReturnType<typeof createApiFeedback>
->;

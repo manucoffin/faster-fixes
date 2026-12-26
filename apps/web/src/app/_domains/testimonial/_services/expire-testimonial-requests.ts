@@ -24,7 +24,3 @@ export async function expireTestimonialRequests(
 
   return { expired: count };
 }
-
-export type ExpireTestimonialRequestsOutput = Awaited<
-  ReturnType<typeof expireTestimonialRequests>
->;

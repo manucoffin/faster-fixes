@@ -110,7 +110,3 @@ function formatDay(date: Date) {
     timeZone: "UTC",
   });
 }
-
-export type SendNarratedRecordingLimitEmailOutput = Awaited<
-  ReturnType<typeof sendNarratedRecordingLimitEmail>
->;

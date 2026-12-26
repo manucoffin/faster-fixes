@@ -213,7 +213,3 @@ async function isEmailHeldByAnotherWidgetReviewer(
   });
   return holder !== null;
 }
-
-export type SendReviewerEmailConfirmationOutput = Awaited<
-  ReturnType<typeof sendReviewerEmailConfirmation>
->;

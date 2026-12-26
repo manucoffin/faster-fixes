@@ -31,7 +31,3 @@ export async function createFeedbackRecording({
 
   return asset.id;
 }
-
-export type CreateFeedbackRecordingOutput = Awaited<
-  ReturnType<typeof createFeedbackRecording>
->;

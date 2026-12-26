@@ -215,7 +215,3 @@ function latest(...dates: (Date | null)[]) {
     null,
   );
 }
-
-export type SendMemberReplyNotificationOutput = Awaited<
-  ReturnType<typeof sendMemberReplyNotification>
->;
