@@ -1,4 +1,5 @@
 import type { NarratedRecordingData } from "@fasterfixes/core";
+import { expect } from "@playwright/test";
 import { gunzipSync } from "node:zlib";
 
 type UploadRequest = {
@@ -81,6 +82,18 @@ export function readUploadedRecording(
     durationMs: Number(parts.get("durationMs")?.toString()),
     formatVersion: parts.get("formatVersion")?.toString() ?? "",
   };
+}
+
+/** Waits for the Recording upload, which must be the only one, and reads it. */
+export async function waitForUploadedRecording(api: {
+  requestsTo: (method: string, path: RegExp) => UploadRequest[];
+}) {
+  await expect
+    .poll(() => api.requestsTo("PUT", RECORDING_PATH))
+    .toHaveLength(1);
+  const [upload] = api.requestsTo("PUT", RECORDING_PATH);
+  if (!upload) throw new Error("No Recording upload");
+  return readUploadedRecording(upload);
 }
 
 export type UploadedNarratedRecording = {

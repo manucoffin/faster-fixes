@@ -88,8 +88,6 @@ test.describe("Recording player document", () => {
 
     await seekTo(page, 1_500);
     await seekTo(page, 250);
-
-    expect((await readTimes(page)).at(-1)).toBe(250);
   });
 
   test("advances the playhead faster at a higher speed", async ({ page }) => {

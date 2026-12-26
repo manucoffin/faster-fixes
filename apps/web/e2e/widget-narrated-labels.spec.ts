@@ -10,10 +10,14 @@ import {
   VUE_EMBED,
 } from "./labelled-embeds";
 import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
+import {
+  expectFocusOnPage,
+  holdUploads,
+  PILL_NAME,
+} from "./narrated-recording";
 import { readNarratedStoreNote } from "./narrated-store-note";
-import { NARRATED_RECORDING_PATH } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { stubSession, stubWidgetApi } from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
 import {
   expectNoDefaultLabel,
@@ -23,6 +27,14 @@ import {
 } from "./widget-labels";
 
 // The microphone is the browser's fake device, set up in the Playwright config.
+
+const LABELLED_EMBEDS = [
+  SCRIPT_EMBED,
+  REACT_EMBED,
+  VUE_EMBED,
+  ANGULAR_EMBED,
+  SVELTE_EMBED,
+];
 
 // Long enough to stop by hand, short enough that the time left shows at once.
 const CONFIG = {
@@ -65,17 +77,6 @@ function openMicrophone(page: Page) {
   return page.evaluate(() =>
     (window as unknown as { openMicrophone: () => void }).openMicrophone(),
   );
-}
-
-// Holds the next uploads until the returned function is called.
-async function holdUploads(page: Page) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`**${NARRATED_RECORDING_PATH}*`, async (route) => {
-    await held;
-    await route.fallback();
-  });
-  return release;
 }
 
 async function openStartCard(page: Page) {
@@ -244,13 +245,7 @@ async function expectNarratedLabelsEverywhere(
   ).toBeVisible();
 }
 
-for (const embed of [
-  SCRIPT_EMBED,
-  REACT_EMBED,
-  VUE_EMBED,
-  ANGULAR_EMBED,
-  SVELTE_EMBED,
-]) {
+for (const embed of LABELLED_EMBEDS) {
   test(`narrated Recording labels replace every rendered and announced string (${embed.name})`, async ({
     page,
     context,
@@ -266,7 +261,6 @@ for (const embed of [
   });
 }
 
-const PILL_NAME = "Recording the page and your voice";
 const PAUSED_LINE = "Microphone paused. Answer your browser to continue.";
 
 // Long enough that the time left never hides the line beside the pill.
@@ -275,17 +269,6 @@ const RESUME_CONFIG = { ...CONFIG, narratedRecordingMaxDurationSeconds: 120 };
 // The line beside the pill, not the live region that announces it.
 function lineBeside(page: Page, text: string) {
   return page.getByText(text).and(page.locator(":not([role=status])"));
-}
-
-// The focus stays where the page had it: a card or line that came by itself
-// never takes it into the Widget.
-async function expectFocusOnPage(page: Page) {
-  expect(
-    await page.evaluate(
-      (host) => document.activeElement?.closest(host) ?? null,
-      "[data-ff-widget]",
-    ),
-  ).toBeNull();
 }
 
 // Records, then stays long enough for the recorder to hand over its first
@@ -391,13 +374,7 @@ async function expectResumeLabelsEverywhere(page: Page, embed: LabelledEmbed) {
   await expect(stopped).toBeHidden();
 }
 
-for (const embed of [
-  SCRIPT_EMBED,
-  REACT_EMBED,
-  VUE_EMBED,
-  ANGULAR_EMBED,
-  SVELTE_EMBED,
-]) {
+for (const embed of LABELLED_EMBEDS) {
   test(`narrated Recording labels replace every string of the resume and the unsent Recording (${embed.name})`, async ({
     page,
     context,
@@ -443,10 +420,7 @@ for (const embed of [
     }
 
     test.beforeEach(async ({ page }) => {
-      // The app's auth client asks for a session on load.
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
+      await stubSession(page);
       await seedReviewerToken(page);
     });
 

@@ -8,6 +8,8 @@ import { PNG } from "pngjs";
 import { dragAcross } from "./area-drag";
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
+import type { WidgetApiStub } from "./widget-api-stub";
+import { createFeedback } from "./widget-feedback";
 
 const TALL_PAGE_PATH = "/e2e/script-embed?tall";
 const SCREENSHOT_PATH = /^\/api\/v1\/feedback\/[^/]+\/screenshot$/;
@@ -20,6 +22,20 @@ function readUploadedPng(body: Buffer, contentType: string) {
   expect(start).toBeGreaterThan(-1);
   const end = body.indexOf(`\r\n--${boundary ?? ""}`, start, "latin1");
   return PNG.sync.read(body.subarray(start, end));
+}
+
+// Waits for the Screenshot upload, which must be the only one, and reads it.
+async function waitForScreenshot(api: WidgetApiStub) {
+  await expect
+    .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+  const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
+  return readUploadedPng(
+    attach?.body ?? Buffer.alloc(0),
+    attach?.headers["content-type"] ?? "",
+  );
 }
 
 function isUniformColour({ data }: PNG) {
@@ -59,19 +75,10 @@ test.describe("screenshot capture", () => {
     await page.getByRole("button", { name: "Submit" }).click();
 
     await expect.poll(() => api.createdIds()).toHaveLength(1);
-    await expect
-      .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
-        timeout: 20_000,
-      })
-      .toBe(1);
+    const image = await waitForScreenshot(api);
     const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
     expect(attach?.path).toBe(
       `/api/v1/feedback/${api.createdIds()[0]}/screenshot`,
-    );
-
-    const image = readUploadedPng(
-      attach?.body ?? Buffer.alloc(0),
-      attach?.headers["content-type"] ?? "",
     );
     expect(image.width).toBeGreaterThan(0);
     expect(isUniformColour(image)).toBe(false);
@@ -181,16 +188,7 @@ test.describe("screenshot capture", () => {
     await page.getByPlaceholder("Describe the issue...").fill("An area");
     await page.getByRole("button", { name: "Submit" }).click();
 
-    await expect
-      .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
-        timeout: 20_000,
-      })
-      .toBe(1);
-    const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
-    const image = readUploadedPng(
-      attach?.body ?? Buffer.alloc(0),
-      attach?.headers["content-type"] ?? "",
-    );
+    const image = await waitForScreenshot(api);
     const scale = image.width / viewport.width;
     expect(image.height / scale).toBeCloseTo(viewport.height, 0);
     expect(isUniformColour(image)).toBe(false);
@@ -214,16 +212,7 @@ test.describe("screenshot capture", () => {
     await page.getByPlaceholder("Describe the issue...").fill("No hint");
     await page.getByRole("button", { name: "Submit" }).click();
 
-    await expect
-      .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
-        timeout: 20_000,
-      })
-      .toBe(1);
-    const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
-    const image = readUploadedPng(
-      attach?.body ?? Buffer.alloc(0),
-      attach?.headers["content-type"] ?? "",
-    );
+    const image = await waitForScreenshot(api);
     expect(isUniformColour(image)).toBe(false);
     expect(countPixels(image, [255, 0, 255])).toBe(0);
   });
@@ -243,21 +232,9 @@ test.describe("screenshot capture", () => {
       box("rgb(0, 0, 255)", 300, false);
     });
 
-    await page.getByRole("button", { name: "Start feedback" }).click();
-    await page.locator("#below-fold-target").click();
-    await page.getByPlaceholder("Describe the issue...").fill("Blocked");
-    await page.getByRole("button", { name: "Submit" }).click();
+    await createFeedback(page, "Blocked", "#below-fold-target");
 
-    await expect
-      .poll(() => api.requestsTo("PUT", SCREENSHOT_PATH).length, {
-        timeout: 20_000,
-      })
-      .toBe(1);
-    const [attach] = api.requestsTo("PUT", SCREENSHOT_PATH);
-    const image = readUploadedPng(
-      attach?.body ?? Buffer.alloc(0),
-      attach?.headers["content-type"] ?? "",
-    );
+    const image = await waitForScreenshot(api);
     expect(countPixels(image, [0, 0, 255])).toBeGreaterThan(0);
     expect(countPixels(image, [255, 0, 0])).toBe(0);
   });
@@ -269,10 +246,7 @@ test.describe("screenshot capture", () => {
     await seedReviewerToken(page);
     await page.goto(`${TALL_PAGE_PATH}&captureScreenshot=false`);
 
-    await page.getByRole("button", { name: "Start feedback" }).click();
-    await page.locator("#below-fold-target").click();
-    await page.getByPlaceholder("Describe the issue...").fill("No capture");
-    await page.getByRole("button", { name: "Submit" }).click();
+    await createFeedback(page, "No capture", "#below-fold-target");
 
     await expect.poll(() => api.createdIds()).toHaveLength(1);
     // The upload follows the Feedback on its own, so give it time to show up.

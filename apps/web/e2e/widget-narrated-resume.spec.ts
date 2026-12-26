@@ -2,8 +2,14 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { answerMicrophone, holdMicrophoneRequest } from "./microphone-prompt";
+import {
+  expectFocusOnPage,
+  PILL_NAME,
+  stopAndSend,
+} from "./narrated-recording";
+import { holdsNarratedRecording } from "./narrated-store-note";
 import { seedReviewerToken } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { ENABLED_CONFIG, stubWidgetApi } from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
 
 // A narrated Recording goes on across a full page load: a real navigation
@@ -27,29 +33,23 @@ function lineBeside(page: Page, text: string) {
   return page.getByText(text).and(page.locator(":not([role=status])"));
 }
 
-test.describe("a narrated Recording across a full page load", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    // Firefox grants the fake microphone through its preferences.
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
+test.beforeEach(async ({ page, context, browserName }) => {
+  // Firefox grants the fake microphone through its preferences.
+  if (browserName === "chromium") {
+    await context.grantPermissions(["microphone"]);
+  }
+  await seedReviewerToken(page);
+  await keepMicrophoneStreams(page);
+});
 
+test.describe("a narrated Recording across a full page load", () => {
   test("resumes by itself on the next page and is sent as one Recording", async ({
     page,
   }) => {
     const api = await stubWidgetApi(page);
-    await page.goto("/e2e/script-embed");
+    await recordTwoSeconds(page);
     const startedOn = page.url();
-
-    await page.getByRole("button", { name: "Start feedback" }).click();
-    await page.getByRole("button", { name: "Record with your voice" }).click();
-    await page.getByRole("button", { name: "Start recording" }).click();
-    const pill = page.getByRole("group", {
-      name: "Recording the page and your voice",
-    });
-    await expect(pill.getByText("0:02")).toBeVisible({ timeout: 5_000 });
+    const pill = page.getByRole("group", { name: PILL_NAME });
 
     await page.getByRole("link", { name: "Pricing details" }).click();
     await page.waitForURL("**/e2e/script-embed/second");
@@ -58,42 +58,22 @@ test.describe("a narrated Recording across a full page load", () => {
     await expect(pill).toBeVisible();
     await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
     await expect(pill.getByText(/^0:0[3-9]$/)).toBeVisible();
-    expect(
-      await page.evaluate(() => document.activeElement === document.body),
-    ).toBe(true);
+    await expectFocusOnPage(page);
     await expect(pill.getByText("0:05")).toBeVisible({ timeout: 5_000 });
 
-    await pill.getByRole("button", { name: "Stop recording" }).click();
-    const card = page.getByRole("dialog", { name: "Recording ready" });
-    await card.getByRole("button", { name: "Send" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Recording sent." }),
-    ).toBeVisible();
-
-    const uploads = api.narratedRecordings();
-    expect(uploads).toHaveLength(1);
-    const [upload] = uploads;
-    if (!upload) throw new Error("No narrated Recording upload");
+    const upload = await stopAndSend(page, api);
+    expect(api.narratedRecordings()).toHaveLength(1);
     expect(upload.recordingId).not.toBe("");
     expect(upload.data.pageUrl).toBe(startedOn);
     expect(upload.data.durationMs).toBeGreaterThanOrEqual(5_000);
 
     // Each page opens with a full snapshot followed by its page session marker.
     const events = upload.events as Event[];
-    const snapshots = events.flatMap((event, index) =>
-      event.type === 2 ? [index] : [],
-    );
-    expect(snapshots).toHaveLength(2);
-    for (const index of snapshots) {
-      const marker = events[index + 1];
-      expect(marker?.type).toBe(5);
-      expect(marker?.data?.tag).toBe(PAGE_SESSION_TAG);
-      expect(marker?.data?.payload?.navigationType).toBe("load");
-    }
+    expect(pageSessions(events)).toEqual(["load", "load"]);
 
     // The click on the link, the first page's last event, went through the
     // unload's path and is there.
-    const [, secondSnapshot] = snapshots;
+    const secondSnapshot = events.map(({ type }) => type).lastIndexOf(2);
     const lastOfFirstPage = events
       .slice(0, secondSnapshot)
       .filter(
@@ -104,13 +84,8 @@ test.describe("a narrated Recording across a full page load", () => {
 
     // One audio part per page, placed at increasing instants.
     expect(upload.audio).toHaveLength(2);
-    const segments = upload.data.audioSegments;
-    expect(segments).toHaveLength(2);
-    const [first, second] = segments;
-    if (!first || !second) throw new Error("Missing audio segments");
-    expect(second.startedAt).toBeGreaterThan(
-      first.startedAt + first.durationMs,
-    );
+    expect(upload.data.audioSegments).toHaveLength(2);
+    expectSegmentsInOrder(upload.data.audioSegments);
     for (const part of upload.audio) {
       expect(part.bytes.length).toBeGreaterThan(0);
     }
@@ -118,13 +93,6 @@ test.describe("a narrated Recording across a full page load", () => {
 });
 
 test.describe("the Diagnostic Trail of a narrated Recording across a full page load", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-  });
-
   test("sends one Trail with the first page, the moment before the navigation and the second page", async ({
     page,
   }) => {
@@ -164,17 +132,8 @@ test.describe("the Diagnostic Trail of a narrated Recording across a full page l
       await fetch("/e2e-trail/second").catch(() => undefined);
     });
 
-    await pill.getByRole("button", { name: "Stop recording" }).click();
-    await page
-      .getByRole("dialog", { name: "Recording ready" })
-      .getByRole("button", { name: "Send" })
-      .click();
-    await expect(
-      page.getByRole("dialog", { name: "Recording sent." }),
-    ).toBeVisible();
-
-    const [upload] = api.narratedRecordings();
-    const trail = upload?.data.diagnosticTrail;
+    const upload = await stopAndSend(page, api);
+    const trail = upload.data.diagnosticTrail;
     if (!trail) throw new Error("No Diagnostic Trail");
     const messages = trail.console.map(({ message }) => message);
     const expected = [
@@ -215,6 +174,14 @@ function keepMicrophoneStreams(page: Page) {
   });
 }
 
+function microphoneRequests(page: Page) {
+  return page.evaluate(
+    () =>
+      (window as unknown as { microphoneStreams: MediaStream[] })
+        .microphoneStreams.length,
+  );
+}
+
 function liveMicrophoneTracks(page: Page) {
   return page.evaluate(
     () =>
@@ -224,29 +191,6 @@ function liveMicrophoneTracks(page: Page) {
         .flatMap((stream) => stream.getAudioTracks())
         .filter((track) => track.readyState === "live").length,
   );
-}
-
-function holdsNarratedRecording(page: Page) {
-  return page.evaluate(async () => {
-    const name = "fasterfixes-narrated-recording";
-    const databases = await indexedDB.databases();
-    if (!databases.some((database) => database.name === name)) return false;
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const row = await new Promise<unknown>((resolve, reject) => {
-      const request = database
-        .transaction("recording", "readonly")
-        .objectStore("recording")
-        .get("current");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    database.close();
-    return row !== undefined;
-  });
 }
 
 // The voice kept by `recordTwoSeconds`: two one-second slices, which Firefox may
@@ -281,9 +225,7 @@ async function expectStoppedCard(page: Page) {
     page.getByRole("group", { name: "Recording the page and your voice" }),
   ).toBeHidden();
   // Opened by itself: the focus stays on the page.
-  expect(
-    await page.evaluate(() => document.activeElement === document.body),
-  ).toBe(true);
+  await expectFocusOnPage(page);
   return card;
 }
 
@@ -303,14 +245,6 @@ async function sendWhatWasCaptured(page: Page, api: WidgetApiStub) {
 }
 
 test.describe("a narrated Recording that cannot go on after a page load", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
-
   test("stops on a page that blocks the microphone, which is never requested, and sends the first page's audio only", async ({
     page,
     browserName,
@@ -329,13 +263,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
 
     const card = await expectStoppedCard(page);
     await expect(card.getByText(/^[2-4] s$/)).toBeVisible();
-    expect(
-      await page.evaluate(
-        () =>
-          (window as unknown as { microphoneStreams: MediaStream[] })
-            .microphoneStreams.length,
-      ),
-    ).toBe(0);
+    expect(await microphoneRequests(page)).toBe(0);
 
     // Time spent on this page is not in the Recording.
     await page.waitForTimeout(2_000);
@@ -351,12 +279,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
     page,
   }) => {
     const api = await stubWidgetApi(page, {
-      config: {
-        enabled: true,
-        branding: false,
-        narratedRecordingOffered: true,
-        narratedRecordingMaxDurationSeconds: 5,
-      },
+      config: { ...ENABLED_CONFIG, narratedRecordingMaxDurationSeconds: 5 },
     });
     const startedAt = await recordTwoSeconds(page);
 
@@ -367,13 +290,7 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
 
     await expectStoppedCard(page);
     expect(await liveMicrophoneTracks(page)).toBe(0);
-    expect(
-      await page.evaluate(
-        () =>
-          (window as unknown as { microphoneStreams: MediaStream[] })
-            .microphoneStreams.length,
-      ),
-    ).toBe(0);
+    expect(await microphoneRequests(page)).toBe(0);
 
     const upload = await sendWhatWasCaptured(page, api);
     expect(upload.data.durationMs).toBeGreaterThanOrEqual(TWO_SLICES_MS);
@@ -412,14 +329,6 @@ test.describe("a narrated Recording that cannot go on after a page load", () => 
 });
 
 test.describe("a narrated Recording in another tab", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
-
   // A second page of the same browser, the origin's storage shared.
   async function openAnotherTab(page: Page) {
     const other = await page.context().newPage();
@@ -431,14 +340,6 @@ test.describe("a narrated Recording in another tab", () => {
       other.getByRole("button", { name: "Start feedback" }),
     ).toBeVisible();
     return { other, api };
-  }
-
-  function microphoneRequests(page: Page) {
-    return page.evaluate(
-      () =>
-        (window as unknown as { microphoneStreams: MediaStream[] })
-          .microphoneStreams.length,
-    );
   }
 
   test("shows nothing and requests no microphone while the tab that records is open", async ({
@@ -487,8 +388,6 @@ test.describe("a narrated Recording in another tab", () => {
   });
 });
 
-const PILL_NAME = "Recording the page and your voice";
-
 // Waits for the Recording to be back on the page just loaded, then stays
 // there long enough for the recorder to hand over its first timeslice: a
 // page left within a second keeps no voice (#548).
@@ -496,21 +395,6 @@ async function expectResumed(page: Page) {
   await expect(page.getByRole("group", { name: PILL_NAME })).toBeVisible();
   await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
   await page.waitForTimeout(1_500);
-}
-
-async function stopAndSend(page: Page, api: WidgetApiStub) {
-  await page
-    .getByRole("group", { name: PILL_NAME })
-    .getByRole("button", { name: "Stop recording" })
-    .click();
-  const card = page.getByRole("dialog", { name: "Recording ready" });
-  await card.getByRole("button", { name: "Send" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Recording sent." }),
-  ).toBeVisible();
-  const [upload] = api.narratedRecordings();
-  if (!upload) throw new Error("No narrated Recording upload");
-  return upload;
 }
 
 // How each page session was reached, in order, read from the marker that
@@ -538,14 +422,6 @@ function expectSegmentsInOrder(
 }
 
 test.describe("a narrated Recording across several page loads", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
-
   test("resumes after a link, a reload and a back navigation, one audio segment per page", async ({
     page,
   }) => {
@@ -589,12 +465,7 @@ test.describe("a narrated Recording across several page loads", () => {
   }) => {
     test.setTimeout(60_000);
     const api = await stubWidgetApi(page, {
-      config: {
-        enabled: true,
-        branding: false,
-        narratedRecordingOffered: true,
-        narratedRecordingMaxDurationSeconds: 17,
-      },
+      config: { ...ENABLED_CONFIG, narratedRecordingMaxDurationSeconds: 17 },
     });
     await recordTwoSeconds(page);
 
@@ -666,13 +537,7 @@ test.describe("a narrated Recording across several page loads", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("group", { name: PILL_NAME })).toBeHidden();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(
-      await page.evaluate(
-        () =>
-          (window as unknown as { microphoneStreams: MediaStream[] })
-            .microphoneStreams.length,
-      ),
-    ).toBe(0);
+    expect(await microphoneRequests(page)).toBe(0);
     expect(await holdsNarratedRecording(page)).toBe(true);
 
     await page.getByRole("link", { name: "Pricing details" }).click();
@@ -742,9 +607,7 @@ async function arriveWhileAsked(page: Page) {
   await expect(lineBeside(page, PAUSED_LINE)).toBeVisible();
   // The clock runs on.
   await expect(pill.getByText(/^0:0[5-9]$/)).toBeVisible({ timeout: 5_000 });
-  expect(
-    await page.evaluate(() => document.activeElement === document.body),
-  ).toBe(true);
+  await expectFocusOnPage(page);
   // Recorded while the browser asks.
   await page.locator("#page-title").click();
 }
@@ -760,14 +623,6 @@ function clicksAfterLastSnapshot(events: Event[]) {
 }
 
 test.describe("a narrated Recording when the browser asks for the microphone again", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
-
   test("records the page while asked, then resumes the voice as a second segment once allowed", async ({
     page,
   }) => {
@@ -860,14 +715,6 @@ function leaveAndRestoreFromCache(page: Page) {
 }
 
 test.describe("a narrated Recording on a page restored from the back/forward cache", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
-
   test("drops nothing while hidden, and goes on with a new segment, snapshot and back/forward marker", async ({
     page,
   }) => {
@@ -879,17 +726,9 @@ test.describe("a narrated Recording on a page restored from the back/forward cac
     await leaveAndRestoreFromCache(page);
     await expect(page.getByRole("group", { name: PILL_NAME })).toBeVisible();
     await expect(lineBeside(page, "Recording resumed.")).toBeVisible();
-    expect(
-      await page.evaluate(() => document.activeElement === document.body),
-    ).toBe(true);
+    await expectFocusOnPage(page);
     // The microphone was asked for again, with no gesture.
-    expect(
-      await page.evaluate(
-        () =>
-          (window as unknown as { microphoneStreams: MediaStream[] })
-            .microphoneStreams.length,
-      ),
-    ).toBe(2);
+    expect(await microphoneRequests(page)).toBe(2);
     expect(await liveMicrophoneTracks(page)).toBe(1);
     await page.waitForTimeout(1_500);
 

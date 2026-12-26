@@ -1,16 +1,25 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
-import { readNarratedStoreNote } from "./narrated-store-note";
+import { holdUploads, stopAndSend } from "./narrated-recording";
+import {
+  readNarratedStore,
+  readNarratedStoreNote,
+} from "./narrated-store-note";
 import { RECORDER_FILE_PATTERN } from "./recorder-file";
 import {
   NARRATED_RECORDING_PATH,
-  RECORDING_PATH,
-  readUploadedRecording,
+  waitForUploadedRecording,
 } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
-import { WIDGET_API_ORIGIN, stubWidgetApi } from "./widget-api-stub";
+import {
+  ENABLED_CONFIG,
+  stubSession,
+  stubWidgetApi,
+  WIDGET_API_ORIGIN,
+} from "./widget-api-stub";
 import type { WidgetApiStub } from "./widget-api-stub";
+import { createFeedback } from "./widget-feedback";
 
 // The microphone is the browser's fake device, set up in the Playwright config.
 
@@ -47,62 +56,6 @@ function microphoneTrackStates(page: Page) {
   );
 }
 
-type StoredRecording = {
-  state: string;
-  recordingId: string;
-  pageUrl: string;
-  maxDurationSeconds: number;
-  events: number;
-  audioBytes: number;
-} | null;
-
-// What the origin's local store holds. Never creates the database: a test
-// that opened it first would leave the Widget's upgrade undone.
-function readNarratedStore(page: Page) {
-  return page.evaluate(async (): Promise<StoredRecording> => {
-    const name = "fasterfixes-narrated-recording";
-    const databases = await indexedDB.databases();
-    if (!databases.some((database) => database.name === name)) return null;
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const transaction = database.transaction(
-      ["recording", "events", "audio"],
-      "readonly",
-    );
-    const read = <T>(request: IDBRequest<T>) =>
-      new Promise<T>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    const [row, eventRows, audioRows] = await Promise.all([
-      read(transaction.objectStore("recording").get("current")),
-      read(transaction.objectStore("events").getAll()),
-      read(transaction.objectStore("audio").getAll()),
-    ]);
-    database.close();
-    if (!row) return null;
-    return {
-      state: row.state,
-      recordingId: row.recordingId,
-      pageUrl: row.pageUrl,
-      maxDurationSeconds: row.maxDurationSeconds,
-      events: eventRows.reduce(
-        (sum: number, eventRow: { events: unknown[] }) =>
-          sum + eventRow.events.length,
-        0,
-      ),
-      audioBytes: audioRows.reduce(
-        (sum: number, audioRow: { bytes: ArrayBuffer }) =>
-          sum + audioRow.bytes.byteLength,
-        0,
-      ),
-    };
-  });
-}
-
 // Keeps the upload's request, so a test can report its progress: Chromium
 // reports none for a request the test intercepts until it is answered.
 function keepNarratedUploadRequests(page: Page) {
@@ -136,9 +89,7 @@ function reportUploadProgress(page: Page, fraction: number) {
 }
 
 async function startRecording(page: Page) {
-  await page.getByRole("button", { name: "Start feedback" }).click();
-  await page.getByRole("button", { name: "Record with your voice" }).click();
-  await page.getByRole("button", { name: "Start recording" }).click();
+  await openStartCard(page);
   const pill = page.getByRole("group", {
     name: "Recording the page and your voice",
   });
@@ -146,20 +97,27 @@ async function startRecording(page: Page) {
   return pill;
 }
 
+async function setUpCapture({
+  page,
+  context,
+  browserName,
+}: {
+  page: Page;
+  context: BrowserContext;
+  browserName: string;
+}) {
+  // Firefox grants the fake microphone through its preferences.
+  if (browserName === "chromium") {
+    await context.grantPermissions(["microphone"]);
+  }
+  await stubSession(page);
+  await seedReviewerToken(page);
+  await keepMicrophoneStreams(page);
+}
+
 for (const embed of EMBEDS) {
   test.describe(`narrated Recording capture (${embed.name})`, () => {
-    test.beforeEach(async ({ page, context, browserName }) => {
-      // Firefox grants the fake microphone through its preferences.
-      if (browserName === "chromium") {
-        await context.grantPermissions(["microphone"]);
-      }
-      // The app's auth client asks for a session on load.
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
-      await seedReviewerToken(page);
-      await keepMicrophoneStreams(page);
-    });
+    test.beforeEach(setUpCapture);
 
     test("records from start to stop across views, then shows the duration with nothing sent", async ({
       page,
@@ -436,19 +394,14 @@ for (const embed of EMBEDS) {
       const trail = upload?.data.diagnosticTrail;
       if (!trail) throw new Error("No Diagnostic Trail");
       const messages = trail.console.map(({ message }) => message);
-      expect(messages).toEqual(
-        expect.arrayContaining([
-          "trail before the start",
-          "trail during the Recording",
-          "trail after the stop",
-        ]),
+      const expected = [
+        "trail before the start",
+        "trail during the Recording",
+        "trail after the stop",
+      ];
+      expect(messages.filter((message) => expected.includes(message))).toEqual(
+        expected,
       );
-      expect(
-        messages.indexOf("trail before the start") <
-          messages.indexOf("trail during the Recording") &&
-          messages.indexOf("trail during the Recording") <
-            messages.indexOf("trail after the stop"),
-      ).toBe(true);
       // Two identical messages in a row are one entry with a count.
       expect(
         trail.console.filter(
@@ -617,12 +570,7 @@ for (const embed of EMBEDS) {
     }) => {
       const api = await stubWidgetApi(page);
       // Holds the upload's response so the sending card can be read.
-      let release = () => {};
-      const held = new Promise<void>((resolve) => (release = resolve));
-      await page.route(`**${NARRATED_RECORDING_PATH}*`, async (route) => {
-        await held;
-        await route.fallback();
-      });
+      const release = await holdUploads(page);
       await keepNarratedUploadRequests(page);
       await page.goto(embed.path);
 
@@ -793,18 +741,9 @@ for (const embed of EMBEDS) {
       await card.getByRole("button", { name: "Discard?" }).click();
       await expect(card).toBeHidden();
 
-      await page.getByRole("button", { name: "Start feedback" }).click();
-      await page.locator("h1").first().click();
-      await page.getByPlaceholder("Describe the issue...").fill("After");
-      await page.getByRole("button", { name: "Submit" }).click();
+      await createFeedback(page, "After");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
-      const recording = readUploadedRecording(
-        upload ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       expect(recording.events.slice(0, 2).map(({ type }) => type)).toEqual([
         4, 2,
       ]);
@@ -873,17 +812,8 @@ for (const embed of EMBEDS) {
       expect(api.requestsTo("POST", NARRATED_RECORDING_PATH)).toHaveLength(0);
 
       // The automatic buffer started over with a fresh snapshot.
-      await page.getByRole("button", { name: "Start feedback" }).click();
-      await page.locator("h1").first().click();
-      await page.getByPlaceholder("Describe the issue...").fill("After");
-      await page.getByRole("button", { name: "Submit" }).click();
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const [recordingUpload] = api.requestsTo("PUT", RECORDING_PATH);
-      const recording = readUploadedRecording(
-        recordingUpload ?? { headers: {}, body: null },
-      );
+      await createFeedback(page, "After");
+      const recording = await waitForUploadedRecording(api);
       expect(recording.events.slice(0, 2).map(({ type }) => type)).toEqual([
         4, 2,
       ]);
@@ -1036,11 +966,7 @@ for (const embed of EMBEDS) {
         };
       });
 
-      await page.getByRole("button", { name: "Start feedback" }).click();
-      await page
-        .getByRole("button", { name: "Record with your voice" })
-        .click();
-      await page.getByRole("button", { name: "Start recording" }).click();
+      await openStartCard(page);
 
       await expect(
         page.getByRole("dialog", { name: "Recording is unavailable here" }),
@@ -1072,9 +998,7 @@ async function expectFeedbackMode(page: Page) {
 for (const embed of EMBEDS) {
   test.describe(`narrated Recording, microphone refused or blocked (${embed.name})`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
+      await stubSession(page);
       await seedReviewerToken(page);
       await keepMicrophoneStreams(page);
     });
@@ -1160,14 +1084,8 @@ for (const embed of EMBEDS) {
 }
 
 test.describe("narrated Recording, microphone blocked by the site", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    // Granted, so only the site's policy can stop the microphone.
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
+  // Granted, so only the site's policy can stop the microphone.
+  test.beforeEach(setUpCapture);
 
   test("shows the unavailable card with no microphone, whose Comment on an element enters feedback mode", async ({
     page,
@@ -1209,25 +1127,9 @@ function configReads(api: WidgetApiStub) {
   return api.requestsTo("GET", "/api/v1/widget/config").length;
 }
 
-const OFFERED_CONFIG = {
-  enabled: true,
-  branding: false,
-  narratedRecordingOffered: true,
-  narratedRecordingMaxDurationSeconds: 300,
-};
-
 for (const embed of EMBEDS) {
   test.describe(`narrated Recording, config read again at the start (${embed.name})`, () => {
-    test.beforeEach(async ({ page, context, browserName }) => {
-      if (browserName === "chromium") {
-        await context.grantPermissions(["microphone"]);
-      }
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
-      await seedReviewerToken(page);
-      await keepMicrophoneStreams(page);
-    });
+    test.beforeEach(setUpCapture);
 
     test("shows the unavailable card and records nothing when the config no longer offers it", async ({
       page,
@@ -1237,7 +1139,7 @@ for (const embed of EMBEDS) {
       await expect(
         page.getByRole("button", { name: "Start feedback" }),
       ).toBeVisible();
-      api.answerConfig({ ...OFFERED_CONFIG, narratedRecordingOffered: false });
+      api.answerConfig({ ...ENABLED_CONFIG, narratedRecordingOffered: false });
       const readsAtMount = configReads(api);
 
       await openStartCard(page);
@@ -1247,9 +1149,7 @@ for (const embed of EMBEDS) {
       ).toBeVisible();
       expect(configReads(api)).toBe(readsAtMount + 1);
       // Requested beside the config read, then released at once.
-      for (const state of await microphoneTrackStates(page)) {
-        expect(state).toBe("ended");
-      }
+      expect(await microphoneTrackStates(page)).toEqual(["ended"]);
       await expect(
         page.getByRole("group", { name: "Recording the page and your voice" }),
       ).toHaveCount(0);
@@ -1264,7 +1164,7 @@ for (const embed of EMBEDS) {
         page.getByRole("button", { name: "Start feedback" }),
       ).toBeVisible();
       api.answerConfig({
-        ...OFFERED_CONFIG,
+        ...ENABLED_CONFIG,
         narratedRecordingMaxDurationSeconds: 120,
       });
 
@@ -1301,13 +1201,7 @@ for (const embed of EMBEDS) {
 }
 
 test.describe("narrated Recording with captureRecording off", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
+  test.beforeEach(setUpCapture);
 
   test("fetches the recorder only on Start recording, then makes and sends the Recording", async ({
     page,
@@ -1323,15 +1217,7 @@ test.describe("narrated Recording with captureRecording off", () => {
     const pill = await startRecording(page);
     expect(api.recorderRequests).toHaveLength(1);
     await expect(pill.getByText("0:01")).toBeVisible({ timeout: 5_000 });
-    await pill.getByRole("button", { name: "Stop recording" }).click();
-    const card = page.getByRole("dialog", { name: "Recording ready" });
-    await card.getByRole("button", { name: "Send" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Recording sent." }),
-    ).toBeVisible();
-
-    const [upload] = api.narratedRecordings();
-    if (!upload) throw new Error("No narrated Recording upload");
+    const upload = await stopAndSend(page, api);
     // The Meta event, then the full snapshot that opens the Recording.
     expect(upload.events.slice(0, 2).map(({ type }) => type)).toEqual([4, 2]);
     expect(upload.audio).toHaveLength(1);
@@ -1357,13 +1243,7 @@ test.describe("narrated Recording with captureRecording off", () => {
 });
 
 test.describe("narrated Recording with captureDiagnostics off", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
+  test.beforeEach(setUpCapture);
 
   test("still offers the narrated Recording, and sends it with no Trail", async ({
     page,
@@ -1371,36 +1251,22 @@ test.describe("narrated Recording with captureDiagnostics off", () => {
     const api = await stubWidgetApi(page);
     await page.goto("/e2e/script-embed?captureDiagnostics=false");
 
-    const pill = await startRecording(page);
+    await startRecording(page);
     await page.evaluate(() => console.error("never in a Trail"));
-    await pill.getByRole("button", { name: "Stop recording" }).click();
-    const card = page.getByRole("dialog", { name: "Recording ready" });
-    await card.getByRole("button", { name: "Send" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Recording sent." }),
-    ).toBeVisible();
-
-    const [upload] = api.narratedRecordings();
-    if (!upload) throw new Error("No narrated Recording upload");
+    const upload = await stopAndSend(page, api);
     expect(upload.data.diagnosticTrail).toBeUndefined();
   });
 });
 
 test.describe("narrated Recording, limits", () => {
-  test.beforeEach(async ({ page, context, browserName }) => {
-    if (browserName === "chromium") {
-      await context.grantPermissions(["microphone"]);
-    }
-    await seedReviewerToken(page);
-    await keepMicrophoneStreams(page);
-  });
+  test.beforeEach(setUpCapture);
 
   test("shows the time left in the last 15 seconds, then stops by itself and says so", async ({
     page,
   }) => {
     test.setTimeout(60_000);
     const api = await stubWidgetApi(page, {
-      config: { ...OFFERED_CONFIG, narratedRecordingMaxDurationSeconds: 17 },
+      config: { ...ENABLED_CONFIG, narratedRecordingMaxDurationSeconds: 17 },
     });
     await page.goto("/e2e/script-embed");
 

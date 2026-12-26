@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { initScriptEmbed } from "./labelled-embeds";
 import { seedReviewerToken } from "./reviewer-token";
-import {
-  stubWidgetApi,
-  WIDGET_API_ORIGIN,
-  WIDGET_PROJECT_ID,
-} from "./widget-api-stub";
+import { ENABLED_CONFIG, stubWidgetApi } from "./widget-api-stub";
 
 const SCRIPT_EMBED_PATH = "/e2e/script-embed";
 const REACT_EMBED_PATH = "/login";
@@ -164,16 +161,7 @@ test.describe("narrated Recording control, absent", () => {
   test("with the narratedRecording option set to false", async ({ page }) => {
     await stubWidgetApi(page);
     await page.goto(`${SCRIPT_EMBED_PATH}?manual`);
-    await page.evaluate(
-      ([projectId, apiOrigin]) => {
-        window.FasterFixes?.init({
-          projectId,
-          apiOrigin,
-          narratedRecording: false,
-        });
-      },
-      [WIDGET_PROJECT_ID, WIDGET_API_ORIGIN] as const,
-    );
+    await initScriptEmbed(page, { narratedRecording: false });
 
     await expectNoControl(page);
   });
@@ -196,12 +184,7 @@ test.describe("narrated Recording control, absent", () => {
 
   test("with a config saying it is not offered", async ({ page }) => {
     await stubWidgetApi(page, {
-      config: {
-        enabled: true,
-        branding: false,
-        narratedRecordingOffered: false,
-        narratedRecordingMaxDurationSeconds: 300,
-      },
+      config: { ...ENABLED_CONFIG, narratedRecordingOffered: false },
     });
     await page.goto(SCRIPT_EMBED_PATH);
 

@@ -2,10 +2,15 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { dragAcross } from "./area-drag";
-import { RECORDING_PATH, readUploadedRecording } from "./recording-upload";
+import {
+  RECORDING_PATH,
+  readUploadedRecording,
+  waitForUploadedRecording,
+} from "./recording-upload";
 import type { UploadedRecording } from "./recording-upload";
 import { seedReviewerToken } from "./reviewer-token";
 import {
+  stubSession,
   stubWidgetApi,
   WIDGET_API_ORIGIN,
   WIDGET_PROJECT_ID,
@@ -61,8 +66,8 @@ function readTexts(node: SnapshotNode): string[] {
 
 // The rrweb custom event (5) a Recording that starts at its page session's
 // start carries.
-function readMarker(recording: UploadedRecording | undefined) {
-  const events = (recording?.events ?? []) as {
+function readMarker(recording: UploadedRecording) {
+  const events = recording.events as {
     type: number;
     data?: { tag?: string; payload?: unknown };
   }[];
@@ -73,8 +78,8 @@ function readMarker(recording: UploadedRecording | undefined) {
   return markers[0]?.data?.payload;
 }
 
-function fullSnapshotTimes(recording: UploadedRecording | undefined) {
-  return (recording?.events ?? [])
+function fullSnapshotTimes(recording: UploadedRecording) {
+  return recording.events
     .filter(({ type }) => type === 2)
     .map(({ timestamp }) => timestamp);
 }
@@ -108,10 +113,7 @@ async function submit(page: Page, comment: string) {
 for (const embed of EMBEDS) {
   test.describe(`Recording upload (${embed.name})`, () => {
     test.beforeEach(async ({ page }) => {
-      // The app's auth client asks for a session on load.
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
+      await stubSession(page);
       await seedReviewerToken(page);
     });
 
@@ -162,16 +164,10 @@ for (const embed of EMBEDS) {
       const selectedBy = await page.evaluate(() => Date.now());
       await submit(page, "The gap is too wide");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
+      const recording = await waitForUploadedRecording(api);
       expect(api.createdFeedback()[0]?.recordingFollows).toBe(true);
       expect(api.createdFeedback()[0]?.metadata?.selection).toHaveProperty(
         "area",
-      );
-      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
-      const recording = readUploadedRecording(
-        upload ?? { headers: {}, body: null },
       );
       expect(recording.events.at(-1)?.timestamp).toBeLessThanOrEqual(
         selectedBy,
@@ -276,13 +272,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "Private content");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
-      const { events, json } = readUploadedRecording(
-        upload ?? { headers: {}, body: null },
-      );
+      const { events, json } = await waitForUploadedRecording(api);
       for (const typed of [
         "typed-in-input",
         "typed-in-textarea",
@@ -327,13 +317,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "All text masked");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
-      const { events, json } = readUploadedRecording(
-        upload ?? { headers: {}, body: null },
-      );
+      const { events, json } = await waitForUploadedRecording(api);
       const snapshot = events.find(({ type }) => type === 2) as
         | { data: { node: SnapshotNode } }
         | undefined;
@@ -368,12 +352,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "Right after the load");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const recording = readUploadedRecording(
-        api.requestsTo("PUT", RECORDING_PATH)[0] ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       expect(recording.durationMs).toBeLessThan(30_000);
       expect(readMarker(recording)).toEqual({
         navigationType: "load",
@@ -396,12 +375,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "After a reload");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const recording = readUploadedRecording(
-        api.requestsTo("PUT", RECORDING_PATH)[0] ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       expect(readMarker(recording)).toEqual({ navigationType: "reload" });
       expect(recording.json).not.toContain("elsewhere.example");
     });
@@ -422,12 +396,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "Across two views");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const recording = readUploadedRecording(
-        api.requestsTo("PUT", RECORDING_PATH)[0] ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       expect(fullSnapshotTimes(recording)).toHaveLength(1);
       expect(readMarker(recording)).toMatchObject({ navigationType: "load" });
       expect(recording.json).toContain("Before the route change");
@@ -477,13 +446,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "The menu has no style");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const [upload] = api.requestsTo("PUT", RECORDING_PATH);
-      const { json } = readUploadedRecording(
-        upload ?? { headers: {}, body: null },
-      );
+      const { json } = await waitForUploadedRecording(api);
       expect(json).toContain(".e2e-inserted { color: red }");
       expect(json).toContain(".e2e-inserted-nested { color: red }");
     });
@@ -513,12 +476,7 @@ for (const embed of EMBEDS) {
       await select(page);
       await submit(page, "After a background tab");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const recording = readUploadedRecording(
-        api.requestsTo("PUT", RECORDING_PATH)[0] ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       const snapshots = fullSnapshotTimes(recording);
       expect(snapshots).toHaveLength(1);
       expect(snapshots[0]).toBeGreaterThanOrEqual(visibleAt);
@@ -560,12 +518,7 @@ for (const embed of EMBEDS) {
       await expect(page.getByText(RECORDING_LINE)).toBeVisible();
       await submit(page, "After the burst");
 
-      await expect
-        .poll(() => api.requestsTo("PUT", RECORDING_PATH))
-        .toHaveLength(1);
-      const recording = readUploadedRecording(
-        api.requestsTo("PUT", RECORDING_PATH)[0] ?? { headers: {}, body: null },
-      );
+      const recording = await waitForUploadedRecording(api);
       expect(recording.json).toContain("After the burst");
       expect(recording.json).not.toContain("e2e-burst");
       // The dropped slice was the page session's first: no marker.

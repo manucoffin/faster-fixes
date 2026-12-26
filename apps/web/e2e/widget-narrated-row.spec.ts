@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { FeedbackItem } from "@fasterfixes/core";
 
 import { seedReviewerToken } from "./reviewer-token";
-import { stubWidgetApi } from "./widget-api-stub";
+import { stubSession, stubWidgetApi } from "./widget-api-stub";
 
 const NARRATED_ID = "e2e-narrated";
 const FEEDBACK_PATH = `/api/v1/feedback/${NARRATED_ID}`;
@@ -50,10 +50,7 @@ function sentComments(requests: { body: Buffer | null }[]) {
 for (const embed of EMBEDS) {
   test.describe(`narrated Recording list row (${embed.name})`, () => {
     test.beforeEach(async ({ page }) => {
-      // The app's auth client asks for a session on load.
-      await page.route("**/api/auth/get-session", (route) =>
-        route.fulfill({ contentType: "application/json", body: "null" }),
-      );
+      await stubSession(page);
       await seedReviewerToken(page);
     });
 

@@ -10,6 +10,7 @@ import {
   WIDGET_API_ORIGIN,
   WIDGET_PROJECT_ID,
 } from "./widget-api-stub";
+import { createFeedback } from "./widget-feedback";
 
 const FIXTURE_PATH = "/e2e/script-embed";
 
@@ -197,13 +198,7 @@ test.describe("script embed", () => {
 
   test("exposes list parts and keyboard-operable rows", async ({ page }) => {
     await page.goto(FIXTURE_PATH);
-    await page.getByRole("button", { name: "Start feedback" }).click();
-    await page.locator("h1").click();
-    await page.getByPlaceholder("Describe the issue...").fill("Keyboard row");
-    await page.getByRole("button", { name: "Submit" }).click();
-    await expect(
-      page.getByRole("button", { name: "Feedback: Keyboard row" }),
-    ).toBeVisible();
+    await createFeedback(page, "Keyboard row");
 
     await page.getByRole("button", { name: "Start feedback" }).click();
     await page.getByRole("button", { name: "Show feedback list" }).click();
