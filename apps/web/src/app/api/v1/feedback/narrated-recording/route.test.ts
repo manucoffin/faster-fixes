@@ -99,6 +99,23 @@ function createdFeedbackRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** What the route answers for `createdFeedbackRow()`. */
+const createdResponse = {
+  id: "feedback_narrated_1",
+  status: "new",
+  comment: "",
+  pageUrl: validPayload.pageUrl,
+  clickX: null,
+  clickY: null,
+  selector: null,
+  screenshotUrl: null,
+  metadata: null,
+  reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
+  createdAt: CREATED_AT.toISOString(),
+  narratedRecording: { durationMs: validPayload.durationMs },
+  own: true,
+};
+
 type UploadFormInit = {
   data?: unknown;
   events?: File | null;
@@ -203,6 +220,14 @@ function onFreePlanWith({
   );
 }
 
+/** A pro Plan holding `used` narrated Recordings this month. */
+function onProPlanWith(used: number) {
+  widgetApiPrisma.subscription.findFirst.mockResolvedValue(
+    subscriptionRow({ plan: "pro" }),
+  );
+  widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(used);
+}
+
 /** The payload of a Recording of `durationMs`, in one segment. */
 function lastingMs(durationMs: number) {
   return {
@@ -221,21 +246,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     const response = await POST(uploadRequest());
 
     expect(response.status).toBe(201);
-    await expect(response.json()).resolves.toEqual({
-      id: "feedback_narrated_1",
-      status: "new",
-      comment: "",
-      pageUrl: validPayload.pageUrl,
-      clickX: null,
-      clickY: null,
-      selector: null,
-      screenshotUrl: null,
-      metadata: null,
-      reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
-      createdAt: CREATED_AT.toISOString(),
-      narratedRecording: { durationMs: validPayload.durationMs },
-      own: true,
-    });
+    await expect(response.json()).resolves.toEqual(createdResponse);
   });
 
   it("stores the events under the Project's Recordings folder and the audio under its own", async () => {
@@ -332,22 +343,6 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
   });
 
   describe("transcript", () => {
-    const expectedResponse = {
-      id: "feedback_narrated_1",
-      status: "new",
-      comment: "",
-      pageUrl: validPayload.pageUrl,
-      clickX: null,
-      clickY: null,
-      selector: null,
-      screenshotUrl: null,
-      metadata: null,
-      reviewer: { id: REVIEWER_ID, name: REVIEWER_NAME },
-      createdAt: CREATED_AT.toISOString(),
-      narratedRecording: { durationMs: validPayload.durationMs },
-      own: true,
-    };
-
     it("creates a pending transcript with the Feedback when a provider is configured", async () => {
       vi.stubEnv("TRANSCRIPTION_PROVIDER", "openai-compatible");
       vi.stubEnv("TRANSCRIPTION_BASE_URL", "http://whisper.local:8000");
@@ -359,7 +354,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
         create: { state: "pending" },
       });
       expect(response.status).toBe(201);
-      await expect(response.json()).resolves.toEqual(expectedResponse);
+      await expect(response.json()).resolves.toEqual(createdResponse);
     });
 
     it("writes no transcript when no provider is configured", async () => {
@@ -369,7 +364,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
 
       expect(createdData().transcript).toBeUndefined();
       expect(response.status).toBe(201);
-      await expect(response.json()).resolves.toEqual(expectedResponse);
+      await expect(response.json()).resolves.toEqual(createdResponse);
     });
   });
 
@@ -498,28 +493,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
         (object as { key: string }).key.startsWith("feedback-recordings/"),
       ) as [unknown, { body: Buffer }];
       expect(JSON.parse(gunzipSync(stored.body).toString())).toEqual(events);
-    });
-
-    it("links the segments in order with their start instants and durations, and a duration over the gaps", async () => {
-      await POST(crossedUpload());
-
-      const audioAssets = createAssetDouble.mock.calls
-        .map(([asset]) => asset as { key: string; size: bigint })
-        .filter((asset) => asset.key.startsWith("feedback-audio/"));
-      const assetIdOfSize = (size: bigint) =>
-        `asset:${audioAssets.find((asset) => asset.size === size)!.key}`;
-
-      const data = createdData();
-      expect(data.recordingDurationMs).toBe(durationMs);
-      expect(data.audioSegments).toEqual({
-        create: segments.map((segment, position) => ({
-          position,
-          assetId: assetIdOfSize(BigInt(11 * (position + 1))),
-          contentType: segment.contentType,
-          startedAt: new Date(segment.startedAt),
-          durationMs: segment.durationMs,
-        })),
-      });
+      expect(createdData().recordingDurationMs).toBe(durationMs);
     });
   });
 
@@ -681,19 +655,17 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
       );
       expect(putObjectDouble).not.toHaveBeenCalled();
       expect(widgetApiPrisma.feedback.create).not.toHaveBeenCalled();
+      expect(
+        widgetApiPrisma.narratedRecordingUsage.create,
+      ).not.toHaveBeenCalled();
       expect(inngestSendDouble).not.toHaveBeenCalled();
     });
 
-    it("answers 200 even when the Plan is full", async () => {
-      onFreePlanWith({ feedbacks: FREE_PLAN_FEEDBACK_LIMIT });
-
-      const response = await POST(uploadRequest());
-
-      expect(response.status).toBe(200);
-    });
-
-    it("answers 200 even when the Plan's narrated Recordings are all used", async () => {
-      onFreePlanWith({ narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT });
+    it("answers 200 even when the Plan's Feedbacks and narrated Recordings are all used", async () => {
+      onFreePlanWith({
+        narrated: FREE_PLAN_NARRATED_RECORDING_LIMIT,
+        feedbacks: FREE_PLAN_FEEDBACK_LIMIT,
+      });
 
       const response = await POST(uploadRequest());
 
@@ -767,29 +739,11 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
         widgetApiPrisma.narratedRecordingUsage.create,
       ).not.toHaveBeenCalled();
     });
-
-    it("writes none for a repeated identifier", async () => {
-      widgetApiPrisma.feedback.findFirst.mockResolvedValue(
-        createdFeedbackRow(),
-      );
-
-      const response = await POST(uploadRequest());
-
-      expect(response.status).toBe(200);
-      expect(
-        widgetApiPrisma.narratedRecordingUsage.create,
-      ).not.toHaveBeenCalled();
-    });
   });
 
   describe("the Plan's count of narrated Recordings", () => {
     it("accepts a pro Plan under its monthly count", async () => {
-      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
-        subscriptionRow({ plan: "pro" }),
-      );
-      widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(
-        PRO_PLAN_NARRATED_RECORDING_LIMIT - 1,
-      );
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT - 1);
 
       const response = await POST(
         uploadRequest(uploadForm({ data: lastingMs(30_000) })),
@@ -799,12 +753,7 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
     });
 
     it("refuses a pro Plan at its monthly count for good, before reading the body", async () => {
-      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
-        subscriptionRow({ plan: "pro" }),
-      );
-      widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(
-        PRO_PLAN_NARRATED_RECORDING_LIMIT,
-      );
+      onProPlanWith(PRO_PLAN_NARRATED_RECORDING_LIMIT);
       const request = uploadRequest(uploadForm({ data: lastingMs(30_000) }));
 
       const response = await POST(request);
@@ -886,13 +835,6 @@ describe("POST /api/v1/feedback/narrated-recording", () => {
           ({ name }) =>
             name === "subscription/narrated-recording-limit-reached",
         );
-    }
-
-    function onProPlanWith(used: number) {
-      widgetApiPrisma.subscription.findFirst.mockResolvedValue(
-        subscriptionRow({ plan: "pro" }),
-      );
-      widgetApiPrisma.narratedRecordingUsage.count.mockResolvedValue(used);
     }
 
     it("emits the event on the pro Plan's send that reaches the count", async () => {

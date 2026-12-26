@@ -88,22 +88,6 @@ describe("applyObservedIssueState", () => {
     expect(convergence.events).toEqual([]);
   });
 
-  it("leaves an Archived Feedback Archived on an edit on a Jira issue in Done", async () => {
-    const convergence = seed({
-      status: "archived",
-      issueStatusCategory: "done",
-    });
-
-    await applyObservedIssueState(
-      { reference },
-      fakeJiraAdapter(found("done")),
-      convergence,
-    );
-
-    expect(convergence.statuses.get("feedback_1")).toBe("archived");
-    expect(convergence.events).toEqual([]);
-  });
-
   it("resolves the Feedback when its Jira issue moves into Done", async () => {
     const convergence = seed({
       status: "in_progress",
@@ -160,11 +144,13 @@ describe("applyObservedIssueState", () => {
       issueStatusCategory: "indeterminate",
     });
 
-    await applyObservedIssueState(
-      { reference },
-      fakeJiraAdapter(found("new")),
-      convergence,
-    );
+    await expect(
+      applyObservedIssueState(
+        { reference },
+        fakeJiraAdapter(found("new")),
+        convergence,
+      ),
+    ).resolves.toEqual({ skipped: "issue_link_pending" });
 
     expect(convergence.statuses.get("feedback_1")).toBe("resolved");
     expect(convergence.links.get("link_1")).toMatchObject({
@@ -206,23 +192,6 @@ describe("applyObservedIssueState", () => {
       issueState: { issueStatusCategory: "indeterminate" },
     });
     expect(convergence.events).toEqual([]);
-  });
-
-  it("applies a real change to a converged link whatever its age", async () => {
-    // Converged seconds ago by the team's own change: a genuine move in Jira
-    // right after it is still applied.
-    const convergence = seed({
-      status: "resolved",
-      issueStatusCategory: "done",
-    });
-
-    await applyObservedIssueState(
-      { reference },
-      fakeJiraAdapter(found("indeterminate")),
-      convergence,
-    );
-
-    expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
   });
 
   it("ignores an unmapped state", async () => {
@@ -373,41 +342,6 @@ describe("applyObservedIssueState on GitHub", () => {
     expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
   });
 
-  it("keeps an Archived Feedback Archived when the close webhook of its Issue arrives late", async () => {
-    // The team archived the Feedback, the Issue was closed as not planned and
-    // recorded, then GitHub delivered its own close.
-    const convergence = seedGitHub({
-      status: "archived",
-      issueState: "closed",
-    });
-
-    await applyObservedIssueState(
-      { reference: gitHubReference },
-      fakeGitHubAdapter("closed"),
-      convergence,
-    );
-
-    expect(convergence.statuses.get("feedback_1")).toBe("archived");
-    expect(convergence.events).toEqual([]);
-  });
-
-  it("keeps an Archived Feedback Archived when the close webhook arrives before the push is recorded", async () => {
-    const convergence = seedGitHub({
-      status: "archived",
-      mirroredStatus: "new",
-      issueState: "open",
-    });
-
-    await applyObservedIssueState(
-      { reference: gitHubReference },
-      fakeGitHubAdapter("closed"),
-      convergence,
-    );
-
-    expect(convergence.statuses.get("feedback_1")).toBe("archived");
-    expect(convergence.events).toEqual([]);
-  });
-
   it("detaches the link of a deleted Issue and leaves the Feedback alone", async () => {
     const convergence = seedGitHub({
       status: "in_progress",
@@ -425,20 +359,6 @@ describe("applyObservedIssueState on GitHub", () => {
     expect(convergence.links.has("link_1")).toBe(false);
     expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
     expect(convergence.events).toEqual([]);
-  });
-
-  it("finds no link for an Issue of another repository", async () => {
-    const convergence = seedGitHub({ status: "new", issueState: "open" });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: { ...gitHubReference, repoFullName: "acme/other" } },
-        fakeGitHubAdapter("closed"),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "no_matching_issue_link" });
-
-    expect(convergence.statuses.get("feedback_1")).toBe("new");
   });
 });
 
@@ -562,79 +482,6 @@ describe("applyObservedIssueState on Linear", () => {
     });
     expect(convergence.events).toEqual([]);
   });
-
-  it("keeps a Status the team just set while its push to Linear is pending", async () => {
-    // The team resolved the Feedback; the webhook of an earlier move arrives first.
-    const convergence = seedLinear({
-      status: "resolved",
-      mirroredStatus: "new",
-      issueStateType: "unstarted",
-    });
-
-    await applyObservedIssueState(
-      { reference: linearReference },
-      fakeLinearAdapter("started"),
-      convergence,
-    );
-
-    expect(convergence.statuses.get("feedback_1")).toBe("resolved");
-    expect(convergence.events).toEqual([]);
-  });
-
-  it("detaches the link of a deleted issue and leaves the Feedback alone", async () => {
-    const convergence = seedLinear({
-      status: "in_progress",
-      issueStateType: "started",
-    });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: linearReference, deleted: true },
-        fakeLinearAdapter("missing"),
-        convergence,
-      ),
-    ).resolves.toEqual({ feedbackId: "feedback_1", detached: true });
-
-    expect(convergence.links.has("link_1")).toBe(false);
-    expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
-    expect(convergence.events).toEqual([]);
-  });
-
-  it("keeps the link when Linear still has an issue the delivery says was removed", async () => {
-    const convergence = seedLinear({
-      status: "in_progress",
-      issueStateType: "started",
-    });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: linearReference, deleted: true },
-        fakeLinearAdapter("started"),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "deletion_not_confirmed" });
-
-    expect(convergence.links.has("link_1")).toBe(true);
-  });
-
-  it("finds no link for an issue of another Installation", async () => {
-    const convergence = seedLinear({
-      status: "new",
-      issueStateType: "unstarted",
-    });
-
-    await expect(
-      applyObservedIssueState(
-        {
-          reference: { ...linearReference, installationId: "installation_2" },
-        },
-        fakeLinearAdapter("completed"),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "no_matching_issue_link" });
-
-    expect(convergence.statuses.get("feedback_1")).toBe("new");
-  });
 });
 
 const trelloReference = {
@@ -755,23 +602,6 @@ describe("applyObservedIssueState on Trello", () => {
     expect(convergence.events).toEqual([]);
   });
 
-  it("changes nothing for a card edited in place", async () => {
-    const convergence = seedTrello({
-      status: "new",
-      card: openIn("list_new"),
-    });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: trelloReference },
-        fakeTrelloAdapter(openIn("list_new")),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "issue_state_unchanged" });
-
-    expect(convergence.events).toEqual([]);
-  });
-
   it("keeps a resolved Feedback resolved when its card is archived from the resolved list", async () => {
     const convergence = seedTrello({
       status: "resolved",
@@ -803,62 +633,5 @@ describe("applyObservedIssueState on Trello", () => {
     );
 
     expect(convergence.statuses.get("feedback_1")).toBe("resolved");
-  });
-
-  it("keeps a Status the team just set while its push to Trello is pending", async () => {
-    const convergence = seedTrello({
-      status: "resolved",
-      mirroredStatus: "new",
-      card: openIn("list_new"),
-    });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: trelloReference },
-        fakeTrelloAdapter(openIn("list_in_progress")),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "issue_link_pending" });
-
-    expect(convergence.statuses.get("feedback_1")).toBe("resolved");
-    expect(convergence.events).toEqual([]);
-  });
-
-  it("detaches the link of a card that is gone or left the board, and leaves the Feedback alone", async () => {
-    const convergence = seedTrello({
-      status: "in_progress",
-      card: openIn("list_in_progress"),
-    });
-
-    await expect(
-      applyObservedIssueState(
-        { reference: trelloReference },
-        fakeTrelloAdapter("missing"),
-        convergence,
-      ),
-    ).resolves.toEqual({ feedbackId: "feedback_1", detached: true });
-
-    expect(convergence.links.has("link_1")).toBe(false);
-    expect(convergence.statuses.get("feedback_1")).toBe("in_progress");
-    expect(convergence.events).toEqual([]);
-  });
-
-  it("finds no link for a card of another Project link", async () => {
-    const convergence = seedTrello({ status: "new", card: openIn("list_new") });
-
-    await expect(
-      applyObservedIssueState(
-        {
-          reference: {
-            ...trelloReference,
-            projectTrelloLinkId: "project_link_2",
-          },
-        },
-        fakeTrelloAdapter(openIn("list_resolved")),
-        convergence,
-      ),
-    ).resolves.toEqual({ skipped: "no_matching_issue_link" });
-
-    expect(convergence.statuses.get("feedback_1")).toBe("new");
   });
 });

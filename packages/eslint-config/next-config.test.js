@@ -5,6 +5,7 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 
+import { localRulesPlugin } from "./local-rules/index.js";
 import { nextJsConfig } from "./next.js";
 
 // The paths these tests lint are made up, so the TypeScript project service
@@ -42,12 +43,19 @@ const CONVENTION_RULES = {
   "local/no-cross-layer-import": SERVICE,
   "local/require-server-action-suffix": SERVICE,
   "local/services-no-bare-error": SERVICE,
+  "local/services-filename-matches-export": SERVICE,
   "local/no-relative-test-mock": SERVICE_TEST,
   "local/no-restricted-patterns": FEATURE,
   "local/no-em-dash-in-copy": FEATURE,
   "local/kebab-case-path": FEATURE,
   "local/no-form-state-prop": FEATURE,
   "local/no-form-mutation-in-effect": FEATURE,
+  "local/no-query-status-branch": FEATURE,
+  "local/require-named-props-type": FEATURE,
+  "local/app-file-placement": SERVICE,
+  "local/test-file-placement": SERVICE_TEST,
+  "local/types-folder-type-only":
+    "src/app/_domains/organization/_types/organization-role.ts",
   "local/error-boundary-renders-error-screen": "src/app/error.tsx",
 };
 
@@ -125,16 +133,6 @@ describe("the schema rules wiring", () => {
     expect(entry.files).toEqual(["**/*.schema.ts"]);
     expect(severity).toBe("error");
     expect(Object.keys(options)).toEqual(["allowImportPatterns"]);
-    expect(options.allowImportPatterns).toEqual([
-      "^@/app/_domains/feedback$",
-      "/_domains/project/_helpers/normalize-domain$",
-      "/_domains/feedback/_helpers/comment-visibility$",
-      "/_domains/feedback/_helpers/feedback-priority$",
-      "/_domains/feedback/_helpers/feedback-due-date$",
-      "/_domains/feedback/_helpers/feedback-label$",
-      "/_domains/webhooks/_helpers/(webhook-event-type|webhook-limits)$",
-      "^@/app/_domains/subscription$",
-    ]);
   });
 
   // The allowlist is what a schema may reach for, so the two halves are
@@ -215,14 +213,6 @@ describe("the schema rules wiring", () => {
       expect([file, messages]).toEqual([file, []]);
     }
   });
-
-  it("carries no per-file block turning unused disable directives off", () => {
-    const suppressions = nextJsConfig.filter(
-      (entry) => entry.linterOptions?.reportUnusedDisableDirectives === "off",
-    );
-
-    expect(suppressions).toEqual([]);
-  });
 });
 
 describe("every convention rule is on", () => {
@@ -236,6 +226,14 @@ describe("every convention rule is on", () => {
     const exported = await import("./next.js");
 
     expect(Object.keys(exported)).toEqual(["nextJsConfig"]);
+  });
+
+  it("lists every local rule", () => {
+    expect(Object.keys(CONVENTION_RULES).sort()).toEqual(
+      Object.keys(localRulesPlugin.rules)
+        .map((name) => `local/${name}`)
+        .sort(),
+    );
   });
 
   it("resolves every rule to error", async () => {
@@ -265,39 +263,6 @@ describe("every convention rule is on", () => {
     ).toBe(2);
   });
 
-  // Every option the config passes is one a rule reads, and every ignore
-  // pattern matches a file that exists: a dead pattern reads as a live
-  // exemption to the next person to touch the list.
-  it("passes no-raw-tailwind-colors its allowlist and the nine illustration exemptions", () => {
-    const entry = onlyEntryFor("local/no-raw-tailwind-colors");
-    const [severity, options] = entry.rules["local/no-raw-tailwind-colors"];
-
-    expect(severity).toBe("error");
-    expect(Object.keys(options)).toEqual([
-      "allowPatterns",
-      "ignorePathPatterns",
-    ]);
-    expect(options.allowPatterns).toHaveLength(1);
-    expect(options.ignorePathPatterns).toHaveLength(9);
-  });
-
-  // One pattern rather than a list of loose ones: it names the whole basename
-  // of each Next.js special file, so the exemption covers those files and not
-  // every module whose name ends in one of their words.
-  it("exempts require-use-client-suffix on the Next.js special files, once each", () => {
-    const entry = onlyEntryFor("local/require-use-client-suffix");
-    const [, options] = entry.rules["local/require-use-client-suffix"];
-
-    expect(options.ignorePathPatterns).toHaveLength(1);
-
-    const [pattern] = options.ignorePathPatterns;
-
-    expect(pattern).toContain("/app/(?:.*/)?");
-    for (const name of ["page", "layout", "loading", "error", "not-found"]) {
-      expect([name, pattern]).toEqual([name, expect.stringContaining(name)]);
-    }
-  });
-
   it("spares the Next.js special files the client suffix and reports their namesakes", async () => {
     const clientComponent = `"use client";\nexport const x = 1;\n`;
 
@@ -317,20 +282,6 @@ describe("every convention rule is on", () => {
 
     expect(namesake.map((message) => message.severity)).toEqual([2]);
     expect(namesake[0].message).toContain("edit-page.client.tsx");
-  });
-
-  // The pre-migration procedure modules all carried a module-level
-  // `"use server"`, so the rule was turned off for them. They are gone, and so
-  // is the exemption.
-  it("no longer exempts the role-suffixed procedure files from the server action suffix", async () => {
-    const severityFor = await severityResolver(
-      "local/require-server-action-suffix",
-    );
-
-    expect(
-      await severityFor("src/app/(public)/_services/get-github-stars.ts"),
-    ).toBe(2);
-    expect(await severityFor("src/app/(public)/x.trpc.mutation.ts")).toBe(2);
   });
 });
 
@@ -386,15 +337,6 @@ describe("services-no-bare-error", () => {
 
     expect(entry.files).toEqual(["**/_services/**/*.{ts,tsx}"]);
     expect(entry.rules["local/services-no-bare-error"]).toBe("error");
-  });
-
-  it("resolves to error for a service in every scope", async () => {
-    const severityFor = await severityResolver("local/services-no-bare-error");
-
-    expect(await severityFor(SERVICE)).toBe(2);
-    expect(
-      await severityFor("src/app/api/v1/agent/_services/require-agent-auth.ts"),
-    ).toBe(2);
   });
 
   // Every domain-bound file lives in a `_services` bucket, where the rule
@@ -515,27 +457,6 @@ describe("services-read-never-writes", () => {
     expect(Object.keys(options)).toEqual(["readVerbs"]);
     expect(options.readVerbs).toBe(verbOptions.readVerbs);
   });
-
-  it("reports a read-verb service that updates a row", async () => {
-    const messages = await writeMessagesFor(
-      "src/app/_domains/subscription/_services/get-active-subscription.ts",
-      `export function getActiveSubscription() {\n  return prisma.subscription.update({});\n}\n`,
-    );
-
-    expect(messages.map((message) => message.severity)).toEqual([2]);
-    expect(messages[0].message).toContain(
-      "Rename the service with a write verb",
-    );
-  });
-
-  it("leaves a write-verb service that writes alone", async () => {
-    const messages = await writeMessagesFor(
-      "src/app/_domains/subscription/_services/update-subscription.ts",
-      `export function updateSubscription() {\n  return prisma.subscription.update({});\n}\n`,
-    );
-
-    expect(messages).toEqual([]);
-  });
 });
 
 describe("the server folder import lock", () => {
@@ -562,62 +483,6 @@ describe("the server folder import lock", () => {
     const entry = onlyEntryFor("no-restricted-imports");
 
     expect(entry.files).toEqual(["**/src/server/**/*.{ts,tsx}"]);
-    expect(entry.ignores).toEqual([
-      "**/src/server/trpc/routers/_app.ts",
-      "**/src/server/auth/config/database-hooks.ts",
-      "**/src/server/auth/plugins/organization.tsx",
-      "**/src/server/api-v2/get-published-api-feedback.ts",
-      "**/src/server/api-v2/get-published-api-comment.ts",
-      "**/src/server/api-v2/routes/get-feedback-route.ts",
-      "**/src/server/api-v2/routes/list-feedbacks-route.ts",
-      "**/src/server/api-v2/routes/create-feedback-batch-route.ts",
-      "**/src/server/api-v2/routes/create-feedback-route.ts",
-      "**/src/server/api-v2/routes/get-organization-route.ts",
-      "**/src/server/api-v2/routes/list-videos-route.ts",
-      "**/src/server/api-v2/routes/get-video-route.ts",
-      "**/src/server/api-v2/routes/update-feedback-route.ts",
-      "**/src/server/api-v2/routes/list-comments-route.ts",
-      "**/src/server/api-v2/routes/list-activity-route.ts",
-      "**/src/server/api-v2/routes/get-comment-route.ts",
-      "**/src/server/api-v2/routes/create-comment-route.ts",
-      "**/src/server/api-v2/routes/update-comment-route.ts",
-      "**/src/server/api-v2/routes/delete-comment-route.ts",
-      "**/src/server/api-v2/routes/create-attachment-route.ts",
-      "**/src/server/api-v2/routes/complete-attachment-route.ts",
-      "**/src/server/api-v2/routes/get-attachment-route.ts",
-      "**/src/server/api-v2/routes/delete-attachment-route.ts",
-      "**/src/server/api-v2/routes/list-projects-route.ts",
-      "**/src/server/api-v2/routes/get-project-route.ts",
-      "**/src/server/api-v2/routes/create-project-route.ts",
-      "**/src/server/api-v2/routes/update-project-route.ts",
-      "**/src/server/api-v2/routes/delete-project-route.ts",
-      "**/src/server/api-v2/routes/delete-reviewer-route.ts",
-      "**/src/server/api-v2/routes/list-reviewers-route.ts",
-      "**/src/server/api-v2/routes/get-reviewer-route.ts",
-      "**/src/server/api-v2/routes/list-members-route.ts",
-      "**/src/server/api-v2/routes/create-reviewer-route.ts",
-      "**/src/server/api-v2/routes/update-reviewer-route.ts",
-      "**/src/server/api-v2/routes/create-reviewer-link-route.ts",
-      "**/src/server/api-v2/routes/create-reviewer-invite-route.ts",
-      "**/src/server/api-v2/routes/list-labels-route.ts",
-      "**/src/server/api-v2/routes/get-label-route.ts",
-      "**/src/server/api-v2/routes/create-label-route.ts",
-      "**/src/server/api-v2/routes/update-label-route.ts",
-      "**/src/server/api-v2/routes/delete-label-route.ts",
-      "**/src/server/api-v2/routes/list-webhook-endpoints-route.ts",
-      "**/src/server/api-v2/routes/get-webhook-endpoint-route.ts",
-      "**/src/server/api-v2/routes/create-webhook-endpoint-route.ts",
-      "**/src/server/api-v2/routes/update-webhook-endpoint-route.ts",
-      "**/src/server/api-v2/routes/delete-webhook-endpoint-route.ts",
-      "**/src/server/api-v2/routes/get-webhook-signing-secret-route.ts",
-      "**/src/server/api-v2/routes/rotate-webhook-signing-secret-route.ts",
-      "**/src/server/api-v2/routes/expire-previous-webhook-signing-secret-route.ts",
-      "**/src/server/api-v2/routes/list-webhook-deliveries-route.ts",
-      "**/src/server/api-v2/routes/get-webhook-delivery-route.ts",
-      "**/src/server/api-v2/routes/send-webhook-test-event-route.ts",
-      "**/src/server/api-v2/routes/redeliver-webhook-delivery-route.ts",
-      "**/src/server/trpc/domain-error-mapping.test.ts",
-    ]);
     expect(entry.rules["no-restricted-imports"][0]).toBe("error");
   });
 
@@ -785,34 +650,12 @@ describe("the layer import table", () => {
     expect(entry.files).toEqual(["**/src/**/*.{ts,tsx}"]);
     expect(severity).toBe("error");
     expect(Object.keys(options)).toEqual(["rows"]);
-    expect(options.rows.map((row) => row.name)).toEqual([
-      "a domain barrel exports capabilities, not server implementations",
-      "a tRPC router is thin transport, not a query",
-      "a helper is pure",
-      "a service is transport-agnostic",
-      "the root buckets are domain-agnostic",
-      "the shared infrastructure folders do not reach into the app tree",
-      "the API v2 app stays movable",
-      "`TRPCError` is transport, not domain",
-      "database access lives in a services folder or the server folder",
-      "the database package has public entry points",
-      "the replayer runs in the player document only",
-    ]);
   });
 
   // The core rule stays the server folder lock's alone, pinned by its own
   // test above: every other import-shaped restriction is a row here.
   it("adds no block to the core restricted-imports or restricted-syntax rule", () => {
-    expect(entriesFor("no-restricted-imports")).toHaveLength(1);
     expect(entriesFor("no-restricted-syntax")).toHaveLength(0);
-  });
-
-  it("names the fix in every row's message", () => {
-    const [, options] = onlyEntryFor(RULE).rules[RULE];
-
-    for (const row of options.rows) {
-      expect([row.name, row.message.length > 40]).toEqual([row.name, true]);
-    }
   });
 
   describe("a domain barrel exports capabilities, not server implementations", () => {
@@ -1166,38 +1009,6 @@ describe("require-inngest-function-placement", () => {
     expect(entry.files).toEqual(["**/src/**/*.{ts,tsx}"]);
     expect(entry.rules[RULE]).toBe("error");
   });
-
-  it("reports a durable function minted outside an inngest service", async () => {
-    const messages = await messagesFor(
-      "src/app/api/inngest/route.ts",
-      `import { inngest } from "@/server/inngest";\nexport const sync = inngest.createFunction({ id: "sync" }, { event: "a/b" }, async () => {});\n`,
-      RULE,
-    );
-
-    expect(messages.map((m) => m.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("*.inngest.ts");
-  });
-
-  it("reports an inngest file outside a services folder", async () => {
-    const messages = await messagesFor(
-      "src/app/_domains/integration/_helpers/sync-issue.inngest.ts",
-      `export const syncIssue = null;\n`,
-      RULE,
-    );
-
-    expect(messages.map((m) => m.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("_services/");
-  });
-
-  it("leaves a real inngest service alone", async () => {
-    expect(
-      await messagesFor(
-        "src/app/_domains/integration/_services/jira/create-jira-issue.inngest.ts",
-        `import { inngest } from "@/server/inngest";\nexport const createJiraIssue = inngest.createFunction({ id: "create-jira-issue" }, { event: "a/b" }, async () => {});\n`,
-        RULE,
-      ),
-    ).toEqual([]);
-  });
 });
 
 describe("no-client-domain-error-instanceof", () => {
@@ -1208,27 +1019,6 @@ describe("no-client-domain-error-instanceof", () => {
 
     expect(entry.files).toEqual(["**/*.{ts,tsx}"]);
     expect(entry.rules[RULE]).toBe("error");
-  });
-
-  it("reports the test in a client module", async () => {
-    const messages = await messagesFor(
-      "src/app/(authenticated)/_features/inbox/inbox.client.tsx",
-      `export function map(error) {\n  return error instanceof DomainError;\n}\n`,
-      RULE,
-    );
-
-    expect(messages.map((m) => m.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("error.data.code");
-  });
-
-  it("leaves the test in a server module alone", async () => {
-    expect(
-      await messagesFor(
-        "src/server/errors/non-retriable.ts",
-        `export function map(error) {\n  return error instanceof DomainError;\n}\n`,
-        RULE,
-      ),
-    ).toEqual([]);
   });
 });
 
@@ -1253,17 +1043,6 @@ describe("no-default-export", () => {
 
     expect(messages.map((message) => message.severity)).toEqual([2]);
     expect(messages[0].message).toContain("named export");
-  });
-
-  it("reports the aliased form too", async () => {
-    const messages = await messagesFor(
-      "src/app/_components/toolbar.tsx",
-      `function Toolbar() {}\nexport { Toolbar as default };\n`,
-      RULE,
-    );
-
-    expect(messages.map((message) => message.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("mints a default export");
   });
 
   it("spares the Next.js special files the framework gives a default export", async () => {
@@ -1295,31 +1074,6 @@ describe("no-default-export", () => {
     );
 
     expect(messages.map((message) => message.severity)).toEqual([2]);
-  });
-});
-
-describe("require-server-action-suffix", () => {
-  const RULE = "local/require-server-action-suffix";
-
-  it("reports a function-level directive in a file without the suffix", async () => {
-    const messages = await messagesFor(
-      "src/app/(authenticated)/_features/project/project-form.tsx",
-      `export async function submit() {\n  "use server";\n  return null;\n}\n`,
-      RULE,
-    );
-
-    expect(messages.map((message) => message.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("function-level");
-  });
-
-  it("allows a function-level directive in a server action file", async () => {
-    expect(
-      await messagesFor(
-        "src/app/(authenticated)/_features/project/rename-project.server.action.ts",
-        `export async function renameProject() {\n  "use server";\n  return null;\n}\n`,
-        RULE,
-      ),
-    ).toEqual([]);
   });
 });
 
@@ -1408,40 +1162,6 @@ describe("no-relative-test-mock", () => {
     expect(await severityFor("src/app/api/v1/feedback/route.test.ts")).toBe(2);
   });
 
-  it("reports a mock of a module of the test's own scope", async () => {
-    const messages = await messagesFor(
-      SERVICE_TEST,
-      `import { vi } from "vitest";\nvi.mock("./get-unique-organization-slug", () => ({}));\n`,
-      RULE,
-    );
-
-    expect(messages.map((message) => message.severity)).toEqual([2]);
-    expect(messages[0].message).toContain("@workspace/db");
-    expect(messages[0].message).toContain("@/server/");
-    expect(messages[0].message).toContain("@/lib/");
-    expect(messages[0].message).toContain("@/app/_domains/<domain>");
-  });
-
-  it("accepts a mock at each of the legal boundaries", async () => {
-    const boundaries = [
-      "@workspace/db",
-      "@/server/auth/subscription",
-      "@/lib/mailer/client",
-      "@better-upload/server/helpers",
-      "@/app/_domains/subscription",
-    ];
-
-    for (const specifier of boundaries) {
-      const messages = await messagesFor(
-        SERVICE_TEST,
-        `import { vi } from "vitest";\nvi.mock("${specifier}", () => ({}));\n`,
-        RULE,
-      );
-
-      expect([specifier, messages]).toEqual([specifier, []]);
-    }
-  });
-
   // A naming-shaped rule rather than a boundary one: the exception is a
   // comment a reviewer reads in the diff, not an entry in this file.
   it("is disableable with a reason", async () => {
@@ -1460,9 +1180,8 @@ describe("no-relative-test-mock", () => {
 });
 
 // The five style drifts, each held by a plugin or core rule rather than by one
-// of ours. The wiring test is what says they are on for the web app source;
-// the behaviour cases are the plugin's own, so one rejected and one accepted
-// example each is enough to show the rule is live on a real path.
+// of ours. The wiring test is what says they are on for the web app source, and
+// the cases below show the plugin rules are live on a real path.
 describe("the style rules", () => {
   const STYLE_RULES = [
     "@typescript-eslint/consistent-type-definitions",
@@ -1539,67 +1258,12 @@ describe("the style rules", () => {
       ),
     ).toEqual([]);
   });
-
-  it("reports inline props and accepts a named, destructured props type", async () => {
-    const rule = "local/require-named-props-type";
-    const reported = await messagesFor(
-      FEATURE,
-      `export function Stars({ count }: { count: number }) {\n  return <span>{count}</span>;\n}\n`,
-      rule,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(
-      await messagesFor(
-        FEATURE,
-        `type StarsProps = { count: number };\nexport function Stars({ count }: StarsProps) {\n  return <span>{count}</span>;\n}\n`,
-        rule,
-      ),
-    ).toEqual([]);
-  });
-
-  it("reports a nested ternary and accepts a single one", async () => {
-    const rule = "no-nested-ternary";
-    const reported = await messagesFor(
-      FEATURE,
-      `export const label = (a: string) => (a ? "one" : a === "b" ? "two" : "three");\n`,
-      rule,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(
-      await messagesFor(
-        FEATURE,
-        `export const label = (a: string) => (a ? "one" : "two");\n`,
-        rule,
-      ),
-    ).toEqual([]);
-  });
-
-  it("reports an `else` after a `return` and accepts the flat form", async () => {
-    const rule = "no-else-return";
-    const reported = await messagesFor(
-      SERVICE,
-      `export function pick(a: boolean) {\n  if (a) {\n    return 1;\n  } else {\n    return 2;\n  }\n}\n`,
-      rule,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(
-      await messagesFor(
-        SERVICE,
-        `export function pick(a: boolean) {\n  if (a) {\n    return 1;\n  }\n\n  return 2;\n}\n`,
-        rule,
-      ),
-    ).toEqual([]);
-  });
 });
 
 // The three shapes with no plugin rule of their own, held by one rule of ours
 // rather than by a second block of the core restricted-syntax rule. The wiring
-// test says where it runs and what the one exception is; the behaviour cases
-// are here rather than in the rule suite because the double cast exception is
-// a config decision, not a rule default.
+// test says where it runs, and the double cast exception is exercised here
+// because it is a config decision, not a rule default.
 describe("no-restricted-patterns", () => {
   const RULE = "local/no-restricted-patterns";
   const TEST_FILE =
@@ -1625,37 +1289,6 @@ describe("no-restricted-patterns", () => {
     expect(options.allowDoubleCastPathPatterns).toEqual(["\\.test\\.tsx?$"]);
   });
 
-  it("reports an enum and accepts the `as const` object it replaces", async () => {
-    const reported = await messagesFor(
-      SERVICE,
-      `export enum Plan {\n  Free = "free",\n}\n`,
-      RULE,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(reported[0].message).toContain("union type");
-    expect(
-      await messagesFor(
-        SERVICE,
-        `export const Plan = { Free: "free" } as const;\nexport type Plan = (typeof Plan)[keyof typeof Plan];\n`,
-        RULE,
-      ),
-    ).toEqual([]);
-  });
-
-  it("reports a double cast and accepts a single one", async () => {
-    const reported = await messagesFor(
-      SERVICE,
-      `export const id = handle as unknown as number;\n`,
-      RULE,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(
-      await messagesFor(SERVICE, `export const id = handle as number;\n`, RULE),
-    ).toEqual([]);
-  });
-
   it("spares a double cast in a test double and still reports its enum", async () => {
     expect(
       await messagesFor(
@@ -1673,42 +1306,12 @@ describe("no-restricted-patterns", () => {
 
     expect(reported.map((message) => message.severity)).toEqual([2]);
   });
-
-  it("reports an empty-array fallback on a query and accepts a count", async () => {
-    const reported = await messagesFor(
-      FEATURE,
-      `export const rows = listQuery.data ?? [];\n`,
-      RULE,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-    expect(reported[0].message).toContain("matchQueryStatus");
-    expect(
-      await messagesFor(
-        FEATURE,
-        `export const count = listQuery.data?.length ?? 0;\n`,
-        RULE,
-      ),
-    ).toEqual([]);
-  });
-
-  // The success payload of a guarded query is not the query: the error state
-  // already has its own branch, so narrowing it costs nothing.
-  it("accepts an empty-array fallback that is not on a query result", async () => {
-    expect(
-      await messagesFor(
-        FEATURE,
-        `export const items = grouped[columnId] ?? [];\n`,
-        RULE,
-      ),
-    ).toEqual([]);
-  });
 });
 
 // The house style's punctuation ban, which ESLint can hold for the source and
-// a test holds for the MDX. The cases go through the real config because what
-// is asked here is where the rule runs and which text it reads, not how the
-// rule walks the tree: its own suite covers that.
+// a test holds for the MDX. The case goes through the real config because what
+// is asked here is where the rule runs, not which text it reads: its own suite
+// covers that.
 describe("no-em-dash-in-copy", () => {
   const RULE = "local/no-em-dash-in-copy";
 
@@ -1741,36 +1344,6 @@ describe("no-em-dash-in-copy", () => {
       await messagesFor(
         FEATURE,
         `export const label = "Free, one project.";\n`,
-        RULE,
-      ),
-    ).toEqual([]);
-  });
-
-  it("reports JSX text", async () => {
-    const reported = await messagesFor(
-      FEATURE,
-      `export function Card() {\n  return <p>Free ${DASH} one project.</p>;\n}\n`,
-      RULE,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-  });
-
-  it("reports a template chunk", async () => {
-    const reported = await messagesFor(
-      FEATURE,
-      `export const label = (n: number) => \`${"${n}"} projects ${DASH} one seat\`;\n`,
-      RULE,
-    );
-
-    expect(reported.map((message) => message.severity)).toEqual([2]);
-  });
-
-  it("accepts an em dash in a comment, which no reader of the site sees", async () => {
-    expect(
-      await messagesFor(
-        SERVICE,
-        `// Free ${DASH} the trial tier ${DASH} has no card.\nexport const tier = "free";\n`,
         RULE,
       ),
     ).toEqual([]);

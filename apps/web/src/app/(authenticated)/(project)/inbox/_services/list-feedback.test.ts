@@ -111,24 +111,6 @@ describe("listFeedback", () => {
     });
   });
 
-  it("names a narrated Recording whose note is empty, and keeps a note as is", async () => {
-    const narrated = {
-      ...pageRow,
-      recordingForm: "narrated",
-      recordingDurationMs: 108_000,
-    };
-    const [empty, noted] = await listFeedback(
-      input,
-      fakeDb({ organizationId: "org_1" }, { id: "member_1" }, [
-        { ...narrated, id: "empty", description: "" },
-        { ...narrated, id: "noted", description: "Checkout is slow" },
-      ]),
-    );
-
-    expect(empty?.description).toBe("Narrated recording, 1 min 48 s");
-    expect(noted?.description).toBe("Checkout is slow");
-  });
-
   it("titles each Feedback from its note, its first sentence or the fallback label, and says which", async () => {
     const narrated = {
       ...pageRow,

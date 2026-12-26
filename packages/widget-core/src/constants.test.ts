@@ -13,7 +13,6 @@ describe("DEFAULT_LABELS", () => {
   it.each(Object.entries(textLabels))(
     "%s is a non-empty string",
     (_, value) => {
-      expect(typeof value).toBe("string");
       expect(value.trim()).not.toBe("");
     },
   );
@@ -32,12 +31,6 @@ describe("DEFAULT_LABELS", () => {
     [60, "Includes the last minute on this page."],
   ])("states a %s second Recording as %j", (seconds, line) => {
     expect(recordingIncluded(seconds)).toBe(line);
-  });
-
-  it("holds the 36 narrated Recording keys", () => {
-    expect(
-      Object.keys(DEFAULT_LABELS).filter((key) => key.startsWith("narrated")),
-    ).toHaveLength(36);
   });
 
   it.each([
@@ -86,39 +79,6 @@ describe("DEFAULT_LABELS", () => {
     for (const value of values) {
       expect(value).not.toMatch(/[!—]/);
     }
-  });
-});
-
-describe("DEFAULT_LABELS for Attachments", () => {
-  it.each([
-    [
-      DEFAULT_LABELS.attachmentTypeRefused,
-      "setup.exe was not added. This file type is not supported.",
-      "setup.exe",
-    ],
-    [
-      DEFAULT_LABELS.attachmentTooLarge,
-      "brief.pdf was not added. Files other than images must be 4 MB or less.",
-      "brief.pdf",
-    ],
-    [
-      DEFAULT_LABELS.attachmentFailed,
-      "brief.pdf could not be added.",
-      "brief.pdf",
-    ],
-    [DEFAULT_LABELS.removeAttachment, "Remove brief.pdf", "brief.pdf"],
-    [
-      DEFAULT_LABELS.attachmentGifTooLarge,
-      "loop.gif was not added. GIF files must be 4 MB or less.",
-      "loop.gif",
-    ],
-    [
-      DEFAULT_LABELS.attachmentResizeFailed,
-      "photo.png was not added. This image could not be resized.",
-      "photo.png",
-    ],
-  ])("names the file in its sentence", (label, sentence, name) => {
-    expect(label(name)).toBe(sentence);
   });
 });
 

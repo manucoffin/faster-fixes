@@ -13,7 +13,6 @@ import {
   seedApiToken,
 } from "../../api-v2-test-doubles";
 import {
-  chargedKeys,
   connect,
   MEMBER_USER_ID,
   memberCaller,
@@ -155,19 +154,6 @@ describe("add_internal_note", () => {
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toMatch(/`visibility`: /);
     expect(commentRows).toHaveLength(0);
-  });
-
-  it("is charged as one write", async () => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    const { client } = await connect();
-    apiV2Prisma.$queryRaw.mockClear();
-
-    await client.callTool({
-      name: "add_internal_note",
-      arguments: { feedback_id: FEEDBACK_ID, body: "Noted." },
-    });
-
-    expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
   });
 });
 

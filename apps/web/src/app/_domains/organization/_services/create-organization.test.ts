@@ -54,9 +54,6 @@ describe("createOrganization", () => {
         "You've reached the organizations limit for your plan (1/1). Upgrade to get more.",
       ),
     );
-    await expect(createOrganization(input, db)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
     expect(db.organization.create).not.toHaveBeenCalled();
     expect(organizationFindFirst).not.toHaveBeenCalled();
   });

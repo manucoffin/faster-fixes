@@ -131,9 +131,13 @@ describe("updateFeedbackTriage", () => {
   });
 
   it("refuses a User who is not a Member of the Feedback's Organization", async () => {
-    await expect(
-      updateFeedbackTriage(byMember, fakeDb(feedback, [null])),
-    ).rejects.toThrow(new ForbiddenError("Access denied."));
+    const db = fakeDb(feedback, [null]);
+
+    await expect(updateFeedbackTriage(byMember, db)).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+    expect(db.feedback.update).not.toHaveBeenCalled();
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
   });
 
   it("reports a Feedback outside the token's Projects as not found", async () => {
@@ -459,15 +463,6 @@ describe("updateFeedbackTriage", () => {
         ),
       ).toEqual(["feedback.priority_changed", "feedback.due_date_changed"]);
     });
-
-    it("sets no due date when the assignee beside it is refused", async () => {
-      const db = fakeDb(feedback, [caller, null]);
-
-      await expect(
-        updateFeedbackTriage({ ...byMember, dueDate: "2026-12-18" }, db),
-      ).rejects.toThrow(AssigneeNotFoundError);
-      expect(db.feedback.update).not.toHaveBeenCalled();
-    });
   });
 
   describe("Labels", () => {
@@ -712,15 +707,6 @@ describe("updateFeedbackTriage", () => {
           actorName: "Release bot",
         }),
       });
-    });
-
-    it("refuses a User who is not a Member and ends nothing", async () => {
-      const db = fakeDb(feedback, [null]);
-
-      await expect(updateFeedbackTriage(dismiss, db)).rejects.toThrow(
-        ForbiddenError,
-      );
-      expect(db.feedback.updateMany).not.toHaveBeenCalled();
     });
 
     it("ends nothing when a triage field beside it is refused", async () => {

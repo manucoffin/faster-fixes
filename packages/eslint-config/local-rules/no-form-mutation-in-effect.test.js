@@ -53,15 +53,6 @@ ruleTester.run("no-form-mutation-in-effect", noFormMutationInEffectRule, {
   return null;`),
     },
     {
-      name: "a query reset inside an effect",
-      filename: FEATURE,
-      code: component(`  const query = useQuery();
-  useEffect(() => {
-    query.reset();
-  }, [project]);
-  return null;`),
-    },
-    {
       name: "a bare reset that did not come from a form hook",
       filename: FEATURE,
       code: component(`  const { reset } = useMutation();
@@ -90,7 +81,7 @@ ruleTester.run("no-form-mutation-in-effect", noFormMutationInEffectRule, {
       name: "a form reset in a callback that is not the first effect argument",
       filename: FEATURE,
       code: component(`  const form = useForm();
-  useMemo(() => form.reset(project), [project]);
+  useEffect(() => {}, [() => form.reset(project)]);
   return null;`),
     },
   ],

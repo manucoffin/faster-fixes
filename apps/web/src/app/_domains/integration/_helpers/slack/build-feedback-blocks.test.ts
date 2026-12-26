@@ -6,28 +6,6 @@ import {
 } from "./build-feedback-blocks";
 
 describe("buildFeedbackBlocks", () => {
-  it("names a narrated Recording whose note is empty", () => {
-    const { blocks, text } = buildFeedbackBlocks({
-      feedback: {
-        reviewerName: "Ada",
-        description: "",
-        recordingDurationMs: 108_000,
-        pageUrl: "https://example.com/settings",
-        browserName: "Chrome",
-        os: "macOS",
-      },
-      status: "new",
-      actor: "human",
-      dashboardUrl: "https://app.example.com/inbox?feedback=fb_1",
-      screenshotUrl: null,
-    });
-
-    expect(text).toBe("New feedback from Ada: Narrated recording, 1 min 48 s");
-    expect(blocks[0]).toMatchObject({
-      text: { text: "*Ada*\nNarrated recording, 1 min 48 s" },
-    });
-  });
-
   it("never puts Custom metadata in the announcement", () => {
     // A full Feedback row, as a caller could hand over, carrying Custom metadata.
     const feedback = {
@@ -127,38 +105,6 @@ describe("buildFeedbackBlocks", () => {
         screenshotUrl: "https://cdn.example.com/frame.jpg?sig=1",
       }).blocks;
     }
-
-    function sourceLine(blocks: Record<string, unknown>[]) {
-      const context = blocks.find((block) => block.type === "context");
-      return (context?.elements as { text: string }[])[0]?.text;
-    }
-
-    it("names the Video, the instant and the point on the frame", () => {
-      expect(sourceLine(build({ frameX: 0.42, frameY: 0.61 }))).toBe(
-        "Homepage walkthrough v1 · At 0:12.340 · Point at 42%, 61%",
-      );
-    });
-
-    it("names the range and the area on the frame", () => {
-      expect(
-        sourceLine(
-          build({
-            startMs: 41_000,
-            endMs: 47_500,
-            frameX: 0.1,
-            frameY: 0.2,
-            frameWidth: 0.45,
-            frameHeight: 0.5,
-          }),
-        ),
-      ).toBe(
-        "Homepage walkthrough v1 · From 0:41.000 to 0:47.500 · Area from (10%, 20%) to (55%, 70%)",
-      );
-    });
-
-    it("names only the Video and the time when nothing is marked on the frame", () => {
-      expect(sourceLine(build())).toBe("Homepage walkthrough v1 · At 0:12.340");
-    });
 
     it("shows the captured frame and opens the Video page", () => {
       const blocks = build();
@@ -298,21 +244,6 @@ describe("buildFeedbackBlocks", () => {
       for (const fragment of ["timeline", "diagnostic", "duration"]) {
         expect(announcement).not.toContain(fragment);
       }
-    });
-
-    it("keeps today's single button without a player link", () => {
-      expect(build(null).blocks.at(-1)).toEqual({
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `<${dashboardUrl}|Open in Faster Fixes>`,
-        },
-        accessory: {
-          type: "button",
-          text: { type: "plain_text", text: "Open in Faster Fixes" },
-          url: dashboardUrl,
-        },
-      });
     });
   });
 

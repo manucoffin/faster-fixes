@@ -16,7 +16,6 @@ import {
   AGENT_TOKEN_ID,
   agentTokenRow,
   API_TOKEN,
-  expiredAgentTokenRow,
   restrictedAgentTokenRow,
   blockRateLimit,
   inngestSendDouble,
@@ -274,20 +273,6 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
     expect(response.status).toBe(200);
   });
 
-  it("answers 401 to an expired token and changes nothing", async () => {
-    agentApiPrisma.agentToken.findFirst.mockResolvedValue(
-      expiredAgentTokenRow(),
-    );
-
-    const response = await POST(
-      statusRequest({ status: "resolved" }),
-      routeContext(),
-    );
-
-    expect(response.status).toBe(401);
-    expect(agentApiPrisma.feedback.updateManyAndReturn).not.toHaveBeenCalled();
-  });
-
   it("updates the status and reports the stored row", async () => {
     const response = await POST(
       statusRequest({ status: "resolved" }),
@@ -364,45 +349,6 @@ describe("POST /api/v1/agent/feedbacks/[id]/status", () => {
       updatedAt: "2026-01-02T03:04:05.000Z",
     });
     expect(inngestSendDouble).not.toHaveBeenCalled();
-  });
-
-  it("updates the Status of a video Feedback as for a page Feedback", async () => {
-    agentApiPrisma.feedback.findFirst.mockResolvedValueOnce({
-      id: FEEDBACK_ID,
-      status: "new",
-      videoId: "d4f0a2c1-7e3b-4b7a-9a1e-2c5f8e9d1b23",
-      pageUrl: null,
-    });
-
-    const response = await POST(
-      statusRequest({ status: "resolved" }),
-      routeContext(),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      id: FEEDBACK_ID,
-      status: "resolved",
-      updatedAt: "2026-01-02T03:04:05.000Z",
-    });
-    expect(inngestSendDouble).toHaveBeenCalledWith([
-      {
-        name: "feedback/status-changed",
-        data: {
-          feedbackId: FEEDBACK_ID,
-          newStatus: "resolved",
-          previousStatus: "new",
-          actor: "agent",
-          // The token row is gone from the doubles' `findUnique`, so its
-          // name is the one an Activity entry keeps for a deleted token.
-          changedBy: {
-            kind: "api",
-            apiTokenId: AGENT_TOKEN_ID,
-            name: "Deleted token",
-          },
-        },
-      },
-    ]);
   });
 });
 

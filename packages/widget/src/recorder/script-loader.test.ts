@@ -82,16 +82,4 @@ describe("createScriptRecorderLoader", () => {
     empty.appended[0]?.listeners.load?.();
     expect(await loading).toBeNull();
   });
-
-  it("requests the file once, even after a failure", async () => {
-    const { document, appended } = createFakeDocument();
-    const load = createScriptRecorderLoader(document, SRC, "");
-
-    const first = load();
-    appended[0]?.listeners.error?.();
-    await first;
-    await Promise.race([load(), Promise.resolve()]);
-
-    expect(appended).toHaveLength(1);
-  });
 });

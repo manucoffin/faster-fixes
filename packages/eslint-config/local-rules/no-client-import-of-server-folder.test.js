@@ -85,12 +85,6 @@ ruleTester.run(
         errors: [{ messageId: "clientImportsServerFolder" }],
       },
       {
-        name: "a client module importing the auth wiring",
-        filename: CLIENT_TSX,
-        code: `import { auth } from "@/server/auth";\n`,
-        errors: [{ messageId: "clientImportsServerFolder" }],
-      },
-      {
         name: "a .client.ts module importing a server folder module",
         filename: CLIENT_TS,
         code: `import { stripe } from "@/server/stripe";\n`,

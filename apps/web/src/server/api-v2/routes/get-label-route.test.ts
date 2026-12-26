@@ -5,7 +5,6 @@ import {
   apiV2Request,
   fakeLabelTable,
   labelRow,
-  labelRows,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
@@ -25,7 +24,6 @@ function seedToken(scopes: string[], chosenProjectIds?: string[]) {
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
-  errors?: { pointer: string; code: string }[];
 };
 
 function get(id: string) {
@@ -77,6 +75,8 @@ describe("GET /api/v2/labels/{id}", () => {
     const response = await get("label_bug");
 
     expect(response.status).toBe(403);
-    expect(labelRows).toHaveLength(2);
+    expect(((await response.json()) as ResponseBody).code).toBe(
+      "insufficient_scope",
+    );
   });
 });

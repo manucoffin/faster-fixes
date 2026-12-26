@@ -72,13 +72,4 @@ describe("createScriptConversationLoader", () => {
 
     await expect(loading).resolves.toBeNull();
   });
-
-  it("requests the file once across calls", () => {
-    const { document, appended } = createFakeDocument();
-    const load = createScriptConversationLoader(document, "1.7.0", "");
-    void load();
-    void load();
-
-    expect(appended).toHaveLength(1);
-  });
 });

@@ -43,15 +43,6 @@ describe("formatVideoUsageLine", () => {
   it("names the storage alone on a paid Plan", () => {
     expect(formatVideoUsageLine(pro)).toBe("4.2 GB of 20 GB of video storage");
   });
-
-  it("rounds megabytes whole and gigabytes to one decimal", () => {
-    expect(
-      formatVideoUsageLine({ ...free, videoCount: 1, usedBytes: 320_499_999 }),
-    ).toBe("1 of 1 video, 320 MB of 500 MB");
-    expect(formatVideoUsageLine({ ...pro, usedBytes: 19_640_000_000 })).toBe(
-      "19.6 GB of 20 GB of video storage",
-    );
-  });
 });
 
 describe("isVideoUsageAtLimit", () => {

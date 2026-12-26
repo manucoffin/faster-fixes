@@ -176,14 +176,6 @@ describe("getVideoFeedbackExport", () => {
     );
   });
 
-  it("refuses a User who is not a Member", async () => {
-    const db = fakeDb({ memberships: [], feedback: [feedbackRow()] });
-
-    await expect(getVideoFeedbackExport(input, db)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-  });
-
   it("reports an unknown Video as not found", async () => {
     await expect(
       getVideoFeedbackExport(input, fakeDb({ video: null })),

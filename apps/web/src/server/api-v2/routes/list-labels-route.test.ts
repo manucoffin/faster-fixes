@@ -6,7 +6,6 @@ import {
   apiV2Request,
   fakeLabelTable,
   labelRow,
-  labelRows,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
@@ -26,7 +25,6 @@ function seedToken(scopes: string[], chosenProjectIds?: string[]) {
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
-  errors?: { pointer: string; code: string }[];
 };
 
 function list(query = "") {
@@ -125,6 +123,5 @@ describe("GET /api/v2/labels", () => {
       "insufficient_scope",
     );
     expect(apiV2Prisma.label.findMany).not.toHaveBeenCalled();
-    expect(labelRows).toHaveLength(4);
   });
 });

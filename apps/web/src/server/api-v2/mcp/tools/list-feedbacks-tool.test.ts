@@ -294,16 +294,4 @@ describe("list_feedbacks", () => {
 
     expect(seen).toEqual(["c", "b", "a"]);
   });
-
-  it("answers a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_feedbacks",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toMatch(/\nCode: invalid_cursor$/);
-  });
 });

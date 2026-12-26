@@ -722,7 +722,6 @@ export const nextJsConfig = withBinarySeverity([
             "/src/mcp-tools-documented\\.test\\.ts$",
             "/src/mcp-connections-documented\\.test\\.ts$",
             "/src/api-v1-deprecation-post\\.test\\.ts$",
-            "/src/server/server-only-alias\\.test\\.ts$",
             // Not structural: it tests the error formatter of `trpc.ts` under
             // a behaviour name. Listed until it is renamed `trpc.test.ts`.
             "/src/server/trpc/domain-error-mapping\\.test\\.ts$",

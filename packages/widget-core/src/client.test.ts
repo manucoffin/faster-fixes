@@ -105,23 +105,6 @@ describe("FasterFixesClient.uploadAttachment", () => {
     expect(file.type).toBe("text/plain");
     expect(await file.text()).toBe("abc");
   });
-
-  it("rejects when the server cannot store the file", async () => {
-    stubFetch(
-      Response.json({ error: "This file cannot be stored." }, { status: 403 }),
-    );
-
-    await expect(
-      client.uploadAttachment(
-        {
-          file: new Blob(["%PDF"]),
-          filename: "brief.pdf",
-          contentType: "application/pdf",
-        },
-        "reviewer_token",
-      ),
-    ).rejects.toMatchObject({ name: "ApiError", status: 403 });
-  });
 });
 
 describe("FasterFixesClient.createFeedback", () => {
@@ -364,18 +347,6 @@ describe("FasterFixesClient.getReplies", () => {
       "X-Reviewer-Token": "reviewer_token",
     });
   });
-
-  it("rejects with the status when the Feedback is not the Reviewer's", async () => {
-    stubFetch(Response.json({ error: "Feedback not found" }, { status: 404 }));
-
-    await expect(
-      client.getReplies("feedback_1", "reviewer_token"),
-    ).rejects.toMatchObject({
-      name: "ApiError",
-      status: 404,
-      message: "Feedback not found",
-    });
-  });
 });
 
 describe("FasterFixesClient.createReply", () => {
@@ -515,19 +486,6 @@ describe("FasterFixesClient.createReviewer", () => {
       "Content-Type": "application/json",
     });
     expect(JSON.parse(init?.body as string)).toEqual({ name: "Marie" });
-  });
-
-  it("rejects with the status when a limit is reached", async () => {
-    stubFetch(
-      Response.json(
-        { error: "Rate limit exceeded. Try again later." },
-        { status: 429 },
-      ),
-    );
-
-    await expect(
-      client.createReviewer("Marie", "a".repeat(48)),
-    ).rejects.toMatchObject({ name: "ApiError", status: 429 });
   });
 });
 

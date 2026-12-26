@@ -69,14 +69,14 @@ describe("deleteMember", () => {
   });
 
   it("refuses to remove the owner", async () => {
+    const db = fakeDb({ ...target, role: "owner" }, caller);
+
     await expect(
-      deleteMember(
-        { memberId: "member_1", userId: "user_1" },
-        fakeDb({ ...target, role: "owner" }, caller),
-      ),
+      deleteMember({ memberId: "member_1", userId: "user_1" }, db),
     ).rejects.toThrow(
       new ForbiddenError("Cannot remove the owner of the organization."),
     );
+    expect(db.oauthConsent.deleteMany).not.toHaveBeenCalled();
   });
 
   it("removes a plain member for an admin caller", async () => {
@@ -100,14 +100,5 @@ describe("deleteMember", () => {
     expect(db.oauthConsent.deleteMany).toHaveBeenCalledWith({ where });
     expect(db.oauthRefreshToken.deleteMany).toHaveBeenCalledWith({ where });
     expect(db.oauthConsent.deleteMany).toHaveBeenCalledOnce();
-  });
-
-  it("ends no MCP connection when the removal is refused", async () => {
-    const db = fakeDb({ ...target, role: "owner" }, caller);
-
-    await expect(
-      deleteMember({ memberId: "member_1", userId: "user_1" }, db),
-    ).rejects.toThrow(ForbiddenError);
-    expect(db.oauthConsent.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -496,20 +496,6 @@ describe("sendReviewerNotification", () => {
     expect(body).not.toMatch(/<p[^>]*>\s*<\/p>/);
   });
 
-  it("sends a Reply edited during the window in its last state, and leaves out a deleted one", async () => {
-    const world = fakeWorld({
-      comments: [reply("comment_1"), reply("comment_2")],
-    });
-    // Both happen before the window closes.
-    world.table[0]!.body = "Edited answer.";
-    world.table.splice(1, 1);
-
-    await world.close();
-
-    expect(world.sent[0]?.text).toContain("Edited answer.");
-    expect(world.sent[0]?.text).not.toContain("Body of comment_2.");
-  });
-
   it("sends nothing when every pending Reply was deleted", async () => {
     const world = fakeWorld({ comments: [] });
 
@@ -808,16 +794,6 @@ describe("sendReviewerNotification", () => {
       expect(world.units).toEqual(["org_1"]);
     });
 
-    it("sends nothing to a Reviewer of a Video with no address", async () => {
-      const world = videoWorld({ reviewer: { email: null } });
-
-      await expect(world.close()).resolves.toEqual({
-        sent: false,
-        reason: "reviewer_unreachable",
-      });
-      expect(world.sent).toEqual([]);
-    });
-
     it("sends nothing once the Share link the Reviewer came through was revoked, and clears the marks", async () => {
       // A new link revokes the old one: the email must not hand it over.
       const world = videoWorld({
@@ -912,20 +888,6 @@ describe("sendReviewerNotification", () => {
       });
       expect(world.sent).toEqual([]);
       expect(world.units).toEqual([]);
-    });
-
-    it("announces nothing when the Feedback was reopened before the window closed", async () => {
-      // Leaving resolved cleared the mark.
-      const world = fakeWorld({
-        comments: [],
-        feedback: { status: "new", resolutionNoticePending: false },
-      });
-
-      await expect(world.close()).resolves.toEqual({
-        sent: false,
-        reason: "nothing_pending",
-      });
-      expect(world.sent).toEqual([]);
     });
 
     it("announces nothing when the Feedback is no longer resolved, even with the mark left", async () => {

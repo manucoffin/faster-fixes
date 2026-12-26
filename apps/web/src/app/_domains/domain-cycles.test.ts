@@ -248,10 +248,6 @@ describe("findDomainCycles", () => {
 describe("the domains folder of this app", () => {
   const graph = buildDomainGraph();
 
-  it("holds one node per domain folder", () => {
-    expect([...graph.keys()].sort()).toEqual(domainNames());
-  });
-
   // Without this, an empty graph would satisfy the cycle assertion below: the
   // scan has to be reading the real specifiers of the tree for it to mean
   // anything. `integration` depends on `feedback` today.

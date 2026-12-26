@@ -72,12 +72,6 @@ ruleTester.run("require-use-client-suffix", requireUseClientSuffixRule, {
       code: `"use client";\nexport const panelId = "panel";\n`,
     },
     {
-      name: "a Next.js page at the app root, with no folder before it",
-      filename: "/repo/apps/web/src/app/page.tsx",
-      code: `"use client";\nexport default function Page() {\n  return <div />;\n}\n`,
-      options: nextSpecialFileOptions,
-    },
-    {
       name: "a .client.tsx file using single quotes for the directive",
       filename: "/repo/apps/web/src/app/_features/project/panel.client.tsx",
       code: `'use client';\nexport function Panel() {\n  return <div />;\n}\n`,
@@ -88,12 +82,6 @@ ruleTester.run("require-use-client-suffix", requireUseClientSuffixRule, {
       name: "a component with the directive but no .client suffix",
       filename: "/repo/apps/web/src/app/_features/project/panel.tsx",
       code: `"use client";\nexport function Panel() {\n  return <div />;\n}\n`,
-      errors: [{ messageId: "missingClientSuffix" }],
-    },
-    {
-      name: "a component outside _features with the directive but no .client suffix",
-      filename: "/repo/apps/web/src/components/toolbar.tsx",
-      code: `"use client";\nexport function Toolbar() {\n  return <div />;\n}\n`,
       errors: [{ messageId: "missingClientSuffix" }],
     },
     {

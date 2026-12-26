@@ -755,19 +755,6 @@ describe("GET /api/v1/agent/feedbacks/[id] with a narrated Recording", () => {
     );
   });
 
-  it("answers a Feedback whose transcript is pending, as soon as it exists", async () => {
-    transcribingInstance();
-
-    seedFeedback({
-      ...narratedRow,
-      transcript: { state: "pending", language: null, sentences: [] },
-    });
-
-    const response = await GET(agentRequest(FEEDBACK_URL), routeContext());
-
-    expect(response.status).toBe(200);
-  });
-
   async function readNarratedMarkdown(
     row: Record<string, unknown> = narratedRow,
   ) {

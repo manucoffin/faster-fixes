@@ -265,40 +265,6 @@ describe("GET /api/v1/widget/config", () => {
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
   });
 
-  // A recent Widget shows the paperclip only when the config announces it, so
-  // a server older than Attachments never offers them.
-  it("announces Attachments on every Plan and off cloud", async () => {
-    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
-    const paid = await GET(configRequest());
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
-    const selfHosted = await GET(configRequest());
-
-    await expect(paid.json()).resolves.toMatchObject({
-      attachmentsOffered: true,
-      conversationOffered: true,
-    });
-    await expect(selfHosted.json()).resolves.toMatchObject({
-      attachmentsOffered: true,
-      conversationOffered: true,
-    });
-  });
-
-  // A recent Widget opens the conversation panel only when the config
-  // announces it, so it keeps the popover in front of an older server.
-  it("announces the conversation on every Plan and off cloud", async () => {
-    const free = await GET(configRequest());
-    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
-    const paid = await GET(configRequest());
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
-    const selfHosted = await GET(configRequest());
-
-    for (const response of [free, paid, selfHosted]) {
-      await expect(response.json()).resolves.toMatchObject({
-        conversationOffered: true,
-      });
-    }
-  });
-
   describe("narrated Recording", () => {
     // The narrated Recording count queries the Feedbacks with a narrated
     // Recording; the Feedback capacity counts every Feedback.

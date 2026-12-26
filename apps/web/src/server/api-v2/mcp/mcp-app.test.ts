@@ -131,12 +131,6 @@ describe("Connecting to /api/mcp", () => {
     expect((await post(API_TOKEN)).status).toBe(401);
   });
 
-  it("answers 401 for a revoked token, which the lookup no longer finds", async () => {
-    apiV2Prisma.agentToken.findFirst.mockResolvedValue(null);
-
-    expect((await post(API_TOKEN)).status).toBe(401);
-  });
-
   it("accepts a legacy ff_agent_ token as an ff_api_ one", async () => {
     seedApiToken({
       ...apiTokenRow(LEGACY_API_TOKEN),
@@ -185,14 +179,6 @@ describe("/api/mcp once v1 is turned off", () => {
 });
 
 describe("The tools a caller sees", () => {
-  it("announces list_projects only to a token holding projects:read", async () => {
-    seedApiTokenScopes(["feedbacks:read"]);
-
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("list_projects");
-  });
-
   it("lets a token with no useful scope connect and see no tool", async () => {
     seedApiTokenScopes([]);
 

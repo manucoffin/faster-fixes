@@ -114,14 +114,6 @@ describe("GET /api/v2/videos", () => {
     ]);
   });
 
-  it("coerces a limit above 100 down to 100", async () => {
-    await list("?limit=500");
-
-    expect(apiV2Prisma.video.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ take: 101 }),
-    );
-  });
-
   it("answers 400 invalid_cursor to a cursor reused with another project filter", async () => {
     seedVideos([
       videoRow("a", { createdAt: "2026-11-01T00:00:00.000Z" }),

@@ -3,7 +3,7 @@ name: framework-embed
 description: Checklist for a framework Embed on the closed list in ADR-0016, now complete (React, Vue, Angular, Svelte). Use when rebuilding, auditing or extending one of those packages, or when asked for a new framework package that wraps `@fasterfixes/widget`, which first needs an ADR amendment.
 ---
 
-ADR-0016 (its 2026-09-28 amendment) is the what and why: the closed list of framework Embeds, one package per rendering runtime, the seven-member control contract, options forwarded unchanged. This skill is the how. The **worked example** is the Vue Embed: `packages/widget-vue`, `examples/vue`, `apps/web/e2e/vue-embed.spec.ts`, `apps/web/src/content/docs/(documentation)/widget/install/vue.mdx`. At every step, open the Vue file first and mirror it; diverge only where the framework's idiom forces it.
+ADR-0016 (its 2026-09-28 amendment) is the what and why: the closed list of framework Embeds, one package per rendering runtime, the seven-member control contract, options forwarded unchanged. This skill is the how. The **worked example** is the Vue Embed: `packages/widget-vue`, `examples/vue`, `apps/web/e2e/framework-embed.spec.ts`, `apps/web/src/content/docs/(documentation)/widget/install/vue.mdx`. At every step, open the Vue file first and mirror it; diverge only where the framework's idiom forces it.
 
 Every framework on ADR-0016's closed list has its Embed. A framework outside it needs a new amendment first: stop and ask. The package shape (install entry, accessor name, peer range) is decided with the user before code, since the ADR leaves it open.
 
@@ -70,7 +70,7 @@ The example is the source of the docs snippets: docs copy from it.
 
 - `e2e/widget-fixtures.ts`: export the example origin, add a `WIDGET_FIXTURES` entry with absolute URLs. Every shared scenario in `widget.spec.ts` then replays against it.
 - `playwright.config.ts`: add a `webServer` entry starting the example with the stubbed env, like the Vue one.
-- `e2e/<fw>-embed.spec.ts`: the control bar scenario and the labels leak check through `e2e/widget-labels.ts`, mirroring `vue-embed.spec.ts`.
+- `e2e/labelled-embeds.ts` and `e2e/framework-embed.spec.ts`: add the Embed to both, so the control bar scenario and the labels leak check through `e2e/widget-labels.ts` replay against it.
 
 Run `pnpm build:packages` before the suite: the example resolves the Embed from its build. Done when the new fixture passes every scenario in `widget.spec.ts` and the new spec.
 

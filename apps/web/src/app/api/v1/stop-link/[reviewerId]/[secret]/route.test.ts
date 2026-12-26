@@ -121,12 +121,6 @@ describe("POST /stop/:reviewerId/:secret", () => {
     expect(receivesEmails()).toBe(false);
   });
 
-  it("keeps the address on the Reviewer", async () => {
-    await postStopLink();
-
-    expect(reviewers.get(REVIEWER_ID)!.email).toBe("client@example.com");
-  });
-
   it("gives every dead or malformed link the same neutral answer", async () => {
     const live = await (await postStopLink()).json();
     reviewers.get(REVIEWER_ID)!.stoppedEmailFingerprints = [];

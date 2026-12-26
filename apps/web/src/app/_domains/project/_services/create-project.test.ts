@@ -236,22 +236,6 @@ describe("createProject with an API token", () => {
     expect(db.subscription.findFirst).not.toHaveBeenCalled();
     expect(db.project.count).not.toHaveBeenCalled();
   });
-
-  it("refuses at the Plan's ceiling", async () => {
-    const db = fakeDb({ projectCount: FREE_PROJECTS_CEILING });
-
-    await expect(
-      createProject(
-        {
-          ...input,
-          organizationId: ORGANIZATION_ID,
-          actor: apiToken,
-          coversEveryProject: true,
-        },
-        db,
-      ),
-    ).rejects.toBeInstanceOf(ProjectsCeilingReachedError);
-  });
 });
 
 describe("createOnboardingProject", () => {

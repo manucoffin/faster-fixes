@@ -6,7 +6,7 @@ The harness is **Vitest** in `apps/web`. The config is a `.ts` file (`vitest.con
 - `resolve.tsconfigPaths: true`, so `@/*` imports resolve through Vite's native tsconfig paths support. No extra resolver plugin.
 - `process.env.TZ = "UTC"`, set at the top of the config module so date assertions resolve the same way on every machine and in CI.
 - `include: ["src/**/*.test.{ts,tsx}"]` with `passWithNoTests: true`.
-- `resolve.alias` maps `server-only` to `test/server-only-stub.ts`: Node cannot resolve it, so every guarded `src/server` module would fail to load. `src/server/server-only-alias.test.ts` pins the alias.
+- `resolve.alias` maps `server-only` to `test/server-only-stub.ts`: Node cannot resolve it, so every guarded `src/server` module would fail to load.
 - `oxc: { jsx: { runtime: "automatic" } }`. The app's tsconfig leaves JSX to Next (`jsx: "preserve"`), so Vite has to be told how to compile the `.tsx` a test loads. **The option is `oxc`, not `esbuild`:** Vitest 5 runs on rolldown-vite, which ignores `esbuild` with a warning that is easy to miss. Reaching for `esbuild` here looks correct and silently does nothing.
 
 Run with `pnpm test` (`vitest run`) or `pnpm test:watch`; it is wired into Turbo as `turbo run test`. Folder buckets are defined in [architecture.md](architecture.md); the data/IO layer in [backend.md](backend.md).

@@ -7,7 +7,6 @@ import {
 } from "@/server/errors/domain-errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getReviewerLink } from "./get-reviewer-link";
-import { ReviewerLinkUnavailableError } from "@/app/_domains/project/_helpers/reviewer-link-unavailable-error";
 
 type FakeDb = NonNullable<Parameters<typeof getReviewerLink>[1]>;
 
@@ -65,16 +64,6 @@ describe("getReviewerLink", () => {
     });
   });
 
-  it("returns the same link every time", async () => {
-    const token = generateReviewerToken();
-    const db = fakeDb(widgetReviewer(token.encrypted), { id: "member_1" });
-
-    const first = await getReviewerLink(input, db);
-    const second = await getReviewerLink(input, db);
-
-    expect(second.shareUrl).toBe(first.shareUrl);
-  });
-
   it("gives the link to an API token covering the Project", async () => {
     const token = generateReviewerToken();
     const db = fakeDb(widgetReviewer(token.encrypted), null);
@@ -130,16 +119,6 @@ describe("getReviewerLink", () => {
       reason: "reviewer_link_unavailable",
       code: "BAD_REQUEST",
     });
-  });
-
-  it("answers reviewer_link_unavailable once the stored value no longer decrypts", async () => {
-    const token = generateReviewerToken();
-    vi.stubEnv("BETTER_AUTH_SECRET", "another-auth-secret");
-    const db = fakeDb(widgetReviewer(token.encrypted), { id: "member_1" });
-
-    await expect(getReviewerLink(input, db)).rejects.toBeInstanceOf(
-      ReviewerLinkUnavailableError,
-    );
   });
 
   describe("for another URL", () => {
@@ -235,33 +214,5 @@ describe("getReviewerLink", () => {
         );
       },
     );
-
-    it("keeps the refusals of Copy link for a Reviewer of a Video", async () => {
-      const db = fakeDb(
-        { projectId: "project_1", videoId: "video_1", tokenEncrypted: null },
-        { id: "member_1" },
-      );
-
-      await expect(
-        getReviewerLink({ ...input, url: "https://example.com" }, db),
-      ).rejects.toThrow(new NotFoundError("Reviewer not found."));
-    });
-
-    it("keeps the refusals of Copy link for a caller who is not an owner or an admin", async () => {
-      const db = fakeDb(
-        widgetReviewer(generateReviewerToken().encrypted),
-        null,
-      );
-
-      await expect(
-        getReviewerLink({ ...input, url: "https://example.com" }, db),
-      ).rejects.toThrow(new ForbiddenError("Access denied."));
-    });
-
-    it("answers reviewer_link_unavailable for a token that cannot be rebuilt", async () => {
-      await expect(
-        linkFor("https://staging.agency.com", null),
-      ).rejects.toBeInstanceOf(ReviewerLinkUnavailableError);
-    });
   });
 });

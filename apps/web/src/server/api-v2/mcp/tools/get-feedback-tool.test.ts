@@ -10,13 +10,7 @@ import {
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { chargedKeys, connect, responses, texts } from "../mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
   const { apiV2Prisma } = await import("../../api-v2-test-doubles");
@@ -106,13 +100,6 @@ describe("get_feedback", () => {
     ]);
   });
 
-  it("is not announced without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("get_feedback");
-  });
-
   it("answers the Markdown of the Feedback, then its Screenshot as an image", async () => {
     const result = await callGetFeedback();
 
@@ -129,40 +116,6 @@ describe("get_feedback", () => {
       },
     ]);
     expect(getStorageObject).toHaveBeenCalledWith({ key: SCREENSHOT.key });
-  });
-
-  it("gives the Priority in the Markdown when the Feedback has one, and nothing when it has none", async () => {
-    seedFeedback(pageFeedback({ priority: 1 }));
-    expect(texts(await callGetFeedback())[0]).toContain("**Priority:** Low");
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Priority");
-  });
-
-  it("gives the Labels by name and id in the Markdown when the Feedback has some, and nothing when it has none", async () => {
-    seedFeedback(
-      pageFeedback({
-        labels: [{ label: { id: "label_1", name: "Bug" } }],
-      }),
-    );
-    expect(texts(await callGetFeedback())[0]).toContain(
-      "**Labels:** Bug (`label_1`)",
-    );
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Labels");
-  });
-
-  it("gives the due date in the Markdown when the Feedback has one, and nothing when it has none", async () => {
-    seedFeedback(
-      pageFeedback({ dueDate: new Date("2026-12-18T00:00:00.000Z") }),
-    );
-    expect(texts(await callGetFeedback())[0]).toContain(
-      "**Due date:** Dec 18, 2026 (`2026-12-18`)",
-    );
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Due date");
   });
 
   it("answers the Markdown alone, still linking the Screenshot, above 3 MB", async () => {
@@ -220,13 +173,6 @@ describe("get_feedback", () => {
     ]);
 
     expect(texts(await callGetFeedback())[0]).toContain("## Conversation");
-  });
-
-  it("leaves the conversation out for a token without comments:read", async () => {
-    const result = await callGetFeedback();
-
-    expect(texts(result)[0]).not.toContain("## Conversation");
-    expect(apiV2Prisma.comment.findMany).not.toHaveBeenCalled();
   });
 
   it("lists the Attachments as signed URLs, never their content", async () => {

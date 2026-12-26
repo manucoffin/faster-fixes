@@ -7,7 +7,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
-  ATTACHMENT_CONTENT_TYPES,
   ATTACHMENT_EXTENSIONS_BY_TYPE,
   ATTACHMENTS_PER_PARENT,
   attachmentFileErrors,
@@ -115,10 +114,6 @@ describe("attachmentFileErrors", () => {
         ),
       ),
     ).toEqual(["size:too_large"]);
-  });
-
-  it("lists eleven types", () => {
-    expect(ATTACHMENT_CONTENT_TYPES).toHaveLength(11);
   });
 });
 

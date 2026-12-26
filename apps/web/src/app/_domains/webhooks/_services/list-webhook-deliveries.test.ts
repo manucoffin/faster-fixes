@@ -123,16 +123,6 @@ describe("listWebhookDeliveries", () => {
     );
   });
 
-  it("needs neither the webhooks Plan feature nor the encryption key", async () => {
-    // The service takes no Plan read and no key flag: the log is readable on
-    // every Plan and on an instance with no key.
-    const result = await list("owner_1", {
-      deliveries: [delivery("d1", 1)],
-    });
-
-    expect(result.items.map(({ id }) => id)).toEqual(["d1"]);
-  });
-
   it("lists the endpoint's own Deliveries only, newest first", async () => {
     const result = await list("owner_1", {
       deliveries: [

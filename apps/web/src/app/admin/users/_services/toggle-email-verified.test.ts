@@ -26,16 +26,21 @@ describe("toggleEmailVerified", () => {
     ).rejects.toThrow(new NotFoundError("User not found"));
   });
 
-  it("returns the User with its new verification state", async () => {
+  it("stores the new verification state and returns the User", async () => {
+    const db = fakeDb({ id: "user_1" });
+
     await expect(
-      toggleEmailVerified(
-        { userId: "user_1", emailVerified: true },
-        fakeDb({ id: "user_1" }),
-      ),
+      toggleEmailVerified({ userId: "user_1", emailVerified: true }, db),
     ).resolves.toEqual({
       id: "user_1",
       email: "user@example.com",
       emailVerified: true,
     });
+    expect(db.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "user_1" },
+        data: { emailVerified: true },
+      }),
+    );
   });
 });

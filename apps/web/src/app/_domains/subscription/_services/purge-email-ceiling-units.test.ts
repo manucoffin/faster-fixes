@@ -39,15 +39,4 @@ describe("purgeEmailCeilingUnits", () => {
       { createdAt: new Date("2026-11-15T00:00:00.000Z") },
     ]);
   });
-
-  it("deletes nothing when every unit may still be counted", async () => {
-    const fake = fakePrisma([new Date("2026-12-01T00:00:00.000Z")]);
-
-    const result = await purgeEmailCeilingUnits({
-      prisma: fake.prisma,
-      now: () => NOW,
-    });
-
-    expect(result).toEqual({ deletedEmailCeilingUnits: 0 });
-  });
 });

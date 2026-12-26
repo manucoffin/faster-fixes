@@ -241,36 +241,24 @@ describe("POST /api/webhooks/linear", () => {
     });
   });
 
-  it("queues the revocation job when the app authentication is removed", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: authenticationPayload("remove") }),
-    );
+  it.each(["remove", "revoke"])(
+    "queues the revocation job on the app authentication's %s action",
+    async (action) => {
+      const response = await POST(
+        webhookRequest({ rawBody: authenticationPayload(action) }),
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "linear/oauth.revoked",
-      data: {
-        organizationId: LINEAR_ORG_ID,
-        installationId: INSTALLATION_ID,
-      },
-    });
-  });
-
-  it("queues the revocation job when the app authentication is revoked", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: authenticationPayload("revoke") }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "linear/oauth.revoked",
-      data: {
-        organizationId: LINEAR_ORG_ID,
-        installationId: INSTALLATION_ID,
-      },
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ ok: true });
+      expect(inngestSendDouble).toHaveBeenCalledWith({
+        name: "linear/oauth.revoked",
+        data: {
+          organizationId: LINEAR_ORG_ID,
+          installationId: INSTALLATION_ID,
+        },
+      });
+    },
+  );
 
   it("accepts another app authentication action without queueing anything", async () => {
     const response = await POST(

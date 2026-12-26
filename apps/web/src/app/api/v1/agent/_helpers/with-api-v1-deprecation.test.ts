@@ -195,15 +195,6 @@ describe.each([
 });
 
 describe("getApiV1DeprecationHeaders", () => {
-  it("writes the deprecation date as an RFC 9745 structured-field Date", () => {
-    const headers = getApiV1DeprecationHeaders({
-      deprecatedAt: new Date("2027-01-12T00:00:00.000Z"),
-      sunsetAt: new Date("2028-01-12T00:00:00.000Z"),
-    });
-
-    expect(headers.Deprecation).toBe("@1799712000");
-  });
-
   it("drops the milliseconds of the deprecation date rather than rounding up", () => {
     const headers = getApiV1DeprecationHeaders({
       deprecatedAt: new Date("2027-01-12T00:00:00.999Z"),

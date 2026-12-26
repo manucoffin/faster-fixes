@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 // The Tools page is the one reference of the catalogue, and nothing else ties
-// it to the tools the server announces: a tool added to the catalogue would
-// ship undocumented. This test reads the page and fails on a tool of the
-// catalogue that no heading names.
+// it to the tools the server announces. This test reads the page and fails on a
+// heading that names no tool of the catalogue; `mcp-connections-documented.test.ts`
+// fails on a tool of the catalogue that no heading names.
 //
 // Two seams, so neither half can pass by construction: `documentedToolNames`
 // is checked against a planted page, and the real page is checked to yield a
@@ -57,13 +57,6 @@ describe("the MCP Tools page", () => {
 
   it("names tools in its headings", () => {
     expect(documented.size).toBeGreaterThan(0);
-  });
-
-  it("documents every tool of the catalogue", () => {
-    const undocumented = MCP_CATALOGUE.map(({ name }) => name).filter(
-      (name) => !documented.has(name),
-    );
-    expect(undocumented).toEqual([]);
   });
 
   it("documents no tool the catalogue lacks", () => {
