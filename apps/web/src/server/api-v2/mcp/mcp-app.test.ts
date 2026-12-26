@@ -20,13 +20,13 @@ import {
   chargedKeys,
   connect,
   type Era,
+  jsonIdsOf,
   MCP_URL,
   MODERN_REVISION,
   post,
   responses,
   texts,
   toolNames,
-  type ToolResult,
 } from "./mcp-test-client";
 
 vi.mock("@workspace/db", async () => {
@@ -280,10 +280,7 @@ describe("list_projects", () => {
 
     const result = await client.callTool({ name: "list_projects" });
 
-    const ids = (JSON.parse(texts(result)[0] ?? "") as { id: string }[]).map(
-      ({ id }) => id,
-    );
-    expect(ids).toEqual([PROJECT_ID]);
+    expect(jsonIdsOf(result)).toEqual([PROJECT_ID]);
   });
 
   it("asks for 20 by default and coerces a larger limit to 100", async () => {
@@ -319,11 +316,7 @@ describe("list_projects", () => {
       arguments: { limit: 1, cursor },
     });
 
-    const idsOf = (result: ToolResult) =>
-      (JSON.parse(texts(result)[0] ?? "") as { id: string }[]).map(
-        ({ id }) => id,
-      );
-    expect([...idsOf(first), ...idsOf(second)]).toEqual([
+    expect([...jsonIdsOf(first), ...jsonIdsOf(second)]).toEqual([
       OTHER_PROJECT_ID,
       PROJECT_ID,
     ]);

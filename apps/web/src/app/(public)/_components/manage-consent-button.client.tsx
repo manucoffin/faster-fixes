@@ -1,30 +1,23 @@
 "use client";
 
 import { useSetActiveUI } from "@c15t/nextjs";
-import type { buttonVariants } from "@workspace/ui/components/button";
 import { Button } from "@workspace/ui/components/button";
-import type { VariantProps } from "class-variance-authority";
-import React from "react";
+import type { ReactNode } from "react";
 
-type Props = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  };
+type Props = {
+  className?: string;
+  children: ReactNode;
+};
 
-export function ManageConsentButton({
-  variant = "link",
-  size = "sm",
-  children = "Privacy preferences",
-  ...props
-}: Props) {
+export function ManageConsentButton({ className, children }: Props) {
   const setActiveUI = useSetActiveUI();
 
   return (
     <Button
-      variant={variant}
-      size={size}
+      variant="link"
+      size="sm"
       onClick={() => setActiveUI("dialog")}
-      {...props}
+      className={className}
     >
       {children}
     </Button>

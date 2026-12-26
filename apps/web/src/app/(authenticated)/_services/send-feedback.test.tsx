@@ -1,4 +1,4 @@
-import type { Mailer } from "@/lib/mailer/client";
+import type { Mailer } from "@/lib/mailer/types";
 import { PreconditionFailedError } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -6,8 +6,6 @@
       "@/*": ["./src/*"],
       "@workspace/ui/*": ["../../packages/ui/src/*"],
       "@workspace/db/*": ["../../packages/database/*"],
-      "@public/*": ["./public/*"],
-      "@private/*": ["./private/*"],
       "@collections/*": [".source/*"]
     },
     "plugins": [
@@ -18,7 +16,6 @@
   },
   "include": [
     "next-env.d.ts",
-    "next.config.ts",
     "**/*.ts",
     "**/*.tsx",
     "**/*.mdx",

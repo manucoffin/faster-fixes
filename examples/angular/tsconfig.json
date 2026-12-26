@@ -4,8 +4,7 @@
     "module": "ES2022",
     "moduleResolution": "Bundler",
     "declaration": false,
-    "declarationMap": false,
-    "experimentalDecorators": false
+    "declarationMap": false
   },
   "angularCompilerOptions": {
     "strictTemplates": true,

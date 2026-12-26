@@ -78,7 +78,3 @@ export async function createVideoFeedback({
     screenshot ? await getSignedAssetUrl(screenshot) : null,
   );
 }
-
-export type CreateVideoFeedbackOutput = Awaited<
-  ReturnType<typeof createVideoFeedback>
->;
