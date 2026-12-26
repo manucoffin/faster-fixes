@@ -23,6 +23,19 @@ ARG PLAYWRIGHT_VERSION=1.63.0
 RUN npx -y playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
   && rm -rf /var/lib/apt/lists/*
 
+# pnpm, copied from its own image like the root Dockerfile does. The whole
+# directory: it also holds the node-gyp pnpm builds native dependencies with.
+# Keep the tag in step with `packageManager` in package.json. Without pnpm on
+# PATH the install hook and every `pnpm` call fail on "command not found", and
+# the agent has no root to add it at run time.
+COPY --from=ghcr.io/pnpm/pnpm:12.30.1 /opt/pnpm /opt/pnpm
+RUN for bin in pnpm pnpx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
+
+# Node sizes its default heap from the container's memory and lands near 2 GB,
+# which type-aware ESLint and `tsc` on apps/web both exceed. This is a ceiling,
+# not a reservation, and it must stay under the memory given to Docker.
+ENV NODE_OPTIONS=--max-old-space-size=8192
+
 # Build-args for UID/GID alignment: sandcastle docker build-image
 # defaults these to the host user's UID/GID so image-built files
 # and bind-mounted files share an owner without runtime chown.
