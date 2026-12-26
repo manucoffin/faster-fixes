@@ -1,7 +1,5 @@
-// Outbound webhooks (CONTEXT.md "Webhooks", ADR-0030). The whole data model of
-// the feature is laid in one migration so the documents built in parallel add
-// no competing one. States and types are strings validated by the webhook
-// domain, never database enums.
+// Outbound webhooks (CONTEXT.md "Webhooks", ADR-0030). States and types are
+// strings validated by the webhook domain, never database enums.
 
 // A URL a customer registers so Faster Fixes calls it. Owned by the
 // Organization, not by a Project nor by its creator (ADR-0030).

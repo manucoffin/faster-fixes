@@ -1,4 +1,4 @@
-import type { LoggingOption, SandboxHooks } from "@ai-hero/sandcastle";
+import type { SandboxHooks } from "@ai-hero/sandcastle";
 import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 
@@ -29,14 +29,6 @@ const MAX_ITERATIONS = 30;
 
 const AGENT = claudeCode("claude-opus-5-5");
 const COMPLETION_SIGNAL = "<promise>NO MORE TASKS</promise>";
-
-/**
- * `undefined` keeps the default: everything is written to
- * `.sandcastle/logs/<branch>-<name>.log` and a `tail -f` banner is printed when
- * the agent starts, which is only after the container build and the install
- * hook. Set it to `{ type: "stdout" }` to follow the run live in this terminal.
- */
-const LOGGING: LoggingOption | undefined = undefined;
 
 const HOOKS: SandboxHooks = {
   sandbox: {
@@ -89,8 +81,6 @@ const sandbox = await createSandbox({
   branch: ROUND_BRANCH,
   sandbox: docker(),
   hooks: HOOKS,
-  // The base branch is where the agent will merge its commits, leave blank and it will default to the current branch
-  // baseBranch: "sandcastle/round-20260901",
 });
 
 console.log(`Sandbox ready: ${sandbox.worktreePath}`);
@@ -106,7 +96,6 @@ try {
     completionSignal: COMPLETION_SIGNAL,
     promptArgs: { ISSUE_LIST_COMMAND, ISSUE_SCOPE },
     name: "implementer",
-    logging: LOGGING,
   });
   console.log(`\n${result.commits.length} commit(s) on ${ROUND_BRANCH}.`);
 } finally {

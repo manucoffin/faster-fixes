@@ -15,7 +15,7 @@ model JiraInstallation {
   siteName String
 
   // 3LO tokens are bound to the authorizing user (ADR 0008), encrypted at rest
-  // with AES-256-GCM via jira/crypto.ts (ADR 0003). Atlassian rotates the refresh
+  // with AES-256-GCM via jira/token-crypto.ts (ADR 0003). Atlassian rotates the refresh
   // token on every use, so refresh must persist the new value atomically.
   accessToken    String // ciphertext
   refreshToken   String? // ciphertext
@@ -74,8 +74,8 @@ model ProjectJiraLink {
   defaultLabels    String[] @default(["faster-fixes"])
 
   // Atlassian expires dynamic webhooks 30 days after registration unless refreshed.
-  // The weekly refresh cron reads `webhookExpiresAt` to report how much runway is
-  // left and rewrites it with the expiry Jira returns on each refresh.
+  // The weekly refresh cron rewrites `webhookExpiresAt` with the expiry Jira
+  // returns on each refresh. Nothing reads it yet.
   webhookRegistrationId String?
   webhookExpiresAt      DateTime?
 
