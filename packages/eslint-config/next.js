@@ -385,8 +385,9 @@ const serverDeepImportExemptions = [
   // which a barrel never exports.
   "**/src/server/trpc/routers/_app.ts",
   // Composition: the Better Auth database hooks call the Organization slug
-  // service on sign-up, pick the Organization a new session opens on, and
-  // rewrite a deleted User's name copies on Comments and Activity entries.
+  // service on sign-up, pick the Organization a new session opens on, rewrite
+  // a deleted User's name copies on Comments and Activity entries, and delete
+  // the Organizations that User was the only Member of.
   "**/src/server/auth/config/database-hooks.ts",
   // Composition: the Better Auth Organization hooks close the Organization's
   // pending Testimonial request before it is deleted, free its stored files
