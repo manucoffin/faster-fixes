@@ -48,9 +48,7 @@ const DOMAIN_ROOT_FILES = new Set(["index.ts", "trpc-router.ts"]);
 
 const TIER_LABELS = {
   root: "the app root",
-  domains: "`_domains/`",
   scope: "a domain or route scope",
-  bucket: "a bucket",
 };
 
 function formatBuckets(buckets) {

@@ -46,8 +46,7 @@ function inferenceTargetOf(annotation, helper) {
     return null;
   }
 
-  const typeArgs = annotation.typeArguments || annotation.typeParameters;
-  const first = typeArgs?.params?.[0];
+  const first = annotation.typeArguments?.params?.[0];
   if (first?.type !== "TSTypeQuery" || first.exprName?.type !== "Identifier") {
     return null;
   }

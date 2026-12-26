@@ -1,19 +1,5 @@
-import tsParser from "@typescript-eslint/parser";
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noCrossLayerImportRule } from "./no-cross-layer-import.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tsParser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const BARREL = "/repo/apps/web/src/app/_domains/billing/index.ts";
 const ROUTER = "/repo/apps/web/src/app/(authenticated)/trpc-router.ts";
@@ -52,7 +38,7 @@ const ROWS = [
   },
 ];
 
-ruleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
+tsRuleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
   valid: [
     {
       name: "a file no row's source pattern matches",

@@ -1,25 +1,9 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { servicesVerbPrefixRule } from "./services-verb-prefix.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// Service files carry type exports beside the function, so the TS parser is
-// required to see the export forms as they are really written.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 
-ruleTester.run("services-verb-prefix", servicesVerbPrefixRule, {
+tsRuleTester.run("services-verb-prefix", servicesVerbPrefixRule, {
   valid: [
     {
       name: "a read service named after its export",

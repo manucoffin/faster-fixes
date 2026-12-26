@@ -44,7 +44,7 @@ export function isRelativeSpecifier(source) {
 }
 
 export function filenameOf(context) {
-  return normalizePath(context.filename || context.getFilename());
+  return normalizePath(context.filename);
 }
 
 /**
@@ -138,12 +138,7 @@ function hasUseClientDirective(programNode) {
     if (statement.type !== "ExpressionStatement") break;
     const expression = statement.expression;
     if (expression.type !== "Literal") break;
-    if (
-      typeof expression.raw === "string" &&
-      USE_CLIENT_RE.test(expression.raw)
-    ) {
-      return true;
-    }
+    if (USE_CLIENT_RE.test(expression.raw)) return true;
   }
   return false;
 }

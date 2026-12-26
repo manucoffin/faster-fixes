@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { requireSchemaConventionsRule } from "./require-schema-conventions.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// The rule reads TypeScript type aliases, so the TS parser is required.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const wellNamedSchema = `import { z } from "zod";
 export const InvoiceSchema = z.object({ amount: z.number() });
@@ -23,7 +8,7 @@ export type InvoiceInput = z.infer<typeof InvoiceSchema>;
 
 const schemaPath = "/repo/apps/web/src/app/_services/invoice.schema.ts";
 
-ruleTester.run("require-schema-conventions", requireSchemaConventionsRule, {
+tsRuleTester.run("require-schema-conventions", requireSchemaConventionsRule, {
   valid: [
     {
       name: "a file that is not a schema",

@@ -82,8 +82,8 @@ function onlyEntryFor(ruleName) {
   return entries[0];
 }
 
-/** Every message one rule reports for this source text at this path. */
-async function messagesFor(file, code, ruleId) {
+/** Every message the config reports for this source text at this path. */
+async function lintMessages(file, code) {
   const eslint = new ESLint({
     cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
     overrideConfigFile: true,
@@ -91,20 +91,13 @@ async function messagesFor(file, code, ruleId) {
   });
   const [result] = await eslint.lintText(code, { filePath: file });
 
-  return result.messages.filter((message) => message.ruleId === ruleId);
+  return result.messages;
 }
 
-async function schemaPurityMessagesFor(file, code) {
-  const eslint = new ESLint({
-    cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-    overrideConfigFile: true,
-    overrideConfig: untypedConfig,
-  });
-  const [result] = await eslint.lintText(code, { filePath: file });
+async function messagesFor(file, code, ruleId) {
+  const messages = await lintMessages(file, code);
 
-  return result.messages.filter(
-    (message) => message.ruleId === "local/schema-must-be-pure-zod",
-  );
+  return messages.filter((message) => message.ruleId === ruleId);
 }
 
 describe("the schema rules wiring", () => {
@@ -142,9 +135,10 @@ describe("the schema rules wiring", () => {
   // even though no denylist ever heard of it, and each named exception is the
   // import the tree actually makes.
   it("reports an import the allowlist does not cover", async () => {
-    const messages = await schemaPurityMessagesFor(
+    const messages = await messagesFor(
       SCHEMA,
       `import { format } from "date-fns";\n`,
+      "local/schema-must-be-pure-zod",
     );
 
     expect(messages.map((message) => message.severity)).toEqual([2]);
@@ -157,9 +151,10 @@ describe("the schema rules wiring", () => {
       "./line.schema",
       "@workspace/db/generated/prisma/enums",
     ]) {
-      const messages = await schemaPurityMessagesFor(
+      const messages = await messagesFor(
         SCHEMA,
         `import { x } from "${specifier}";\nexport const y = x;\n`,
+        "local/schema-must-be-pure-zod",
       );
 
       expect([specifier, messages]).toEqual([specifier, []]);
@@ -207,9 +202,10 @@ describe("the schema rules wiring", () => {
     ];
 
     for (const [file, specifier] of namedExceptions) {
-      const messages = await schemaPurityMessagesFor(
+      const messages = await messagesFor(
         file,
         `import { x } from "${specifier}";\nexport const y = x;\n`,
+        "local/schema-must-be-pure-zod",
       );
 
       expect([file, messages]).toEqual([file, []]);
@@ -339,17 +335,6 @@ describe("require-service-output-type", () => {
   const CONSUMER =
     "src/app/(authenticated)/(project)/inbox/_features/kanban/kanban-card.client.tsx";
 
-  async function messagesFor(file, code) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(code, { filePath: file });
-
-    return result.messages.filter((message) => message.ruleId === RULE);
-  }
-
   // The consumer half has to reach a consumer, so the rule is wired on the
   // source tree rather than on the services folder it used to be scoped to.
   it("is declared once, for the whole web app source", () => {
@@ -363,6 +348,7 @@ describe("require-service-output-type", () => {
     const messages = await messagesFor(
       SERVICE,
       `export async function getActiveSubscription() {\n  return null;\n}\n`,
+      RULE,
     );
 
     expect(messages.map((message) => message.severity)).toEqual([2]);
@@ -373,6 +359,7 @@ describe("require-service-output-type", () => {
     const messages = await messagesFor(
       CONSUMER,
       `import type { inferRouterOutputs } from "@trpc/server";\nexport type Outputs = inferRouterOutputs<AppRouter>;\n`,
+      RULE,
     );
 
     expect(messages.map((message) => message.severity)).toEqual([2]);
@@ -416,17 +403,8 @@ describe("services-verb-prefix", () => {
   const RULE = "local/services-verb-prefix";
   const INTEGRATION = "src/app/_domains/integration/_services";
 
-  async function verbMessagesFor(file) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(`export function anything() {}\n`, {
-      filePath: file,
-    });
-
-    return result.messages.filter((message) => message.ruleId === RULE);
+  function verbMessagesFor(file) {
+    return messagesFor(file, `export function anything() {}\n`, RULE);
   }
 
   it("is declared once, with the three vocabulary lists", () => {
@@ -542,19 +520,11 @@ describe("the server folder import lock", () => {
   const DEEP = "@/app/_domains/integration/_services/jira/jira-errors";
   const BARREL = "@/app/_domains/subscription";
 
-  async function restrictedImportsFor(file, specifier) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(
+  function restrictedImportsFor(file, specifier) {
+    return messagesFor(
+      file,
       `import x from "${specifier}";\nexport default x;\n`,
-      { filePath: file },
-    );
-
-    return result.messages.filter(
-      (message) => message.ruleId === "no-restricted-imports",
+      "no-restricted-imports",
     );
   }
 
@@ -712,18 +682,12 @@ describe("the server folder import lock", () => {
 describe("no-client-import-of-server-folder", () => {
   const RULE = "local/no-client-import-of-server-folder";
 
-  async function serverFolderMessagesFor(file, specifier) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(
+  function serverFolderMessagesFor(file, specifier) {
+    return messagesFor(
+      file,
       `"use client";\nimport { x } from "${specifier}";\nexport const y = x;\n`,
-      { filePath: file },
+      RULE,
     );
-
-    return result.messages.filter((message) => message.ruleId === RULE);
   }
 
   it("is declared once, at error, with its allowlist named", () => {
@@ -760,15 +724,8 @@ describe("no-client-import-of-server-folder", () => {
 describe("the layer import table", () => {
   const RULE = "local/no-cross-layer-import";
 
-  async function layerMessagesFor(file, code) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(code, { filePath: file });
-
-    return result.messages.filter((message) => message.ruleId === RULE);
+  function layerMessagesFor(file, code) {
+    return messagesFor(file, code, RULE);
   }
 
   function importing(specifier) {
@@ -1235,8 +1192,6 @@ describe("no-client-domain-error-instanceof", () => {
 describe("no-default-export", () => {
   const RULE = "local/no-default-export";
 
-  // Widened from the domains folder: "never use named exports only in a
-  // domain" was never the convention, so the glob is the whole source tree.
   it("is declared once, for the whole web app source", () => {
     const entry = onlyEntryFor(RULE);
 
@@ -1340,17 +1295,8 @@ describe("no-raw-tailwind-colors", () => {
   // path was ignored rather than the hues being unreported.
   const MOCK_SCREEN = `const Mock = () => <span className="bg-zinc-800 text-red-500" />;\n`;
 
-  async function rawColorWarningsFor(file, source = MOCK_SCREEN) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(source, { filePath: file });
-
-    return result.messages.filter(
-      (message) => message.ruleId === "local/no-raw-tailwind-colors",
-    );
+  function rawColorWarningsFor(file, source = MOCK_SCREEN) {
+    return messagesFor(file, source, "local/no-raw-tailwind-colors");
   }
 
   it("ignores the home page and feature page illustration files", async () => {
@@ -1445,17 +1391,12 @@ describe("no-relative-test-mock", () => {
   // A naming-shaped rule rather than a boundary one: the exception is a
   // comment a reviewer reads in the diff, not an entry in this file.
   it("is disableable with a reason", async () => {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(
+    const messages = await lintMessages(
+      SERVICE_TEST,
       `import { vi } from "vitest";\n// eslint-disable-next-line ${RULE} -- a reviewed one-off\nvi.mock("./sibling", () => ({}));\n`,
-      { filePath: SERVICE_TEST },
     );
 
-    expect(result.messages).toEqual([]);
+    expect(messages).toEqual([]);
   });
 });
 
@@ -1784,15 +1725,8 @@ describe("no-em-dash-in-copy", () => {
 describe("the disable comment policy", () => {
   const FILE = "src/app/_domains/subscription/_features/plan-card.tsx";
 
-  async function lintDirective(code) {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(code, { filePath: FILE });
-
-    return result.messages;
+  function lintDirective(code) {
+    return lintMessages(FILE, code);
   }
 
   function messagesOf(messages, ruleId) {
@@ -1868,17 +1802,10 @@ describe("the disable comment policy", () => {
   // The layer import table is a boundary too: a row is lifted by a named
   // allowlist entry in `next.js`, not by the module the row guards.
   it("reports a directive targeting the layer import table", async () => {
-    const eslint = new ESLint({
-      cwd: fileURLToPath(new URL("../../apps/web/", import.meta.url)),
-      overrideConfigFile: true,
-      overrideConfig: untypedConfig,
-    });
-    const [result] = await eslint.lintText(
+    const reported = await messagesFor(
+      "src/app/(authenticated)/_features/plan-card.tsx",
       `// eslint-disable-next-line local/no-cross-layer-import -- just this once\nimport { prisma } from "@workspace/db";\nexport const y = prisma;\n`,
-      { filePath: "src/app/(authenticated)/_features/plan-card.tsx" },
-    );
-    const reported = result.messages.filter(
-      (message) => message.ruleId === "eslint-comments/no-restricted-disable",
+      "eslint-comments/no-restricted-disable",
     );
 
     expect(reported.map((message) => message.severity)).toEqual([2]);

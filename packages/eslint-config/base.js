@@ -43,7 +43,6 @@ export const config = withBinarySeverity([
     rules: {
       // A `_` prefix marks a binding the caller imposes but this code ignores
       // on purpose; every other unused binding is dead code.
-      "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": [
         "error",
         {
@@ -169,9 +168,7 @@ export const config = withBinarySeverity([
       "@typescript-eslint/restrict-template-expressions": "error",
       "@typescript-eslint/no-base-to-string": "error",
       "@typescript-eslint/no-deprecated": "error",
-      // Only Error instances carry a stack, so only they may be thrown. The
-      // type-aware form of the core `no-throw-literal`, which it replaces.
-      "no-throw-literal": "off",
+      // Only Error instances carry a stack, so only they may be thrown.
       "@typescript-eslint/only-throw-error": "error",
       // A `switch` over a union handles every member, or says `default`.
       "@typescript-eslint/switch-exhaustiveness-check": [
