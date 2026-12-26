@@ -1,5 +1,4 @@
-// Ported from the React Embed's `utils.ts`: the stored shape must stay
-// identical, since both Embeds read pins created by either.
+// The stored shape must stay readable: saved pins outlive the Widget version.
 
 export type PinAnchor = {
   x: number;

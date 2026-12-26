@@ -152,25 +152,20 @@ export const WIDGET_CSS = `
     outline-offset: 1px;
   }
 
-  .overlay {
+  .overlay,
+  .area,
+  .highlight {
     position: fixed;
     z-index: calc(var(--ff-z-index) - 2);
     border: 2px solid var(--ff-accent);
     border-radius: 4px;
     background-color: color-mix(in srgb, var(--ff-accent) 10%, transparent);
     pointer-events: none;
-    transition: all 0.1s ease;
   }
 
-  /* No transition: the rectangle tracks the pointer while dragging. */
-  .area {
-    position: fixed;
-    z-index: calc(var(--ff-z-index) - 2);
-    box-sizing: border-box;
-    border: 2px solid var(--ff-accent);
-    border-radius: 4px;
-    background-color: color-mix(in srgb, var(--ff-accent) 10%, transparent);
-    pointer-events: none;
+  /* Not on .area: its rectangle tracks the pointer while dragging. */
+  .overlay {
+    transition: all 0.1s ease;
   }
 
   /* Above the rectangles, below the toolbar and popovers. Placed by script. */
@@ -184,15 +179,6 @@ export const WIDGET_CSS = `
     color: var(--ff-foreground);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     font: 500 12px/1.3 var(--ff-font-family);
-    pointer-events: none;
-  }
-
-  .highlight {
-    position: fixed;
-    z-index: calc(var(--ff-z-index) - 2);
-    border: 2px solid var(--ff-accent);
-    border-radius: 4px;
-    background-color: color-mix(in srgb, var(--ff-accent) 10%, transparent);
     pointer-events: none;
   }
 
@@ -614,7 +600,6 @@ export const WIDGET_CSS = `
     gap: 6px;
     min-width: 40px;
     padding: 10px 4px 4px;
-    box-sizing: border-box;
     border-radius: 20px;
     background-color: var(--ff-background);
     color: var(--ff-foreground);
@@ -649,20 +634,16 @@ export const WIDGET_CSS = `
   }
 
   .pill-stop {
-    margin-left: 0;
     color: var(--ff-foreground);
-    cursor: pointer;
   }
 
   /* Widens to hold "Discard?" while it asks. */
   .pill-discard {
-    margin-left: 0;
     width: auto;
     min-width: 32px;
     color: var(--ff-foreground);
     font: 500 11px/1 var(--ff-font-family);
     white-space: nowrap;
-    cursor: pointer;
   }
 
   .pill-stop:focus-visible,
