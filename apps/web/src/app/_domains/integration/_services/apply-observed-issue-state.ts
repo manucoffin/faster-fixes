@@ -49,6 +49,12 @@ export async function applyObservedIssueState<T extends Tracker>(
   )) as MirroredIssueLink<T> | null;
   if (!link) return { skipped: "no_matching_issue_link" } as const;
 
+  // Before the re-read: on a Plan without the Tracker nothing is read from
+  // it, so its Issue cannot move the Feedback and a gone Issue stays linked.
+  if (!(await convergence.hasTrackerInPlan(link))) {
+    return { skipped: "tracker_not_in_plan" } as const;
+  }
+
   const observed = await adapter.readIssue(link);
 
   // Detaching rather than cascading to the Feedback keeps the inbox intact and

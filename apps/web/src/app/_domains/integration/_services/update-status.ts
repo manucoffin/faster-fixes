@@ -138,6 +138,13 @@ export type StatusConvergenceStore = {
 
 export type StatusConvergence = {
   store: StatusConvergenceStore;
+  /**
+   * Whether the Plan of the Feedback's Organization includes the Tracker of
+   * an Issue link. Without it the link is kept and neither direction runs.
+   */
+  hasTrackerInPlan: (
+    link: Pick<MirroredIssueLink, "tracker" | "feedbackId">,
+  ) => Promise<boolean>;
   sendEvents: (events: StatusChangedEventData[]) => void | Promise<void>;
   requestReviewerNotifications: (
     requests: ReviewerNotificationRequest[],

@@ -3,7 +3,7 @@ import {
   SLACK_OAUTH_STATE_COOKIE,
   SLACK_OAUTH_STATE_COOKIE_MAX_AGE_S,
 } from "@/app/_domains/integration/_helpers/slack/oauth-state-cookie";
-import { hasSlackIntegrationAccess } from "@/app/_domains/integration/_services/slack/has-slack-integration-access";
+import { hasIntegrationInPlan } from "@/app/_domains/integration/_services/has-integration-in-plan";
 import { SLACK_OAUTH_SCOPES } from "@/app/_domains/integration/_services/slack/slack-client";
 import { randomBytes } from "crypto";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
@@ -29,8 +29,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(`${integrationsUrl}?error=no_active_org`);
   }
 
-  const planAllowsSlack = await hasSlackIntegrationAccess(
+  const planAllowsSlack = await hasIntegrationInPlan(
     activeOrganization.id,
+    "slack",
   );
   if (!planAllowsSlack) {
     return NextResponse.redirect(`${integrationsUrl}?error=upgrade_required`);

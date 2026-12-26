@@ -4,7 +4,11 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import {
+  SubscriptionPlanName,
+  SubscriptionStatus,
+} from "@/app/_domains/subscription";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTrelloCardForFeedback } from "./create-trello-card-for-feedback";
 
 const send = vi
@@ -22,13 +26,22 @@ type FakeFeedback = {
   trelloIssueLink: { id: string } | null;
 };
 
+type FakeSubscription = { plan: string; status: string };
+
+const proSubscription: FakeSubscription = {
+  plan: SubscriptionPlanName.Pro,
+  status: SubscriptionStatus.Active,
+};
+
 function fakeDb(
   feedback: FakeFeedback | null,
   membership: { id: string } | null,
+  subscription: FakeSubscription | null = proSubscription,
 ) {
   return {
     feedback: { findUnique: vi.fn().mockResolvedValue(feedback) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    subscription: { findFirst: vi.fn().mockResolvedValue(subscription) },
   } as unknown as FakeDb;
 }
 
@@ -41,6 +54,15 @@ const member = { id: "member_1" };
 const input = { feedbackId: "feedback_1", userId: "user_1" };
 
 describe("createTrelloCardForFeedback", () => {
+  // The Plan is only read from the Subscription on the cloud instance.
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("reports an unknown feedback as not found", async () => {
     await expect(
       createTrelloCardForFeedback(input, fakeDb(null, null)),
@@ -70,6 +92,25 @@ describe("createTrelloCardForFeedback", () => {
     await expect(createTrelloCardForFeedback(input, db)).rejects.toThrow(
       new BadRequestError("No Trello board linked to this project."),
     );
+  });
+
+  it("refuses an Organization whose Plan has no Trello integration, and queues nothing", async () => {
+    send.mockClear();
+
+    await expect(
+      createTrelloCardForFeedback(input, fakeDb(linked, member, null)),
+    ).rejects.toThrow(
+      new ForbiddenError(
+        "Trello integration is available on paid plans. Upgrade your plan to create a Trello card.",
+      ),
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("tells a caller who is not a member nothing about the Plan", async () => {
+    await expect(
+      createTrelloCardForFeedback(input, fakeDb(linked, null, null)),
+    ).rejects.toThrow(new ForbiddenError("Access denied."));
   });
 
   it("queues the card creation for a member caller", async () => {

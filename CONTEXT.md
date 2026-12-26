@@ -365,6 +365,7 @@ _Avoid_: Metadata (the Widget's own element-context and pin-placement bag, which
 - An **Installation** is owned by an Organization and shared across all Projects in that Organization
 - The same **Feedback** may exist as a GitHub Issue and a Linear Issue at the same time; both are mirrors of the Feedback, not peers of each other
 - A **Notification channel** (Slack) receives one-way announcements of a Feedback; unlike a **Tracker** it holds no mirror, has no **Issue link**, and never feeds state back to the Feedback
+- A **Project link** of an **Organization** whose **Plan** does not include its **Integration** is kept as it is and nothing goes through it: no Feedback is mirrored or announced, no **Status** is converged in either direction, and nothing is caught up later for that time; a User can still unlink it, and it works again once the Plan includes the Integration
 - A **Webhook endpoint** is not an **Integration**: no **Installation** connects it and no **Project link** binds it
 - A **Webhook endpoint** is owned by an **Organization**, which may have several; it is managed by the `owner` and `admin` Roles, or by an **API token** allowed to write Webhook endpoints, and that covers its **Signing secret** and enabling it again once **Disabled**
 - A **Webhook endpoint** has one **Payload version**, which never changes

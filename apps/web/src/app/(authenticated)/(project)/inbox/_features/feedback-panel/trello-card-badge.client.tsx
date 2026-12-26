@@ -10,14 +10,14 @@ import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detai
 type TrelloCardBadgeProps = {
   issueLink: GetFeedbackDetailOutput["trelloIssueLink"];
   feedbackId: string;
-  hasTrelloLink: boolean;
+  canCreateCard: boolean;
   projectId: string;
 };
 
 export function TrelloCardBadge({
   issueLink,
   feedbackId,
-  hasTrelloLink,
+  canCreateCard,
   projectId,
 }: TrelloCardBadgeProps) {
   const trpc = useTRPC();
@@ -63,7 +63,7 @@ export function TrelloCardBadge({
     );
   }
 
-  if (!hasTrelloLink) return null;
+  if (!canCreateCard) return null;
 
   return (
     <Button

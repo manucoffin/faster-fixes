@@ -4,7 +4,11 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/server/errors/domain-errors";
-import { describe, expect, it, vi } from "vitest";
+import {
+  SubscriptionPlanName,
+  SubscriptionStatus,
+} from "@/app/_domains/subscription";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGitHubIssueForFeedback } from "./create-github-issue-for-feedback";
 
 const send = vi
@@ -22,13 +26,22 @@ type FakeFeedback = {
   issueLink: { id: string } | null;
 };
 
+type FakeSubscription = { plan: string; status: string };
+
+const proSubscription: FakeSubscription = {
+  plan: SubscriptionPlanName.Pro,
+  status: SubscriptionStatus.Active,
+};
+
 function fakeDb(
   feedback: FakeFeedback | null,
   membership: { id: string } | null,
+  subscription: FakeSubscription | null = proSubscription,
 ) {
   return {
     feedback: { findUnique: vi.fn().mockResolvedValue(feedback) },
     member: { findFirst: vi.fn().mockResolvedValue(membership) },
+    subscription: { findFirst: vi.fn().mockResolvedValue(subscription) },
   } as unknown as FakeDb;
 }
 
@@ -41,6 +54,15 @@ const member = { id: "member_1" };
 const input = { feedbackId: "feedback_1", userId: "user_1" };
 
 describe("createGitHubIssueForFeedback", () => {
+  // The Plan is only read from the Subscription on the cloud instance.
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("reports an unknown feedback as not found", async () => {
     await expect(
       createGitHubIssueForFeedback(input, fakeDb(null, null)),
@@ -70,6 +92,25 @@ describe("createGitHubIssueForFeedback", () => {
     await expect(createGitHubIssueForFeedback(input, db)).rejects.toThrow(
       new BadRequestError("No GitHub repository linked to this project."),
     );
+  });
+
+  it("refuses an Organization whose Plan has no GitHub integration, and queues nothing", async () => {
+    send.mockClear();
+
+    await expect(
+      createGitHubIssueForFeedback(input, fakeDb(linked, member, null)),
+    ).rejects.toThrow(
+      new ForbiddenError(
+        "GitHub integration is available on paid plans. Upgrade your plan to create a GitHub issue.",
+      ),
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("tells a caller who is not a member nothing about the Plan", async () => {
+    await expect(
+      createGitHubIssueForFeedback(input, fakeDb(linked, null, null)),
+    ).rejects.toThrow(new ForbiddenError("Access denied."));
   });
 
   it("queues the issue creation for a member caller", async () => {

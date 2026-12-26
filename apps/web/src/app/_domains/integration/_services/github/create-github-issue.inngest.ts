@@ -14,6 +14,7 @@ import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { buildFeedbackDashboardUrl } from "@/app/_domains/feedback";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
 import { isNarratedRecordingRemoved } from "../../_helpers/is-narrated-recording-removed";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import { refreshIssueRecording } from "../refresh-issue-recording";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
 import { convergeTracker } from "../converge-tracker";
@@ -56,6 +57,12 @@ export const createGitHubIssue = inngest.createFunction(
 
     const gitHubLink = found.project.gitHubLink;
     if (!gitHubLink) return { skipped: "no_github_link" };
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it. Read once: a run past this point goes to its end.
+    if (!(await hasIntegrationInPlan(found.project.organizationId, "github"))) {
+      return { skipped: "github_not_in_plan" };
+    }
 
     // Auto-create only on `feedback/created`. Manual trigger
     // (`feedback/integration-issue-requested`) bypasses the auto-create switch.

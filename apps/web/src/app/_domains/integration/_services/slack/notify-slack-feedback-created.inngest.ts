@@ -5,6 +5,7 @@ import { matchUnhealthySlackError } from "../../_helpers/slack/match-unhealthy-e
 import { getFreshScreenshotUrl } from "./get-fresh-screenshot-url";
 import { postMessage } from "./slack-client";
 import { findAwaitedFeedback } from "../../_helpers/find-awaited-feedback";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import {
   FEEDBACK_TITLE_TRANSCRIPT_SELECT,
   readTitleFirstSentence,
@@ -36,6 +37,12 @@ export const notifySlackFeedbackCreated = inngest.createFunction(
     if (!link) return { skipped: "no_slack_link" };
     if (!link.enabled) return { skipped: "slack_link_disabled" };
     if (!link.linkHealthy) return { skipped: "slack_link_unhealthy" };
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it. Read once: a run past this point goes to its end.
+    if (!(await hasIntegrationInPlan(found.project.organizationId, "slack"))) {
+      return { skipped: "slack_not_in_plan" };
+    }
 
     const feedback = await findAwaitedFeedback({
       event,

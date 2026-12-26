@@ -13,14 +13,14 @@ type GitHubIssueBadgeProps = {
     issueState: string;
   } | null;
   feedbackId: string;
-  hasGitHubLink: boolean;
+  canCreateIssue: boolean;
   projectId: string;
 };
 
 export function GitHubIssueBadge({
   issueLink,
   feedbackId,
-  hasGitHubLink,
+  canCreateIssue,
   projectId,
 }: GitHubIssueBadgeProps) {
   const trpc = useTRPC();
@@ -65,7 +65,7 @@ export function GitHubIssueBadge({
     );
   }
 
-  if (!hasGitHubLink) return null;
+  if (!canCreateIssue) return null;
 
   return (
     <Button

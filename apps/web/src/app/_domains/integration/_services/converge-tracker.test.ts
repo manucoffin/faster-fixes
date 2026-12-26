@@ -123,6 +123,26 @@ describe("convergeTracker", () => {
     expect(writes).toEqual([]);
   });
 
+  it("writes nothing on a Plan without the Tracker and leaves the link pending", async () => {
+    const convergence = seed({
+      status: "resolved",
+      mirroredStatus: "in_progress",
+      issueStatusCategory: "indeterminate",
+      trackersInPlan: false,
+    });
+    const { writer, writes } = fakeJiraWriter();
+
+    const result = await convergeTracker(
+      { feedbackId: "feedback_1" },
+      writer,
+      convergence,
+    );
+
+    expect(result).toEqual({ skipped: "tracker_not_in_plan" });
+    expect(writes).toEqual([]);
+    expect(convergence.links.get("link_1")?.mirroredStatus).toBe("in_progress");
+  });
+
   it("pushes a change that came from another Tracker", async () => {
     const convergence = seed({
       status: "resolved",
