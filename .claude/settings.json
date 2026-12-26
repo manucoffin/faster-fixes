@@ -103,6 +103,15 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-rm.py"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-pgrep-wait.sh"
+          }
+        ]
       }
     ],
     "PostToolUse": [
