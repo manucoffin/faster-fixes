@@ -7,6 +7,7 @@ import { updateCardDescription } from "./trello-client";
 import { TrelloRequestError } from "./trello-request-error";
 import { withTrelloAccessToken } from "./token-access";
 import { prismaStatusConvergence } from "../_prisma-status-convergence";
+import { hasIntegrationInPlan } from "../has-integration-in-plan";
 import { prisma } from "@workspace/db";
 import { inngest } from "@/server/inngest";
 import { feedbackRecordingAttachedEvent } from "@/server/inngest/events";
@@ -38,11 +39,20 @@ export const refreshTrelloCardRecording = inngest.createFunction(
     const issueLink = feedback.trelloIssueLink;
     if (!issueLink) return { skipped: "no_trello_issue_link" };
 
+    // The Project is not loaded here: its Installation is of the same
+    // Organization.
+    const { organizationId } = issueLink.projectTrelloLink.trelloInstallation;
+
+    // On a Plan without the Integration the link is kept and nothing goes
+    // through it: the card keeps its description.
+    if (!(await hasIntegrationInPlan(organizationId, "trello"))) {
+      return { skipped: "trello_not_in_plan" };
+    }
+
     const description = await getTrelloCardDescription(feedback);
 
-    const card = await withTrelloAccessToken(
-      issueLink.projectTrelloLink.trelloInstallation.organizationId,
-      (token) => updateCardDescription(token, issueLink.cardId, description),
+    const card = await withTrelloAccessToken(organizationId, (token) =>
+      updateCardDescription(token, issueLink.cardId, description),
     ).catch((error: unknown) => {
       // A card deleted in Trello detaches its Issue link, as the Status sync does.
       if (error instanceof TrelloRequestError && error.status === 404) {

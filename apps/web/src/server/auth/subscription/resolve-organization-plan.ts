@@ -15,9 +15,12 @@ export type ResolvedPlan = {
   isFreePlan: boolean;
 };
 
-const ACTIVE_STATUSES = new Set<string>([
+// `past_due` keeps the Plan while Stripe retries the payment: a refused card
+// must not suspend what the Plan includes before the Subscription ends.
+const PLAN_GRANTING_STATUSES = new Set<string>([
   SubscriptionStatus.Active,
   SubscriptionStatus.Trialing,
+  SubscriptionStatus.PastDue,
 ]);
 
 export async function resolveOrganizationPlan(
@@ -50,7 +53,7 @@ export async function resolveOrganizationPlan(
     return buildFreePlan(subscription);
   }
 
-  if (ACTIVE_STATUSES.has(status)) {
+  if (PLAN_GRANTING_STATUSES.has(status)) {
     return buildPaidPlan(subscription, status);
   }
 

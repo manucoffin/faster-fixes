@@ -1,7 +1,12 @@
 import { auth } from "@/server/auth";
-import { ForbiddenError } from "@/server/errors/domain-errors";
+import {
+  ForbiddenError,
+  PreconditionFailedError,
+} from "@/server/errors/domain-errors";
 import { isCloud } from "@/utils/environment/env";
 import { getAppUrl } from "@/utils/url/get-app-url";
+import { SubscriptionStatus } from "../_helpers/subscription-plans";
+import { getOrganizationSubscription } from "./get-organization-subscription";
 
 export async function upgradeSubscription({
   planName,
@@ -22,6 +27,17 @@ export async function upgradeSubscription({
   // at the transport edge.
   if (!activeOrganization) {
     throw new ForbiddenError("You do not have an active organization");
+  }
+
+  // Better Auth upgrades an active or trialing Subscription only, so it would
+  // open a second one beside a past due Subscription: that one is settled in
+  // the billing portal.
+  const subscription = await getOrganizationSubscription({ headers });
+
+  if (subscription?.status === SubscriptionStatus.PastDue) {
+    throw new PreconditionFailedError(
+      "Update your payment method before changing plans.",
+    );
   }
 
   const appUrl = getAppUrl();

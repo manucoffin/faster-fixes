@@ -1,3 +1,4 @@
+import { hasIntegrationInPlan } from "@/app/_domains/integration/_services/has-integration-in-plan";
 import {
   BadRequestError,
   ConflictError,
@@ -49,6 +50,20 @@ export async function createTrelloCardForFeedback(
 
   if (!feedback.project.trelloLink) {
     throw new BadRequestError("No Trello board linked to this project.");
+  }
+
+  // Refused rather than queued: the function that creates the card skips a
+  // Plan without Trello.
+  const isInPlan = await hasIntegrationInPlan(
+    feedback.project.organizationId,
+    "trello",
+    db,
+  );
+
+  if (!isInPlan) {
+    throw new ForbiddenError(
+      "Trello integration is available on paid plans. Upgrade your plan to create a Trello card.",
+    );
   }
 
   await inngest.send(

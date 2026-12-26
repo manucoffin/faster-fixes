@@ -1,3 +1,4 @@
+import { hasIntegrationInPlan } from "@/app/_domains/integration/_services/has-integration-in-plan";
 import {
   BadRequestError,
   ConflictError,
@@ -49,6 +50,20 @@ export async function createJiraIssueForFeedback(
 
   if (!feedback.project.jiraLink) {
     throw new BadRequestError("No Jira project linked to this project.");
+  }
+
+  // Refused rather than queued: the function that creates the Issue skips a
+  // Plan without Jira.
+  const isInPlan = await hasIntegrationInPlan(
+    feedback.project.organizationId,
+    "jira",
+    db,
+  );
+
+  if (!isInPlan) {
+    throw new ForbiddenError(
+      "Jira integration is available on paid plans. Upgrade your plan to create a Jira issue.",
+    );
   }
 
   await inngest.send(

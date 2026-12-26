@@ -10,7 +10,7 @@ import type { GetFeedbackDetailOutput } from "../../_services/get-feedback-detai
 type JiraIssueBadgeProps = {
   issueLink: GetFeedbackDetailOutput["jiraIssueLink"];
   feedbackId: string;
-  hasJiraLink: boolean;
+  canCreateIssue: boolean;
   projectId: string;
 };
 
@@ -25,7 +25,7 @@ const STATUS_CATEGORY_COLOR: Record<string, string> = {
 export function JiraIssueBadge({
   issueLink,
   feedbackId,
-  hasJiraLink,
+  canCreateIssue,
   projectId,
 }: JiraIssueBadgeProps) {
   const trpc = useTRPC();
@@ -75,7 +75,7 @@ export function JiraIssueBadge({
     );
   }
 
-  if (!hasJiraLink) return null;
+  if (!canCreateIssue) return null;
 
   return (
     <Button

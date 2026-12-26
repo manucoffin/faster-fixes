@@ -13,6 +13,8 @@ import {
 } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { IntegrationUpgradePrompt } from "../../_components/integration-upgrade-prompt";
+import { PausedIntegrationAlert } from "../../_components/paused-integration-alert";
 import { TrelloBoardPicker } from "./link-board/trello-board-picker.client";
 import { LinkedTrelloBoardView } from "./linked-trello-board-view.client";
 import { UnlinkTrelloBoardButton } from "./unlink-board/unlink-trello-board-button.client";
@@ -26,20 +28,47 @@ export function TrelloSection({ projectId }: TrelloSectionProps) {
   const { canAccess } = usePlanGate();
 
   if (!canAccess("trelloIntegration")) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          Trello integration is available on paid plans.
-        </p>
-        <Button className="w-fit" asChild>
-          <a href="/organization/billing">Upgrade your plan</a>
-        </Button>
-        <ExistingTrelloBoardLink projectId={projectId} />
-      </div>
-    );
+    return <TrelloWithoutPlan projectId={projectId} />;
   }
 
   return <TrelloSectionInner orgId={activeOrg?.id} projectId={projectId} />;
+}
+
+type TrelloWithoutPlanProps = {
+  projectId: string;
+};
+
+// A board linked on a paid Plan stays linked: nothing goes through it, and it
+// can still be unlinked.
+function TrelloWithoutPlan({ projectId }: TrelloWithoutPlanProps) {
+  const trpc = useTRPC();
+
+  // The stored link: `getLink` re-reads the board from Trello.
+  const linkQuery = useQuery(
+    trpc.authenticated.projects.trello.getStoredLink.queryOptions({
+      projectId,
+    }),
+  );
+
+  return matchQueryStatus(linkQuery, {
+    Loading: <Skeleton className="h-16 w-full" />,
+    Errored: (
+      <Alert variant="destructive">
+        <AlertDescription>
+          Failed to load the Trello board link. Try refreshing the page.
+        </AlertDescription>
+      </Alert>
+    ),
+    Empty: <IntegrationUpgradePrompt integration="Trello" />,
+    Success: ({ data: link }) => (
+      <PausedIntegrationAlert
+        title="The Trello integration is paused on this plan."
+        description={`The link to the Trello board ${link.boardName} is kept as it is. Cards are created and synced again once the plan includes the Trello integration.`}
+      >
+        <UnlinkTrelloBoardButton projectId={projectId} />
+      </PausedIntegrationAlert>
+    ),
+  });
 }
 
 type TrelloSectionInnerProps = {
@@ -101,8 +130,8 @@ type ExistingTrelloBoardLinkProps = {
   projectId: string;
 };
 
-// Without plan access or a working Installation, an existing link can no
-// longer be edited, but it can always be removed.
+// Without a working Installation, an existing link can no longer be edited,
+// but it can always be removed.
 function ExistingTrelloBoardLink({ projectId }: ExistingTrelloBoardLinkProps) {
   const trpc = useTRPC();
 

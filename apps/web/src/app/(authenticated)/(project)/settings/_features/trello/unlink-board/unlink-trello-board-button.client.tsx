@@ -30,11 +30,20 @@ export function UnlinkTrelloBoardButton({
   const unlinkMutation = useMutation(
     trpc.authenticated.projects.trello.unlinkBoard.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.authenticated.projects.trello.getLink.queryKey({
-            projectId,
+        // The settings read the link through `getLink`; the paused section,
+        // the inbox and the Video review read the stored one.
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.trello.getLink.queryKey({
+              projectId,
+            }),
           }),
-        });
+          queryClient.invalidateQueries({
+            queryKey: trpc.authenticated.projects.trello.getStoredLink.queryKey(
+              { projectId },
+            ),
+          }),
+        ]);
         toast.success("Trello board unlinked.");
       },
       onError: (error) => toast.error(error.message),

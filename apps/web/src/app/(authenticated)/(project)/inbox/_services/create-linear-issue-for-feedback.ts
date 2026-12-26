@@ -1,3 +1,4 @@
+import { hasIntegrationInPlan } from "@/app/_domains/integration/_services/has-integration-in-plan";
 import {
   BadRequestError,
   ConflictError,
@@ -52,6 +53,20 @@ export async function createLinearIssueForFeedback(
 
   if (!feedback.project.linearLink) {
     throw new BadRequestError("No Linear team linked to this project.");
+  }
+
+  // Refused rather than queued: the function that creates the Issue skips a
+  // Plan without Linear.
+  const isInPlan = await hasIntegrationInPlan(
+    feedback.project.organizationId,
+    "linear",
+    db,
+  );
+
+  if (!isInPlan) {
+    throw new ForbiddenError(
+      "Linear integration is available on paid plans. Upgrade your plan to create a Linear issue.",
+    );
   }
 
   await inngest.send(
