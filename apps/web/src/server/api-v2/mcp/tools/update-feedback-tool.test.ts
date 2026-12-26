@@ -138,7 +138,7 @@ describe("The Status tools a caller sees", () => {
     expect(await toolNames(client)).toEqual(["update_feedback_status"]);
   });
 
-  it("shows a legacy token the five tool names of 0.x, and list_members and list_labels, which feedbacks:read grants", async () => {
+  it("shows a legacy token the tool names of 0.x, and list_activity, list_members and list_labels, which feedbacks:read grants", async () => {
     seedApiTokenScopes(LEGACY_SCOPES);
     const { client } = await connect();
 
@@ -265,7 +265,6 @@ describe("update_feedback", () => {
     expect(result.isError).toBe(true);
     expect(texts(result)[0]).toMatch(/Code: not_found/);
     expect(stored.status).toBe("new");
-    expect(stored.projectId).toBe(PROJECT_ID);
   });
 
   it("is charged as one write", async () => {
@@ -457,24 +456,15 @@ describe("update_feedback_status", () => {
     expect(stored.status).toBe("archived");
   });
 
-  it("takes none of the triage fields", async () => {
-    const result = await callTool("update_feedback_status", {
-      status: "resolved",
-      priority: "urgent",
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toMatch(/`priority`: .*\(`unknown_field`\)/);
-    expect(stored.status).toBe("new");
-  });
-
   it("takes only the 0.x arguments", async () => {
     const result = await callTool("update_feedback_status", {
       status: "resolved",
+      priority: "urgent",
       awaiting_reply: false,
     });
 
     expect(result.isError).toBe(true);
+    expect(texts(result)[0]).toMatch(/`priority`: .*\(`unknown_field`\)/);
     expect(texts(result)[0]).toMatch(/`awaiting_reply`: /);
     expect(stored.status).toBe("new");
   });

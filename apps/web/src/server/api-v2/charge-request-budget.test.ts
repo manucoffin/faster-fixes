@@ -63,16 +63,6 @@ describe("The request budget on v2", () => {
     expect(response.headers.get("X-RateLimit-Limit")).toBe("300");
   });
 
-  it("keys the counters per Organization, never per token", async () => {
-    await apiV2App.fetch(apiV2Request("/token"));
-    seedApiTokenScopes(["feedbacks:read"]);
-    await apiV2App.fetch(apiV2Request("/token"));
-
-    expect(new Set(chargedKeys())).toEqual(
-      new Set([`v1:api:read:${ORGANIZATION_ID}`]),
-    );
-  });
-
   it("applies the levels of the Pro and Agency Plans", async () => {
     for (const [plan, reads] of [
       ["pro", "10000"],

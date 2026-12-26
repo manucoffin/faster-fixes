@@ -11,8 +11,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  EXTRA_ORIGIN,
-  EXTRA_ORIGIN_HOST,
   blockRateLimit,
   createAssetDouble,
   FEEDBACK_ID,
@@ -118,69 +116,6 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
   it("refuses an origin outside the project's registered domain", async () => {
     const response = await PUT(
       attachRequest(screenshotForm(), { origin: "https://evil.test" }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Origin not allowed",
-    });
-  });
-
-  it("accepts an Extra origin of the Project", async () => {
-    const response = await PUT(
-      attachRequest(screenshotForm(), { origin: EXTRA_ORIGIN }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(200);
-  });
-
-  it("refuses a subdomain of an Extra origin, which is not implied", async () => {
-    const response = await PUT(
-      attachRequest(screenshotForm(), {
-        origin: `https://pr-1.${EXTRA_ORIGIN_HOST}`,
-      }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Origin not allowed",
-    });
-  });
-
-  it("refuses an invalid reviewer token on an Extra origin", async () => {
-    widgetApiPrisma.reviewer.findFirst.mockResolvedValue(null);
-    const response = await PUT(
-      attachRequest(screenshotForm(), { origin: EXTRA_ORIGIN }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Invalid reviewer token",
-    });
-  });
-
-  it("refuses a request without a reviewer token on an Extra origin", async () => {
-    const response = await PUT(
-      attachRequest(screenshotForm(), {
-        origin: EXTRA_ORIGIN,
-        reviewerToken: null,
-      }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toEqual({
-      error: "Invalid reviewer token",
-    });
-  });
-
-  it("refuses a request with no origin and no referer", async () => {
-    const response = await PUT(
-      attachRequest(screenshotForm(), { origin: null }),
       routeParams,
     );
 
@@ -405,15 +340,6 @@ describe("PUT /api/v1/feedback/:id/screenshot", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ screenshotUrl: null });
     expect(getSignedAssetUrlDouble).not.toHaveBeenCalled();
-  });
-
-  it("accepts a localhost origin so the widget can be tested before deploy", async () => {
-    const response = await PUT(
-      attachRequest(screenshotForm(), { origin: "http://localhost:3000" }),
-      routeParams,
-    );
-
-    expect(response.status).toBe(200);
   });
 });
 

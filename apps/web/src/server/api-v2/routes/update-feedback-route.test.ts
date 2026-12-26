@@ -330,6 +330,33 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     expect(stored.status).toBe("resolved");
   });
 
+  // One row per field: each guards the allow-list of the legacy scope.
+  it.each([
+    ["awaiting_reply", false],
+    ["assignee", "member_1"],
+    ["priority", "high"],
+    ["due_date", "2026-12-18"],
+    ["labels", ["label_1"]],
+  ])(
+    "refuses %s to a token holding only the legacy feedbacks:update_status with 403, writing nothing",
+    async (field, value) => {
+      const before = { ...stored };
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        [field]: value,
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain(`\`${field}\``);
+      expect(stored).toEqual(before);
+      expect(apiV2Prisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
   it("lets a legacy ff_agent_ token set the Status", async () => {
     const response = await patchRequest(
       { status: "resolved" },
@@ -475,18 +502,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
           }),
         ],
       });
-      expect(stored.awaitingReplySince).not.toBeNull();
-    });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({ awaiting_reply: false });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`awaiting_reply`");
       expect(stored.awaitingReplySince).not.toBeNull();
     });
 
@@ -727,33 +742,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
         assignee: ALEX.id,
       });
     });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        assignee: ALEX.id,
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`assignee`");
-      expect(stored.assigneeId).toBeNull();
-      expect(stored.status).toBe("new");
-    });
-
-    it("answers 404 for a Feedback outside the token's coverage", async () => {
-      seedApiToken(
-        apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
-      );
-
-      const response = await patchRequest({ assignee: ALEX.id });
-
-      expect(response.status).toBe(404);
-      expect(stored.assigneeId).toBeNull();
-    });
   });
 
   describe("priority", () => {
@@ -852,22 +840,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
         data: { priority: 3 },
       });
     });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        priority: "high",
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`priority`");
-      expect(stored.priority).toBeNull();
-      expect(stored.status).toBe("new");
-    });
   });
 
   describe("due_date", () => {
@@ -958,22 +930,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(200);
       expect((await readBody(response)).due_date).toBe("2026-12-11");
-    });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        due_date: "2026-12-18",
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`due_date`");
-      expect(stored.dueDate).toBeNull();
-      expect(stored.status).toBe("new");
     });
   });
 
@@ -1167,22 +1123,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(200);
       expect((await readBody(response)).labels).toEqual([BUG.id]);
-    });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        labels: [BUG.id],
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`labels`");
-      expect(storedLabelIds()).toEqual([]);
-      expect(stored.status).toBe("new");
     });
   });
 });

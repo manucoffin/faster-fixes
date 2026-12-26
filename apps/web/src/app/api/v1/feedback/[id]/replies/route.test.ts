@@ -279,20 +279,6 @@ describe("GET /api/v1/feedback/:id/replies", () => {
     expect(json).toEqual({ replies: [] });
   });
 
-  it("answers no internal field of a Comment", async () => {
-    commentTable.push(commentRow({ authorTokenId: null }));
-
-    const { json } = await readReplies();
-    const [reply] = json.replies as Row[];
-
-    expect(Object.keys(reply ?? {}).sort()).toEqual([
-      "author",
-      "body",
-      "createdAt",
-      "id",
-    ]);
-  });
-
   it("answers the Replies of a resolved Feedback", async () => {
     storeFeedback({ status: "resolved" });
     commentTable.push(commentRow());

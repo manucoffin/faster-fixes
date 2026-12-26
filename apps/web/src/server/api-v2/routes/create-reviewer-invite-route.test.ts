@@ -102,6 +102,7 @@ describe("POST /api/v2/reviewers/{id}/invite", () => {
     expect(response.status).toBe(429);
     expect(body.code).toBe("invite_recently_sent");
     expect(body.retry_after).toBeGreaterThan(22 * 3600);
+    expect(body.retry_after).toBeLessThanOrEqual(23 * 3600);
     expect(response.headers.get("Retry-After")).toBe(String(body.retry_after));
     expect(inviteEvents()).toEqual([]);
   });

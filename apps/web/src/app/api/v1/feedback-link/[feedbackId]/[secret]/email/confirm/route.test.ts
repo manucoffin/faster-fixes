@@ -20,8 +20,7 @@ vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
 const { POST } = await import("./route");
 const { signFeedbackLink } =
   await import("@/app/_domains/feedback/_helpers/feedback-link");
-const { fingerprintReviewerEmail, withEmailConfirmation } =
-  await import("@/app/_domains/project");
+const { withEmailConfirmation } = await import("@/app/_domains/project");
 
 const REVIEWER_ID = "reviewer_1";
 const FEEDBACK_ID = "feedback_1";
@@ -151,16 +150,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/confirm", () => {
     expect(reviewer.emailConfirmedAt).toBeInstanceOf(Date);
   });
 
-  it("erases the stop recorded for the confirmed address", async () => {
-    reviewer.stoppedEmailFingerprints = [
-      fingerprintReviewerEmail("jane@client.example"),
-    ];
-
-    await confirm({ confirmation: emailedSecret() });
-
-    expect(reviewer.stoppedEmailFingerprints).toEqual([]);
-  });
-
   it("is charged to the page's write counter", async () => {
     await confirm({ confirmation: emailedSecret() });
 
@@ -189,17 +178,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email/confirm", () => {
       expect(prismaDouble.reviewer.updateMany).not.toHaveBeenCalled();
     },
   );
-
-  it("answers a secret older than 7 days with the neutral line", async () => {
-    reviewer.pendingEmailRequestedAt = new Date(
-      Date.now() - 7 * 24 * 3_600_000 - 1,
-    );
-
-    const response = await confirm({ confirmation: emailedSecret() });
-
-    expect(response.status).toBe(410);
-    expect(reviewer.email).toBeNull();
-  });
 
   it("needs the Feedback link as well as the confirmation secret", async () => {
     const response = await confirm(

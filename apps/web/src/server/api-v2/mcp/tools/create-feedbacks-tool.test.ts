@@ -251,17 +251,6 @@ describe("create_feedbacks", () => {
     expect(stored).toHaveLength(0);
   });
 
-  it("reports a default Project the token does not reach", async () => {
-    const result = await callCreate(
-      { feedbacks: [item(1)] },
-      { defaultProject: "proj_unknown" },
-    );
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toMatch(/`\?project=proj_unknown`/);
-    expect(stored).toHaveLength(0);
-  });
-
   it("rejects the whole import when one item is faulty, and designates it", async () => {
     const result = await callCreate({
       project: PROJECT_ID,

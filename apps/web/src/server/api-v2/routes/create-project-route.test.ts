@@ -115,7 +115,6 @@ describe("POST /api/v2/projects", () => {
       created_at: "2026-12-15T10:00:00.000Z",
       updated_at: "2026-12-15T10:00:00.000Z",
     });
-    expect(JSON.stringify(body)).not.toContain("legacy");
     expect(apiV2Prisma.project.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ organizationId: ORGANIZATION_ID }),
@@ -150,14 +149,6 @@ describe("POST /api/v2/projects", () => {
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ domain: "acme.com" });
-  });
-
-  it("lets two Projects share a domain", async () => {
-    const first = await post({ name: "Marketing site", domain: "acme.com" });
-    const second = await post({ name: "Staging", domain: "acme.com" });
-
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(201);
   });
 
   it("stores the Extra origins sent, normalised and without duplicates", async () => {

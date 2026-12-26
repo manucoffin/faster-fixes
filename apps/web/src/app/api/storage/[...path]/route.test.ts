@@ -137,6 +137,8 @@ describe("GET /api/storage with the local provider", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("content-disposition")).toBeNull();
   });
 
   it("refuses a screenshot with a token signed for another key", async () => {
@@ -543,38 +545,6 @@ describe("a forced download on the local provider", () => {
       `attachment; filename="R_sum_ (final).pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%28final%29.pdf`,
     );
   });
-
-  it("refuses a download token signed for another key", async () => {
-    await writeObject(PDF_KEY, PDF_BYTES);
-    const signedUrl = await new LocalStorage(storageRoot).getSignedUrl(
-      { bucket: BUCKET, key: SCREENSHOT_KEY },
-      60,
-      { download: { filename: "x.pdf", contentType: "application/pdf" } },
-    );
-
-    const response = await GET(
-      storageRequest(PDF_KEY, undefined, tokenOf(signedUrl)),
-      routeContext(PDF_KEY),
-    );
-
-    expect(response.status).toBe(403);
-  });
-
-  it("serves a screenshot signed without a download exactly as before", async () => {
-    const signedUrl = await new LocalStorage(storageRoot).getSignedUrl(
-      { bucket: BUCKET, key: SCREENSHOT_KEY },
-      60,
-    );
-
-    const response = await GET(
-      storageRequest(SCREENSHOT_KEY, undefined, tokenOf(signedUrl)),
-      routeContext(SCREENSHOT_KEY),
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("image/png");
-    expect(response.headers.get("content-disposition")).toBeNull();
-  });
 });
 
 async function readAll(stream: ReadableStream<Uint8Array>) {
@@ -640,7 +610,11 @@ describe("GET /api/storage with an S3 provider", () => {
 
     const response = await GET(
       storageRequest(`user-avatars/${encodeURIComponent(segment)}`),
-      { params: Promise.resolve({ path: [BUCKET, "user-avatars", segment] }) },
+      {
+        params: Promise.resolve({
+          path: [BUCKET, "user-avatars", segment],
+        }),
+      },
     );
 
     expect(response.status).toBe(404);

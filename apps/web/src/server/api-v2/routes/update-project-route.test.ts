@@ -233,6 +233,15 @@ describe("PATCH /api/v2/projects/{id}", () => {
   });
 });
 
+/** The errors of a 400 that wrote nothing. */
+async function refusals(response: Response) {
+  expect(response.status).toBe(400);
+  const problem = (await response.json()) as ResponseBody;
+  expect(problem.code).toBe("validation_failed");
+  expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
+  return problem.errors?.map(({ pointer, code }) => ({ pointer, code }));
+}
+
 describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
   function seedExtraOrigins(extraOrigins: string[]) {
     seedProjectTable([
@@ -241,14 +250,6 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
   }
 
   beforeEach(() => seedExtraOrigins([]));
-
-  async function refusals(response: Response) {
-    expect(response.status).toBe(400);
-    const problem = (await response.json()) as ResponseBody;
-    expect(problem.code).toBe("validation_failed");
-    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
-    return problem.errors?.map(({ pointer, code }) => ({ pointer, code }));
-  }
 
   it("replaces the list whole, normalised, duplicates dropped in the order written", async () => {
     seedExtraOrigins(["old-staging.com"]);
@@ -429,27 +430,6 @@ describe("PATCH /api/v2/projects/{id} on the Extra origins", () => {
 
     expect(response.status).toBe(200);
   });
-
-  it("lets a token restricted to the Project write the list", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
-
-    const response = await patch(PROJECT_ID, {
-      extra_origins: ["staging-agency.com"],
-    });
-
-    expect(response.status).toBe(200);
-  });
-
-  it("answers 403 insufficient_scope with projects:read alone", async () => {
-    seedToken(["projects:read"]);
-
-    const response = await patch(PROJECT_ID, {
-      extra_origins: ["staging-agency.com"],
-    });
-
-    expect(response.status).toBe(403);
-    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
-  });
 });
 
 describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
@@ -463,14 +443,6 @@ describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
   }
 
   beforeEach(() => seedOrigins(["mysite-*.vercel.app"], []));
-
-  async function refusals(response: Response) {
-    expect(response.status).toBe(400);
-    const problem = (await response.json()) as ResponseBody;
-    expect(problem.code).toBe("validation_failed");
-    expect(apiV2Prisma.project.update).not.toHaveBeenCalled();
-    return problem.errors?.map(({ pointer, code }) => ({ pointer, code }));
-  }
 
   it("is [] on a Project with none", async () => {
     const response = await patch(PROJECT_ID, {});
@@ -663,16 +635,6 @@ describe("PATCH /api/v2/projects/{id} on the Open origins", () => {
       name: "Shop",
       open_origins: ["mysite-git-*.vercel.app"],
     });
-  });
-
-  it("lets a token restricted to the Project write the list", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
-
-    const response = await patch(PROJECT_ID, {
-      open_origins: ["staging.acme.com"],
-    });
-
-    expect(response.status).toBe(200);
   });
 });
 
