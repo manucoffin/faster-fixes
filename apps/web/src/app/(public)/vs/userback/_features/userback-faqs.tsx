@@ -34,6 +34,13 @@ function DocLink({ href, children }: DocLinkProps) {
   );
 }
 
+const selfHostAnswer =
+  "Yes. The stack is Next.js, Postgres, Inngest, and R2 or S3-compatible storage, deployable on Vercel, Railway, or any Node host. Userback has no self-hosted option.";
+const stacksAnswer =
+  "Yes. One script tag installs the widget on any site, with the same screenshot, DOM selector, console, and network capture as the React package. The React component path is added when the site runs React. Unlike Userback, FasterFixes has no browser extension.";
+const mcpAnswer =
+  "@fasterfixes/mcp connects Claude Code, Cursor, and Codex to your FasterFixes workspace, so your agent reads feedback in the terminal instead of a browser tab. Userback also offers an MCP server, but FasterFixes is open source and self-hostable end to end.";
+
 export const userbackFaqs: VsFaqItem[] = [
   {
     question: "How much does Userback cost compared to FasterFixes?",
@@ -45,13 +52,10 @@ export const userbackFaqs: VsFaqItem[] = [
   },
   {
     question: "Can I self-host FasterFixes?",
-    answer:
-      "Yes. The stack is Next.js, Postgres, Inngest, and R2 or S3-compatible storage, deployable on Vercel, Railway, or any Node host. Userback has no self-hosted option.",
+    answer: selfHostAnswer,
     content: (
       <VsFaqAnswer>
-        Yes. The stack is Next.js, Postgres, Inngest, and R2 or S3-compatible
-        storage, deployable on Vercel, Railway, or any Node host. Userback has
-        no self-hosted option. See the{" "}
+        {`${selfHostAnswer} See the`}{" "}
         <DocLink href={"/docs/self-hosting" as Route}>
           self-hosting guide
         </DocLink>
@@ -66,14 +70,10 @@ export const userbackFaqs: VsFaqItem[] = [
   },
   {
     question: "Does FasterFixes work on non-React stacks?",
-    answer:
-      "Yes. One script tag installs the widget on any site, with the same screenshot, DOM selector, console, and network capture as the React package. The React component path is added when the site runs React. Unlike Userback, FasterFixes has no browser extension.",
+    answer: stacksAnswer,
     content: (
       <VsFaqAnswer>
-        Yes. One script tag installs the widget on any site, with the same
-        screenshot, DOM selector, console, and network capture as the React
-        package. The React component path is added when the site runs React.
-        Unlike Userback, FasterFixes has no browser extension. See the{" "}
+        {`${stacksAnswer} See the`}{" "}
         <DocLink href={"/docs/widget/install/script-embed" as Route}>
           script embed docs
         </DocLink>
@@ -83,14 +83,10 @@ export const userbackFaqs: VsFaqItem[] = [
   },
   {
     question: "What does the MCP server do?",
-    answer:
-      "@fasterfixes/mcp connects Claude Code, Cursor, and Codex to your FasterFixes workspace, so your agent reads feedback in the terminal instead of a browser tab. Userback also offers an MCP server, but FasterFixes is open source and self-hostable end to end.",
+    answer: mcpAnswer,
     content: (
       <VsFaqAnswer>
-        @fasterfixes/mcp connects Claude Code, Cursor, and Codex to your
-        FasterFixes workspace, so your agent reads feedback in the terminal
-        instead of a browser tab. Userback also offers an MCP server, but
-        FasterFixes is open source and self-hostable end to end. See{" "}
+        {`${mcpAnswer} See`}{" "}
         <DocLink href={"/docs/mcp/setup" as Route}>MCP setup</DocLink>.
       </VsFaqAnswer>
     ),

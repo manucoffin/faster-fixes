@@ -1,9 +1,6 @@
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
-import Link from "next/link";
-import { SectionBody } from "../../../features/_components/section-body";
-import { VsFitList } from "../../_features/vs-fit-list";
-import { VsSection } from "../../_features/vs-section";
+import { VsFitSection } from "../../_features/vs-fit-section";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const { team } = COMPETITOR_PRICES.gleap.plans;
@@ -25,31 +22,13 @@ const fasterFixesFitPoints = [
 
 export function GleapFitSection() {
   return (
-    <VsSection
-      eyebrow="Fit"
-      title="Gleap or FasterFixes: which one to pick"
+    <VsFitSection
+      competitorName="Gleap"
       intro="Gleap suits product teams that run customer support inside their app and want bug reports in the same inbox. FasterFixes suits agencies and developers who fix client websites and want each report to arrive ready to act on."
-    >
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">Pick Gleap if</h3>
-          <VsFitList points={gleapFitPoints} className="mt-6" />
-        </div>
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick FasterFixes if
-          </h3>
-          <VsFitList points={fasterFixesFitPoints} className="mt-6" />
-        </div>
-      </div>
-      <SectionBody className="mt-12 max-w-2xl">
-        <p>
-          If neither fits, our{" "}
-          <Link href="/alternatives/gleap">Gleap alternatives</Link> page
-          compares eight tools on price, free plan, live chat and session
-          replay.
-        </p>
-      </SectionBody>
-    </VsSection>
+      competitorPoints={gleapFitPoints}
+      fasterFixesPoints={fasterFixesFitPoints}
+      alternativesHref="/alternatives/gleap"
+      alternativesPage="compares eight tools on price, free plan, live chat and session replay."
+    />
   );
 }

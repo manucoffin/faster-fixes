@@ -5,13 +5,18 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  LICENSE_ROWS,
+  SELF_HOSTED_ROW,
+  VIDEO_REVIEW_ROW,
+} from "../../_features/vs-comparison-rows";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import {
   NARRATED_RECORDING_NOTE,
@@ -26,11 +31,8 @@ const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const { starter, team } = COMPETITOR_PRICES.markerIo.plans;
 const { extraSeatBilledYearly } = COMPETITOR_PRICES.markerIo.otherPrices;
-const starterAnnual = formatAmount(
-  starter.billedYearlyAmount,
-  starter.currency,
-);
-const teamAnnual = formatAmount(team.billedYearlyAmount, team.currency);
+const starterAnnual = formatBilledYearly(starter);
+const teamAnnual = formatBilledYearly(team);
 
 const freeFeedbackLimit = PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
 const freeProjectLimit = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
@@ -51,21 +53,8 @@ const keyDifferences: VsPoint[] = [
 ];
 
 const rows: VsComparisonRow[] = [
-  {
-    label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary"],
-  },
-  {
-    label: "Public source code",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
-  {
-    label: "Self-hostable",
-    cells: [
-      { type: "yes", note: "Next.js, Postgres, Inngest, R2/S3" },
-      { type: "no", note: "Cloud-only" },
-    ],
-  },
+  ...LICENSE_ROWS,
+  SELF_HOSTED_ROW,
   {
     label: "Pricing model",
     cells: [
@@ -127,13 +116,7 @@ const rows: VsComparisonRow[] = [
       { type: "yes", note: "Guest Portal" },
     ],
   },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
-    ],
-  },
+  VIDEO_REVIEW_ROW,
   {
     label: "Session replay",
     cells: [

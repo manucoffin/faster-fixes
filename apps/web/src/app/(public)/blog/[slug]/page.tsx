@@ -10,16 +10,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { BlogPosting, WithContext } from "schema-dts";
+import { JsonLd } from "@/app/_components/seo/json-ld";
 import { AuthorCard } from "./_features/author-card/author-card";
 import { TableOfContents } from "./_features/table-of-contents/table-of-contents";
+import { formatPostDate } from "../_helpers/format-post-date";
 
 type Params = { slug: string };
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-});
 
 export function generateStaticParams(): Params[] {
   return blogSource
@@ -82,12 +78,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     image: ogUrl,
     inLanguage: SITE_LANGUAGE,
     mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
-    ...(page.data.tags && page.data.tags.length > 0
-      ? { articleSection: page.data.tags[0] }
-      : {}),
-    ...(page.data.keywords && page.data.keywords.length > 0
-      ? { keywords: page.data.keywords.join(", ") }
-      : {}),
+    articleSection: page.data.tags?.[0],
+    keywords: page.data.keywords?.join(", "),
     author: {
       "@type": "Person",
       "@id": AUTHOR.id,
@@ -109,10 +101,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingJsonLd) }}
-      />
+      <JsonLd data={blogPostingJsonLd} />
       <BreadcrumbSchema
         items={[
           { name: SITE_NAME, url: APP_URL },
@@ -129,7 +118,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             dateTime={page.data.date}
             className="text-lg text-muted-foreground"
           >
-            {dateFormatter.format(new Date(page.data.date))}
+            {formatPostDate(page.data.date)}
           </time>
         </header>
 

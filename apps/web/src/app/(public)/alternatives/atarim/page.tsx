@@ -5,7 +5,7 @@ import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import {
   EXCHANGE_RATE_NOTE,
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
@@ -38,15 +38,11 @@ const description = `Atarim ${atarimPro.name} is ${formatPrice(atarimPro)}/mo, w
 const datePublished = "2026-12-04T00:00:00.000Z";
 const dateModified = "2026-12-22T00:00:00.000Z";
 const competitorName = "Atarim";
-const atarimProYearly = formatAmount(
-  atarimPro.billedYearlyAmount,
-  atarimPro.currency,
-);
 
 const reasonsToLeave = [
   {
     title: "A high floor for feedback alone",
-    body: `After the free plan, the only self-serve plan is ${atarimPro.name}, at ${formatPrice(atarimPro)} a month or ${atarimProYearly} billed yearly. Its flat price pays off for a large team, less for a small agency that only needs clients to comment.`,
+    body: `After the free plan, the only self-serve plan is ${atarimPro.name}, at ${formatPrice(atarimPro)} a month or ${formatBilledYearly(atarimPro)} billed yearly. Its flat price pays off for a large team, less for a small agency that only needs clients to comment.`,
   },
   {
     title: "AI credits are a second bill",

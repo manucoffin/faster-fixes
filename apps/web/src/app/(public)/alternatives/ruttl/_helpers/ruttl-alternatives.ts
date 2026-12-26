@@ -6,9 +6,10 @@ import {
 import { COMPETITOR_PRICES as PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
   formatAmount,
+  formatBilledYearly,
   formatPrice,
-  formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
+import { VENDOR_FACTS } from "../../_helpers/vendor-facts";
 import type {
   AlternativePick,
   AlternativeTool,
@@ -40,20 +41,12 @@ export const ruttlTeamMonthly = formatAmount(
   "USD",
 );
 
-const yearly = (plan: { billedYearlyAmount: number }) =>
-  formatAmount(plan.billedYearlyAmount, "USD");
-
 export const ruttlAlternatives: AlternativeTool[] = [
   {
-    id: "fasterfixes",
-    name: "FasterFixes",
+    ...VENDOR_FACTS.fasterfixes,
     tag: "Best for developer teams",
     bestFor:
       "Dev agencies and solo developers who want the fix, not only the comment, with feedback that reaches Claude Code, Cursor or Codex.",
-    startingPrice: `$0 self-hosted, $${proPrice}/mo Pro`,
-    freePlan: { type: "yes", note: "Hosted and self-hosted" },
-    trial: "Not needed: free plan",
-    selfHosted: true,
     edge: "Developer context, two-way tracker sync and self-hosting from $0",
     summary: `An open-source website feedback widget built for developers. Clients comment on the live site from the widget, with no account and no extension. Each report carries a screenshot, the URL, the DOM selector, the React component tree on React sites, the browser environment, console logs, network requests and a Recording of the last minute on the page. The hosted Pro plan is $${proPrice} a month for ${proSeats} members, Agency is $${agencyPrice} for unlimited members, and the AGPL-3.0 code runs on your own server for free.`,
     pros: [
@@ -74,20 +67,15 @@ export const ruttlAlternatives: AlternativeTool[] = [
     verdict:
       "The shortest route from a client comment to the line of code behind it, as long as the work is on the web.",
     vsLink: { href: "/vs/ruttl", label: "FasterFixes vs Ruttl, in detail" },
-    highlight: true,
   },
   {
-    id: "bugherd",
-    name: "BugHerd",
+    ...VENDOR_FACTS.bugherd,
     tag: "Best for client task boards",
     bestFor:
       "Agencies whose non-technical clients want to follow each request on a board of their own.",
-    startingPrice: `${formatPrice(bugherd.plans.standard)}/mo, ${bugherd.plans.standard.seats} members`,
-    freePlan: { type: "no" },
     trial: "7 days",
-    selfHosted: false,
     edge: "A client-facing task board, and five members for less than Ruttl's five users",
-    summary: `The reference tool for feedback pinned to a page element, with a Kanban board that turns each pin into a task. ${bugherd.plans.standard.name} is ${formatPrice(bugherd.plans.standard)} a month (${yearly(bugherd.plans.standard)} billed yearly) for ${bugherd.plans.standard.seats} members, then ${formatPrice(bugherd.otherPrices.extraSeat)} per extra member. Client users are unlimited on every plan.`,
+    summary: `The reference tool for feedback pinned to a page element, with a Kanban board that turns each pin into a task. ${bugherd.plans.standard.name} is ${formatPrice(bugherd.plans.standard)} a month (${formatBilledYearly(bugherd.plans.standard)} billed yearly) for ${bugherd.plans.standard.seats} members, then ${formatPrice(bugherd.otherPrices.extraSeat)} per extra member. Client users are unlimited on every plan.`,
     pros: [
       "Unlimited client users on every plan",
       "A Kanban board, with a client-facing view from Premium",
@@ -103,20 +91,14 @@ export const ruttlAlternatives: AlternativeTool[] = [
     competitorStillWins:
       "you review uploaded video, or one or two reviewers are enough.",
     verdict: "The calmest client experience on this list, priced for it.",
-    vsLink: { href: "/vs/bugherd", label: "FasterFixes vs BugHerd" },
   },
   {
-    id: "marker-io",
-    name: "Marker.io",
+    ...VENDOR_FACTS.markerIo,
     tag: "Best for Jira-heavy teams",
     bestFor:
       "Agencies managing many client websites who need complete bug reports in Jira, Linear or GitHub.",
-    startingPrice: `${formatPrice(markerIo.plans.starter)}/mo, ${markerIo.plans.starter.seats} seats`,
-    freePlan: { type: "no" },
-    trial: "15 days, no card",
-    selfHosted: false,
     edge: "Session replay, console logs and two-way tracker sync",
-    summary: `A mature bug reporting tool built around sending a complete issue to your tracker. Starter is ${formatPrice(markerIo.plans.starter)} a month (${yearly(markerIo.plans.starter)} billed yearly) for ${markerIo.plans.starter.seats} seats, with GitHub and Linear. Team, at ${formatPrice(markerIo.plans.team)} a month (${yearly(markerIo.plans.team)} billed yearly) for ${markerIo.plans.team.seats} seats, adds Jira, session replay, console logs and network requests.`,
+    summary: `A mature bug reporting tool built around sending a complete issue to your tracker. Starter is ${formatPrice(markerIo.plans.starter)} a month (${formatBilledYearly(markerIo.plans.starter)} billed yearly) for ${markerIo.plans.starter.seats} seats, with GitHub and Linear. Team, at ${formatPrice(markerIo.plans.team)} a month (${formatBilledYearly(markerIo.plans.team)} billed yearly) for ${markerIo.plans.team.seats} seats, adds Jira, session replay, console logs and network requests.`,
     pros: [
       "Unlimited reporters, with no account required",
       "Two-way sync with Jira, Linear, GitHub, GitLab, Asana and ClickUp",
@@ -132,18 +114,12 @@ export const ruttlAlternatives: AlternativeTool[] = [
     competitorStillWins: `your budget covers two reviewers: at ${formatPrice(ruttlPro)} a user, Ruttl stays under Marker.io's entry plan.`,
     verdict:
       "The strongest developer context among the commercial tools, at commercial prices.",
-    vsLink: { href: "/vs/marker-io", label: "FasterFixes vs Marker.io" },
   },
   {
-    id: "feedbucket",
-    name: "Feedbucket",
+    ...VENDOR_FACTS.feedbucket,
     tag: "Best for a simple client handoff",
     bestFor:
       "Agencies who want client feedback to land in whichever tracker each project uses, with little setup.",
-    startingPrice: `${formatPrice(feedbucket.plans.pro)}/mo, ${feedbucket.plans.pro.seats} members`,
-    freePlan: { type: "no" },
-    trial: "14 days, no card",
-    selfHosted: false,
     edge: "Jira, Linear and GitHub on every plan",
     summary: `A stripped-back feedback widget: a client clicks, comments, and the item appears in your tracker. Pro is ${formatPrice(feedbucket.plans.pro)} a month for ${feedbucket.plans.pro.seats} members, with unlimited projects and client reporters. Business, at ${formatPrice(feedbucket.plans.business)} a month for ${feedbucket.plans.business.seats} members, adds console logs.`,
     pros: [
@@ -163,17 +139,12 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "The shortest path from client comment to tracked issue, with the least configuration.",
   },
   {
-    id: "userback",
-    name: "Userback",
+    ...VENDOR_FACTS.userback,
     tag: "Best free plan for SaaS teams",
     bestFor:
       "SaaS product teams who want bug reports, session replay, NPS surveys and a feature portal in one place.",
-    startingPrice: `Free, then ${formatPrice(userback.plans.team)}/mo Team`,
-    freePlan: { type: "yes", note: "2 seats, 7-day history" },
-    trial: "Free plan instead",
-    selfHosted: false,
     edge: "A free plan with 2 projects, session replay and surveys",
-    summary: `A feedback platform for product teams: visual feedback, session replay, NPS surveys and a feature portal. Team is ${formatPrice(userback.plans.team)} a month (${yearly(userback.plans.team)} billed yearly) for ${userback.plans.team.seats} seats. Business, at ${formatPrice(userback.plans.business)} a month (${yearly(userback.plans.business)} billed yearly) for ${userback.plans.business.seats} seats, adds session replay, console logs, network requests and two-way Jira and ClickUp sync.`,
+    summary: `A feedback platform for product teams: visual feedback, session replay, NPS surveys and a feature portal. Team is ${formatPrice(userback.plans.team)} a month (${formatBilledYearly(userback.plans.team)} billed yearly) for ${userback.plans.team.seats} seats. Business, at ${formatPrice(userback.plans.business)} a month (${formatBilledYearly(userback.plans.business)} billed yearly) for ${userback.plans.business.seats} seats, adds session replay, console logs, network requests and two-way Jira and ClickUp sync.`,
     pros: [
       "A free plan for 2 seats and 2 projects, with no expiry",
       "Session replay, console logs and network requests on Business",
@@ -190,20 +161,14 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "you annotate PDFs and images, or want comments on a free project to stay readable past a week.",
     verdict:
       "The best free entry point here, with the developer tools one tier up.",
-    vsLink: { href: "/vs/userback", label: "FasterFixes vs Userback" },
   },
   {
-    id: "gleap",
-    name: "Gleap",
+    ...VENDOR_FACTS.gleap,
     tag: "Best for in-app support",
     bestFor:
       "SaaS teams who want bug reporting, live chat, an AI chatbot and a roadmap on one bill.",
-    startingPrice: `${formatPrice(gleap.plans.hobby)}/mo, ${gleap.plans.hobby.seats} seat`,
-    freePlan: { type: "no" },
-    trial: "7 days, card required",
-    selfHosted: false,
     edge: "In-app bug reports with console logs, live chat and mobile SDKs",
-    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${yearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat. Team is ${formatPrice(gleap.plans.team)} (${yearly(gleap.plans.team)} billed yearly) for unlimited seats and adds session replay and every integration. AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
+    summary: `Customer support and feedback in one widget: bug reports, live chat, the Kai AI chatbot, surveys and a roadmap. Hobby is ${formatPrice(gleap.plans.hobby)} a month (${formatBilledYearly(gleap.plans.hobby)} billed yearly) for ${gleap.plans.hobby.seats} seat. Team is ${formatPrice(gleap.plans.team)} (${formatBilledYearly(gleap.plans.team)} billed yearly) for unlimited seats and adds session replay and every integration. AI is billed apart, about ${formatPrice(gleap.otherPrices.aiConversation)} per conversation.`,
     pros: [
       "Session replay on bug reports, from Team",
       "iOS, Android, Flutter and React Native SDKs",
@@ -220,20 +185,14 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "you only need reviewers to annotate pages and designs, without a support desk around them.",
     verdict:
       "Excellent when support and bug reports belong in the same SaaS tool, heavy for website reviews.",
-    vsLink: { href: "/vs/gleap", label: "FasterFixes vs Gleap" },
   },
   {
-    id: "atarim",
-    name: "Atarim",
+    ...VENDOR_FACTS.atarim,
     tag: "Best for WordPress agencies",
     bestFor:
       "WordPress agencies who want AI design reviews and a flat price for the whole team.",
-    startingPrice: `Free, then ${formatPrice(atarim.plans.pro)}/mo Pro`,
-    freePlan: { type: "yes", note: "1 project, 200 AI credits" },
-    trial: "Free plan instead",
-    selfHosted: false,
     edge: "One flat plan for up to 100 seats",
-    summary: `A visual collaboration platform with an AI layer of specialist agents, built for WordPress agencies and now working on any URL. Pro is ${formatPrice(atarim.plans.pro)} a month, or ${yearly(atarim.plans.pro)} billed yearly, for up to ${atarim.plans.pro.projects.toLocaleString("en-US")} projects and ${atarim.plans.pro.seats} seats, with 5,000 AI credits a month. Extra credits cost ${formatPrice(atarim.otherPrices.aiCreditsPerThousand)} per 1,000.`,
+    summary: `A visual collaboration platform with an AI layer of specialist agents, built for WordPress agencies and now working on any URL. Pro is ${formatPrice(atarim.plans.pro)} a month, or ${formatBilledYearly(atarim.plans.pro)} billed yearly, for up to ${atarim.plans.pro.projects.toLocaleString("en-US")} projects and ${atarim.plans.pro.seats} seats, with 5,000 AI credits a month. Extra credits cost ${formatPrice(atarim.otherPrices.aiCreditsPerThousand)} per 1,000.`,
     pros: [
       "No per-seat math: one plan covers up to 100 seats",
       "AI agents review design, SEO and UX",
@@ -250,20 +209,14 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "your stack is not WordPress and a small team fits a per-user price you can predict.",
     verdict:
       "The right shape for a WordPress agency, a heavy one for a Next.js shop.",
-    vsLink: { href: "/vs/atarim", label: "FasterFixes vs Atarim" },
   },
   {
-    id: "usersnap",
-    name: "Usersnap",
+    ...VENDOR_FACTS.usersnap,
     tag: "Best for enterprise product teams",
     bestFor:
       "Enterprise product teams who run in-app surveys, user acceptance testing and stakeholder reviews.",
-    startingPrice: `${formatPublishedPrice(usersnap.plans.starter, "/mo")}, ${usersnap.plans.starter.seats} seats`,
-    freePlan: { type: "no" },
-    trial: "Free trial",
-    selfHosted: false,
     edge: "Console and network errors on every plan, unlimited seats from Growth",
-    summary: `An enterprise feedback platform with complete developer context from the entry plan. Starter is ${formatPrice(usersnap.plans.starter)} a month (${formatAmount(usersnap.plans.starter.billedYearlyAmount, "EUR")} billed yearly) for ${usersnap.plans.starter.seats} seats and ${usersnap.plans.starter.projects} projects. Growth, at ${formatPrice(usersnap.plans.growth)} a month (${formatAmount(usersnap.plans.growth.billedYearlyAmount, "EUR")} billed yearly), has unlimited seats and ${usersnap.plans.growth.projects} projects.`,
+    summary: `An enterprise feedback platform with complete developer context from the entry plan. Starter is ${formatPrice(usersnap.plans.starter)} a month (${formatBilledYearly(usersnap.plans.starter)} billed yearly) for ${usersnap.plans.starter.seats} seats and ${usersnap.plans.starter.projects} projects. Growth, at ${formatPrice(usersnap.plans.growth)} a month (${formatBilledYearly(usersnap.plans.growth)} billed yearly), has unlimited seats and ${usersnap.plans.growth.projects} projects.`,
     pros: [
       "Console and network errors captured on every plan",
       "Two-way sync with Jira, Azure DevOps, Asana and Linear",
@@ -280,7 +233,6 @@ export const ruttlAlternatives: AlternativeTool[] = [
       "you price in dollars, or need PDF, image and video review in the same tool.",
     verdict:
       "The most complete developer context per euro, if you work in euros.",
-    vsLink: { href: "/vs/usersnap", label: "FasterFixes vs Usersnap" },
   },
 ];
 

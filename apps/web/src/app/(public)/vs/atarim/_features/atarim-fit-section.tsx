@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { SectionBody } from "../../../features/_components/section-body";
-import { VsFitList } from "../../_features/vs-fit-list";
-import { VsSection } from "../../_features/vs-section";
+import { VsFitSection } from "../../_features/vs-fit-section";
 
 const atarimFitPoints = [
   "Whitelabel: your brand replaces Atarim's on the client dashboard. FasterFixes white-labels the widget only.",
@@ -21,30 +18,13 @@ const fasterFixesFitPoints = [
 
 export function AtarimFitSection() {
   return (
-    <VsSection
-      eyebrow="Fit"
-      title="Atarim or FasterFixes: which one to pick"
+    <VsFitSection
+      competitorName="Atarim"
       intro="Atarim suits agencies that run client reviews with AI agents, a branded portal and a WordPress plugin. FasterFixes suits developer teams that ship and fix client sites themselves."
-    >
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">Pick Atarim if</h3>
-          <VsFitList points={atarimFitPoints} className="mt-6" />
-        </div>
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick FasterFixes if
-          </h3>
-          <VsFitList points={fasterFixesFitPoints} className="mt-6" />
-        </div>
-      </div>
-      <SectionBody className="mt-12 max-w-2xl">
-        <p>
-          If neither fits, our{" "}
-          <Link href="/alternatives/atarim">Atarim alternatives</Link> page
-          compares nine tools on price, free plan and self-hosting.
-        </p>
-      </SectionBody>
-    </VsSection>
+      competitorPoints={atarimFitPoints}
+      fasterFixesPoints={fasterFixesFitPoints}
+      alternativesHref="/alternatives/atarim"
+      alternativesPage="compares nine tools on price, free plan and self-hosting."
+    />
   );
 }

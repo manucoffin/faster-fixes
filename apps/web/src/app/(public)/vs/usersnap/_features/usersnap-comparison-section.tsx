@@ -13,6 +13,11 @@ import {
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
 import {
+  LICENSE_ROWS,
+  SELF_HOSTED_ROW,
+  VIDEO_REVIEW_ROW,
+} from "../../_features/vs-comparison-rows";
+import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
 } from "../../_features/vs-narrated-recording";
@@ -43,21 +48,8 @@ const keyDifferences: VsPoint[] = [
 ];
 
 const rows: VsComparisonRow[] = [
-  {
-    label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary"],
-  },
-  {
-    label: "Public source code",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
-  {
-    label: "Self-hostable",
-    cells: [
-      { type: "yes", note: "Next.js, Postgres, Inngest, R2/S3" },
-      { type: "no", note: "Cloud-only" },
-    ],
-  },
+  ...LICENSE_ROWS,
+  SELF_HOSTED_ROW,
   {
     label: "Free plan",
     cells: [
@@ -132,13 +124,7 @@ const rows: VsComparisonRow[] = [
       },
     ],
   },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
-    ],
-  },
+  VIDEO_REVIEW_ROW,
   {
     label: "Bring your own AI agent (MCP)",
     cells: [

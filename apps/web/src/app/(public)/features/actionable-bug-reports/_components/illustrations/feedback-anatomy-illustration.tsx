@@ -60,12 +60,12 @@ const ARIA_LABEL =
 type FeedbackAnatomyIllustrationProps = {
   // The group whose callout stands out. With none, every callout reads at the
   // same weight, which is the no-JS state.
-  activeGroup?: ContextGroupKey | null;
-  className?: string;
+  activeGroup: ContextGroupKey | null;
+  className: string;
 };
 
 export function FeedbackAnatomyIllustration({
-  activeGroup = null,
+  activeGroup,
   className,
 }: FeedbackAnatomyIllustrationProps) {
   return (

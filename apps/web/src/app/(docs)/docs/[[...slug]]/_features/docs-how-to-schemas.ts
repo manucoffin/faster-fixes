@@ -1,10 +1,6 @@
-type DocHowTo = {
-  name: string;
-  description: string;
-  steps: { name: string; text: string }[];
-};
+import type { HowToSchemaProps } from "@/app/_components/seo/how-to-schema";
 
-export const docsHowToSchemas: Record<string, DocHowTo> = {
+export const docsHowToSchemas: Record<string, HowToSchemaProps> = {
   "integrations/github": {
     name: "Set up the Faster Fixes GitHub integration",
     description:

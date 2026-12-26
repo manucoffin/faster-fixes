@@ -163,3 +163,14 @@ export function BeamConnector() {
     </div>
   );
 }
+
+// The navigation bar of a mock website.
+export function SiteNavigation() {
+  return (
+    <div className="absolute inset-x-0 top-0 flex h-[11%] items-center gap-[4%] border-b border-zinc-800 px-[6%]">
+      <span className="h-[30%] w-[12%] rounded-[2px] bg-zinc-700" />
+      <span className="ml-auto h-[22%] w-[9%] rounded-[2px] bg-zinc-800" />
+      <span className="h-[22%] w-[9%] rounded-[2px] bg-zinc-800" />
+    </div>
+  );
+}

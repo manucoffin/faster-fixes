@@ -16,26 +16,6 @@ const DEMO_CONFIG: WidgetConfig = {
   branding: false,
 };
 
-function safeRead<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function safeWrite<T>(key: string, value: T): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Quota exceeded or storage disabled — silently drop the write
-  }
-}
-
 function generateId(): string {
   return `demo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -47,11 +27,20 @@ function generateId(): string {
  */
 export class LocalStorageFeedbackClient implements FeedbackClient {
   private readVisitorPins(): FeedbackItem[] {
-    return safeRead<FeedbackItem[]>(VISITOR_PINS_KEY, []);
+    try {
+      const raw = window.sessionStorage.getItem(VISITOR_PINS_KEY);
+      return raw ? (JSON.parse(raw) as FeedbackItem[]) : [];
+    } catch {
+      return [];
+    }
   }
 
   private writeVisitorPins(pins: FeedbackItem[]): void {
-    safeWrite(VISITOR_PINS_KEY, pins);
+    try {
+      window.sessionStorage.setItem(VISITOR_PINS_KEY, JSON.stringify(pins));
+    } catch {
+      // Quota exceeded or storage disabled — silently drop the write
+    }
   }
 
   async getConfig(): Promise<WidgetConfig> {

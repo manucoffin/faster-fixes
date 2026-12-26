@@ -1,53 +1,13 @@
-import type { Route } from "next";
+import type { ComparisonSlug } from "@/app/(public)/_components/comparison-links";
+import { comparisonLinks } from "@/app/(public)/_components/comparison-links";
 import Link from "next/link";
 
-type VsSlug =
-  | "atarim"
-  | "bugherd"
-  | "gleap"
-  | "marker-io"
-  | "markup-io"
-  | "ruttl"
-  | "userback"
-  | "usersnap";
-
-const allComparisons: { slug: VsSlug; label: string; href: Route }[] = [
-  {
-    slug: "bugherd",
-    label: "BugHerd alternative",
-    href: "/vs/bugherd" as Route,
-  },
-  {
-    slug: "marker-io",
-    label: "Marker.io alternative",
-    href: "/vs/marker-io" as Route,
-  },
-  {
-    slug: "usersnap",
-    label: "Usersnap alternative",
-    href: "/vs/usersnap" as Route,
-  },
-  {
-    slug: "userback",
-    label: "Userback alternative",
-    href: "/vs/userback" as Route,
-  },
-  { slug: "atarim", label: "Atarim alternative", href: "/vs/atarim" as Route },
-  { slug: "gleap", label: "Gleap alternative", href: "/vs/gleap" as Route },
-  { slug: "ruttl", label: "Ruttl alternative", href: "/vs/ruttl" as Route },
-  {
-    slug: "markup-io",
-    label: "Markup.io alternative",
-    href: "/vs/markup-io" as Route,
-  },
-];
-
 type VsCrossLinksProps = {
-  currentSlug: VsSlug;
+  currentSlug: ComparisonSlug;
 };
 
 export function VsCrossLinks({ currentSlug }: VsCrossLinksProps) {
-  const others = allComparisons.filter((c) => c.slug !== currentSlug);
+  const others = comparisonLinks.filter((c) => c.slug !== currentSlug);
 
   return (
     <section className="w-full border-t py-16 md:py-20">
@@ -66,7 +26,7 @@ export function VsCrossLinks({ currentSlug }: VsCrossLinksProps) {
                   href={item.href}
                   className="text-foreground underline underline-offset-4 hover:no-underline"
                 >
-                  {item.label}
+                  {item.text}
                 </Link>
                 {i < others.length - 1 && (
                   <span className="text-muted-foreground" aria-hidden>

@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { SectionBody } from "../../../features/_components/section-body";
-import { VsFitList } from "../../_features/vs-fit-list";
-import { VsSection } from "../../_features/vs-section";
+import { VsFitSection } from "../../_features/vs-fit-section";
 
 const ruttlFitPoints = [
   "Most of your review happens on designs, not live pages: images, PDFs and video frames in one place.",
@@ -21,30 +18,13 @@ const fasterFixesFitPoints = [
 
 export function RuttlFitSection() {
   return (
-    <VsSection
-      eyebrow="Fit"
-      title="Ruttl or FasterFixes: which one to pick"
+    <VsFitSection
+      competitorName="Ruttl"
       intro="Ruttl suits design-led teams that review screens, PDFs and video in one board. FasterFixes suits developer teams that fix client sites themselves and want each report to arrive ready to act on."
-    >
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">Pick Ruttl if</h3>
-          <VsFitList points={ruttlFitPoints} className="mt-6" />
-        </div>
-        <div>
-          <h3 className="text-xl font-medium tracking-tight">
-            Pick FasterFixes if
-          </h3>
-          <VsFitList points={fasterFixesFitPoints} className="mt-6" />
-        </div>
-      </div>
-      <SectionBody className="mt-12 max-w-2xl">
-        <p>
-          If neither fits, our{" "}
-          <Link href="/alternatives/ruttl">Ruttl alternatives</Link> page
-          compares eight tools on price, free plan and self-hosting.
-        </p>
-      </SectionBody>
-    </VsSection>
+      competitorPoints={ruttlFitPoints}
+      fasterFixesPoints={fasterFixesFitPoints}
+      alternativesHref="/alternatives/ruttl"
+      alternativesPage="compares eight tools on price, free plan and self-hosting."
+    />
   );
 }

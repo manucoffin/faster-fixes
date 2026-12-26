@@ -6,7 +6,6 @@ import {
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import { formatPublishedPrice } from "@/app/(public)/_helpers/format-competitor-price";
 import Link from "next/link";
-import { VsActions } from "../../_features/vs-actions";
 import { VsHero } from "../../_features/vs-hero";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -35,12 +34,6 @@ export function UsersnapHero() {
           {formatPublishedPrice(starter, "/month")} for {starter.seats} seats
           and {starter.projects} projects.
         </>
-      }
-      actions={
-        <VsActions
-          signupLabel="Start for free"
-          githubLabel="View source on GitHub"
-        />
       }
     />
   );

@@ -80,9 +80,7 @@ function ChoiceGroup({
               htmlFor={id}
               className="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-colors hover:bg-accent/50 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 dark:has-data-[state=checked]:bg-primary/10"
             >
-              {name === "framework" && Icon && (
-                <Icon className="size-4 shrink-0" />
-              )}
+              {Icon && <Icon className="size-4 shrink-0" />}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               <RadioGroupItem id={id} value={option.value} />
             </label>

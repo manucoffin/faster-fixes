@@ -4,7 +4,7 @@ import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/softwa
 import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
-import { LinearBreadcrumb } from "./_features/linear-breadcrumb";
+import { IntegrationBreadcrumb } from "../_components/integration-breadcrumb";
 import { LinearCapabilitiesSection } from "./_features/linear-capabilities-section";
 import { LinearCtaSection } from "./_features/linear-cta-section";
 import { LinearHero } from "./_features/linear-hero";
@@ -50,7 +50,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div>
-      <LinearBreadcrumb />
+      <div className="mx-auto px-4 pt-4">
+        <IntegrationBreadcrumb label="Linear" />
+      </div>
       <LinearHero />
       <LinearCapabilitiesSection />
       <LinearHowItWorksSection />

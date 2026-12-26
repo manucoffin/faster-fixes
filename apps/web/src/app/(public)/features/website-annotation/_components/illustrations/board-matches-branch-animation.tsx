@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { AgentStep } from "../../../../(home)/_features/context/context-illustrations";
 import { TerminalFrame } from "../../../../(home)/_features/how-it-works/flow-animations";
 
 const CYCLE = 12;
@@ -145,28 +145,6 @@ ${cardKeyframes()}
 }
 `;
 
-type AgentStepProps = {
-  line: number;
-  head: ReactNode;
-  children: ReactNode;
-};
-
-// A tool call in Claude Code's `⏺` / `⎿` layout.
-function AgentStep({ line, head, children }: AgentStepProps) {
-  return (
-    <div className={`wa-mcp-line-${line} flex min-w-0 flex-col gap-0.5`}>
-      <div className="flex min-w-0 gap-2">
-        <span className="shrink-0 text-emerald-400">⏺</span>
-        <span className="min-w-0 text-zinc-200">{head}</span>
-      </div>
-      <div className="flex min-w-0 gap-2 pl-4">
-        <span className="shrink-0 text-zinc-600">⎿</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
-      </div>
-    </div>
-  );
-}
-
 type McpCallProps = {
   tool: string;
   args: string;
@@ -194,7 +172,8 @@ function AgentTerminal() {
       </div>
 
       <AgentStep
-        line={1}
+        className="wa-mcp-line-1"
+        compact
         head={<McpCall tool="list_feedbacks" args={`(status: "new")`} />}
       >
         <span className="truncate text-zinc-400">
@@ -203,7 +182,8 @@ function AgentTerminal() {
       </AgentStep>
 
       <AgentStep
-        line={2}
+        className="wa-mcp-line-2"
+        compact
         head={
           <McpCall
             tool="update_feedback_status"
@@ -215,7 +195,8 @@ function AgentTerminal() {
       </AgentStep>
 
       <AgentStep
-        line={3}
+        className="wa-mcp-line-3"
+        compact
         head={
           <>
             <span className="font-semibold">Edit</span>
@@ -234,7 +215,8 @@ function AgentTerminal() {
       </AgentStep>
 
       <AgentStep
-        line={4}
+        className="wa-mcp-line-4"
+        compact
         head={
           <McpCall
             tool="update_feedback_status"

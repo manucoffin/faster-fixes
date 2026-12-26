@@ -1,10 +1,6 @@
 import { APP_URL } from "@/app/_constants/app";
 import { SITE_NAME } from "@/app/_constants/seo";
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
-import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
-import { FaqSchema } from "@/app/_components/seo/faq-schema";
-import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
-import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { COMPETITOR_PRICES } from "../../_helpers/competitor-prices";
@@ -21,6 +17,7 @@ import { UserbackPricingSection } from "./_features/userback-pricing-section";
 import { UserbackWhatIsSection } from "./_features/userback-what-is-section";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
+import { VsPageSchemas } from "../_features/vs-page-schemas";
 
 const pageUrl = `${APP_URL}/vs/userback`;
 const title = `Userback vs ${SITE_NAME}: pricing, self-hosting, MCP`;
@@ -72,23 +69,15 @@ export default function Page() {
       <UserbackCtaSection />
       <VsCrossLinks currentSlug="userback" />
 
-      <SoftwareApplicationSchema />
-
-      <WebPageSchema
+      <VsPageSchemas
+        competitorName="Userback"
         title={title}
         description={description}
         url={pageUrl}
         datePublished={datePublished}
         dateModified={dateModified}
-        aboutId={`${APP_URL}#software`}
+        faqs={userbackFaqs}
       />
-      <BreadcrumbSchema
-        items={[
-          { name: "Home", url: APP_URL },
-          { name: "Userback alternative", url: pageUrl },
-        ]}
-      />
-      <FaqSchema faqs={userbackFaqs} />
     </div>
   );
 }

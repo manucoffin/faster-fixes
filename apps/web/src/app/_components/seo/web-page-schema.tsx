@@ -1,12 +1,12 @@
 import type { WebPage, WithContext } from "schema-dts";
+import { JsonLd } from "./json-ld";
 
 type WebPageSchemaProps = {
   title: string;
   description: string;
   url: string;
-  language?: string;
-  datePublished?: string | null;
-  dateModified?: string | null;
+  datePublished?: string;
+  dateModified?: string;
   /** Schema.org @id of the entity the page is about (e.g. SoftwareApplication). */
   aboutId?: string;
 };
@@ -15,7 +15,6 @@ export function WebPageSchema({
   title,
   description,
   url,
-  language = "en-US",
   datePublished,
   dateModified,
   aboutId,
@@ -27,7 +26,7 @@ export function WebPageSchema({
     name: title,
     description,
     url,
-    inLanguage: language,
+    inLanguage: "en-US",
     ...(datePublished && { datePublished }),
     ...(dateModified && { dateModified }),
     ...(aboutId && {
@@ -39,10 +38,5 @@ export function WebPageSchema({
     },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <JsonLd data={jsonLd} />;
 }

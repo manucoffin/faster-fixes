@@ -1,4 +1,3 @@
-import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionBody } from "../../_components/section-body";
@@ -62,10 +61,8 @@ const contextGroups: ContextGroup[] = [
       <>
         Your site can attach its own context: a user ID, a tenant, a release
         version, a feature flag.{" "}
-        <Link href={"/docs/widget/custom-metadata" as Route}>
-          Custom metadata
-        </Link>{" "}
-        shows how.
+        <Link href="/docs/widget/custom-metadata">Custom metadata</Link> shows
+        how.
       </>
     ),
   },

@@ -4,17 +4,13 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
-import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
-import { FaqSchema } from "@/app/_components/seo/faq-schema";
-import { HowToSchema } from "@/app/_components/seo/how-to-schema";
-import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
-import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
-import { formatAmount } from "@/app/(public)/_helpers/format-competitor-price";
+import { formatBilledYearly } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Metadata } from "next";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
+import { VsPageSchemas } from "../_features/vs-page-schemas";
 import { GleapComparisonSection } from "./_features/gleap-comparison-section";
 import { GleapCtaSection } from "./_features/gleap-cta-section";
 import { gleapFaqs } from "./_features/gleap-faqs";
@@ -34,7 +30,7 @@ const { hobby } = COMPETITOR_PRICES.gleap.plans;
 
 const pageUrl = `${APP_URL}/vs/gleap`;
 const title = "Gleap vs FasterFixes: pricing, features and fit";
-const description = `Gleap vs FasterFixes on pricing, self-hosting and feedback workflow. Gleap from ${formatAmount(hobby.billedYearlyAmount, hobby.currency)}/mo. FasterFixes $0 self-hosted or $${proPrice}/mo flat for ${proPlan.seats} members.`;
+const description = `Gleap vs FasterFixes on pricing, self-hosting and feedback workflow. Gleap from ${formatBilledYearly(hobby)}/mo. FasterFixes $0 self-hosted or $${proPrice}/mo flat for ${proPlan.seats} members.`;
 const datePublished = "2026-05-03T00:00:00.000Z";
 const dateModified = "2026-12-10T00:00:00.000Z";
 
@@ -80,31 +76,18 @@ export default function Page() {
       <GleapCtaSection />
       <VsCrossLinks currentSlug="gleap" />
 
-      <SoftwareApplicationSchema />
-
-      <WebPageSchema
+      <VsPageSchemas
+        competitorName="Gleap"
+        breadcrumbLabel="Gleap vs FasterFixes"
         title={title}
         description={description}
         url={pageUrl}
         datePublished={datePublished}
         dateModified={dateModified}
-        aboutId={`${APP_URL}#software`}
+        migrationSteps={migrationSteps}
+        migrationDescription="Move website bug reporting from Gleap to FasterFixes in four steps."
+        faqs={gleapFaqs}
       />
-      <BreadcrumbSchema
-        items={[
-          { name: "Home", url: APP_URL },
-          { name: "Gleap vs FasterFixes", url: pageUrl },
-        ]}
-      />
-      <HowToSchema
-        name="How to switch from Gleap to FasterFixes"
-        description="Move website bug reporting from Gleap to FasterFixes in four steps."
-        steps={migrationSteps.map((step) => ({
-          name: step.label,
-          text: step.body,
-        }))}
-      />
-      <FaqSchema faqs={gleapFaqs} />
     </div>
   );
 }

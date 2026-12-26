@@ -1,5 +1,5 @@
-import type { Route } from "next";
 import Link from "next/link";
+import { NumberedSteps } from "../../_components/numbered-steps";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
 import { NarratedStepsAnimation } from "../_components/illustrations/narrated-steps-animation";
@@ -27,27 +27,12 @@ export function NarratedRecordingHowItWorks() {
 
         <div className="mt-12 grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-16">
           <SectionBody>
-            <ol className="flex flex-col gap-6">
-              {steps.map((step, index) => (
-                <li key={step.title} className="flex gap-4">
-                  <span
-                    aria-hidden
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-sm text-foreground"
-                  >
-                    {index + 1}
-                  </span>
-                  <p>
-                    <span className="text-foreground">{step.title}</span>{" "}
-                    {step.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <NumberedSteps steps={steps} />
             <p className="border-t pt-5 text-base">
               Narrated Recordings are offered in desktop browsers over HTTPS. On
               phones and tablets the control is hidden, and reviewers still
               click an element and comment. The{" "}
-              <Link href={"/docs/widget/narrated-recording" as Route}>
+              <Link href="/docs/widget/narrated-recording">
                 narrated Recording docs
               </Link>{" "}
               cover the details.

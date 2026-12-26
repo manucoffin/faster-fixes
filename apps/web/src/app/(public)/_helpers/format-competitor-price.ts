@@ -18,6 +18,14 @@ export function formatPrice(price: Price): string {
   return `${amount}–${formatAmount(price.maxAmount, price.currency)}`;
 }
 
+/** The per-month rate billed yearly, in the plan's own currency: "€99". */
+export function formatBilledYearly(plan: {
+  readonly billedYearlyAmount: number;
+  readonly currency: Currency;
+}): string {
+  return formatAmount(plan.billedYearlyAmount, plan.currency);
+}
+
 /** The exact USD value of an amount, at the fixed `EXCHANGE_RATE`. */
 export function toUsd(amount: number, currency: Currency): number {
   return currency === "USD" ? amount : amount * EXCHANGE_RATE.rate;

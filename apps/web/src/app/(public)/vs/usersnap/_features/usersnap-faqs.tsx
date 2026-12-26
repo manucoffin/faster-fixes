@@ -5,12 +5,11 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { VsFaqAnswer, type VsFaqItem } from "../../_features/vs-faq-section";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
@@ -19,19 +18,7 @@ const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 
 const { starter, growth, professional, premium } =
   COMPETITOR_PRICES.usersnap.plans;
-const starterYearly = formatAmount(
-  starter.billedYearlyAmount,
-  starter.currency,
-);
-
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return <Link href={href}>{children}</Link>;
-}
+const starterYearly = formatBilledYearly(starter);
 
 // The /alternatives/usersnap FAQ answers the "which tool" questions: the two
 // FAQs share no question.
@@ -51,18 +38,11 @@ export const usersnapFaqs: VsFaqItem[] = [
   {
     question: "Is FasterFixes an open-source alternative to Usersnap?",
     answer: `Yes. The dashboard is licensed under AGPL-3.0 and the widget under MIT, and self-hosting costs $0 for any team size, on Next.js, Postgres, Inngest, and R2 or S3-compatible storage. Hosted plans run from $0 to $${agencyPrice} a month. Usersnap is proprietary and cloud-only.`,
-    content: (
-      <VsFaqAnswer>
-        Yes. The dashboard is licensed under AGPL-3.0 and the widget under MIT,
-        and self-hosting costs $0 for any team size, on Next.js, Postgres,
-        Inngest, and R2 or S3-compatible storage. Hosted plans run from $0 to $
-        {agencyPrice} a month. Usersnap is proprietary and cloud-only. See the{" "}
-        <DocLink href={"/docs/self-hosting" as Route}>
-          self-hosting guide
-        </DocLink>
-        .
-      </VsFaqAnswer>
-    ),
+    link: {
+      lead: "See the",
+      href: "/docs/self-hosting" as Route,
+      label: "self-hosting guide",
+    },
   },
   {
     question: "What does Usersnap do that FasterFixes does not?",
@@ -77,13 +57,11 @@ export const usersnapFaqs: VsFaqItem[] = [
         Not with FasterFixes. A reviewer clicks the widget on your site and
         writes a comment, with nothing to sign up for or install. You add the
         widget with one{" "}
-        <DocLink href={"/docs/widget/install/script-embed" as Route}>
-          script tag
-        </DocLink>{" "}
-        on any site, or with packages for{" "}
-        <DocLink href={"/docs/widget/install/react" as Route}>React</DocLink>,
-        Vue, Angular and Svelte. Usersnap loads from a JavaScript snippet or its
-        browser extension, which also covers sites you cannot edit.
+        <Link href="/docs/widget/install/script-embed">script tag</Link> on any
+        site, or with packages for{" "}
+        <Link href="/docs/widget/install/react">React</Link>, Vue, Angular and
+        Svelte. Usersnap loads from a JavaScript snippet or its browser
+        extension, which also covers sites you cannot edit.
       </VsFaqAnswer>
     ),
   },
@@ -91,16 +69,11 @@ export const usersnapFaqs: VsFaqItem[] = [
     question: "Can Claude Code or Cursor read and fix the feedback?",
     answer:
       "Yes. With @fasterfixes/mcp, Claude Code, Cursor or Codex list open feedback, read its context (URL, DOM selector, React component path, console and network logs), fix the code and set the Status. Usersnap ships an MCP server on every plan too, but it searches feedback and manages opportunities: it cannot edit a feedback item.",
-    content: (
-      <VsFaqAnswer>
-        Yes. With @fasterfixes/mcp, Claude Code, Cursor or Codex list open
-        feedback, read its context (URL, DOM selector, React component path,
-        console and network logs), fix the code and set the Status. Usersnap
-        ships an MCP server on every plan too, but it searches feedback and
-        manages opportunities: it cannot edit a feedback item. See{" "}
-        <DocLink href={"/docs/mcp/setup" as Route}>MCP setup</DocLink>.
-      </VsFaqAnswer>
-    ),
+    link: {
+      lead: "See",
+      href: "/docs/mcp/setup" as Route,
+      label: "MCP setup",
+    },
   },
   {
     question: "Can I import my Usersnap feedback into FasterFixes?",
@@ -108,12 +81,10 @@ export const usersnapFaqs: VsFaqItem[] = [
     content: (
       <VsFaqAnswer>
         Yes, with your coding agent. Give it a CSV or JSON export and the{" "}
-        <DocLink href={"/docs/mcp/tools" as Route}>
-          create_feedbacks tool
-        </DocLink>{" "}
-        of the MCP server, which imports up to 100 items per call and keeps
-        their original dates. Imported items count against your plan: the hosted
-        Free plan stops at {freePlan.feedbacks}. There is no one-click import.
+        <Link href="/docs/mcp/tools">create_feedbacks tool</Link> of the MCP
+        server, which imports up to 100 items per call and keeps their original
+        dates. Imported items count against your plan: the hosted Free plan
+        stops at {freePlan.feedbacks}. There is no one-click import.
       </VsFaqAnswer>
     ),
   },

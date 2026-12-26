@@ -38,7 +38,7 @@ export default function Page() {
         </div>
       </section>
 
-      <FeaturesCta />
+      <FeaturesCta title="Start collecting client feedback" />
 
       <BreadcrumbSchema
         items={[
