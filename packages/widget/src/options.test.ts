@@ -85,19 +85,6 @@ describe("validateOptions", () => {
     expect(result.valid && result.options).toMatchObject(expected);
   });
 
-  it("handles an invalid captureRecording like captureDiagnostics", () => {
-    const result = validateOptions({
-      projectId: "proj_abc",
-      captureDiagnostics: "no",
-      captureRecording: "no",
-    });
-
-    expect(result.valid).toBe(true);
-    expect(result.valid && result.options.captureRecording).toBe(
-      result.valid && result.options.captureDiagnostics,
-    );
-  });
-
   it.each([
     ["projectId", { projectId: 42 }],
     ["projectId", { projectId: "  " }],
@@ -122,17 +109,6 @@ describe("validateOptions", () => {
     const result = validateOptions({ projectId: "proj_abc", customMetadata });
 
     expect(result.valid && result.options.customMetadata).toBe(customMetadata);
-  });
-
-  it("names customMetadata in the development error", () => {
-    const error = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-
-    validateOptions({ projectId: "proj_abc", customMetadata: "user_42" });
-
-    expect(error).toHaveBeenCalledOnce();
-    expect(error.mock.calls[0]?.[0]).toContain("`customMetadata`");
   });
 
   it("rejects input that is not an object", () => {

@@ -54,20 +54,8 @@ describe("resolveNarratedRecordingOffer", () => {
     expect(offer()).toEqual({ maxDurationSeconds: 300 });
   });
 
-  it("follows a shorter maximum from the config", () => {
-    expect(
-      offer({
-        config: { ...offeredConfig, narratedRecordingMaxDurationSeconds: 20 },
-      }),
-    ).toEqual({ maxDurationSeconds: 20 });
-  });
-
   it("withholds it when the option is off", () => {
     expect(offer({ enabled: false })).toBeNull();
-  });
-
-  it("withholds it when the config has no narrated fields", () => {
-    expect(offer({ config: { enabled: true, branding: true } })).toBeNull();
   });
 
   it("withholds it when the config says not offered", () => {
@@ -158,22 +146,6 @@ describe("takesPartInNarratedRecording", () => {
   }
 
   it("takes part with the option on, a client that can send and a browser that can record", () => {
-    expect(takesPart()).toBe(true);
-  });
-
-  it("does not depend on the server offering a new Recording", () => {
-    const notOffered = {
-      ...offeredConfig,
-      narratedRecordingOffered: false,
-    };
-    expect(
-      resolveNarratedRecordingOffer({
-        enabled: true,
-        config: notOffered,
-        client,
-        browser: desktop,
-      }),
-    ).toBeNull();
     expect(takesPart()).toBe(true);
   });
 

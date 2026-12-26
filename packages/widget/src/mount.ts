@@ -45,7 +45,7 @@ import type {
   RecordingFile,
 } from "./recorder/contract.js";
 import { uploadRecording } from "./recording-upload.js";
-import { getPositionStyle } from "./position.js";
+import { POSITION_STYLES } from "./position.js";
 import { captureViewportScreenshot } from "./screenshot.js";
 import { settleScreenshot } from "./screenshot-fallback.js";
 import {
@@ -121,7 +121,7 @@ function stackAlignment(position: WidgetPosition) {
 
 // The stack hugs the screen edge it is anchored to, and grows away from it.
 function applyStackLayout(stack: HTMLElement, position: WidgetPosition) {
-  Object.assign(stack.style, getPositionStyle(position));
+  Object.assign(stack.style, POSITION_STYLES[position]);
   stack.style.flexDirection = position.includes("right")
     ? "row-reverse"
     : "row";

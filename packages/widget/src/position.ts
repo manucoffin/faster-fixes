@@ -10,7 +10,7 @@ export type PositionStyle = {
 
 const EDGE_OFFSET = "20px";
 
-const POSITION_STYLES: Record<WidgetPosition, PositionStyle> = {
+export const POSITION_STYLES: Record<WidgetPosition, PositionStyle> = {
   "bottom-right": { bottom: EDGE_OFFSET, right: EDGE_OFFSET },
   "bottom-left": { bottom: EDGE_OFFSET, left: EDGE_OFFSET },
   "top-right": { top: EDGE_OFFSET, right: EDGE_OFFSET },
@@ -26,7 +26,3 @@ const POSITION_STYLES: Record<WidgetPosition, PositionStyle> = {
     transform: "translateY(-50%)",
   },
 };
-
-export function getPositionStyle(position: WidgetPosition) {
-  return { ...POSITION_STYLES[position] };
-}
