@@ -30,6 +30,25 @@ export const SubscriptionStatusBanner = () => {
         return <></>;
       }
 
+      // First: a refused payment matters more than a trial or a cancellation.
+      if (subscription.status === SubscriptionStatus.PastDue) {
+        return (
+          <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4">
+            <div className="flex w-full flex-col items-center justify-between gap-4 md:flex-row">
+              <div>
+                <p className="font-semibold">Payment failed</p>
+                <p className="text-sm opacity-90">
+                  The last payment for your subscription did not go through.
+                  Update your payment method to keep your plan.
+                </p>
+              </div>
+
+              <ManageSubscriptionButton variant="outline" />
+            </div>
+          </div>
+        );
+      }
+
       if (subscription.cancelAtPeriodEnd) {
         const canceledAt = new Date(subscription.periodEnd ?? "");
         const formattedDate = formatDate(canceledAt);

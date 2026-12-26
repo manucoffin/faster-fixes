@@ -72,3 +72,32 @@ describe("resolveOrganizationPlan, webhooks", () => {
     expect(plan.limits.webhooks).toBe(true);
   });
 });
+
+describe("resolveOrganizationPlan, failed payment", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the paid Plan while a payment is past due", async () => {
+    const plan = await resolve({
+      plan: SubscriptionPlanName.Pro,
+      status: SubscriptionStatus.PastDue,
+    });
+    expect(plan.planName).toBe(SubscriptionPlanName.Pro);
+    expect(plan.isFreePlan).toBe(false);
+    expect(plan.status).toBe(SubscriptionStatus.PastDue);
+  });
+
+  it("falls back to the free Plan once the Subscription is unpaid", async () => {
+    const plan = await resolve({
+      plan: SubscriptionPlanName.Pro,
+      status: SubscriptionStatus.Unpaid,
+    });
+    expect(plan.planName).toBe(SubscriptionPlanName.Free);
+    expect(plan.isFreePlan).toBe(true);
+  });
+});
