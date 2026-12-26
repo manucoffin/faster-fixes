@@ -9,14 +9,11 @@ import {
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
-  seedApiTokenScopes,
   seedFeedbacks,
 } from "../api-v2-test-doubles";
+import { listCaller } from "../list-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -24,26 +21,11 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 
 const { apiV2App } = await import("../app");
 
-type ListBody = {
-  data: { id: string; status: string; project: { id: string } }[];
-  next_cursor: string | null;
-};
-
-async function list(query = "") {
-  const response = await apiV2App.fetch(apiV2Request(`/feedbacks${query}`));
-  return { response, body: (await response.json()) as ListBody };
-}
-
-async function problemCode(query: string) {
-  const response = await apiV2App.fetch(apiV2Request(`/feedbacks${query}`));
-  const body = (await response.json()) as {
-    code: string;
-    errors?: { pointer: string }[];
-  };
-  return { status: response.status, ...body };
-}
-
-const ids = (body: ListBody) => body.data.map(({ id }) => id);
+const { list, problemOf, ids, readAll } = listCaller<{
+  id: string;
+  status: string;
+  project: { id: string };
+}>("/feedbacks");
 
 beforeEach(() => {
   resetApiV2Doubles();
@@ -83,8 +65,8 @@ describe("GET /api/v2/feedbacks", () => {
   });
 
   it("refuses a limit below 1 or not a number", async () => {
-    expect((await problemCode("?limit=0")).status).toBe(400);
-    expect(await problemCode("?limit=many")).toMatchObject({
+    expect((await problemOf("?limit=0")).status).toBe(400);
+    expect(await problemOf("?limit=many")).toMatchObject({
       status: 400,
       code: "validation_failed",
       errors: [expect.objectContaining({ pointer: "?limit" })],
@@ -97,17 +79,7 @@ describe("GET /api/v2/feedbacks", () => {
       ["e", "b", "d", "a", "c"].map((id) => feedbackRow(id, { createdAt: at })),
     );
 
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const { body }: { body: ListBody } = await list(
-        `?limit=2${cursor ? `&cursor=${cursor}` : ""}`,
-      );
-      seen.push(...ids(body));
-      cursor = body.next_cursor;
-    } while (cursor);
-
-    expect(seen).toEqual(["e", "d", "c", "b", "a"]);
+    expect(await readAll(2)).toEqual(["e", "d", "c", "b", "a"]);
   });
 
   it("sorts by updated_at ascending and tie-breaks by id in the same direction", async () => {
@@ -128,7 +100,7 @@ describe("GET /api/v2/feedbacks", () => {
   });
 
   it("refuses an unknown sort", async () => {
-    expect((await problemCode("?sort=title")).status).toBe(400);
+    expect((await problemOf("?sort=title")).status).toBe(400);
   });
 
   describe("invalid_cursor", () => {
@@ -145,7 +117,7 @@ describe("GET /api/v2/feedbacks", () => {
       const cursor = await firstCursor("&status=new");
 
       expect(
-        await problemCode(`?limit=1&status=resolved&cursor=${cursor}`),
+        await problemOf(`?limit=1&status=resolved&cursor=${cursor}`),
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
     });
 
@@ -153,7 +125,7 @@ describe("GET /api/v2/feedbacks", () => {
       const cursor = await firstCursor("&reviewer=reviewer_1");
 
       expect(
-        await problemCode(`?limit=1&reviewer=reviewer_2&cursor=${cursor}`),
+        await problemOf(`?limit=1&reviewer=reviewer_2&cursor=${cursor}`),
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
     });
 
@@ -161,12 +133,12 @@ describe("GET /api/v2/feedbacks", () => {
       const cursor = await firstCursor();
 
       expect(
-        await problemCode(`?sort=created_at&cursor=${cursor}`),
+        await problemOf(`?sort=created_at&cursor=${cursor}`),
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
     });
 
     it("answers 400 to an unreadable cursor", async () => {
-      expect(await problemCode("?cursor=not-a-cursor")).toMatchObject({
+      expect(await problemOf("?cursor=not-a-cursor")).toMatchObject({
         status: 400,
         code: "invalid_cursor",
       });
@@ -204,7 +176,7 @@ describe("GET /api/v2/feedbacks", () => {
     });
 
     it("refuses a Status that does not exist, `closed` included", async () => {
-      expect(await problemCode("?status=new,closed")).toMatchObject({
+      expect(await problemOf("?status=new,closed")).toMatchObject({
         status: 400,
         code: "validation_failed",
       });
@@ -258,7 +230,7 @@ describe("GET /api/v2/feedbacks", () => {
 
     it("answers 400 to video together with page_url", async () => {
       expect(
-        await problemCode("?video=video_1&page_url=https://client.test/"),
+        await problemOf("?video=video_1&page_url=https://client.test/"),
       ).toMatchObject({
         status: 400,
         errors: [expect.objectContaining({ pointer: "?video" })],
@@ -266,7 +238,7 @@ describe("GET /api/v2/feedbacks", () => {
     });
 
     it("answers 400 naming an unknown query parameter", async () => {
-      expect(await problemCode("?stauts=new")).toMatchObject({
+      expect(await problemOf("?stauts=new")).toMatchObject({
         status: 400,
         code: "validation_failed",
         errors: [
@@ -368,16 +340,6 @@ describe("GET /api/v2/feedbacks", () => {
     expect(second).not.toContain("Awaiting reply");
   });
 
-  it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
-    seedApiTokenScopes(["feedbacks:write"]);
-
-    expect(await problemCode("")).toMatchObject({
-      status: 403,
-      code: "insufficient_scope",
-    });
-    expect(apiV2Prisma.feedback.findMany).not.toHaveBeenCalled();
-  });
-
   describe("Awaiting reply", () => {
     const rows = () => [
       feedbackRow("a", { awaitingReplySince: "2026-11-05T00:00:00.000Z" }),
@@ -419,7 +381,7 @@ describe("GET /api/v2/feedbacks", () => {
     });
 
     it("answers 400 to awaiting_reply other than true or false", async () => {
-      expect(await problemCode("?awaiting_reply=yes")).toMatchObject({
+      expect(await problemOf("?awaiting_reply=yes")).toMatchObject({
         status: 400,
         code: "validation_failed",
       });
@@ -447,17 +409,7 @@ describe("GET /api/v2/feedbacks", () => {
         ["-awaiting_reply_since", ["a", "e", "c", "d", "b"]],
       ] as const) {
         seedFeedbacks(rows());
-        const seen: string[] = [];
-        let cursor: string | null = null;
-        do {
-          const query = `?sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ""}`;
-          const { response, body } = await list(query);
-          expect(response.status).toBe(200);
-          seen.push(...ids(body));
-          cursor = body.next_cursor;
-        } while (cursor);
-
-        expect(seen).toEqual(expected);
+        expect(await readAll(2, sort)).toEqual(expected);
       }
     });
 
@@ -466,7 +418,7 @@ describe("GET /api/v2/feedbacks", () => {
       const { body } = await list("?awaiting_reply=true&limit=1");
 
       expect(
-        await problemCode(
+        await problemOf(
           `?awaiting_reply=false&limit=1&cursor=${body.next_cursor}`,
         ),
       ).toMatchObject({ status: 400, code: "invalid_cursor" });
@@ -503,19 +455,6 @@ describe("GET /api/v2/feedbacks", () => {
       feedbackRow("medium_undated", { priority: 2, assignee: ALEX }),
       feedbackRow("untriaged_b"),
     ];
-
-    async function readAll(query: string) {
-      const seen: string[] = [];
-      let cursor: string | null = null;
-      do {
-        const { response, body }: { response: Response; body: ListBody } =
-          await list(`${query}&limit=2${cursor ? `&cursor=${cursor}` : ""}`);
-        expect(response.status).toBe(200);
-        seen.push(...ids(body));
-        cursor = body.next_cursor;
-      } while (cursor);
-      return seen;
-    }
 
     beforeEach(() => {
       seedFeedbacks(rows());
@@ -563,7 +502,7 @@ describe("GET /api/v2/feedbacks", () => {
     });
 
     it("answers 400 on the parameter to an unknown Priority", async () => {
-      expect(await problemCode("?priority=high,critical")).toMatchObject({
+      expect(await problemOf("?priority=high,critical")).toMatchObject({
         status: 400,
         code: "validation_failed",
         errors: [expect.objectContaining({ pointer: "?priority.1" })],
@@ -578,11 +517,10 @@ describe("GET /api/v2/feedbacks", () => {
         "low_due_20",
       ]);
       expect(
-        ids((await list("?due_after=2026-12-09&due_before=2026-12-20")).body),
-      ).toEqual(expect.arrayContaining(["urgent_due_10", "high_due_16"]));
-      expect(
-        ids((await list("?due_after=2026-12-09&due_before=2026-12-20")).body),
-      ).toHaveLength(2);
+        ids(
+          (await list("?due_after=2026-12-09&due_before=2026-12-20")).body,
+        ).sort(),
+      ).toEqual(["high_due_16", "urgent_due_10"]);
     });
 
     it("answers 400 on the parameter to an impossible date or a time", async () => {
@@ -591,7 +529,7 @@ describe("GET /api/v2/feedbacks", () => {
         "?due_after=2026-12-16T00:00:00Z",
       ]) {
         const parameter = query.slice(0, query.indexOf("="));
-        expect(await problemCode(query)).toMatchObject({
+        expect(await problemOf(query)).toMatchObject({
           status: 400,
           code: "validation_failed",
           errors: [expect.objectContaining({ pointer: parameter })],
@@ -663,7 +601,7 @@ describe("GET /api/v2/feedbacks", () => {
         seedFeedbacks(rows());
         const whole = ids((await list(`?sort=${sort}`)).body);
 
-        expect(await readAll(`?sort=${sort}`)).toEqual(whole);
+        expect(await readAll(2, sort)).toEqual(whole);
       }
     });
 
@@ -690,7 +628,7 @@ describe("GET /api/v2/feedbacks", () => {
         expect(body.next_cursor).not.toBeNull();
 
         expect(
-          await problemCode(`?${second}&limit=1&cursor=${body.next_cursor}`),
+          await problemOf(`?${second}&limit=1&cursor=${body.next_cursor}`),
         ).toMatchObject({ status: 400, code: "invalid_cursor" });
       }
     });

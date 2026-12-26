@@ -6,6 +6,7 @@ import {
   apiTokenRow,
   apiV2Prisma,
   blockRequestBudget,
+  chargedKeys,
   LEGACY_API_TOKEN,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
@@ -17,7 +18,6 @@ import {
   seedProjects,
 } from "../api-v2-test-doubles";
 import {
-  chargedKeys,
   connect,
   type Era,
   MCP_URL,
@@ -29,10 +29,7 @@ import {
   type ToolResult,
 } from "./mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { mcpApp } = await import("./mcp-app");
 const { MCP_CATALOGUE } = await import("./mcp-catalogue");

@@ -78,8 +78,6 @@ const authenticate = defineMiddleware<ApiV2Env>(async (c, next) => {
     return unauthorizedProblem(c.get("requestId"));
   }
 
-  // Not awaited: the stamp is usage telemetry, and a slow or failing write on
-  // it must not slow down or fail the request it describes.
   updateApiTokenLastUsed(apiToken.id).catch(() => {});
 
   c.set("apiToken", apiToken);

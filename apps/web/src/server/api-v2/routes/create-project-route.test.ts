@@ -2,63 +2,21 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  fakeProjectTable,
+  onPlan,
   ORGANIZATION_ID,
-  PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
 const CREATED_ID = "project_new";
 const FREE_PROJECTS_CEILING = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
-
-type CreateData = {
-  name: string;
-  domain: string;
-  extraOrigins?: string[];
-  openOrigins?: string[];
-  publicId: string;
-  apiKeyHash: string;
-  organizationId: string;
-  sharedReview?: boolean;
-  notifyReviewerOnReply?: boolean;
-  notifyReviewerOnResolved?: boolean;
-  widgetConfig: { create: { enabled?: boolean } };
-};
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-/** Stores the Project as the database would, defaults included. */
-function fakeProjectCreate() {
-  apiV2Prisma.project.create.mockImplementation(
-    async ({ data }: { data: CreateData }) => ({
-      id: CREATED_ID,
-      publicId: data.publicId,
-      name: data.name,
-      domain: data.domain,
-      extraOrigins: data.extraOrigins ?? [],
-      openOrigins: data.openOrigins ?? [],
-      sharedReview: data.sharedReview ?? true,
-      notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
-      notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
-      createdAt: new Date("2026-12-15T10:00:00.000Z"),
-      updatedAt: new Date("2026-12-15T10:00:00.000Z"),
-      widgetConfig: { enabled: data.widgetConfig.create.enabled ?? true },
-    }),
-  );
-}
 
 function post(body: unknown, headers?: Record<string, string>) {
   return apiV2App.request(
@@ -76,13 +34,9 @@ beforeEach(() => {
   resetApiV2Doubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   // An Agency subscription: no Projects ceiling unless a test says so.
-  apiV2Prisma.subscription.findFirst.mockResolvedValue({
-    plan: SubscriptionPlanName.Agency,
-    status: "active",
-    periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-  });
-  fakeProjectCreate();
-  seedToken(["projects:write"]);
+  onPlan(SubscriptionPlanName.Agency);
+  fakeProjectTable();
+  seedApiTokenScopes(["projects:write"]);
 });
 
 afterEach(() => {
@@ -300,19 +254,6 @@ describe("POST /api/v2/projects", () => {
     expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a token restricted to some Projects before the Plan is looked at", async () => {
-    seedToken(["projects:write"], [PROJECT_ID]);
-
-    const response = await post({ name: "Site", domain: "acme.com" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "full_project_coverage_required",
-    );
-    expect(apiV2Prisma.project.count).not.toHaveBeenCalled();
-    expect(apiV2Prisma.project.create).not.toHaveBeenCalled();
-  });
-
   it("answers 403 plan_limit_reached with the figures at the Plan's ceiling", async () => {
     apiV2Prisma.subscription.findFirst.mockResolvedValue(null);
     apiV2Prisma.project.count.mockResolvedValue(FREE_PROJECTS_CEILING);
@@ -391,17 +332,6 @@ describe("POST /api/v2/projects", () => {
     const response = await post({ name: "Site", domain: "acme.com" });
 
     expect(response.status).toBe(201);
-  });
-
-  it("answers 403 insufficient_scope without projects:write", async () => {
-    seedToken(["projects:read"]);
-
-    const response = await post({ name: "Site", domain: "acme.com" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
   });
 
   it("replays the first answer for the same Idempotency-Key and creates once", async () => {

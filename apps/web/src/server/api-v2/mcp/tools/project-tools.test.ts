@@ -2,94 +2,32 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
+  chargedKeys,
+  fakeProjectTable,
+  onPlan,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   projectRow,
   resetApiV2Doubles,
-  seedApiToken,
-  seedProjects,
+  seedApiTokenScopes as seedToken,
 } from "../../api-v2-test-doubles";
 import {
-  chargedKeys,
   connect,
-  MEMBER_USER_ID,
   memberCaller,
+  seedMember,
   texts,
   toolNames,
 } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 const CREATED_ID = "project_new";
-const UPDATED_AT = "2026-12-16T10:00:00.000Z";
+const UPDATED_AT = "2026-12-15T10:00:00.000Z";
 const FREE_PROJECTS_CEILING = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
 
-type StoredProject = ReturnType<typeof projectRow>;
-
-type CreateData = {
-  name: string;
-  domain: string;
-  extraOrigins?: string[];
-  publicId: string;
-  sharedReview?: boolean;
-  notifyReviewerOnReply?: boolean;
-  notifyReviewerOnResolved?: boolean;
-  widgetConfig: { create: { enabled?: boolean } };
-};
-
-type UpdateData = Partial<StoredProject> & {
-  widgetConfig?: { upsert: { update: { enabled: boolean } } };
-};
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-let rows: StoredProject[];
-
-/** Stores and changes Projects as the database would, defaults included. */
-function fakeProjectTable() {
-  rows = [projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)];
-  seedProjects(rows);
-  apiV2Prisma.project.create.mockImplementation(
-    async ({ data }: { data: CreateData }) => ({
-      id: CREATED_ID,
-      publicId: data.publicId,
-      name: data.name,
-      domain: data.domain,
-      extraOrigins: data.extraOrigins ?? [],
-      openOrigins: [],
-      sharedReview: data.sharedReview ?? true,
-      notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
-      notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
-      createdAt: new Date(UPDATED_AT),
-      updatedAt: new Date(UPDATED_AT),
-      widgetConfig: { enabled: data.widgetConfig.create.enabled ?? true },
-    }),
-  );
-  apiV2Prisma.project.update.mockImplementation(
-    async ({ where, data }: { where: { id: string }; data: UpdateData }) => {
-      const row = rows.find((candidate) => candidate.id === where.id);
-      if (!row) throw new Error("Record to update not found.");
-      const { widgetConfig, ...fields } = data;
-      for (const [key, value] of Object.entries(
-        fields as Record<string, unknown>,
-      )) {
-        if (value !== undefined) Object.assign(row, { [key]: value });
-      }
-      if (widgetConfig) row.widgetConfig = { ...widgetConfig.upsert.update };
-      row.updatedAt = new Date(UPDATED_AT);
-      return row;
-    },
-  );
-}
+let rows: ReturnType<typeof projectRow>[];
 
 async function callTool(name: string, args: Record<string, unknown>) {
   const { client } = await connect();
@@ -101,12 +39,9 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   // An Agency subscription: no Projects ceiling unless a test says so.
-  apiV2Prisma.subscription.findFirst.mockResolvedValue({
-    plan: SubscriptionPlanName.Agency,
-    status: "active",
-    periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-  });
-  fakeProjectTable();
+  onPlan(SubscriptionPlanName.Agency);
+  rows = [projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)];
+  fakeProjectTable(rows);
   seedToken(["projects:write"]);
 });
 
@@ -392,26 +327,6 @@ describe("update_project", () => {
 });
 
 describe("The Project tools with a Member as caller", () => {
-  /** The Member holds `role` in the Organization. */
-  function seedRole(role: "owner" | "admin" | "member") {
-    apiV2Prisma.member.findFirst.mockImplementation(
-      async ({
-        where,
-      }: {
-        where: {
-          userId: string;
-          organizationId: string;
-          role?: { in: string[] };
-        };
-      }) =>
-        where.userId === MEMBER_USER_ID &&
-        where.organizationId === ORGANIZATION_ID &&
-        (!where.role || where.role.in.includes(role))
-          ? { id: "member_sam" }
-          : null,
-    );
-  }
-
   async function callAsMember(name: string, args: Record<string, unknown>) {
     const { client } = await connect({
       caller: memberCaller({ scopes: ["projects:write"] }),
@@ -420,7 +335,7 @@ describe("The Project tools with a Member as caller", () => {
   }
 
   it("creates and changes a Project for an admin", async () => {
-    seedRole("admin");
+    seedMember("admin");
 
     const created = await callAsMember("create_project", {
       name: "Docs",
@@ -436,7 +351,7 @@ describe("The Project tools with a Member as caller", () => {
   });
 
   it("refuses a member, through the domain service, even with projects:write", async () => {
-    seedRole("member");
+    seedMember("member");
 
     const created = await callAsMember("create_project", {
       name: "Docs",

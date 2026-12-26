@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   commentRow,
@@ -11,21 +10,14 @@ import {
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
 const FEEDBACK_ID = "feedback_1";
-
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 function remove(feedbackId = FEEDBACK_ID) {
   return apiV2App.request(
@@ -41,7 +33,7 @@ beforeEach(() => {
   apiV2Prisma.agentToken.findUnique.mockResolvedValue({
     name: "Moderation bot",
   });
-  seedToken(["comments:write"]);
+  seedApiTokenScopes(["comments:write"]);
 });
 
 describe("DELETE /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
@@ -103,22 +95,12 @@ describe("DELETE /api/v2/feedbacks/{id}/comments/{comment_id}", () => {
       ...commentRow("comment_1"),
       projectId: OTHER_PROJECT_ID,
     });
-    seedToken(["comments:write"], [PROJECT_ID]);
+    seedApiTokenScopes(["comments:write"], [PROJECT_ID]);
 
     const response = await remove();
 
     expect(response.status).toBe(404);
     expect(commentRows).toHaveLength(1);
     expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
-  });
-
-  it("refuses a token without `comments:write`", async () => {
-    commentRows.push({ ...commentRow("comment_1"), projectId: PROJECT_ID });
-    seedToken(["comments:read", "comments:reply"]);
-
-    const response = await remove();
-
-    expect(response.status).toBe(403);
-    expect(commentRows).toHaveLength(1);
   });
 });

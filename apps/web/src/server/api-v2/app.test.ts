@@ -6,14 +6,11 @@ import {
   apiTokenRow,
   apiV2Request,
   OTHER_PROJECT_ID,
-  seedApiToken,
   resetApiV2Doubles,
+  seedApiToken,
 } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 

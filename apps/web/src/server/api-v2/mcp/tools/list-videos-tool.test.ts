@@ -9,10 +9,7 @@ import {
 } from "../../api-v2-test-doubles";
 import { connect, jsonIdsOf, responses, texts } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 beforeEach(() => {
   resetApiV2Doubles();

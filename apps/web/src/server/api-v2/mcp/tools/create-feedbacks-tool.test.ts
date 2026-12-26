@@ -5,6 +5,7 @@ import { PLAN_LIMITS, SubscriptionPlanName } from "@/app/_domains/subscription";
 import {
   apiTokenRow,
   apiV2Prisma,
+  chargedKeys,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
@@ -12,19 +13,18 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
+import { fakeFeedbackImport } from "../../feedback-test-doubles";
 import {
-  chargedKeys,
   connect,
   MEMBER_USER_ID,
   memberCaller,
+  SAM,
+  seedMember,
   texts,
   toolNames,
 } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -36,63 +36,8 @@ vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
 const FREE_PLAN_FEEDBACK_LIMIT =
   PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
 
-const IMPORT_REVIEWER = {
-  id: "reviewer_import",
-  name: "Imported feedback",
-  isActive: true,
-};
-
-type StoredFeedback = Record<string, unknown> & {
-  id: string;
-  projectId: string;
-};
-
 /** The Feedback the fake database holds, written by `create`. */
-let stored: StoredFeedback[] = [];
-
-function storedRow(id: string, data: Record<string, unknown>) {
-  return {
-    id,
-    projectId: data.projectId as string,
-    project: { id: data.projectId, name: "Marketing site" },
-    status: data.status,
-    description: data.description,
-    videoId: null,
-    pageUrl: data.pageUrl,
-    startMs: null,
-    endMs: null,
-    frameX: null,
-    frameY: null,
-    frameWidth: null,
-    frameHeight: null,
-    selector: data.selector ?? null,
-    clickX: null,
-    clickY: null,
-    viewportWidth: null,
-    viewportHeight: null,
-    browserName: null,
-    browserVersion: null,
-    os: null,
-    screenshot: null,
-    metadata: data.metadata ?? null,
-    diagnosticTrail: null,
-    customMetadata: null,
-    reviewer: { id: IMPORT_REVIEWER.id, name: IMPORT_REVIEWER.name },
-    video: null,
-    recording: null,
-    recordingId: null,
-    recordingDurationMs: null,
-    recordingFormatVersion: null,
-    recordingForm: null,
-    recordingSteps: null,
-    recordingStepsVersion: null,
-    attachments: [],
-    labels: [],
-    transcript: null,
-    createdAt: (data.createdAt as Date | undefined) ?? new Date(),
-    updatedAt: new Date("2026-12-14T10:00:00.000Z"),
-  };
-}
+let stored: ReturnType<typeof fakeFeedbackImport>;
 
 function item(index: number) {
   return {
@@ -115,36 +60,9 @@ function jsonOf(result: Awaited<ReturnType<typeof callCreate>>) {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  stored = [];
+  stored = fakeFeedbackImport();
   // Off the cloud every Organization has the unlimited self-hosted Plan.
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-
-  apiV2Prisma.reviewer.findFirst.mockResolvedValue(IMPORT_REVIEWER);
-  apiV2Prisma.feedback.create.mockImplementation(
-    async ({ data }: { data: Record<string, unknown> }) => {
-      const row = storedRow(`feedback_${stored.length + 1}`, data);
-      stored.push(row);
-      return {
-        id: row.id,
-        status: row.status,
-        description: row.description,
-        pageUrl: row.pageUrl,
-        createdAt: row.createdAt,
-      };
-    },
-  );
-  apiV2Prisma.feedback.findMany.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: { in: string[] }; projectId: { in: string[] } };
-    }) =>
-      stored.filter(
-        (row) =>
-          where.id.in.includes(row.id) &&
-          where.projectId.in.includes(row.projectId),
-      ),
-  );
 });
 
 afterEach(() => {
@@ -428,8 +346,6 @@ describe("create_feedbacks", () => {
 });
 
 describe("create_feedbacks with a Member as caller", () => {
-  const SAM = { name: "Sam Lee", email: "sam@example.test" };
-
   async function importAsMember() {
     const { client } = await connect({
       caller: memberCaller({ scopes: ["feedbacks:write"] }),
@@ -441,17 +357,7 @@ describe("create_feedbacks with a Member as caller", () => {
   }
 
   it("stays an import, its entry attributed to the Member and the client", async () => {
-    apiV2Prisma.member.findFirst.mockImplementation(
-      async ({
-        where,
-      }: {
-        where: { userId: string; organizationId: string };
-      }) =>
-        where.userId === MEMBER_USER_ID &&
-        where.organizationId === ORGANIZATION_ID
-          ? { role: "member", user: SAM }
-          : null,
-    );
+    seedMember();
 
     const result = await importAsMember();
 

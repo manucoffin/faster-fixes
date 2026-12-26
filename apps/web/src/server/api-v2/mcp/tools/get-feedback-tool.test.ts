@@ -2,26 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiV2Prisma,
+  chargedKeys,
   commentRow,
-  ORGANIZATION_ID,
   feedbackRow,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { seedFeedback } from "../../feedback-test-doubles";
+import { connect, responses, texts, toolNames } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/shot"),
@@ -48,20 +41,6 @@ const SCREENSHOT = {
 };
 
 type Row = Record<string, unknown> & { id: string; projectId: string };
-
-/** The Feedback, found only when its Project is among those the read reaches. */
-function seedFeedback(row: Row) {
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: string; projectId: { in: string[] } };
-    }) =>
-      where.id === row.id && where.projectId.in.includes(row.projectId)
-        ? row
-        : null,
-  );
-}
 
 function pageFeedback(overrides: Record<string, unknown> = {}): Row {
   return { ...feedbackRow(FEEDBACK_ID), screenshot: SCREENSHOT, ...overrides };

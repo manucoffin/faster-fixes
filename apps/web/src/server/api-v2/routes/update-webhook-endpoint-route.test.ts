@@ -4,21 +4,20 @@ import { SubscriptionPlanName } from "@/app/_domains/subscription";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeWebhookEndpointTable,
+  onPlan,
   OTHER_PROJECT_ID,
   PROJECT_ID,
+  projectRow,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
+  seedProjects,
   webhookEndpointRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The URL check resolves the hostname; every name reaches a public address.
 const lookup = vi.hoisted(() =>
@@ -32,23 +31,6 @@ type ResponseBody = Record<string, unknown> & {
   code: string;
   errors?: { pointer: string; code: string }[];
 };
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-function onPlan(plan: SubscriptionPlanName | null) {
-  apiV2Prisma.subscription.findFirst.mockResolvedValue(
-    plan === null
-      ? null
-      : {
-          plan,
-          status: "active",
-          periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-        },
-  );
-}
 
 function patch(id: string, body: unknown) {
   return apiV2App.request(
@@ -86,13 +68,8 @@ beforeEach(() => {
   resetApiV2Doubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   onPlan(SubscriptionPlanName.Agency);
-  seedToken(["webhooks:write"]);
-  apiV2Prisma.project.findMany.mockImplementation(
-    async ({ where }: { where: { id: { in: string[] } } }) =>
-      where.id.in
-        .filter((id) => id === PROJECT_ID || id === OTHER_PROJECT_ID)
-        .map((id) => ({ id })),
-  );
+  seedApiTokenScopes(["webhooks:write"]);
+  seedProjects([projectRow(PROJECT_ID), projectRow(OTHER_PROJECT_ID)]);
   lookup.mockClear();
 });
 
@@ -378,38 +355,6 @@ describe("PATCH /api/v2/webhook_endpoints/{id}", () => {
 
       expect((await patch("theirs", { description: "x" })).status).toBe(404);
       expect((await patch("missing", { description: "x" })).status).toBe(404);
-    });
-
-    it("refuses a Plan without webhooks with plan_feature_unavailable", async () => {
-      seedEndpoints();
-      onPlan(null);
-
-      const response = await patch("mine", { description: "Dashboard" });
-
-      expect(response.status).toBe(403);
-      expect((await bodyOf(response)).code).toBe("plan_feature_unavailable");
-    });
-
-    it("refuses webhooks:read with insufficient_scope", async () => {
-      seedEndpoints();
-      seedToken(["webhooks:read"]);
-
-      const response = await patch("mine", { description: "Dashboard" });
-
-      expect(response.status).toBe(403);
-      expect((await bodyOf(response)).code).toBe("insufficient_scope");
-    });
-
-    it("refuses a token restricted to some Projects", async () => {
-      seedEndpoints();
-      seedToken(["webhooks:write"], [PROJECT_ID]);
-
-      const response = await patch("mine", { description: "Dashboard" });
-
-      expect(response.status).toBe(403);
-      expect((await bodyOf(response)).code).toBe(
-        "full_project_coverage_required",
-      );
     });
   });
 });

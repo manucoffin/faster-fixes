@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   attachmentRows,
@@ -10,13 +9,11 @@ import {
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
+  storeAttachmentOf,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: records the keys freed.
 const { deleteStorageObjects } = vi.hoisted(() => ({
@@ -28,49 +25,6 @@ const { apiV2App } = await import("../app");
 
 const ATTACHMENT_ID = "attachment_1";
 const FILE_KEY = `attachments/${ORGANIZATION_ID}/${ATTACHMENT_ID}/file`;
-
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-type Parent =
-  | { kind: "comment"; projectId: string; body?: string }
-  | { kind: "feedback"; projectId: string }
-  | { kind: "none" };
-
-/** A ready Attachment under `parent`, uploaded by another token unless overridden. */
-function stored(
-  parent: Parent,
-  overrides: Record<string, unknown> = {},
-  id = ATTACHMENT_ID,
-) {
-  attachmentRows.push({
-    id,
-    organizationId: ORGANIZATION_ID,
-    assetId: `asset_${id}`,
-    filename: "brief.pdf",
-    contentType: "application/pdf",
-    size: 182044,
-    state: "ready",
-    feedbackId: parent.kind === "feedback" ? "feedback_1" : null,
-    commentId: parent.kind === "comment" ? "comment_1" : null,
-    feedback:
-      parent.kind === "feedback" ? { projectId: parent.projectId } : null,
-    comment:
-      parent.kind === "comment"
-        ? {
-            feedbackId: "feedback_1",
-            body: parent.body ?? "See the log.",
-            feedback: { projectId: parent.projectId },
-          }
-        : null,
-    uploaderKind: "api",
-    uploaderTokenId: "token_2",
-    uploaderUserId: null,
-    uploaderReviewerId: null,
-    ...overrides,
-  });
-}
 
 async function remove(id = ATTACHMENT_ID) {
   const response = await apiV2App.request(
@@ -87,12 +41,12 @@ beforeEach(() => {
   resetApiV2Doubles();
   deleteStorageObjects.mockClear();
   apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "Release bot" });
-  seedToken(["comments:write", "feedbacks:write"]);
+  seedApiTokenScopes(["comments:write", "feedbacks:write"]);
 });
 
 describe("DELETE /api/v2/attachments/{id}", () => {
   it("deletes an Attachment of a Comment, frees its file, then answers 404", async () => {
-    stored({ kind: "comment", projectId: PROJECT_ID });
+    storeAttachmentOf({ kind: "comment", projectId: PROJECT_ID });
 
     expect(await remove()).toEqual({ status: 204, body: null });
     expect(attachmentRows).toEqual([]);
@@ -111,8 +65,8 @@ describe("DELETE /api/v2/attachments/{id}", () => {
   });
 
   it("deletes an Attachment of a Feedback with `feedbacks:write`", async () => {
-    seedToken(["feedbacks:write"]);
-    stored({ kind: "feedback", projectId: PROJECT_ID });
+    seedApiTokenScopes(["feedbacks:write"]);
+    storeAttachmentOf({ kind: "feedback", projectId: PROJECT_ID });
 
     expect((await remove()).status).toBe(204);
     expect(apiV2Prisma.activityEntry.create).toHaveBeenCalledWith({
@@ -123,15 +77,17 @@ describe("DELETE /api/v2/attachments/{id}", () => {
   });
 
   it("deletes an unattached Attachment for the token that uploaded it, recording nothing", async () => {
-    seedToken(["comments:write"]);
-    stored({ kind: "none" }, { uploaderTokenId: API_TOKEN_ID });
+    seedApiTokenScopes(["comments:write"]);
+    storeAttachmentOf({ kind: "none" }, { uploaderTokenId: API_TOKEN_ID });
 
     expect((await remove()).status).toBe(204);
     expect(apiV2Prisma.activityEntry.create).not.toHaveBeenCalled();
     expect(deleteStorageObjects).toHaveBeenCalledWith([FILE_KEY]);
   });
 
-  it.each<[string, string[], Parent, string[] | undefined]>([
+  it.each<
+    [string, string[], Parameters<typeof storeAttachmentOf>[0], string[]?]
+  >([
     [
       "an Attachment of a Comment to a token without `comments:write`",
       ["feedbacks:write"],
@@ -157,8 +113,8 @@ describe("DELETE /api/v2/attachments/{id}", () => {
       undefined,
     ],
   ])("answers 404 for %s", async (_case, scopes, parent, projects) => {
-    seedToken(scopes, projects);
-    stored(parent);
+    seedApiTokenScopes(scopes, projects);
+    storeAttachmentOf(parent);
 
     expect((await remove()).status).toBe(404);
     expect(attachmentRows).toHaveLength(1);
@@ -166,7 +122,7 @@ describe("DELETE /api/v2/attachments/{id}", () => {
   });
 
   it("answers 409 `comment_would_be_empty` for the last Attachment of a Comment with no body", async () => {
-    stored({ kind: "comment", projectId: PROJECT_ID, body: "" });
+    storeAttachmentOf({ kind: "comment", projectId: PROJECT_ID, body: "" });
 
     const { status, body } = await remove();
 
@@ -177,8 +133,8 @@ describe("DELETE /api/v2/attachments/{id}", () => {
   });
 
   it("deletes one of two Attachments of a Comment with no body", async () => {
-    stored({ kind: "comment", projectId: PROJECT_ID, body: "" });
-    stored(
+    storeAttachmentOf({ kind: "comment", projectId: PROJECT_ID, body: "" });
+    storeAttachmentOf(
       { kind: "comment", projectId: PROJECT_ID, body: "" },
       {},
       "attachment_2",
@@ -189,8 +145,8 @@ describe("DELETE /api/v2/attachments/{id}", () => {
   });
 
   it("refuses a token holding only the legacy `feedbacks:create`", async () => {
-    seedToken(["feedbacks:create"]);
-    stored({ kind: "none" }, { uploaderTokenId: API_TOKEN_ID });
+    seedApiTokenScopes(["feedbacks:create"]);
+    storeAttachmentOf({ kind: "none" }, { uploaderTokenId: API_TOKEN_ID });
 
     const { status, body } = await remove();
 

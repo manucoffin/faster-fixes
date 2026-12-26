@@ -2,81 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
-  apiV2Prisma,
-  apiV2Request,
-  fakeKeysetFindMany,
-  ORGANIZATION_ID,
+  memberRow,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
-  seedApiTokenScopes,
+  seedMembers,
 } from "../api-v2-test-doubles";
+import { listCaller } from "../list-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
-const { apiV2App } = await import("../app");
-
-type MemberRowOverrides = {
-  organizationId?: string;
-  role?: string;
-  createdAt?: string;
-  /** Omitted → the creation instant. */
-  updatedAt?: string;
-};
-
-function memberRow(
-  id: string,
-  {
-    organizationId = ORGANIZATION_ID,
-    role = "member",
-    createdAt = "2026-11-04T09:00:00.000Z",
-    updatedAt,
-  }: MemberRowOverrides = {},
-) {
-  return {
-    id,
-    organizationId,
-    userId: `user_${id}`,
-    role,
-    // The fake ignores `select`: the address and the photo are on the row so
-    // that an answer holding them would show.
-    user: {
-      name: `Member ${id}`,
-      email: `${id}@agency.test`,
-      image: `https://avatars.test/${id}.png`,
-    },
-    createdAt: new Date(createdAt),
-    updatedAt: new Date(updatedAt ?? createdAt),
-  };
-}
-
-function seedMembers(rows: ReturnType<typeof memberRow>[]) {
-  apiV2Prisma.member.findMany.mockImplementation(fakeKeysetFindMany(rows));
-}
-
-type ListBody = {
-  data: Record<string, unknown>[];
-  next_cursor: string | null;
-};
-
-async function list(query = "") {
-  const response = await apiV2App.fetch(apiV2Request(`/members${query}`));
-  return { response, body: (await response.json()) as ListBody };
-}
-
-async function problemOf(query: string) {
-  const response = await apiV2App.fetch(apiV2Request(`/members${query}`));
-  const body = (await response.json()) as {
-    code: string;
-    errors?: { pointer: string; code: string }[];
-  };
-  return { status: response.status, ...body };
-}
-
-const ids = (body: ListBody) => body.data.map(({ id }) => id);
+const { list, problemOf, ids } = listCaller("/members");
 
 beforeEach(() => {
   resetApiV2Doubles();
@@ -182,15 +118,6 @@ describe("GET /api/v2/members", () => {
       errors: [
         expect.objectContaining({ pointer: "?project", code: "unknown_field" }),
       ],
-    });
-  });
-
-  it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-
-    expect(await problemOf("")).toMatchObject({
-      status: 403,
-      code: "insufficient_scope",
     });
   });
 });

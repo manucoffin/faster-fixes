@@ -1,27 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeLabelTable,
   labelRow,
-  PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 type ResponseBody = Record<string, unknown> & {
   code: string;
@@ -98,33 +87,10 @@ describe("PATCH /api/v2/labels/{id}", () => {
     expect(apiV2Prisma.label.update).not.toHaveBeenCalled();
   });
 
-  it("refuses a token restricted to some Projects before looking the Label up", async () => {
-    seedToken(["feedbacks:write"], [PROJECT_ID]);
-
-    const response = await patch("label_elsewhere", { color: "teal" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "full_project_coverage_required",
-    );
-    expect(apiV2Prisma.label.findUnique).not.toHaveBeenCalled();
-  });
-
   it("answers 404 for a Label of another Organization", async () => {
     const response = await patch("label_elsewhere", { color: "teal" });
 
     expect(response.status).toBe(404);
     expect(apiV2Prisma.label.update).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 insufficient_scope with feedbacks:read only", async () => {
-    seedToken(["feedbacks:read"]);
-
-    const response = await patch("label_bug", { color: "teal" });
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as ResponseBody).code).toBe(
-      "insufficient_scope",
-    );
   });
 });

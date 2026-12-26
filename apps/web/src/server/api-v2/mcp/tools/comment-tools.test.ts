@@ -2,29 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
-  apiTokenRow,
   apiV2Prisma,
+  chargedKeys,
   commentRows,
   fakeCommentTable,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
 import {
-  chargedKeys,
   connect,
   MEMBER_USER_ID,
   memberCaller,
+  SAM,
+  seedMember,
   texts,
   toolNames,
 } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 // A Reply's email is scheduled through the `reviewer/notification.requested` event.
 const { inngestSend } = vi.hoisted(() => ({ inngestSend: vi.fn() }));
@@ -38,11 +36,6 @@ function sentEventNames() {
 
 const FEEDBACK_ID = "feedback_1";
 const OTHER_PROJECT_FEEDBACK_ID = "feedback_2";
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 async function callTool(name: string, args: Record<string, unknown>) {
   const { client } = await connect();
@@ -75,12 +68,12 @@ beforeEach(() => {
     [OTHER_PROJECT_FEEDBACK_ID]: OTHER_PROJECT_ID,
   });
   apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "Release bot" });
-  seedToken(["comments:write", "comments:reply"]);
+  seedApiTokenScopes(["comments:write", "comments:reply"]);
 });
 
 describe("The Comment tools a caller sees", () => {
   it("announces add_internal_note alone with comments:write", async () => {
-    seedToken(["comments:write"]);
+    seedApiTokenScopes(["comments:write"]);
     const { client } = await connect();
 
     expect(await toolNames(client)).toEqual(["add_internal_note"]);
@@ -104,14 +97,14 @@ describe("The Comment tools a caller sees", () => {
   });
 
   it("announces neither with comments:reply alone", async () => {
-    seedToken(["comments:reply"]);
+    seedApiTokenScopes(["comments:reply"]);
     const { client } = await connect();
 
     expect(await toolNames(client)).toEqual([]);
   });
 
   it("answers reply_to_reviewer as an unknown tool to a token without comments:reply, and stores nothing", async () => {
-    seedToken(["comments:write"]);
+    seedApiTokenScopes(["comments:write"]);
 
     await expect(
       callTool("reply_to_reviewer", { body: "Which browser?" }),
@@ -245,7 +238,10 @@ describe("Refusals of both tools", () => {
   it.each(["add_internal_note", "reply_to_reviewer"])(
     "%s answers a Feedback outside the coverage with not_found",
     async (name) => {
-      seedToken(["comments:write", "comments:reply"], [OTHER_PROJECT_ID]);
+      seedApiTokenScopes(
+        ["comments:write", "comments:reply"],
+        [OTHER_PROJECT_ID],
+      );
 
       const result = await callTool(name, { body: "Hello." });
 
@@ -257,8 +253,6 @@ describe("Refusals of both tools", () => {
 });
 
 describe("The Comment tools with a Member as caller", () => {
-  const SAM = { name: "Sam Lee", email: "sam@example.test" };
-
   async function callAsMember(
     name: string,
     args: Record<string, unknown>,
@@ -277,17 +271,7 @@ describe("The Comment tools with a Member as caller", () => {
   }
 
   beforeEach(() => {
-    apiV2Prisma.member.findFirst.mockImplementation(
-      async ({
-        where,
-      }: {
-        where: { userId: string; organizationId: string };
-      }) =>
-        where.userId === MEMBER_USER_ID &&
-        where.organizationId === ORGANIZATION_ID
-          ? { role: "member", user: SAM }
-          : null,
-    );
+    seedMember();
   });
 
   it("writes an Internal note as the Member", async () => {

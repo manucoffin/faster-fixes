@@ -3,18 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_ID,
+  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   LEGACY_API_TOKEN,
-  apiTokenRow,
-  seedApiToken,
   resetApiV2Doubles,
+  seedApiToken,
 } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { createApiV2App } = await import("./create-api-v2-app");
 const { NotFoundError } = await import("@/server/errors/domain-errors");

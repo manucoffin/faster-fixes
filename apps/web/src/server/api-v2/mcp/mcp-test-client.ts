@@ -134,12 +134,26 @@ export function memberCaller({
   };
 }
 
-/** The keys the request budget's raw upsert was charged to. */
-export function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-    call
-      .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
+/** The User behind `MEMBER_USER_ID`. */
+export const SAM = { name: "Sam Lee", email: "sam@example.test" };
+
+/** Sam is a Member of the test Organization, holding `role`. */
+export function seedMember(role: "owner" | "admin" | "member" = "member") {
+  apiV2Prisma.member.findFirst.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: {
+        userId: string;
+        organizationId: string;
+        role?: { in: string[] };
+      };
+    }) =>
+      where.userId === MEMBER_USER_ID &&
+      where.organizationId === ORGANIZATION_ID &&
+      (!where.role || where.role.in.includes(role))
+        ? { id: "member_sam", role, user: SAM }
+        : null,
   );
 }
 
