@@ -28,7 +28,6 @@ export function ProfileAvatarUpload() {
   const userEmail = session?.user.email ?? userName;
   const userImage = session?.user.image;
 
-  // Clean up blob URL on unmount
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) {
@@ -65,7 +64,6 @@ export function ProfileAvatarUpload() {
         onUploadComplete={async ({ key, raw }) => {
           if (!session) return;
 
-          // Show immediate preview
           if (previewUrlRef.current) {
             URL.revokeObjectURL(previewUrlRef.current);
           }
@@ -74,10 +72,9 @@ export function ProfileAvatarUpload() {
           setPreviewUrl(blobUrl);
 
           try {
-            // 1. Delete old avatar object from R2
             await deleteOldAvatar.mutateAsync();
 
-            // 2. Store key via better-auth (updates DB + syncs session cache)
+            // Store key via better-auth (updates DB + syncs session cache)
             await updateUser({ image: key });
 
             toast.success("Avatar updated successfully");

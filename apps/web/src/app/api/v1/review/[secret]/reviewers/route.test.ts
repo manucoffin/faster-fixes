@@ -60,7 +60,6 @@ describe("POST /api/v1/review/:secret/reviewers", () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });

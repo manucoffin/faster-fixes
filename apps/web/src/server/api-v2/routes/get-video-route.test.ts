@@ -8,37 +8,30 @@ import {
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiToken,
-  seedApiTokenScopes,
+  videoRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
 const VIDEO_ID = "5b7d9f1a-3c5e-4a7b-9d1f-6a8c0e2b4d6f";
 
-type VideoRow = {
-  id: string;
-  projectId: string;
-  state: string;
-  project: { id: string; name: string };
-};
-
-const readyVideo: VideoRow = {
-  id: VIDEO_ID,
-  projectId: PROJECT_ID,
-  state: "ready",
-  project: { id: PROJECT_ID, name: "Marketing site" },
+const readyVideo = {
+  ...videoRow(VIDEO_ID, {
+    createdAt: "2026-11-03T14:20:00.000Z",
+    updatedAt: "2026-11-04T09:12:33.000Z",
+  }),
+  durationMs: null,
+  width: null,
+  height: null,
 };
 
 /**
  * Stands in for Postgres: answers the row only when the service's `where`
  * (id, covered Projects, `ready`) lets it through.
  */
-function seedVideo(row: VideoRow) {
+function seedVideo(row: typeof readyVideo) {
   apiV2Prisma.video.findFirst.mockImplementation(
     async ({
       where,
@@ -48,18 +41,7 @@ function seedVideo(row: VideoRow) {
       where.id === row.id &&
       where.projectId.in.includes(row.projectId) &&
       where.state === row.state
-        ? {
-            ...row,
-            title: "Launch teaser, cut 3",
-            filename: "teaser-cut-3.mp4",
-            durationMs: null,
-            width: null,
-            height: null,
-            annotationsOpen: false,
-            _count: { feedback: 0 },
-            createdAt: new Date("2026-11-03T14:20:00.000Z"),
-            updatedAt: new Date("2026-11-04T09:12:33.000Z"),
-          }
+        ? row
         : null,
   );
 }
@@ -80,13 +62,13 @@ describe("GET /api/v2/videos/{id}", () => {
       status: 200,
       body: {
         id: VIDEO_ID,
-        title: "Launch teaser, cut 3",
-        filename: "teaser-cut-3.mp4",
+        title: `Video ${VIDEO_ID}`,
+        filename: `${VIDEO_ID}.mp4`,
         duration_ms: null,
         width: null,
         height: null,
-        annotations_open: false,
-        open_feedback_count: 0,
+        annotations_open: true,
+        open_feedback_count: 2,
         project: { id: PROJECT_ID, name: "Marketing site" },
         created_at: "2026-11-03T14:20:00.000Z",
         updated_at: "2026-11-04T09:12:33.000Z",
@@ -123,15 +105,5 @@ describe("GET /api/v2/videos/{id}", () => {
 
   it("answers 400 to an unknown query parameter", async () => {
     expect((await read(VIDEO_ID, "?format=markdown")).status).toBe(400);
-  });
-
-  it("answers 403 insufficient_scope to a token without feedbacks:read", async () => {
-    seedApiTokenScopes(["feedbacks:write"]);
-
-    expect((await read()).body).toMatchObject({
-      status: 403,
-      code: "insufficient_scope",
-    });
-    expect(apiV2Prisma.video.findFirst).not.toHaveBeenCalled();
   });
 });

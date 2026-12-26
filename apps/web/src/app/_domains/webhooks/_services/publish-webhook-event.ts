@@ -1,8 +1,5 @@
-import type {
-  ActorOf,
-  FeedbackPriority,
-  FeedbackStatus,
-} from "@/app/_domains/feedback";
+import type { ActorOf, FeedbackStatus } from "@/app/_domains/feedback";
+import type { feedbackUpdatedEvent } from "@/server/inngest/events";
 import { getSignedAssetUrl } from "@/server/storage/get-signed-asset-url";
 import { getAuthBaseUrl } from "@/utils/url/get-auth-base-url";
 import { buildWebhookEventPayload } from "../_helpers/build-webhook-event-payload";
@@ -34,6 +31,7 @@ import type {
   WebhookEventStore,
 } from "./_webhook-event-store";
 import { isWebhooksConfigured } from "./signing-secret-crypto";
+import type { z } from "zod";
 
 type BuildSnapshotInput = Omit<
   Parameters<typeof buildWebhookEventPayload>[0],
@@ -201,17 +199,10 @@ const WEBHOOK_EVENT_SNAPSHOT_BUILDERS: Partial<
 
 type PublishWebhookEventInput = { feedbackId: string } & PublishedEventFacts;
 
-type FromTo<TValue> = { from: TValue; to: TValue };
-
 /** What a write changed, as the internal event reports it. */
-type FeedbackUpdateChanges = {
-  assignee?: FromTo<string | null>;
-  priority?: FromTo<FeedbackPriority | null>;
-  dueDate?: FromTo<string | null>;
-  labels?: { added: string[]; removed: string[]; labelIds: string[] };
-  awaitingReply?: { from: true; to: false };
-  description?: true;
-};
+type FeedbackUpdateChanges = z.infer<
+  typeof feedbackUpdatedEvent.schema
+>["changes"];
 
 /** What happened to the Feedback, as the internal event reported it. */
 type PublishedEventFacts = {

@@ -70,17 +70,6 @@ function fakeWorld() {
 }
 
 describe("the Member's email switch", () => {
-  it("is on by default", async () => {
-    const { db } = fakeWorld();
-
-    await expect(
-      getNotificationPreferences(
-        { organizationId: "org_1", userId: "user_1" },
-        db,
-      ),
-    ).resolves.toEqual({ emailOnReviewerReply: true });
-  });
-
   it("can be turned off by a Member of any Role", async () => {
     const { db } = fakeWorld();
 

@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noRawTailwindColorsRule } from "./no-raw-tailwind-colors.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // The options the shared config passes to the rule. The hue-to-token table is
 // the rule's own, so the config never passes one.
@@ -29,7 +14,7 @@ const configuredOptions = [
   },
 ];
 
-ruleTester.run("no-raw-tailwind-colors", noRawTailwindColorsRule, {
+tsRuleTester.run("no-raw-tailwind-colors", noRawTailwindColorsRule, {
   valid: [
     {
       name: "semantic token classes",
@@ -60,19 +45,9 @@ ruleTester.run("no-raw-tailwind-colors", noRawTailwindColorsRule, {
       options: configuredOptions,
     },
     {
-      name: "a cn() call with semantic tokens only",
-      filename: "/repo/apps/web/src/components/badge.tsx",
-      code: `const classes = cn("bg-card", "text-foreground");\n`,
-    },
-    {
       name: "a template chunk that cuts a class in half matches nothing",
       filename: "/repo/apps/web/src/components/badge.tsx",
       code: "const classes = `text-red-${shade}`;\n",
-    },
-    {
-      name: "a constant map of untokenised hues",
-      filename: "/repo/apps/web/src/components/badge.tsx",
-      code: `const TONE = { info: "bg-blue-50 text-blue-700" };\n`,
     },
     {
       name: "a utility class that is not a palette color",

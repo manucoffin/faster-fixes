@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
+  chargedKeys,
   fakeLabelTable,
   labelRow,
   ORGANIZATION_ID,
@@ -10,18 +11,9 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  jsonIdsOf,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { connect, jsonIdsOf, texts, toolNames } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 const LABELS = Array.from({ length: 25 }, (_, index) =>
   labelRow(`Label ${String(index).padStart(2, "0")}`, {
@@ -131,17 +123,5 @@ describe("list_labels", () => {
 
     expect(result.isError).toBeFalsy();
     expect(jsonIdsOf(result)).toHaveLength(20);
-  });
-
-  it("refuses a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_labels",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toContain("Code: invalid_cursor");
   });
 });

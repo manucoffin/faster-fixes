@@ -1,3 +1,5 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
+
 const capabilities = [
   {
     title: "Every plan feature, unlocked",
@@ -29,19 +31,14 @@ export function SelfHostedInstanceSection() {
   return (
     <section className="w-full border-y bg-muted/30 py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Self-hosted instance
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            What a self-hosted instance includes
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            Self-hosting runs the same codebase as the hosted version,
-            configured through environment variables. Your feedback, reviewers
-            and screenshots stay in the database and storage you control.
-          </p>
-        </div>
+        <SectionIntro
+          eyebrow="Self-hosted instance"
+          title="What a self-hosted instance includes"
+        >
+          Self-hosting runs the same codebase as the hosted version, configured
+          through environment variables. Your feedback, reviewers and
+          screenshots stay in the database and storage you control.
+        </SectionIntro>
 
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
           {capabilities.map((capability) => (

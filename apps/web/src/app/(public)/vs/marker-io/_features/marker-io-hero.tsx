@@ -6,7 +6,6 @@ import {
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import { formatAmount } from "@/app/(public)/_helpers/format-competitor-price";
 import Link from "next/link";
-import { VsActions } from "../../_features/vs-actions";
 import { VsHero } from "../../_features/vs-hero";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -36,12 +35,6 @@ export function MarkerIoHero() {
           {formatAmount(team.billedYearlyAmount, team.currency)}/month, billed
           yearly.
         </>
-      }
-      actions={
-        <VsActions
-          signupLabel="Start for free"
-          githubLabel="View source on GitHub"
-        />
       }
     />
   );

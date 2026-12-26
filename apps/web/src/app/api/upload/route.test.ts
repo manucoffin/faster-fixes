@@ -1,12 +1,6 @@
 /**
- * Characterization tests: they pin what the upload button observes today
- * (status, JSON body, signed object key) on `POST /api/upload`, on the refusal
- * paths and on an accepted upload, so moving the Member lookup behind a service
- * can be proven behaviour-preserving. They assert on responses only, never on
- * how the handler reaches them.
- *
- * A test here that has to change is a broken contract: the two client upload
- * hooks read these bodies to tell the User why an upload was refused.
+ * Contract tests for `POST /api/upload`: the two client upload hooks read these
+ * bodies to tell the User why an upload was refused.
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";

@@ -6,12 +6,19 @@ import {
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
   formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  LICENSE_ROWS,
+  SELF_HOSTED_ROW,
+  SESSION_REPLAY_ROW,
+  VIDEO_REVIEW_ROW,
+} from "../../_features/vs-comparison-rows";
 import {
   NARRATED_RECORDING_NOTE,
   NARRATED_RECORDING_ROW_LABEL,
@@ -22,10 +29,7 @@ import { WHITE_LABEL_CELL } from "../../_features/vs-white-label";
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 const atarimPro = COMPETITOR_PRICES.atarim.plans.pro;
-const atarimProBilledYearly = formatAmount(
-  atarimPro.billedYearlyAmount,
-  atarimPro.currency,
-);
+const atarimProBilledYearly = formatBilledYearly(atarimPro);
 const atarimProYearlyTotal = formatAmount(
   Math.round(atarimPro.billedYearlyAmount * 12 * 100) / 100,
   atarimPro.currency,
@@ -35,21 +39,8 @@ const freeFeedbackLimit = PLAN_LIMITS[SubscriptionPlanName.Free].feedbacks;
 const freeProjectLimit = PLAN_LIMITS[SubscriptionPlanName.Free].projects;
 
 const rows: VsComparisonRow[] = [
-  {
-    label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary"],
-  },
-  {
-    label: "Public source code",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
-  {
-    label: "Self-hostable",
-    cells: [
-      { type: "yes", note: "Next.js, Postgres, Inngest, R2/S3" },
-      { type: "no", note: "Cloud-only" },
-    ],
-  },
+  ...LICENSE_ROWS,
+  SELF_HOSTED_ROW,
   {
     label: "Pricing model",
     cells: [
@@ -104,20 +95,8 @@ const rows: VsComparisonRow[] = [
       { type: "no", note: "Screenshots only · video on the roadmap" },
     ],
   },
-  {
-    label: "Video review (uploaded videos)",
-    cells: [
-      { type: "yes", note: "Timestamped · area on the frame" },
-      { type: "no" },
-    ],
-  },
-  {
-    label: "Session replay",
-    cells: [
-      { type: "yes", note: "Last minute before each feedback · all plans" },
-      { type: "no" },
-    ],
-  },
+  VIDEO_REVIEW_ROW,
+  SESSION_REPLAY_ROW,
   {
     label: "Whitelabel / custom branding",
     cells: [

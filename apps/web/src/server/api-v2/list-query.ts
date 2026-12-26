@@ -5,9 +5,8 @@ import { z } from "@hono/zod-openapi";
 import { ProblemError } from "./problem-error";
 
 /**
- * The pieces every v2 list shares (ADR-0037, cross-cutting digest 4.10 to
- * 4.14): `limit`, an opaque `cursor`, one `sort`, comma-separated filters and
- * the `{ data, next_cursor }` envelope.
+ * The pieces every v2 list shares (ADR-0037): `limit`, an opaque `cursor`, one
+ * `sort`, comma-separated filters and the `{ data, next_cursor }` envelope.
  */
 
 export const LIST_LIMIT_DEFAULT = 50;

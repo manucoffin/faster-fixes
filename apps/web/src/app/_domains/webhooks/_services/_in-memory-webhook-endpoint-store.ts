@@ -299,3 +299,32 @@ export function buildStoredWebhookEndpoint(
     updatedAt: overrides.updatedAt ?? overrides.createdAt ?? createdAt,
   };
 }
+
+/** An owner, an admin and a member of `org_1`, and an owner of `org_2`. */
+export const members = [
+  { organizationId: "org_1", userId: "owner_1", role: "owner" },
+  { organizationId: "org_1", userId: "admin_1", role: "admin" },
+  { organizationId: "org_1", userId: "member_1", role: "member" },
+  { organizationId: "org_2", userId: "owner_2", role: "owner" },
+];
+
+/** An API token of `org_1` covering every Project, as a Webhook manager. */
+export function apiTokenManager(
+  overrides: { organizationId?: string; coversEveryProject?: boolean } = {},
+) {
+  return {
+    apiToken: {
+      id: "token_1",
+      name: "Release bot",
+      organizationId: "org_1",
+      coversEveryProject: true,
+      ...overrides,
+    },
+  };
+}
+
+// Reversible and visibly not the plain value, so a test can tell both apart.
+export const cipher = {
+  encrypt: (plain: string) => `encrypted:${plain}`,
+  decrypt: (payload: string) => payload.replace(/^encrypted:/, ""),
+};

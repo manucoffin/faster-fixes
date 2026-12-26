@@ -1,6 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { NARRATED_RECORDING_MAX_DURATION_SECONDS } from "@/app/_domains/feedback";
 import {
@@ -9,6 +8,8 @@ import {
   SubscriptionPlanName,
 } from "@/app/_domains/subscription";
 import { describe, expect, it } from "vitest";
+
+import { filesIn, relative, sourceDir } from "./source-files-test-helper";
 
 // Plan facts (Free plan limits, prices, seat counts) are repeated across the
 // marketing pages and drift from `PLAN_LIMITS` and `PLAN_PRICES` whenever a
@@ -19,7 +20,6 @@ import { describe, expect, it } from "vitest";
 // The patterns are deliberately narrow: the comparison pages quote competitor
 // prices and limits, and those are not ours to derive.
 
-const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const publicRoutesDir = path.join(sourceDir, "app/(public)");
 const contentDirs = [
   path.join(sourceDir, "content/blog"),
@@ -201,18 +201,6 @@ function contradictedPlanFactsIn(file: string, source: string): PlanFact[] {
         ),
       ),
   );
-}
-
-function filesIn(directory: string, extension: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return filesIn(entryPath, extension);
-    return entry.name.endsWith(extension) ? [entryPath] : [];
-  });
-}
-
-function relative(file: string) {
-  return path.relative(sourceDir, file).replace(/\\/g, "/");
 }
 
 function named(facts: PlanFact[]) {

@@ -16,18 +16,9 @@ import {
   seedVideos,
   videoRow,
 } from "../api-v2-test-doubles";
-import {
-  connect,
-  feedbackIdsOf,
-  jsonIdsOf,
-  responses,
-  texts,
-} from "./mcp-test-client";
+import { connect, feedbackIdsOf, jsonIdsOf, texts } from "./mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -35,7 +26,6 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
 });
 
 describe("The default Project", () => {
@@ -87,9 +77,7 @@ describe("The default Project", () => {
     const result = await client.callTool({ name: "list_projects" });
 
     expect(result.isError).toBeFalsy();
-    expect(
-      (JSON.parse(texts(result)[0] ?? "") as { id: string }[]).length,
-    ).toBe(2);
+    expect(jsonIdsOf(result)).toHaveLength(2);
   });
 
   it("is a tool error naming the setting when it names no Project the caller reaches", async () => {

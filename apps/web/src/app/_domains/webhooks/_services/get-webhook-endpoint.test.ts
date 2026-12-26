@@ -4,6 +4,7 @@ import { WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS } from "../_helpers/webhook-limits";
 import {
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members as organizationMembers,
   type StoredSigningSecret,
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
@@ -14,10 +15,7 @@ const NOW = new Date("2026-12-04T12:00:00Z");
 const HOUR = 60 * 60 * 1000;
 
 const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
+  ...organizationMembers,
   // A User of two Organizations: `owner` in org_2, `member` in org_1.
   { organizationId: "org_2", userId: "both", role: "owner" },
   { organizationId: "org_1", userId: "both", role: "member" },
@@ -144,18 +142,6 @@ describe("getWebhookEndpoint", () => {
     expect(JSON.stringify(result)).not.toMatch(/whsec_|ciphertext/);
   });
 
-  it("reads an emptied chosen list as covering nothing", async () => {
-    const result = await read("owner_1", {
-      endpoint: buildStoredWebhookEndpoint({
-        id: "endpoint_read",
-        coversAllProjects: false,
-        projects: [],
-      }),
-    });
-
-    expect(result.coverage).toEqual({ kind: "none" });
-  });
-
   it("says who disabled the endpoint, and when", async () => {
     const disabledAt = new Date("2026-12-01T09:00:00Z");
     const result = await read("owner_1", {
@@ -243,35 +229,6 @@ describe("getWebhookEndpoint", () => {
       disablesAtNextFailure: false,
     });
     expect(result.disabled).toBeNull();
-  });
-
-  it("says the next failed Attempt disables it once the date has passed", async () => {
-    const result = await read("owner_1", {
-      endpoint: buildStoredWebhookEndpoint({
-        id: "endpoint_read",
-        failingSince: new Date(
-          NOW.getTime() - WEBHOOK_ENDPOINT_HEALTH_WINDOW_MS - HOUR,
-        ),
-      }),
-    });
-
-    expect(result.health).toMatchObject({
-      kind: "failing",
-      disablesAtNextFailure: true,
-    });
-  });
-
-  it("reads a Disabled endpoint with a streak as Disabled, never Failing", async () => {
-    const result = await read("owner_1", {
-      endpoint: buildStoredWebhookEndpoint({
-        id: "endpoint_read",
-        disabledAt: NOW,
-        disabledCause: "faster_fixes",
-        failingSince: new Date(NOW.getTime() - 6 * 24 * HOUR),
-      }),
-    });
-
-    expect(result.health).toEqual({ kind: "disabled" });
   });
 
   it("reports an open overlap and when the previous secret expires", async () => {

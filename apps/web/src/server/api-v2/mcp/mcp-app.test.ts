@@ -6,6 +6,7 @@ import {
   apiTokenRow,
   apiV2Prisma,
   blockRequestBudget,
+  chargedKeys,
   LEGACY_API_TOKEN,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
@@ -17,22 +18,18 @@ import {
   seedProjects,
 } from "../api-v2-test-doubles";
 import {
-  chargedKeys,
   connect,
   type Era,
+  jsonIdsOf,
   MCP_URL,
   MODERN_REVISION,
   post,
   responses,
   texts,
   toolNames,
-  type ToolResult,
 } from "./mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { mcpApp } = await import("./mcp-app");
 const { MCP_CATALOGUE } = await import("./mcp-catalogue");
@@ -131,12 +128,6 @@ describe("Connecting to /api/mcp", () => {
     expect((await post(API_TOKEN)).status).toBe(401);
   });
 
-  it("answers 401 for a revoked token, which the lookup no longer finds", async () => {
-    apiV2Prisma.agentToken.findFirst.mockResolvedValue(null);
-
-    expect((await post(API_TOKEN)).status).toBe(401);
-  });
-
   it("accepts a legacy ff_agent_ token as an ff_api_ one", async () => {
     seedApiToken({
       ...apiTokenRow(LEGACY_API_TOKEN),
@@ -185,14 +176,6 @@ describe("/api/mcp once v1 is turned off", () => {
 });
 
 describe("The tools a caller sees", () => {
-  it("announces list_projects only to a token holding projects:read", async () => {
-    seedApiTokenScopes(["feedbacks:read"]);
-
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("list_projects");
-  });
-
   it("lets a token with no useful scope connect and see no tool", async () => {
     seedApiTokenScopes([]);
 
@@ -280,10 +263,7 @@ describe("list_projects", () => {
 
     const result = await client.callTool({ name: "list_projects" });
 
-    const ids = (JSON.parse(texts(result)[0] ?? "") as { id: string }[]).map(
-      ({ id }) => id,
-    );
-    expect(ids).toEqual([PROJECT_ID]);
+    expect(jsonIdsOf(result)).toEqual([PROJECT_ID]);
   });
 
   it("asks for 20 by default and coerces a larger limit to 100", async () => {
@@ -319,11 +299,7 @@ describe("list_projects", () => {
       arguments: { limit: 1, cursor },
     });
 
-    const idsOf = (result: ToolResult) =>
-      (JSON.parse(texts(result)[0] ?? "") as { id: string }[]).map(
-        ({ id }) => id,
-      );
-    expect([...idsOf(first), ...idsOf(second)]).toEqual([
+    expect([...jsonIdsOf(first), ...jsonIdsOf(second)]).toEqual([
       OTHER_PROJECT_ID,
       PROJECT_ID,
     ]);

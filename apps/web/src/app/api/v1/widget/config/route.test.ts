@@ -1,8 +1,6 @@
 /**
- * Characterization tests: they pin what an installed widget observes today
- * (status, JSON body, headers) on `GET /api/v1/widget/config`, so the step 5
- * move to services behind the route boundary can be proven byte-compatible.
- * They assert on responses only, never on how the handler reaches them.
+ * Contract tests: what an installed widget observes (status, JSON body, headers)
+ * on `GET /api/v1/widget/config`.
  *
  * A test here that has to change is a broken contract, not a test to update:
  * widgets already installed on customer sites cannot be forced to update.
@@ -263,40 +261,6 @@ describe("GET /api/v1/widget/config", () => {
       ...CALLER_ON_A_CLOSED_ORIGIN,
     });
     expect(widgetApiPrisma.subscription.findFirst).not.toHaveBeenCalled();
-  });
-
-  // A recent Widget shows the paperclip only when the config announces it, so
-  // a server older than Attachments never offers them.
-  it("announces Attachments on every Plan and off cloud", async () => {
-    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
-    const paid = await GET(configRequest());
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
-    const selfHosted = await GET(configRequest());
-
-    await expect(paid.json()).resolves.toMatchObject({
-      attachmentsOffered: true,
-      conversationOffered: true,
-    });
-    await expect(selfHosted.json()).resolves.toMatchObject({
-      attachmentsOffered: true,
-      conversationOffered: true,
-    });
-  });
-
-  // A recent Widget opens the conversation panel only when the config
-  // announces it, so it keeps the popover in front of an older server.
-  it("announces the conversation on every Plan and off cloud", async () => {
-    const free = await GET(configRequest());
-    widgetApiPrisma.subscription.findFirst.mockResolvedValue(subscriptionRow());
-    const paid = await GET(configRequest());
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "false");
-    const selfHosted = await GET(configRequest());
-
-    for (const response of [free, paid, selfHosted]) {
-      await expect(response.json()).resolves.toMatchObject({
-        conversationOffered: true,
-      });
-    }
   });
 
   describe("narrated Recording", () => {

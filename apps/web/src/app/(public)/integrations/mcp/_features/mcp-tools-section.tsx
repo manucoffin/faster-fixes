@@ -1,16 +1,10 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
-
-type Tool = {
-  name: string;
-  body: ReactNode;
-  code: string;
-};
 
 // page_url filters on the full submission URL (the tool validates it as a URL);
 // feedback IDs are UUIDs, not a prefixed format.
-const tools: Tool[] = [
+const tools = [
   {
     name: "list_feedbacks",
     body: "Fetch the feedback of every project the agent reaches, or of one. Filter by status, page URL or reviewer, and start with the people awaiting a reply. Each item comes as agent-readable Markdown with the full repro bundle.",
@@ -42,14 +36,10 @@ export function McpToolsSection() {
   return (
     <section className="w-full bg-muted/50 py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            MCP tools
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Enough surface to run the whole loop
-          </h2>
-        </div>
+        <SectionIntro
+          eyebrow="MCP tools"
+          title="Enough surface to run the whole loop"
+        />
 
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6">
           {tools.map((tool) => (

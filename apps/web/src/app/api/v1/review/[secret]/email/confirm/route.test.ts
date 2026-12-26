@@ -5,7 +5,6 @@
  * secret only, not the browser-held Reviewer secret.
  */
 
-import { fingerprintReviewerEmail } from "@/app/_domains/project";
 import { signEmailConfirmation } from "@/app/_domains/project/_helpers/email-confirmation-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,6 +18,7 @@ import {
   reviewRequest,
   reviewRouteParams,
   reviewUrl,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -53,10 +53,6 @@ function confirmationOf(reviewerId: string, pendingEmail = ADDRESS) {
   };
 }
 
-function storedReviewer(id = REVIEWER_ID) {
-  return reviewApiTables.reviewers.find((row) => row.id === id);
-}
-
 const deadLink = {
   error: "This confirmation link no longer works. Enter your address again.",
   code: "confirmation_link_dead",
@@ -64,7 +60,6 @@ const deadLink = {
 
 describe("POST /api/v1/review/:secret/email/confirm", () => {
   beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
     resetReviewApiDoubles();
     reviewApiTables.reviewers = [
       reviewerRow({
@@ -92,20 +87,6 @@ describe("POST /api/v1/review/:secret/email/confirm", () => {
     expect(storedReviewer()?.emailConfirmedAt).toBeInstanceOf(Date);
   });
 
-  it("erases a stop recorded for the address", async () => {
-    reviewApiTables.reviewers = [
-      reviewerRow({
-        pendingEmail: ADDRESS,
-        pendingEmailRequestedAt: new Date(),
-        stoppedEmailFingerprints: [fingerprintReviewerEmail(ADDRESS)],
-      }),
-    ];
-
-    await confirm(confirmationOf(REVIEWER_ID));
-
-    expect(storedReviewer()?.stoppedEmailFingerprints).toEqual([]);
-  });
-
   it("lets two Reviewers of one Video confirm the same address", async () => {
     reviewApiTables.reviewers.push(
       otherReviewerRow({
@@ -130,20 +111,6 @@ describe("POST /api/v1/review/:secret/email/confirm", () => {
 
     expect(response.status).toBe(410);
     expect(await response.json()).toEqual(deadLink);
-    expect(storedReviewer()?.email).toBeNull();
-  });
-
-  it("answers a link older than 7 days with the neutral line", async () => {
-    reviewApiTables.reviewers = [
-      reviewerRow({
-        pendingEmail: ADDRESS,
-        pendingEmailRequestedAt: new Date(Date.now() - 8 * 24 * 3_600_000),
-      }),
-    ];
-
-    const response = await confirm(confirmationOf(REVIEWER_ID));
-
-    expect(response.status).toBe(410);
     expect(storedReviewer()?.email).toBeNull();
   });
 

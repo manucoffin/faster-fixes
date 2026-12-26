@@ -2,6 +2,7 @@ import realRecording from "@/app/_domains/feedback/_helpers/read-recording-steps
 import {
   agentApiPrisma,
   agentRequest,
+  feedbackRow as agentFeedbackRow,
   getSignedAssetUrlDouble,
   PROJECT_ID,
   resetAgentApiDoubles,
@@ -44,44 +45,21 @@ const startedAt = Math.min(...timestamps);
 const endedAt = Math.max(...timestamps);
 
 const feedbackRow = {
+  ...agentFeedbackRow,
   id: FEEDBACK_ID,
-  status: "new",
-  description: "The save button does nothing",
-  videoId: null,
-  pageUrl: "https://client.test/settings",
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
-  selector: "#save",
-  clickX: 12,
-  clickY: 34,
-  viewportWidth: 1280,
-  viewportHeight: 800,
-  browserName: "Chrome",
-  browserVersion: "142",
-  os: "macOS",
-  screenshot: { key: "shot.png", provider: "s3", bucket: "assets" },
-  metadata: { elementDescription: 'button "Save"' },
   diagnosticTrail: {
     console: [
       { level: "error", message: "Save failed", timestamp: endedAt - 500 },
     ],
     network: [],
   },
-  customMetadata: null,
-  reviewer: { name: "Dana" },
   video: null,
   recording: null,
-  recordingDurationMs: null,
-  recordingFormatVersion: null,
-  recordingSteps: null,
-  recordingStepsVersion: null,
   attachments: [],
+  assignee: null,
+  priority: null,
+  dueDate: null,
   labels: [],
-  createdAt: new Date("2026-11-04T09:12:33.000Z"),
 };
 
 const recordingRow = {

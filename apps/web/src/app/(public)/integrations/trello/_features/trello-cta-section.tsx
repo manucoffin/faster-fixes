@@ -1,12 +1,12 @@
-import { Button } from "@workspace/ui/components/button";
 import { GithubIcon } from "@workspace/ui/components/icons/github-icon";
 import { JiraIcon } from "@workspace/ui/components/icons/jira-icon";
 import { LinearIcon } from "@workspace/ui/components/icons/linear-icon";
 import { SlackIcon } from "@workspace/ui/components/icons/slack-icon";
-import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { SectionBody } from "../../../features/_components/section-body";
+import { IntegrationActions } from "../../_components/integration-actions";
 import { SectionHeading } from "../../../features/_components/section-heading";
 
 const otherIntegrations = [
@@ -53,15 +53,10 @@ export function TrelloCtaSection() {
           </SectionBody>
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
-            <Button asChild size="lg">
-              <Link href={"/docs/integrations/trello" as Route}>
-                Read the docs
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/pricing">See pricing</Link>
-            </Button>
+            <IntegrationActions
+              docsHref="/docs/integrations/trello"
+              pricingLabel="See pricing"
+            />
           </div>
         </div>
 

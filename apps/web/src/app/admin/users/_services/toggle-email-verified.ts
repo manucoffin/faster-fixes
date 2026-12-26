@@ -11,8 +11,6 @@ export async function toggleEmailVerified(
     select: { id: true },
   });
 
-  // The denial needs the loaded User, so it belongs here rather than at the
-  // transport edge.
   if (!user) {
     throw new NotFoundError("User not found");
   }

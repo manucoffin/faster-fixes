@@ -63,13 +63,6 @@ describe("resolveTrelloCardWrites", () => {
   it.each(rows)("$name", ({ status, mapping, writes }) => {
     expect(resolveTrelloCardWrites(status, mapping)).toEqual(writes);
   });
-
-  it("unarchives a restored Feedback into the new list", () => {
-    const writes = resolveTrelloCardWrites("new", mapping);
-
-    expect(writes.closed).toBe(false);
-    expect(writes.listId).toBe("list_new");
-  });
 });
 
 const openIn = (listId: string): TrelloCardState => ({

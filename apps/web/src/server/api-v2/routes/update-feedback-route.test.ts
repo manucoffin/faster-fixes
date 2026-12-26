@@ -5,6 +5,7 @@ import {
   apiTokenRow,
   apiV2Prisma,
   apiV2Request,
+  feedbackRow,
   LEGACY_API_TOKEN,
   ORGANIZATION_ID,
   OTHER_PROJECT_ID,
@@ -13,11 +14,9 @@ import {
   seedApiToken,
   seedApiTokenScopes,
 } from "../api-v2-test-doubles";
+import { fakeStoredFeedback } from "../feedback-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -33,71 +32,28 @@ const { apiV2App } = await import("../app");
 const FEEDBACK_ID = "11111111-1111-4111-8111-111111111111";
 
 /** The one Feedback the fake database holds; the guarded write changes it. */
-let stored: Record<string, unknown> & { id: string; status: string };
-
-function storedRow(status: string) {
-  return {
-    id: FEEDBACK_ID,
-    projectId: PROJECT_ID,
-    project: { id: PROJECT_ID, name: "Marketing site" },
-    status,
-    description: "The save button does nothing",
-    videoId: null,
-    pageUrl: "https://client.test/settings",
-    startMs: null,
-    endMs: null,
-    frameX: null,
-    frameY: null,
-    frameWidth: null,
-    frameHeight: null,
-    selector: "#save",
-    clickX: null,
-    clickY: null,
-    viewportWidth: null,
-    viewportHeight: null,
-    browserName: null,
-    browserVersion: null,
-    os: null,
-    screenshot: null,
-    metadata: null,
-    diagnosticTrail: null,
-    customMetadata: null,
-    reviewer: { id: "reviewer_1", name: "Dana", linkGeneration: "gen_1" },
-    origin: "widget",
-    priority: null as number | null,
-    dueDate: null as Date | null,
-    labels: [] as { label: { id: string; name: string } }[],
-    awaitingReplySince: null as Date | null,
-    replyAnsweredAt: null as Date | null,
-    video: null,
-    recording: null,
-    recordingId: null,
-    recordingDurationMs: null,
-    recordingFormatVersion: null,
-    recordingForm: null,
-    recordingSteps: null,
-    recordingStepsVersion: null,
-    attachments: [],
-    transcript: null,
-    createdAt: new Date("2026-12-01T09:00:00.000Z"),
-    updatedAt: new Date("2026-12-14T10:00:00.000Z"),
-  };
-}
-
-type Where = {
-  id: string | { in: string[] };
-  projectId?: { in: string[] };
-  status?: { in: string[] };
+let stored: Record<string, unknown> & {
+  id: string;
+  projectId: string;
+  status: string;
 };
 
-/** Filtered the way Postgres would: id, covered Projects, guarded Status. */
-function matchesStored(where: Where) {
-  const ids = typeof where.id === "string" ? [where.id] : where.id.in;
-  return (
-    ids.includes(stored.id) &&
-    (!where.projectId || where.projectId.in.includes(PROJECT_ID)) &&
-    (!where.status || where.status.in.includes(stored.status))
-  );
+function storedRow(status = "new") {
+  return {
+    ...feedbackRow(FEEDBACK_ID, {
+      status,
+      createdAt: "2026-12-01T09:00:00.000Z",
+      updatedAt: "2026-12-14T10:00:00.000Z",
+    }),
+    project: {
+      id: PROJECT_ID,
+      name: "Marketing site",
+      organizationId: ORGANIZATION_ID,
+    },
+    description: "The save button does nothing",
+    selector: "#save",
+    replyAnsweredAt: null,
+  };
 }
 
 function patchRequest(
@@ -124,45 +80,23 @@ async function readBody(response: Response) {
   return (await response.json()) as ResponseBody;
 }
 
+/** The events sent, across every `inngest.send`. */
+function sentEvents() {
+  type SentEvent = { name: string; data: Record<string, unknown> };
+  return inngestSend.mock.calls.flatMap(([events]: unknown[]) =>
+    (Array.isArray(events) ? events : [events]).map(
+      (event) => event as SentEvent,
+    ),
+  );
+}
+
 beforeEach(() => {
   resetApiV2Doubles();
-  stored = storedRow("new");
-
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({ where }: { where: Where }) =>
-      matchesStored(where) ? { ...stored } : null,
-  );
-  apiV2Prisma.feedback.findMany.mockImplementation(
-    async ({ where }: { where: Where }) =>
-      matchesStored(where) ? [{ id: stored.id, status: stored.status }] : [],
-  );
-  apiV2Prisma.feedback.updateManyAndReturn.mockImplementation(
-    async ({ where, data }: { where: Where; data: { status: string } }) => {
-      if (!matchesStored(where)) return [];
-      stored = { ...stored, ...data };
-      return [{ id: stored.id, reviewerId: "reviewer_1" }];
-    },
-  );
-  apiV2Prisma.feedback.findUniqueOrThrow.mockImplementation(async () => ({
-    id: stored.id,
-    status: stored.status,
-    updatedAt: stored.updatedAt,
-  }));
-  // Awaiting reply's own writes: "No reply needed" ends it.
-  apiV2Prisma.feedback.updateMany.mockImplementation(
-    async ({
-      where,
-      data,
-    }: {
-      where: { id: string; awaitingReplySince?: { not: null } };
-      data: Record<string, unknown>;
-    }) => {
-      if (where.id !== stored.id) return { count: 0 };
-      if (where.awaitingReplySince && stored.awaitingReplySince === null) {
-        return { count: 0 };
-      }
-      stored = { ...stored, ...data };
-      return { count: 1 };
+  stored = storedRow();
+  fakeStoredFeedback(
+    () => stored,
+    (row) => {
+      stored = row;
     },
   );
   inngestSend.mockResolvedValue(undefined);
@@ -330,6 +264,33 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     expect(stored.status).toBe("resolved");
   });
 
+  // One row per field: each guards the allow-list of the legacy scope.
+  it.each([
+    ["awaiting_reply", false],
+    ["assignee", "member_1"],
+    ["priority", "high"],
+    ["due_date", "2026-12-18"],
+    ["labels", ["label_1"]],
+  ])(
+    "refuses %s to a token holding only the legacy feedbacks:update_status with 403, writing nothing",
+    async (field, value) => {
+      const before = { ...stored };
+      seedApiTokenScopes(["feedbacks:update_status"]);
+
+      const response = await patchRequest({
+        status: "resolved",
+        [field]: value,
+      });
+
+      expect(response.status).toBe(403);
+      const body = await readBody(response);
+      expect(body.code).toBe("insufficient_scope");
+      expect(body.detail).toContain(`\`${field}\``);
+      expect(stored).toEqual(before);
+      expect(apiV2Prisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
   it("lets a legacy ff_agent_ token set the Status", async () => {
     const response = await patchRequest(
       { status: "resolved" },
@@ -359,21 +320,14 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
   });
 
   describe("notify, with status", () => {
-    /** The events sent, by name, across every `inngest.send`. */
-    function sentEventNames() {
-      return inngestSend.mock.calls.flatMap(([events]) =>
-        (Array.isArray(events) ? events : [events]).map(
-          (event: { name: string }) => event.name,
-        ),
-      );
-    }
-
     it("announces a resolution to the Reviewer by default", async () => {
       const response = await patchRequest({ status: "resolved" });
 
       expect(response.status).toBe(200);
       expect(stored.resolutionNoticePending).toBe(true);
-      expect(sentEventNames()).toContain("reviewer/notification.requested");
+      expect(sentEvents().map((event) => event.name)).toContain(
+        "reviewer/notification.requested",
+      );
     });
 
     it("resolves without announcing anything with notify: false, and does not return it", async () => {
@@ -387,7 +341,9 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
       expect(body.status).toBe("resolved");
       expect(body).not.toHaveProperty("notify");
       expect(stored.resolutionNoticePending).toBe(false);
-      expect(sentEventNames()).toEqual(["feedback/status-changed"]);
+      expect(sentEvents().map((event) => event.name)).toEqual([
+        "feedback/status-changed",
+      ]);
     });
 
     it("refuses notify without status with a 400 pointing at it", async () => {
@@ -417,7 +373,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
   describe("awaiting_reply: false, No reply needed", () => {
     beforeEach(() => {
       stored = {
-        ...storedRow("new"),
+        ...storedRow(),
         awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
       };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
@@ -451,7 +407,7 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     });
 
     it("succeeds, changes nothing and records nothing on a Feedback not Awaiting reply", async () => {
-      stored = storedRow("new");
+      stored = storedRow();
 
       const response = await patchRequest({ awaiting_reply: false });
 
@@ -478,18 +434,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
       expect(stored.awaitingReplySince).not.toBeNull();
     });
 
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({ awaiting_reply: false });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`awaiting_reply`");
-      expect(stored.awaitingReplySince).not.toBeNull();
-    });
-
     it("answers 404 for a Feedback outside the token's coverage", async () => {
       seedApiToken(
         apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
@@ -505,34 +449,11 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
   describe("one feedback.updated per write", () => {
     beforeEach(() => {
       stored = {
-        ...storedRow("new"),
-        project: {
-          id: PROJECT_ID,
-          name: "Marketing site",
-          organizationId: ORGANIZATION_ID,
-        },
-        assigneeId: null,
-        assignee: null,
+        ...storedRow(),
         awaitingReplySince: new Date("2026-12-14T08:00:00.000Z"),
       };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
-      apiV2Prisma.feedback.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          stored = { ...stored, ...data };
-          return { id: stored.id };
-        },
-      );
     });
-
-    /** The events sent, across every `inngest.send`. */
-    function sentEvents() {
-      type SentEvent = { name: string; data: Record<string, unknown> };
-      return inngestSend.mock.calls.flatMap(([events]: unknown[]) =>
-        (Array.isArray(events) ? events : [events]).map(
-          (event) => event as SentEvent,
-        ),
-      );
-    }
 
     it("announces a triage field and No reply needed once, with both changes and the token", async () => {
       const response = await patchRequest({
@@ -604,16 +525,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     };
 
     beforeEach(() => {
-      stored = {
-        ...storedRow("new"),
-        project: {
-          id: PROJECT_ID,
-          name: "Marketing site",
-          organizationId: ORGANIZATION_ID,
-        },
-        assigneeId: null,
-        assignee: null,
-      };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
       // Only Alex is a Member of the token's Organization.
       apiV2Prisma.member.findFirst.mockImplementation(
@@ -727,54 +638,11 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
         assignee: ALEX.id,
       });
     });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        assignee: ALEX.id,
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`assignee`");
-      expect(stored.assigneeId).toBeNull();
-      expect(stored.status).toBe("new");
-    });
-
-    it("answers 404 for a Feedback outside the token's coverage", async () => {
-      seedApiToken(
-        apiTokenRow(undefined, { chosenProjectIds: [OTHER_PROJECT_ID] }),
-      );
-
-      const response = await patchRequest({ assignee: ALEX.id });
-
-      expect(response.status).toBe(404);
-      expect(stored.assigneeId).toBeNull();
-    });
   });
 
   describe("priority", () => {
     beforeEach(() => {
-      stored = {
-        ...storedRow("new"),
-        project: {
-          id: PROJECT_ID,
-          name: "Marketing site",
-          organizationId: ORGANIZATION_ID,
-        },
-        assigneeId: null,
-        assignee: null,
-      };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
-      apiV2Prisma.feedback.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          stored = { ...stored, ...data };
-          return { id: stored.id };
-        },
-      );
     });
 
     it("sets the Priority and answers it by its word", async () => {
@@ -852,43 +720,11 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
         data: { priority: 3 },
       });
     });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        priority: "high",
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`priority`");
-      expect(stored.priority).toBeNull();
-      expect(stored.status).toBe("new");
-    });
   });
 
   describe("due_date", () => {
     beforeEach(() => {
-      stored = {
-        ...storedRow("new"),
-        project: {
-          id: PROJECT_ID,
-          name: "Marketing site",
-          organizationId: ORGANIZATION_ID,
-        },
-        assigneeId: null,
-        assignee: null,
-      };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
-      apiV2Prisma.feedback.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          stored = { ...stored, ...data };
-          return { id: stored.id };
-        },
-      );
     });
 
     it("sets the due date and answers it as YYYY-MM-DD", async () => {
@@ -959,22 +795,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
       expect(response.status).toBe(200);
       expect((await readBody(response)).due_date).toBe("2026-12-11");
     });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        due_date: "2026-12-18",
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`due_date`");
-      expect(stored.dueDate).toBeNull();
-      expect(stored.status).toBe("new");
-    });
   });
 
   describe("labels", () => {
@@ -988,16 +808,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
     const ORGANIZATION_LABELS = [BUG, COPY, ...MANY];
 
     beforeEach(() => {
-      stored = {
-        ...storedRow("new"),
-        project: {
-          id: PROJECT_ID,
-          name: "Marketing site",
-          organizationId: ORGANIZATION_ID,
-        },
-        assigneeId: null,
-        assignee: null,
-      };
       apiV2Prisma.agentToken.findUnique.mockResolvedValue({ name: "CI bot" });
       apiV2Prisma.label.findMany.mockImplementation(
         async ({
@@ -1167,22 +977,6 @@ describe("PATCH /api/v2/feedbacks/{id}", () => {
 
       expect(response.status).toBe(200);
       expect((await readBody(response)).labels).toEqual([BUG.id]);
-    });
-
-    it("refuses a token holding only the legacy feedbacks:update_status with 403", async () => {
-      seedApiTokenScopes(["feedbacks:update_status"]);
-
-      const response = await patchRequest({
-        status: "resolved",
-        labels: [BUG.id],
-      });
-
-      expect(response.status).toBe(403);
-      const body = await readBody(response);
-      expect(body.code).toBe("insufficient_scope");
-      expect(body.detail).toContain("`labels`");
-      expect(storedLabelIds()).toEqual([]);
-      expect(stored.status).toBe("new");
     });
   });
 });

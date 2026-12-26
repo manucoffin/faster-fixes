@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
+
+import { filesIn, relative, sourceDir } from "./source-files-test-helper";
 
 // The em dash ban is a non-negotiable of the house style. ESLint cannot parse
 // MDX, so a lint rule over the source reaches none of the copy in the
@@ -10,16 +10,9 @@ import { describe, expect, it } from "vitest";
 // user-facing text would escape the ban. This test closes the gap by reading
 // the files directly.
 //
-// It is a test rather than a script because tests already run in the pre-commit
-// hook and in CI. The prior art is `packages/eslint-config/local-rules/adr-citations.test.js`
-// and `src/app/_domains/domain-cycles.test.ts`, which read repository files the
-// same way.
-//
 // Two seams, so neither half can pass by construction: `emDashesIn` is checked
-// against planted content, `mdxFilesIn` against the tree, and the tree is then
+// against planted content, `filesIn` against the tree, and the tree is then
 // run through both.
-
-const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 
 // Built from its code point rather than written out: the same ban applies to
 // the app source, so a test of the rule should not be the one file that plants
@@ -41,18 +34,6 @@ function emDashesIn(file: string, source: string): EmDash[] {
     .flatMap((text, index) =>
       [...text.matchAll(EM_DASH_RE)].map(() => ({ file, line: index + 1 })),
     );
-}
-
-function mdxFilesIn(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return mdxFilesIn(entryPath);
-    return entry.name.endsWith(".mdx") ? [entryPath] : [];
-  });
-}
-
-function relative(file: string) {
-  return path.relative(sourceDir, file).replace(/\\/g, "/");
 }
 
 describe("emDashesIn", () => {
@@ -98,7 +79,7 @@ describe("emDashesIn", () => {
 });
 
 describe("the MDX content of this app", () => {
-  const files = mdxFilesIn(sourceDir);
+  const files = filesIn(sourceDir, ".mdx");
 
   // Without this, a scan that walked nothing would satisfy the assertion below.
   it("finds the documentation, the blog and the legal pages", () => {

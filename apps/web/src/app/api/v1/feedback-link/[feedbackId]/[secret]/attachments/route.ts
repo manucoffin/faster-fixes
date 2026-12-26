@@ -23,7 +23,6 @@ type RouteParams = {
   params: Promise<{ feedbackId: string; secret: string }>;
 };
 
-// POST /api/v1/feedback-link/:feedbackId/:secret/attachments — reserve an upload
 export async function POST(req: NextRequest, { params }: RouteParams) {
   const { feedbackId, secret } = await params;
 

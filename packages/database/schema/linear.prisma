@@ -10,7 +10,7 @@ model LinearInstallation {
   linearOrgName   String
   linearOrgUrlKey String
 
-  accessToken    String // ciphertext, AES-256-GCM via crypto.ts
+  accessToken    String // ciphertext
   refreshToken   String? // ciphertext
   tokenScope     String
   tokenExpiresAt DateTime?

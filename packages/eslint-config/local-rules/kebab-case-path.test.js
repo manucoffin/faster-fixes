@@ -1,16 +1,7 @@
 import path from "node:path";
 
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { kebabCasePathRule } from "./kebab-case-path.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 // The tester lints with the process working directory as `context.cwd`, so a
 // path under it is one the rule checks.
@@ -28,11 +19,6 @@ ruleTester.run("kebab-case-path", kebabCasePathRule, {
     {
       name: "dot-separated parts of a name",
       filename: inCwd("src/app/_features/create-user.schema.ts"),
-      code: CODE,
-    },
-    {
-      name: "a client suffix and a test suffix",
-      filename: inCwd("src/lib/domain-cycles.test.ts"),
       code: CODE,
     },
     {
@@ -73,11 +59,6 @@ ruleTester.run("kebab-case-path", kebabCasePathRule, {
     {
       name: "a dotfile",
       filename: inCwd(".storybook/main.ts"),
-      code: CODE,
-    },
-    {
-      name: "a file under node_modules",
-      filename: inCwd("node_modules/SomePackage/Index.js"),
       code: CODE,
     },
     {

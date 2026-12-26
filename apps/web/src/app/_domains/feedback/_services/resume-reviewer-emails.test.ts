@@ -6,39 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildReviewerEmailCard } from "../_helpers/reviewer-email-card";
 import { resumeReviewerEmails } from "./resume-reviewer-emails";
+import {
+  fakeReviewerDb,
+  type StoredReviewer,
+  storedReviewer,
+} from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof resumeReviewerEmails>[1]>["db"]
 >;
 
-type StoredReviewer = {
-  id: string;
-  isActive: boolean;
-  email: string | null;
-  pendingEmail: string | null;
-  emailConfirmedAt: Date | null;
-  stoppedEmailFingerprints: string[];
-};
-
 function fakeWorld(initial: Partial<StoredReviewer> = {}) {
-  const row: StoredReviewer = {
-    id: "reviewer_1",
-    isActive: true,
+  const row = storedReviewer({
     email: "marie@example.com",
-    pendingEmail: null,
     emailConfirmedAt: new Date("2026-12-01T10:00:00Z"),
-    stoppedEmailFingerprints: [],
     ...initial,
-  };
-  const db = {
-    reviewer: {
-      findUnique: vi.fn(() => Promise.resolve({ ...row })),
-      update: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
-        Object.assign(row, data);
-        return Promise.resolve(row);
-      }),
-    },
-  } as unknown as FakeDb;
+  });
+  const db = fakeReviewerDb<FakeDb>(row);
 
   return {
     db,

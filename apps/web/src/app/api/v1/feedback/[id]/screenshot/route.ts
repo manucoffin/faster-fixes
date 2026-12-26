@@ -32,9 +32,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const { project, reviewer } = access;
 
   try {
-    // Existence and the overwrite refusal both come before the body is read, as
-    // they always have: an unknown Feedback with a broken payload answers 404,
-    // not 400.
+    // Existence and the overwrite refusal both come before the body is read:
+    // an unknown Feedback with a broken payload answers 404, not 400.
     await getFeedbackAwaitingScreenshot({
       feedbackId: id,
       projectId: project.id,

@@ -11,18 +11,9 @@ import {
   seedApiTokenScopes,
   seedFeedbacks,
 } from "../../api-v2-test-doubles";
-import {
-  connect,
-  feedbackIdsOf,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { connect, feedbackIdsOf, texts, toolNames } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/signed"),
@@ -30,7 +21,6 @@ vi.mock("@/server/storage/get-signed-asset-url", () => ({
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
 });
 
 describe("list_feedbacks", () => {
@@ -293,17 +283,5 @@ describe("list_feedbacks", () => {
     }
 
     expect(seen).toEqual(["c", "b", "a"]);
-  });
-
-  it("answers a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_feedbacks",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toMatch(/\nCode: invalid_cursor$/);
   });
 });

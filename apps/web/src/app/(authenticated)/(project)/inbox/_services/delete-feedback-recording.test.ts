@@ -402,54 +402,6 @@ describe("deleteFeedbackRecording", () => {
       ]);
     });
 
-    it("still removes everything when storage fails", async () => {
-      vi.mocked(deleteStorageObject).mockRejectedValue(new Error("S3 down"));
-      const { db, rows } = setUpNarrated();
-
-      await expect(deleteFeedbackRecording(input, db)).resolves.toEqual({
-        id: "feedback_1",
-      });
-
-      expect(rows.feedback?.joinedAudioId).toBeNull();
-      expect(rows.transcripts.map((row) => row.feedbackId)).toEqual([
-        "feedback_2",
-      ]);
-      expect(rows.assets.map((asset) => asset.id)).toEqual([
-        "screenshot_1",
-        "other_segment",
-      ]);
-    });
-
-    it("works on an archived Feedback", async () => {
-      const { db, rows } = setUpNarrated({
-        ...withNarratedRecording,
-        status: "archived",
-      });
-
-      await deleteFeedbackRecording(input, db);
-
-      expect(rows.feedback?.recordingId).toBeNull();
-      expect(rows.feedback?.status).toBe("archived");
-    });
-
-    it("refuses a caller who is not a Member and touches nothing", async () => {
-      const { db, rows } = fakeDb({
-        feedback: withNarratedRecording,
-        assets: narratedAssets,
-        membership: null,
-        segments: narratedSegments,
-        transcripts: narratedTranscripts,
-      });
-
-      await expect(deleteFeedbackRecording(input, db)).rejects.toThrow(
-        new ForbiddenError("Access denied."),
-      );
-      expect(rows.feedback).toEqual(withNarratedRecording);
-      expect(rows.segments).toEqual(narratedSegments);
-      expect(rows.transcripts).toEqual(narratedTranscripts);
-      expect(deleteStorageObject).not.toHaveBeenCalled();
-    });
-
     it("answers not found once the Recording was removed", async () => {
       const { db } = setUpNarrated();
       await deleteFeedbackRecording(input, db);

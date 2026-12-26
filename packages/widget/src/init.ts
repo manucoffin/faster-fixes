@@ -71,7 +71,7 @@ function start(
       );
     })
     .catch(() => {
-      // The Widget stays unmounted, like the React Embed
+      // The Widget stays unmounted
     });
 
   return deferred.widget;

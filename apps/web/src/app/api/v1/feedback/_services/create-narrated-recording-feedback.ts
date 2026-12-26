@@ -131,7 +131,3 @@ export async function createNarratedRecordingFeedback({
 
   return formatCreatedFeedback(feedback);
 }
-
-export type CreateNarratedRecordingFeedbackOutput = Awaited<
-  ReturnType<typeof createNarratedRecordingFeedback>
->;

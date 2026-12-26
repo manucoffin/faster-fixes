@@ -21,7 +21,6 @@ import path from "node:path";
 
 import { filenameOf, normalizePath } from "./imports.js";
 
-const IGNORED_SEGMENT = "node_modules";
 const KEBAB_PART_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ROUTE_SEGMENT_RE = /^(\[{1,2}[^\]]+\]{1,2}|\([^.)][^)]*\)|@.+)$/;
 const INTERCEPTING_PREFIX_RE = /^(\(\.{1,3}\))+/;
@@ -68,7 +67,6 @@ function segmentsUnderCwd(context) {
   const cwd = normalizePath(context.cwd);
   const relative = path.posix.relative(cwd, filenameOf(context));
   if (relative === "" || relative.startsWith("..")) return null;
-  if (path.posix.isAbsolute(relative)) return null;
   return relative.split("/");
 }
 
@@ -88,7 +86,6 @@ export const kebabCasePathRule = {
   create(context) {
     const segments = segmentsUnderCwd(context);
     if (segments === null) return {};
-    if (segments.includes(IGNORED_SEGMENT)) return {};
 
     const offending = segments.find((segment) => !isAcceptedSegment(segment));
     if (offending === undefined) return {};

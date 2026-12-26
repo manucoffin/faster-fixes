@@ -82,7 +82,7 @@ describe("createReviewerReply", () => {
     });
   });
 
-  it("starts Awaiting reply since the Reply when the Feedback is not already", async () => {
+  it("starts Awaiting reply since the Reply when the Feedback is not already, and never changes the Status", async () => {
     const db = fakeDb();
 
     await createReviewerReply(input, db);
@@ -91,25 +91,6 @@ describe("createReviewerReply", () => {
       where: { id: "feedback_1", awaitingReplySince: null },
       data: { awaitingReplySince: CREATED_AT },
     });
-  });
-
-  it("starts nothing when the Reviewer is refused", async () => {
-    const db = fakeDb();
-
-    await expect(
-      createReviewerReply(
-        { ...input, actor: { kind: "reviewer", reviewerId: "reviewer_2" } },
-        db,
-      ),
-    ).rejects.toThrow(ForbiddenError);
-    expect(db.feedback.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("never changes the Feedback's Status", async () => {
-    const db = fakeDb();
-
-    await createReviewerReply(input, db);
-
     expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
@@ -123,6 +104,8 @@ describe("createReviewerReply", () => {
       ),
     ).rejects.toThrow(ForbiddenError);
     expect(db.comment.create).not.toHaveBeenCalled();
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
+    expect(inngestSend).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -175,16 +158,6 @@ describe("createReviewerReply", () => {
     await expect(
       createReviewerReply(input, fakeDb(), announceReply),
     ).resolves.toEqual({ id: "comment_1", createdAt: CREATED_AT });
-  });
-
-  it("announces nothing when the Reviewer is refused", async () => {
-    await expect(
-      createReviewerReply(
-        { ...input, actor: { kind: "reviewer", reviewerId: "reviewer_2" } },
-        fakeDb(),
-      ),
-    ).rejects.toThrow(ForbiddenError);
-    expect(inngestSend).not.toHaveBeenCalled();
   });
 
   it("attaches the Reviewer's uploads to the Reply, which may then have no text", async () => {

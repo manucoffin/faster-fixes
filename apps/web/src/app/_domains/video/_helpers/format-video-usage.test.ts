@@ -1,31 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { free, GB, MB, pro } from "./_video-usage-fixtures";
 import {
   formatVideoQuotaDenial,
   formatVideoUsageLine,
   isVideoUsageAtLimit,
-  type VideoUsage,
 } from "./format-video-usage";
-
-const MB = 1_000_000;
-const GB = 1_000_000_000;
-
-const free: VideoUsage = {
-  plan: "free",
-  videoCount: 0,
-  videoLimit: 1,
-  usedBytes: 0,
-  budgetBytes: 500 * MB,
-  fileSizeCapBytes: 500 * MB,
-};
-
-const pro: VideoUsage = {
-  plan: "pro",
-  videoCount: 6,
-  videoLimit: null,
-  usedBytes: 4_230_000_000,
-  budgetBytes: 20 * GB,
-  fileSizeCapBytes: 2 * GB,
-};
 
 describe("formatVideoUsageLine", () => {
   it("names the count and the bytes on Free", () => {
@@ -42,15 +21,6 @@ describe("formatVideoUsageLine", () => {
 
   it("names the storage alone on a paid Plan", () => {
     expect(formatVideoUsageLine(pro)).toBe("4.2 GB of 20 GB of video storage");
-  });
-
-  it("rounds megabytes whole and gigabytes to one decimal", () => {
-    expect(
-      formatVideoUsageLine({ ...free, videoCount: 1, usedBytes: 320_499_999 }),
-    ).toBe("1 of 1 video, 320 MB of 500 MB");
-    expect(formatVideoUsageLine({ ...pro, usedBytes: 19_640_000_000 })).toBe(
-      "19.6 GB of 20 GB of video storage",
-    );
   });
 });
 

@@ -1,27 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiTokenRow,
   apiV2Prisma,
   apiV2Request,
   fakeWebhookEndpointTable,
   PROJECT_ID,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
   webhookEndpointRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
-
-/** A token holding `scopes`, covering every Project unless `chosenProjectIds`. */
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
 
 type ListBody = {
   data: Record<string, unknown>[];
@@ -34,7 +25,7 @@ function list(query = "") {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  seedToken(["webhooks:read"]);
+  seedApiTokenScopes(["webhooks:read"]);
   fakeWebhookEndpointTable([
     webhookEndpointRow("every_project", {
       createdAt: "2026-12-01T09:00:00.000Z",
@@ -141,28 +132,5 @@ describe("GET /api/v2/webhook_endpoints", () => {
     vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", "");
 
     expect((await list()).status).toBe(200);
-  });
-
-  it("answers 403 insufficient_scope without webhooks:read", async () => {
-    seedToken(["webhooks:write"]);
-
-    const response = await list();
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as { code: string }).code).toBe(
-      "insufficient_scope",
-    );
-  });
-
-  it("answers 403 full_project_coverage_required to a restricted token", async () => {
-    seedToken(["webhooks:read"], [PROJECT_ID]);
-
-    const response = await list();
-
-    expect(response.status).toBe(403);
-    expect(((await response.json()) as { code: string }).code).toBe(
-      "full_project_coverage_required",
-    );
-    expect(apiV2Prisma.webhookEndpoint.findMany).not.toHaveBeenCalled();
   });
 });

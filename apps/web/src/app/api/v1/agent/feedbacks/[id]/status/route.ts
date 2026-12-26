@@ -1,9 +1,3 @@
-/**
- * The agent API's HTTP boundary (ADR 0012, migration step 4): agent auth,
- * parsing, transport codes and the `DomainError` mapping live here, so the
- * `_services/` function below stays transport-agnostic.
- */
-
 import { toLegacyFeedbackStatus } from "@/app/_domains/feedback";
 import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
@@ -13,7 +7,6 @@ import {
   FeedbackIdSchema,
   UpdateFeedbackStatusSchema,
 } from "../../../_services/agent.schema";
-import { isAuthFailure } from "../../../_helpers/is-auth-failure";
 import { requireAgentAuth } from "../../../_services/require-agent-auth";
 import { updateFeedbackStatusAsAgent } from "@/app/_domains/integration/_services/update-feedback-status-as-agent";
 import { withApiV1Deprecation } from "../../../_helpers/with-api-v1-deprecation";
@@ -21,13 +14,12 @@ import { withApiV1Deprecation } from "../../../_helpers/with-api-v1-deprecation"
 type RouteContext = { params: Promise<{ id: string }> };
 
 async function updateFeedbackStatusV1(req: NextRequest, context: RouteContext) {
-  const auth = await requireAgentAuth(
+  const agentToken = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:update_status",
     "write",
   );
-  if (isAuthFailure(auth)) return auth;
-  const agentToken = auth;
+  if (agentToken instanceof NextResponse) return agentToken;
 
   const { id } = await context.params;
   const idParsed = FeedbackIdSchema.safeParse(id);

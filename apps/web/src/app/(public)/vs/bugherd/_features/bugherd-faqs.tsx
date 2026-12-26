@@ -5,13 +5,11 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPublishedPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { Route } from "next";
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { VsFaqAnswer, type VsFaqItem } from "../../_features/vs-faq-section";
+import type { VsFaqItem } from "../../_features/vs-faq-section";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -21,35 +19,16 @@ const { standard, studio, premium } = COMPETITOR_PRICES.bugherd.plans;
 const { extraSeat } = COMPETITOR_PRICES.bugherd.otherPrices;
 
 const standardMonthly = formatPublishedPrice(standard, "/month");
-const standardYearly = formatAmount(
-  standard.billedYearlyAmount,
-  standard.currency,
-);
+const standardYearly = formatBilledYearly(standard);
 const extraSeatMonthly = formatPublishedPrice(extraSeat, "/month");
 const studioMonthly = formatPublishedPrice(studio, "/month");
 const premiumMonthly = formatPublishedPrice(premium, "/month");
 const freePlanSummary = `${freePlan.projects} project, up to ${freePlan.feedbacks} feedback items, ${freePlan.seats} team member`;
 
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return <Link href={href}>{children}</Link>;
-}
-
 export const bugherdFaqs: VsFaqItem[] = [
   {
     question: "Is there an open-source alternative to BugHerd?",
     answer: `Yes. FasterFixes is open source: the dashboard under AGPL-3.0 and the widget packages under MIT. Self-host it for free, or use the hosted Free plan (${freePlanSummary}).`,
-    content: (
-      <VsFaqAnswer>
-        Yes. FasterFixes is open source: the dashboard under AGPL-3.0 and the
-        widget packages under MIT. Self-host it for free, or use the hosted Free
-        plan ({freePlanSummary}).
-      </VsFaqAnswer>
-    ),
   },
   {
     question: "How much does BugHerd cost for a team of five?",
@@ -63,35 +42,21 @@ export const bugherdFaqs: VsFaqItem[] = [
     question: "Can I self-host FasterFixes?",
     answer:
       "Yes. The stack is Next.js, Postgres, Inngest, and R2 or S3-compatible storage. Deploy on your own infrastructure and run it without a FasterFixes hosted account.",
-    content: (
-      <VsFaqAnswer>
-        Yes. The stack is Next.js, Postgres, Inngest, and R2 or S3-compatible
-        storage. Deploy on your own infrastructure and run it without a
-        FasterFixes hosted account. Full instructions in the{" "}
-        <DocLink href={"/docs/self-hosting" as Route}>
-          self-hosting guide
-        </DocLink>
-        .
-      </VsFaqAnswer>
-    ),
+    link: {
+      lead: "Full instructions in the",
+      href: "/docs/self-hosting" as Route,
+      label: "self-hosting guide",
+    },
   },
   {
     question: "What does the MCP integration do?",
     answer:
       "@fasterfixes/mcp exposes your open feedback to Claude Code, Cursor, Codex, or any MCP-compatible agent, with the model you choose. The agent lists unresolved feedback, reads its technical context (URL, DOM selector, React component path, browser, viewport), applies a fix, and marks the item resolved. BugHerd has an MCP server too, on every plan. The difference is what the agent reads: on FasterFixes, logs and a Recording come with each report on every plan, and the server can run on your own instance.",
-    content: (
-      <VsFaqAnswer>
-        @fasterfixes/mcp exposes your open feedback to Claude Code, Cursor,
-        Codex, or any MCP-compatible agent, with the model you choose. The agent
-        lists unresolved feedback, reads its technical context (URL, DOM
-        selector, React component path, browser, viewport), applies a fix, and
-        marks the item resolved. BugHerd has an MCP server too, on every plan.
-        The difference is what the agent reads: on FasterFixes, logs and a
-        Recording come with each report on every plan, and the server can run on
-        your own instance. See{" "}
-        <DocLink href={"/docs/mcp/setup" as Route}>MCP setup</DocLink>.
-      </VsFaqAnswer>
-    ),
+    link: {
+      lead: "See",
+      href: "/docs/mcp/setup" as Route,
+      label: "MCP setup",
+    },
   },
   {
     question: "Does FasterFixes have a kanban board?",
@@ -108,17 +73,10 @@ export const bugherdFaqs: VsFaqItem[] = [
       "Does FasterFixes integrate with GitHub, Linear, Jira, and Trello like BugHerd does?",
     answer:
       "Yes. Each feedback item becomes a GitHub issue, Linear issue, Jira issue, or Trello card with the screenshot, component path, selector, and environment. Status syncs both ways: resolving it on one side resolves it on the other. A feedback can be linked to all four at once.",
-    content: (
-      <VsFaqAnswer>
-        Yes. Each feedback item becomes a GitHub issue, Linear issue, Jira
-        issue, or Trello card with the screenshot, component path, selector, and
-        environment. Status syncs both ways: resolving it on one side resolves
-        it on the other. A feedback can be linked to all four at once. See the{" "}
-        <DocLink href={"/docs/integrations/github" as Route}>
-          integration docs
-        </DocLink>
-        .
-      </VsFaqAnswer>
-    ),
+    link: {
+      lead: "See the",
+      href: "/docs/integrations/github" as Route,
+      label: "integration docs",
+    },
   },
 ];

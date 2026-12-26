@@ -1,3 +1,4 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import {
   PLAN_LIMITS,
   PLAN_PRICES,
@@ -100,20 +101,11 @@ export function TeamSizePricingSection() {
   return (
     <section className="w-full py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            Pricing
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Monthly cost by team size
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            FasterFixes charges a flat price per organization, not per seat, and
-            self-hosting has no license fee. The table shows the monthly price
-            of each tool&apos;s lowest plan that includes every member of the
-            team.
-          </p>
-        </div>
+        <SectionIntro eyebrow="Pricing" title="Monthly cost by team size">
+          FasterFixes charges a flat price per organization, not per seat, and
+          self-hosting has no license fee. The table shows the monthly price of
+          each tool&apos;s lowest plan that includes every member of the team.
+        </SectionIntro>
 
         <div className="mx-auto mt-12 max-w-5xl overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse">

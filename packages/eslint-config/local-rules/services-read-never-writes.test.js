@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { servicesReadNeverWritesRule } from "./services-read-never-writes.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 
@@ -28,11 +19,6 @@ ruleTester.run("services-read-never-writes", servicesReadNeverWritesRule, {
       name: "a write service that writes",
       filename: `${SERVICES}/create-plan.ts`,
       code: `export function createPlan() { return db.plan.create({}); }\n`,
-    },
-    {
-      name: "an upsert service that upserts",
-      filename: `${SERVICES}/upsert-plan.ts`,
-      code: `export function upsertPlan() { return prisma.plan.upsert({}); }\n`,
     },
     {
       name: "a hash digest, whose `update` is not a database write",

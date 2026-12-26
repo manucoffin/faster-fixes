@@ -6,6 +6,10 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AttachmentNotAttachableError } from "../_helpers/attachment-refusal";
+import {
+  fakeAttachmentDb,
+  uploadedAttachment,
+} from "./_attachment-test-doubles";
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
@@ -26,31 +30,17 @@ function fakeDb({
   membership = { user: { name: "Alex Martin", email: "alex@example.com" } } as {
     user: { name: string; email: string };
   } | null,
-  attachments = [] as AttachmentRow[],
+  attachments = [] as ReturnType<typeof uploadedAttachment>[],
 } = {}) {
-  const attachmentTable = attachments.map((row) => ({ ...row }));
+  const { rows: attachmentTable, attachment } = fakeAttachmentDb({
+    attachments,
+  });
   const db = {
     attachmentTable,
-    attachment: {
-      findMany: vi.fn(({ where }: { where: Where }) =>
-        Promise.resolve(attachmentTable.filter((row) => matches(row, where))),
-      ),
-      updateMany: vi.fn(
-        ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
-          const rows = attachmentTable.filter((row) => matches(row, where));
-          for (const row of rows) Object.assign(row, data);
-          return Promise.resolve({ count: rows.length });
-        },
-      ),
-    },
+    attachment,
     feedback: {
       findUnique: vi.fn().mockResolvedValue(feedback),
-      findFirst: vi.fn().mockResolvedValue(
-        feedback && {
-          reviewerId: feedback.reviewerId,
-          project: feedback.project,
-        },
-      ),
+      findFirst: vi.fn().mockResolvedValue(feedback),
       update: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -66,8 +56,8 @@ function fakeDb({
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return db as unknown as FakeDb & {
-    attachmentTable: AttachmentRow[];
-    attachment: { updateMany: ReturnType<typeof vi.fn> };
+    attachmentTable: typeof attachmentTable;
+    attachment: typeof attachment;
     feedback: {
       findFirst: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
@@ -78,34 +68,6 @@ function fakeDb({
 }
 
 const CREATED_AT = new Date("2026-12-15T10:00:00Z");
-
-type AttachmentRow = Record<string, unknown> & { id: string };
-type Where = Record<string, unknown>;
-
-// Postgres on the attachment table: equality, `null` and `{ in }` conditions.
-function matches(row: AttachmentRow, where: Where) {
-  return Object.entries(where).every(([field, condition]) =>
-    condition !== null && typeof condition === "object" && "in" in condition
-      ? (condition.in as unknown[]).includes(row[field])
-      : (row[field] ?? null) === condition,
-  );
-}
-
-/** A ready, unattached Attachment the Member `user_1` uploaded in `org_1`. */
-function uploaded(id: string, overrides: Partial<AttachmentRow> = {}) {
-  return {
-    id,
-    organizationId: "org_1",
-    state: "ready",
-    feedbackId: null,
-    commentId: null,
-    uploaderKind: "user",
-    uploaderUserId: "user_1",
-    uploaderReviewerId: null,
-    uploaderTokenId: null,
-    ...overrides,
-  };
-}
 
 const input = {
   feedbackId: "feedback_1",
@@ -312,12 +274,13 @@ describe("createComment", () => {
     ).resolves.toEqual({ id: "comment_1" });
   });
 
-  it("never touches Awaiting reply with an Internal note", async () => {
+  it("never touches Awaiting reply or the Status with an Internal note", async () => {
     const db = fakeDb();
 
     await createComment(input, db);
 
     expect(db.feedback.updateMany).not.toHaveBeenCalled();
+    expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
   it("keeps the body as written, `@name` included", async () => {
@@ -343,14 +306,6 @@ describe("createComment", () => {
         data: expect.objectContaining({ authorName: "a@b.co" }) as unknown,
       }),
     );
-  });
-
-  it("never changes the Feedback's Status", async () => {
-    const db = fakeDb();
-
-    await createComment(input, db);
-
-    expect(db.feedback.update).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -461,7 +416,10 @@ describe("createComment", () => {
   describe("Attachments", () => {
     it("attaches the Attachments named to the new Comment", async () => {
       const db = fakeDb({
-        attachments: [uploaded("attachment_1"), uploaded("attachment_2")],
+        attachments: [
+          uploadedAttachment("attachment_1"),
+          uploadedAttachment("attachment_2"),
+        ],
       });
 
       await createComment(
@@ -476,7 +434,7 @@ describe("createComment", () => {
     });
 
     it("accepts an empty body when the Comment carries an Attachment", async () => {
-      const db = fakeDb({ attachments: [uploaded("attachment_1")] });
+      const db = fakeDb({ attachments: [uploadedAttachment("attachment_1")] });
 
       await expect(
         createComment(
@@ -486,18 +444,11 @@ describe("createComment", () => {
       ).resolves.toEqual({ id: "comment_1" });
     });
 
-    it("still refuses a Comment with neither a body nor an Attachment", async () => {
-      const db = fakeDb();
-
-      await expect(
-        createComment({ ...input, body: " ", attachmentIds: [] }, db),
-      ).rejects.toBeInstanceOf(BadRequestError);
-      expect(db.comment.create).not.toHaveBeenCalled();
-    });
-
     it("refuses more than five Attachments", async () => {
       const ids = ["a1", "a2", "a3", "a4", "a5", "a6"];
-      const db = fakeDb({ attachments: ids.map((id) => uploaded(id)) });
+      const db = fakeDb({
+        attachments: ids.map((id) => uploadedAttachment(id)),
+      });
 
       await expect(
         createComment({ ...input, attachmentIds: ids }, db),
@@ -549,8 +500,8 @@ describe("createComment", () => {
       async (_case, overrides, id, reason) => {
         const db = fakeDb({
           attachments: [
-            uploaded("attachment_1"),
-            uploaded("attachment_9", overrides),
+            uploadedAttachment("attachment_1"),
+            uploadedAttachment("attachment_9", overrides),
           ],
         });
 
@@ -573,7 +524,7 @@ describe("createComment", () => {
     it("lets an API token attach only what it uploaded", async () => {
       const db = fakeDb({
         attachments: [
-          uploaded("attachment_1", {
+          uploadedAttachment("attachment_1", {
             uploaderKind: "api",
             uploaderUserId: null,
             uploaderTokenId: "token_1",
@@ -595,7 +546,7 @@ describe("createComment", () => {
     });
 
     it("refuses an Attachment taken by another Comment between the check and the write", async () => {
-      const db = fakeDb({ attachments: [uploaded("attachment_1")] });
+      const db = fakeDb({ attachments: [uploadedAttachment("attachment_1")] });
       db.attachment.updateMany.mockResolvedValueOnce({ count: 0 });
 
       await expect(

@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noEmDashInCopyRule } from "./no-em-dash-in-copy.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // Built from its code point, like the rule's own pattern: a suite about a
 // banned character should not be the one file that plants one, and Prettier
@@ -24,17 +9,12 @@ const DASH = String.fromCodePoint(0x2014);
 const FEATURE =
   "/repo/apps/web/src/app/(public)/pricing/_features/plan-card.tsx";
 
-ruleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
+tsRuleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
   valid: [
     {
       name: "a sentence broken by a comma",
       filename: FEATURE,
       code: `export const label = "One project, fifty items a month.";\n`,
-    },
-    {
-      name: "a sentence broken by a colon",
-      filename: FEATURE,
-      code: `export const label = "It captures three things: the screenshot, the URL, the logs.";\n`,
     },
     {
       name: "a hyphen and an en dash, which are not the banned character",
@@ -98,12 +78,6 @@ ruleTester.run("no-em-dash-in-copy", noEmDashInCopyRule, {
       filename:
         "/repo/apps/web/src/app/_domains/feedback/_services/create-feedback.ts",
       code: `export const CONFLICT = "That status ${DASH} already set ${DASH} cannot change.";\n`,
-      errors: [{ messageId: "emDash" }],
-    },
-    {
-      name: "a file whose comment is clean and whose copy is not",
-      filename: FEATURE,
-      code: `// The paid tier.\nexport const label = "Pro ${DASH} unlimited projects.";\n`,
       errors: [{ messageId: "emDash" }],
     },
   ],

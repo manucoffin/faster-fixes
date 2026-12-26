@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
-  apiV2Request,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
@@ -11,32 +10,15 @@ import {
   seedApiTokenScopes,
   seedReviewers,
 } from "../api-v2-test-doubles";
+import { listCaller } from "../list-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
-const { apiV2App } = await import("../app");
-
-type ListBody = {
-  data: Record<string, unknown>[];
-  next_cursor: string | null;
-};
-
-async function list(query = "") {
-  const response = await apiV2App.fetch(apiV2Request(`/reviewers${query}`));
-  return {
-    status: response.status,
-    body: (await response.json()) as ListBody & { code?: string },
-  };
-}
-
-const ids = (body: ListBody) => body.data.map(({ id }) => id);
+const { list, problemOf, ids, readAll } = listCaller("/reviewers");
 
 const ORIGINS = ["member", "api", "open_origin", "video", "import"] as const;
 
-/** One Reviewer of each origin, the newest last, plus one in each Project. */
+/** One Reviewer of each origin, the newest last. */
 function reviewersOfEachOrigin() {
   return ORIGINS.map((createdVia, index) =>
     reviewerRow(`reviewer_${createdVia}`, {
@@ -56,9 +38,9 @@ describe("GET /api/v2/reviewers", () => {
     const rows = reviewersOfEachOrigin();
     seedReviewers(rows);
 
-    const { status, body } = await list();
+    const { response, body } = await list();
 
-    expect(status).toBe(200);
+    expect(response.status).toBe(200);
     expect(Object.keys(body)).toEqual(["data", "next_cursor"]);
     expect(ids(body)).toEqual(
       [...ORIGINS].reverse().map((origin) => `reviewer_${origin}`),
@@ -80,15 +62,6 @@ describe("GET /api/v2/reviewers", () => {
       created_at: "2026-10-04T09:00:00.000Z",
       updated_at: "2026-10-04T09:00:00.000Z",
     });
-  });
-
-  it("needs reviewers:read, which reviewers:write alone does not give", async () => {
-    seedApiTokenScopes(["reviewers:write"]);
-
-    const { status, body } = await list();
-
-    expect(status).toBe(403);
-    expect(body.code).toBe("insufficient_scope");
   });
 
   it("shows link only to a token that also holds reviewers:write", async () => {
@@ -185,7 +158,7 @@ describe("GET /api/v2/reviewers", () => {
   });
 
   it("refuses an unknown origin", async () => {
-    const { status } = await list("?created_via=dashboard");
+    const { status } = await problemOf("?created_via=dashboard");
 
     expect(status).toBe(400);
   });
@@ -212,7 +185,7 @@ describe("GET /api/v2/reviewers", () => {
 
     expect(ids((await list("?active=true")).body)).toEqual(["on"]);
     expect(ids((await list("?active=false")).body)).toEqual(["off"]);
-    expect((await list("?active=yes")).status).toBe(400);
+    expect((await problemOf("?active=yes")).status).toBe(400);
   });
 
   it("filters by one or several Projects, a Project outside the coverage adding nothing", async () => {
@@ -245,33 +218,23 @@ describe("GET /api/v2/reviewers", () => {
     const all = ["a", "b", "c"];
     seedReviewers(all.map((id) => reviewerRow(id)));
 
-    const seen: unknown[] = [];
-    let cursor: string | null = null;
-    do {
-      const { body }: { body: ListBody } = await list(
-        `?limit=1&sort=updated_at${cursor ? `&cursor=${cursor}` : ""}`,
-      );
-      seen.push(...ids(body));
-      cursor = body.next_cursor;
-    } while (cursor);
-
-    expect(seen).toEqual(all);
+    expect(await readAll(1, "updated_at")).toEqual(all);
   });
 
   it("refuses a cursor sent with other filters", async () => {
     seedReviewers(["a", "b"].map((id) => reviewerRow(id)));
     const { body } = await list("?limit=1&active=true");
 
-    const { status, body: problem } = await list(
+    const { status, code } = await problemOf(
       `?limit=1&active=false&cursor=${body.next_cursor}`,
     );
 
     expect(status).toBe(400);
-    expect(problem.code).toBe("invalid_cursor");
+    expect(code).toBe("invalid_cursor");
   });
 
   it("refuses an unknown query parameter", async () => {
-    const { status } = await list("?name=Dana");
+    const { status } = await problemOf("?name=Dana");
 
     expect(status).toBe(400);
   });

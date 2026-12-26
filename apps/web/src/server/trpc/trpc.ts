@@ -14,7 +14,6 @@ import type { Context } from "./context";
 // User needs to act on.
 const UNEXPECTED_FAILURE_MESSAGE = "Something went wrong. Please try again.";
 
-// Initialize tRPC
 const t = initTRPC.context<Context>().create({
   transformer: superjson, // allows for more complex data types (like Dates) to be serialized/deserialized properly between client and server.
   errorFormatter(opts) {
@@ -51,7 +50,6 @@ const t = initTRPC.context<Context>().create({
  */
 export const createCallerFactory = t.createCallerFactory;
 
-// Export t.router, t.procedure, t.middleware for creating routers, procedures, and middlewares
 export const router = t.router;
 export const middleware = t.middleware;
 
@@ -75,7 +73,6 @@ const domainErrorMiddleware = t.middleware(async (opts) => {
 
 export const publicProcedure = t.procedure.use(domainErrorMiddleware);
 
-// Procedure that requires authentication
 export const protectedProcedure = publicProcedure
   .use((opts) => {
     const { session } = opts.ctx;

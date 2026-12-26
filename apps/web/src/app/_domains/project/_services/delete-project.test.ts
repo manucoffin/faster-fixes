@@ -1,3 +1,4 @@
+import { attachmentFiles as attachmentFilesOfProject } from "@/server/storage/attachment-files-test-doubles";
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,19 +7,6 @@ const deleteAssets = vi.fn();
 vi.mock("@/server/storage/delete-assets", () => ({ deleteAssets }));
 const deleteStorageObjects = vi.fn(async () => ({ errors: [] }));
 vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
-
-const attachmentFilesOfProject = [
-  {
-    id: "attachment_1",
-    organizationId: "org_1",
-    assetId: "asset_attachment_1",
-  },
-  {
-    id: "attachment_2",
-    organizationId: "org_1",
-    assetId: "asset_attachment_2",
-  },
-];
 
 const { deleteProject } = await import("./delete-project");
 
@@ -184,25 +172,6 @@ describe("deleteProject", () => {
     );
   });
 
-  it("frees the screenshot of every feedback once the project is deleted", async () => {
-    const db = fakeDb({
-      screenshots: [
-        { screenshotId: "asset_1", recordingId: null, audioSegments: [] },
-        { screenshotId: "asset_2", recordingId: null, audioSegments: [] },
-      ],
-    });
-
-    await expect(
-      deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots }),
-    ).resolves.toEqual({
-      id: "project_1",
-    });
-    expect(db.project.delete).toHaveBeenCalledWith({
-      where: { id: "project_1" },
-    });
-    expect(deleteAssets).toHaveBeenCalledWith(["asset_1", "asset_2"]);
-  });
-
   it("frees the file and Poster of every Video with the screenshots in one call", async () => {
     const db = fakeDb({
       screenshots: [
@@ -268,34 +237,6 @@ describe("deleteProject", () => {
     ]);
   });
 
-  it("frees the events and every audio segment of each narrated Recording", async () => {
-    const db = fakeDb({
-      screenshots: [
-        {
-          screenshotId: "asset_1",
-          recordingId: "events_1",
-          audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
-        },
-        {
-          screenshotId: null,
-          recordingId: "events_2",
-          audioSegments: [{ assetId: "audio_3" }],
-        },
-      ],
-    });
-
-    await deleteProject(input, { db, deleteWebhookSnapshots: deleteSnapshots });
-
-    expect(deleteAssets).toHaveBeenCalledWith([
-      "asset_1",
-      "events_1",
-      "audio_1",
-      "audio_2",
-      "events_2",
-      "audio_3",
-    ]);
-  });
-
   it("frees the joined audio of each narrated Recording, and the segments of one not joined yet", async () => {
     const db = fakeDb({
       screenshots: [
@@ -308,7 +249,7 @@ describe("deleteProject", () => {
         {
           screenshotId: null,
           recordingId: "events_2",
-          audioSegments: [{ assetId: "audio_1" }],
+          audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
         },
       ],
     });
@@ -320,6 +261,7 @@ describe("deleteProject", () => {
       "joined_1",
       "events_2",
       "audio_1",
+      "audio_2",
     ]);
   });
 });

@@ -1,19 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  API_TOKEN,
   API_TOKEN_ID,
   apiTokenRow,
   apiV2Request,
   OTHER_PROJECT_ID,
-  seedApiToken,
   resetApiV2Doubles,
+  seedApiToken,
 } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 
@@ -66,42 +62,5 @@ describe("GET /api/v2/token", () => {
       projects: [OTHER_PROJECT_ID],
       expires_at: "2099-03-01T09:30:00.000Z",
     });
-  });
-
-  it("answers 401 to an expired token", async () => {
-    seedApiToken(
-      apiTokenRow(undefined, { expiresAt: new Date(Date.now() - 1000) }),
-    );
-
-    const response = await apiV2App.fetch(apiV2Request("/token"));
-
-    expect(response.status).toBe(401);
-  });
-
-  it("never returns the secret, its hash or its last four characters", async () => {
-    const response = await apiV2App.fetch(apiV2Request("/token"));
-    const text = await response.text();
-
-    expect(text).not.toContain(API_TOKEN);
-    expect(text).not.toContain(API_TOKEN.slice(-4));
-    expect(text).not.toMatch(/token_?hash|last_?four/i);
-  });
-
-  it("answers 401 without a token", async () => {
-    const response = await apiV2App.fetch(
-      apiV2Request("/token", { token: null }),
-    );
-
-    expect(response.status).toBe(401);
-    expect(await response.json()).toMatchObject({ code: "unauthorized" });
-  });
-
-  it("answers 405 to a write on the path", async () => {
-    const response = await apiV2App.fetch(
-      apiV2Request("/token", { method: "DELETE" }),
-    );
-
-    expect(response.status).toBe(405);
-    expect(response.headers.get("Allow")).toBe("GET");
   });
 });

@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noFormStatePropRule } from "./no-form-state-prop.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const FEATURE =
   "/repo/apps/web/src/app/_domains/project/_features/create-project-form.client.tsx";
@@ -26,7 +11,7 @@ const render = (jsx) => `export function CreateProjectForm() {
 }
 `;
 
-ruleTester.run("no-form-state-prop", noFormStatePropRule, {
+tsRuleTester.run("no-form-state-prop", noFormStatePropRule, {
   valid: [
     {
       name: "a single field read off the proxy",

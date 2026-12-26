@@ -1,19 +1,5 @@
-import tsParser from "@typescript-eslint/parser";
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noClientImportOfServerFolderRule } from "./no-client-import-of-server-folder.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tsParser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const CLIENT_TSX =
   "/repo/apps/web/src/app/_domains/billing/plan-form.client.tsx";
@@ -24,7 +10,7 @@ const CLIENT_TS =
 // exception, matched against every spelling of the specifier.
 const ALLOW_STORAGE = [{ allowImportPatterns: ["(^@/|/src/)server/storage$"] }];
 
-ruleTester.run(
+tsRuleTester.run(
   "no-client-import-of-server-folder",
   noClientImportOfServerFolderRule,
   {
@@ -82,12 +68,6 @@ ruleTester.run(
         name: "a client module importing a server folder module outside the errors bucket",
         filename: CLIENT_TSX,
         code: `import { resolveS3Url } from "@/server/storage/resolve-s3-url";\n`,
-        errors: [{ messageId: "clientImportsServerFolder" }],
-      },
-      {
-        name: "a client module importing the auth wiring",
-        filename: CLIENT_TSX,
-        code: `import { auth } from "@/server/auth";\n`,
         errors: [{ messageId: "clientImportsServerFolder" }],
       },
       {

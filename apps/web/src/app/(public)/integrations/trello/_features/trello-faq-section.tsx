@@ -1,46 +1,14 @@
-import type { FaqItem } from "@/app/_components/seo/faq-schema";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@workspace/ui/components/accordion";
-import type { Route } from "next";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import type { LinkedFaqItem } from "../../_components/linked-answer";
+import { LinkedAnswer } from "../../_components/linked-answer";
 import { SectionHeading } from "../../../features/_components/section-heading";
 
-type RichFaqItem = FaqItem & { content?: ReactNode };
-
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return (
-    <Link
-      href={href}
-      className="text-foreground underline underline-offset-4 hover:no-underline"
-    >
-      {children}
-    </Link>
-  );
-}
-
-type FaqAnswerProps = {
-  children: ReactNode;
-};
-
-function FaqAnswer({ children }: FaqAnswerProps) {
-  return (
-    <p className="max-w-2xl text-lg leading-relaxed text-pretty text-muted-foreground">
-      {children}
-    </p>
-  );
-}
-
-export const trelloFaqs: RichFaqItem[] = [
+export const trelloFaqs: LinkedFaqItem[] = [
   {
     question: "How does the Trello status sync work?",
     answer:
@@ -70,29 +38,17 @@ export const trelloFaqs: RichFaqItem[] = [
     question: "Is the Trello integration available on the free plan?",
     answer:
       "The Trello integration is included in every paid plan. If you downgrade, you can still unlink the board, and the existing cards stay on Trello.",
-    content: (
-      <FaqAnswer>
-        The Trello integration is included in every{" "}
-        <DocLink href={"/pricing" as Route}>paid plan</DocLink>. If you
-        downgrade, you can still unlink the board, and the existing cards stay
-        on Trello.
-      </FaqAnswer>
-    ),
+    links: [{ text: "paid plan", href: "/pricing" }],
   },
   {
     question: "Can feedback go to Trello and Jira or Linear at the same time?",
     answer:
       "Yes. A project can mirror to Trello, GitHub, Linear and Jira at once, and status changes propagate to each of them independently, so every team follows the work in its own tool.",
-    content: (
-      <FaqAnswer>
-        Yes. A project can mirror to Trello,{" "}
-        <DocLink href={"/integrations/github" as Route}>GitHub</DocLink>,{" "}
-        <DocLink href={"/integrations/linear" as Route}>Linear</DocLink> and{" "}
-        <DocLink href={"/integrations/jira" as Route}>Jira</DocLink> at once,
-        and status changes propagate to each of them independently, so every
-        team follows the work in its own tool.
-      </FaqAnswer>
-    ),
+    links: [
+      { text: "GitHub", href: "/integrations/github" },
+      { text: "Linear", href: "/integrations/linear" },
+      { text: "Jira", href: "/integrations/jira" },
+    ],
   },
 ];
 
@@ -111,7 +67,9 @@ export function TrelloFaqSection() {
                 {faq.question}
               </AccordionTrigger>
               <AccordionContent>
-                {faq.content ?? <FaqAnswer>{faq.answer}</FaqAnswer>}
+                <p className="max-w-2xl text-lg leading-relaxed text-pretty text-muted-foreground">
+                  <LinkedAnswer faq={faq} />
+                </p>
               </AccordionContent>
             </AccordionItem>
           ))}

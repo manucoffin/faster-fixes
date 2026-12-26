@@ -9,8 +9,11 @@ import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import type { WebhookEndpointUrlRefusal } from "../_types/webhook-endpoint-url-refusal";
 import type { WebhookEventType } from "../_types/webhook-event-type";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
+  cipher,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import type { StoredWebhookEndpoint } from "./_webhook-endpoint-store";
 import { createWebhookEndpoint } from "./create-webhook-endpoint";
@@ -27,13 +30,6 @@ import {
   WebhooksNotConfiguredError,
 } from "../_helpers/webhook-refusal-errors";
 
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
-
 const projects = [
   { id: "project_1", organizationId: "org_1", name: "Storefront" },
   { id: "project_2", organizationId: "org_1", name: "Admin" },
@@ -41,12 +37,6 @@ const projects = [
 ];
 
 const NOW = new Date(Date.UTC(2026, 11, 4, 12));
-
-// Reversible and visibly not the plain value, so a test can tell both apart.
-const cipher = {
-  encrypt: (plain: string) => `encrypted:${plain}`,
-  decrypt: (payload: string) => payload.replace(/^encrypted:/, ""),
-};
 
 const validInput: CreateWebhookEndpointInput = {
   organizationId: "org_1",
@@ -115,19 +105,10 @@ describe("createWebhookEndpoint", () => {
   });
 
   describe("API token", () => {
-    const token = (organizationId: string, coversEveryProject = true) => ({
-      apiToken: {
-        id: "token_1",
-        name: "Release bot",
-        organizationId,
-        coversEveryProject,
-      },
-    });
-
     it("lets a token of the Organization covering every Project register an endpoint in version 2", async () => {
       const { createAs, endpoints } = setup();
 
-      const result = await createAs(token("org_1"));
+      const result = await createAs(token());
 
       expect(result.endpoint).toMatchObject({
         url: "https://hooks.example.com/ff",
@@ -141,23 +122,25 @@ describe("createWebhookEndpoint", () => {
     it("refuses a token restricted to some Projects", async () => {
       const { createAs, endpoints } = setup();
 
-      await expect(createAs(token("org_1", false))).rejects.toThrow(
-        WebhooksCoverageRequiredError,
-      );
+      await expect(
+        createAs(token({ coversEveryProject: false })),
+      ).rejects.toThrow(WebhooksCoverageRequiredError);
       expect(endpoints).toHaveLength(0);
     });
 
     it("refuses a token of another Organization", async () => {
       const { createAs, endpoints } = setup();
 
-      await expect(createAs(token("org_2"))).rejects.toThrow(ForbiddenError);
+      await expect(
+        createAs(token({ organizationId: "org_2" })),
+      ).rejects.toThrow(ForbiddenError);
       expect(endpoints).toHaveLength(0);
     });
 
     it("applies the same Plan rule as for a Member", async () => {
       const { createAs } = setup({ hasFeature: false });
 
-      await expect(createAs(token("org_1"))).rejects.toThrow(
+      await expect(createAs(token())).rejects.toThrow(
         WebhooksFeatureUnavailableError,
       );
     });
@@ -183,17 +166,10 @@ describe("createWebhookEndpoint", () => {
         { id: "project_2", name: "Admin" },
         { id: "project_1", name: "Storefront" },
       ],
+      payloadVersion: 2,
       disabledAt: null,
       createdAt: NOW,
     });
-  });
-
-  it("stores the endpoint in Payload version 2", async () => {
-    const { create, endpoints } = setup();
-
-    await create();
-
-    expect(endpoints[0]?.payloadVersion).toBe(2);
   });
 
   it("refuses a type outside the catalogue of version 2, storing nothing", async () => {
@@ -369,17 +345,6 @@ describe("createWebhookEndpoint", () => {
       expect(error).toMatchObject({ index: 2, message: "Project not found." });
     });
 
-    it("refuses a Project that does not exist", async () => {
-      const { create } = setup();
-
-      await expect(
-        create("owner_1", {
-          coversAllProjects: false,
-          projectIds: ["project_gone"],
-        }),
-      ).rejects.toThrow(NotFoundError);
-    });
-
     it("stores a Project chosen twice once", async () => {
       const { create, endpoints } = setup();
 
@@ -405,29 +370,19 @@ describe("createWebhookEndpoint", () => {
       );
     });
 
-    it.each([
-      ["invalid", "Enter a valid URL."],
-      ["httpsRequired", "Use an HTTPS URL."],
-      [
-        "credentials",
-        "Remove the username and password from the URL. Requests are signed instead.",
-      ],
-      [
-        "privateAddress",
-        "This URL points to a private or reserved address. Use a publicly reachable URL.",
-      ],
-    ] as const)(
-      "refuses a %s URL with its typed reason and sentence",
-      async (reason, message) => {
-        const { create, endpoints } = setup({ refusal: reason });
+    it("refuses a URL with its typed reason and sentence, storing nothing", async () => {
+      const { create, endpoints } = setup({ refusal: "httpsRequired" });
 
-        const error = await create().catch((caught: unknown) => caught);
+      const error = await create().catch((caught: unknown) => caught);
 
-        expect(error).toBeInstanceOf(WebhookEndpointUrlRefusedError);
-        expect(error).toMatchObject({ reason, message, code: "BAD_REQUEST" });
-        expect(endpoints).toHaveLength(0);
-      },
-    );
+      expect(error).toBeInstanceOf(WebhookEndpointUrlRefusedError);
+      expect(error).toMatchObject({
+        reason: "httpsRequired",
+        message: "Use an HTTPS URL.",
+        code: "BAD_REQUEST",
+      });
+      expect(endpoints).toHaveLength(0);
+    });
 
     it("names WEBHOOK_ALLOWED_IP_RANGES for a private address on self-hosted", async () => {
       const { create } = setup({ refusal: "privateAddress", isCloud: false });

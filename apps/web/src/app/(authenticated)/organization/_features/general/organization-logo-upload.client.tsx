@@ -63,7 +63,6 @@ export function OrganizationLogoUpload() {
         onUploadComplete={async ({ key, raw }) => {
           if (!activeOrg) return;
 
-          // Show immediate preview
           if (previewUrlRef.current) {
             URL.revokeObjectURL(previewUrlRef.current);
           }
@@ -72,12 +71,11 @@ export function OrganizationLogoUpload() {
           setPreviewUrl(blobUrl);
 
           try {
-            // 1. Delete old logo object from R2
             await deleteOldLogo.mutateAsync({
               organizationId: activeOrg.id,
             });
 
-            // 2. Store key via better-auth (updates DB + syncs cache)
+            // Store key via better-auth (updates DB + syncs cache)
             await organization.update({
               organizationId: activeOrg.id,
               data: { logo: key },

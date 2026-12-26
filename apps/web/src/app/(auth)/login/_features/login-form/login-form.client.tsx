@@ -62,7 +62,6 @@ export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {/* Email Not Verified */}
         {unverifiedEmail && (
           <Alert>
             <MailIcon />
@@ -80,7 +79,6 @@ export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
           </Alert>
         )}
 
-        {/* Server Error */}
         {form.formState.errors.root && (
           <Alert variant="destructive">
             <AlertCircleIcon />
@@ -91,7 +89,6 @@ export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
           </Alert>
         )}
 
-        {/* Email Field */}
         <FormField
           control={form.control}
           name="email"
@@ -111,7 +108,6 @@ export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
           )}
         />
 
-        {/* Password Field */}
         <FormField
           control={form.control}
           name="password"
@@ -138,7 +134,6 @@ export function LoginForm({ resumesMcpConnection }: LoginFormProps) {
           )}
         />
 
-        {/* Submit Button */}
         <Button type="submit" className="w-full" disabled={isPending} size="lg">
           {isPending ? "Signing in..." : "Sign in"}
         </Button>

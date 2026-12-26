@@ -48,17 +48,14 @@ function appFetchFor(caller: ApiCaller | undefined) {
   };
 }
 
-/**
- * A real MCP client whose `fetch` is the app's: no server, no network. With
- * `caller`, the request is authenticated as that caller whatever its token.
- */
+/** With `caller`, the request is authenticated as that caller whatever its token. */
 export async function connect({
   token = API_TOKEN,
   era = "modern",
   defaultProject,
   caller,
 }: {
-  token?: string | null;
+  token?: string;
   era?: Era;
   defaultProject?: string;
   caller?: ApiCaller;
@@ -73,9 +70,7 @@ export async function connect({
   if (defaultProject) url.searchParams.set("project", defaultProject);
   const transport = new StreamableHTTPClientTransport(url, {
     fetch: appFetchFor(caller),
-    requestInit: token
-      ? { headers: { Authorization: `Bearer ${token}` } }
-      : undefined,
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
   await client.connect(transport);
   return { client, transport };
@@ -116,30 +111,44 @@ export const MEMBER_USER_ID = "user_member";
  */
 export function memberCaller({
   scopes,
-  organizationId = ORGANIZATION_ID,
   projectIds = [PROJECT_ID, OTHER_PROJECT_ID],
-  clientName = "Claude Code",
 }: {
   scopes: string[];
-  organizationId?: string;
   projectIds?: string[];
-  clientName?: string;
 }): ApiCaller {
   return {
-    organizationId,
+    organizationId: ORGANIZATION_ID,
     scopes,
     projects: projectIds.map((id) => ({ id, publicId: `proj_public_${id}` })),
     coveredProjectIds: null,
-    actor: { kind: "user", userId: MEMBER_USER_ID, clientName },
+    actor: {
+      kind: "user",
+      userId: MEMBER_USER_ID,
+      clientName: "Claude Code",
+    },
   };
 }
 
-/** The keys the request budget's raw upsert was charged to. */
-export function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-    call
-      .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
+/** The User behind `MEMBER_USER_ID`. */
+export const SAM = { name: "Sam Lee", email: "sam@example.test" };
+
+/** Sam is a Member of the test Organization, holding `role`. */
+export function seedMember(role: "owner" | "admin" | "member" = "member") {
+  apiV2Prisma.member.findFirst.mockImplementation(
+    async ({
+      where,
+    }: {
+      where: {
+        userId: string;
+        organizationId: string;
+        role?: { in: string[] };
+      };
+    }) =>
+      where.userId === MEMBER_USER_ID &&
+      where.organizationId === ORGANIZATION_ID &&
+      (!where.role || where.role.in.includes(role))
+        ? { id: "member_sam", role, user: SAM }
+        : null,
   );
 }
 

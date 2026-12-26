@@ -7,19 +7,14 @@ import { describe, expect, it } from "vitest";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import { WEBHOOK_ENDPOINT_CEILING } from "../_helpers/webhook-limits";
 import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
   type StoredSigningSecret,
 } from "./_in-memory-webhook-endpoint-store";
 import { createWebhookEndpoint } from "./create-webhook-endpoint";
 import { deleteWebhookEndpoint } from "./delete-webhook-endpoint";
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
 
 const NOW = new Date(Date.UTC(2026, 11, 4, 12));
 
@@ -109,12 +104,7 @@ describe("deleteWebhookEndpoint", () => {
     await deleteWebhookEndpoint(
       {
         endpointId: "endpoint_doomed",
-        apiToken: {
-          id: "token_1",
-          name: "Release bot",
-          organizationId: "org_1",
-          coversEveryProject: true,
-        },
+        ...token(),
       },
       { store },
     );
@@ -129,12 +119,7 @@ describe("deleteWebhookEndpoint", () => {
       deleteWebhookEndpoint(
         {
           endpointId: "endpoint_doomed",
-          apiToken: {
-            id: "token_1",
-            name: "Release bot",
-            organizationId: "org_1",
-            coversEveryProject: false,
-          },
+          ...token({ coversEveryProject: false }),
         },
         { store },
       ),
@@ -149,12 +134,7 @@ describe("deleteWebhookEndpoint", () => {
       deleteWebhookEndpoint(
         {
           endpointId: "endpoint_doomed",
-          apiToken: {
-            id: "token_1",
-            name: "Release bot",
-            organizationId: "org_2",
-            coversEveryProject: true,
-          },
+          ...token({ organizationId: "org_2" }),
         },
         { store },
       ),

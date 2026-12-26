@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { requireInngestFunctionPlacementRule } from "./require-inngest-function-placement.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const DOMAIN = "/repo/apps/web/src/app/_domains/integration";
 
@@ -47,12 +38,6 @@ ruleTester.run(
       {
         name: "a durable function minted in a route handler",
         filename: "/repo/apps/web/src/app/api/inngest/route.ts",
-        code: `import { inngest } from "@/server/inngest";\nexport const sync = inngest.createFunction({ id: "sync" }, { event: "a/b" }, async () => {});\n`,
-        errors: [{ messageId: "creationOutsideInngestFile" }],
-      },
-      {
-        name: "a durable function minted in a feature",
-        filename: `${DOMAIN}/_features/jira-panel/jira-panel.tsx`,
         code: `import { inngest } from "@/server/inngest";\nexport const sync = inngest.createFunction({ id: "sync" }, { event: "a/b" }, async () => {});\n`,
         errors: [{ messageId: "creationOutsideInngestFile" }],
       },

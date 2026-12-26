@@ -4,6 +4,12 @@ Here are a set of GitHub issues:
 
 !`{{ISSUE_LIST_COMMAND}}`
 
+# ISSUE STATES
+
+The state and labels of the 200 most recent issues, open or closed:
+
+!`{{ISSUE_STATE_COMMAND}}`
+
 # COMPLETION SIGNAL
 
 The loop stops the moment the exact string `<promise>NO MORE TASKS</promise>`
@@ -19,6 +25,9 @@ not apply: just pick a task and work on it without mentioning the signal.
 
 Respect declared dependencies: if an issue has a `## Blocked by` section, do
 not start it until every issue it names is closed or already handed off to QA.
+Read each blocker from the list under ISSUE STATES: `CLOSED`, or the
+`ready-for-human` label, means it is done. Run `gh issue view` only for an issue
+that list does not show.
 If every remaining issue is blocked, output the completion signal rather than
 starting one anyway.
 

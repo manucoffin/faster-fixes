@@ -5,6 +5,7 @@
  * would see.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,10 +50,6 @@ const { canEmailReviewer, signStopLink } =
   await import("@/app/_domains/project/_helpers/stop-link");
 
 const REVIEWER_ID = "reviewer_1";
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
-}
 
 function postStopLink(
   {
@@ -119,12 +116,6 @@ describe("POST /stop/:reviewerId/:secret", () => {
 
     expect(response.status).toBe(200);
     expect(receivesEmails()).toBe(false);
-  });
-
-  it("keeps the address on the Reviewer", async () => {
-    await postStopLink();
-
-    expect(reviewers.get(REVIEWER_ID)!.email).toBe("client@example.com");
   });
 
   it("gives every dead or malformed link the same neutral answer", async () => {

@@ -1,10 +1,5 @@
 import { PLAN_PRICES, SubscriptionPlanName } from "@/app/_domains/subscription";
 import { APP_URL } from "@/app/_constants/app";
-import { BreadcrumbSchema } from "@/app/_components/seo/breadcrumb-schema";
-import { FaqSchema } from "@/app/_components/seo/faq-schema";
-import { HowToSchema } from "@/app/_components/seo/how-to-schema";
-import { SoftwareApplicationSchema } from "@/app/(public)/_components/seo/software-application-schema";
-import { WebPageSchema } from "@/app/_components/seo/web-page-schema";
 import { buildSocialMetadata } from "@/app/(public)/_helpers/build-social-metadata";
 import type { Metadata } from "next";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
@@ -23,6 +18,7 @@ import { AtarimPricingSection } from "./_features/atarim-pricing-section";
 import { AtarimWhatIsSection } from "./_features/atarim-what-is-section";
 import { VsCrossLinks } from "../_features/vs-cross-links";
 import { VsFaqSection } from "../_features/vs-faq-section";
+import { VsPageSchemas } from "../_features/vs-page-schemas";
 
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const atarimPro = COMPETITOR_PRICES.atarim.plans.pro;
@@ -74,31 +70,16 @@ export default function Page() {
       <AtarimCtaSection />
       <VsCrossLinks currentSlug="atarim" />
 
-      <SoftwareApplicationSchema />
-
-      <WebPageSchema
+      <VsPageSchemas
+        competitorName="Atarim"
         title={title}
         description={description}
         url={pageUrl}
         datePublished={datePublished}
         dateModified={dateModified}
-        aboutId={`${APP_URL}#software`}
+        migrationSteps={migrationSteps}
+        faqs={atarimFaqs}
       />
-      <BreadcrumbSchema
-        items={[
-          { name: "Home", url: APP_URL },
-          { name: "Atarim alternative", url: pageUrl },
-        ]}
-      />
-      <HowToSchema
-        name="How to switch from Atarim to FasterFixes"
-        description="Migrate client feedback from Atarim to FasterFixes in four steps."
-        steps={migrationSteps.map((step) => ({
-          name: step.label,
-          text: step.body,
-        }))}
-      />
-      <FaqSchema faqs={atarimFaqs} />
     </div>
   );
 }

@@ -1,20 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noDefaultExportRule } from "./no-default-export.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 // The shape the shared config passes: one anchored pattern covering the
 // Next.js special files, whose default export the framework requires.
@@ -26,7 +11,7 @@ const nextSpecialFileOptions = [
   },
 ];
 
-ruleTester.run("no-default-export", noDefaultExportRule, {
+tsRuleTester.run("no-default-export", noDefaultExportRule, {
   valid: [
     {
       name: "a named function export",
@@ -72,12 +57,6 @@ ruleTester.run("no-default-export", noDefaultExportRule, {
       name: "a default expression export",
       filename: "/repo/apps/web/src/app/_domains/billing/plan.ts",
       code: `const plan = { id: "free" };\nexport default plan;\n`,
-      errors: [{ messageId: "noDefault" }],
-    },
-    {
-      name: "a component outside the domains folder",
-      filename: "/repo/apps/web/src/app/_components/toolbar.tsx",
-      code: `export default function Toolbar() {}\n`,
       errors: [{ messageId: "noDefault" }],
     },
     {

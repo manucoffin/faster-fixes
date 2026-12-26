@@ -1,30 +1,13 @@
-import type { FaqItem } from "@/app/_components/seo/faq-schema";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@workspace/ui/components/accordion";
-import type { Route } from "next";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import type { LinkedFaqItem } from "../../_components/linked-answer";
+import { LinkedAnswer } from "../../_components/linked-answer";
 
-type RichFaqItem = FaqItem & { content?: ReactNode };
-
-type DocLinkProps = { href: Route; children: ReactNode };
-
-function DocLink({ href, children }: DocLinkProps) {
-  return (
-    <Link
-      href={href}
-      className="text-foreground underline underline-offset-4 hover:no-underline"
-    >
-      {children}
-    </Link>
-  );
-}
-
-export const mcpFaqs: RichFaqItem[] = [
+export const mcpFaqs: LinkedFaqItem[] = [
   {
     question: "Which AI coding agents does the MCP server support?",
     answer:
@@ -34,21 +17,10 @@ export const mcpFaqs: RichFaqItem[] = [
     question: "Do I need an API token?",
     answer:
       "Not with Claude Code, the Claude apps or VS Code. You paste the server's URL, sign in to Faster Fixes in the browser, and choose what the client may do. This is an MCP connection: it acts as you, with your role, and any member can set one up. An API token is for autonomous agents, CI, scripts, the bridge, and the clients that cannot sign in this way, such as Cursor, Windsurf, Codex, Gemini CLI and Zed. An owner or admin creates it.",
-    content: (
-      <p className="text-lg text-muted-foreground md:text-xl">
-        Not with Claude Code, the Claude apps or VS Code. You paste the
-        server&apos;s URL, sign in to Faster Fixes in the browser, and choose
-        what the client may do. This is an{" "}
-        <DocLink href={"/docs/concepts/mcp-connections" as Route}>
-          MCP connection
-        </DocLink>
-        : it acts as you, with your role, and any member can set one up. An{" "}
-        <DocLink href={"/docs/concepts/api-tokens" as Route}>API token</DocLink>{" "}
-        is for autonomous agents, CI, scripts, the bridge, and the clients that
-        cannot sign in this way, such as Cursor, Windsurf, Codex, Gemini CLI and
-        Zed. An owner or admin creates it.
-      </p>
-    ),
+    links: [
+      { text: "MCP connection", href: "/docs/concepts/mcp-connections" },
+      { text: "API token", href: "/docs/concepts/api-tokens" },
+    ],
   },
   {
     question: "Do I have to set a project?",
@@ -74,43 +46,24 @@ export const mcpFaqs: RichFaqItem[] = [
     question: "How do I migrate existing feedback from another tool?",
     answer:
       "Export your current tool's data as CSV or JSON, parse it, and call create_feedbacks with up to 100 items per call. The batch is atomic and skips integration fan-out. Tag the source tool for traceability. Full instructions are in the API reference.",
-    content: (
-      <p className="text-lg text-muted-foreground md:text-xl">
-        Export your current tool&apos;s data as CSV or JSON, parse it, and call{" "}
-        <code>create_feedbacks</code> with up to 100 items per call. The batch
-        is atomic and skips integration fan-out. Tag the source tool for
-        traceability. Full instructions are in the{" "}
-        <DocLink
-          href={
-            "/docs/api-reference/v2/feedback/create-feedback-batch" as Route
-          }
-        >
-          API reference
-        </DocLink>
-        .
-      </p>
-    ),
+    links: [
+      { text: "create_feedbacks" },
+      {
+        text: "API reference",
+        href: "/docs/api-reference/v2/feedback/create-feedback-batch",
+      },
+    ],
   },
   {
     question: "Is the MCP server open source?",
     answer:
       "Yes. The server ships with the Faster Fixes app, open source under the AGPLv3 license, and the stdio bridge is published under the MIT license as @fasterfixes/mcp on npm. Inspect the source, fork it, or contribute.",
-    content: (
-      <p className="text-lg text-muted-foreground md:text-xl">
-        Yes. The server ships with the Faster Fixes app, open source under the
-        AGPLv3 license, and the stdio bridge is published under the MIT license
-        as{" "}
-        <a
-          href="https://www.npmjs.com/package/@fasterfixes/mcp"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-foreground underline underline-offset-4 hover:no-underline"
-        >
-          @fasterfixes/mcp on npm
-        </a>
-        . Inspect the source, fork it, or contribute.
-      </p>
-    ),
+    links: [
+      {
+        text: "@fasterfixes/mcp on npm",
+        href: "https://www.npmjs.com/package/@fasterfixes/mcp",
+      },
+    ],
   },
 ];
 
@@ -132,11 +85,9 @@ export function McpFaqSection() {
                   {faq.question}
                 </AccordionTrigger>
                 <AccordionContent>
-                  {faq.content ?? (
-                    <p className="text-lg text-muted-foreground md:text-xl">
-                      {faq.answer}
-                    </p>
-                  )}
+                  <p className="text-lg text-muted-foreground md:text-xl">
+                    <LinkedAnswer faq={faq} />
+                  </p>
                 </AccordionContent>
               </AccordionItem>
             ))}

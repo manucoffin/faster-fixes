@@ -298,32 +298,51 @@ export function ClaudeCodeInput({ className }: ClaudeCodeInputProps) {
   );
 }
 
+type McpCallProps = {
+  tool: string;
+  args?: string;
+};
+
+export function McpCall({ tool, args }: McpCallProps) {
+  return (
+    <>
+      <span className="font-semibold">faster-fixes - {tool}</span>{" "}
+      <span className="text-zinc-500">(MCP){args}</span>
+    </>
+  );
+}
+
 type AgentStepProps = {
-  step: number;
+  className: string;
   bullet?: string;
+  // Tighter spacing, and a head that wraps instead of truncating.
+  compact?: boolean;
   head: ReactNode;
-  children?: ReactNode;
+  children: ReactNode;
 };
 
 // A tool call or message, in Claude Code's `⏺` / `⎿` layout.
-function AgentStep({
-  step,
+export function AgentStep({
+  className,
   bullet = "text-emerald-400",
+  compact = false,
   head,
   children,
 }: AgentStepProps) {
+  const gap = compact ? "gap-0.5" : "gap-1";
+
   return (
-    <div className={`ctx-agent-line-${step} flex min-w-0 flex-col gap-1`}>
+    <div className={`${className} flex min-w-0 flex-col ${gap}`}>
       <div className="flex min-w-0 gap-2">
         <span className={`shrink-0 ${bullet}`}>⏺</span>
-        <span className="truncate text-zinc-200">{head}</span>
+        <span className={`${compact ? "min-w-0" : "truncate"} text-zinc-200`}>
+          {head}
+        </span>
       </div>
-      {children && (
-        <div className="flex min-w-0 gap-2 pl-4">
-          <span className="shrink-0 text-zinc-600">⎿</span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
-        </div>
-      )}
+      <div className="flex min-w-0 gap-2 pl-4">
+        <span className="shrink-0 text-zinc-600">⎿</span>
+        <div className={`flex min-w-0 flex-1 flex-col ${gap}`}>{children}</div>
+      </div>
     </div>
   );
 }
@@ -366,13 +385,8 @@ export function AgentContextIllustration() {
         </div>
 
         <AgentStep
-          step={1}
-          head={
-            <>
-              <span className="font-semibold">faster-fixes - get_feedback</span>{" "}
-              <span className="text-zinc-500">(MCP)</span>
-            </>
-          }
+          className="ctx-agent-line-1"
+          head={<McpCall tool="get_feedback" />}
         >
           <span className="truncate text-zinc-400">
             &quot;Pay button does nothing&quot; · /checkout
@@ -380,7 +394,7 @@ export function AgentContextIllustration() {
         </AgentStep>
 
         <AgentStep
-          step={2}
+          className="ctx-agent-line-2"
           bullet="text-zinc-200"
           head="The feedback points to:"
         >
@@ -393,7 +407,7 @@ export function AgentContextIllustration() {
         </AgentStep>
 
         <AgentStep
-          step={3}
+          className="ctx-agent-line-3"
           head={
             <>
               <span className="font-semibold">Update</span>
@@ -417,15 +431,8 @@ export function AgentContextIllustration() {
         </AgentStep>
 
         <AgentStep
-          step={4}
-          head={
-            <>
-              <span className="font-semibold">
-                faster-fixes - update_feedback_status
-              </span>{" "}
-              <span className="text-zinc-500">(MCP)</span>
-            </>
-          }
+          className="ctx-agent-line-4"
+          head={<McpCall tool="update_feedback_status" />}
         >
           <span className="truncate text-emerald-400/90">
             Feedback marked as resolved

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ClaudeCodeWelcome } from "../context/context-illustrations";
+import { ClaudeCodeWelcome, McpCall } from "../context/context-illustrations";
 import { TerminalFrame } from "../how-it-works/flow-animations";
 import { PINS, T, typedSubstring } from "./hero-flow-timeline";
 
@@ -114,18 +114,5 @@ function Step({ done, children }: StepProps) {
       </span>
       <span className="min-w-0 truncate text-zinc-200">{children}</span>
     </div>
-  );
-}
-
-type McpCallProps = {
-  tool: string;
-};
-
-function McpCall({ tool }: McpCallProps) {
-  return (
-    <>
-      <span className="font-semibold">faster-fixes - {tool}</span>{" "}
-      <span className="text-zinc-500">(MCP)</span>
-    </>
   );
 }

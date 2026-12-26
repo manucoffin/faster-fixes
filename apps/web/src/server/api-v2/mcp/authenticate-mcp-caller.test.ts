@@ -8,6 +8,7 @@ import {
   API_TOKEN,
   apiV2Prisma,
   apiV2Request,
+  chargedKeys,
   ORGANIZATION_ID,
   PROJECT_ID,
   projectRow,
@@ -16,10 +17,7 @@ import {
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const {
   addMembership,
@@ -252,12 +250,7 @@ describe("A client calls tools through an MCP connection", () => {
 
     await client.callTool({ name: "list_projects" });
 
-    const keys = apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-      call
-        .slice(1)
-        .find((value) => typeof value === "string" && value.startsWith("v1:")),
-    );
-    expect(keys).toEqual([`v1:api:read:${ORGANIZATION_ID}`]);
+    expect(chargedKeys()).toEqual([`v1:api:read:${ORGANIZATION_ID}`]);
   });
 });
 

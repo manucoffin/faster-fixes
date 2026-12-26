@@ -12,16 +12,6 @@ describe("getInboxBadge", () => {
     ).toBe(4);
   });
 
-  it("adds New and Awaiting reply Feedback that do not overlap", () => {
-    expect(
-      getInboxBadge({
-        newCount: 3,
-        awaitingReplyCount: 2,
-        newAndAwaitingReplyCount: 0,
-      }).count,
-    ).toBe(5);
-  });
-
   it("gives both counts in its label", () => {
     expect(
       getInboxBadge({

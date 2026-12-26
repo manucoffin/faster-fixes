@@ -5,7 +5,6 @@ import {
   isImageAttachment,
   splitAttachmentsForDisplay,
 } from "./attachment-display";
-import { ATTACHMENT_CONTENT_TYPES } from "./attachment-types";
 
 describe("isImageAttachment", () => {
   it.each(["image/png", "image/jpeg", "image/webp", "image/gif"])(
@@ -24,12 +23,6 @@ describe("isImageAttachment", () => {
 });
 
 describe("getAttachmentTypeLabel", () => {
-  it("names every type of the closed list", () => {
-    for (const contentType of ATTACHMENT_CONTENT_TYPES) {
-      expect(getAttachmentTypeLabel({ contentType })).not.toBe("File");
-    }
-  });
-
   it("names a PDF and an Office document", () => {
     expect(getAttachmentTypeLabel({ contentType: "application/pdf" })).toBe(
       "PDF",

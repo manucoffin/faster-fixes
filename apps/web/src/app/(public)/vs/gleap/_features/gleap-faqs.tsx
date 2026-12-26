@@ -5,9 +5,7 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import { formatAmount } from "@/app/(public)/_helpers/format-competitor-price";
-import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { VsFaqAnswer, type VsFaqItem } from "../../_features/vs-faq-section";
 
 const freePlan = PLAN_LIMITS[SubscriptionPlanName.Free];
@@ -18,15 +16,6 @@ const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
 const { plans, otherPrices } = COMPETITOR_PRICES.gleap;
 const { hobby, team, pro, enterprise } = plans;
 const usd = (amount: number) => formatAmount(amount, "USD");
-
-type DocLinkProps = {
-  href: Route;
-  children: ReactNode;
-};
-
-function DocLink({ href, children }: DocLinkProps) {
-  return <Link href={href}>{children}</Link>;
-}
 
 const betterAnswer = `It depends on the job. Gleap is better for support inside your own product: live chat, the Kai AI agent, a help center and mobile SDKs, none of which FasterFixes has. FasterFixes is better for client website review: no account for the client, $${proPrice} a month flat or $0 self-hosted, and each report handed to your own coding agent.`;
 const costAnswer = `Billed yearly, ${hobby.name} is ${usd(hobby.billedYearlyAmount)} a month for ${hobby.seats} seat and ${hobby.projects} project, ${team.name} is ${usd(team.billedYearlyAmount)} with unlimited seats, ${pro.name} is ${usd(pro.billedYearlyAmount)}, and ${enterprise.name} starts at ${usd(enterprise.billedYearlyAmount)}. Billed monthly, ${hobby.name} is ${usd(hobby.amount)} and ${team.name} ${usd(team.amount)}. Kai is billed on top from a prepaid AI balance, at about ${usd(otherPrices.aiConversation.amount)} per conversation.`;
@@ -52,7 +41,7 @@ export const gleapFaqs: VsFaqItem[] = [
     answer: freeAnswer,
     content: (
       <VsFaqAnswer>
-        {freeAnswer} See <DocLink href={"/pricing" as Route}>pricing</DocLink>.
+        {freeAnswer} See <Link href="/pricing">pricing</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -70,10 +59,7 @@ export const gleapFaqs: VsFaqItem[] = [
     content: (
       <VsFaqAnswer>
         {selfHostAnswer} See the{" "}
-        <DocLink href={"/docs/self-hosting" as Route}>
-          self-hosting guide
-        </DocLink>
-        .
+        <Link href="/docs/self-hosting">self-hosting guide</Link>.
       </VsFaqAnswer>
     ),
   },
@@ -82,13 +68,10 @@ export const gleapFaqs: VsFaqItem[] = [
     answer: alternativesAnswer,
     content: (
       <VsFaqAnswer>
-        Our{" "}
-        <DocLink href={"/alternatives/gleap" as Route}>
-          Gleap alternatives
-        </DocLink>{" "}
-        page ranks eight tools, from website feedback widgets to a support desk
-        and a mobile-only tool, on price, free plan, live chat, session replay
-        and MCP.
+        Our <Link href="/alternatives/gleap">Gleap alternatives</Link> page
+        ranks eight tools, from website feedback widgets to a support desk and a
+        mobile-only tool, on price, free plan, live chat, session replay and
+        MCP.
       </VsFaqAnswer>
     ),
   },

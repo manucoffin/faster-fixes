@@ -223,7 +223,3 @@ async function sendReminder(
     failed: results.filter((result) => result.status === "rejected").length,
   } as const;
 }
-
-export type SendApiV1DeprecationRemindersOutput = Awaited<
-  ReturnType<typeof sendApiV1DeprecationReminders>
->;

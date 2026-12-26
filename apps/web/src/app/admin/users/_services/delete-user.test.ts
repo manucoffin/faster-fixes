@@ -61,6 +61,12 @@ describe("deleteUser", () => {
       where: { actorUserId: "user_1" },
       data: { actorName: "Deleted user" },
     });
+    const [deletedAt] = vi.mocked(db.user.delete).mock.invocationCallOrder;
+    for (const { updateMany } of [db.comment, db.activityEntry]) {
+      expect(vi.mocked(updateMany).mock.invocationCallOrder[0]).toBeLessThan(
+        deletedAt!,
+      );
+    }
   });
 
   it("returns the deleted identifiers", async () => {

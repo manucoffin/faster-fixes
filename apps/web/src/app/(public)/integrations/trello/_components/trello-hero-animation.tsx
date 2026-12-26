@@ -41,10 +41,9 @@ const ARIA_LABEL =
 const HIDDEN = "opacity: 0; transform: translateY(4px);";
 const SHOWN = "opacity: 1; transform: none;";
 
-// Classes that end the cycle shown, and the one-off flashes, so the
-// reduced-motion block can freeze each on its final state.
+// Classes that end the cycle shown, so the reduced-motion block can freeze each
+// on its final state.
 const enterClasses: string[] = [];
-const flashClasses: string[] = [];
 
 // Shown from `at` until the reset.
 function enter(name: string, at: number, hidden = HIDDEN, fade = FADE) {
@@ -53,17 +52,6 @@ function enter(name: string, at: number, hidden = HIDDEN, fade = FADE) {
   0%, ${at}% { ${hidden} }
   ${at + fade}%, ${RESET}% { ${SHOWN} }
   ${RESET + FADE}%, 100% { ${hidden} }
-}
-.${name} { opacity: 0; animation: ${name} ${CYCLE}s ease-out infinite; }`;
-}
-
-// A brief highlight at `at`.
-function flash(name: string, at: number, extra = "") {
-  flashClasses.push(name);
-  return `@keyframes ${name} {
-  0%, ${at}% { opacity: 0; ${extra} }
-  ${at + 1}% { opacity: 1; }
-  ${at + 7}%, 100% { opacity: 0; }
 }
 .${name} { opacity: 0; animation: ${name} ${CYCLE}s ease-out infinite; }`;
 }
@@ -139,7 +127,12 @@ ${enter("tha-pin", PIN, "opacity: 0; transform: scale(0.4);")}
 ${enter("tha-sent", SEND + 1, "opacity: 0; transform: scale(0.6);", 1)}
 ${enter("tha-count-new", CARD_IN, "opacity: 0; transform: translateY(-3px);")}
 ${enter("tha-card", CARD_IN + 1, "opacity: 0; transform: translateY(-24px);", 4)}
-${flash("tha-glow", CARD_IN + 4)}
+@keyframes tha-glow {
+  0%, ${CARD_IN + 4}% { opacity: 0;  }
+  ${CARD_IN + 5}% { opacity: 1; }
+  ${CARD_IN + 11}%, 100% { opacity: 0; }
+}
+.tha-glow { opacity: 0; animation: tha-glow ${CYCLE}s ease-out infinite; }
 
 @keyframes tha-popover {
   0%, ${POPOVER_IN}% { ${HIDDEN} }
@@ -185,7 +178,7 @@ ${flash("tha-glow", CARD_IN + 4)}
 
 @media (prefers-reduced-motion: reduce) {
   ${enterClasses.map((name) => `.${name}`).join(", ")} { animation: none; opacity: 1; transform: none; }
-  ${flashClasses.map((name) => `.${name}`).join(", ")}, .tha-cursor, .tha-ripple-0, .tha-ripple-1, .tha-count-old, .tha-send-text { animation: none; opacity: 0; }
+  .tha-glow, .tha-cursor, .tha-ripple-0, .tha-ripple-1, .tha-count-old, .tha-send-text { animation: none; opacity: 0; }
   .tha-popover { animation: none; opacity: 1; transform: none; }
   .tha-type { animation: none; clip-path: none; }
   .tha-press { animation: none; }

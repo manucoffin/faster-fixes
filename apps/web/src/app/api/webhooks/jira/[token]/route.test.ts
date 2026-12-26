@@ -1,8 +1,6 @@
 /**
- * Characterization tests: they pin what Jira observes today (status, JSON body,
- * headers) on every row of the webhook failure policy, so the move to a
- * `handle-` orchestration service can be proven byte-compatible. They assert on
- * responses only, never on how the handler reaches them.
+ * Contract tests: what Jira observes (status, JSON body, headers) on every row
+ * of the webhook failure policy.
  *
  * A test here that has to change is a broken contract, not a test to update: a
  * newly rejected delivery starts a retry storm on Jira's side.
@@ -183,35 +181,23 @@ describe("POST /api/webhooks/jira/[token]", () => {
     expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 
-  it("mirrors an issue update to the status sync job", async () => {
-    const response = await POST(...webhookRequest());
+  it.each(["jira:issue_updated", "jira:issue_deleted"])(
+    "mirrors a %s event to the status sync job",
+    async (webhookEvent) => {
+      const response = await POST(
+        ...webhookRequest({ rawBody: issuePayload(webhookEvent) }),
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "jira/webhook.issue",
-      data: {
-        installationId: INSTALLATION_ID,
-        issueId: ISSUE_ID,
-        webhookEvent: "jira:issue_updated",
-      },
-    });
-  });
-
-  it("mirrors an issue deletion to the status sync job", async () => {
-    const response = await POST(
-      ...webhookRequest({ rawBody: issuePayload("jira:issue_deleted") }),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "jira/webhook.issue",
-      data: {
-        installationId: INSTALLATION_ID,
-        issueId: ISSUE_ID,
-        webhookEvent: "jira:issue_deleted",
-      },
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ ok: true });
+      expect(inngestSendDouble).toHaveBeenCalledWith({
+        name: "jira/webhook.issue",
+        data: {
+          installationId: INSTALLATION_ID,
+          issueId: ISSUE_ID,
+          webhookEvent,
+        },
+      });
+    },
+  );
 });

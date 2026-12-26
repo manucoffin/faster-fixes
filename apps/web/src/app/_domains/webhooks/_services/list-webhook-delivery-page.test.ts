@@ -2,35 +2,20 @@ import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { describe, expect, it } from "vitest";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import type { WebhookManager } from "../_types/webhook-manager";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
+  buildLoggedDelivery,
+  inMemoryWebhookDeliveryStore,
+} from "./_in-memory-webhook-delivery-store";
+import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { listWebhookDeliveryPage } from "./list-webhook-delivery-page";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 const MINUTE = 60 * 1000;
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-];
-
-const token = (
-  overrides: Partial<{
-    organizationId: string;
-    coversEveryProject: boolean;
-  }> = {},
-): WebhookManager => ({
-  apiToken: {
-    id: "token_1",
-    name: "Release bot",
-    organizationId: "org_1",
-    coversEveryProject: true,
-    ...overrides,
-  },
-});
 
 type Fixture = NonNullable<Parameters<typeof inMemoryWebhookDeliveryStore>[0]>;
 type FixtureDelivery = NonNullable<Fixture["deliveries"]>[number];
@@ -41,14 +26,7 @@ function delivery(
   overrides: Partial<FixtureDelivery> = {},
 ): FixtureDelivery {
   return {
-    id,
-    webhookEventId: `event_${id}`,
-    endpointId: "endpoint_log",
-    status: "succeeded",
-    isTest: false,
-    nextAttemptAt: null,
-    stopReason: null,
-    completedAt: null,
+    ...buildLoggedDelivery(id),
     createdAt: new Date(NOW.getTime() - minutesAgo * MINUTE),
     ...overrides,
   };

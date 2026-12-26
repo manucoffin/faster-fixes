@@ -78,12 +78,7 @@ export async function updateFeedbackStatusAsAgent(
 
   // `previousStatus` travels back so the boundary can name the transition in
   // its access log without reading the row a second time.
-  return {
-    id: updated.id,
-    status: updated.status,
-    updatedAt: updated.updatedAt,
-    previousStatus,
-  };
+  return { ...updated, previousStatus };
 }
 
 export type UpdateFeedbackStatusAsAgentOutput = Awaited<

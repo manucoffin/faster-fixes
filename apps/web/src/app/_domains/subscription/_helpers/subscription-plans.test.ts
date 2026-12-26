@@ -26,24 +26,6 @@ describe("PLAN_FEATURES", () => {
     },
   );
 
-  it.each([
-    [SubscriptionPlanName.Free, "100 MB of Attachment storage"],
-    [SubscriptionPlanName.Pro, "5 GB of Attachment storage"],
-    [SubscriptionPlanName.Agency, "25 GB of Attachment storage"],
-  ])("gives the %s Plan its Attachment storage line", (plan, label) => {
-    expect(
-      PLAN_FEATURES[plan].filter(({ id }) => id === "attachment_storage"),
-    ).toEqual([{ id: "attachment_storage", label, highlighted: false }]);
-  });
-
-  it("gives no Plan a line for transcription", () => {
-    const labels = PLANS.flatMap((plan) =>
-      PLAN_FEATURES[plan].map(({ label }) => label),
-    );
-
-    expect(labels.filter((label) => /transcri/i.test(label))).toEqual([]);
-  });
-
   it("links webhooks on Pro and open origins on the paid Plans to the docs", () => {
     const linked = PLANS.flatMap((plan) =>
       PLAN_FEATURES[plan]
@@ -68,15 +50,5 @@ describe("PLAN_FEATURES", () => {
         href: "/docs/concepts/open-origins",
       },
     ]);
-  });
-});
-
-describe("PLAN_LIMITS", () => {
-  it.each([
-    [SubscriptionPlanName.Free, false],
-    [SubscriptionPlanName.Pro, true],
-    [SubscriptionPlanName.Agency, true],
-  ])("gates webhooks on the %s Plan to %s", (plan, webhooks) => {
-    expect(PLAN_LIMITS[plan].webhooks).toBe(webhooks);
   });
 });

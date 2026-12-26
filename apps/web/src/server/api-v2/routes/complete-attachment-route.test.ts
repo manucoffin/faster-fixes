@@ -1,20 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  API_TOKEN_ID,
-  apiV2Prisma,
   apiV2Request,
   attachmentAssetRows,
   attachmentRows,
+  chargedKeys,
+  codeOf,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
+  storeAttachment,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 // The storage double: the files sent to an upload URL, by key.
 const storedFiles = new Map<string, Buffer>();
@@ -38,22 +36,13 @@ const PNG = Buffer.from([
 ]);
 
 function reserve(overrides: Record<string, unknown> = {}) {
-  attachmentRows.push({
-    id: ATTACHMENT_ID,
-    organizationId: ORGANIZATION_ID,
+  storeAttachment(ATTACHMENT_ID, {
+    assetId: null,
     filename: "logo.png",
     contentType: "image/png",
     size: PNG.length,
     state: "uploading",
-    feedbackId: null,
-    commentId: null,
-    comment: null,
-    createdAt: new Date("2026-12-15T10:00:00.000Z"),
     updatedAt: new Date("2026-12-15T10:00:00.000Z"),
-    uploaderKind: "api",
-    uploaderTokenId: API_TOKEN_ID,
-    uploaderUserId: null,
-    uploaderReviewerId: null,
     ...overrides,
   });
 }
@@ -62,10 +51,6 @@ function complete(id = ATTACHMENT_ID, headers?: Record<string, string>) {
   return apiV2App.request(
     apiV2Request(`/attachments/${id}/complete`, { method: "POST", headers }),
   );
-}
-
-async function codeOf(response: Response) {
-  return ((await response.json()) as { code: string }).code;
 }
 
 beforeEach(() => {
@@ -183,12 +168,7 @@ describe("POST /api/v2/attachments/{id}/complete", () => {
 
     await complete();
 
-    const charged = apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-      call
-        .slice(1)
-        .find((value) => typeof value === "string" && value.startsWith("v1:")),
-    );
-    expect(charged).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
+    expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
   });
 
   it("replays the first response for a repeated `Idempotency-Key`", async () => {

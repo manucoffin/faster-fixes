@@ -12,6 +12,10 @@ import {
   type VsComparisonRow,
   VsComparisonTable,
 } from "../../_features/vs-comparison-table";
+import {
+  LICENSE_ROWS,
+  SESSION_REPLAY_ROW,
+} from "../../_features/vs-comparison-rows";
 import { type VsPoint, VsPointGrid } from "../../_features/vs-point-grid";
 import {
   NARRATED_RECORDING_NOTE,
@@ -44,14 +48,7 @@ const keyDifferences: VsPoint[] = [
 ];
 
 const rows: VsComparisonRow[] = [
-  {
-    label: "License",
-    cells: ["AGPL-3.0 app · MIT widget", "Proprietary"],
-  },
-  {
-    label: "Public source code",
-    cells: [{ type: "yes" }, { type: "no" }],
-  },
+  ...LICENSE_ROWS,
   {
     label: "Self-hostable",
     cells: [
@@ -120,13 +117,7 @@ const rows: VsComparisonRow[] = [
     label: "Console and network logs",
     cells: [{ type: "yes" }, { type: "no" }],
   },
-  {
-    label: "Session replay",
-    cells: [
-      { type: "yes", note: "Last minute before each feedback · all plans" },
-      { type: "no" },
-    ],
-  },
+  SESSION_REPLAY_ROW,
   {
     label: NARRATED_RECORDING_ROW_LABEL,
     cells: [

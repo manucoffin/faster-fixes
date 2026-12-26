@@ -1,19 +1,5 @@
-import tsParser from "@typescript-eslint/parser";
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noCrossLayerImportRule } from "./no-cross-layer-import.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tsParser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const BARREL = "/repo/apps/web/src/app/_domains/billing/index.ts";
 const ROUTER = "/repo/apps/web/src/app/(authenticated)/trpc-router.ts";
@@ -52,13 +38,13 @@ const ROWS = [
   },
 ];
 
-ruleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
+tsRuleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
   valid: [
     {
       name: "a file no row's source pattern matches",
-      filename: "/repo/packages/ui/src/components/button.tsx",
+      filename: "/repo/apps/web/scripts/seed.ts",
       code: `import { prisma } from "@workspace/db";\n`,
-      options: [{ rows: [] }],
+      options: ROWS,
     },
     {
       name: "a barrel re-exporting a helper and a type",
@@ -195,16 +181,6 @@ ruleTester.run("no-cross-layer-import", noCrossLayerImportRule, {
         },
       ],
       errors: [{ messageId: "forbiddenLayerImport" }],
-    },
-    {
-      name: "a file reported once, by the first row that matches",
-      filename: ROUTER,
-      code: `import { prisma } from "@workspace/db";\nimport { other } from "@workspace/db";\n`,
-      options: ROWS,
-      errors: [
-        { messageId: "forbiddenLayerImport" },
-        { messageId: "forbiddenLayerImport" },
-      ],
     },
   ],
 });

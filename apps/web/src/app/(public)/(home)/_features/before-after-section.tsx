@@ -1,3 +1,4 @@
+import { SectionIntro } from "@/app/(public)/_components/section-intro";
 import { signupUrl } from "@/app/_constants/routes";
 import { Button } from "@workspace/ui/components/button";
 import { ArrowRightIcon, CheckIcon, XIcon } from "lucide-react";
@@ -18,14 +19,10 @@ export function BeforeAfterSection() {
   return (
     <section className="w-full py-16 md:py-24">
       <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-            The difference
-          </p>
-          <h2 className="text-3xl font-bold md:text-4xl">
-            See what changes with a visual feedback tool
-          </h2>
-        </div>
+        <SectionIntro
+          eyebrow="The difference"
+          title="See what changes with a visual feedback tool"
+        />
 
         <div className="mx-auto mt-12 grid max-w-4xl grid-cols-1 items-stretch gap-6 md:grid-cols-2">
           {/* Without */}

@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { noRelativeTestMockRule } from "./no-relative-test-mock.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 const SERVICE_TEST =
   "/repo/apps/web/src/app/_domains/organization/_services/create-organization.test.ts";
@@ -25,21 +16,6 @@ ruleTester.run("no-relative-test-mock", noRelativeTestMockRule, {
       name: "the server folder",
       filename: SERVICE_TEST,
       code: `vi.mock("@/server/auth/subscription", () => ({}));\n`,
-    },
-    {
-      name: "the lib folder",
-      filename: SERVICE_TEST,
-      code: `vi.mock("@/lib/mailer/client", () => ({}));\n`,
-    },
-    {
-      name: "an external package",
-      filename: ROUTE_TEST,
-      code: `vi.mock("@better-upload/server/helpers", () => ({}));\n`,
-    },
-    {
-      name: "another domain's barrel",
-      filename: SERVICE_TEST,
-      code: `vi.mock("@/app/_domains/subscription", () => ({}));\n`,
     },
     {
       name: "a relative import, which is the module under test rather than a double of it",

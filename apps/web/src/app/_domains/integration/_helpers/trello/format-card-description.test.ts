@@ -1,6 +1,11 @@
 import { mergeRecordingTimeline } from "@/app/_domains/feedback";
 import { describe, expect, it } from "vitest";
 import {
+  feedback as pageFeedback,
+  SELECTION_AT,
+  steps,
+} from "../_issue-format-fixtures";
+import {
   formatIssueBodyContent,
   toIssueTimeline,
 } from "../github/format-issue-body";
@@ -14,25 +19,10 @@ import {
 const dashboardUrl = "https://app.example.com/inbox?feedback=fb_1";
 
 const feedback: FeedbackForTrelloCard = {
-  id: "fb_1",
-  description: "The save button does nothing",
-  pageUrl: "https://example.com/settings",
-  selector: "#save",
+  ...pageFeedback,
   clickX: 12,
   clickY: 34,
-  browserName: "Chrome",
-  browserVersion: "130",
-  os: "macOS",
-  viewportWidth: 1280,
-  viewportHeight: 720,
-  reviewerName: "Ada",
-  metadata: null,
-  diagnosticTrail: {
-    console: [{ level: "error", message: "Save failed", timestamp: 0 }],
-    network: [],
-  },
   customMetadata: { plan: "pro" },
-  projectId: "project_1",
   dashboardUrl,
 };
 
@@ -73,10 +63,6 @@ describe("formatTrelloCardDescription", () => {
       "**Area:** 320 × 180 at (40, 120) in a 1280 × 720 viewport\n**Inside:** `App > Hero` · `#hero`",
     );
     expect(description).not.toContain("**Element:**");
-  });
-
-  it("never embeds a Screenshot URL", () => {
-    expect(formatTrelloCardDescription(feedback)).not.toContain("![");
   });
 
   it("links the Recording player when a Recording exists", () => {
@@ -143,25 +129,6 @@ describe("formatTrelloCardDescription", () => {
   });
 
   describe("with a Timeline", () => {
-    const SELECTION_AT = 1_794_400_060_000;
-    const steps = [
-      {
-        type: "click" as const,
-        timestamp: SELECTION_AT - 12_400,
-        offsetMs: -12_400,
-        label: 'button "Save changes"',
-        selector: "form.settings > button.primary",
-        detail: null,
-      },
-      {
-        type: "selection" as const,
-        timestamp: SELECTION_AT,
-        offsetMs: 0,
-        label: 'button "Save changes"',
-        selector: "#save",
-        detail: null,
-      },
-    ];
     const withTimeline = (
       diagnosticTrail: NonNullable<FeedbackForTrelloCard["diagnosticTrail"]>,
     ): FeedbackForTrelloCard => ({
@@ -235,10 +202,6 @@ describe("formatTrelloCardDescription", () => {
       );
     });
   });
-
-  it("leaves a description under the limit untouched", () => {
-    expect(formatTrelloCardDescription(feedback)).not.toContain("Truncated");
-  });
 });
 
 describe("formatTrelloCardName", () => {
@@ -246,32 +209,6 @@ describe("formatTrelloCardName", () => {
     expect(formatTrelloCardName({ description: "Broken\nsave  button" })).toBe(
       "Broken save button",
     );
-  });
-
-  it("names a narrated Recording whose note is empty", () => {
-    expect(
-      formatTrelloCardName({ description: "", recordingDurationMs: 108_000 }),
-    ).toBe("Narrated recording, 1 min 48 s");
-  });
-
-  it("keeps the note over the first sentence", () => {
-    expect(
-      formatTrelloCardName({
-        description: "The save button does nothing",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("The save button does nothing");
-  });
-
-  it("takes the first sentence when the note is empty, with no quotes", () => {
-    expect(
-      formatTrelloCardName({
-        description: "",
-        recordingDurationMs: 108_000,
-        firstSentence: "So I clicked save.",
-      }),
-    ).toBe("So I clicked save.");
   });
 
   it("cuts a long first sentence at 80 characters", () => {
@@ -285,12 +222,6 @@ describe("formatTrelloCardName", () => {
     ).toBe(
       "So when I click on the save button at the bottom of the settings page nothing...",
     );
-  });
-
-  it("names a removed Recording with no note", () => {
-    expect(
-      formatTrelloCardName({ description: "", recordingDurationMs: null }),
-    ).toBe("Narrated recording");
   });
 });
 

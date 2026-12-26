@@ -1,4 +1,10 @@
+import {
+  PLAN_LIMITS,
+  PLAN_PRICES,
+  SubscriptionPlanName,
+} from "@/app/_domains/subscription";
 import { cn } from "@workspace/ui/lib/utils";
+import { VsActions } from "./vs-actions";
 
 export type VsPricingCard = {
   vendor: string;
@@ -7,6 +13,27 @@ export type VsPricingCard = {
   suffix?: string;
   note: string;
   highlight?: boolean;
+};
+
+const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
+const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
+const agencyPrice = PLAN_PRICES[SubscriptionPlanName.Agency];
+
+export const SELF_HOSTED_PRICING_CARD: VsPricingCard = {
+  vendor: "FasterFixes · Self-hosted",
+  plan: "Open source under AGPL-3.0",
+  price: "$0",
+  suffix: "/ month, forever",
+  note: "Clone the repo, deploy on infrastructure you already pay for, and you owe us nothing. Same product as the hosted version.",
+  highlight: true,
+};
+
+export const HOSTED_PRICING_CARD: VsPricingCard = {
+  vendor: "FasterFixes · Hosted",
+  plan: `Pro plan, up to ${proPlan.seats} members`,
+  price: `$${proPrice}`,
+  suffix: "/ month",
+  note: `Flat rate. Agency tier unlocks unlimited members at $${agencyPrice}/month. No per-seat charges as your team grows.`,
 };
 
 type VsPricingCardsProps = {
@@ -42,5 +69,27 @@ export function VsPricingCards({ cards }: VsPricingCardsProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+// The cards, then the actions and the price disclaimer that close a pricing section.
+export function VsPricingSummary({ cards }: VsPricingCardsProps) {
+  return (
+    <>
+      <div className="mt-12 md:mt-16">
+        <VsPricingCards cards={cards} />
+      </div>
+
+      <div className="mt-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <VsActions
+          signupLabel="Start hosted, free"
+          githubLabel="Self-host from GitHub"
+        />
+        <p className="text-sm text-muted-foreground">
+          Prices reflect each vendor&apos;s public pricing page at time of
+          writing.
+        </p>
+      </div>
+    </>
   );
 }

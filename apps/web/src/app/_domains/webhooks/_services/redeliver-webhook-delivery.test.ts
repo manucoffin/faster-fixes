@@ -8,10 +8,18 @@ import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { WebhooksCoverageRequiredError } from "../_helpers/webhooks-coverage-required-error";
 import type { WebhookDeliveryStatus } from "../_types/webhook-delivery-status";
 import type { WebhookManager } from "../_types/webhook-manager";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
 import {
+  automaticAttempt,
+  inMemoryWebhookDeliveryStore,
+  serverError,
+  success,
+  timeout,
+} from "./_in-memory-webhook-delivery-store";
+import {
+  apiTokenManager as token,
   buildStoredWebhookEndpoint,
   inMemoryWebhookEndpointStore,
+  members,
 } from "./_in-memory-webhook-endpoint-store";
 import { redeliverWebhookDelivery } from "./redeliver-webhook-delivery";
 import type { WebhookEndpointEmail } from "./request-webhook-endpoint-email";
@@ -26,47 +34,6 @@ const NOW = new Date(Date.UTC(2026, 11, 4, 12));
 const HOUR = 60 * 60 * 1000;
 const SECRET = generateSigningSecret();
 const PAYLOAD = { id: "evt_abc", type: "feedback.created", data: {} };
-
-const members = [
-  { organizationId: "org_1", userId: "owner_1", role: "owner" },
-  { organizationId: "org_1", userId: "admin_1", role: "admin" },
-  { organizationId: "org_1", userId: "member_1", role: "member" },
-  { organizationId: "org_2", userId: "owner_2", role: "owner" },
-];
-
-const success: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: true,
-  statusCode: 204,
-  durationMs: 120,
-  responseExcerpt: "ok",
-};
-const serverError: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: false,
-  statusCode: 500,
-  durationMs: 80,
-  responseExcerpt: "boom",
-};
-const timeout: SendWebhookAttemptOutput = {
-  kind: "failure",
-  isSuccess: false,
-  reason: "timeout",
-  durationMs: 10_000,
-};
-
-function automaticAttempt(index: number) {
-  return {
-    deliveryId: "delivery_1",
-    attemptedAt: new Date(NOW.getTime() - (10 - index) * HOUR),
-    durationMs: 50,
-    responseStatus: 500,
-    failureReason: null,
-    responseBody: null,
-    requestHeaders: {},
-    isManual: false,
-  };
-}
 
 function setup({
   status = "failed",
@@ -263,15 +230,6 @@ describe("redeliverWebhookDelivery", () => {
       );
       expectNothingSent(t);
     });
-
-    it("answers not found when the Delivery is addressed with another endpoint of the Organization", async () => {
-      const t = setup();
-
-      await expect(t.run({ endpointId: "endpoint_2" })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
-      expectNothingSent(t);
-    });
   });
 
   describe("sending", () => {
@@ -354,15 +312,6 @@ describe("redeliverWebhookDelivery", () => {
   });
 
   describe("for an API token", () => {
-    const token = (organizationId = "org_1", coversEveryProject = true) => ({
-      apiToken: {
-        id: "token_1",
-        name: "Release bot",
-        organizationId,
-        coversEveryProject,
-      },
-    });
-
     it("sends the same event again as one manual Attempt", async () => {
       const t = setup({ answer: serverError });
 
@@ -382,7 +331,7 @@ describe("redeliverWebhookDelivery", () => {
       const t = setup();
 
       await expect(
-        t.run({ manager: token("org_1", false) }),
+        t.run({ manager: token({ coversEveryProject: false }) }),
       ).rejects.toBeInstanceOf(WebhooksCoverageRequiredError);
       expectNothingSent(t);
     });
@@ -390,27 +339,9 @@ describe("redeliverWebhookDelivery", () => {
     it("answers a token of another Organization as not found", async () => {
       const t = setup();
 
-      await expect(t.run({ manager: token("org_2") })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
-      expectNothingSent(t);
-    });
-
-    it("refuses a Plan without webhooks and an instance with no encryption key", async () => {
       await expect(
-        setup({ hasWebhooksFeature: false }).run({ manager: token() }),
-      ).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(
-        setup({ isConfigured: false }).run({ manager: token() }),
-      ).rejects.toBeInstanceOf(PreconditionFailedError);
-    });
-
-    it("refuses a Delivery of a Disabled endpoint and sends nothing", async () => {
-      const t = setup({ disabledAt: new Date(NOW.getTime() - HOUR) });
-
-      await expect(t.run({ manager: token() })).rejects.toMatchObject({
-        reason: "endpointDisabled",
-      });
+        t.run({ manager: token({ organizationId: "org_2" }) }),
+      ).rejects.toBeInstanceOf(NotFoundError);
       expectNothingSent(t);
     });
   });

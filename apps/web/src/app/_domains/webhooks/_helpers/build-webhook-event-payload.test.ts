@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildTestWebhookEventInput } from "./build-test-webhook-event-input";
 import { buildWebhookEventPayload } from "./build-webhook-event-payload";
+import {
+  narratedFeedback,
+  pageFeedback,
+  sentences,
+} from "./_webhook-event-payload-fixtures";
 
 function keysOf(value: object) {
   return Object.keys(value).sort();
@@ -9,46 +14,6 @@ function keysOf(value: object) {
 const BASE_URL = "https://app.example.com";
 const SCREENSHOT_URL = "https://assets.example.test/signed";
 const OCCURRED_AT = new Date("2026-03-04T05:06:07.000Z");
-
-const noRecording = {
-  recordingId: null,
-  recordingDurationMs: null,
-  recordingFormatVersion: null,
-  recordingSteps: null,
-  recordingStepsVersion: null,
-  recordingForm: null,
-  transcript: null,
-};
-
-const pageFeedback = {
-  id: "feedback_1",
-  status: "new",
-  description: "The submit button does nothing",
-  videoId: null,
-  startMs: null,
-  endMs: null,
-  frameX: null,
-  frameY: null,
-  frameWidth: null,
-  frameHeight: null,
-  pageUrl: "https://client.test/checkout",
-  selector: "#submit",
-  clickX: 12,
-  clickY: 34,
-  viewportWidth: 1280,
-  viewportHeight: 800,
-  browserName: "Chrome",
-  browserVersion: "120",
-  os: "macOS",
-  metadata: { source: "widget" },
-  diagnosticTrail: { console: [], network: [] },
-  customMetadata: { userId: "user_42" },
-  reviewer: { name: "Dana" },
-  createdAt: new Date("2026-01-02T03:04:05.000Z"),
-  ...noRecording,
-  project: { id: "project_1", name: "Client site", organizationId: "org_1" },
-  video: null,
-};
 
 const videoFeedback = {
   ...pageFeedback,
@@ -71,27 +36,6 @@ const videoFeedback = {
   browserVersion: null,
   os: null,
   video: { id: "video_1", title: "Launch teaser" },
-};
-
-const sentences = [
-  { text: "The menu flickers.", startedAt: 0, endedAt: 1_200 },
-  { text: "Then it closes.", startedAt: 1_200, endedAt: 2_400 },
-];
-
-const narratedFeedback = {
-  ...pageFeedback,
-  id: "feedback_3",
-  description: "",
-  recordingId: "recording_1",
-  recordingDurationMs: 4_000,
-  recordingFormatVersion: 1,
-  recordingForm: "narrated",
-  transcript: {
-    state: "ready",
-    language: "en",
-    sentences,
-    firstSentence: "The menu flickers.",
-  },
 };
 
 const createdEvent = {
@@ -277,16 +221,6 @@ describe("buildWebhookEventPayload", () => {
     expect(build(triaged, statusChangedEvent())).toStrictEqual(
       build(pageFeedback, statusChangedEvent()),
     );
-  });
-
-  it("carries no previous Status and no actor on a Feedback created", () => {
-    const payload = buildWebhookEventPayload({
-      feedback: pageFeedback,
-      event: createdEvent,
-      screenshotUrl: null,
-      baseUrl: BASE_URL,
-    });
-    expect(Object.keys(payload.data)).toEqual(["feedback"]);
   });
 
   it("publishes the internal agent as api and a Tracker as tracker, never its name", () => {

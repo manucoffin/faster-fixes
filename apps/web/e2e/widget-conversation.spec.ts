@@ -1,10 +1,12 @@
-import type { FeedbackItem, Reply, WidgetPosition } from "@fasterfixes/core";
+import { WIDGET_POSITIONS } from "@fasterfixes/core";
+import type { Reply, WidgetPosition } from "@fasterfixes/core";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { seedReviewerToken } from "./reviewer-token";
 import { stubWidgetApi } from "./widget-api-stub";
 import type { ConversationAnswer } from "./widget-api-stub";
+import { stubbedItem } from "./widget-feedback";
 
 // The panel where a Reviewer reads and answers the Replies under their own
 // Feedback, in the script embed.
@@ -22,15 +24,6 @@ const TEAM_REPLY: Reply = {
   createdAt: "2026-01-05T09:00:00.000Z",
 };
 
-const POSITIONS: WidgetPosition[] = [
-  "bottom-right",
-  "bottom-left",
-  "top-right",
-  "top-left",
-  "middle-right",
-  "middle-left",
-];
-
 // Opens the fixture with the Reviewer's own Feedback pinned on its heading.
 async function visit(
   page: Page,
@@ -41,23 +34,6 @@ async function visit(
 ) {
   const { baseURL } = test.info().project.use;
   const url = new URL(`/e2e/script-embed?position=${position}`, baseURL).href;
-  const feedback: FeedbackItem = {
-    id: FEEDBACK_ID,
-    status: "new",
-    comment: COMMENT,
-    pageUrl: url,
-    clickX: 10,
-    clickY: 10,
-    selector: "h1",
-    screenshotUrl: null,
-    reviewer: { id: "e2e-reviewer", name: "E2E Reviewer" },
-    createdAt: new Date().toISOString(),
-    metadata: {
-      pinAnchor: { x: 0.5, y: 0.5 },
-      pinPlacement: { mode: "document", targetKind: "normal" },
-    },
-    own: true,
-  };
   const api = await stubWidgetApi(page, {
     config: {
       enabled: true,
@@ -65,7 +41,9 @@ async function visit(
       conversationOffered: true,
       attachmentsOffered: true,
     },
-    feedback: [feedback],
+    feedback: [
+      stubbedItem(url, { id: FEEDBACK_ID, comment: COMMENT, own: true }),
+    ],
     replies: { [FEEDBACK_ID]: replies },
   });
   await seedReviewerToken(page);
@@ -298,7 +276,7 @@ test.describe("the reply field above an on-screen keyboard", () => {
     await expect(send).toBeVisible();
   }
 
-  for (const position of POSITIONS) {
+  for (const position of WIDGET_POSITIONS) {
     test(`stays in sight with five files (${position})`, async ({ page }) => {
       await visit(page, { position });
       const conversation = await openPanel(page);

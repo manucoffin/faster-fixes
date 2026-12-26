@@ -1,21 +1,5 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noRestrictedPatternsRule } from "./no-restricted-patterns.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// Two of the three patterns are TypeScript syntax, so the TS parser is
-// required for the whole suite.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const HELPER =
   "/repo/apps/web/src/app/_domains/subscription/_helpers/subscription-plans.ts";
@@ -30,7 +14,7 @@ const TEST_DOUBLE_OPTIONS = [
   { allowDoubleCastPathPatterns: ["\\.test\\.tsx?$"] },
 ];
 
-ruleTester.run("no-restricted-patterns", noRestrictedPatternsRule, {
+tsRuleTester.run("no-restricted-patterns", noRestrictedPatternsRule, {
   valid: [
     {
       name: "the `as const` object and union type that replace an enum",

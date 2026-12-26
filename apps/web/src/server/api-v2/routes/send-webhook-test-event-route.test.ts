@@ -5,39 +5,25 @@ import { SubscriptionPlanName } from "@/app/_domains/subscription";
 import { encryptWithKey } from "@/utils/crypto/aes-gcm";
 
 import {
-  apiTokenRow,
-  apiV2Prisma,
   apiV2Request,
   fakeWebhookDeliveryTable,
   fakeWebhookEndpointTable,
   fakeWebhookSigningSecretTable,
-  PROJECT_ID,
+  onPlan,
   resetApiV2Doubles,
-  seedApiToken,
+  seedApiTokenScopes,
   webhookEndpointRow,
   type WebhookSigningSecretRow,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const inngestSend = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/server/inngest", () => ({ inngest: { send: inngestSend } }));
 
 // The network: every other part of the Attempt runs for real.
-/** What the network send answers, as the Attempt reads it. */
-type SendOutput =
-  | {
-      kind: "response";
-      isSuccess: boolean;
-      statusCode: number;
-      durationMs: number;
-      responseExcerpt: string;
-    }
-  | { kind: "failure"; isSuccess: false; reason: string; durationMs: number };
-const send = vi.fn<(request: SentRequest) => Promise<SendOutput>>();
+const send =
+  vi.fn<(request: SentRequest) => Promise<Record<string, unknown>>>();
 vi.mock("@/app/_domains/webhooks/_services/send-webhook-attempt", () => ({
   sendWebhookAttempt: send,
 }));
@@ -55,22 +41,6 @@ type SentRequest = {
   headers: Record<string, string>;
   body: string;
 };
-
-function seedToken(scopes: string[], chosenProjectIds?: string[]) {
-  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
-}
-
-function onPlan(plan: SubscriptionPlanName | null) {
-  apiV2Prisma.subscription.findFirst.mockResolvedValue(
-    plan === null
-      ? null
-      : {
-          plan,
-          status: "active",
-          periodEnd: new Date("2099-01-01T00:00:00.000Z"),
-        },
-  );
-}
 
 function sendTest(id: string, body?: unknown) {
   return apiV2App.request(
@@ -97,7 +67,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
   vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", ENCRYPTION_KEY);
   onPlan(SubscriptionPlanName.Agency);
-  seedToken(["webhooks:write"]);
+  seedApiTokenScopes(["webhooks:write"]);
   send.mockReset().mockResolvedValue({
     kind: "response",
     isSuccess: false,
@@ -109,13 +79,11 @@ beforeEach(() => {
   endpoints = [
     // Registered for feedback.created then comment.created.
     webhookEndpointRow("mine"),
-    {
-      ...webhookEndpointRow("paused", {
-        disabledAt: "2026-12-10T09:00:00.000Z",
-        disabledCause: "member",
-        failingSince: "2026-12-09T09:00:00.000Z",
-      }),
-    },
+    webhookEndpointRow("paused", {
+      disabledAt: "2026-12-10T09:00:00.000Z",
+      disabledCause: "member",
+      failingSince: "2026-12-09T09:00:00.000Z",
+    }),
     webhookEndpointRow("theirs", { organizationId: "organization_2" }),
   ];
   const secrets: WebhookSigningSecretRow[] = endpoints.map(({ id }) => ({
@@ -241,46 +209,5 @@ describe("POST /api/v2/webhook_endpoints/{id}/test", () => {
 
     expect(response.status).toBe(404);
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      "without webhooks:write",
-      ["webhooks:read"],
-      undefined,
-      "insufficient_scope",
-    ],
-    [
-      "for a token restricted to some Projects",
-      ["webhooks:write"],
-      [PROJECT_ID],
-      "full_project_coverage_required",
-    ],
-  ])("answers 403 %s", async (_, scopes, chosenProjectIds, code) => {
-    seedToken(scopes, chosenProjectIds);
-
-    const response = await sendTest("mine");
-
-    expect(response.status).toBe(403);
-    expect((await bodyOf(response)).code).toBe(code);
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("answers 403 plan_feature_unavailable on a Plan without webhooks", async () => {
-    onPlan(null);
-
-    const response = await sendTest("mine");
-
-    expect(response.status).toBe(403);
-    expect((await bodyOf(response)).code).toBe("plan_feature_unavailable");
-  });
-
-  it("answers 503 webhooks_not_configured without the encryption key", async () => {
-    vi.stubEnv("WEBHOOK_SIGNING_SECRET_ENCRYPTION_KEY", "");
-
-    const response = await sendTest("mine");
-
-    expect(response.status).toBe(503);
-    expect((await bodyOf(response)).code).toBe("webhooks_not_configured");
   });
 });

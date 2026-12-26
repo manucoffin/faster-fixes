@@ -11,8 +11,6 @@ export async function updateSubscription(
     select: { id: true },
   });
 
-  // The denial needs the loaded Subscription, so it belongs here rather than at
-  // the transport edge.
   if (!subscription) {
     throw new NotFoundError("Subscription not found");
   }

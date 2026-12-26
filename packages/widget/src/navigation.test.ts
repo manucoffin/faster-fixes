@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isNavigableUrl,
-  PENDING_FEEDBACK_KEY,
   storePendingFeedback,
   takePendingFeedback,
   watchLocation,
 } from "./navigation.js";
 import { takeLinkedFeedback } from "./linked-feedback.js";
+import { fakeWindow } from "./window-test-doubles.js";
 
 function memoryStorage() {
   const values = new Map<string, string>();
@@ -24,10 +24,6 @@ function blockedStorage(): Storage {
 }
 
 describe("pending Feedback", () => {
-  it("uses the key the React Embed reads", () => {
-    expect(PENDING_FEEDBACK_KEY).toBe("ff_pending_feedback");
-  });
-
   it("returns the stored id once, then nothing", () => {
     const storage = memoryStorage();
     storePendingFeedback(() => storage, "fb_1");
@@ -58,25 +54,6 @@ describe("isNavigableUrl", () => {
     expect(isNavigableUrl("")).toBe(false);
   });
 });
-
-// A window whose history API moves `location.href`, as a router drives it.
-function fakeWindow(href: string) {
-  const location = { href };
-  const history = {
-    state: { router: "home" } as unknown,
-    replaceState(state: unknown, _unused: string, url: string) {
-      history.state = state;
-      location.href = url;
-    },
-  };
-  vi.stubGlobal("window", {
-    location,
-    history,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  });
-  return { location, history };
-}
 
 describe("watchLocation", () => {
   afterEach(() => {

@@ -37,16 +37,6 @@ describe("generateReviewerName", () => {
     ).toBe("Surprising Cat");
   });
 
-  it("always answers two Title Case words, each from its list", () => {
-    for (let i = 0; i < 50; i++) {
-      const [adjective, animal, ...rest] = generateReviewerName().split(" ");
-
-      expect(rest).toEqual([]);
-      expect(REVIEWER_NAME_ADJECTIVES).toContain(adjective);
-      expect(REVIEWER_NAME_ANIMALS).toContain(animal);
-    }
-  });
-
   it("keeps every word of both lists in Title Case", () => {
     for (const word of [
       ...REVIEWER_NAME_ADJECTIVES,

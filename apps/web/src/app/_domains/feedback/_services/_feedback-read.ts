@@ -88,29 +88,21 @@ export async function toFeedbackRead(
       ...toAgentFeedbackItem(feedback, screenshotUrl),
       recording,
     },
-    // Not part of the v1 item, which publishes neither: API v2 summarises the
-    // Project and the Reviewer and carries the last change.
+    // Nothing below is part of the v1 item: API v2 and MCP publish it.
     project: feedback.project,
-    // Nor these: v2 publishes the Attachments of the Feedback itself.
     attachments,
     reviewer: { id: feedback.reviewer.id, name: feedback.reviewer.name },
-    // Nor this: v2 publishes the assignee, a Member, by id and names them in
-    // its Markdown.
     assignee: feedback.assignee && {
       id: feedback.assignee.id,
       name: feedback.assignee.user.name || feedback.assignee.user.email,
     },
-    // Nor these: v2 publishes the Labels by id and names them in its
-    // Markdown, by name so the order is stable.
+    // Sorted by name so the order is stable.
     labels: feedback.labels
       .map(({ label }) => label)
       .sort((a, b) => a.name.localeCompare(b.name)),
-    // Nor this: v2 publishes the Priority as its word.
     priority: readStoredPriority(feedback.priority),
-    // Nor this: v2 publishes the due date as `YYYY-MM-DD`.
     dueDate: readStoredDueDate(feedback.dueDate),
     updatedAt: feedback.updatedAt,
-    // Nor these: v2 publishes Awaiting reply, the oldest unanswered Reply.
     awaitingReplySince: feedback.awaitingReplySince,
     // What rebuilds the Feedback link; `null` when the Feedback has none: a
     // Video has its Share link, an imported Reviewer no surface.
@@ -122,7 +114,7 @@ export async function toFeedbackRead(
             linkGeneration: feedback.reviewer.linkGeneration,
           }
         : null,
-    // Nor this: MCP reads the Screenshot's bytes from storage to show it.
+    // MCP reads the Screenshot's bytes from storage to show it.
     screenshot: feedback.screenshot
       ? {
           key: feedback.screenshot.key,

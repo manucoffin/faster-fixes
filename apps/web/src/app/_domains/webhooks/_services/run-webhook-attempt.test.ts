@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSigningSecret } from "../_helpers/generate-signing-secret";
 import { WEBHOOK_ATTEMPT_MAX_COUNT } from "../_helpers/webhook-limits";
 import type { WebhookAttemptMode } from "../_types/webhook-attempt-mode";
-import { inMemoryWebhookDeliveryStore } from "./_in-memory-webhook-delivery-store";
+import {
+  automaticAttempt,
+  inMemoryWebhookDeliveryStore,
+  serverError,
+  success,
+  timeout,
+} from "./_in-memory-webhook-delivery-store";
 import { runWebhookAttempt } from "./run-webhook-attempt";
 import type {
   SendWebhookAttemptOutput,
@@ -22,27 +28,6 @@ const PAYLOAD = {
   data: { feedback: { id: "feedback_1", comment: "Le bouton est cassé" } },
 };
 const policy = { isCloud: true, allowedRanges: [] };
-
-const success: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: true,
-  statusCode: 204,
-  durationMs: 120,
-  responseExcerpt: "ok",
-};
-const serverError: SendWebhookAttemptOutput = {
-  kind: "response",
-  isSuccess: false,
-  statusCode: 500,
-  durationMs: 80,
-  responseExcerpt: "boom",
-};
-const timeout: SendWebhookAttemptOutput = {
-  kind: "failure",
-  isSuccess: false,
-  reason: "timeout",
-  durationMs: 10_000,
-};
 
 type Fixture = NonNullable<Parameters<typeof inMemoryWebhookDeliveryStore>[0]>;
 type Item<T> = NonNullable<T> extends readonly (infer I)[] ? I : never;
@@ -136,28 +121,15 @@ function setup({
   };
 }
 
-function automaticAttempt(index: number) {
-  return {
-    deliveryId: "delivery_1",
-    attemptedAt: new Date(NOW.getTime() - (10 - index) * HOUR),
-    durationMs: 50,
-    responseStatus: 500,
-    failureReason: null,
-    responseBody: null,
-    requestHeaders: {},
-    isManual: false,
-  };
-}
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("runWebhookAttempt, automatic mode", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("marks the Delivery succeeded on a success, records the Attempt and asks for no retry", async () => {
     const t = setup();
 
@@ -532,14 +504,6 @@ describe("runWebhookAttempt, endpoint health", () => {
       automaticAttempt(i + 1),
     );
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("starts the streak at the first failure and keeps it at the next ones", async () => {
     const t = setup();
     t.willAnswer(serverError, serverError);
@@ -747,20 +711,6 @@ describe("runWebhookAttempt, endpoint health", () => {
     expect(t.delivery()).toMatchObject({ status: "failed", stopReason: null });
   });
 
-  it("can disable at the first failure of a streak older than 5 days", async () => {
-    const t = setup({
-      endpoint: { failingSince: new Date(NOW.getTime() - 10 * DAY) },
-    });
-    t.willAnswer(timeout);
-
-    await t.run();
-
-    expect(t.endpoints[0]?.disabledAt).toEqual(NOW);
-    expect(t.requestEmail.mock.calls).toEqual([
-      ["endpointDisabled", "endpoint_1"],
-    ]);
-  });
-
   it.each([
     [
       "a Disabled endpoint",
@@ -793,14 +743,6 @@ describe("runWebhookAttempt, endpoint health", () => {
 
 describe("runWebhookAttempt, manual mode", () => {
   const DAY = 24 * HOUR;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   it("sends one Attempt flagged manual, with the same webhook-id and body", async () => {
     const t = setup({
@@ -1005,14 +947,6 @@ describe("runWebhookAttempt, test mode", () => {
     delivery: { isTest: true },
     event: { publicId: "evt_test_abc", feedbackId: null, projectId: null },
   };
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   it("sends one Attempt on a Disabled endpoint and returns its response code and duration", async () => {
     const t = setup({

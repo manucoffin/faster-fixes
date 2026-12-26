@@ -3,8 +3,44 @@ import { blogSource } from "@/lib/blog/source";
 import { source } from "@/lib/docs/source";
 import type { MetadataRoute } from "next";
 
+const weeklyPages: [path: string, priority: number][] = [
+  ["", 1],
+  ["/pricing", 0.8],
+  ["/docs", 0.8],
+  ["/open-source", 0.8],
+  ["/vs/bugherd", 0.8],
+  ["/vs/marker-io", 0.8],
+  ["/vs/usersnap", 0.8],
+  ["/vs/userback", 0.8],
+  ["/vs/atarim", 0.8],
+  ["/vs/gleap", 0.8],
+  ["/vs/ruttl", 0.8],
+  ["/vs/markup-io", 0.8],
+  ["/alternatives/markup-io", 0.8],
+  ["/alternatives/userback", 0.8],
+  ["/alternatives/bugherd", 0.8],
+  ["/alternatives/atarim", 0.8],
+  ["/alternatives/ruttl", 0.8],
+  ["/alternatives/usersnap", 0.8],
+  ["/alternatives/gleap", 0.8],
+  ["/alternatives/marker-io", 0.8],
+  ["/integrations/github", 0.7],
+  ["/integrations/linear", 0.7],
+  ["/integrations/jira", 0.7],
+  ["/integrations/trello", 0.7],
+  ["/integrations/slack", 0.7],
+  ["/integrations/mcp", 0.7],
+  ["/features", 0.7],
+  ["/features/website-annotation", 0.8],
+  ["/features/actionable-bug-reports", 0.8],
+  ["/features/narrated-recording", 0.8],
+  ["/blog", 0.7],
+];
+
+const legalPages = ["/privacy-policy", "/terms", "/terms-of-sale"];
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  // The /docs index is listed explicitly below with a higher priority, and
+  // The /docs index is listed explicitly above with a higher priority, and
   // noindex pages must not be advertised — both would otherwise be emitted here.
   const docPages = source
     .getPages()
@@ -29,211 +65,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
 
   return [
-    {
-      url: APP_URL,
+    ...weeklyPages.map(([path, priority]) => ({
+      url: `${APP_URL}${path}`,
       lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${APP_URL}/pricing`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/docs`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/open-source`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/bugherd`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/marker-io`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/usersnap`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/userback`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/atarim`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/gleap`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/ruttl`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/vs/markup-io`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/markup-io`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/userback`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/bugherd`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/atarim`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/ruttl`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/usersnap`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/gleap`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/alternatives/marker-io`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/integrations/github`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/integrations/linear`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/integrations/jira`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/integrations/trello`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/integrations/slack`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/integrations/mcp`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/features`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${APP_URL}/features/website-annotation`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/features/actionable-bug-reports`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/features/narrated-recording`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${APP_URL}/blog`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
+      changeFrequency: "weekly" as const,
+      priority,
+    })),
     ...blogPages,
     ...docPages,
-    {
-      url: `${APP_URL}/privacy-policy`,
+    ...legalPages.map((path) => ({
+      url: `${APP_URL}${path}`,
       lastModified: new Date(),
-      changeFrequency: "yearly",
+      changeFrequency: "yearly" as const,
       priority: 0.3,
-    },
-    {
-      url: `${APP_URL}/terms`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    {
-      url: `${APP_URL}/terms-of-sale`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
+    })),
   ];
 }

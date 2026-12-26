@@ -14,12 +14,12 @@ const points: VsPoint[] = [
   {
     title: "Project management integrations",
     body: "Atarim lists Jira, Asana, ClickUp, Monday.com, Trello, Basecamp, Teamwork, Slack, Figma, Zapier, Pabbly and Make. Forms reach Atarim through Zapier, Make or Pabbly, with no native form field. FasterFixes syncs GitHub, Linear, Jira and Trello two-way, with Slack notifications and webhooks for everything else.",
-    link: { href: "/integrations/jira" as Route, label: "Jira integration" },
+    link: { href: "/integrations/jira", label: "Jira integration" },
   },
   {
     title: "Source code and open source",
     body: "Atarim is proprietary: no public source and no self-hosted build. Its free MCP server connects Claude, Codex and other MCP clients to Atarim tasks, sites and workflows. FasterFixes publishes its dashboard under AGPL-3.0 and its widget under MIT, and its MCP is scoped to one Feedback at a time.",
-    link: { href: "/open-source" as Route, label: "Open source" },
+    link: { href: "/open-source", label: "Open source" },
   },
 ];
 

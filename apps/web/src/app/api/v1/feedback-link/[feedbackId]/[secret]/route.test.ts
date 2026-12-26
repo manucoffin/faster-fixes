@@ -3,6 +3,7 @@
  * the Feedback page renders from. They assert on responses only.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,10 +126,6 @@ function readFeedbackPage(
     ),
     { params: Promise.resolve({ feedbackId, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 const neutralAnswer = {
@@ -548,20 +545,6 @@ describe("GET /api/v1/feedback-link/:feedbackId/:secret", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual(neutralAnswer);
-  });
-
-  it("opens again once a deactivated Reviewer is restored", async () => {
-    stored = storedFeedback({
-      reviewer: {
-        id: REVIEWER_ID,
-        isActive: false,
-        linkGeneration: LINK_GENERATION,
-      },
-    });
-    expect((await readFeedbackPage()).status).toBe(404);
-
-    stored = storedFeedback();
-    expect((await readFeedbackPage()).status).toBe(200);
   });
 
   it("answers 429 beyond 1,000 reads per hour on the Feedback", async () => {

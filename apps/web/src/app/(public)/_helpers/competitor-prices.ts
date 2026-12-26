@@ -30,9 +30,8 @@ export type CompetitorPlan = Price & {
 };
 
 export type CompetitorPricing = {
-  // The day the figures were last checked against the vendor's pricing page;
-  // null for figures carried over from earlier copy and not re-checked since.
-  readonly verifiedOn: string | null;
+  // The day the figures were last checked against the vendor's pricing page.
+  readonly verifiedOn: string;
   readonly plans: Readonly<Record<string, CompetitorPlan>>;
   // Published amounts that are not a plan: extra seats, usage, past prices.
   readonly otherPrices?: Readonly<Record<string, Price>>;
@@ -190,7 +189,6 @@ export const COMPETITOR_PRICES = {
   },
   gleap: {
     verifiedOn: "2026-12-10",
-    yearlySavesUpToMonths: 2,
     // Growth and its per-seat add-on left the price list in December 2026:
     // Team replaced Growth with unlimited seats.
     plans: {
@@ -322,8 +320,6 @@ export const COMPETITOR_PRICES = {
 // A fixed, dated rate rather than a live one: the pages are static and every
 // converted figure must stay checkable against its source.
 export const EXCHANGE_RATE = {
-  from: "EUR",
-  to: "USD",
   rate: 1.0968,
   date: "2026-11-18",
   source: "ECB euro foreign exchange reference rate",

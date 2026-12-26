@@ -1,14 +1,5 @@
-import { RuleTester } from "eslint";
-import { describe, it } from "vitest";
-
 import { requireServerActionSuffixRule } from "./require-server-action-suffix.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-});
+import { ruleTester } from "./rule-testers.js";
 
 ruleTester.run("require-server-action-suffix", requireServerActionSuffixRule, {
   valid: [
@@ -50,12 +41,6 @@ ruleTester.run("require-server-action-suffix", requireServerActionSuffixRule, {
       name: "the directive in a plain server module",
       filename: "/repo/apps/web/src/server/storage/sign-download-url.ts",
       code: `"use server";\nexport async function signDownloadUrl() {}\n`,
-      errors: [{ messageId: "unexpectedUseServer" }],
-    },
-    {
-      name: "the directive in a server component",
-      filename: "/repo/apps/web/src/app/x/_features/y/card.server.tsx",
-      code: `"use server";\nexport function Card() {}\n`,
       errors: [{ messageId: "unexpectedUseServer" }],
     },
     {

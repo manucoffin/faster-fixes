@@ -1,32 +1,12 @@
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
-import Link from "next/link";
 import { HeroDotBackground } from "../../(home)/_features/hero/hero-dot-background.client";
+import { FeatureBreadcrumb } from "../_components/feature-breadcrumb";
 
 export function FeaturesHero() {
   return (
     <HeroDotBackground>
       <section className="w-full pt-8 pb-16 md:pb-24">
         <div className="container mx-auto px-4">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <Link href="/">Home</Link>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>Features</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
+          <FeatureBreadcrumb />
 
           <div className="mt-12 grid grid-cols-1 gap-6 md:mt-16 lg:grid-cols-2 lg:items-end lg:gap-16">
             <h1 className="text-5xl leading-none font-normal tracking-tight md:text-6xl lg:text-7xl">

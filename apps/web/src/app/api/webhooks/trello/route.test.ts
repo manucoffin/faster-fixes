@@ -1,7 +1,6 @@
 /**
- * Contract tests: they pin what Trello observes (status, JSON body) on every
- * row of the webhook failure policy, like the Jira and Linear route tests. They
- * assert on responses only, never on how the handler reaches them.
+ * Contract tests: what Trello observes (status, JSON body) on every row of the
+ * webhook failure policy, like the Jira and Linear route tests.
  *
  * A test here that has to change is a broken contract, not a test to update: a
  * 410 makes Trello delete the webhook, and any other refusal starts retries.
@@ -167,6 +166,7 @@ describe("POST /api/webhooks/trello", () => {
     await expect(response.json()).resolves.toEqual({
       error: "Unknown webhook",
     });
+    expect(inngestSendDouble).not.toHaveBeenCalled();
     expect(trelloWebhookPrisma.rateLimit.create).not.toHaveBeenCalled();
   });
 
@@ -217,6 +217,7 @@ describe("POST /api/webhooks/trello", () => {
       ok: true,
       skipped: "duplicate_delivery",
     });
+    expect(inngestSendDouble).not.toHaveBeenCalled();
   });
 
   it("records the action id per link so the next replay is recognised", async () => {
@@ -277,24 +278,6 @@ describe("POST /api/webhooks/trello", () => {
         rawBody: cardPayload("updateCard", { name: "Old title" }),
       }),
     );
-
-    expect(inngestSendDouble).not.toHaveBeenCalled();
-  });
-
-  it("hands nothing to the Status sync for a replayed delivery", async () => {
-    trelloWebhookPrisma.rateLimit.create.mockRejectedValue(
-      new Error("Unique constraint failed on the fields: (`key`)"),
-    );
-
-    await POST(webhookRequest());
-
-    expect(inngestSendDouble).not.toHaveBeenCalled();
-  });
-
-  it("hands nothing to the Status sync for an unknown link", async () => {
-    trelloWebhookPrisma.projectTrelloLink.findUnique.mockResolvedValue(null);
-
-    await POST(webhookRequest());
 
     expect(inngestSendDouble).not.toHaveBeenCalled();
   });

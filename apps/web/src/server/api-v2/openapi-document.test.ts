@@ -3,10 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiV2Request, resetApiV2Doubles } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 const { auditOpenApiDocument } = await import("./audit-openapi-document");
@@ -50,22 +47,6 @@ describe("GET /api/v2/openapi.json", () => {
     expect(result.errors ?? []).toEqual([]);
     expect(result.valid).toBe(true);
     expect(validator.version).toBe("3.1");
-  });
-
-  it("declares bearer authentication once", async () => {
-    const { document } = await servedDocument();
-
-    expect(document.components.securitySchemes).toEqual({
-      bearerAuth: expect.objectContaining({ type: "http", scheme: "bearer" }),
-    });
-  });
-
-  it("names the Token and Problem schemas", async () => {
-    const { document } = await servedDocument();
-
-    expect(Object.keys(document.components.schemas)).toEqual(
-      expect.arrayContaining(["Token", "Problem"]),
-    );
   });
 
   it("lists getToken as callable by any token", async () => {

@@ -62,7 +62,7 @@ async function ensureWebhookToken(installation: {
  *
  * Throws on failure — callers decide whether an unregistered webhook is fatal.
  * It generally is not: outbound mirroring keeps working, only inbound sync is
- * missing, and the health cron re-registers later.
+ * missing. Only a link that keeps a registration id is re-registered later.
  */
 export async function registerProjectJiraWebhook(
   projectJiraLinkId: string,

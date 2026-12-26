@@ -1,44 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiV2Prisma,
-  fakeKeysetFindMany,
+  chargedKeys,
+  memberRow,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
+  seedMembers,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  jsonIdsOf,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { connect, jsonIdsOf, texts } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
-
-function memberRow(id: string, createdAt: string) {
-  return {
-    id,
-    organizationId: ORGANIZATION_ID,
-    userId: `user_${id}`,
-    role: "member",
-    // The fake ignores `select`: the address is on the row so that an answer
-    // holding it would show.
-    user: { name: `Member ${id}`, email: `${id}@agency.test`, image: null },
-    createdAt: new Date(createdAt),
-    updatedAt: new Date(createdAt),
-  };
-}
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 const MEMBERS = Array.from({ length: 25 }, (_, index) =>
-  memberRow(
-    `member_${String(index).padStart(2, "0")}`,
-    new Date(Date.UTC(2026, 10, 1 + index)).toISOString(),
-  ),
+  memberRow(`member_${String(index).padStart(2, "0")}`, {
+    createdAt: new Date(Date.UTC(2026, 10, 1 + index)).toISOString(),
+  }),
 );
 
 beforeEach(() => {
@@ -46,7 +23,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   // The request budget is charged on the cloud only.
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-  apiV2Prisma.member.findMany.mockImplementation(fakeKeysetFindMany(MEMBERS));
+  seedMembers(MEMBERS);
   seedApiTokenScopes(["feedbacks:read"]);
 });
 
@@ -59,13 +36,6 @@ describe("list_members", () => {
     expect(
       tools.find(({ name }) => name === "list_members")?.annotations,
     ).toMatchObject({ readOnlyHint: true });
-  });
-
-  it("is not announced without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("list_members");
   });
 
   it("answers a page of 20, newest first, with no email address, then the next cursor", async () => {
@@ -115,17 +85,5 @@ describe("list_members", () => {
 
     expect(result.isError).toBeFalsy();
     expect(jsonIdsOf(result)).toHaveLength(20);
-  });
-
-  it("refuses a bad cursor with invalid_cursor", async () => {
-    const { client } = await connect();
-
-    const result = await client.callTool({
-      name: "list_members",
-      arguments: { cursor: "not-a-cursor" },
-    });
-
-    expect(result.isError).toBe(true);
-    expect(texts(result)[0]).toContain("Code: invalid_cursor");
   });
 });

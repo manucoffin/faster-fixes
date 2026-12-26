@@ -1,5 +1,6 @@
 import { GitHubStarsButton } from "../_features/github-stars/github-stars-button.client";
 import { SITE_META_DESCRIPTION } from "@/app/_constants/seo";
+import { comparisonLinks } from "./comparison-links";
 import { ManageConsentButton } from "./manage-consent-button.client";
 import { AnimatedText } from "@workspace/ui/components/animated-text";
 import type { Route } from "next";
@@ -34,17 +35,6 @@ const integrationLinks: { text: string; href: Route }[] = [
 ];
 
 // Anchors keep each page's keyword: "X alternative" for /vs, "X alternatives" for /alternatives.
-const comparisonLinks: { text: string; href: Route }[] = [
-  { text: "BugHerd alternative", href: "/vs/bugherd" as Route },
-  { text: "Marker.io alternative", href: "/vs/marker-io" as Route },
-  { text: "Usersnap alternative", href: "/vs/usersnap" as Route },
-  { text: "Userback alternative", href: "/vs/userback" as Route },
-  { text: "Atarim alternative", href: "/vs/atarim" as Route },
-  { text: "Gleap alternative", href: "/vs/gleap" as Route },
-  { text: "Ruttl alternative", href: "/vs/ruttl" as Route },
-  { text: "Markup.io alternative", href: "/vs/markup-io" as Route },
-];
-
 const alternativesLinks: { text: string; href: Route }[] = [
   {
     text: `${markupIoAlternatives.length} Markup.io alternatives`,
@@ -200,13 +190,7 @@ function FooterColumn({
   );
 }
 
-type FooterLinkProps = {
-  text: string;
-  href: string;
-  external?: boolean;
-};
-
-function FooterLink({ text, href, external }: FooterLinkProps) {
+function FooterLink({ text, href, external }: FooterLinkItem) {
   const className =
     "text-muted-foreground transition-colors hover:text-foreground dark:hover:text-primary-foreground";
 

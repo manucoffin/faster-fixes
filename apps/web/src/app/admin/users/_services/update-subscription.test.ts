@@ -30,9 +30,23 @@ describe("updateSubscription", () => {
     );
   });
 
-  it("returns the updated Subscription", async () => {
-    await expect(
-      updateSubscription(input, fakeDb({ id: "sub_1" })),
-    ).resolves.toEqual({ id: "sub_1", plan: "Pro" });
+  it("stores the given fields and returns the updated Subscription", async () => {
+    const db = fakeDb({ id: "sub_1" });
+
+    await expect(updateSubscription(input, db)).resolves.toEqual({
+      id: "sub_1",
+      plan: "Pro",
+    });
+    expect(db.subscription.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "sub_1" },
+        data: {
+          plan: SubscriptionPlanName.Pro,
+          status: SubscriptionStatus.Active,
+          referenceId: "org_1",
+          organizationId: "org_1",
+        },
+      }),
+    );
   });
 });

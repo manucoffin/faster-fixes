@@ -8,15 +8,15 @@ import {
   hashShareLinkSecret,
 } from "./share-link-secret";
 
+beforeEach(() => {
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("generateShareLinkSecret", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("generates 32 random bytes in base64url", () => {
     const { secret } = generateShareLinkSecret();
 
@@ -55,14 +55,6 @@ describe("generateShareLinkSecret", () => {
 });
 
 describe("buildShareLinkPageUrlOf", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("opens the Share link page on the designated Feedback", () => {
     const { secret, encrypted } = generateShareLinkSecret();
 
@@ -85,14 +77,6 @@ describe("buildShareLinkPageUrlOf", () => {
 });
 
 describe("buildReviewerShareLinkPageUrl", () => {
-  beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("opens the Share link page with the Reviewer designated", () => {
     const { secret, encrypted } = generateShareLinkSecret();
 

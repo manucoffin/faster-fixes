@@ -2,6 +2,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
 import { HeroDotBackground } from "../../(home)/_features/hero/hero-dot-background.client";
 import { SectionBody } from "../../features/_components/section-body";
+import { VsActions } from "./vs-actions";
 import { VsBreadcrumb } from "./vs-breadcrumb";
 
 type VsHeroProps = {
@@ -9,7 +10,7 @@ type VsHeroProps = {
   eyebrow?: string;
   title: ReactNode;
   description: ReactNode;
-  actions: ReactNode;
+  actions?: ReactNode;
   // Omitted when the hero reads better as text alone.
   illustration?: ReactNode;
 };
@@ -19,7 +20,12 @@ export function VsHero({
   eyebrow,
   title,
   description,
-  actions,
+  actions = (
+    <VsActions
+      signupLabel="Start for free"
+      githubLabel="View source on GitHub"
+    />
+  ),
   illustration,
 }: VsHeroProps) {
   return (

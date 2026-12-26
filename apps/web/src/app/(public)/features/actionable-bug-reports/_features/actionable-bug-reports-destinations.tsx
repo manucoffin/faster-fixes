@@ -77,7 +77,7 @@ export function ActionableBugReportsDestinations() {
               </SectionBody>
 
               <Button asChild className="mt-8">
-                <Link href={"/integrations/mcp" as Route}>
+                <Link href="/integrations/mcp">
                   Set up the MCP server
                   <ArrowRightIcon />
                 </Link>

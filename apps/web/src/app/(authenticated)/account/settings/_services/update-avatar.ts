@@ -1,15 +1,20 @@
 import { deleteStorageObject } from "@/server/storage/objects";
+import { isStorageKeyUnder } from "@/server/storage/storage-key";
 import { prisma } from "@workspace/db";
 
-export async function updateAvatar({ userId }: { userId: string }) {
-  const user = await prisma.user.findUniqueOrThrow({
+export async function updateAvatar(
+  { userId }: { userId: string },
+  db: typeof prisma = prisma,
+) {
+  const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     select: { image: true },
   });
 
-  // An absolute URL is an OAuth provider avatar, which lives outside the
-  // bucket and has nothing to delete.
-  if (user.image && !user.image.startsWith("http")) {
+  // The User can write any string to `image` through Better Auth, so only an
+  // object of their own avatar folder is deleted. An OAuth provider avatar is
+  // an absolute URL and falls outside it too.
+  if (user.image && isStorageKeyUnder(user.image, `user-avatars/${userId}/`)) {
     try {
       await deleteStorageObject({ key: user.image });
     } catch (error) {

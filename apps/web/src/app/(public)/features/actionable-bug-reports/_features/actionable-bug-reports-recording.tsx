@@ -1,4 +1,3 @@
-import type { Route } from "next";
 import Link from "next/link";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
@@ -44,7 +43,7 @@ export function ActionableBugReportsRecording() {
                 What a client types in a form field is never recorded: the
                 replay shows where they typed, not what. To hide more, mark any
                 element to mask its text or block it entirely, as the{" "}
-                <Link href={"/features/website-annotation" as Route}>
+                <Link href="/features/website-annotation">
                   website annotation page
                 </Link>{" "}
                 shows.

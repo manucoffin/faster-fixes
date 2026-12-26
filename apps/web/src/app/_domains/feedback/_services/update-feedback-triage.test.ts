@@ -123,6 +123,15 @@ const byToken = {
   projectIds: ["project_1"],
 };
 
+const bug = { id: "label_bug", name: "Bug" };
+const checkout = { id: "label_checkout", name: "Checkout" };
+const copy = { id: "label_copy", name: "Copy" };
+
+const entryTypes = (db: ReturnType<typeof fakeDb>) =>
+  db.activityEntry.create.mock.calls.map(
+    (call) => (call[0] as { data: { type: string } }).data.type,
+  );
+
 describe("updateFeedbackTriage", () => {
   it("reports an unknown Feedback as not found", async () => {
     await expect(
@@ -131,9 +140,13 @@ describe("updateFeedbackTriage", () => {
   });
 
   it("refuses a User who is not a Member of the Feedback's Organization", async () => {
-    await expect(
-      updateFeedbackTriage(byMember, fakeDb(feedback, [null])),
-    ).rejects.toThrow(new ForbiddenError("Access denied."));
+    const db = fakeDb(feedback, [null]);
+
+    await expect(updateFeedbackTriage(byMember, db)).rejects.toThrow(
+      new ForbiddenError("Access denied."),
+    );
+    expect(db.feedback.update).not.toHaveBeenCalled();
+    expect(db.feedback.updateMany).not.toHaveBeenCalled();
   });
 
   it("reports a Feedback outside the token's Projects as not found", async () => {
@@ -349,11 +362,10 @@ describe("updateFeedbackTriage", () => {
         where: { id: "feedback_1" },
         data: { assigneeId: "member_2", priority: 4 },
       });
-      expect(
-        db.activityEntry.create.mock.calls.map(
-          (call) => (call[0] as { data: { type: string } }).data.type,
-        ),
-      ).toEqual(["feedback.assignee_changed", "feedback.priority_changed"]);
+      expect(entryTypes(db)).toEqual([
+        "feedback.assignee_changed",
+        "feedback.priority_changed",
+      ]);
     });
 
     it("sets no Priority when the assignee beside it is refused", async () => {
@@ -453,27 +465,14 @@ describe("updateFeedbackTriage", () => {
       );
 
       expect(db.$transaction).toHaveBeenCalledTimes(1);
-      expect(
-        db.activityEntry.create.mock.calls.map(
-          (call) => (call[0] as { data: { type: string } }).data.type,
-        ),
-      ).toEqual(["feedback.priority_changed", "feedback.due_date_changed"]);
-    });
-
-    it("sets no due date when the assignee beside it is refused", async () => {
-      const db = fakeDb(feedback, [caller, null]);
-
-      await expect(
-        updateFeedbackTriage({ ...byMember, dueDate: "2026-12-18" }, db),
-      ).rejects.toThrow(AssigneeNotFoundError);
-      expect(db.feedback.update).not.toHaveBeenCalled();
+      expect(entryTypes(db)).toEqual([
+        "feedback.priority_changed",
+        "feedback.due_date_changed",
+      ]);
     });
   });
 
   describe("Labels", () => {
-    const bug = { id: "label_bug", name: "Bug" };
-    const checkout = { id: "label_checkout", name: "Checkout" };
-    const copy = { id: "label_copy", name: "Copy" };
     const organizationLabels = [bug, checkout, copy];
     const carrying = (...labels: LabelRow[]) => ({
       ...feedback,
@@ -642,11 +641,10 @@ describe("updateFeedbackTriage", () => {
       );
 
       expect(db.$transaction).toHaveBeenCalledTimes(1);
-      expect(
-        db.activityEntry.create.mock.calls.map(
-          (call) => (call[0] as { data: { type: string } }).data.type,
-        ),
-      ).toEqual(["feedback.priority_changed", "feedback.labels_changed"]);
+      expect(entryTypes(db)).toEqual([
+        "feedback.priority_changed",
+        "feedback.labels_changed",
+      ]);
     });
   });
 
@@ -714,15 +712,6 @@ describe("updateFeedbackTriage", () => {
       });
     });
 
-    it("refuses a User who is not a Member and ends nothing", async () => {
-      const db = fakeDb(feedback, [null]);
-
-      await expect(updateFeedbackTriage(dismiss, db)).rejects.toThrow(
-        ForbiddenError,
-      );
-      expect(db.feedback.updateMany).not.toHaveBeenCalled();
-    });
-
     it("ends nothing when a triage field beside it is refused", async () => {
       const db = fakeDb(feedback, [caller, null]);
 
@@ -735,10 +724,6 @@ describe("updateFeedbackTriage", () => {
   });
 
   describe("announcing feedback.updated", () => {
-    const bug = { id: "label_bug", name: "Bug" };
-    const checkout = { id: "label_checkout", name: "Checkout" };
-    const copy = { id: "label_copy", name: "Copy" };
-
     it("announces an assignment with the Member ids before and after, and the Member who made it", async () => {
       const db = fakeDb(
         { ...feedback, assigneeId: "member_3", assignee: robin },
@@ -845,11 +830,7 @@ describe("updateFeedbackTriage", () => {
           awaitingReply: { from: true, to: false },
         },
       });
-      expect(
-        db.activityEntry.create.mock.calls.map(
-          (call) => (call[0] as { data: { type: string } }).data.type,
-        ),
-      ).toEqual([
+      expect(entryTypes(db)).toEqual([
         "feedback.priority_changed",
         "feedback.labels_changed",
         "feedback.reply_not_needed",

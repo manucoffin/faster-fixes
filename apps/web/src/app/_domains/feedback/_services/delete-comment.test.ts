@@ -1,25 +1,13 @@
 import { ForbiddenError, NotFoundError } from "@/server/errors/domain-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { attachmentFiles as attachmentFilesOfComment } from "@/server/storage/attachment-files-test-doubles";
 import { deleteComment } from "./delete-comment";
 
 const { deleteStorageObjects } = vi.hoisted(() => ({
   deleteStorageObjects: vi.fn(async () => ({ errors: [] })),
 }));
 vi.mock("@/server/storage/objects", () => ({ deleteStorageObjects }));
-
-const attachmentFilesOfComment = [
-  {
-    id: "attachment_1",
-    organizationId: "org_1",
-    assetId: "asset_attachment_1",
-  },
-  {
-    id: "attachment_2",
-    organizationId: "org_1",
-    assetId: "asset_attachment_2",
-  },
-];
 
 type FakeDb = NonNullable<Parameters<typeof deleteComment>[1]>;
 

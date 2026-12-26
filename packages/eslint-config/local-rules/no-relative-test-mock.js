@@ -8,11 +8,9 @@
 // already draws: the database package and its entry points, the cross-cutting
 // server folder and the lib adapters (ADR-0010, ADR-0011), an external package,
 // or another domain's barrel. Every one of them is spelled with an alias or a
-// package name, so "not relative" is the whole check: the 80-odd mocks in the
-// tree that mock at a boundary are written `@workspace/db`, `@/server/…`,
-// `@/lib/…` or a package name, and none of them needs a relative path. A
-// boundary module reached by walking up the tree is reported on the same
-// terms: the alias is how this repo names it.
+// package name, so "not relative" is the whole check. A boundary module reached
+// by walking up the tree is reported on the same terms: the alias is how this
+// repo names it.
 //
 // The rule reads the call rather than the import graph, because a module double
 // is registered by a call, and it covers the deregistering forms too: an

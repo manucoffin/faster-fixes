@@ -1,8 +1,6 @@
 /**
- * Characterization tests: they pin what Linear observes today (status, JSON
- * body, headers) on every row of the webhook failure policy, so the move to a
- * `handle-` orchestration service can be proven byte-compatible. They assert on
- * responses only, never on how the handler reaches them.
+ * Contract tests: what Linear observes (status, JSON body, headers) on every row
+ * of the webhook failure policy.
  *
  * A test here that has to change is a broken contract, not a test to update: a
  * newly rejected delivery starts a retry storm on Linear's side.
@@ -241,36 +239,24 @@ describe("POST /api/webhooks/linear", () => {
     });
   });
 
-  it("queues the revocation job when the app authentication is removed", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: authenticationPayload("remove") }),
-    );
+  it.each(["remove", "revoke"])(
+    "queues the revocation job on the app authentication's %s action",
+    async (action) => {
+      const response = await POST(
+        webhookRequest({ rawBody: authenticationPayload(action) }),
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "linear/oauth.revoked",
-      data: {
-        organizationId: LINEAR_ORG_ID,
-        installationId: INSTALLATION_ID,
-      },
-    });
-  });
-
-  it("queues the revocation job when the app authentication is revoked", async () => {
-    const response = await POST(
-      webhookRequest({ rawBody: authenticationPayload("revoke") }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(inngestSendDouble).toHaveBeenCalledWith({
-      name: "linear/oauth.revoked",
-      data: {
-        organizationId: LINEAR_ORG_ID,
-        installationId: INSTALLATION_ID,
-      },
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ ok: true });
+      expect(inngestSendDouble).toHaveBeenCalledWith({
+        name: "linear/oauth.revoked",
+        data: {
+          organizationId: LINEAR_ORG_ID,
+          installationId: INSTALLATION_ID,
+        },
+      });
+    },
+  );
 
   it("accepts another app authentication action without queueing anything", async () => {
     const response = await POST(

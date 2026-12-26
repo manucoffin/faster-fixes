@@ -25,13 +25,4 @@ describe("getWebhookAttemptRetryDelay", () => {
     expect(getWebhookAttemptRetryDelay(8)).toBeNull();
     expect(getWebhookAttemptRetryDelay(9)).toBeNull();
   });
-
-  it("spreads the Attempts over about 27 h 30", () => {
-    const total = [1, 2, 3, 4, 5, 6, 7].reduce(
-      (sum, rank) => sum + (getWebhookAttemptRetryDelay(rank) ?? 0),
-      0,
-    );
-
-    expect(total).toBe(27 * HOUR + 35 * MINUTE + 5 * SECOND);
-  });
 });

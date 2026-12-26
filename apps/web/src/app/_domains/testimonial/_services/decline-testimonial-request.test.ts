@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { testimonialRequestTable } from "./_testimonial-request-test-doubles";
 import { declineTestimonialRequest } from "./decline-testimonial-request";
 
 const send = vi
@@ -33,30 +34,9 @@ function requestRow(fields: Partial<RequestRow> = {}): RequestRow {
   };
 }
 
-// Serves the row by token and applies writes in memory, so the test reads the
-// resulting state instead of the query.
 function fakeDb(row: RequestRow | null) {
   return {
-    testimonialRequest: {
-      findUnique: vi.fn(async ({ where }: { where: { token: string } }) =>
-        row && row.token === where.token ? { ...row } : null,
-      ),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: string; status: string };
-          data: { status: string; closedAt: Date };
-        }) => {
-          if (!row || row.id !== where.id || row.status !== where.status) {
-            return { count: 0 };
-          }
-          Object.assign(row, data);
-          return { count: 1 };
-        },
-      ),
-    },
+    testimonialRequest: testimonialRequestTable(row),
   } as unknown as FakeDb;
 }
 

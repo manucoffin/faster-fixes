@@ -6,17 +6,17 @@ import {
   type IssueReference,
   type IssueStateByTracker,
   type MirroredIssueLink,
-  type MirroringTracker,
+  type Tracker,
   type StatusConvergence,
 } from "./update-status";
 
 /** What a re-read of the Issue found on the Tracker. */
-export type ObservedIssue<T extends MirroringTracker = MirroringTracker> =
+export type ObservedIssue<T extends Tracker = Tracker> =
   | { state: IssueStateByTracker[T] }
   | "missing";
 
 /** The per-Tracker half of the inbound decision: its mapping and its re-read. */
-export type TrackerAdapter<T extends MirroringTracker = MirroringTracker> = {
+export type TrackerAdapter<T extends Tracker = Tracker> = {
   tracker: T;
   /** Reads the Issue from the Tracker: the payload only names the Issue link. */
   readIssue(link: MirroredIssueLink<T>): Promise<ObservedIssue<T>>;
@@ -25,7 +25,7 @@ export type TrackerAdapter<T extends MirroringTracker = MirroringTracker> = {
   getImpliedStatus(state: IssueStateByTracker[T]): FeedbackStatus | null;
 };
 
-type ApplyObservedIssueStateInput<T extends MirroringTracker> = {
+type ApplyObservedIssueStateInput<T extends Tracker> = {
   reference: IssueReference<T>;
   /** The delivery claims the Issue is gone; only a re-read confirms it. */
   deleted?: boolean;
@@ -36,7 +36,7 @@ type ApplyObservedIssueStateInput<T extends MirroringTracker> = {
  * its link, changes nothing, or changes the Feedback's Status with the Tracker
  * as actor.
  */
-export async function applyObservedIssueState<T extends MirroringTracker>(
+export async function applyObservedIssueState<T extends Tracker>(
   { reference, deleted = false }: ApplyObservedIssueStateInput<T>,
   adapter: TrackerAdapter<T>,
   convergence: StatusConvergence,

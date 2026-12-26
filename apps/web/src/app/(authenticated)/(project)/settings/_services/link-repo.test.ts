@@ -4,26 +4,12 @@ import {
   NotFoundError,
 } from "@/server/errors/domain-errors";
 import { describe, expect, it, vi } from "vitest";
+import { member, project, trackerLinkDb } from "./_tracker-link-test-doubles";
 import { linkRepo } from "./link-repo";
 
 type FakeDb = NonNullable<Parameters<typeof linkRepo>[1]>;
 
-function fakeDb(
-  project: { organizationId: string } | null,
-  membership: { id: string } | null,
-  installation: { id: string } | null = null,
-  upsert = vi.fn().mockResolvedValue({ id: "link_1" }),
-) {
-  return {
-    project: { findUnique: vi.fn().mockResolvedValue(project) },
-    member: { findFirst: vi.fn().mockResolvedValue(membership) },
-    gitHubInstallation: { findFirst: vi.fn().mockResolvedValue(installation) },
-    projectGitHubLink: { upsert },
-  } as unknown as FakeDb;
-}
-
-const project = { organizationId: "org_1" };
-const member = { id: "member_1" };
+const fakeDb = trackerLinkDb<FakeDb>("gitHubInstallation", "projectGitHubLink");
 
 const input = {
   projectId: "project_1",

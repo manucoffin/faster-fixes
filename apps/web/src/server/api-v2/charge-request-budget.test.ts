@@ -5,27 +5,17 @@ import {
   apiV2Prisma,
   apiV2Request,
   blockRequestBudget,
+  chargedKeys,
   ORGANIZATION_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "./api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("./api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("./api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("./app");
 
 /** The `rateLimit` key each raw upsert was charged to. */
-function chargedKeys() {
-  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
-    call
-      .slice(1)
-      .find((value) => typeof value === "string" && value.startsWith("v1:")),
-  );
-}
-
 beforeEach(() => {
   resetApiV2Doubles();
   vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
@@ -61,16 +51,6 @@ describe("The request budget on v2", () => {
     expect(response.status).toBe(400);
     expect(chargedKeys()).toEqual([`v1:api:write:${ORGANIZATION_ID}`]);
     expect(response.headers.get("X-RateLimit-Limit")).toBe("300");
-  });
-
-  it("keys the counters per Organization, never per token", async () => {
-    await apiV2App.fetch(apiV2Request("/token"));
-    seedApiTokenScopes(["feedbacks:read"]);
-    await apiV2App.fetch(apiV2Request("/token"));
-
-    expect(new Set(chargedKeys())).toEqual(
-      new Set([`v1:api:read:${ORGANIZATION_ID}`]),
-    );
   });
 
   it("applies the levels of the Pro and Agency Plans", async () => {

@@ -12,10 +12,8 @@ export function MarkupIoHonestTakeSection() {
   return (
     <VsSection tone="muted" title="When Markup.io is still the right call">
       <VsHonestTake
-        competitor={{
-          lead: "If any of these describe your team, Markup.io is the better fit today.",
-          items: points.map((point) => ({ key: point, content: point })),
-        }}
+        lead="If any of these describe your team, Markup.io is the better fit today."
+        points={points}
       />
     </VsSection>
   );

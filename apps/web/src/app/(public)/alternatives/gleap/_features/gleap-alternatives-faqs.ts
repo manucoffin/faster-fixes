@@ -5,7 +5,7 @@ import {
 } from "@/app/_domains/subscription";
 import { COMPETITOR_PRICES } from "@/app/(public)/_helpers/competitor-prices";
 import {
-  formatAmount,
+  formatBilledYearly,
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import type { VsFaqItem } from "../../../vs/_features/vs-faq-section";
@@ -15,7 +15,6 @@ const free = PLAN_LIMITS[SubscriptionPlanName.Free];
 const proPrice = PLAN_PRICES[SubscriptionPlanName.Pro];
 const proSeats = PLAN_LIMITS[SubscriptionPlanName.Pro].seats;
 const { gleap, markerIo, bugherd, userback, jam, intercom } = COMPETITOR_PRICES;
-const usd = (amount: number) => formatAmount(amount, "USD");
 
 // The /vs/gleap FAQ answers the head-to-head questions: the two FAQs share
 // no question.
@@ -35,7 +34,7 @@ export const gleapAlternativesFaqs: VsFaqItem[] = [
   },
   {
     question: "How much does Gleap cost?",
-    answer: `Billed yearly, ${gleapHobby.name} is ${usd(gleapHobby.billedYearlyAmount)} a month for ${gleapHobby.seats} seat and ${gleapHobby.projects} project, ${gleapTeam.name} is ${usd(gleapTeam.billedYearlyAmount)} with unlimited seats, ${gleap.plans.pro.name} ${usd(gleap.plans.pro.billedYearlyAmount)} and ${gleap.plans.enterprise.name} from ${usd(gleap.plans.enterprise.billedYearlyAmount)}. Monthly billing costs about 20% more. AI conversations are billed on top from a prepaid balance, at about ${formatPrice(gleap.otherPrices.aiConversation)} each.`,
+    answer: `Billed yearly, ${gleapHobby.name} is ${formatBilledYearly(gleapHobby)} a month for ${gleapHobby.seats} seat and ${gleapHobby.projects} project, ${gleapTeam.name} is ${formatBilledYearly(gleapTeam)} with unlimited seats, ${gleap.plans.pro.name} ${formatBilledYearly(gleap.plans.pro)} and ${gleap.plans.enterprise.name} from ${formatBilledYearly(gleap.plans.enterprise)}. Monthly billing costs about 20% more. AI conversations are billed on top from a prepaid balance, at about ${formatPrice(gleap.otherPrices.aiConversation)} each.`,
   },
   {
     question: "Which Gleap alternative has live chat?",

@@ -1,25 +1,10 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { noQueryStatusBranchRule } from "./no-query-status-branch.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const FEATURE =
   "/repo/apps/web/src/app/(authenticated)/(project)/reviewers/_features/reviewers-tab.client.tsx";
 
-ruleTester.run("no-query-status-branch", noQueryStatusBranchRule, {
+tsRuleTester.run("no-query-status-branch", noQueryStatusBranchRule, {
   valid: [
     {
       name: "the query is rendered through matchQueryStatus",

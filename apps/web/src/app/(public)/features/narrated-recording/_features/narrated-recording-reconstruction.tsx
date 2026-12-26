@@ -1,4 +1,3 @@
-import type { Route } from "next";
 import Link from "next/link";
 import { SectionBody } from "../../_components/section-body";
 import { SectionHeading } from "../../_components/section-heading";
@@ -48,11 +47,7 @@ export function NarratedRecordingReconstruction() {
                 widget itself, canvas, video or third-party iframes. Mark any
                 element with <code>data-ff-mask</code> to hide its text, or{" "}
                 <code>data-ff-block</code> to leave it out entirely, as the{" "}
-                <Link
-                  href={
-                    "/docs/widget/recording#masking-and-blocking-content" as Route
-                  }
-                >
+                <Link href="/docs/widget/recording#masking-and-blocking-content">
                   recording docs
                 </Link>{" "}
                 show.

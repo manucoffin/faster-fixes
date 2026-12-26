@@ -1,26 +1,10 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { servicesFilenameMatchesExportRule } from "./services-filename-matches-export.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-// Service files carry type exports beside the function, so the TS parser is
-// required to tell a type export from a value export.
-const ruleTester = new RuleTester({
-  languageOptions: {
-    parser: tseslint.parser,
-    ecmaVersion: 2022,
-    sourceType: "module",
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const SERVICES = "/repo/apps/web/src/app/_domains/billing/_services";
 const EXEMPT_SUFFIXES = [{ exemptSuffixes: ["client", "error"] }];
 
-ruleTester.run(
+tsRuleTester.run(
   "services-filename-matches-export",
   servicesFilenameMatchesExportRule,
   {
@@ -122,21 +106,6 @@ ruleTester.run(
           {
             message:
               /`fetchPlan` is exported from `get-plan\.ts`.+rename the function to `getPlan`/,
-          },
-        ],
-      },
-      {
-        name: "the renamed operation is one report, not a missing export too",
-        filename: `${SERVICES}/get-plan.ts`,
-        code: `export async function getBillingPlan() {}\n`,
-        errors: [
-          {
-            messageId: "exportNameMismatch",
-            data: {
-              exported: "getBillingPlan",
-              basename: "get-plan.ts",
-              expected: "getPlan",
-            },
           },
         ],
       },

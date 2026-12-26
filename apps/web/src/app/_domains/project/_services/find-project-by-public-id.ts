@@ -21,7 +21,6 @@ export async function findProjectByPublicId(token: string | null) {
     });
   }
 
-  // Legacy ff_ API key path — remove once legacy usage reaches zero.
   const hash = crypto.createHash("sha256").update(token).digest("hex");
   const project = await prisma.project.findFirst({
     where: { apiKeyHash: hash },

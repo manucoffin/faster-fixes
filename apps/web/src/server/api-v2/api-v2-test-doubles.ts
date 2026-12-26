@@ -7,9 +7,10 @@
 
 import { createHash, hkdfSync, randomBytes } from "node:crypto";
 
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 
 import { fingerprintReviewerEmail } from "@/app/_domains/project";
+import type { SubscriptionPlanName } from "@/app/_domains/subscription";
 import { encryptWithKey } from "@/utils/crypto/aes-gcm";
 
 export const API_TOKEN = "ff_api_v2characterization";
@@ -184,17 +185,6 @@ type IdempotencyKeyRow = Record<string, unknown> & {
  */
 export const idempotencyKeyRows: IdempotencyKeyRow[] = [];
 
-function whereMatches(row: IdempotencyKeyRow, where: Record<string, unknown>) {
-  return Object.entries(where).every(([field, condition]) => {
-    if (condition && typeof condition === "object" && "lte" in condition) {
-      return (
-        (row[field] as Date).getTime() <= (condition.lte as Date).getTime()
-      );
-    }
-    return row[field] === condition;
-  });
-}
-
 function findIdempotencyKeyRow(tokenId: string, key: string) {
   return idempotencyKeyRows.find(
     (row) => row.tokenId === tokenId && row.key === key,
@@ -208,9 +198,7 @@ function fakeIdempotencyKeyTable() {
   table.deleteMany.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) => {
       const before = idempotencyKeyRows.length;
-      const kept = idempotencyKeyRows.filter(
-        (row) => !whereMatches(row, where),
-      );
+      const kept = idempotencyKeyRows.filter((row) => !matches(row, where));
       idempotencyKeyRows.splice(0, before, ...kept);
       return { count: before - kept.length };
     },
@@ -272,9 +260,56 @@ export function blockRequestBudget() {
   apiV2Prisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
 }
 
-/** Replaces `seedApiToken`'s row with one holding only `scopes`. */
-export function seedApiTokenScopes(scopes: string[]) {
-  seedApiToken({ ...apiTokenRow(), scopes });
+/** The keys the request budget's raw upsert was charged to. */
+export function chargedKeys() {
+  return apiV2Prisma.$queryRaw.mock.calls.map((call: unknown[]) =>
+    call
+      .slice(1)
+      .find((value) => typeof value === "string" && value.startsWith("v1:")),
+  );
+}
+
+/** The request budget passes, the Invite email ceiling charged next does not. */
+export function blockInviteEmailCeiling() {
+  apiV2Prisma.$queryRaw
+    .mockResolvedValueOnce(rateLimitRow(1, 0))
+    .mockResolvedValueOnce(rateLimitRow(100_000, 1_800_000));
+}
+
+/** The events, sent through `inngestSend`, that ask for an Invite email. */
+export function inviteEvents(inngestSend: Mock) {
+  return inngestSend.mock.calls
+    .map(([event]) => event as { name: string; data: unknown })
+    .filter((event) => event.name.includes("invite"));
+}
+
+/**
+ * Replaces `seedApiToken`'s row with one holding only `scopes`, covering every
+ * Project unless `chosenProjectIds`.
+ */
+export function seedApiTokenScopes(
+  scopes: string[],
+  chosenProjectIds?: string[],
+) {
+  seedApiToken({ ...apiTokenRow(undefined, { chosenProjectIds }), scopes });
+}
+
+/** The Organization's active subscription; `null` → the Free Plan. */
+export function onPlan(plan: SubscriptionPlanName | null) {
+  apiV2Prisma.subscription.findFirst.mockResolvedValue(
+    plan === null
+      ? null
+      : {
+          plan,
+          status: "active",
+          periodEnd: new Date("2099-01-01T00:00:00.000Z"),
+        },
+  );
+}
+
+/** The code of a problem response. */
+export async function codeOf(response: Response) {
+  return ((await response.json()) as { code: string }).code;
 }
 
 /**
@@ -403,6 +438,68 @@ export function seedProjects(rows: ReturnType<typeof projectRow>[]) {
   apiV2Prisma.project.findUnique.mockImplementation(
     async ({ where }: { where: { id: string } }) =>
       rows.find((row) => row.id === where.id) ?? null,
+  );
+}
+
+type StoredProject = ReturnType<typeof projectRow>;
+
+type NewProjectData = {
+  name: string;
+  domain: string;
+  extraOrigins?: string[];
+  openOrigins?: string[];
+  publicId: string;
+  sharedReview?: boolean;
+  notifyReviewerOnReply?: boolean;
+  notifyReviewerOnResolved?: boolean;
+  widgetConfig: { create: { enabled?: boolean } };
+};
+
+type UpdatedProjectData = Partial<StoredProject> & {
+  widgetConfig?: { upsert: { update: { enabled: boolean } } };
+};
+
+const PROJECT_WRITTEN_AT = "2026-12-15T10:00:00.000Z";
+
+/** Changes `rows` as the database would, and answers a new Project, defaults included. */
+export function fakeProjectTable(rows: StoredProject[] = []) {
+  seedProjects(rows);
+  apiV2Prisma.project.create.mockImplementation(
+    async ({ data }: { data: NewProjectData }) => ({
+      id: "project_new",
+      publicId: data.publicId,
+      name: data.name,
+      domain: data.domain,
+      extraOrigins: data.extraOrigins ?? [],
+      openOrigins: data.openOrigins ?? [],
+      sharedReview: data.sharedReview ?? true,
+      notifyReviewerOnReply: data.notifyReviewerOnReply ?? true,
+      notifyReviewerOnResolved: data.notifyReviewerOnResolved ?? false,
+      createdAt: new Date(PROJECT_WRITTEN_AT),
+      updatedAt: new Date(PROJECT_WRITTEN_AT),
+      widgetConfig: { enabled: data.widgetConfig.create.enabled ?? true },
+    }),
+  );
+  apiV2Prisma.project.update.mockImplementation(
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: UpdatedProjectData;
+    }) => {
+      const row = rows.find((candidate) => candidate.id === where.id);
+      if (!row) throw new Error("Record to update not found.");
+      const { widgetConfig, ...fields } = data;
+      for (const [key, value] of Object.entries(
+        fields as Record<string, unknown>,
+      )) {
+        if (value !== undefined) Object.assign(row, { [key]: value });
+      }
+      if (widgetConfig) row.widgetConfig = { ...widgetConfig.upsert.update };
+      row.updatedAt = new Date(PROJECT_WRITTEN_AT);
+      return row;
+    },
   );
 }
 
@@ -691,6 +788,7 @@ export function apiV2Request(path: string, init: ApiV2RequestInit = {}) {
 
 type Comparison = {
   lt?: unknown;
+  lte?: unknown;
   gt?: unknown;
   in?: unknown[];
   not?: unknown;
@@ -701,8 +799,9 @@ type Direction = "asc" | "desc";
 type Order = Direction | { sort: Direction; nulls: "first" | "last" };
 type FindManyArgs = {
   where: Where;
-  orderBy: Record<string, Order>[];
-  take: number;
+  /** Omitted, with `take`, by a lookup that is not a list. */
+  orderBy?: Record<string, Order>[];
+  take?: number;
 };
 
 function comparable(value: unknown) {
@@ -730,7 +829,7 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     if (condition instanceof Date || typeof condition !== "object") {
       return compare(value, condition) === 0;
     }
-    const { lt, gt, in: among, not, some } = condition as Comparison;
+    const { lt, lte, gt, in: among, not, some } = condition as Comparison;
     if (some) {
       return (value as Record<string, unknown>[]).some((related) =>
         matches(related, some),
@@ -742,6 +841,7 @@ function matches(row: Record<string, unknown>, where: Where): boolean {
     // A comparison never matches a null, as in SQL.
     if (value === null) return false;
     if (lt !== undefined && compare(value, lt) >= 0) return false;
+    if (lte !== undefined && compare(value, lte) > 0) return false;
     if (gt !== undefined && compare(value, gt) <= 0) return false;
     return true;
   });
@@ -768,7 +868,7 @@ function compareInOrder(a: unknown, b: unknown, order: Order) {
  * `take` the service sends, so the keyset condition itself is exercised.
  */
 export function fakeKeysetFindMany(rows: Record<string, unknown>[]) {
-  return async ({ where, orderBy, take }: FindManyArgs) =>
+  return async ({ where, orderBy = [], take }: FindManyArgs) =>
     rows
       .filter((row) => matches(row, where))
       .sort((a, b) => {
@@ -928,15 +1028,61 @@ export const attachmentRows: StoredAttachmentRow[] = [];
 /** The Assets created with an Attachment's completion. */
 export const attachmentAssetRows: Record<string, unknown>[] = [];
 
-function matchesAttachment(
-  row: StoredAttachmentRow,
-  where: Record<string, unknown>,
+/** Stores a ready Attachment the calling token uploaded, unless overridden. */
+export function storeAttachment(
+  id: string,
+  overrides: Record<string, unknown> = {},
 ) {
-  return Object.entries(where).every(([field, value]) =>
-    value !== null && typeof value === "object" && "in" in value
-      ? (value.in as unknown[]).includes(row[field])
-      : (row[field] ?? null) === value,
-  );
+  attachmentRows.push({
+    id,
+    organizationId: ORGANIZATION_ID,
+    assetId: `asset_${id}`,
+    filename: `${id}.pdf`,
+    contentType: "application/pdf",
+    size: 1200,
+    state: "ready",
+    feedbackId: null,
+    commentId: null,
+    comment: null,
+    createdAt: new Date("2026-12-15T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-15T10:00:04.000Z"),
+    uploaderKind: "api",
+    uploaderTokenId: API_TOKEN_ID,
+    uploaderUserId: null,
+    uploaderReviewerId: null,
+    ...overrides,
+  });
+}
+
+type AttachmentParent =
+  | { kind: "comment"; projectId: string; body?: string }
+  | { kind: "feedback"; projectId: string }
+  | { kind: "none" };
+
+/** Stores `brief.pdf` under `parent`, uploaded by another token unless overridden. */
+export function storeAttachmentOf(
+  parent: AttachmentParent,
+  overrides: Record<string, unknown> = {},
+  id = "attachment_1",
+) {
+  storeAttachment(id, {
+    filename: "brief.pdf",
+    size: 182044,
+    uploaderTokenId: "token_2",
+    ...(parent.kind === "feedback" && {
+      feedbackId: "feedback_1",
+      feedback: { projectId: parent.projectId },
+    }),
+    ...(parent.kind === "comment" && {
+      commentId: "comment_1",
+      comment: {
+        feedbackId: "feedback_1",
+        body: parent.body ?? "See the log.",
+        feedback: { projectId: parent.projectId },
+      },
+    }),
+    ...overrides,
+  });
 }
 
 /** An in-memory `attachment` table behind the Attachment services. */
@@ -961,11 +1107,11 @@ function fakeAttachmentTable() {
   );
   apiV2Prisma.attachment.findFirst.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) =>
-      attachmentRows.find((row) => matchesAttachment(row, where)) ?? null,
+      attachmentRows.find((row) => matches(row, where)) ?? null,
   );
   apiV2Prisma.attachment.findMany.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) =>
-      attachmentRows.filter((row) => matchesAttachment(row, where)),
+      attachmentRows.filter((row) => matches(row, where)),
   );
   apiV2Prisma.attachment.updateMany.mockImplementation(
     async ({
@@ -975,9 +1121,7 @@ function fakeAttachmentTable() {
       where: Record<string, unknown>;
       data: Record<string, unknown>;
     }) => {
-      const rows = attachmentRows.filter((row) =>
-        matchesAttachment(row, where),
-      );
+      const rows = attachmentRows.filter((row) => matches(row, where));
       for (const row of rows) {
         Object.assign(row, data, { updatedAt: new Date() });
       }
@@ -1007,7 +1151,7 @@ function fakeAttachmentTable() {
     async ({ where }: { where: Record<string, unknown> }) => {
       const sums = new Map<unknown, number>();
       for (const row of attachmentRows.filter((stored) =>
-        matchesAttachment(stored, where),
+        matches(stored, where),
       )) {
         sums.set(row.state, (sums.get(row.state) ?? 0) + Number(row.size));
       }
@@ -1016,9 +1160,7 @@ function fakeAttachmentTable() {
   );
   apiV2Prisma.attachment.deleteMany.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) => {
-      const gone = attachmentRows.filter((row) =>
-        matchesAttachment(row, where),
-      );
+      const gone = attachmentRows.filter((row) => matches(row, where));
       for (const row of gone) {
         attachmentRows.splice(attachmentRows.indexOf(row), 1);
       }
@@ -1027,7 +1169,7 @@ function fakeAttachmentTable() {
   );
   apiV2Prisma.attachment.count.mockImplementation(
     async ({ where }: { where: Record<string, unknown> }) =>
-      attachmentRows.filter((row) => matchesAttachment(row, where)).length,
+      attachmentRows.filter((row) => matches(row, where)).length,
   );
   apiV2Prisma.asset.deleteMany.mockResolvedValue({ count: 0 });
   apiV2Prisma.attachment.delete.mockImplementation(
@@ -1184,6 +1326,45 @@ export function seedVideos(rows: ReturnType<typeof videoRow>[]) {
   apiV2Prisma.video.findMany.mockImplementation(fakeKeysetFindMany(rows));
 }
 
+type MemberRowOverrides = {
+  organizationId?: string;
+  role?: string;
+  createdAt?: string;
+  /** Omitted → the creation instant. */
+  updatedAt?: string;
+};
+
+/** A stored Member and its User, as the list selects them. */
+export function memberRow(
+  id: string,
+  {
+    organizationId = ORGANIZATION_ID,
+    role = "member",
+    createdAt = "2026-11-04T09:00:00.000Z",
+    updatedAt,
+  }: MemberRowOverrides = {},
+) {
+  return {
+    id,
+    organizationId,
+    userId: `user_${id}`,
+    role,
+    // The fake ignores `select`: the address and the photo are on the row so
+    // that an answer holding them would show.
+    user: {
+      name: `Member ${id}`,
+      email: `${id}@agency.test`,
+      image: `https://avatars.test/${id}.png`,
+    },
+    createdAt: new Date(createdAt),
+    updatedAt: new Date(updatedAt ?? createdAt),
+  };
+}
+
+export function seedMembers(rows: ReturnType<typeof memberRow>[]) {
+  apiV2Prisma.member.findMany.mockImplementation(fakeKeysetFindMany(rows));
+}
+
 /** A stored Label of the default Organization unless said otherwise. */
 export function labelRow(
   name: string,
@@ -1217,17 +1398,6 @@ type StoredLabelRow = ReturnType<typeof labelRow>;
 /** The Labels the fake database holds, written by the Label services. */
 export const labelRows: StoredLabelRow[] = [];
 
-/** Every equality and `not` of a Label `where`, as Postgres would read it. */
-function labelMatches(row: StoredLabelRow, where: Record<string, unknown>) {
-  return Object.entries(where).every(([key, condition]) => {
-    const value = row[key as keyof StoredLabelRow];
-    if (condition && typeof condition === "object" && "not" in condition) {
-      return value !== condition.not;
-    }
-    return value === condition;
-  });
-}
-
 /** The Label's columns a service selected. */
 function pickLabel(row: StoredLabelRow, select?: Record<string, boolean>) {
   if (!select) return { ...row };
@@ -1260,7 +1430,7 @@ export function fakeLabelTable(rows: StoredLabelRow[] = []) {
         return page.map((row) => pickLabel(row as StoredLabelRow, args.select));
       }
       return labelRows
-        .filter((row) => labelMatches(row, args.where))
+        .filter((row) => matches(row, args.where))
         .map((row) => pickLabel(row, args.select));
     },
   );
@@ -1272,7 +1442,7 @@ export function fakeLabelTable(rows: StoredLabelRow[] = []) {
       where: Record<string, unknown>;
       select?: Record<string, boolean>;
     }) => {
-      const row = labelRows.find((label) => labelMatches(label, where));
+      const row = labelRows.find((label) => matches(label, where));
       return row ? pickLabel(row, select) : null;
     },
   );

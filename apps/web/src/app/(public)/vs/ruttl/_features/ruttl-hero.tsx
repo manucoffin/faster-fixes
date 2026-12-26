@@ -9,7 +9,6 @@ import {
   formatPrice,
 } from "@/app/(public)/_helpers/format-competitor-price";
 import Link from "next/link";
-import { VsActions } from "../../_features/vs-actions";
 import { VsHero } from "../../_features/vs-hero";
 
 const proPlan = PLAN_LIMITS[SubscriptionPlanName.Pro];
@@ -39,12 +38,6 @@ export function RuttlHero() {
           {formatAmount(pro.amount * teamSize, pro.currency)} a month for{" "}
           {teamSize}.
         </>
-      }
-      actions={
-        <VsActions
-          signupLabel="Start for free"
-          githubLabel="View source on GitHub"
-        />
       }
     />
   );

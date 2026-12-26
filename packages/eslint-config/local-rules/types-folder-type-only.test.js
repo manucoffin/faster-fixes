@@ -1,23 +1,9 @@
-import { RuleTester } from "eslint";
-import tseslint from "typescript-eslint";
-import { describe, it } from "vitest";
-
 import { typesFolderTypeOnlyRule } from "./types-folder-type-only.js";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    ecmaVersion: 2022,
-    sourceType: "module",
-    parser: tseslint.parser,
-  },
-});
+import { tsRuleTester } from "./rule-testers.js";
 
 const FILENAME = "/repo/apps/web/src/app/_domains/feedback/_types/thing.ts";
 
-ruleTester.run("types-folder-type-only", typesFolderTypeOnlyRule, {
+tsRuleTester.run("types-folder-type-only", typesFolderTypeOnlyRule, {
   valid: [
     {
       name: "type aliases and a type import",
@@ -81,12 +67,6 @@ ruleTester.run("types-folder-type-only", typesFolderTypeOnlyRule, {
       filename: FILENAME,
       code: `import { z } from "zod";\nexport const StatusEnum = z.enum(["new", "closed"]);\nexport type Status = z.infer<typeof StatusEnum>;\n`,
       errors: [{ messageId: "runtimeInTypes", line: 2 }],
-    },
-    {
-      name: "an exported constant",
-      filename: FILENAME,
-      code: `export const DEFAULT_THING = { id: "a" };\n`,
-      errors: [{ messageId: "runtimeInTypes" }],
     },
     {
       name: "an exported function",

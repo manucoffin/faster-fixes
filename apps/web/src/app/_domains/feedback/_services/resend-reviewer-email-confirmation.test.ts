@@ -5,19 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmReviewerEmail } from "./confirm-reviewer-email";
 import { requestReviewerEmailConfirmation } from "./request-reviewer-email-confirmation";
 import { resendReviewerEmailConfirmation } from "./resend-reviewer-email-confirmation";
+import {
+  fakeReviewerDb,
+  type StoredReviewer,
+  storedReviewer,
+} from "./_reviewer-email-test-doubles";
 
 type FakeDb = NonNullable<
   NonNullable<Parameters<typeof resendReviewerEmailConfirmation>[1]>["db"]
 >;
-
-type StoredReviewer = {
-  id: string;
-  email: string | null;
-  pendingEmail: string | null;
-  pendingEmailRequestedAt: Date | null;
-  emailConfirmedAt: Date | null;
-  stoppedEmailFingerprints: string[];
-};
 
 const DAY = 24 * 3_600_000;
 const FIRST_REQUEST = new Date("2026-12-10T10:00:00Z");
@@ -25,31 +21,14 @@ const FIRST_REQUEST = new Date("2026-12-10T10:00:00Z");
 // One Reviewer row, read and written as the database would, a clock the test
 // moves, and the events the services request.
 function fakeWorld(initial: Partial<StoredReviewer> | null = {}) {
-  const row: StoredReviewer | null =
-    initial === null
-      ? null
-      : {
-          id: "reviewer_1",
-          email: null,
-          pendingEmail: "marie@example.com",
-          pendingEmailRequestedAt: FIRST_REQUEST,
-          emailConfirmedAt: null,
-          stoppedEmailFingerprints: [],
-          ...initial,
-        };
-  const db = {
-    reviewer: {
-      findUnique: vi.fn(() => Promise.resolve(row && { ...row })),
-      update: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
-        Object.assign(row!, data);
-        return Promise.resolve(row);
-      }),
-      updateMany: vi.fn(({ data }: { data: Partial<StoredReviewer> }) => {
-        Object.assign(row!, data);
-        return Promise.resolve({ count: 1 });
-      }),
-    },
-  } as unknown as FakeDb;
+  const row =
+    initial &&
+    storedReviewer({
+      pendingEmail: "marie@example.com",
+      pendingEmailRequestedAt: FIRST_REQUEST,
+      ...initial,
+    });
+  const db = fakeReviewerDb<FakeDb>(row);
   const events: unknown[] = [];
   let now = FIRST_REQUEST;
   const deps = {

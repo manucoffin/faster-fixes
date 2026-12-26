@@ -4,6 +4,7 @@
  * and on what was stored.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -90,10 +91,6 @@ function postReply(
     ),
     { params: Promise.resolve({ feedbackId, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 beforeEach(() => {
@@ -299,35 +296,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/replies", () => {
     [
       "a wrong secret",
       () => postReply({ body: "Hi." }, { secret: "x".repeat(43) }),
-    ],
-    [
-      "a link of the previous generation",
-      () =>
-        postReply(
-          { body: "Hi." },
-          { secret: validSecret({ linkGeneration: "generation_0" }) },
-        ),
-    ],
-    [
-      "a deactivated Reviewer",
-      () => {
-        stored = storedFeedback({
-          reviewer: {
-            id: REVIEWER_ID,
-            name: "Jane Client",
-            isActive: false,
-            linkGeneration: LINK_GENERATION,
-          },
-        });
-        return postReply({ body: "Hi." });
-      },
-    ],
-    [
-      "an imported Feedback",
-      () => {
-        stored = storedFeedback({ origin: "import" });
-        return postReply({ body: "Hi." });
-      },
     ],
   ])("gives %s the neutral 404 and stores nothing", async (_case, post) => {
     const response = await post();

@@ -13,9 +13,6 @@ export const emailVerification: NonNullable<
   sendOnSignUp: true,
   autoSignInAfterVerification: true,
   afterEmailVerification: async (user) => {
-    // The middleware will automatically redirect to onboarding since the user
-    // will have autoSignInAfterVerification=true but onboardingCompleted=false
-
     // Hand off the welcome email to Inngest so a mailer outage can't fail
     // verification, and delivery is retried independently.
     await inngest.send(buildEvent(userEmailVerifiedEvent, { userId: user.id }));

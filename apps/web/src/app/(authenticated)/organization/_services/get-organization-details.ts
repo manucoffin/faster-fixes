@@ -11,8 +11,6 @@ export async function getOrganizationDetails(
   },
   db: typeof prisma = prisma,
 ) {
-  // Both denials need the loaded membership and Organization, so they belong
-  // here rather than at the transport edge.
   const membership = await db.member.findFirst({
     where: {
       organizationId,

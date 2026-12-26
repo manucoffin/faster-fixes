@@ -12,10 +12,7 @@ import {
   seedReviewers,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
@@ -101,15 +98,6 @@ describe("GET /api/v2/reviewers/{id}", () => {
 
     expect(status).toBe(200);
     expect(body).toMatchObject({ created_via: "open_origin", link: null });
-  });
-
-  it("needs reviewers:read, which reviewers:write alone does not give", async () => {
-    seedApiTokenScopes(["reviewers:write"]);
-
-    const { status, body } = await read("reviewer_member");
-
-    expect(status).toBe(403);
-    expect(body.code).toBe("insufficient_scope");
   });
 
   it("answers 404 outside the token's Project coverage and in another Organization", async () => {

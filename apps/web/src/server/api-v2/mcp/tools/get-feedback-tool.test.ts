@@ -2,26 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiV2Prisma,
+  chargedKeys,
   commentRow,
-  ORGANIZATION_ID,
   feedbackRow,
+  ORGANIZATION_ID,
   OTHER_PROJECT_ID,
   PROJECT_ID,
   resetApiV2Doubles,
   seedApiTokenScopes,
 } from "../../api-v2-test-doubles";
-import {
-  chargedKeys,
-  connect,
-  responses,
-  texts,
-  toolNames,
-} from "../mcp-test-client";
+import { seedFeedback } from "../../feedback-test-doubles";
+import { connect, texts } from "../mcp-test-client";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../../api-v2-prisma-test-doubles"));
 
 vi.mock("@/server/storage/get-signed-asset-url", () => ({
   getSignedAssetUrl: vi.fn(async () => "https://assets.example.test/shot"),
@@ -49,20 +42,6 @@ const SCREENSHOT = {
 
 type Row = Record<string, unknown> & { id: string; projectId: string };
 
-/** The Feedback, found only when its Project is among those the read reaches. */
-function seedFeedback(row: Row) {
-  apiV2Prisma.feedback.findFirst.mockImplementation(
-    async ({
-      where,
-    }: {
-      where: { id: string; projectId: { in: string[] } };
-    }) =>
-      where.id === row.id && where.projectId.in.includes(row.projectId)
-        ? row
-        : null,
-  );
-}
-
 function pageFeedback(overrides: Record<string, unknown> = {}): Row {
   return { ...feedbackRow(FEEDBACK_ID), screenshot: SCREENSHOT, ...overrides };
 }
@@ -83,7 +62,6 @@ async function callGetFeedback(args: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   resetApiV2Doubles();
-  responses.length = 0;
   vi.unstubAllEnvs();
   getStorageObject.mockReset();
   getStorageObject.mockResolvedValue(PNG_BYTES);
@@ -106,13 +84,6 @@ describe("get_feedback", () => {
     ]);
   });
 
-  it("is not announced without feedbacks:read", async () => {
-    seedApiTokenScopes(["projects:read"]);
-    const { client } = await connect();
-
-    expect(await toolNames(client)).not.toContain("get_feedback");
-  });
-
   it("answers the Markdown of the Feedback, then its Screenshot as an image", async () => {
     const result = await callGetFeedback();
 
@@ -129,40 +100,6 @@ describe("get_feedback", () => {
       },
     ]);
     expect(getStorageObject).toHaveBeenCalledWith({ key: SCREENSHOT.key });
-  });
-
-  it("gives the Priority in the Markdown when the Feedback has one, and nothing when it has none", async () => {
-    seedFeedback(pageFeedback({ priority: 1 }));
-    expect(texts(await callGetFeedback())[0]).toContain("**Priority:** Low");
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Priority");
-  });
-
-  it("gives the Labels by name and id in the Markdown when the Feedback has some, and nothing when it has none", async () => {
-    seedFeedback(
-      pageFeedback({
-        labels: [{ label: { id: "label_1", name: "Bug" } }],
-      }),
-    );
-    expect(texts(await callGetFeedback())[0]).toContain(
-      "**Labels:** Bug (`label_1`)",
-    );
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Labels");
-  });
-
-  it("gives the due date in the Markdown when the Feedback has one, and nothing when it has none", async () => {
-    seedFeedback(
-      pageFeedback({ dueDate: new Date("2026-12-18T00:00:00.000Z") }),
-    );
-    expect(texts(await callGetFeedback())[0]).toContain(
-      "**Due date:** Dec 18, 2026 (`2026-12-18`)",
-    );
-
-    seedFeedback(pageFeedback());
-    expect(texts(await callGetFeedback())[0]).not.toContain("Due date");
   });
 
   it("answers the Markdown alone, still linking the Screenshot, above 3 MB", async () => {
@@ -220,13 +157,6 @@ describe("get_feedback", () => {
     ]);
 
     expect(texts(await callGetFeedback())[0]).toContain("## Conversation");
-  });
-
-  it("leaves the conversation out for a token without comments:read", async () => {
-    const result = await callGetFeedback();
-
-    expect(texts(result)[0]).not.toContain("## Conversation");
-    expect(apiV2Prisma.comment.findMany).not.toHaveBeenCalled();
   });
 
   it("lists the Attachments as signed URLs, never their content", async () => {

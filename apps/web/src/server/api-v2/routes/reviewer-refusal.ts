@@ -17,10 +17,7 @@ import { ProblemError } from "../problem-error";
  * code (ADR-0012), shared by every Reviewer operation. Anything else is
  * rethrown for the app's error handler.
  */
-export function rethrowReviewerRefusal(
-  error: unknown,
-  now: Date = new Date(),
-): never {
+export function rethrowReviewerRefusal(error: unknown): never {
   if (error instanceof ReviewerEmailTakenError) {
     const { id, name, isActive } = error.existingReviewer;
     throw new ProblemError({
@@ -65,7 +62,6 @@ export function rethrowReviewerRefusal(
     throw tooManyInvites(
       error.reason,
       error.retryAt,
-      now,
       `The same link was sent to this Reviewer less than 24 hours ago. It can be sent again at ${error.retryAt.toISOString()}.`,
     );
   }
@@ -74,7 +70,6 @@ export function rethrowReviewerRefusal(
     throw tooManyInvites(
       error.reason,
       error.resetsAt,
-      now,
       `The Organization has sent every Invite email its Plan allows in 24 hours. The ceiling resets at ${error.resetsAt.toISOString()}.`,
     );
   }
@@ -97,15 +92,10 @@ const BAD_REQUEST_DETAIL = {
     "The Reviewer link cannot be rebuilt. Issue a new link to send one.",
 } as const;
 
-function tooManyInvites(
-  code: string,
-  retryAt: Date,
-  now: Date,
-  detail: string,
-) {
+function tooManyInvites(code: string, retryAt: Date, detail: string) {
   const retryAfter = Math.max(
     1,
-    Math.ceil((retryAt.getTime() - now.getTime()) / 1000),
+    Math.ceil((retryAt.getTime() - Date.now()) / 1000),
   );
   return new ProblemError({
     status: 429,

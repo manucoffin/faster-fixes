@@ -173,9 +173,8 @@ import { GetVideoUsageSchema } from "./videos/_services/get-video-usage.schema";
 import { listVideos } from "./videos/_services/list-videos";
 import { ListVideosSchema } from "./videos/_services/list-videos.schema";
 
-// Every denial of the migrated operations reads a loaded row (the Project, or
-// the Feedback and its Project), so all of them live in their service;
-// `protectedProcedure` answers identity alone.
+// `protectedProcedure` answers identity alone: every denial reads a loaded row
+// (the Project, or the Feedback and its Project), so it lives in the service.
 export const projectsRouter = router({
   list: protectedProcedure.input(ListProjectsSchema).query(({ input, ctx }) =>
     listProjects({
@@ -634,8 +633,6 @@ export const projectsRouter = router({
           userId: ctx.session.user.id,
         }),
       ),
-    // The three tracker keys are symmetric now that the GitHub one names its
-    // tracker like its two siblings.
     createGitHubIssue: protectedProcedure
       .input(CreateGitHubIssueForFeedbackSchema)
       .mutation(({ input, ctx }) =>

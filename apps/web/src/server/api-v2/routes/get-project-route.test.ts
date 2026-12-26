@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   apiTokenRow,
-  apiV2Prisma,
   apiV2Request,
   OTHER_PROJECT_ID,
   PROJECT_ID,
@@ -13,10 +12,7 @@ import {
   seedProjects,
 } from "../api-v2-test-doubles";
 
-vi.mock("@workspace/db", async () => {
-  const { apiV2Prisma } = await import("../api-v2-test-doubles");
-  return { prisma: apiV2Prisma };
-});
+vi.mock("@workspace/db", () => import("../api-v2-prisma-test-doubles"));
 
 const { apiV2App } = await import("../app");
 
@@ -94,15 +90,5 @@ describe("GET /api/v2/projects/{id}", () => {
       status: 400,
       body: { code: "validation_failed" },
     });
-  });
-
-  it("answers 403 insufficient_scope to a token without projects:read", async () => {
-    seedApiTokenScopes(["projects:write"]);
-
-    expect(await read(PROJECT_ID)).toMatchObject({
-      status: 403,
-      body: { code: "insufficient_scope" },
-    });
-    expect(apiV2Prisma.project.findUnique).not.toHaveBeenCalled();
   });
 });

@@ -50,12 +50,10 @@ export async function resolveOrganizationPlan(
     return buildFreePlan(subscription);
   }
 
-  // active or trialing — grant subscribed plan
   if (ACTIVE_STATUSES.has(status)) {
     return buildPaidPlan(subscription, status);
   }
 
-  // canceled but still within paid period
   if (
     status === SubscriptionStatus.Canceled &&
     subscription.periodEnd &&
@@ -64,7 +62,6 @@ export async function resolveOrganizationPlan(
     return buildPaidPlan(subscription, status);
   }
 
-  // everything else falls back to free
   return buildFreePlan(subscription);
 }
 

@@ -122,7 +122,6 @@ describe("buildTestWebhookEventInput", () => {
       ],
     };
 
-    expect(build()).toStrictEqual(build());
     expect(shifted).toStrictEqual({
       id: "evt_test_1",
       type: "feedback.created",

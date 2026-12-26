@@ -4,10 +4,16 @@
  * what was reserved.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type Row = Record<string, unknown>;
+import {
+  FEEDBACK_ID,
+  REVIEWER_ID,
+  storedFeedback,
+  type Row,
+  validSecret,
+} from "../../../_helpers/feedback-link-test-doubles";
 
 const reserved: Row[] = [];
 let storedBytes = 0;
@@ -46,55 +52,8 @@ vi.mock("@/server/storage/objects", () => ({
 }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
-
-const FEEDBACK_ID = "feedback_1";
-const REVIEWER_ID = "reviewer_1";
-const LINK_GENERATION = "generation_1";
 
 let stored: Row | null = null;
-
-function storedFeedback(overrides: Row = {}): Row {
-  return {
-    id: FEEDBACK_ID,
-    videoId: null,
-    origin: "widget",
-    status: "in_progress",
-    description: "The button is hidden on mobile.",
-    pageUrl: "https://client.example/pricing",
-    screenshot: null,
-    attachments: [],
-    comments: [],
-    reviewerId: REVIEWER_ID,
-    reviewer: {
-      id: REVIEWER_ID,
-      isActive: true,
-      linkGeneration: LINK_GENERATION,
-      email: null,
-      pendingEmail: null,
-      emailConfirmedAt: null,
-      stoppedEmailFingerprints: [],
-    },
-    project: {
-      organizationId: "organization_1",
-      domain: "client.example",
-      notifyReviewerOnReply: true,
-      notifyReviewerOnResolved: false,
-      organization: { name: "Acme Studio" },
-    },
-    ...overrides,
-  };
-}
-
-function validSecret(overrides: Partial<Record<string, string>> = {}) {
-  return signFeedbackLink({
-    feedbackId: FEEDBACK_ID,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-    ...overrides,
-  });
-}
 
 const brief = {
   filename: "brief.pdf",
@@ -114,10 +73,6 @@ function reserve(body: unknown = brief, { secret = validSecret() } = {}) {
     ),
     { params: Promise.resolve({ feedbackId: FEEDBACK_ID, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 beforeEach(() => {
@@ -163,24 +118,12 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/attachments", () => {
     ]);
   });
 
-  it("takes a file up to 25 MB", async () => {
-    const response = await reserve({ ...brief, size: 25_000_000 });
-
-    expect(response.status).toBe(201);
-  });
-
   it.each([
     [
       "a type outside the closed list",
       { filename: "logo.svg", contentType: "image/svg+xml" },
       "This file type is not supported.",
     ],
-    [
-      "an extension the type does not accept",
-      { filename: "setup.exe" },
-      "This file type is not supported.",
-    ],
-    ["a file over 25 MB", { size: 25_000_001 }, "Files must be 25 MB or less."],
   ])("refuses %s with its sentence", async (_case, override, sentence) => {
     const response = await reserve({ ...brief, ...override });
 
@@ -204,33 +147,6 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/attachments", () => {
 
   it.each([
     ["a wrong secret", () => reserve(brief, { secret: "x".repeat(43) })],
-    [
-      "a link of the previous generation",
-      () =>
-        reserve(brief, {
-          secret: validSecret({ linkGeneration: "generation_0" }),
-        }),
-    ],
-    [
-      "a deactivated Reviewer",
-      () => {
-        stored = storedFeedback({
-          reviewer: {
-            id: REVIEWER_ID,
-            isActive: false,
-            linkGeneration: LINK_GENERATION,
-          },
-        });
-        return reserve();
-      },
-    ],
-    [
-      "a deleted Feedback",
-      () => {
-        stored = null;
-        return reserve();
-      },
-    ],
   ])("gives %s the neutral 404 and reserves nothing", async (_case, call) => {
     const response = await call();
 

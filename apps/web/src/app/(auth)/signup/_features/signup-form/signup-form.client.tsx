@@ -60,7 +60,6 @@ export function SignupForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {/* Success Message */}
         {success && (
           <Alert variant="success">
             <CheckCircleIcon />
@@ -78,7 +77,6 @@ export function SignupForm() {
           </Alert>
         )}
 
-        {/* Server Error */}
         {form.formState.errors.root && (
           <Alert variant="destructive">
             <AlertCircleIcon />
@@ -89,7 +87,6 @@ export function SignupForm() {
           </Alert>
         )}
 
-        {/* Email Field */}
         <FormField
           control={form.control}
           name="email"
@@ -109,7 +106,6 @@ export function SignupForm() {
           )}
         />
 
-        {/* Password Field */}
         <FormField
           control={form.control}
           name="password"
@@ -147,7 +143,6 @@ export function SignupForm() {
           )}
         />
 
-        {/* Submit Button */}
         <Button
           type="submit"
           className="w-full"
