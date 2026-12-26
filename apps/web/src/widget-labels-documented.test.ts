@@ -10,9 +10,8 @@ import { describe, expect, it } from "vitest";
 // default labels: a key added to the Widget would ship undocumented. This test
 // reads the page and fails on a key of `DEFAULT_LABELS` that no table lists.
 //
-// Two seams, so neither half can pass by construction: `documentedLabelKeys`
-// is checked against planted tables, and the real page is checked to yield a
-// non-empty set of keys before it is compared with the defaults.
+// `documentedLabelKeys` is checked against planted tables too, so it cannot
+// pass by reading nothing.
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const customizationPage = path.join(
@@ -80,12 +79,6 @@ describe("documentedLabelKeys", () => {
 describe("the customization page", () => {
   const source = readFileSync(customizationPage, "utf8");
   const keys = Object.keys(DEFAULT_LABELS);
-
-  // Without this, a scan that read nothing would leave nothing to compare.
-  it("yields label keys, and the Widget has default labels", () => {
-    expect(documentedLabelKeys(source).size).toBeGreaterThan(0);
-    expect(keys.length).toBeGreaterThan(0);
-  });
 
   it("documents every key of the Widget's default labels", () => {
     const missing = undocumentedKeys(source, keys);

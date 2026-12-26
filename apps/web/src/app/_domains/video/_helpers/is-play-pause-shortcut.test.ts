@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { isPlayPauseShortcut } from "./is-play-pause-shortcut";
 
-function fakeTarget(insideSpaceOwner: boolean | Element) {
-  const owner = insideSpaceOwner === true ? {} : insideSpaceOwner || null;
-  return { closest: () => owner } as unknown as EventTarget;
+const SPACE_OWNERS = [
+  "input",
+  "textarea",
+  "select",
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="checkbox"]',
+  '[role="switch"]',
+  '[role="radio"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+];
+
+/** A target inside the one element `owner` selects, or inside none. */
+function fakeTarget(owner?: string, element = {} as Element) {
+  return {
+    closest: (selectors: string) =>
+      owner && selectors.split(", ").includes(owner) ? element : null,
+  } as unknown as EventTarget;
 }
 
 function keyEvent(
@@ -17,7 +34,7 @@ function keyEvent(
     ctrlKey: false,
     metaKey: false,
     shiftKey: false,
-    target: fakeTarget(false),
+    target: fakeTarget(),
     ...overrides,
   };
 }
@@ -50,15 +67,15 @@ describe("isPlayPauseShortcut", () => {
     expect(isPlayPauseShortcut(keyEvent({ metaKey: true }))).toBe(false);
   });
 
-  it("leaves Space to a field, toggle, dialog or menu", () => {
-    expect(isPlayPauseShortcut(keyEvent({ target: fakeTarget(true) }))).toBe(
+  it.each(SPACE_OWNERS)("leaves Space to %s", (owner) => {
+    expect(isPlayPauseShortcut(keyEvent({ target: fakeTarget(owner) }))).toBe(
       false,
     );
   });
 
   it("toggles inside the dialog the player fills, given as its surface", () => {
     const surface = {} as Element;
-    const event = keyEvent({ target: fakeTarget(surface) });
+    const event = keyEvent({ target: fakeTarget('[role="dialog"]', surface) });
     expect(isPlayPauseShortcut(event, { surface })).toBe(true);
     // Without a surface, that dialog keeps Space, as on the Video page.
     expect(isPlayPauseShortcut(event)).toBe(false);
@@ -67,7 +84,9 @@ describe("isPlayPauseShortcut", () => {
   it("leaves Space to a field, menu or dialog within or over the surface", () => {
     const surface = {} as Element;
     expect(
-      isPlayPauseShortcut(keyEvent({ target: fakeTarget(true) }), { surface }),
+      isPlayPauseShortcut(keyEvent({ target: fakeTarget("input") }), {
+        surface,
+      }),
     ).toBe(false);
   });
 });

@@ -44,21 +44,14 @@ describe("deleteLabel", () => {
     });
   });
 
-  it("writes no Activity entry and leaves every Feedback alone", async () => {
+  it("writes no Activity entry, leaves every Feedback alone and announces no update", async () => {
     const { db, fake } = fakeDb();
 
     await deleteLabel(input, fake);
 
     expect(db.activityEntry.create).not.toHaveBeenCalled();
     expect(db.feedback.update).not.toHaveBeenCalled();
-  });
-
-  // Deleting a Label used by hundreds of Feedback must not burst `feedback.updated`.
-  it("announces no Feedback update, so no Webhook event is published", async () => {
-    const { fake } = fakeDb({ deleted: 1 });
-
-    await deleteLabel(input, fake);
-
+    // Deleting a Label used by hundreds of Feedback must not burst `feedback.updated`.
     expect(inngestSend).not.toHaveBeenCalled();
   });
 

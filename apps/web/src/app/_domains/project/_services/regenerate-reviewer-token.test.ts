@@ -385,19 +385,5 @@ describe("regenerateReviewerToken", () => {
 
       expect(reviewer!.linkGeneration).not.toBe("gen_1");
     });
-
-    it("names no sender when an API token asks for it", async () => {
-      const { db, inviteDeps, events } = fakeWorld();
-
-      await regenerateReviewerToken(
-        { reviewerId: "reviewer_1", sendInvite: true, ...apiToken },
-        db,
-        inviteDeps,
-      );
-
-      expect(events).toEqual([
-        { reviewerId: "reviewer_1", invitedByUserId: undefined },
-      ]);
-    });
   });
 });

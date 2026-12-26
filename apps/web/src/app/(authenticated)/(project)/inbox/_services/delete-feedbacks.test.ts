@@ -250,44 +250,7 @@ describe("deleteFeedbacks", () => {
     expect(deleteAssets).toHaveBeenCalledWith(["asset_1", "recording_1"]);
   });
 
-  it("frees the events and every audio segment of a narrated Recording no feedback references anymore", async () => {
-    const db = fakeDb({
-      project,
-      membership: member,
-      candidates: [
-        {
-          screenshotId: null,
-          recordingId: "events_1",
-          audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
-        },
-      ],
-      orphanedAssets: [
-        { id: "events_1" },
-        { id: "audio_1" },
-        { id: "audio_2" },
-      ],
-    });
-
-    await deleteFeedbacks(input, db, deleteSnapshots);
-
-    expect(db.asset.findMany).toHaveBeenCalledWith({
-      where: {
-        id: { in: ["events_1", "audio_1", "audio_2"] },
-        feedbackScreenshots: { none: {} },
-        feedbackRecordings: { none: {} },
-        feedbackAudio: { none: {} },
-        feedbackJoinedAudio: { none: {} },
-      },
-      select: { id: true },
-    });
-    expect(deleteAssets).toHaveBeenCalledWith([
-      "events_1",
-      "audio_1",
-      "audio_2",
-    ]);
-  });
-
-  it("frees the joined audio of a narrated Recording no feedback references anymore", async () => {
+  it("frees the events, every audio segment and the joined audio of a narrated Recording no feedback references anymore", async () => {
     const db = fakeDb({
       project,
       membership: member,
@@ -301,7 +264,7 @@ describe("deleteFeedbacks", () => {
         {
           screenshotId: null,
           recordingId: "events_2",
-          audioSegments: [{ assetId: "audio_1" }],
+          audioSegments: [{ assetId: "audio_1" }, { assetId: "audio_2" }],
         },
       ],
       orphanedAssets: [
@@ -309,6 +272,7 @@ describe("deleteFeedbacks", () => {
         { id: "joined_1" },
         { id: "events_2" },
         { id: "audio_1" },
+        { id: "audio_2" },
       ],
     });
 
@@ -316,7 +280,7 @@ describe("deleteFeedbacks", () => {
 
     expect(db.asset.findMany).toHaveBeenCalledWith({
       where: {
-        id: { in: ["events_1", "joined_1", "events_2", "audio_1"] },
+        id: { in: ["events_1", "joined_1", "events_2", "audio_1", "audio_2"] },
         feedbackScreenshots: { none: {} },
         feedbackRecordings: { none: {} },
         feedbackAudio: { none: {} },
@@ -329,6 +293,7 @@ describe("deleteFeedbacks", () => {
       "joined_1",
       "events_2",
       "audio_1",
+      "audio_2",
     ]);
   });
 

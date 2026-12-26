@@ -95,11 +95,17 @@ describe("deleteFeedback", () => {
   });
 
   it("refuses a feedback that is not archived", async () => {
-    const db = fakeDb({ ...archived, status: "new" }, { id: "member_1" });
+    const db = fakeDb(
+      { ...archived, status: "new" },
+      { id: "member_1" },
+      attachmentFiles,
+    );
 
     await expect(deleteFeedback(input, db, deleteSnapshots)).rejects.toThrow(
       new BadRequestError("Only archived feedback can be permanently deleted."),
     );
+    expect(deleteSnapshots).not.toHaveBeenCalled();
+    expect(deleteStorageObjects).not.toHaveBeenCalled();
   });
 
   it("refuses a caller who is not a member of the project's organization", async () => {
@@ -140,13 +146,6 @@ describe("deleteFeedback", () => {
     expect(order).toEqual(["snapshots", "feedback"]);
   });
 
-  it("removes no snapshot when the feedback is refused", async () => {
-    const db = fakeDb({ ...archived, status: "new" }, { id: "member_1" });
-
-    await expect(deleteFeedback(input, db, deleteSnapshots)).rejects.toThrow();
-    expect(deleteSnapshots).not.toHaveBeenCalled();
-  });
-
   it("frees the screenshot and the Recording of the feedback", async () => {
     const db = fakeDb(
       { ...archived, screenshotId: "asset_1", recordingId: "recording_1" },
@@ -180,17 +179,6 @@ describe("deleteFeedback", () => {
     expect(db.asset.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["asset_attachment_1", "asset_attachment_2"] } },
     });
-  });
-
-  it("frees no Attachment file when the feedback is refused", async () => {
-    const db = fakeDb(
-      { ...archived, status: "new" },
-      { id: "member_1" },
-      attachmentFiles,
-    );
-
-    await expect(deleteFeedback(input, db, deleteSnapshots)).rejects.toThrow();
-    expect(deleteStorageObjects).not.toHaveBeenCalled();
   });
 
   it("frees the events and every audio segment of a narrated Recording", async () => {

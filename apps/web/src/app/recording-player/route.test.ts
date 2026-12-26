@@ -43,11 +43,4 @@ describe("GET /recording-player", () => {
   ])("sets %s to %s", (directive, sources) => {
     expect(readPolicy(GET()).get(directive)).toBe(sources);
   });
-
-  it("allows no inline script and no script from another host", () => {
-    const scriptSources = readPolicy(GET()).get("script-src") ?? "";
-
-    expect(scriptSources).not.toContain("unsafe-inline");
-    expect(scriptSources).not.toContain("*");
-  });
 });

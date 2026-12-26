@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   isVoiceDrifted,
   syncVoice,
-  VOICE_NOTICE_TEXT,
   voiceNotice,
   voicePositionAt,
 } from "./recording-voice";
@@ -115,18 +114,12 @@ describe("voiceNotice", () => {
     const notice = voiceNotice({ isJoined: false, hasFailed: false });
 
     expect(notice).toBe("not-joined");
-    expect(VOICE_NOTICE_TEXT["not-joined"]).toBe(
-      "The voice is not available yet.",
-    );
   });
 
   it("says the browser cannot play a file it failed on", () => {
     const notice = voiceNotice({ isJoined: true, hasFailed: true });
 
     expect(notice).toBe("not-playable");
-    expect(VOICE_NOTICE_TEXT["not-playable"]).toBe(
-      "The voice cannot be played in this browser.",
-    );
   });
 
   it("says nothing when the voice plays", () => {

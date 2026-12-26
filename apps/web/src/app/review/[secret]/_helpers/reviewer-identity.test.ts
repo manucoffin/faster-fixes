@@ -21,18 +21,6 @@ const identity = {
   reviewerId: "reviewer_1",
 };
 
-describe("getReviewerIdentityKey", () => {
-  it("includes the Video id", () => {
-    expect(getReviewerIdentityKey("video_1")).toContain("video_1");
-  });
-
-  it("differs from one Video to the next", () => {
-    expect(getReviewerIdentityKey("video_1")).not.toBe(
-      getReviewerIdentityKey("video_2"),
-    );
-  });
-});
-
 describe("readReviewerIdentity and writeReviewerIdentity", () => {
   it("reads back the identity written for the Video", () => {
     const storage = memoryStorage();

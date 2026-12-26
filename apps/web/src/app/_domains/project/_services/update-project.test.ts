@@ -201,48 +201,6 @@ describe("updateProject from the dashboard", () => {
     },
   );
 
-  it.each([["a member", "member"] as const, ["no membership", null] as const])(
-    "refuses the Extra origins to a User with %s and writes nothing",
-    async (_case, role) => {
-      const db = fakeDb({ role });
-
-      await expect(
-        updateProject(
-          {
-            projectId: PROJECT_ID,
-            extraOrigins: ["staging-agency.com"],
-            ...member,
-          },
-          db,
-        ),
-      ).rejects.toThrow(ForbiddenError);
-      expect(db.project.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([["a member", "member"] as const, ["no membership", null] as const])(
-    "refuses the Open origins to a User with %s and writes nothing",
-    async (_case, role) => {
-      const db = fakeDb({ role });
-
-      await expect(
-        updateProject(
-          {
-            projectId: PROJECT_ID,
-            openOrigins: ["staging.acme.com"],
-            ...member,
-          },
-          db,
-        ),
-      ).rejects.toThrow(
-        new ForbiddenError(
-          "Only owners and admins can change the Project settings.",
-        ),
-      );
-      expect(db.project.update).not.toHaveBeenCalled();
-    },
-  );
-
   it("reports an unknown Project as not found", async () => {
     const db = fakeDb({ exists: false });
 

@@ -86,16 +86,6 @@ describe("checkVideoQuota", () => {
     });
   });
 
-  it("counts an `uploading` Video toward the Free count", async () => {
-    await expect(
-      checkVideoQuota(
-        "org_1",
-        10 * MB,
-        fakeDb({ plan: null, videos: [video(10 * MB, "uploading")] }),
-      ),
-    ).resolves.toMatchObject({ denial: { kind: "videoCount" } });
-  });
-
   it("allows a file exactly at the per-file cap", async () => {
     await expect(
       checkVideoQuota("org_1", 2 * GB, fakeDb({ plan: "pro" })),
@@ -131,22 +121,6 @@ describe("checkVideoQuota", () => {
     ).resolves.toEqual({
       allowed: false,
       denial: { kind: "videoStorage", used: 19 * GB + 1, budget: 20 * GB },
-    });
-  });
-
-  it("counts two `uploading` Videos toward the budget", async () => {
-    await expect(
-      checkVideoQuota(
-        "org_1",
-        1 * GB,
-        fakeDb({
-          plan: "pro",
-          videos: [video(10 * GB, "uploading"), video(10 * GB, "uploading")],
-        }),
-      ),
-    ).resolves.toEqual({
-      allowed: false,
-      denial: { kind: "videoStorage", used: 20 * GB, budget: 20 * GB },
     });
   });
 

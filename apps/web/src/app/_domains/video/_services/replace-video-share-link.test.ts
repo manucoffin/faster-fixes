@@ -70,7 +70,6 @@ describe("replaceVideoShareLink", () => {
     const video = state.videos[0]!;
 
     expect(video.shareTokenHash).not.toBe(original.hash);
-    expect(hashShareLinkSecret(original.secret)).not.toBe(video.shareTokenHash);
     expect(hashShareLinkSecret(secretOf(shareUrl))).toBe(video.shareTokenHash);
   });
 

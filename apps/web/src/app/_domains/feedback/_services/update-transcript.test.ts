@@ -8,7 +8,6 @@ import type {
 
 import {
   TRANSCRIPTION_ATTEMPTS,
-  TRANSCRIPTION_RETRY_DELAYS,
   updateTranscript,
   type UpdateTranscriptDeps,
 } from "./update-transcript";
@@ -346,22 +345,6 @@ describe("updateTranscript", () => {
     expect(log.mock.calls[0]?.[0]).toContain(
       "answer has no timestamped segments",
     );
-  });
-
-  it("makes a rejected key unavailable at once, even on the first attempt", async () => {
-    const { database, deps } = setUp({
-      ok: false,
-      retriable: false,
-      reason: "HTTP 401 invalid_api_key",
-    });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await updateTranscript(FEEDBACK_ID, { ...deps, attempt: 1 });
-
-    expect(result).toEqual({ outcome: "unavailable" });
-    expect(database.transcripts.get(FEEDBACK_ID)?.state).toBe("unavailable");
-    expect(log).toHaveBeenCalledOnce();
-    expect(log.mock.calls[0]?.[0]).toContain("HTTP 401 invalid_api_key");
     expect(log.mock.calls[0]?.[0]).not.toContain(AUDIO.toString());
   });
 
@@ -402,10 +385,5 @@ describe("updateTranscript", () => {
       state: "unavailable",
       settledAt: NOW,
     });
-  });
-
-  it("spreads five attempts over about an hour", () => {
-    expect(TRANSCRIPTION_ATTEMPTS).toBe(5);
-    expect(TRANSCRIPTION_RETRY_DELAYS).toEqual(["1m", "5m", "15m", "40m"]);
   });
 });

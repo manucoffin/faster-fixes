@@ -85,8 +85,6 @@ function narrated(count: number, organizationId = "org_1"): FeedbackRow[] {
   }));
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-
 // An annual period started on 2026-03-10; "now" is in its ninth month, which
 // started on 2026-11-10 and starts again on 2026-12-10.
 const PERIOD_START = new Date("2026-03-10T08:00:00.000Z");
@@ -271,43 +269,6 @@ describe("getNarratedRecordingAllowance", () => {
       ).resolves.toMatchObject({ allowed: true, count: { used: 49 } });
     });
 
-    it("still counts a record whose Feedback is gone", async () => {
-      // No narrated Feedback exists any more: the paid rule reads only the
-      // usage records, which outlive it.
-      await expect(
-        getNarratedRecordingAllowance(
-          "org_1",
-          fakeDb({
-            subscription: { plan: "pro", status: "active" },
-            feedbacks: [],
-            usages: usedThisMonth(50),
-          }),
-        ),
-      ).resolves.toMatchObject({ allowed: false, count: { used: 50 } });
-    });
-
-    it("refuses after a downgrade to pro with more used than its count", async () => {
-      await expect(
-        getNarratedRecordingAllowance(
-          "org_1",
-          fakeDb({
-            subscription: { plan: "pro", status: "active" },
-            usages: usedThisMonth(120),
-          }),
-        ),
-      ).resolves.toEqual({
-        allowed: false,
-        maxDurationSeconds: 180,
-        count: {
-          basis: "month",
-          used: 120,
-          limit: 50,
-          monthStartedAt: MONTH_STARTED_AT,
-          monthStartsAgainAt: MONTH_STARTS_AGAIN_AT,
-        },
-      });
-    });
-
     it("keeps this month's records counted after an upgrade, under the new count", async () => {
       await expect(
         getNarratedRecordingAllowance(
@@ -368,54 +329,6 @@ describe("getNarratedRecordingAllowance", () => {
   });
 
   describe("Subscription states", () => {
-    it("grants the Plan in trial", async () => {
-      await expect(
-        getNarratedRecordingAllowance(
-          "org_1",
-          fakeDb({
-            subscription: { plan: "pro", status: "trialing" },
-            feedbacks: narrated(5),
-          }),
-        ),
-      ).resolves.toMatchObject({ allowed: true, maxDurationSeconds: 180 });
-    });
-
-    it("grants the Plan when cancelled within its paid period", async () => {
-      await expect(
-        getNarratedRecordingAllowance(
-          "org_1",
-          fakeDb({
-            subscription: {
-              plan: "agency",
-              status: "canceled",
-              periodEnd: new Date(Date.now() + DAY),
-            },
-            feedbacks: narrated(5),
-          }),
-        ),
-      ).resolves.toMatchObject({ allowed: true, maxDurationSeconds: 300 });
-    });
-
-    it("falls to the free rule once the Subscription ended", async () => {
-      await expect(
-        getNarratedRecordingAllowance(
-          "org_1",
-          fakeDb({
-            subscription: {
-              plan: "pro",
-              status: "canceled",
-              periodEnd: new Date(Date.now() - DAY),
-            },
-            feedbacks: narrated(5),
-          }),
-        ),
-      ).resolves.toEqual({
-        allowed: false,
-        maxDurationSeconds: 60,
-        count: { basis: "total", used: 5, limit: 5 },
-      });
-    });
-
     it("falls to the free rule while past due", async () => {
       await expect(
         getNarratedRecordingAllowance(

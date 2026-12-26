@@ -35,7 +35,7 @@ type UpdateWebhookEndpointDependencies = {
  * given by `coversAllProjects`, `projectIds` read with it. A blank or `null`
  * description clears it. `disabled` pauses or enables it.
  */
-type UpdateWebhookEndpointPatch = {
+export type UpdateWebhookEndpointPatch = {
   endpointId: string;
   url?: string;
   description?: string | null;

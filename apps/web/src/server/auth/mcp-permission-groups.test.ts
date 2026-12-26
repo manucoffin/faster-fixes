@@ -85,13 +85,6 @@ describe("Permission groups", () => {
 });
 
 describe("The tool catalogue", () => {
-  it.each(MCP_CATALOGUE.map((tool) => [tool.name, tool] as const))(
-    "%s belongs to a permission group",
-    (_name, tool) => {
-      expect(findPermissionGroupOfTool(tool)).not.toBeNull();
-    },
-  );
-
   it("opens reply_to_reviewer through Reply to Reviewers, not through triage", () => {
     const reply = MCP_CATALOGUE.find(
       (tool) => tool.name === "reply_to_reviewer",
@@ -104,6 +97,13 @@ describe("The tool catalogue", () => {
       (tool) => findPermissionGroupOfTool(tool)?.id === "manage",
     ).map((tool) => tool.name);
 
-    expect(managing).toHaveLength(6);
+    expect(managing.sort()).toEqual([
+      "create_project",
+      "create_reviewer",
+      "renew_reviewer_link",
+      "send_reviewer_invite",
+      "update_project",
+      "update_reviewer",
+    ]);
   });
 });
