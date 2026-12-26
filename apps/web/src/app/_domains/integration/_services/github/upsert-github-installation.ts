@@ -1,6 +1,6 @@
 import { prisma } from "@workspace/db";
 
-import type { GitHubInstallationAccount } from "./find-github-installation-account";
+import type { GitHubInstallationAccount } from "./find-user-github-installation";
 
 /**
  * Records the Installation for the Organization, or refreshes the account

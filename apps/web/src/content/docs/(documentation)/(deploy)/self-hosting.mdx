@@ -154,7 +154,7 @@ NEXT_PUBLIC_IS_CLOUD="false"
 # API_V1_ENABLED="false"
 ```
 
-GitHub App variables are optional. Skip them unless you need the GitHub integration. Leave the Stripe variables unset. Billing is cloud-only and self-hosted installs don't run it.
+GitHub App variables are optional. Skip them unless you need the GitHub integration. If you do, set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from your App and register `https://your-domain.com/api/github/callback` as its callback URL, so that the instance can check who connects an installation. Leave the Stripe variables unset. Billing is cloud-only and self-hosted installs don't run it.
 
 For local disk, replace the storage variables above with `STORAGE_PROVIDER=local`. See the storage options below for optional overrides.
 
@@ -412,6 +412,10 @@ After the first deploy:
 Your instance is now ready. Point your clients' widgets at `NEXT_PUBLIC_FF_API_ORIGIN` and connect your AI coding agent via the [MCP server](/docs/mcp/setup).
 
 ## Upgrade notes
+
+### Connecting GitHub
+
+Connecting a GitHub account now requires `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, and `/api/github/callback` on your domain as a callback URL of your GitHub App. Accounts already connected keep working without them.
 
 ### Open origins
 

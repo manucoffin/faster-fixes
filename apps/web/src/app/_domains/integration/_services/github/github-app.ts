@@ -21,13 +21,6 @@ function getAppAuth() {
   };
 }
 
-export function getAppOctokit() {
-  return new Octokit({
-    authStrategy: createAppAuth,
-    auth: getAppAuth(),
-  });
-}
-
 export function getInstallationOctokit(installationId: number) {
   return new Octokit({
     authStrategy: createAppAuth,

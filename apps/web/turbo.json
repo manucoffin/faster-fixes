@@ -84,6 +84,8 @@
 
         "GITHUB_APP_ID",
         "GITHUB_PRIVATE_KEY",
+        "GITHUB_CLIENT_ID",
+        "GITHUB_CLIENT_SECRET",
         "GITHUB_WEBHOOK_SECRET",
 
         // Outbound webhooks are not configured while this key is unset.

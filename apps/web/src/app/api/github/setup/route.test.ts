@@ -1,9 +1,8 @@
 /**
- * Characterization tests: they pin what a User coming back from the GitHub App
- * installation observes today (status, redirect target, error query parameter)
- * on every refusal path, so moving the Member check and the Installation upsert
- * behind services can be proven behaviour-preserving. They assert on responses
- * only, never on how the handler reaches them.
+ * Contract tests: they pin what a User coming back from the GitHub App
+ * installation observes (status, redirect target, error query parameter, state
+ * cookie). Anyone can open this URL with any installation id, so it records
+ * nothing and hands over to GitHub, whose answer `/api/github/callback` checks.
  *
  * A test here that has to change is a broken contract: the setup URL is
  * registered in the GitHub App and its redirect targets are what the
@@ -19,6 +18,8 @@ const ORGANIZATION_ID = "org_1";
 const USER_ID = "user_1";
 const MEMBER_ID = "member_1";
 
+const CLIENT_ID = "github_client_id";
+
 const setupPrisma = {
   member: { findFirst: vi.fn() },
   gitHubInstallation: { upsert: vi.fn() },
@@ -26,7 +27,6 @@ const setupPrisma = {
 
 const getSessionDouble = vi.fn();
 const getFullOrganizationDouble = vi.fn();
-const octokitRequestDouble = vi.fn();
 
 vi.mock("@workspace/db", () => ({ prisma: setupPrisma }));
 
@@ -37,10 +37,6 @@ vi.mock("@/server/auth", () => ({
       getFullOrganization: getFullOrganizationDouble,
     },
   },
-}));
-
-vi.mock("@/app/_domains/integration/_services/github/github-app", () => ({
-  getAppOctokit: () => ({ request: octokitRequestDouble }),
 }));
 
 const { GET } = await import("./route");
@@ -68,19 +64,10 @@ function location(response: Response) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("BETTER_AUTH_URL", BASE_URL);
+  vi.stubEnv("GITHUB_CLIENT_ID", CLIENT_ID);
   getSessionDouble.mockResolvedValue({ user: { id: USER_ID } });
   getFullOrganizationDouble.mockResolvedValue({ id: ORGANIZATION_ID });
   setupPrisma.member.findFirst.mockResolvedValue({ id: MEMBER_ID });
-  setupPrisma.gitHubInstallation.upsert.mockResolvedValue({});
-  octokitRequestDouble.mockResolvedValue({
-    data: {
-      account: {
-        login: "acme",
-        type: "Organization",
-        avatar_url: "https://avatars.test/acme.png",
-      },
-    },
-  });
 });
 
 afterEach(() => {
@@ -88,15 +75,18 @@ afterEach(() => {
 });
 
 describe("GET /api/github/setup", () => {
-  it("refuses a callback that carries no installation id", async () => {
-    const response = await GET(setupRequest({ installationId: null }));
+  it.each([null, "42abc", "abc"])(
+    "refuses the installation id %s",
+    async (id) => {
+      const response = await GET(setupRequest({ installationId: id }));
 
-    expect(response.status).toBe(307);
-    expect(location(response)).toBe(
-      `${BASE_URL}/integrations?error=missing_installation_id`,
-    );
-    expect(getSessionDouble).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(307);
+      expect(location(response)).toBe(
+        `${BASE_URL}/integrations?error=missing_installation_id`,
+      );
+      expect(getSessionDouble).not.toHaveBeenCalled();
+    },
+  );
 
   it("sends a signed out caller to the login screen with the callback url", async () => {
     getSessionDouble.mockResolvedValue(null);
@@ -145,8 +135,7 @@ describe("GET /api/github/setup", () => {
     expect(location(response)).toBe(
       `${BASE_URL}/integrations?error=insufficient_role`,
     );
-    expect(octokitRequestDouble).not.toHaveBeenCalled();
-    expect(setupPrisma.gitHubInstallation.upsert).not.toHaveBeenCalled();
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it("looks the caller up among the owners and admins of the active Organization", async () => {
@@ -161,55 +150,34 @@ describe("GET /api/github/setup", () => {
     });
   });
 
-  it("refuses an installation GitHub does not know", async () => {
-    octokitRequestDouble.mockRejectedValue(new Error("Not Found"));
+  it("says so when the App has no OAuth client configured", async () => {
+    vi.stubEnv("GITHUB_CLIENT_ID", "");
 
     const response = await GET(setupRequest());
 
-    expect(response.status).toBe(307);
     expect(location(response)).toBe(
-      `${BASE_URL}/integrations?error=installation_not_found`,
+      `${BASE_URL}/integrations?error=github_not_configured`,
+    );
+  });
+
+  it("sends the User to GitHub to prove access, and records nothing", async () => {
+    const response = await GET(setupRequest());
+
+    expect(response.status).toBe(307);
+    const authorizeUrl = new URL(location(response) ?? "");
+    expect(authorizeUrl.origin + authorizeUrl.pathname).toBe(
+      "https://github.com/login/oauth/authorize",
+    );
+    expect(authorizeUrl.searchParams.get("client_id")).toBe(CLIENT_ID);
+    expect(authorizeUrl.searchParams.get("redirect_uri")).toBe(
+      `${BASE_URL}/api/github/callback`,
+    );
+
+    const state = authorizeUrl.searchParams.get("state");
+    expect(state).toMatch(new RegExp(`^[0-9a-f]{64}\\.${INSTALLATION_ID}$`));
+    expect(response.headers.get("set-cookie")).toContain(
+      `github_oauth_state=${state};`,
     );
     expect(setupPrisma.gitHubInstallation.upsert).not.toHaveBeenCalled();
-  });
-
-  it("records the Installation and lands back on the integrations screen", async () => {
-    const response = await GET(setupRequest());
-
-    expect(response.status).toBe(307);
-    expect(location(response)).toBe(
-      `${BASE_URL}/integrations?github=connected`,
-    );
-    expect(setupPrisma.gitHubInstallation.upsert).toHaveBeenCalledWith({
-      where: { installationId: INSTALLATION_ID },
-      update: {
-        accountLogin: "acme",
-        accountType: "Organization",
-        accountAvatarUrl: "https://avatars.test/acme.png",
-      },
-      create: {
-        organizationId: ORGANIZATION_ID,
-        installationId: INSTALLATION_ID,
-        accountLogin: "acme",
-        accountType: "Organization",
-        accountAvatarUrl: "https://avatars.test/acme.png",
-        installedById: MEMBER_ID,
-      },
-    });
-  });
-
-  it("stores a null avatar when the GitHub account has none", async () => {
-    octokitRequestDouble.mockResolvedValue({
-      data: { account: { login: "acme", type: "User" } },
-    });
-
-    await GET(setupRequest());
-
-    expect(setupPrisma.gitHubInstallation.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        update: expect.objectContaining({ accountAvatarUrl: null }),
-        create: expect.objectContaining({ accountAvatarUrl: null }),
-      }),
-    );
   });
 });
