@@ -53,7 +53,7 @@ const cards: VsPricingCard[] = [
 ];
 
 // Ruttl bills each user: a one-seat tier topped up per seat draws the same line.
-const ruttlTiers = [{ name: pro.name, seats: 1, monthlyPrice: pro.amount }];
+const ruttlTiers = [{ seats: 1, monthlyPrice: pro.amount }];
 
 export function RuttlPricingSection() {
   return (

@@ -53,7 +53,6 @@ const cards: VsPricingCard[] = [
 
 // BugHerd's public tiers, monthly billing: the chart reads the same numbers as the cards.
 const bugherdTiers = [standard, studio, premium].map((plan) => ({
-  name: plan.name,
   seats: plan.seats,
   monthlyPrice: plan.amount,
 }));

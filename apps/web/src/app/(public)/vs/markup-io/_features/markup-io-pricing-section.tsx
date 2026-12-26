@@ -54,9 +54,7 @@ const cards: VsPricingCard[] = [
 ];
 
 // Markup.io Pro includes unlimited users, so its price holds flat whatever the team size.
-const markupIoTiers = [
-  { name: pro.name, seats: Infinity, monthlyPrice: pro.amount },
-];
+const markupIoTiers = [{ seats: Infinity, monthlyPrice: pro.amount }];
 
 export function MarkupIoPricingSection() {
   return (

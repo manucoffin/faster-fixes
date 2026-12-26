@@ -7,7 +7,6 @@ const EXTERNAL_SITE_URL = "https://faster-fixes.com";
 
 type Props = Omit<ComponentProps<typeof Link>, "href"> & {
   className?: string;
-  iconClassName?: string;
 };
 
 export function AppLogo({ className, ...props }: Props) {

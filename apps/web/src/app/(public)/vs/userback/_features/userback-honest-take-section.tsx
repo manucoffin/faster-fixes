@@ -17,10 +17,8 @@ export function UserbackHonestTakeSection() {
       tone="muted"
     >
       <VsHonestTake
-        competitor={{
-          lead: "FasterFixes is narrower by design. If any of these describe your team, Userback is the better fit today.",
-          items: userbackWins.map((point) => ({ key: point, content: point })),
-        }}
+        lead="FasterFixes is narrower by design. If any of these describe your team, Userback is the better fit today."
+        points={userbackWins}
       />
     </VsSection>
   );
