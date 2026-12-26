@@ -151,5 +151,3 @@ export async function createFeedback({
     ),
   };
 }
-
-export type CreateFeedbackOutput = Awaited<ReturnType<typeof createFeedback>>;

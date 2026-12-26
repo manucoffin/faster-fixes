@@ -66,6 +66,14 @@ const ISSUE_LIST_COMMAND = (() => {
   return `${base} --jq '[.[] | select(.number | IN(${ISSUES.join(",")}))]'`;
 })();
 
+/**
+ * One line per recent issue, open or closed: number, state, labels. A blocker is
+ * usually closed or already handed off, so it is missing from the backlog above,
+ * and without this the agent runs one `gh issue view` per `## Blocked by` entry
+ * at the start of every iteration.
+ */
+const ISSUE_STATE_COMMAND = `gh issue list --state all --limit 200 --json number,state,labels --jq '.[] | "#\\(.number) \\(.state) \\([.labels[].name] | join(","))"'`;
+
 const ISSUE_SCOPE =
   ISSUES.length === 0
     ? "Work on any open issue labelled `ready-for-agent`."
@@ -104,7 +112,7 @@ try {
     promptFile: "./.sandcastle/prompt.md",
     maxIterations: MAX_ITERATIONS,
     completionSignal: COMPLETION_SIGNAL,
-    promptArgs: { ISSUE_LIST_COMMAND, ISSUE_SCOPE },
+    promptArgs: { ISSUE_LIST_COMMAND, ISSUE_STATE_COMMAND, ISSUE_SCOPE },
     name: "implementer",
     logging: LOGGING,
   });

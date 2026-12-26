@@ -23,9 +23,9 @@ export class ConsoleMailer implements Mailer {
 
   public emails = {
     send: async (options: MailOptions) => {
-      if (!options.body || options.templateId) {
+      if (!options.body) {
         throw new EmailError(
-          "The console mailer requires a rendered email body and does not support provider templates",
+          "The console mailer requires a rendered email body",
           "MISSING_BODY",
         );
       }
@@ -35,7 +35,6 @@ export class ConsoleMailer implements Mailer {
       await writeFile(join(this.directory, fileName), options.body);
       const preview = `${this.previewBaseUrl}/${fileName}`;
 
-      const attachments = options.attachments?.map(({ name }) => name);
       this.print(
         [
           `── Email ${RULE}`,
@@ -43,9 +42,6 @@ export class ConsoleMailer implements Mailer {
           `To:       ${options.to}`,
           ...(options.replyTo ? [`Reply-To: ${options.replyTo}`] : []),
           `Subject:  ${options.subject}`,
-          ...(attachments?.length
-            ? [`Attached: ${attachments.join(", ")}`]
-            : []),
           `Preview:  ${preview}`,
           "",
           // Most senders pass HTML only, and its links are what a developer clicks

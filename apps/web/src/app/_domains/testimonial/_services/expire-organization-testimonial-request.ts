@@ -50,7 +50,3 @@ export async function expireOrganizationTestimonialRequest(
 
   return { requestId: request.id };
 }
-
-export type ExpireOrganizationTestimonialRequestOutput = Awaited<
-  ReturnType<typeof expireOrganizationTestimonialRequest>
->;

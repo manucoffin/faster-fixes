@@ -13,6 +13,28 @@ Every rule is `error`, with no environment gate and no per-scope allowlist
 all run the same set. Every rule reports nothing today, so a report is a
 regression.
 
+## What a lint run reads
+
+The web app's `lint` script is `lint-affected.js`. It runs the same
+`eslint --max-warnings 0`, on fewer files: those that changed since the last
+clean run, and every file that imports one of them, directly or through other
+files. A type-aware rule reads imported types, so an unchanged file can start
+failing when a file it imports changes. That is why ESLint's own `--cache`,
+which only looks at each file's text, is not used.
+
+The import graph comes from the TypeScript compiler's import scanner and module
+resolver. The run is a full one whenever the graph cannot answer: no earlier
+clean run, a removed file, a changed file that declares global types, or a
+change to the rules, the lockfile, `tsconfig.json`, `turbo.json` or this
+package. Only a clean run moves the reference point, so a failing file is read
+again until it passes.
+
+- `pnpm --filter web lint --all` forces a full run.
+- With `CI` set the script only starts ESLint on every file, so the pipeline
+  does not depend on any of the above.
+- The reference point is `apps/web/node_modules/.cache/lint-affected/state.json`.
+  Deleting it is always safe: the next run is a full one.
+
 ## The rule set
 
 Thirty rules, every one `error`. The glob is the one it is wired on in `next.js`, or in

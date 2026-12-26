@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { AccountCardLoading } from "./_features/account/account-card-loading.server";
 import { AccountCard } from "./_features/account/account-card.server";
 import { EmailCeilingCard } from "./_features/email-ceiling/email-ceiling-card.client";
-import { SubscriptionCardLoading } from "./_features/subscription/subscription-card-loading.server";
 import { SubscriptionCard } from "./_features/subscription/subscription-card.client";
 import { UserInformationCardLoading } from "./_features/user-information/user-information-card-loading.server";
 import { UserInformationCard } from "./_features/user-information/user-information-card.server";
@@ -37,9 +36,7 @@ export default async function AdminUserDetailsPage({ params }: PageParams) {
             <UserInformationCard userId={id} />
           </Suspense>
 
-          <Suspense fallback={<SubscriptionCardLoading />}>
-            <SubscriptionCard userId={id} />
-          </Suspense>
+          <SubscriptionCard userId={id} />
 
           <EmailCeilingCard userId={id} />
 

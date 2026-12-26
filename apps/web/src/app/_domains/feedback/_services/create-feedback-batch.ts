@@ -336,10 +336,6 @@ async function assertBatchAttachable(
   }
 }
 
-export type CreateFeedbackBatchOutput = Awaited<
-  ReturnType<typeof createFeedbackBatch>
->;
-
 // Agents cannot create an area Feedback: an area geometry would make the
 // selector read as a container (ADR-0026), so it is dropped.
 function withoutAreaSelection({

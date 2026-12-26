@@ -14,5 +14,3 @@ export const mailer: Mailer = {
     return getMailer().contacts;
   },
 };
-
-export type { Mailer } from "./types";

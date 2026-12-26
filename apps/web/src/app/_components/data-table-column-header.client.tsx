@@ -31,7 +31,6 @@ export function DataTableColumnHeader<TData, TValue>({
       <Button
         variant="ghost"
         size="icon"
-        className=""
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
         {column.getIsSorted() === false && <ArrowUpDown className="size-4" />}

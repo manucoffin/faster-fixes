@@ -1,7 +1,7 @@
 import type { PlanFeature } from "@/app/_domains/subscription";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent } from "@workspace/ui/components/card";
-import { Check, Gift } from "lucide-react";
+import { Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import * as React from "react";
@@ -11,7 +11,6 @@ type PricingCardProps = {
   description: string;
   price: number;
   badge?: string;
-  freeTrialDays?: number;
   features: PlanFeature[];
   children: React.ReactNode;
   variant?: "default" | "highlighted";
@@ -22,7 +21,6 @@ export function PricingCard({
   description,
   price,
   badge,
-  freeTrialDays,
   features,
   children,
   variant = "default",
@@ -56,13 +54,6 @@ export function PricingCard({
           <span className="text-5xl font-bold text-foreground">${price}</span>
           <span className="text-sm text-muted-foreground">/month</span>
         </div>
-
-        {freeTrialDays && (
-          <div className="mb-6 flex items-center gap-2 text-muted-foreground">
-            <Gift className="size-4" /> {freeTrialDays}-day free trial, no
-            commitment
-          </div>
-        )}
 
         <div className="mt-4 mb-6 w-full">{children}</div>
 

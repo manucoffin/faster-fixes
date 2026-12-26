@@ -14,6 +14,9 @@ const USAGE =
   "Usage: pnpm screenshot <path-or-url> [--selector <css>] [--width <px>]... [--mobile] [--height <px>] [--full] [--out <file>]";
 const MOBILE_WIDTH = 390;
 const OUT_DIR = "/tmp/ff-screenshots";
+// Some pages never go quiet (polling, streaming): past this the capture goes
+// ahead instead of failing on the navigation timeout.
+const QUIET_NETWORK_BUDGET_MS = 5000;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "apps/web");
@@ -37,6 +40,12 @@ function resolveUrl(target) {
   const base = readDevServerUrl();
   if (base === null) fail(NO_DEV_SERVER);
   return new URL(target, base).href;
+}
+
+function waitForQuietNetwork(page) {
+  return page
+    .waitForLoadState("networkidle", { timeout: QUIET_NETWORK_BUDGET_MS })
+    .catch(() => {});
 }
 
 function outputPath(target, width, widthCount, out) {
@@ -94,65 +103,68 @@ try {
   throw error;
 }
 
-try {
-  for (const width of widths) {
-    // Reduced motion settles entrance animations before the capture.
-    const page = await browser.newPage({
-      viewport: { width, height },
-      reducedMotion: "reduce",
-    });
-    const response = await page
-      .goto(url, { waitUntil: "networkidle" })
-      .catch((error) => {
-        if (String(error).includes("ERR_CONNECTION_REFUSED")) {
-          fail(
-            url === target ? `${url} refused the connection.` : NO_DEV_SERVER,
-          );
-        }
-        throw error;
-      });
-    if (response && !response.ok()) {
-      console.error(`${url} answered ${response.status()}.`);
-    }
-    await page.evaluate(() => document.fonts.ready);
-    await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
-    const rejectCookies = page.getByRole("button", { name: "Reject all" });
-    if (await rejectCookies.isVisible()) await rejectCookies.click();
-
-    const file = outputPath(target, width, widths.length, values.out);
-    mkdirSync(dirname(file), { recursive: true });
-
-    if (values.selector) {
-      const matches = page.locator(values.selector);
-      const count = await matches.count();
-      if (count === 0) fail(`No element matches ${values.selector}.`);
-      if (count > 1) {
-        console.error(`${count} elements match; capturing the first.`);
+async function capture(width) {
+  // Reduced motion settles entrance animations before the capture.
+  const page = await browser.newPage({
+    viewport: { width, height },
+    reducedMotion: "reduce",
+  });
+  const response = await page
+    .goto(url, { waitUntil: "load" })
+    .catch((error) => {
+      if (String(error).includes("ERR_CONNECTION_REFUSED")) {
+        fail(url === target ? `${url} refused the connection.` : NO_DEV_SERVER);
       }
-      const element = matches.first();
-      await element.scrollIntoViewIfNeeded();
-      // A sticky header would otherwise overlap the element in the capture.
-      await element.evaluate((target) => {
-        for (const node of document.body.querySelectorAll("*")) {
-          const { position } = getComputedStyle(node);
-          const pinned = position === "fixed" || position === "sticky";
-          if (pinned && !node.contains(target)) {
-            // Opacity, unlike visibility, also hides descendants that set
-            // their own visibility, and keeps a sticky header's space.
-            node.style.setProperty("opacity", "0", "important");
-          }
-        }
-      });
-      // Content revealed on scroll, such as lazy images, loads after the scroll.
-      await page.waitForLoadState("networkidle");
-      await element.screenshot({ path: file });
-    } else {
-      await page.screenshot({ path: file, fullPage: values.full ?? false });
-    }
-
-    console.log(file);
-    await page.close();
+      throw error;
+    });
+  if (response && !response.ok()) {
+    console.error(`${url} answered ${response.status()}.`);
   }
+  await waitForQuietNetwork(page);
+  await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  const rejectCookies = page.getByRole("button", { name: "Reject all" });
+  if (await rejectCookies.isVisible()) await rejectCookies.click();
+
+  const file = outputPath(target, width, widths.length, values.out);
+  mkdirSync(dirname(file), { recursive: true });
+
+  if (values.selector) {
+    const matches = page.locator(values.selector);
+    const count = await matches.count();
+    if (count === 0) fail(`No element matches ${values.selector}.`);
+    if (count > 1) {
+      console.error(`${count} elements match; capturing the first.`);
+    }
+    const element = matches.first();
+    await element.scrollIntoViewIfNeeded();
+    // A sticky header would otherwise overlap the element in the capture.
+    await element.evaluate((target) => {
+      for (const node of document.body.querySelectorAll("*")) {
+        const { position } = getComputedStyle(node);
+        const pinned = position === "fixed" || position === "sticky";
+        if (pinned && !node.contains(target)) {
+          // Opacity, unlike visibility, also hides descendants that set
+          // their own visibility, and keeps a sticky header's space.
+          node.style.setProperty("opacity", "0", "important");
+        }
+      }
+    });
+    // Content revealed on scroll, such as lazy images, loads after the scroll.
+    await waitForQuietNetwork(page);
+    await element.screenshot({ path: file });
+  } else {
+    await page.screenshot({ path: file, fullPage: values.full ?? false });
+  }
+
+  await page.close();
+  return file;
+}
+
+try {
+  // One page per width, loaded side by side; the paths print in the order asked.
+  const files = await Promise.all(widths.map(capture));
+  for (const file of files) console.log(file);
 } finally {
   await browser.close();
 }

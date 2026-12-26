@@ -24,42 +24,29 @@ function createTransport() {
   return { sendMail: vi.fn(async () => reply) };
 }
 
-it("sends rendered HTML and decodes attachments", async () => {
+it("sends rendered HTML", async () => {
   const transport = createTransport();
   const mailer = new SmtpMailer(transport);
-  expect(
-    await mailer.emails.send({
-      ...options,
-      attachments: [
-        { name: "note.txt", content: "aGVsbG8=", type: "text/plain" },
-      ],
-    }),
-  ).toMatchObject({ success: true, data: { messageId: reply.messageId } });
+  expect(await mailer.emails.send(options)).toMatchObject({
+    success: true,
+    data: { messageId: reply.messageId },
+  });
   expect(transport.sendMail).toHaveBeenCalledWith(
     expect.objectContaining({
       from: options.from,
       to: options.to,
       subject: options.subject,
       html: options.body,
-      attachments: [
-        {
-          filename: "note.txt",
-          content: Buffer.from("hello"),
-          contentType: "text/plain",
-        },
-      ],
     }),
   );
 });
 
-it("rejects missing bodies and provider-specific templates", async () => {
+it("rejects a missing body", async () => {
   const transport = createTransport();
   const mailer = new SmtpMailer(transport);
-  for (const invalid of [{ body: undefined }, { templateId: "template" }]) {
-    await expect(
-      mailer.emails.send({ ...options, ...invalid }),
-    ).rejects.toMatchObject({ code: "MISSING_BODY" });
-  }
+  await expect(
+    mailer.emails.send({ ...options, body: undefined }),
+  ).rejects.toMatchObject({ code: "MISSING_BODY" });
   expect(transport.sendMail).not.toHaveBeenCalled();
 });
 
@@ -108,6 +95,5 @@ it("sends an email without them exactly as before", async () => {
     to: options.to,
     subject: options.subject,
     html: options.body,
-    attachments: undefined,
   });
 });

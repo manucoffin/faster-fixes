@@ -25,7 +25,6 @@ it("prints the envelope and the plain-text part, links kept whole", async () => 
   await new ConsoleMailer(directory, PREVIEW_BASE_URL, print).emails.send({
     ...options,
     replyTo: "member@example.com",
-    attachments: [{ name: "note.txt", content: "aGVsbG8=" }],
   });
   const output = String(print.mock.lastCall?.[0]);
   for (const line of [
@@ -33,7 +32,6 @@ it("prints the envelope and the plain-text part, links kept whole", async () => 
     "To:       recipient@example.com",
     "Reply-To: member@example.com",
     "Subject:  Verification",
-    "Attached: note.txt",
     options.text,
   ]) {
     expect(output).toContain(line);
@@ -72,13 +70,11 @@ it("derives the plain text from the HTML when the email has none", async () => {
   );
 });
 
-it("rejects missing bodies and provider-specific templates", async () => {
+it("rejects a missing body", async () => {
   const print = vi.fn();
   const mailer = new ConsoleMailer(directory, PREVIEW_BASE_URL, print);
-  for (const invalid of [{ body: undefined }, { templateId: "template" }]) {
-    await expect(
-      mailer.emails.send({ ...options, ...invalid }),
-    ).rejects.toMatchObject({ code: "MISSING_BODY" });
-  }
+  await expect(
+    mailer.emails.send({ ...options, body: undefined }),
+  ).rejects.toMatchObject({ code: "MISSING_BODY" });
   expect(print).not.toHaveBeenCalled();
 });
