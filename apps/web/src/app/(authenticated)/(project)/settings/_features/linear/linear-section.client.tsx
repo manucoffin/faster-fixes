@@ -13,8 +13,11 @@ import {
 } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { IntegrationUpgradePrompt } from "../../_components/integration-upgrade-prompt";
+import { PausedIntegrationAlert } from "../../_components/paused-integration-alert";
 import { TeamPicker } from "./link-team/team-picker.client";
 import { LinkedTeamView } from "./linked-team-view.client";
+import { UnlinkTeamButton } from "./unlink-team/unlink-team-button.client";
 
 type LinearSectionProps = {
   projectId: string;
@@ -25,19 +28,44 @@ export function LinearSection({ projectId }: LinearSectionProps) {
   const { canAccess } = usePlanGate();
 
   if (!canAccess("linearIntegration")) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          Linear integration is available on paid plans.
-        </p>
-        <Button className="w-fit" asChild>
-          <a href="/organization/billing">Upgrade your plan</a>
-        </Button>
-      </div>
-    );
+    return <LinearWithoutPlan projectId={projectId} />;
   }
 
   return <LinearSectionInner orgId={activeOrg?.id} projectId={projectId} />;
+}
+
+type LinearWithoutPlanProps = {
+  projectId: string;
+};
+
+// A team linked on a paid Plan stays linked: nothing goes through it, and it
+// can still be unlinked.
+function LinearWithoutPlan({ projectId }: LinearWithoutPlanProps) {
+  const trpc = useTRPC();
+
+  const linkQuery = useQuery(
+    trpc.authenticated.projects.linear.getLink.queryOptions({ projectId }),
+  );
+
+  return matchQueryStatus(linkQuery, {
+    Loading: <Skeleton className="h-16 w-full" />,
+    Errored: (
+      <Alert variant="destructive">
+        <AlertDescription>
+          Failed to load Linear team link. Try refreshing the page.
+        </AlertDescription>
+      </Alert>
+    ),
+    Empty: <IntegrationUpgradePrompt integration="Linear" />,
+    Success: ({ data: link }) => (
+      <PausedIntegrationAlert
+        title="The Linear integration is paused on this plan."
+        description={`The link to the Linear team ${link.teamName} is kept as it is. Issues are created and synced again once the plan includes the Linear integration.`}
+      >
+        <UnlinkTeamButton projectId={projectId} />
+      </PausedIntegrationAlert>
+    ),
+  });
 }
 
 type LinearSectionInnerProps = {

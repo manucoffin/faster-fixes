@@ -13,8 +13,11 @@ import {
 } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { IntegrationUpgradePrompt } from "../../_components/integration-upgrade-prompt";
+import { PausedIntegrationAlert } from "../../_components/paused-integration-alert";
 import { RepoPicker } from "./link-repo/repo-picker.client";
 import { LinkedRepoView } from "./linked-repo-view.client";
+import { UnlinkRepoButton } from "./unlink-repo/unlink-repo-button.client";
 
 type GitHubSectionProps = {
   projectId: string;
@@ -25,19 +28,43 @@ export function GitHubSection({ projectId }: GitHubSectionProps) {
   const { canAccess } = usePlanGate();
 
   if (!canAccess("githubIntegration")) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          GitHub integration is available on paid plans.
-        </p>
-        <Button className="w-fit" asChild>
-          <a href="/organization/billing">Upgrade your plan</a>
-        </Button>
-      </div>
-    );
+    return <GitHubWithoutPlan projectId={projectId} />;
   }
 
   return <GitHubSectionInner orgId={activeOrg?.id} projectId={projectId} />;
+}
+
+type GitHubWithoutPlanProps = {
+  projectId: string;
+};
+
+// A repository linked on a paid Plan stays linked: nothing goes through it,
+// and it can still be unlinked.
+function GitHubWithoutPlan({ projectId }: GitHubWithoutPlanProps) {
+  const trpc = useTRPC();
+
+  const linkQuery = useQuery(
+    trpc.authenticated.projects.github.getLink.queryOptions({ projectId }),
+  );
+
+  return matchQueryStatus(linkQuery, {
+    Loading: <Skeleton className="h-16 w-full" />,
+    Errored: (error) => (
+      <Alert variant="destructive">
+        <AlertTitle>Failed to load the repository link</AlertTitle>
+        <AlertDescription>{getErrorMessage(error)}</AlertDescription>
+      </Alert>
+    ),
+    Empty: <IntegrationUpgradePrompt integration="GitHub" />,
+    Success: ({ data: link }) => (
+      <PausedIntegrationAlert
+        title="The GitHub integration is paused on this plan."
+        description={`The link to ${link.repoFullName} is kept as it is. Issues are created and synced again once the plan includes the GitHub integration.`}
+      >
+        <UnlinkRepoButton projectId={projectId} />
+      </PausedIntegrationAlert>
+    ),
+  });
 }
 
 type GitHubSectionInnerProps = {
