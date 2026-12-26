@@ -4,10 +4,17 @@
  * what was reserved.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type Row = Record<string, unknown>;
+import {
+  FEEDBACK_ID,
+  LINK_GENERATION,
+  REVIEWER_ID,
+  storedFeedback,
+  type Row,
+  validSecret,
+} from "../../../_helpers/feedback-link-test-doubles";
 
 const reserved: Row[] = [];
 let storedBytes = 0;
@@ -46,55 +53,8 @@ vi.mock("@/server/storage/objects", () => ({
 }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
-
-const FEEDBACK_ID = "feedback_1";
-const REVIEWER_ID = "reviewer_1";
-const LINK_GENERATION = "generation_1";
 
 let stored: Row | null = null;
-
-function storedFeedback(overrides: Row = {}): Row {
-  return {
-    id: FEEDBACK_ID,
-    videoId: null,
-    origin: "widget",
-    status: "in_progress",
-    description: "The button is hidden on mobile.",
-    pageUrl: "https://client.example/pricing",
-    screenshot: null,
-    attachments: [],
-    comments: [],
-    reviewerId: REVIEWER_ID,
-    reviewer: {
-      id: REVIEWER_ID,
-      isActive: true,
-      linkGeneration: LINK_GENERATION,
-      email: null,
-      pendingEmail: null,
-      emailConfirmedAt: null,
-      stoppedEmailFingerprints: [],
-    },
-    project: {
-      organizationId: "organization_1",
-      domain: "client.example",
-      notifyReviewerOnReply: true,
-      notifyReviewerOnResolved: false,
-      organization: { name: "Acme Studio" },
-    },
-    ...overrides,
-  };
-}
-
-function validSecret(overrides: Partial<Record<string, string>> = {}) {
-  return signFeedbackLink({
-    feedbackId: FEEDBACK_ID,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-    ...overrides,
-  });
-}
 
 const brief = {
   filename: "brief.pdf",
@@ -114,10 +74,6 @@ function reserve(body: unknown = brief, { secret = validSecret() } = {}) {
     ),
     { params: Promise.resolve({ feedbackId: FEEDBACK_ID, secret }) },
   );
-}
-
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
 }
 
 beforeEach(() => {

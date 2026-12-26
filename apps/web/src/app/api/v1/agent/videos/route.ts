@@ -2,20 +2,18 @@ import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { agentError } from "../_helpers/agent-error";
-import { isAuthFailure } from "../_helpers/is-auth-failure";
 import { ListVideosQuerySchema } from "../_services/agent.schema";
 import { requireAgentAuth } from "../_services/require-agent-auth";
 import { listVideos } from "./_services/list-videos";
 import { withApiV1Deprecation } from "../_helpers/with-api-v1-deprecation";
 
 async function listVideosV1(req: NextRequest) {
-  const auth = await requireAgentAuth(
+  const agentToken = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
     "read",
   );
-  if (isAuthFailure(auth)) return auth;
-  const agentToken = auth;
+  if (agentToken instanceof NextResponse) return agentToken;
 
   const parsed = ListVideosQuerySchema.safeParse({
     project: req.nextUrl.searchParams.get("project") ?? undefined,

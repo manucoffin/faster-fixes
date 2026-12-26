@@ -1,9 +1,3 @@
-/**
- * The agent API's HTTP boundary (ADR 0012, migration step 4): agent auth,
- * parsing, transport codes and the `DomainError` mapping live here, so the
- * `_services/` function below stays transport-agnostic.
- */
-
 import {
   toLegacyFeedbackDescription,
   toLegacyFeedbackStatus,
@@ -14,7 +8,6 @@ import { domainErrorResponse } from "@/server/errors/http-response";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { agentError } from "../../_helpers/agent-error";
-import { isAuthFailure } from "../../_helpers/is-auth-failure";
 import {
   FeedbackIdSchema,
   GetFeedbackQuerySchema,
@@ -25,13 +18,12 @@ import { withApiV1Deprecation } from "../../_helpers/with-api-v1-deprecation";
 type RouteContext = { params: Promise<{ id: string }> };
 
 async function getFeedbackV1(req: NextRequest, context: RouteContext) {
-  const auth = await requireAgentAuth(
+  const agentToken = await requireAgentAuth(
     req.headers.get("authorization"),
     "feedbacks:read",
     "read",
   );
-  if (isAuthFailure(auth)) return auth;
-  const agentToken = auth;
+  if (agentToken instanceof NextResponse) return agentToken;
 
   const { id } = await context.params;
   const idParsed = FeedbackIdSchema.safeParse(id);

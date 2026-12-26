@@ -1,8 +1,6 @@
 /**
- * Characterization tests: they pin what GitHub observes today (status, JSON
- * body, headers) on every row of the webhook failure policy, so the move to a
- * `handle-` orchestration service can be proven byte-compatible. They assert on
- * responses only, never on how the handler reaches them.
+ * Contract tests: what GitHub observes (status, JSON body, headers) on every row
+ * of the webhook failure policy.
  *
  * A test here that has to change is a broken contract, not a test to update: a
  * newly rejected delivery starts a retry storm on GitHub's side.

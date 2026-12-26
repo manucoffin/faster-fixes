@@ -13,78 +13,51 @@ type RateLimitConfig = {
 const RATE_LIMITS = {
   // An abuse backstop shared by every Reviewer of a Project; the plan's
   // Feedback limit is the real ceiling. Sized for a live review session.
-  submit: { max: 500, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  read: { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  submit: { max: 500, windowMs: 3_600_000 },
+  read: { max: 1000, windowMs: 3_600_000 },
   // The counters of an Open origin, charged by visitors and browser-held
   // tokens instead of `submit` and `read`, so spam never blocks invited
   // Reviewers. The same values on every Plan and every instance. The
   // `:address` counters are keyed by a fingerprint of the caller's address and
   // the Project, never the address itself.
-  "open:submit:address": {
-    max: 60,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
-  "open:create:address": {
-    max: 10,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
-  "open:submit": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  "open:create": { max: 100, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  "open:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "open:submit:address": { max: 60, windowMs: 3_600_000 },
+  "open:create:address": { max: 10, windowMs: 3_600_000 },
+  "open:submit": { max: 100, windowMs: 3_600_000 },
+  "open:create": { max: 100, windowMs: 3_600_000 },
+  "open:read": { max: 1000, windowMs: 3_600_000 },
   // Per Feedback, on every instance: a leaked Feedback link cannot be
   // hammered, whatever the caller's address.
-  "feedback-page:read": {
-    max: 1000,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
-  "feedback-page:submit": {
-    max: 60,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
+  "feedback-page:read": { max: 1000, windowMs: 3_600_000 },
+  "feedback-page:submit": { max: 60, windowMs: 3_600_000 },
   // The Attachments a Reviewer uploads from the Feedback page, per Feedback:
   // a leaked Feedback link cannot fill the Organization's Attachment storage.
-  "feedback-page:upload": {
-    max: 30,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
+  "feedback-page:upload": { max: 30, windowMs: 3_600_000 },
   // The confirmation emails a Reviewer asks for from the "Replies by email"
   // card, per Reviewer and not per Feedback, so the many Feedback links of one
   // Reviewer do not multiply it. On every instance.
-  "reviewer-email-confirmation": {
-    max: 10,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
+  "reviewer-email-confirmation": { max: 10, windowMs: 3_600_000 },
   // The confirmation emails of every Reviewer of a Project together, on every
   // instance and not configurable: on an Open origin or a Share link anyone
   // becomes a Reviewer, so the per-Reviewer counter alone bounds nothing.
-  "reviewer-email-confirmation:project": {
-    max: 100,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
+  "reviewer-email-confirmation:project": { max: 100, windowMs: 3_600_000 },
   // Per Stop link, on every instance: opening its page and confirming both
   // count, so a leaked link cannot be hammered.
-  "stop-link": { max: 10, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "stop-link": { max: 10, windowMs: 3_600_000 },
   // The request budget of an Organization, shared by API v1 and v2. Its
   // ceilings are plan-tiered (see API_REQUEST_BUDGETS); the `max` here is only
   // a fallback and is overridden per request via `overrideMax`.
-  "api:read": { max: 1000, windowMs: 3_600_000 } satisfies RateLimitConfig,
-  "api:write": { max: 300, windowMs: 3_600_000 } satisfies RateLimitConfig,
+  "api:read": { max: 1000, windowMs: 3_600_000 },
+  "api:write": { max: 300, windowMs: 3_600_000 },
   // The Invite email ceiling of an Organization, a fixed 24-hour window. Its
   // ceilings are plan-tiered (see INVITE_EMAIL_CEILINGS); the `max` here is
   // only a fallback overridden per request via `overrideMax`.
-  "invite-email": {
-    max: 20,
-    windowMs: 86_400_000,
-  } satisfies RateLimitConfig,
-  trpc: { max: 300, windowMs: 60_000 } satisfies RateLimitConfig,
+  "invite-email": { max: 20, windowMs: 86_400_000 },
+  trpc: { max: 300, windowMs: 60_000 },
   // Public Testimonial request procedures, keyed by the request token. A User
   // needs a handful of calls; the ceiling only stops a leaked token being
   // hammered.
-  "testimonial-token": {
-    max: 30,
-    windowMs: 3_600_000,
-  } satisfies RateLimitConfig,
-} as const;
+  "testimonial-token": { max: 30, windowMs: 3_600_000 },
+} as const satisfies Record<string, RateLimitConfig>;
 
 export type RateLimitAction = keyof typeof RATE_LIMITS;
 

@@ -12,15 +12,15 @@ import {
 import { emailTailwindConfig } from "./tailwind.config";
 
 type UserFeedbackProps = {
-  senderName?: string;
-  senderEmail?: string;
-  message?: string;
+  senderName: string;
+  senderEmail: string;
+  message: string;
 };
 
 export function UserFeedback({
-  senderName = "A user",
-  senderEmail = "user@example.com",
-  message = "This is a sample feedback message.",
+  senderName,
+  senderEmail,
+  message,
 }: UserFeedbackProps) {
   return (
     <Html lang="en" dir="ltr">

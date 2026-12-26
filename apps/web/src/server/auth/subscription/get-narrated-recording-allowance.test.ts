@@ -1,5 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerCloudClock } from "@/utils/environment/cloud-clock-test-doubles";
+import { describe, expect, it, vi } from "vitest";
 import { getNarratedRecordingAllowance } from "./get-narrated-recording-allowance";
+import {
+  narratedUsageTables,
+  type SubscriptionRow,
+  type UsageRow,
+} from "./narrated-usage-test-doubles";
 
 type FakeDb = Parameters<typeof getNarratedRecordingAllowance>[1];
 
@@ -7,20 +13,6 @@ type FeedbackRow = {
   organizationId: string;
   recordingForm: string | null;
   recordingId: string | null;
-};
-
-type SubscriptionRow = {
-  plan: string;
-  status: string;
-  periodStart?: Date | null;
-  periodEnd?: Date | null;
-  createdAt?: Date;
-};
-
-type UsageRow = { organizationId: string; createdAt: Date };
-
-type UsageQuery = {
-  where: { organizationId: string; createdAt: { gte: Date } };
 };
 
 type FeedbackQuery = {
@@ -41,27 +33,7 @@ function fakeDb({
   usages?: UsageRow[];
 }) {
   return {
-    subscription: {
-      findFirst: vi.fn().mockResolvedValue(
-        subscription && {
-          periodStart: PERIOD_START,
-          periodEnd: null,
-          createdAt: PERIOD_START,
-          ...subscription,
-        },
-      ),
-    },
-    narratedRecordingUsage: {
-      count: vi.fn(({ where }: UsageQuery) =>
-        Promise.resolve(
-          usages.filter(
-            (usage) =>
-              usage.organizationId === where.organizationId &&
-              usage.createdAt >= where.createdAt.gte,
-          ).length,
-        ),
-      ),
-    },
+    ...narratedUsageTables(PERIOD_START, subscription, usages),
     feedback: {
       count: vi.fn(({ where }: FeedbackQuery) =>
         Promise.resolve(
@@ -103,15 +75,7 @@ function usedThisMonth(count: number, organizationId = "org_1"): UsageRow[] {
 }
 
 describe("getNarratedRecordingAllowance", () => {
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_IS_CLOUD", "true");
-    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.useRealTimers();
-  });
+  registerCloudClock(NOW);
 
   describe("free Plan", () => {
     it("allows one more under five, with a one-minute maximum", async () => {

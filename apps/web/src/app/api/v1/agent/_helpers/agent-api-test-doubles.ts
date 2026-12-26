@@ -6,6 +6,7 @@
  * Test-only module: nothing under `src/` imports it at runtime.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
@@ -115,6 +116,52 @@ export const videoRow = {
   createdAt: new Date("2026-11-04T09:00:00.000Z"),
 };
 
+/** A Feedback on a page, triaged. */
+export const feedbackRow = {
+  id: "feedback_1",
+  status: "new",
+  description: "The submit button does nothing",
+  videoId: null,
+  pageUrl: "https://client.test/checkout",
+  startMs: null,
+  endMs: null,
+  frameX: null,
+  frameY: null,
+  frameWidth: null,
+  frameHeight: null,
+  selector: "#submit",
+  clickX: 12,
+  clickY: 34,
+  viewportWidth: 1280,
+  viewportHeight: 800,
+  browserName: "Chrome",
+  browserVersion: "120",
+  os: "macOS",
+  screenshot: { key: "shot.png", provider: "s3", bucket: "assets" },
+  metadata: { source: "bugherd" },
+  diagnosticTrail: null,
+  customMetadata: { userId: "user_42", beta: true },
+  reviewer: { name: "Dana" },
+  // Assigned: the v1 answer carries no triage field.
+  assigneeId: "member_2",
+  assignee: {
+    id: "member_2",
+    user: { name: "Alex Martin", email: "alex@example.test" },
+  },
+  // Urgent: the v1 answer carries no Priority either.
+  priority: 4,
+  // Nor a due date.
+  dueDate: new Date("2026-12-11T00:00:00.000Z"),
+  // Nor its Labels.
+  labels: [{ label: { id: "label_1", name: "Bug" } }],
+  createdAt: new Date("2026-01-02T03:04:05.000Z"),
+  recordingId: null,
+  recordingDurationMs: null,
+  recordingFormatVersion: null,
+  recordingSteps: null,
+  recordingStepsVersion: null,
+};
+
 /** A Feedback on `videoRow`: an instant with a point, page fields empty. */
 export const videoFeedbackRow = {
   id: "feedback_video_1",
@@ -190,23 +237,13 @@ export function resetAgentApiDoubles() {
   vi.spyOn(console, "info").mockImplementation(() => {});
 }
 
-/** The rate limit counter, as `checkRateLimit`'s raw upsert returns it. */
-function rateLimitRow(count: number, windowStartOffsetMs: number) {
-  return [
-    {
-      count,
-      lastRequest: BigInt(Date.now() - windowStartOffsetMs),
-    },
-  ];
-}
-
 export function allowRateLimit() {
   agentApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(1, 0));
 }
 
 /** Pushes the counter past any plan ceiling, 30 minutes into the window. */
 export function blockRateLimit() {
-  agentApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000, 1_800_000));
+  agentApiPrisma.$queryRaw.mockResolvedValue(rateLimitRow(100_000));
 }
 
 type AgentRequestInit = {

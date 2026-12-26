@@ -564,7 +564,6 @@ describe("GET /api/v1/review/:secret", () => {
 
 describe("GET /api/v1/review/:secret, the Replies by email card", () => {
   beforeEach(() => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
     resetReviewApiDoubles();
   });
 

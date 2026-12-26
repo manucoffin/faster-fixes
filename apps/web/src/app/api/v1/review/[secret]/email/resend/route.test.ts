@@ -15,6 +15,7 @@ import {
   reviewRequest,
   reviewRouteParams,
   reviewUrl,
+  storedReviewer,
 } from "../../../_helpers/review-api-test-doubles";
 
 vi.mock("@workspace/db", async () => {
@@ -43,10 +44,6 @@ function sendAgain(reviewerSecret?: string | null) {
     }),
     reviewRouteParams(),
   );
-}
-
-function storedReviewer() {
-  return reviewApiTables.reviewers.find((row) => row.id === REVIEWER_ID);
 }
 
 describe("POST /api/v1/review/:secret/email/resend", () => {

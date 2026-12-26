@@ -6,8 +6,19 @@
  * one would throw.
  */
 
+import { rateLimitRow } from "@/server/rate-limit/rate-limit-test-doubles";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  chargedKeys,
+  LINK_GENERATION,
+  PROJECT_ID,
+  resetFeedbackLinkDoubles,
+  REVIEWER_ID,
+  storedReviewer,
+  type Row,
+  validSecret,
+} from "../../../_helpers/feedback-link-test-doubles";
 
 const prismaDouble = {
   feedback: { findUnique: vi.fn() },
@@ -21,54 +32,17 @@ vi.mock("@workspace/db", () => ({ prisma: prismaDouble }));
 vi.mock("@/server/inngest", () => ({ inngest: inngestDouble }));
 
 const { POST } = await import("./route");
-const { signFeedbackLink } =
-  await import("@/app/_domains/feedback/_helpers/feedback-link");
 
-const REVIEWER_ID = "reviewer_1";
-const PROJECT_ID = "project_1";
 const REVIEWER_COUNTER = `v1:reviewer-email-confirmation:${REVIEWER_ID}`;
 const PROJECT_COUNTER = `v1:reviewer-email-confirmation:project:${PROJECT_ID}`;
-const LINK_GENERATION = "generation_1";
-
-type Row = Record<string, unknown>;
 
 let reviewer: Row;
-
-function storedFeedback(id: string): Row {
-  return {
-    id,
-    projectId: PROJECT_ID,
-    videoId: null,
-    origin: "widget",
-    status: "new",
-    description: "The button is hidden on mobile.",
-    pageUrl: "https://client.example/pricing",
-    screenshot: null,
-    attachments: [],
-    reviewer,
-    project: {
-      domain: "client.example",
-      notifyReviewerOnReply: true,
-      notifyReviewerOnResolved: false,
-      organization: { name: "Acme Studio" },
-    },
-    comments: [],
-  };
-}
-
-function secretFor(feedbackId: string) {
-  return signFeedbackLink({
-    feedbackId,
-    reviewerId: REVIEWER_ID,
-    linkGeneration: LINK_GENERATION,
-  });
-}
 
 function askForLink(
   body: unknown,
   {
     feedbackId = "feedback_1",
-    secret = secretFor(feedbackId),
+    secret = validSecret({ feedbackId }),
   }: { feedbackId?: string; secret?: string } = {},
 ) {
   return POST(
@@ -84,46 +58,13 @@ function askForLink(
   );
 }
 
-function rateLimitRow(count: number) {
-  return [{ count, lastRequest: BigInt(Date.now() - 1_800_000) }];
-}
-
 /** The count each limiter row reaches on its next charge; 1 by default. */
 let nextCounts: Record<string, number>;
 
-/** The limiter rows the route charged, by key. */
-function chargedKeys() {
-  return prismaDouble.$queryRaw.mock.calls.map(
-    (call: unknown[]) => call[2] as string,
-  );
-}
-
 beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_SECRET", "test-auth-secret");
-  reviewer = {
-    id: REVIEWER_ID,
-    isActive: true,
-    linkGeneration: LINK_GENERATION,
-    token: "token_hash",
-    invitedAt: null,
-    email: null,
-    pendingEmail: null,
-    pendingEmailRequestedAt: null,
-    emailConfirmedAt: null,
-    stoppedEmailFingerprints: [],
-  };
-  prismaDouble.feedback.findUnique.mockImplementation(
-    async ({ where, select }: { where: Row; select: Row }) => {
-      const row = storedFeedback(where.id as string);
-      return Object.fromEntries(
-        Object.keys(select).map((key) => [key, row[key]]),
-      );
-    },
-  );
-  prismaDouble.reviewer.findUnique.mockImplementation(async () => reviewer);
-  prismaDouble.reviewer.update.mockImplementation(
-    async ({ data }: { data: Row }) => Object.assign(reviewer, data),
-  );
+  reviewer = storedReviewer();
+  resetFeedbackLinkDoubles(prismaDouble, reviewer);
   nextCounts = {};
   prismaDouble.$queryRaw.mockImplementation(async (...call: unknown[]) =>
     rateLimitRow(nextCounts[call[2] as string] ?? 1),
@@ -179,7 +120,7 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
       { feedbackId: "feedback_2" },
     );
 
-    expect(chargedKeys()).toEqual([
+    expect(chargedKeys(prismaDouble.$queryRaw)).toEqual([
       REVIEWER_COUNTER,
       PROJECT_COUNTER,
       REVIEWER_COUNTER,
@@ -204,7 +145,7 @@ describe("POST /api/v1/feedback-link/:feedbackId/:secret/email", () => {
 
     await askForLink({ email: "jane@client.example" });
 
-    expect(chargedKeys()).toEqual([REVIEWER_COUNTER]);
+    expect(chargedKeys(prismaDouble.$queryRaw)).toEqual([REVIEWER_COUNTER]);
   });
 
   it("refuses the hundred and first request of the hour for the Project in the rate-limit shape and stores nothing", async () => {

@@ -27,8 +27,7 @@ export type StorageBackend = {
   ): Promise<{
     errors: { key: string; code: string; message: string }[];
   }>;
-  // With `download`, the read answers as a download under that file name and
-  // with that content type; without it, the read behaves as it always has.
+  // `download` makes the read a download, with that file name and content type.
   getSignedUrl(
     object: StorageObject,
     expiresIn: number,

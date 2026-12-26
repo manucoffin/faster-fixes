@@ -19,8 +19,6 @@ type RouteParams = {
   params: Promise<{ feedbackId: string; secret: string }>;
 };
 
-// POST /api/v1/feedback-link/:feedbackId/:secret/email/cancel — drop the
-// address awaiting confirmation
 export async function POST(_req: NextRequest, { params }: RouteParams) {
   const { feedbackId, secret } = await params;
 

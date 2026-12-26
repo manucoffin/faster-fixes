@@ -8,7 +8,6 @@ import { prisma } from "@workspace/db";
 import { customSession } from "better-auth/plugins";
 
 export const customSessionPlugin = customSession(async ({ user, session }) => {
-  // Get the current session record from the database to access impersonatedBy
   const currentSessionRecord = await prisma.session.findUnique({
     where: {
       id: session.id,
