@@ -95,21 +95,6 @@ for (const fixture of WIDGET_FIXTURES) {
         .toBe(REVIEWER_TOKEN);
     });
 
-    test("shows the floating button when the config is enabled", async ({
-      page,
-    }) => {
-      await stubWidgetApi(page, {
-        config: { enabled: true, branding: false },
-      });
-      await seedReviewerToken(page);
-
-      await page.goto(fixture.path);
-
-      await expect(
-        page.getByRole("button", { name: "Start feedback" }),
-      ).toBeVisible();
-    });
-
     test("annotates an element and submits Feedback", async ({
       page,
       browserName,

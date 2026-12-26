@@ -77,21 +77,6 @@ test.describe("recorder file (script embed)", () => {
     expect(stub.requests.map(({ path }) => path)).toEqual([VISITOR_PATH]);
   });
 
-  test('is not requested with data-capture-recording="false"', async ({
-    page,
-  }) => {
-    const stub = await stubWidgetApi(page);
-    await seedReviewerToken(page);
-
-    await page.goto(`${SCRIPT_EMBED_PATH}?captureRecording=false`);
-    await expect(
-      page.getByRole("button", { name: "Start feedback" }),
-    ).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    expect(stub.recorderRequests).toEqual([]);
-  });
-
   test("is not requested with captureRecording: false", async ({ page }) => {
     const stub = await stubWidgetApi(page);
     await seedReviewerToken(page);

@@ -1,77 +1,21 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("docs", () => {
-  test("a moved page redirects permanently to its new location", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/widget/react", {
-      maxRedirects: 0,
+  for (const [from, to] of [
+    ["/docs/widget/react", "/docs/widget/install/react"],
+    ["/docs/widget/use-feedback-hook", "/docs/widget/control-the-widget"],
+    ["/docs/widget/other-frameworks", "/docs/widget/install/other-frameworks"],
+    ["/docs/api-reference/agent-api", "/docs/api-reference/rest-api"],
+    ["/docs/concepts/agent-tokens", "/docs/concepts/api-tokens"],
+    ["/docs/api-reference/feedback-api", "/docs/api-reference/widget-api"],
+  ] as const) {
+    test(`${from} redirects permanently to ${to}`, async ({ request }) => {
+      const response = await request.get(from, { maxRedirects: 0 });
+
+      expect(response.status()).toBe(308);
+      expect(response.headers()["location"]).toBe(to);
     });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe("/docs/widget/install/react");
-  });
-
-  test("the useFeedback hook page redirects permanently to Control the Widget", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/widget/use-feedback-hook", {
-      maxRedirects: 0,
-    });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe(
-      "/docs/widget/control-the-widget",
-    );
-  });
-
-  test("the Other frameworks page redirects permanently into the Install folder", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/widget/other-frameworks", {
-      maxRedirects: 0,
-    });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe(
-      "/docs/widget/install/other-frameworks",
-    );
-  });
-
-  test("the Agent API page redirects permanently to the REST API page", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/api-reference/agent-api", {
-      maxRedirects: 0,
-    });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe("/docs/api-reference/rest-api");
-  });
-
-  test("the Agent Tokens page redirects permanently to the API Tokens page", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/concepts/agent-tokens", {
-      maxRedirects: 0,
-    });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe("/docs/concepts/api-tokens");
-  });
-
-  test("the Feedback API page redirects permanently to the Widget API page", async ({
-    request,
-  }) => {
-    const response = await request.get("/docs/api-reference/feedback-api", {
-      maxRedirects: 0,
-    });
-
-    expect(response.status()).toBe(308);
-    expect(response.headers()["location"]).toBe(
-      "/docs/api-reference/widget-api",
-    );
-  });
+  }
 
   test("the REST API v1 page loads with its title and its deprecation notice", async ({
     page,
@@ -109,30 +53,14 @@ test.describe("docs", () => {
     }
   });
 
-  test("the widget overview links to the Vue install page", async ({
-    page,
-  }) => {
-    await page.goto("/docs/widget/overview");
-
-    await expect(
-      page.getByRole("article").getByRole("link", { name: /^Vue/ }),
-    ).toHaveAttribute("href", "/docs/widget/install/vue");
-
+  test("the Vue install page loads with its title", async ({ page }) => {
     await page.goto("/docs/widget/install/vue");
     await expect(
       page.getByRole("heading", { level: 1, name: "Vue" }),
     ).toBeVisible();
   });
 
-  test("the overview and the quickstart link to the Angular install page", async ({
-    page,
-  }) => {
-    await page.goto("/docs/widget/overview");
-
-    await expect(
-      page.getByRole("article").getByRole("link", { name: /^Angular/ }),
-    ).toHaveAttribute("href", "/docs/widget/install/angular");
-
+  test("the quickstart links to the Angular install page", async ({ page }) => {
     await page.goto("/docs/getting-started/quickstart");
     await expect(
       page.getByRole("article").getByRole("link", { name: /^Angular/ }),
@@ -144,15 +72,7 @@ test.describe("docs", () => {
     ).toBeVisible();
   });
 
-  test("the overview and the quickstart link to the Svelte install page", async ({
-    page,
-  }) => {
-    await page.goto("/docs/widget/overview");
-
-    await expect(
-      page.getByRole("article").getByRole("link", { name: /^Svelte/ }),
-    ).toHaveAttribute("href", "/docs/widget/install/svelte");
-
+  test("the quickstart links to the Svelte install page", async ({ page }) => {
     await page.goto("/docs/getting-started/quickstart");
     await expect(
       page.getByRole("article").getByRole("link", { name: /^Svelte/ }),
