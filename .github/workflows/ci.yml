@@ -126,9 +126,14 @@ jobs:
 
       - run: pnpm test
 
-  e2e:
-    name: Widget end to end
+  e2e-shard:
+    name: Widget end to end (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    strategy:
+      # Every shard reports, so one push shows all the failing tests.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -151,13 +156,27 @@ jobs:
 
       # Starts `next dev` itself with placeholder env values; the widget API is stubbed in
       # the browser, so no database or secret is needed.
-      - run: pnpm --filter web test:e2e
+      - run: pnpm --filter web test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 7
+
+  # The check the branch rules require, under the name they know.
+  e2e:
+    name: Widget end to end
+    needs: e2e-shard
+    # A failed shard would otherwise skip this job, and GitHub counts a skipped
+    # required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard to pass
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: test "$RESULT" = "success"
