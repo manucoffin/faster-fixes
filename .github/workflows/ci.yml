@@ -172,6 +172,11 @@ jobs:
       # Starts `next dev` itself with placeholder env values; the widget API is stubbed in
       # the browser, so no database or secret is needed.
       - run: pnpm --filter web test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          # How many tests each shard takes, in run order, for shards of equal duration: an
+          # equal count leaves the narrated and Firefox shards twice as long as the others.
+          # Read by Playwright but undocumented; without it the shards are only less even.
+          PWTEST_SHARD_WEIGHTS: "105:151:89:35:61:47:56:126"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
