@@ -93,9 +93,14 @@ jobs:
       # where an unformatted file stops a pull request.
       - run: pnpm format:check
 
-  web:
-    name: Web app
+  web-check:
+    name: Web app (${{ matrix.check }})
     runs-on: ubuntu-latest
+    strategy:
+      # Every check reports, so one push shows all the failures.
+      fail-fast: false
+      matrix:
+        check: [typecheck, lint, test]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -117,14 +122,24 @@ jobs:
 
       - run: pnpm --filter web exec next typegen
 
-      # The required checks of AGENTS.md, in the order the commit hook runs them.
-      # Every local/ convention rule is at error in plain lint (ADR-0015), so this job is
-      # where a convention violation stops a pull request.
-      - run: pnpm typecheck
+      # The required checks of AGENTS.md, one per job.
+      # Every local/ convention rule is at error in plain lint (ADR-0015), so the lint job
+      # is where a convention violation stops a pull request.
+      - run: pnpm ${{ matrix.check }}
 
-      - run: pnpm lint
-
-      - run: pnpm test
+  # The check the branch rules require, under the name they know.
+  web:
+    name: Web app
+    needs: web-check
+    # A failed check would otherwise skip this job, and GitHub counts a skipped
+    # required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every check to pass
+        env:
+          RESULT: ${{ needs.web-check.result }}
+        run: test "$RESULT" = "success"
 
   e2e-shard:
     name: Widget end to end (${{ matrix.shard }}/${{ strategy.job-total }})
