@@ -623,9 +623,14 @@ for (const fixture of WIDGET_FIXTURES) {
       });
       await seedReviewerToken(page);
       await page.goto(fixture.path);
-      // Room to scroll, so the area can be seen following its container.
+      // Room to scroll, so the area can be seen following its container. The
+      // app layout scrolls smoothly: when Playwright scrolls a Pin into view to
+      // click it, the page would still be moving and the click would miss it.
       await page.addStyleTag({
-        content: "body { padding-bottom: 200vh !important; }",
+        content: `
+          html { scroll-behavior: auto !important; }
+          body { padding-bottom: 200vh !important; }
+        `,
       });
 
       const area = page.locator('[part~="pin-area"]');
