@@ -73,18 +73,23 @@ function keepNarratedUploadRequests(page: Page) {
   }, NARRATED_RECORDING_PATH);
 }
 
+// The card shows the send before the request opens: the take's store is
+// written in between. Reporting waits for the request rather than being lost.
 function reportUploadProgress(page: Page, fraction: number) {
-  return page.evaluate((loaded) => {
+  return page.waitForFunction((loaded) => {
     const { narratedUploads } = window as unknown as {
       narratedUploads: XMLHttpRequest[];
     };
-    narratedUploads.at(-1)?.upload.dispatchEvent(
+    const request = narratedUploads.at(-1);
+    if (!request) return false;
+    request.upload.dispatchEvent(
       new ProgressEvent("progress", {
         lengthComputable: true,
         loaded,
         total: 100,
       }),
     );
+    return true;
   }, fraction * 100);
 }
 

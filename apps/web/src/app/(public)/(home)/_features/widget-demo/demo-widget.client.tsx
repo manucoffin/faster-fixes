@@ -14,6 +14,8 @@ export function DemoWidget() {
       reviewerToken: DEMO_REVIEWER_TOKEN,
       config: { enabled: true, branding: false },
       position: "bottom-right",
+      // The demo stores no Screenshot, and capturing this long page would block it for seconds.
+      captureScreenshot: false,
     });
     return () => widget.destroy();
   }, []);
