@@ -82,9 +82,7 @@ export function BillingDetailsCard({
         );
       }
 
-      const priceValue = (price.unit_amount ?? 0) / 100;
-      const priceHT = priceValue.toFixed(2);
-      const priceTTC = (priceValue * 1.2).toFixed(2);
+      const formattedPrice = ((price.unit_amount ?? 0) / 100).toFixed(2);
       const billingLabel =
         billingPeriod === "annual" ? "Annual price" : "Monthly price";
 
@@ -98,14 +96,7 @@ export function BillingDetailsCard({
                 {billingLabel}
               </span>
               <span className="text-sm font-medium">
-                {priceHT} {price.currency.toUpperCase()}
-              </span>
-            </div>
-
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">VAT (20%)</span>
-              <span className="text-sm font-medium">
-                {(priceValue * 0.2).toFixed(2)} {price.currency.toUpperCase()}
+                {formattedPrice} {price.currency.toUpperCase()}
               </span>
             </div>
 
@@ -115,19 +106,19 @@ export function BillingDetailsCard({
                   Free trial
                 </span>
                 <span className="text-sm font-medium">
-                  -{priceTTC} {price.currency.toUpperCase()}
+                  -{formattedPrice} {price.currency.toUpperCase()}
                 </span>
               </div>
             )}
           </div>
 
           <div className="mt-auto flex justify-between border-t p-4">
-            <span className="font-medium">Total incl. tax</span>
+            <span className="font-medium">Total</span>
             <span className="font-semibold">
               {subscriptionStatus === SubscriptionStatus.Trialing ? (
                 <span className="">0 {price.currency.toUpperCase()}</span>
               ) : (
-                `${priceTTC} ${price.currency.toUpperCase()}`
+                `${formattedPrice} ${price.currency.toUpperCase()}`
               )}
             </span>
           </div>

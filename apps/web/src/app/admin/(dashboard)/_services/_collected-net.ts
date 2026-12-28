@@ -21,9 +21,10 @@ const STRIPE_FEE_TYPES = new Set<Stripe.BalanceTransaction.Type>([
 
 export type VatShareResolver = (paymentIntentId: string) => Promise<number>;
 
-// Share of a payment that is VAT, read from the Invoice it paid. The default
-// tax rate is exclusive, so the collected amount includes the tax on top of
-// the price. A payment without an Invoice carries no VAT we know of.
+// Share of a payment that is VAT, read from the Invoice it paid. Invoices
+// issued while an exclusive tax rate applied carry the tax on top of the
+// price; later ones carry none. A payment without an Invoice carries no VAT
+// we know of.
 export function createVatShareResolver(stripe: Stripe): VatShareResolver {
   const cache = new Map<string, Promise<number>>();
   return (paymentIntentId) => {

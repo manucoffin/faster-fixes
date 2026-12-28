@@ -26,7 +26,6 @@
         "PRO_YEARLY_PRICE_ID",
         "AGENCY_MONTHLY_PRICE_ID",
         "AGENCY_YEARLY_PRICE_ID",
-        "STRIPE_DEFAULT_TAX_RATE_ID",
 
         "MAILER_PROVIDER",
         "EMAIL_FROM",
