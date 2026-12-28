@@ -83,19 +83,19 @@
   },
   "dependencies": {
     "@fasterfixes/core": "workspace:*",
-    "@floating-ui/dom": "^1.7.4",
-    "@rrweb/record": "^2.2.2",
-    "modern-screenshot": "^4.6.8"
+    "@floating-ui/dom": "^1.8.1",
+    "@rrweb/record": "^2.4.2",
+    "modern-screenshot": "^4.7.0"
   },
   "devDependencies": {
-    "@rrweb/types": "^2.2.2",
+    "@rrweb/types": "^2.4.2",
     "@types/mdast": "^4.0.4",
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "eslint": "^9.39.5",
-    "fake-indexeddb": "^6.2.8",
-    "mdast-util-from-markdown": "^2.0.2",
-    "tsdown": "^0.21.4",
+    "fake-indexeddb": "^6.2.9",
+    "mdast-util-from-markdown": "^2.1.0",
+    "tsdown": "^0.23.12",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
