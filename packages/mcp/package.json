@@ -65,7 +65,7 @@
     "@modelcontextprotocol/server": "^2.5.0"
   },
   "devDependencies": {
-    "@types/node": "^25.0.9",
+    "@types/node": "^26.6.12",
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "eslint": "^9.39.5",
