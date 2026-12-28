@@ -36,9 +36,9 @@ function getMonthsPerPeriod(price: Stripe.Price): number {
   }
 }
 
-// The default tax rate is exclusive, so the unit amount already excludes VAT.
-// `unit_amount` is null for sub-cent prices, which only carry the decimal
-// field, and for tiered prices, which carry neither.
+// Any tax rate still on a Subscription is exclusive, so the unit amount
+// excludes VAT. `unit_amount` is null for sub-cent prices, which only carry
+// the decimal field, and for tiered prices, which carry neither.
 function getFlatUnitCents(price: Stripe.Price): number | null {
   if (price.billing_scheme !== "per_unit") return null;
   if (price.currency !== PRICE_CURRENCY) return null;

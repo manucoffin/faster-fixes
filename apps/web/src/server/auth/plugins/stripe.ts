@@ -2,7 +2,6 @@ import { SUBSCRIPTION_PLANS } from "@/server/auth/config/subscription-plans";
 import { authorizeBillingReference } from "@/server/auth/subscription/authorize-billing-reference";
 import { getStripeApi } from "@/server/stripe";
 import { isCloud } from "@/utils/environment/env";
-import { requireEnv } from "@/utils/environment/require-env";
 import { stripe } from "@better-auth/stripe";
 import { prisma } from "@workspace/db";
 
@@ -66,12 +65,6 @@ export const stripePlugin = isCloud()
           params: {
             allow_promotion_codes: true,
             subscription_data: {
-              default_tax_rates: [
-                requireEnv(
-                  "STRIPE_DEFAULT_TAX_RATE_ID",
-                  process.env.STRIPE_DEFAULT_TAX_RATE_ID,
-                ),
-              ],
               ...(plan.freeTrial?.days && {
                 trial_period_days: plan.freeTrial.days,
               }),
