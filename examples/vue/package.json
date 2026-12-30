@@ -10,16 +10,16 @@
   },
   "dependencies": {
     "@fasterfixes/vue": "workspace:*",
-    "vue": "^3.5.0",
-    "vue-router": "^5.3.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
-    "vue-tsc": "^3.3.11"
+    "vue-tsc": "^3.4.4"
   }
 }
