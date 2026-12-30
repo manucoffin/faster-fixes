@@ -40,7 +40,7 @@
 
 During the review phase of a web project, clients send feedback through WhatsApp messages, scattered screenshots, and vague descriptions with no link to the page. Developers then spend time deciphering what was meant, finding the right page, and turning it into something actionable.
 
-Faster Fixes replaces that workflow. Clients leave feedback directly on the website through a lightweight widget. The system captures the full context automatically: screenshot, a Recording of the moments leading up to the feedback, page URL, DOM selector, browser metadata, and React component tree when available. Developers consume that feedback from a dashboard or directly from their AI coding agent via MCP.
+Faster Fixes replaces that workflow. Clients leave feedback directly on the website through a lightweight widget. The system captures the full context automatically: screenshot, a Recording of the moments leading up to the feedback, page URL, DOM selector, browser metadata, console logs, network requests, and React component tree when available. Developers consume that feedback from a dashboard or directly from their AI coding agent via MCP.
 
 The goal is a short path from client comment to resolved fix:
 
@@ -104,37 +104,42 @@ In a Svelte or SvelteKit application, use the Svelte embed in the root component
 </script>
 ```
 
-Clients click anywhere on the page to leave feedback. The widget captures the screenshot, element selector, browser info, and the React component tree on React sites automatically, with no setup required from the client. See the [script embed](https://faster-fixes.com/docs/widget/install/script-embed), [React](https://faster-fixes.com/docs/widget/install/react), [Vue](https://faster-fixes.com/docs/widget/install/vue), [Angular](https://faster-fixes.com/docs/widget/install/angular) and [Svelte](https://faster-fixes.com/docs/widget/install/svelte) docs.
+Clients open your site through their review link, then click an element or drag over an area to leave feedback. They can also record the page while explaining the problem out loud. The widget captures the technical context automatically, with no account and no setup required from the client.
+
+See the [script embed](https://faster-fixes.com/docs/widget/install/script-embed), [React](https://faster-fixes.com/docs/widget/install/react), [Vue](https://faster-fixes.com/docs/widget/install/vue), [Angular](https://faster-fixes.com/docs/widget/install/angular) and [Svelte](https://faster-fixes.com/docs/widget/install/svelte) docs, or the snippets for [other frameworks](https://faster-fixes.com/docs/widget/install/other-frameworks).
 
 ### 2. Review feedback on the dashboard
 
-Open the Faster Fixes dashboard to see all feedback items organized by project and page. Each item includes the client's comment alongside the captured context. Copy any item as a structured markdown report, ready to paste into your AI coding agent.
+Each project has a Task board with its feedback sorted by status. Each item shows the client's comment alongside the captured context. Assign it, set a priority, labels and a due date, or reply to the client, who answers from the widget or a hosted page. Copy any item as a structured markdown report, ready to paste into your AI coding agent.
 
 ### 3. Or let your agent handle it via MCP
 
-Connect the Faster Fixes MCP server to your editor. Your AI coding agent can fetch new feedback, read the full context, locate the relevant code, fix the issue, and mark it as resolved — without leaving the terminal.
+Connect your AI coding agent to the Faster Fixes MCP server. It can fetch new feedback, read the full context, locate the relevant code, fix the issue, and mark it as resolved, without leaving the terminal.
 
 ```bash
-claude mcp add faster-fixes -s project \
-  --env FASTER_FIXES_TOKEN=ff_agent_xxx \
-  --env FASTER_FIXES_PROJECT=proj_xxx \
-  -- npx -y @fasterfixes/mcp
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp
 ```
 
-The MCP server works with Claude Code, Cursor, VS Code, Windsurf, Codex, and Zed.
+Then run `/mcp` in Claude Code to sign in. See [MCP Setup](#mcp-setup) for Cursor, VS Code, Windsurf, Codex, Gemini CLI and Zed.
 
 ## Features
 
-- **Visual feedback widget** — clients click on elements to leave feedback, no training needed
-- **Automatic context capture** — screenshot, page URL, DOM selector, component tree, browser info
+- **Visual feedback widget**: clients click an element or select an area to leave feedback, no training needed
+- **Automatic context capture**: screenshot, page URL, DOM selector, component tree, browser info, console logs, network requests
 - **Recording**: the page content and the client's interactions over the last minute before each feedback, never the values typed into fields
-- **Developer dashboard** — organized view of all feedback across projects
-- **Markdown export** — copy any feedback item as a structured bug report for AI agents
-- **MCP server** — AI coding agents fetch and resolve feedback programmatically
-- **Agent skill** — install as a skill for autonomous feedback-to-fix workflows
-- **GitHub integration** — automatically create issues from feedback items
-- **Team collaboration** — organizations, projects, and role-based access
-- **Review links** — share a link with clients so they can leave feedback without an account
+- **[Narrated Recording](https://faster-fixes.com/docs/widget/narrated-recording)**: clients show the problem while explaining it out loud, with an automatic transcript
+- **Video review**: upload a video and collect feedback on a moment, a time range or an area of the frame
+- **Developer dashboard**: a Task board per project, with assignees, priorities, labels and due dates
+- **[Conversation](https://faster-fixes.com/docs/concepts/conversation)**: reply to clients and keep internal notes under each feedback
+- **Markdown export**: copy any feedback item as a structured bug report for AI agents
+- **[MCP server](https://faster-fixes.com/docs/mcp/tools)**: AI coding agents fetch, triage, answer and resolve feedback
+- **[Agent skill](https://faster-fixes.com/docs/mcp/skill)**: install as a skill for autonomous feedback-to-fix workflows
+- **Issue tracker sync**: create issues from feedback in [GitHub](https://faster-fixes.com/docs/integrations/github), [Linear](https://faster-fixes.com/docs/integrations/linear), [Jira](https://faster-fixes.com/docs/integrations/jira) or [Trello](https://faster-fixes.com/docs/integrations/trello), with status synced both ways
+- **[Slack notifications](https://faster-fixes.com/docs/integrations/slack)**: post to a channel when feedback arrives or its status changes
+- **[REST API](https://faster-fixes.com/docs/api-reference/overview) and [webhooks](https://faster-fixes.com/docs/webhooks/overview)**: connect feedback to your own tools
+- **Team collaboration**: organizations, projects, and role-based access
+- **Review links**: share a link with clients so they can leave feedback without an account
+- **[Self-hosting](https://faster-fixes.com/docs/self-hosting)**: run the full stack on your own infrastructure
 
 ## Packages
 
@@ -148,53 +153,37 @@ This monorepo publishes seven npm packages:
 | [`@fasterfixes/angular`](https://www.npmjs.com/package/@fasterfixes/angular) | Angular embed of the widget       | `npm install @fasterfixes/angular`              |
 | [`@fasterfixes/svelte`](https://www.npmjs.com/package/@fasterfixes/svelte)   | Svelte embed of the widget        | `npm install @fasterfixes/svelte`               |
 | [`@fasterfixes/core`](https://www.npmjs.com/package/@fasterfixes/core)       | Framework-agnostic client library | `npm install @fasterfixes/core`                 |
-| [`@fasterfixes/mcp`](https://www.npmjs.com/package/@fasterfixes/mcp)         | MCP server for AI coding agents   | `npx -y @fasterfixes/mcp`                       |
+| [`@fasterfixes/mcp`](https://www.npmjs.com/package/@fasterfixes/mcp)         | Stdio bridge to the MCP server    | `npx -y @fasterfixes/mcp`                       |
 
 ## MCP Setup
 
-The MCP server exposes two tools: `list_feedbacks` and `update_feedback_status`. It connects to the Faster Fixes API using an organization-scoped API token.
+The MCP server is hosted, with nothing to install:
+
+```txt
+https://www.faster-fixes.com/api/mcp
+```
+
+Its tools cover feedback, comments, projects and reviewers. An agent sees only the [tools](https://faster-fixes.com/docs/mcp/tools) its permissions allow.
+
+### Sign in
+
+Claude Code, the Claude apps and VS Code sign in from your browser, with no secret to store.
 
 <details>
 <summary><strong>Claude Code</strong></summary>
 
-Add to your `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "faster-fixes": {
-      "command": "npx",
-      "args": ["-y", "@fasterfixes/mcp"],
-      "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
-        "FASTER_FIXES_PROJECT": "proj_your_project_id"
-      }
-    }
-  }
-}
+```bash
+claude mcp add --transport http faster-fixes https://www.faster-fixes.com/api/mcp
 ```
+
+Then run `/mcp`, choose `faster-fixes` and authenticate.
 
 </details>
 
 <details>
-<summary><strong>Cursor</strong></summary>
+<summary><strong>Claude apps</strong></summary>
 
-Add to `.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "faster-fixes": {
-      "command": "npx",
-      "args": ["-y", "@fasterfixes/mcp"],
-      "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
-        "FASTER_FIXES_PROJECT": "proj_your_project_id"
-      }
-    }
-  }
-}
-```
+Open **Settings**, then **Connectors**, and add a custom connector with the server's URL.
 
 </details>
 
@@ -207,12 +196,31 @@ Add to `.vscode/mcp.json`:
 {
   "servers": {
     "faster-fixes": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@fasterfixes/mcp"],
-      "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
-        "FASTER_FIXES_PROJECT": "proj_your_project_id"
+      "type": "http",
+      "url": "https://www.faster-fixes.com/api/mcp"
+    }
+  }
+}
+```
+
+</details>
+
+### Use an API token
+
+Other clients, autonomous agents and CI use an API token. An owner or admin creates it under [API keys](https://faster-fixes.com/developers/api-keys) on the dashboard. Set it as the `FASTER_FIXES_TOKEN` environment variable. See [API Tokens](https://faster-fixes.com/docs/concepts/api-tokens).
+
+<details>
+<summary><strong>Cursor</strong></summary>
+
+Add to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FASTER_FIXES_TOKEN}"
       }
     }
   }
@@ -230,11 +238,9 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 {
   "mcpServers": {
     "faster-fixes": {
-      "command": "npx",
-      "args": ["-y", "@fasterfixes/mcp"],
-      "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
-        "FASTER_FIXES_PROJECT": "proj_your_project_id"
+      "serverUrl": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:FASTER_FIXES_TOKEN}"
       }
     }
   }
@@ -250,30 +256,24 @@ Add to `.codex/config.toml`:
 
 ```toml
 [mcp_servers.faster-fixes]
-command = "npx"
-args = ["-y", "@fasterfixes/mcp"]
-
-[mcp_servers.faster-fixes.env]
-FASTER_FIXES_TOKEN = "ff_agent_your_token_here"
-FASTER_FIXES_PROJECT = "proj_your_project_id"
+url = "https://www.faster-fixes.com/api/mcp"
+bearer_token_env_var = "FASTER_FIXES_TOKEN"
 ```
 
 </details>
 
 <details>
-<summary><strong>Zed</strong></summary>
+<summary><strong>Gemini CLI</strong></summary>
 
-Add to `~/.config/zed/settings.json`:
+Add to `.gemini/settings.json`:
 
 ```json
 {
-  "context_servers": {
+  "mcpServers": {
     "faster-fixes": {
-      "command": "npx",
-      "args": ["-y", "@fasterfixes/mcp"],
-      "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
-        "FASTER_FIXES_PROJECT": "proj_your_project_id"
+      "httpUrl": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer $FASTER_FIXES_TOKEN"
       }
     }
   }
@@ -282,22 +282,72 @@ Add to `~/.config/zed/settings.json`:
 
 </details>
 
-Create an API token under API keys on the dashboard, and find your project ID in Project settings. See [API Tokens](https://faster-fixes.com/docs/concepts/api-tokens).
+<details>
+<summary><strong>Zed</strong></summary>
+
+Add to `~/.config/zed/settings.json`, with your token in place of `ff_api_xxx`:
+
+```json
+{
+  "context_servers": {
+    "faster-fixes": {
+      "url": "https://www.faster-fixes.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ff_api_xxx"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Clients that only launch local processes</strong></summary>
+
+The [`@fasterfixes/mcp`](https://www.npmjs.com/package/@fasterfixes/mcp) package relays the same server over stdio. It needs Node.js 20 or later:
+
+```json
+{
+  "mcpServers": {
+    "faster-fixes": {
+      "command": "npx",
+      "args": ["-y", "@fasterfixes/mcp"],
+      "env": {
+        "FASTER_FIXES_TOKEN": "ff_api_xxx"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+By default, the tools cover every project your credential reaches. To set a default project, add `?project=proj_your_project_id` to the URL. See the [MCP setup guide](https://faster-fixes.com/docs/mcp/setup).
+
+## Self-Hosting
+
+You can run the full stack on your own infrastructure. The repository includes a `docker-compose.yml` with the app, PostgreSQL and a self-hosted Inngest server. See the [self-hosting guide](https://faster-fixes.com/docs/self-hosting).
 
 ## Built With
 
-- [Next.js](https://nextjs.org) — app framework
-- [React](https://react.dev) — UI library
-- [Prisma](https://prisma.io) — database ORM
-- [tRPC](https://trpc.io) — type-safe API layer
-- [Tailwind CSS](https://tailwindcss.com) — styling
-- [Better Auth](https://better-auth.com) — authentication
-- [Stripe](https://stripe.com) — billing
-- [Inngest](https://inngest.com) — background jobs
-- [Turborepo](https://turbo.build) — monorepo tooling
+- [Next.js](https://nextjs.org): app framework
+- [React](https://react.dev): UI library
+- [Prisma](https://prisma.io): database ORM
+- [tRPC](https://trpc.io): type-safe API layer
+- [Hono](https://hono.dev): REST API
+- [Tailwind CSS](https://tailwindcss.com): styling
+- [Better Auth](https://better-auth.com): authentication
+- [Stripe](https://stripe.com): billing
+- [Inngest](https://inngest.com): background jobs
+- [Turborepo](https://turbo.build): monorepo tooling
+
+## Contributing
+
+Contributions are welcome. Read the [contributing guide](./CONTRIBUTING.md) for the development setup and what a pull request needs.
 
 ## License
 
 This repository is licensed under the [GNU AGPLv3 License](./LICENSE).
 
-The widget packages (`@fasterfixes/widget`, `@fasterfixes/react`, `@fasterfixes/vue`, `@fasterfixes/angular`, `@fasterfixes/svelte`, `@fasterfixes/core`) and the MCP server (`@fasterfixes/mcp`) are licensed under MIT for unrestricted use in your applications.
+The widget packages (`@fasterfixes/widget`, `@fasterfixes/react`, `@fasterfixes/vue`, `@fasterfixes/angular`, `@fasterfixes/svelte`, `@fasterfixes/core`) and the MCP bridge (`@fasterfixes/mcp`) are licensed under MIT for unrestricted use in your applications.
