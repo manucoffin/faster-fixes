@@ -26,7 +26,7 @@ No global install is needed: `npx` runs the package.
 
 ```bash
 claude mcp add faster-fixes -s project \
-  --env FASTER_FIXES_TOKEN=ff_agent_xxx \
+  --env FASTER_FIXES_TOKEN=ff_api_xxx \
   --env FASTER_FIXES_PROJECT=proj_xxx \
   -- npx -y @fasterfixes/mcp
 ```
@@ -40,7 +40,7 @@ Or add to `.mcp.json` at your project root:
       "command": "npx",
       "args": ["-y", "@fasterfixes/mcp"],
       "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
+        "FASTER_FIXES_TOKEN": "ff_api_your_token_here",
         "FASTER_FIXES_PROJECT": "proj_your_project_id"
       }
     }
@@ -64,7 +64,7 @@ Add to `.vscode/mcp.json` in your project:
       "command": "npx",
       "args": ["-y", "@fasterfixes/mcp"],
       "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
+        "FASTER_FIXES_TOKEN": "ff_api_your_token_here",
         "FASTER_FIXES_PROJECT": "proj_your_project_id"
       }
     }
@@ -88,7 +88,7 @@ command = "npx"
 args = ["-y", "@fasterfixes/mcp"]
 
 [mcp_servers.faster-fixes.env]
-FASTER_FIXES_TOKEN = "ff_agent_your_token_here"
+FASTER_FIXES_TOKEN = "ff_api_your_token_here"
 FASTER_FIXES_PROJECT = "proj_your_project_id"
 ```
 
@@ -103,7 +103,7 @@ Add to `~/.config/zed/settings.json`:
       "command": "npx",
       "args": ["-y", "@fasterfixes/mcp"],
       "env": {
-        "FASTER_FIXES_TOKEN": "ff_agent_your_token_here",
+        "FASTER_FIXES_TOKEN": "ff_api_your_token_here",
         "FASTER_FIXES_PROJECT": "proj_your_project_id"
       }
     }
